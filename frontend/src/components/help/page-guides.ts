@@ -1,14 +1,6 @@
 type PageGuide = {
   title: string;
-  entries: readonly [
-    string,
-    string,
-    string,
-    string?,
-    string?,
-    string?,
-    string?,
-  ];
+  entries: readonly [string, string, string, string?, string?, string?];
 };
 
 /** Canonical navigation pages; sections share their page's guide. */
@@ -70,7 +62,6 @@ export const PAGE_GUIDES = {
       "Backup: Status shows the schedule, the last good backup, and the backup service. History lists every backup; select one to see its details. To put back the latest backup, open Slate Operations settings on the server PC and select Restore the latest backup.",
       "Jobs: the state filters show Pending, Queued, Running, Failed, and other work. Open a row's menu and choose Retry when a failed job offers it.",
       "Updates & licensing: one Installation panel shows the version, the release check, and the license. The person who runs your server installs updates.",
-      "Live usage: watch the server's CPU, memory, background jobs, and recent requests as they happen. Pause stops the automatic updates; Resume starts them again.",
     ],
   },
   platform: {
