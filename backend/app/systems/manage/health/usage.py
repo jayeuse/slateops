@@ -11,7 +11,7 @@ nothing. Nothing here writes audit or security rows.
 import math
 import threading
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from statistics import median
 from time import monotonic
@@ -65,6 +65,7 @@ _PART_LABELS: dict[str, str] = {
     "other": "Other",
 }
 _NAME_HINTS = ("python", "uv", "uvicorn")
+_ROUTE_SAMPLE_CAP = 512
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,10 +85,19 @@ class _MachineSample:
     memory_percent: float
 
 
+@dataclass(slots=True)
+class _RouteBucket:
+    count: int = 0
+    failed: int = 0
+    max_ms: int = 0
+    samples: list[int] = field(default_factory=list)
+
+
 _collecting_since = utc_now()
 _request_lock = threading.Lock()
 _requests: deque[_RequestSample] = deque(maxlen=REQUEST_BUFFER)
 _minute_buckets: dict[datetime, list[int]] = {}
+_route_buckets: dict[tuple[datetime, str, str], _RouteBucket] = {}
 _history_lock = threading.Lock()
 _history: deque[_MachineSample] = deque(maxlen=HISTORY_BUFFER)
 _cached_process_entries: list[ProcessUsage] = []
@@ -120,14 +130,21 @@ def record_request(
         with _request_lock:
             _requests.append(sample)
             counts = _minute_buckets.setdefault(minute, [0, 0, 0])
-            if status >= 500:
-                counts[2] += 1
-            elif status >= 400:
-                counts[1] += 1
-            else:
-                counts[0] += 1
+            counts[2 if status >= 500 else (1 if status >= 400 else 0)] += 1
+            rb = _route_buckets.get((minute, method, route))
+            if rb is None:
+                rb = _route_buckets[(minute, method, route)] = _RouteBucket()
+            rb.count += 1
+            rb.failed += int(status >= 500)
+            rb.max_ms = max(rb.max_ms, duration_ms)
+            if len(rb.samples) < _ROUTE_SAMPLE_CAP:
+                rb.samples.append(duration_ms)
+            elif (pos := ((rb.count * 2654435761) >> 16) % rb.count) < _ROUTE_SAMPLE_CAP:
+                rb.samples[pos] = duration_ms
             for old in [key for key in _minute_buckets if key < stale_minute]:
                 del _minute_buckets[old]
+            for old_route in [key for key in _route_buckets if key[0] < stale_minute]:
+                del _route_buckets[old_route]
     except Exception:
         pass  # A response was already produced; losing one telemetry entry is fine.
 
@@ -386,26 +403,28 @@ def _percentile(ordered: list[int], fraction: float) -> int:
 def route_timings(now: datetime) -> list[RouteTiming]:
     """Route templates of the last 15 minutes, slowest first, at most 10."""
 
+    cutoff = (now - ROUTE_WINDOW).replace(second=0, microsecond=0)
+    grouped: dict[tuple[str, str], _RouteBucket] = {}
     with _request_lock:
-        windowed = [sample for sample in _requests if sample.at >= now - ROUTE_WINDOW]
-    durations: dict[tuple[str, str], list[int]] = {}
-    failed: dict[tuple[str, str], int] = {}
-    for sample in windowed:
-        key = (sample.method, sample.route)
-        durations.setdefault(key, []).append(sample.duration_ms)
-        if sample.status >= 500:
-            failed[key] = failed.get(key, 0) + 1
+        for (minute, method, route), bucket in _route_buckets.items():
+            if not (cutoff <= minute <= now):
+                continue
+            acc = grouped.setdefault((method, route), _RouteBucket())
+            acc.count += bucket.count
+            acc.failed += bucket.failed
+            acc.max_ms = max(acc.max_ms, bucket.max_ms)
+            acc.samples.extend(bucket.samples)
     timings = [
         RouteTiming(
             method=method,
             route=route,
-            count=len(values),
-            p50_ms=int(median(values)),
-            p95_ms=_percentile(sorted(values), 0.95),
-            max_ms=max(values),
-            failed=failed.get((method, route), 0),
+            count=acc.count,
+            p50_ms=int(median(acc.samples)),
+            p95_ms=_percentile(sorted(acc.samples), 0.95),
+            max_ms=acc.max_ms,
+            failed=acc.failed,
         )
-        for (method, route), values in durations.items()
+        for (method, route), acc in grouped.items()
     ]
     timings.sort(key=lambda timing: (-timing.p95_ms, -timing.count, timing.route))
     return timings[:ROUTES_SHOWN]
@@ -419,14 +438,10 @@ def recent_requests() -> list[RecentRequest]:
     newest.reverse()
     return [
         RecentRequest(
-            at=sample.at,
-            method=sample.method,
-            route=sample.route,
-            status=sample.status,
-            duration_ms=sample.duration_ms,
-            reference=sample.reference,
+            at=s.at, method=s.method, route=s.route, status=s.status,
+            duration_ms=s.duration_ms, reference=s.reference,
         )
-        for sample in newest
+        for s in newest
     ]
 
 
@@ -442,20 +457,16 @@ def request_summary_and_timeline(
             for minute, counts in _minute_buckets.items()
             if cutoff <= minute <= now
         )
-    ok = sum(counts[0] for _, counts in buckets)
-    client_error = sum(counts[1] for _, counts in buckets)
-    failed = sum(counts[2] for _, counts in buckets)
+    ok = sum(c[0] for _, c in buckets)
+    client_error = sum(c[1] for _, c in buckets)
+    failed = sum(c[2] for _, c in buckets)
     timeline = [
-        RequestTimelinePoint(
-            at=minute, ok=counts[0], client_error=counts[1], failed=counts[2]
-        )
-        for minute, counts in buckets
+        RequestTimelinePoint(at=m, ok=c[0], client_error=c[1], failed=c[2]) for m, c in buckets
     ]
-    return (
-        RequestSummary(total=ok + client_error + failed, ok=ok, client_error=client_error,
-                       failed=failed),
-        timeline,
+    summary = RequestSummary(
+        total=ok + client_error + failed, ok=ok, client_error=client_error, failed=failed
     )
+    return summary, timeline
 
 
 def system_usage(db: Session, person: User) -> SystemUsageResponse:
