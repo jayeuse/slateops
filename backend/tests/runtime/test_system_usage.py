@@ -55,8 +55,10 @@ class _Savepoint:
 @pytest.fixture(autouse=True)
 def empty_telemetry():
     usage._requests.clear()
+    usage._minute_buckets.clear()
     yield
     usage._requests.clear()
+    usage._minute_buckets.clear()
 
 
 def _record(
@@ -489,3 +491,362 @@ def test_storage_cache_isolates_orgs_and_scales_pool_by_api_workers(monkeypatch)
         with usage_storage._cache_lock:
             usage_storage._cached_at = None
             usage_storage._files_cache.clear()
+
+
+def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkeypatch):
+    from collections import deque
+    from datetime import UTC, datetime, timedelta
+
+    from fastapi import FastAPI
+    from fastapi.responses import StreamingResponse
+    from fastapi.testclient import TestClient
+
+    from app.core.config.settings import get_settings
+    from app.request_middleware import install_request_middleware
+
+    app = FastAPI()
+    install_request_middleware(app, get_settings(), relaxed_development=True)
+
+    @app.get("/api/events")
+    def sse_stream():
+        return StreamingResponse(iter([b"data: hi\n\n"]), media_type="text/event-stream")
+
+    @app.get("/api/ok")
+    def ok_route():
+        return {"ok": True}
+
+    client = TestClient(app)
+    assert client.get("/api/events").status_code == 200
+    assert client.get("/api/ok").status_code == 200
+    routes = [item.route for item in usage.recent_requests()]
+    assert routes == ["/api/ok"]
+
+    usage._requests.clear()
+    usage._minute_buckets.clear()
+    small_ring: deque = deque(maxlen=2)
+    monkeypatch.setattr(usage, "_requests", small_ring)
+    usage.record_request(method="GET", route="/api/a", status=200, duration_ms=10, reference="r1")
+    usage.record_request(method="GET", route="/api/b", status=404, duration_ms=15, reference="r2")
+    usage.record_request(method="GET", route="/api/c", status=500, duration_ms=20, reference="r3")
+
+    now = datetime.now(UTC)
+    summary, timeline = usage.request_summary_and_timeline(now)
+    assert len(usage.recent_requests()) == 2
+    assert summary.total == 3
+    assert summary.ok == 1
+    assert summary.client_error == 1
+    assert summary.failed == 1
+    assert sum(point.ok + point.client_error + point.failed for point in timeline) == 3
+
+    # Stale buckets outside the 15-minute window are pruned and broken ring raises are swallowed.
+    stale_minute = now.replace(second=0, microsecond=0) - timedelta(minutes=30)
+    usage._minute_buckets[stale_minute] = [9, 0, 0]
+    usage.record_request(method="GET", route="/api/d", status=200, duration_ms=5, reference="r4")
+    assert stale_minute not in usage._minute_buckets
+
+    class BrokenRing:
+        def append(self, _item):
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(usage, "_requests", BrokenRing())
+    usage.record_request(method="GET", route="/api/e", status=200, duration_ms=5, reference="r5")
+
+
+def test_sampler_lifecycle_and_machine_sampling(monkeypatch):
+    import threading
+    from time import monotonic
+
+    with usage._history_lock:
+        usage._history.clear()
+        usage._cached_process_entries = []
+        usage._sampler_thread = None
+    usage._stop_sampler.clear()
+    usage._last_owner_read = 0.0
+
+    try:
+        assert usage.stop_sampler() is True
+
+        monkeypatch.setattr(usage.psutil, "cpu_percent", lambda interval=None: 23.4)
+        monkeypatch.setattr(
+            usage.psutil,
+            "virtual_memory",
+            lambda: SimpleNamespace(total=8_000_000_000, used=2_000_000_000),
+        )
+        sample = usage._sample_machine()
+        assert sample.cpu_percent == 23.4
+        assert sample.memory_percent == 25.0
+
+        monkeypatch.setattr(
+            usage.psutil,
+            "virtual_memory",
+            lambda: SimpleNamespace(total=0, used=0),
+        )
+        zero_mem = usage._sample_machine()
+        assert zero_mem.memory_percent == 0.0
+
+        monkeypatch.setattr(usage, "_process_entries", lambda: [])
+        usage._record_machine_sample()
+        assert len(usage._history) == 1
+
+        def broken_sample():
+            raise RuntimeError("psutil failed")
+
+        monkeypatch.setattr(usage, "_sample_machine", broken_sample)
+        usage._record_machine_sample()
+        assert len(usage._history) == 1
+
+        # _sampler_loop records a sample while active and exits when keepalive expires.
+        usage._stop_sampler.clear()
+        recorded = []
+        monkeypatch.setattr(usage, "SAMPLE_SECONDS", 0.0)
+        monkeypatch.setattr(usage, "READ_KEEPALIVE_SECONDS", 60.0)
+        monkeypatch.setattr(usage, "_last_owner_read", monotonic() + 60.0)
+
+        def record_and_stop():
+            recorded.append(1)
+            usage._stop_sampler.set()
+
+        monkeypatch.setattr(usage, "_record_machine_sample", record_and_stop)
+        usage._sampler_loop()
+        assert recorded == [1]
+
+        usage._stop_sampler.clear()
+        monkeypatch.setattr(usage, "READ_KEEPALIVE_SECONDS", -1.0)
+        usage._last_owner_read = 0.0
+        usage._sampler_loop()
+        assert recorded == [1]
+
+        # _ensure_sampler starts a daemon thread once and stop_sampler joins it cleanly.
+        usage._stop_sampler.clear()
+        ready = threading.Event()
+        monkeypatch.setattr(usage, "SAMPLE_SECONDS", 0.5)
+        monkeypatch.setattr(usage, "READ_KEEPALIVE_SECONDS", 60.0)
+        monkeypatch.setattr(usage, "_last_owner_read", monotonic() + 60.0)
+
+        def one_tick_loop():
+            ready.set()
+            usage._stop_sampler.wait(2.0)
+
+        monkeypatch.setattr(usage, "_sampler_loop", one_tick_loop)
+        usage._ensure_sampler()
+        usage._ensure_sampler()
+        assert ready.wait(2.0)
+        assert usage.stop_sampler() is True
+    finally:
+        usage.stop_sampler()
+        with usage._history_lock:
+            usage._history.clear()
+            usage._cached_process_entries = []
+            usage._sampler_thread = None
+        usage._stop_sampler.clear()
+        usage._last_owner_read = 0.0
+
+
+def test_process_tracking_jobs_and_percentile(monkeypatch):
+    from contextlib import nullcontext
+
+    import psutil
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.systems.manage.health.schemas import InstallationStatus, InstallationWorker
+
+    class FakeProc:
+        def __init__(
+            self,
+            pid: int,
+            name: str,
+            cmdline: list[str],
+            rss: int,
+            parent=None,
+            children=None,
+            *,
+            fail_on_second_cpu: bool = False,
+        ):
+            self.pid = pid
+            self._name = name
+            self._cmdline = cmdline
+            self._rss = rss
+            self._parent = parent
+            self._children = children or []
+            self._fail_on_second_cpu = fail_on_second_cpu
+            self.cpu_calls = 0
+
+        def cmdline(self):
+            return self._cmdline
+
+        def name(self):
+            return self._name
+
+        def cpu_percent(self, interval=None):
+            self.cpu_calls += 1
+            if self._fail_on_second_cpu and self.cpu_calls >= 2:
+                raise psutil.NoSuchProcess(self.pid)
+            return 12.5
+
+        def memory_info(self):
+            return SimpleNamespace(rss=self._rss)
+
+        def create_time(self):
+            return 1_700_000_000.0
+
+        def parent(self):
+            return self._parent
+
+        def children(self, recursive=False):
+            return self._children
+
+    class BrokenProc:
+        def __init__(self, pid: int):
+            self.pid = pid
+
+        def cmdline(self):
+            raise psutil.NoSuchProcess(self.pid)
+
+        def name(self):
+            raise psutil.NoSuchProcess(self.pid)
+
+        def cpu_percent(self, interval=None):
+            raise psutil.NoSuchProcess(self.pid)
+
+        def memory_info(self):
+            raise psutil.NoSuchProcess(self.pid)
+
+        def create_time(self):
+            raise psutil.NoSuchProcess(self.pid)
+
+    parent = FakeProc(10, "uvicorn", ["uvicorn", "app.main:app"], 200 * 1024 * 1024)
+    child_api = FakeProc(
+        20, "python", ["python", "-m", "uvicorn"], 100 * 1024 * 1024, parent=parent
+    )
+    dying_worker = FakeProc(
+        25,
+        "python",
+        ["python", "-m", "uvicorn"],
+        50 * 1024 * 1024,
+        parent=parent,
+        fail_on_second_cpu=True,
+    )
+    child_other = FakeProc(30, "postgres", ["postgres"], 50 * 1024 * 1024, parent=parent)
+    parent._children = [child_api, dying_worker, child_other]
+    proc_map = {10: parent, 20: child_api, 25: dying_worker, 30: child_other}
+
+    def fake_process(pid=None):
+        if pid is None:
+            return child_api
+        if pid in proc_map:
+            return proc_map[pid]
+        return BrokenProc(pid)
+
+    monkeypatch.setattr(usage.psutil, "Process", fake_process)
+    usage._processes.clear()
+    try:
+        assert usage._tracked(10) is parent
+        assert usage._tracked(10) is parent
+        assert usage._tracked(404) is None
+        usage._forget_process(10)
+        assert 10 not in usage._processes
+
+        assert usage._is_api_process(parent) is True
+        assert usage._is_api_process(child_api) is True
+        assert usage._is_api_process(child_other) is False
+        assert usage._is_api_process(BrokenProc(500)) is False
+
+        entries = usage._process_entries()
+        assert [entry.label for entry in entries] == ["API server", "API launcher"]
+        assert 25 not in usage._processes
+    finally:
+        usage._processes.clear()
+
+    bad_db = Mock(spec=Session)
+    bad_db.begin_nested.return_value = nullcontext()
+    bad_db.execute.side_effect = SQLAlchemyError("db error")
+    assert usage._active_jobs(bad_db) == []
+
+    monkeypatch.setattr(
+        usage.installation,
+        "installation_status",
+        lambda db, person: InstallationStatus(
+            database_bytes=1024,
+            database_measured_at=NOW,
+            workers=[InstallationWorker(key="backup_runner", state="running", last_seen_at=NOW)],
+        ),
+    )
+    monkeypatch.setattr(usage, "_active_jobs", lambda db: [])
+    jobs = usage._usage_jobs(Mock(spec=Session), Mock())
+    assert len(jobs.workers) == 1
+    assert jobs.workers[0].key == "backup_runner"
+    assert jobs.active == []
+    assert usage._percentile([], 0.95) == 0
+
+
+def test_usage_storage_helpers_downsample_db_fallback_and_disk(monkeypatch):
+    from contextlib import nullcontext
+    from datetime import timedelta
+
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.systems.manage.health.schemas import DatabaseHistoryPoint
+
+    points = [
+        DatabaseHistoryPoint(at=NOW - timedelta(minutes=12 - idx), database_bytes=idx, data_ms=idx)
+        for idx in range(12)
+    ]
+    downsampled = usage_storage._downsample(points, 5)
+    assert len(downsampled) == 5
+    assert downsampled[0] == points[0]
+    assert downsampled[-1] == points[-1]
+
+    db = Mock(spec=Session)
+    db.begin_nested.side_effect = lambda: nullcontext()
+    db.execute.return_value.all.return_value = [
+        (NOW - timedelta(hours=2), 1000, 4),
+        (NOW - timedelta(hours=1), 2000, 7),
+    ]
+    size, history = usage_storage._read_db_storage(db, NOW)
+    assert size == 2000
+    assert len(history) == 2
+
+    db.execute.return_value.all.return_value = [
+        (NOW - timedelta(hours=2), None, 4),
+    ]
+    db.scalar.return_value = 4096
+    size_live, history_live = usage_storage._read_db_storage(db, NOW)
+    assert size_live == 4096
+    assert len(history_live) == 2
+    assert history_live[-1].database_bytes == 4096
+
+    db.execute.side_effect = SQLAlchemyError("db error")
+    assert usage_storage._read_db_storage(db, NOW) == (None, [])
+
+    org = UUID("00000000-0000-4000-8000-0000000000c3")
+    monkeypatch.setattr(usage_storage, "transaction_organization", lambda _db: org)
+    calls = []
+    monkeypatch.setattr(
+        usage_storage.installation,
+        "storage_used_bytes",
+        lambda _db, org_id=None: calls.append(org_id) or 777,
+    )
+    with usage_storage._cache_lock:
+        usage_storage._cached_at = None
+        usage_storage._files_cache.clear()
+    try:
+        assert usage_storage._org_files_bytes(Mock(spec=Session), 100.0) == 777
+        assert usage_storage._org_files_bytes(Mock(spec=Session), 110.0) == 777
+        assert calls == [org]
+    finally:
+        with usage_storage._cache_lock:
+            usage_storage._cached_at = None
+            usage_storage._files_cache.clear()
+
+    monkeypatch.setattr(
+        usage_storage.psutil,
+        "disk_usage",
+        lambda _path: SimpleNamespace(used=500, total=1000),
+    )
+    assert usage_storage._disk_usage() == (500, 1000)
+
+    def broken_disk(_path):
+        raise OSError("no disk")
+
+    monkeypatch.setattr(usage_storage.psutil, "disk_usage", broken_disk)
+    assert usage_storage._disk_usage() == (0, 0)
