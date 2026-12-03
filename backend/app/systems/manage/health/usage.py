@@ -335,10 +335,14 @@ def database_connections(db: Session) -> list[DatabaseConnections] | None:
         return None
     open_counts: dict[str, int] = {}
     active_counts: dict[str, int] = {}
+    hidden_data = False
     for usename, opened, active in rows:
-        part = _ROLE_PARTS.get(str(usename), "other")
+        role = str(usename)
+        part = _ROLE_PARTS.get(role, "other")
         open_counts[part] = open_counts.get(part, 0) + int(opened)
         if part == "data":
+            if role != "slateops_runtime" and int(opened) > 0:
+                hidden_data = True
             active_counts[part] = active_counts.get(part, 0) + int(active)
     return [
         DatabaseConnections(
@@ -346,7 +350,7 @@ def database_connections(db: Session) -> list[DatabaseConnections] | None:
             label=_PART_LABELS[part],
             open=open_counts[part],
             # PostgreSQL hides other roles' state from the runtime role (LU-C4).
-            busy=active_counts.get(part) if part == "data" else None,
+            busy=active_counts.get(part) if part == "data" and not hidden_data else None,
         )
         for part in _PART_ORDER
         if part in open_counts

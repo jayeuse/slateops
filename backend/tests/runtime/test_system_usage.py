@@ -184,7 +184,6 @@ def test_lu_c4_database_connections_keep_the_r1_parts_and_hide_foreign_busy_coun
     db = _database(
         [
             ("slateops_runtime", 4, 2),
-            ("slateops_owner", 1, 0),
             ("supabase_auth_admin", 3, 1),
             ("supabase_storage_admin", 2, 0),
             ("postgres", 5, 4),
@@ -194,10 +193,17 @@ def test_lu_c4_database_connections_keep_the_r1_parts_and_hide_foreign_busy_coun
 
     assert db.execute.call_args.args[0].is_select is True
     assert [(row.part, row.label, row.open, row.busy) for row in connections] == [
-        ("data", "Saving and loading your data", 5, 2),
+        ("data", "Saving and loading your data", 4, 2),
         ("signing_in", "Signing in", 3, None),
         ("files", "Files and pictures", 2, None),
         ("other", "Other", 5, None),
+    ]
+
+    mixed = _database([("slateops_runtime", 4, 2), ("slateops_owner", 1, 0)])
+    assert usage.database_connections(mixed) == [
+        usage.DatabaseConnections(
+            part="data", label="Saving and loading your data", open=5, busy=None
+        )
     ]
 
     failing = Mock(spec=Session)
