@@ -54,7 +54,7 @@ def health_specs(member: str) -> tuple[tuple[str, str, int, dict[str, PhaseJsonV
             "download_installation_support_file",
             OPERATOR,
             200,
-            {"read_checks": 1, "installation_file_shape": True},
+            {"read_checks": 2, "installation_file_shape": True},
         ),
     )
 
