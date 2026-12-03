@@ -12,7 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
-- An owner-only Live usage tab in Manage showing live CPU and memory graphs, running processes, database connections, active jobs, slowest API routes, and recent API requests.
+- An owner-only Live usage tab in Manage showing live CPU and memory graphs, running processes, database connections, active jobs, slowest API routes, and recent API requests. (#135)
 - A new README with a banner and a screenshot, a contributing guide, and templates for pull requests, bug reports and feature requests. (#127)
 - A changelog for Slate Operations, and a rule that each pull request adds one line to it. (#127)
 

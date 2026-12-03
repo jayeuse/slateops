@@ -25,7 +25,7 @@ Every signed-in person opens **Manage → System health** (`/manage?view=health`
 | S4 Personal history | Own sign-in history in Settings → Sessions; record history for every reader, readable fields only. | #88 |
 | S5 History and installation | Samples every minute (kept 30 days), the Slow word, the 30-day timeline, email send results, file storage, block 4. | #89 |
 | S6 Diagnostics export | A JSON support file for the owner and for organization admins; the server error log. | #89 |
-| LU Live usage | `GET /api/system/usage` and the owner-only Manage tab (`/manage?view=usage`) for machine CPU/memory, processes, database connections, active jobs, route timings, and live request log. | pending |
+| LU Live usage | `GET /api/system/usage` and the owner-only Manage tab (`/manage?view=usage`) for machine CPU/memory, processes, database connections, active jobs, route timings, and live request log. | #135 |
 
 The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30 days, 3 Your organization (admins), 4 Installation (owner), 5 About this system, 6 When something goes wrong.
 
