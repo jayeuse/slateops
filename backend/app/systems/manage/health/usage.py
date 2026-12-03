@@ -265,8 +265,11 @@ def _process_entries() -> list[ProcessUsage]:
 
 def _machine_snapshot() -> MachineSnapshot:
     memory = psutil.virtual_memory()
+    with _history_lock:
+        latest_cpu = _history[-1].cpu_percent if _history else None
+    cpu = latest_cpu if latest_cpu is not None else float(psutil.cpu_percent(interval=None))
     return MachineSnapshot(
-        cpu_percent=float(psutil.cpu_percent(interval=None)),
+        cpu_percent=cpu,
         cpu_count=int(psutil.cpu_count() or 0),
         memory_used_bytes=int(memory.used),
         memory_total_bytes=int(memory.total),
@@ -329,7 +332,11 @@ def _active_jobs(db: Session) -> list[ActiveJobCount]:
             _statement, columns = registry.jobs_query(installation_id(db))
             rows = db.execute(
                 select(columns.kind, columns.state, func.count())
-                .where(columns.state.in_(ACTIVE_JOB_STATES))
+                .where(
+                    columns.state.in_(ACTIVE_JOB_STATES),
+                    # Backups are installation-wide; keep active job counts bound to the org.
+                    columns.kind != "backup",
+                )
                 .group_by(columns.kind, columns.state)
                 .order_by(columns.kind, columns.state)
             ).all()

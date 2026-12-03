@@ -389,3 +389,32 @@ def test_history_and_request_summary_keep_only_the_15_minute_window(monkeypatch)
     assert (summary.total, summary.ok, summary.client_error, summary.failed) == (12, 11, 0, 1)
     assert len(usage.route_timings(NOW)) == 10
     assert sum(point.ok + point.failed for point in timeline) == 12
+
+
+def test_machine_snapshot_reuses_latest_sample_and_active_jobs_exclude_backups(monkeypatch):
+    with usage._history_lock:
+        usage._history.clear()
+        usage._history.append(
+            usage._MachineSample(at=NOW, cpu_percent=37.5, memory_percent=42.0)
+        )
+    monkeypatch.setattr(usage.psutil, "cpu_percent", lambda interval=None: 0.0)
+    try:
+        assert usage._machine_snapshot().cpu_percent == 37.5
+    finally:
+        with usage._history_lock:
+            usage._history.clear()
+
+    db = Mock(spec=Session)
+    db.begin_nested.return_value = _Savepoint()
+    db.execute.return_value.all.return_value = [("report_scheduling", "running", 1)]
+    monkeypatch.setattr(usage, "installation_id", lambda session: UUID(int=1))
+    cols = SimpleNamespace(
+        kind=usage.column("kind"),
+        state=usage.column("state"),
+    )
+    monkeypatch.setattr(usage.registry, "jobs_query", lambda inst: (None, cols))
+
+    jobs = usage._active_jobs(db)
+    assert [(j.kind, j.state, j.count) for j in jobs] == [("report_scheduling", "running", 1)]
+    compiled = str(db.execute.call_args.args[0])
+    assert "kind != :kind_1" in compiled
