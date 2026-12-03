@@ -203,7 +203,7 @@ def test_lu_c4_database_connections_keep_the_r1_parts_and_hide_foreign_busy_coun
     failing = Mock(spec=Session)
     failing.begin_nested.return_value = _Savepoint()
     failing.execute.side_effect = SQLAlchemyError("read refused")
-    assert usage.database_connections(failing) == []
+    assert usage.database_connections(failing) is None
 
 
 def _usage_client(
@@ -561,7 +561,13 @@ def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkey
     assert summary.ok == 2
     assert summary.client_error == 1
     assert summary.failed == 2
+    assert len(timeline) == 16
     assert sum(point.ok + point.client_error + point.failed for point in timeline) == 5
+    # Idle minutes keep zero-count entries so categorical axes preserve time gaps.
+    idle_points = [
+        p for p in timeline if p.ok == 0 and p.client_error == 0 and p.failed == 0
+    ]
+    assert len(idle_points) == 15
 
     timings_by_route = {item.route: item for item in usage.route_timings(now)}
     assert timings_by_route["/api/a"].count == 3

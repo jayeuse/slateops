@@ -198,7 +198,7 @@ class SystemUsageResponse(BaseModel):
     machine: MachineSnapshot
     history: list[MachineHistoryPoint]
     processes: list[ProcessUsage]
-    database_connections: list[DatabaseConnections]
+    database_connections: list[DatabaseConnections] | None
     jobs: UsageJobs
     storage: StorageSnapshot
     database_history: list[DatabaseHistoryPoint]

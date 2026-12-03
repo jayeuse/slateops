@@ -25559,11 +25559,18 @@
             "type": "string"
           },
           "database_connections": {
-            "items": {
-              "$ref": "#/components/schemas/DatabaseConnections"
-            },
-            "title": "Database Connections",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DatabaseConnections"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Connections"
           },
           "database_history": {
             "items": {

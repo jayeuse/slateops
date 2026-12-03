@@ -318,19 +318,17 @@ def _history_points(now: datetime) -> list[MachineHistoryPoint]:
     cutoff = now - ROUTE_WINDOW
     with _history_lock:
         return [
-            MachineHistoryPoint(
-                at=sample.at, cpu_percent=sample.cpu_percent, memory_percent=sample.memory_percent
-            )
-            for sample in _history
-            if sample.at >= cutoff
+            MachineHistoryPoint(at=s.at, cpu_percent=s.cpu_percent, memory_percent=s.memory_percent)
+            for s in _history
+            if s.at >= cutoff
         ]
 
 
 _PG_STAT_ACTIVITY = table("pg_stat_activity", column("usename"), column("state"))
 
 
-def database_connections(db: Session) -> list[DatabaseConnections]:
-    """Open database connections per status part; ``[]`` when the read fails."""
+def database_connections(db: Session) -> list[DatabaseConnections] | None:
+    """Open database connections per status part; ``None`` when the read fails."""
 
     try:
         with db.begin_nested():
@@ -343,7 +341,7 @@ def database_connections(db: Session) -> list[DatabaseConnections]:
                 ).group_by(_PG_STAT_ACTIVITY.c.usename)
             ).all()
     except SQLAlchemyError:
-        return []
+        return None
     open_counts: dict[str, int] = {}
     active_counts: dict[str, int] = {}
     for usename, opened, active in rows:
@@ -453,16 +451,21 @@ def request_summary_and_timeline(
 
     cutoff = (now - ROUTE_WINDOW).replace(second=0, microsecond=0)
     with _request_lock:
-        buckets = sorted(
-            (minute, tuple(counts))
+        counts_by_min = {
+            minute: tuple(counts)
             for minute, counts in _minute_buckets.items()
             if cutoff <= minute <= now
-        )
-    ok = sum(c[0] for _, c in buckets)
-    client_error = sum(c[1] for _, c in buckets)
-    failed = sum(c[2] for _, c in buckets)
+        }
+    if not counts_by_min:
+        return RequestSummary(total=0, ok=0, client_error=0, failed=0), []
+    ok = sum(c[0] for c in counts_by_min.values())
+    client_error = sum(c[1] for c in counts_by_min.values())
+    failed = sum(c[2] for c in counts_by_min.values())
+    minutes = int((now.replace(second=0, microsecond=0) - cutoff) // timedelta(minutes=1)) + 1
     timeline = [
-        RequestTimelinePoint(at=m, ok=c[0], client_error=c[1], failed=c[2]) for m, c in buckets
+        RequestTimelinePoint(at=t, ok=c[0], client_error=c[1], failed=c[2])
+        for t in (cutoff + timedelta(minutes=i) for i in range(minutes))
+        for c in (counts_by_min.get(t, (0, 0, 0)),)
     ]
     summary = RequestSummary(
         total=ok + client_error + failed, ok=ok, client_error=client_error, failed=failed
