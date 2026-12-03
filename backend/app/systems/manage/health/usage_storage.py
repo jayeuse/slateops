@@ -66,8 +66,9 @@ def _read_db_storage(
             ],
             _MAX_POINTS,
         )
+        fresh_cutoff = now - installation.SIZE_FRESH
         for point in reversed(history):
-            if point.database_bytes is not None:
+            if point.database_bytes is not None and point.at >= fresh_cutoff:
                 db_bytes = point.database_bytes
                 break
         if db_bytes is None:

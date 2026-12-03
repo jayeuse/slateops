@@ -870,14 +870,15 @@ def test_usage_storage_helpers_downsample_db_fallback_and_disk(monkeypatch):
     db.begin_nested.side_effect = lambda: nullcontext()
     db.execute.return_value.all.return_value = [
         (NOW - timedelta(hours=2), 1000, 4),
-        (NOW - timedelta(hours=1), 2000, 7),
+        (NOW - timedelta(minutes=5), 2000, 7),
     ]
     size, history = usage_storage._read_db_storage(db, NOW)
     assert size == 2000
     assert len(history) == 2
 
+    # A stale (>10m) non-null sample keeps history intact but refreshes the live size.
     db.execute.return_value.all.return_value = [
-        (NOW - timedelta(hours=2), None, 4),
+        (NOW - timedelta(hours=2), 2000, 4),
     ]
     db.scalar.return_value = 4096
     size_live, history_live = usage_storage._read_db_storage(db, NOW)
