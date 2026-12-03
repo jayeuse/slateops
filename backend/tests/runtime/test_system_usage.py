@@ -451,3 +451,41 @@ def test_owner_read_refreshes_stale_samples_and_reuses_cached_processes(monkeypa
         with usage._history_lock:
             usage._history.clear()
             usage._cached_process_entries = []
+
+
+def test_storage_cache_isolates_orgs_and_scales_pool_by_api_workers(monkeypatch):
+    org_a = UUID("00000000-0000-4000-8000-0000000000a1")
+    org_b = UUID("00000000-0000-4000-8000-0000000000b2")
+    active_org = [org_a]
+    monkeypatch.setattr(usage_storage, "transaction_organization", lambda db: active_org[0])
+    monkeypatch.setattr(
+        usage_storage.installation,
+        "storage_used_bytes",
+        lambda db, org_id=None: 100 if org_id == org_a else 250,
+    )
+    monkeypatch.setattr(usage_storage, "_read_db_storage", lambda db, now: (4096, []))
+    monkeypatch.setattr(usage_storage, "_disk_usage", lambda: (1000, 5000))
+    monkeypatch.setattr(
+        usage_storage,
+        "get_settings",
+        lambda: SimpleNamespace(
+            database_pool_size=5, database_max_overflow=5, api_workers=3
+        ),
+    )
+
+    with usage_storage._cache_lock:
+        usage_storage._cached_at = None
+        usage_storage._files_cache.clear()
+    try:
+        db = Mock(spec=Session)
+        snap_a, _ = usage_storage.storage_and_history(db, NOW)
+        assert snap_a.files_bytes == 100
+        assert snap_a.pool_max == 30
+
+        active_org[0] = org_b
+        snap_b, _ = usage_storage.storage_and_history(db, NOW)
+        assert snap_b.files_bytes == 250
+    finally:
+        with usage_storage._cache_lock:
+            usage_storage._cached_at = None
+            usage_storage._files_cache.clear()

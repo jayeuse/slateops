@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from datetime import datetime, timedelta
 from time import monotonic
+from uuid import UUID
 
 import psutil
 from sqlalchemy import func, select
@@ -12,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.systems.access.users.membership import transaction_organization
 from app.systems.manage.health import installation
 from app.systems.manage.health.models import SystemHealthSample
 from app.systems.manage.health.schemas import DatabaseHistoryPoint, StorageSnapshot
@@ -23,8 +25,8 @@ _MAX_POINTS = 90
 _cache_lock = threading.Lock()
 _cached_at: float | None = None
 _cached_db_bytes: int | None = None
-_cached_files_bytes: int | None = None
 _cached_history: list[DatabaseHistoryPoint] = []
+_files_cache: dict[UUID | None, tuple[float, int | None]] = {}
 
 
 def _downsample(points: list[DatabaseHistoryPoint], limit: int) -> list[DatabaseHistoryPoint]:
@@ -38,7 +40,7 @@ def _downsample(points: list[DatabaseHistoryPoint], limit: int) -> list[Database
 
 def _read_db_storage(
     db: Session, now: datetime
-) -> tuple[int | None, int | None, list[DatabaseHistoryPoint]]:
+) -> tuple[int | None, list[DatabaseHistoryPoint]]:
     since = now - timedelta(days=_HISTORY_DAYS)
     history: list[DatabaseHistoryPoint] = []
     db_bytes: int | None = None
@@ -78,8 +80,19 @@ def _read_db_storage(
                 )
     except SQLAlchemyError:
         pass
-    files_bytes = installation.storage_used_bytes(db)
-    return db_bytes, files_bytes, history
+    return db_bytes, history
+
+
+def _org_files_bytes(db: Session, tick: float) -> int | None:
+    org_id = transaction_organization(db)
+    with _cache_lock:
+        entry = _files_cache.get(org_id)
+        if entry is not None and (tick - entry[0]) < _CACHE_TTL_SECONDS:
+            return entry[1]
+    files_bytes = installation.storage_used_bytes(db, org_id)
+    with _cache_lock:
+        _files_cache[org_id] = (tick, files_bytes)
+    return files_bytes
 
 
 def _disk_usage() -> tuple[int, int]:
@@ -93,25 +106,26 @@ def _disk_usage() -> tuple[int, int]:
 def storage_and_history(
     db: Session, now: datetime
 ) -> tuple[StorageSnapshot, list[DatabaseHistoryPoint]]:
-    """Return host disk, DB pool limit, file bytes, and cached 30-day DB size/latency trend."""
+    """Return host disk, DB pool limit, org file bytes, and cached 30-day DB size/latency trend."""
 
-    global _cached_at, _cached_db_bytes, _cached_files_bytes, _cached_history
+    global _cached_at, _cached_db_bytes, _cached_history
     tick = monotonic()
     with _cache_lock:
         fresh = _cached_at is not None and (tick - _cached_at) < _CACHE_TTL_SECONDS
         db_bytes = _cached_db_bytes
-        files_bytes = _cached_files_bytes
         history = list(_cached_history)
     if not fresh:
-        db_bytes, files_bytes, history = _read_db_storage(db, now)
+        db_bytes, history = _read_db_storage(db, now)
         with _cache_lock:
             _cached_at = tick
             _cached_db_bytes = db_bytes
-            _cached_files_bytes = files_bytes
             _cached_history = list(history)
+    files_bytes = _org_files_bytes(db, tick)
     disk_used, disk_total = _disk_usage()
     settings = get_settings()
-    pool_max = int(settings.database_pool_size + settings.database_max_overflow)
+    pool_max = int(
+        (settings.database_pool_size + settings.database_max_overflow) * settings.api_workers
+    )
     return (
         StorageSnapshot(
             database_bytes=db_bytes,
