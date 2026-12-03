@@ -255,6 +255,7 @@ def _usage_client(
                 files_bytes=512,
                 disk_used_bytes=1024,
                 disk_total_bytes=8192,
+                pool_open=4,
                 pool_max=10,
             ),
             [],
@@ -339,6 +340,7 @@ def test_lu_c2_the_owner_reads_the_whole_usage_body(monkeypatch):
         "files_bytes": 512,
         "disk_used_bytes": 1024,
         "disk_total_bytes": 8192,
+        "pool_open": 4,
         "pool_max": 10,
     }
     assert body["request_summary"] == {
@@ -487,14 +489,23 @@ def test_storage_cache_isolates_orgs_and_scales_pool_by_api_workers(monkeypatch)
         usage_storage._cached_at = None
         usage_storage._files_cache.clear()
     try:
+        from contextlib import nullcontext
+
+        from sqlalchemy.exc import SQLAlchemyError
+
         db = Mock(spec=Session)
+        db.begin_nested.side_effect = lambda: nullcontext()
+        db.scalar.return_value = 4
         snap_a, _ = usage_storage.storage_and_history(db, NOW)
         assert snap_a.files_bytes == 100
+        assert snap_a.pool_open == 4
         assert snap_a.pool_max == 39
 
         active_org[0] = org_b
+        db.scalar.side_effect = SQLAlchemyError("read refused")
         snap_b, _ = usage_storage.storage_and_history(db, NOW)
         assert snap_b.files_bytes == 250
+        assert snap_b.pool_open is None
     finally:
         with usage_storage._cache_lock:
             usage_storage._cached_at = None
@@ -934,6 +945,7 @@ def test_system_usage_reports_configured_api_workers_as_minimum_process_count(mo
                 files_bytes=50,
                 disk_used_bytes=10,
                 disk_total_bytes=100,
+                pool_open=4,
                 pool_max=20,
             ),
             [],

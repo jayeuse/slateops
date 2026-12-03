@@ -98,6 +98,7 @@ def _usage_body():
             "files_bytes": 0,
             "disk_used_bytes": 1024,
             "disk_total_bytes": 8192,
+            "pool_open": 4,
             "pool_max": 10,
         },
         "database_history": [],

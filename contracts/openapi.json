@@ -25458,6 +25458,17 @@
           "pool_max": {
             "title": "Pool Max",
             "type": "integer"
+          },
+          "pool_open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Open"
           }
         },
         "required": [
@@ -25465,6 +25476,7 @@
           "files_bytes",
           "disk_used_bytes",
           "disk_total_bytes",
+          "pool_open",
           "pool_max"
         ],
         "title": "StorageSnapshot",

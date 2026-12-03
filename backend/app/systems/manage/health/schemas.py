@@ -186,6 +186,7 @@ class StorageSnapshot(BaseModel):
     files_bytes: int | None
     disk_used_bytes: int
     disk_total_bytes: int
+    pool_open: int | None
     pool_max: int
 
 

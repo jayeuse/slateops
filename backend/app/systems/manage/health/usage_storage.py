@@ -8,7 +8,7 @@ from time import monotonic
 from uuid import UUID
 
 import psutil
-from sqlalchemy import func, select
+from sqlalchemy import column, func, select, table
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -103,6 +103,22 @@ def _disk_usage() -> tuple[int, int]:
         return 0, 0
 
 
+_PG_STAT_ACTIVITY = table("pg_stat_activity", column("usename"))
+
+
+def _runtime_pool_open(db: Session) -> int | None:
+    """Count open runtime-role sessions only, matching the API pool ceiling."""
+
+    try:
+        with db.begin_nested():
+            count = db.scalar(
+                select(func.count()).where(_PG_STAT_ACTIVITY.c.usename == "slateops_runtime")
+            )
+            return int(count or 0)
+    except SQLAlchemyError:
+        return None
+
+
 def storage_and_history(
     db: Session, now: datetime
 ) -> tuple[StorageSnapshot, list[DatabaseHistoryPoint]]:
@@ -135,6 +151,7 @@ def storage_and_history(
             files_bytes=files_bytes,
             disk_used_bytes=disk_used,
             disk_total_bytes=disk_total,
+            pool_open=_runtime_pool_open(db),
             pool_max=pool_max,
         ),
         history,
