@@ -358,7 +358,7 @@ def database_connections(db: Session) -> list[DatabaseConnections] | None:
     ]
 
 
-def _active_jobs(db: Session) -> list[ActiveJobCount]:
+def _active_jobs(db: Session) -> list[ActiveJobCount] | None:
     try:
         with db.begin_nested():
             _statement, columns = registry.jobs_query(installation_id(db))
@@ -370,7 +370,7 @@ def _active_jobs(db: Session) -> list[ActiveJobCount]:
                 .order_by(columns.kind, columns.state)
             ).all()
     except (BackupStateError, SQLAlchemyError):
-        return []
+        return None
     return [ActiveJobCount(kind=str(k), state=str(s), count=int(c)) for k, s, c in rows]
 
 

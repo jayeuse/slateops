@@ -127,7 +127,7 @@ class ActiveJobCount(BaseModel):
 
 class UsageJobs(BaseModel):
     workers: list[InstallationWorker]
-    active: list[ActiveJobCount]
+    active: list[ActiveJobCount] | None
 
 
 class RouteTiming(BaseModel):

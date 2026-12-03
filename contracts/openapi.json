@@ -26671,11 +26671,18 @@
       "UsageJobs": {
         "properties": {
           "active": {
-            "items": {
-              "$ref": "#/components/schemas/ActiveJobCount"
-            },
-            "title": "Active",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ActiveJobCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
           },
           "workers": {
             "items": {

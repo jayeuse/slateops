@@ -830,7 +830,7 @@ def test_process_tracking_jobs_and_percentile(monkeypatch):
     bad_db = Mock(spec=Session)
     bad_db.begin_nested.return_value = nullcontext()
     bad_db.execute.side_effect = SQLAlchemyError("db error")
-    assert usage._active_jobs(bad_db) == []
+    assert usage._active_jobs(bad_db) is None
 
     monkeypatch.setattr(
         usage.installation,
