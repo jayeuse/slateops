@@ -1,0 +1,320 @@
+import type { Page } from "@playwright/test";
+
+import {
+  answeredHeaders,
+  expect,
+  expectAnsweredReference,
+  signedInAs,
+  test,
+} from "./helpers/test";
+
+// Manage → Live usage (LU-C1, LU-C6, LU-C7, LU-C9): the installation owner's
+// live figures, their 5-second poll, Pause, a failed poll that keeps the last
+// figures, and the closed notice for everyone else. The collection rules behind
+// the figures are owned by backend/tests/runtime/test_system_usage.py.
+
+test.use({ trace: "off", screenshot: "off", video: "off" });
+
+const ownerId = "00000000-0000-4000-8000-000000000012";
+
+const usageBody = () => ({
+  sampled_at: "2026-11-02T10:45:00Z",
+  collecting_since: "2026-11-02T10:30:00Z",
+  process_count: 3,
+  machine: {
+    cpu_percent: 42,
+    cpu_count: 4,
+    memory_used_bytes: 4_000_000_000,
+    memory_total_bytes: 8_000_000_000,
+  },
+  history: [
+    { at: "2026-11-02T10:44:50Z", cpu_percent: 30, memory_percent: 40 },
+    { at: "2026-11-02T10:44:55Z", cpu_percent: 36, memory_percent: 45 },
+    { at: "2026-11-02T10:45:00Z", cpu_percent: 42, memory_percent: 50 },
+  ],
+  processes: [
+    {
+      label: "API server",
+      cpu_percent: 140,
+      memory_bytes: 900_000_000,
+      started_at: "2026-11-02T09:00:00Z",
+    },
+    {
+      label: "API launcher",
+      cpu_percent: 1.5,
+      memory_bytes: 100_000_000,
+      started_at: "2026-11-02T08:59:00Z",
+    },
+    {
+      label: "API worker",
+      cpu_percent: 3.5,
+      memory_bytes: 500_000_000,
+      started_at: "2026-11-02T09:05:00Z",
+    },
+  ],
+  database_connections: [
+    { part: "data", label: "Saving and loading your data", open: 5, busy: 2 },
+    { part: "signing_in", label: "Signing in", open: 3, busy: null },
+  ],
+  jobs: {
+    workers: [
+      {
+        key: "record_triggers",
+        state: "running",
+        last_seen_at: "2026-11-02T10:44:30Z",
+      },
+      {
+        key: "report_scheduling",
+        state: "running",
+        last_seen_at: "2026-11-02T10:44:30Z",
+      },
+      {
+        key: "comms_jobs",
+        state: "running",
+        last_seen_at: "2026-11-02T10:44:30Z",
+      },
+      {
+        key: "provider_signout",
+        state: "running",
+        last_seen_at: "2026-11-02T10:44:30Z",
+      },
+      {
+        key: "backup_runner",
+        state: "running",
+        last_seen_at: "2026-11-02T10:44:30Z",
+      },
+    ],
+    active: [
+      { kind: "report_scheduling", state: "running", count: 2 },
+      { kind: "comms_jobs", state: "waiting", count: 1 },
+    ],
+  },
+  routes: [
+    {
+      method: "GET",
+      route: "/api/records/{record_id}",
+      count: 30,
+      p50_ms: 20,
+      p95_ms: 90,
+      max_ms: 140,
+      failed: 1,
+    },
+    {
+      method: "POST",
+      route: "/api/comms/messages",
+      count: 12,
+      p50_ms: 40,
+      p95_ms: 120,
+      max_ms: 200,
+      failed: 0,
+    },
+  ],
+  requests: [
+    {
+      at: "2026-11-02T10:44:59Z",
+      method: "GET",
+      route: "/api/records/{record_id}",
+      status: 500,
+      duration_ms: 140,
+      reference: "11111111",
+    },
+    {
+      at: "2026-11-02T10:44:58Z",
+      method: "GET",
+      route: "/api/comms/messages",
+      status: 200,
+      duration_ms: 12,
+      reference: "22222222",
+    },
+  ],
+});
+
+/** Answers `/api/system/usage` from a state the journey can change mid-run. */
+async function installUsage(page: Page) {
+  const state = {
+    body: usageBody(),
+    failing: false,
+    reads: 0,
+  };
+  await page.route("**/api/system/usage", (route) => {
+    state.reads += 1;
+    return state.failing
+      ? route.fulfill({
+          status: 500,
+          headers: answeredHeaders,
+          json: { detail: "Usage unavailable" },
+        })
+      : route.fulfill({
+          headers: { "Cache-Control": "no-store" },
+          json: state.body,
+        });
+  });
+  return state;
+}
+
+/** Every `/api` path the page requests, in order. */
+function watchApi(page: Page) {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/")) paths.push(url.pathname);
+  });
+  return paths;
+}
+
+const summary = (page: Page) =>
+  page.getByRole("region", { name: "Live usage summary" });
+const machineChart = (page: Page) =>
+  page.getByRole("region", { name: "CPU & memory (last 15 min)" });
+const routesChart = (page: Page) =>
+  page.getByRole("region", { name: "Which requests take time (last 15 min)" });
+const logCard = (page: Page) =>
+  page.getByRole("region", { name: "Live request log" });
+
+async function openUsage(page: Page) {
+  await page.clock.install();
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  await page.goto("/manage?view=usage");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Live usage", exact: true }),
+  ).toBeVisible();
+  await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  return state;
+}
+
+test("the owner reads the live figures, both charts, the request log, and can pause the poll", async ({
+  page,
+}) => {
+  const state = await openUsage(page);
+
+  // The four tiles: CPU, Memory, Active jobs, Requests (15 min).
+  await expect(
+    summary(page).getByText("4 cores", { exact: true }),
+  ).toBeVisible();
+  await expect(summary(page).getByText("4 GB", { exact: true })).toBeVisible();
+  await expect(
+    summary(page).getByText("of 8 GB · 50%", { exact: true }),
+  ).toBeVisible();
+  await expect(summary(page).getByText("2", { exact: true })).toBeVisible();
+  await expect(
+    summary(page).getByText("1 waiting", { exact: true }),
+  ).toBeVisible();
+  await expect(summary(page).getByText("42", { exact: true })).toBeVisible();
+  await expect(
+    summary(page).getByText("1 failed", { exact: true }),
+  ).toBeVisible();
+  // LU-C1: more than one API process still reads as its own sentence.
+  await expect(
+    summary(page).getByText("Figures from 1 of 3 server processes", {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  // LU-C1: one area chart of CPU and memory, one bar chart of route timings.
+  await expect(machineChart(page).locator(".recharts-area")).toHaveCount(2);
+  await expect(routesChart(page).locator(".recharts-bar")).toHaveCount(2);
+  await expect(machineChart(page).locator('[role="application"]')).toHaveCount(
+    1,
+  );
+  await expect(routesChart(page).locator('[role="application"]')).toHaveCount(
+    1,
+  );
+
+  // A chart point names its own sample: CPU and its share of memory. Focus
+  // starts at the first point and ArrowRight moves to the next one.
+  const surface = machineChart(page).locator(".recharts-surface");
+  await surface.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(50);
+  await expect(
+    machineChart(page).getByText("CPU 36% (4 cores)", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    machineChart(page).getByText(/^Memory 3\.6 GB \/ 8 GB$/),
+  ).toBeVisible();
+
+  // Which uses what: the data part counts its busy connections, and a provider
+  // role hides the active state instead of claiming zero (LU-C4).
+  await expect(
+    page
+      .getByRole("region", { name: "Which uses what" })
+      .getByText("5 open · 2 busy"),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Which uses what" })
+      .getByText("3 open · —"),
+  ).toBeVisible();
+
+  // LU-C9: the log is newest first and shows the 8-character reference only.
+  const rows = logCard(page).getByRole("row");
+  await expect(rows.nth(1)).toContainText("Failed");
+  await expect(rows.nth(1)).toContainText("11111111");
+  await expect(rows.nth(1)).toContainText("/api/records/{record_id}");
+  await expect(rows.nth(2)).toContainText("OK");
+  await expect(rows.nth(2)).toContainText("22222222");
+
+  // LU-C6: one poll every 5 seconds, and Pause stops it.
+  const before = state.reads;
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.reads).toBe(before + 1);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Resume", exact: true }),
+  ).toBeVisible();
+  await page.clock.runFor(15_000);
+  expect(state.reads).toBe(before + 1);
+  // The last figures stay on screen while paused.
+  await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
+});
+
+test("a failed poll keeps the last figures and names the request reference", async ({
+  page,
+}) => {
+  const state = await openUsage(page);
+
+  state.failing = true;
+  const before = state.reads;
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.reads).toBe(before + 1);
+  // The error render commits on the next tick of the paused clock.
+  await page.clock.runFor(1_000);
+
+  const alert = summary(page).getByRole("alert");
+  await expect(alert).toContainText(
+    "Live usage could not be refreshed. The figures below are from the last successful update.",
+  );
+  await expectAnsweredReference(alert);
+  // LU-C7: the figures keep still under the message.
+  await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
+  await expect(machineChart(page).locator(".recharts-area")).toHaveCount(2);
+});
+
+test("an administrator who does not own the installation gets the closed notice and no usage read", async ({
+  page,
+}) => {
+  await signedInAs(page, { id: ownerId, role: "admin", operator: false });
+  const paths = watchApi(page);
+  const state = await installUsage(page);
+  await page.goto("/manage?view=usage");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Live usage", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Live usage is available to the person who runs your server.",
+      {
+        exact: true,
+      },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Go to Organization", exact: true }),
+  ).toHaveAttribute("href", "/manage?view=organization");
+
+  expect(paths.filter((path) => path === "/api/system/usage")).toEqual([]);
+  expect(state.reads).toBe(0);
+});
