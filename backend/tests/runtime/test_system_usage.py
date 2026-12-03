@@ -207,7 +207,7 @@ def _usage_client(
 ) -> TestClient:
     """The usage route with its live reads stubbed to literal values."""
 
-    monkeypatch.setattr(usage, "owner_read", lambda: None)
+    monkeypatch.setattr(usage, "owner_read", lambda now=None: None)
     monkeypatch.setattr(usage, "utc_now", lambda: NOW)
     monkeypatch.setattr(
         usage,
@@ -418,3 +418,36 @@ def test_machine_snapshot_reuses_latest_sample_and_active_jobs_exclude_backups(m
     assert [(j.kind, j.state, j.count) for j in jobs] == [("report_scheduling", "running", 1)]
     compiled = str(db.execute.call_args.args[0])
     assert "kind != :kind_1" in compiled
+
+
+def test_owner_read_refreshes_stale_samples_and_reuses_cached_processes(monkeypatch):
+    monkeypatch.setattr(usage, "_ensure_sampler", lambda: None)
+    recorded: list[str] = []
+
+    def fake_sample() -> usage._MachineSample:
+        recorded.append("sample")
+        return usage._MachineSample(at=NOW, cpu_percent=25.0, memory_percent=50.0)
+
+    sample_proc = ProcessUsage(
+        label="API server", cpu_percent=14.0, memory_bytes=1024, started_at=NOW
+    )
+    monkeypatch.setattr(usage, "_sample_machine", fake_sample)
+    monkeypatch.setattr(usage, "_process_entries", lambda: [sample_proc])
+
+    with usage._history_lock:
+        usage._history.clear()
+        usage._cached_process_entries = []
+        usage._history.append(
+            usage._MachineSample(
+                at=NOW - timedelta(minutes=11), cpu_percent=99.0, memory_percent=99.0
+            )
+        )
+    try:
+        usage.owner_read(NOW)
+        assert recorded == ["sample"]
+        assert usage._machine_snapshot().cpu_percent == 25.0
+        assert usage._latest_processes() == [sample_proc]
+    finally:
+        with usage._history_lock:
+            usage._history.clear()
+            usage._cached_process_entries = []

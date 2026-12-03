@@ -89,6 +89,7 @@ _request_lock = threading.Lock()
 _requests: deque[_RequestSample] = deque(maxlen=REQUEST_BUFFER)
 _history_lock = threading.Lock()
 _history: deque[_MachineSample] = deque(maxlen=HISTORY_BUFFER)
+_cached_process_entries: list[ProcessUsage] = []
 _process_lock = threading.Lock()
 _processes: dict[int, psutil.Process] = {}
 _sampler_lock = threading.Lock()
@@ -118,15 +119,17 @@ def record_request(
         pass  # A response was already produced; losing one telemetry entry is fine.
 
 
-def owner_read() -> None:
-    """One authorized read: keep the sampler alive and answer with data at once."""
+def owner_read(now: datetime | None = None) -> None:
+    """One authorized read: keep the sampler alive and answer with fresh data."""
 
     global _last_owner_read
     _last_owner_read = monotonic()
     _ensure_sampler()
+    current = now or utc_now()
+    stale_after = timedelta(seconds=SAMPLE_SECONDS * 2)
     with _history_lock:
-        empty = not _history
-    if empty:
+        stale = not _history or (current - _history[-1].at) > stale_after
+    if stale:
         _record_machine_sample()
 
 
@@ -154,12 +157,21 @@ def _sample_machine() -> _MachineSample:
 
 
 def _record_machine_sample() -> None:
+    global _cached_process_entries
     try:
         sample = _sample_machine()
+        entries = _process_entries()
     except Exception:
         return
     with _history_lock:
         _history.append(sample)
+        _cached_process_entries = entries
+
+
+def _latest_processes() -> list[ProcessUsage]:
+    with _history_lock:
+        cached = list(_cached_process_entries)
+    return cached if cached else _process_entries()
 
 
 def _ensure_sampler() -> None:
@@ -179,11 +191,6 @@ def _sampler_loop() -> None:
     while not _stop_sampler.wait(SAMPLE_SECONDS):
         if monotonic() - _last_owner_read >= READ_KEEPALIVE_SECONDS:
             break
-        # The process read primes the per-process CPU deltas and drops dead processes.
-        try:
-            _process_entries()
-        except Exception:
-            pass
         _record_machine_sample()
 
 
@@ -450,8 +457,8 @@ def system_usage(db: Session, person: User) -> SystemUsageResponse:
     """The whole usage read; the route already proved the owner (LU-C2, LU-C5)."""
 
     now = utc_now()
-    owner_read()
-    processes = _process_entries()
+    owner_read(now)
+    processes = _latest_processes()
     storage, database_history = usage_storage.storage_and_history(db, now)
     request_summary, request_timeline = request_summary_and_timeline(now)
     return SystemUsageResponse(
