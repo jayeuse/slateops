@@ -23,6 +23,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.users.models import User
 from app.systems.manage.backups.service import BackupStateError, installation_id
 from app.systems.manage.health import installation, usage_storage
@@ -484,7 +485,7 @@ def system_usage(db: Session, person: User) -> SystemUsageResponse:
     return SystemUsageResponse(
         sampled_at=now,
         collecting_since=_collecting_since,
-        process_count=max(1, len(processes)),
+        process_count=max(len(processes), get_settings().api_workers, 1),
         machine=_machine_snapshot(),
         history=_history_points(now),
         processes=processes,

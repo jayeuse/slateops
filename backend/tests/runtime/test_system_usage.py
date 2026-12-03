@@ -909,3 +909,36 @@ def test_usage_storage_helpers_downsample_db_fallback_and_disk(monkeypatch):
 
     monkeypatch.setattr(usage_storage.psutil, "disk_usage", broken_disk)
     assert usage_storage._disk_usage() == (0, 0)
+
+
+def test_system_usage_reports_configured_api_workers_as_minimum_process_count(monkeypatch):
+    from app.systems.manage.health.schemas import MachineSnapshot, StorageSnapshot, UsageJobs
+
+    monkeypatch.setattr(usage, "owner_read", lambda _now=None: None)
+    monkeypatch.setattr(usage, "_latest_processes", lambda: [])
+    monkeypatch.setattr(usage, "database_connections", lambda _db: [])
+    monkeypatch.setattr(usage, "_usage_jobs", lambda _db, _person: UsageJobs(workers=[], active=[]))
+    monkeypatch.setattr(
+        usage,
+        "_machine_snapshot",
+        lambda: MachineSnapshot(
+            cpu_percent=10.0, cpu_count=4, memory_used_bytes=100, memory_total_bytes=1000
+        ),
+    )
+    monkeypatch.setattr(
+        usage_storage,
+        "storage_and_history",
+        lambda _db, _now: (
+            StorageSnapshot(
+                database_bytes=100,
+                files_bytes=50,
+                disk_used_bytes=10,
+                disk_total_bytes=100,
+                pool_max=20,
+            ),
+            [],
+        ),
+    )
+    monkeypatch.setattr(usage, "get_settings", lambda: SimpleNamespace(api_workers=4))
+    response = usage.system_usage(Mock(spec=Session), Mock())
+    assert response.process_count == 4
