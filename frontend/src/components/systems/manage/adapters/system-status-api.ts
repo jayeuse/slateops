@@ -179,6 +179,42 @@ const systemUsageSchema = z
         ),
       })
       .strict(),
+    storage: z
+      .object({
+        database_bytes: count.nullable(),
+        files_bytes: count.nullable(),
+        disk_used_bytes: count,
+        disk_total_bytes: count,
+        pool_max: count,
+      })
+      .strict(),
+    database_history: z.array(
+      z
+        .object({
+          at: instant,
+          database_bytes: count.nullable(),
+          data_ms: count.nullable(),
+        })
+        .strict(),
+    ),
+    request_summary: z
+      .object({
+        total: count,
+        ok: count,
+        client_error: count,
+        failed: count,
+      })
+      .strict(),
+    request_timeline: z.array(
+      z
+        .object({
+          at: instant,
+          ok: count,
+          client_error: count,
+          failed: count,
+        })
+        .strict(),
+    ),
     routes: z.array(
       z
         .object({

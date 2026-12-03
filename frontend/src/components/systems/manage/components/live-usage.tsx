@@ -162,6 +162,16 @@ const routesChartConfig = {
   p95_ms: { label: "Slowest 1 in 20 (p95)", color: "var(--chart-5)" },
 } satisfies ChartConfig;
 
+const databaseChartConfig = {
+  database_mb: { label: "Database size", color: "var(--chart-3)" },
+} satisfies ChartConfig;
+
+const trafficChartConfig = {
+  ok: { label: "OK (2xx/3xx)", color: "var(--chart-1)" },
+  client_error: { label: "Rejected (4xx)", color: "var(--chart-2)" },
+  failed: { label: "Failed (5xx)", color: "var(--chart-5)" },
+} satisfies ChartConfig;
+
 // Formatting helpers: the workspace region when it is known, the device
 // format otherwise.
 function formatTime(
@@ -388,9 +398,103 @@ function RouteBarTooltip({
   );
 }
 
-/** The whole owner-only tab: a top band over two panes (LU-C1). */
+type DatabaseChartPoint = {
+  at: string;
+  database_bytes: number;
+  database_mb: number;
+  data_ms: number | null;
+};
+
+function isDatabaseChartPoint(value: unknown): value is DatabaseChartPoint {
+  if (typeof value !== "object" || value === null) return false;
+  const point = value as Record<string, unknown>;
+  return (
+    typeof point.at === "string" &&
+    typeof point.database_bytes === "number" &&
+    typeof point.database_mb === "number"
+  );
+}
+
+function DatabaseAreaTooltip({
+  active,
+  payload,
+  region,
+}: {
+  active?: boolean;
+  payload?: readonly { payload?: unknown }[];
+  region: WorkspaceRegion | undefined;
+}) {
+  const point = payload?.[0]?.payload;
+  if (!active || !isDatabaseChartPoint(point)) return null;
+  return (
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+      <p className="font-medium tabular-nums">
+        {formatStamp(point.at, region)}
+      </p>
+      <p className="tabular-nums">
+        Database {sizeText(point.database_bytes, region)}
+      </p>
+      {typeof point.data_ms === "number" ? (
+        <p className="text-muted-foreground tabular-nums">
+          Readiness check {msText(point.data_ms, region)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type TrafficChartPoint = {
+  at: string;
+  ok: number;
+  client_error: number;
+  failed: number;
+};
+
+function isTrafficChartPoint(value: unknown): value is TrafficChartPoint {
+  if (typeof value !== "object" || value === null) return false;
+  const point = value as Record<string, unknown>;
+  return (
+    typeof point.at === "string" &&
+    typeof point.ok === "number" &&
+    typeof point.client_error === "number" &&
+    typeof point.failed === "number"
+  );
+}
+
+function TrafficBarTooltip({
+  active,
+  payload,
+  region,
+}: {
+  active?: boolean;
+  payload?: readonly { payload?: unknown }[];
+  region: WorkspaceRegion | undefined;
+}) {
+  const point = payload?.[0]?.payload;
+  if (!active || !isTrafficChartPoint(point)) return null;
+  const total = point.ok + point.client_error + point.failed;
+  const errorPct =
+    total > 0
+      ? Math.round(((point.client_error + point.failed) / total) * 100)
+      : 0;
+  return (
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+      <p className="font-medium tabular-nums">
+        {formatClock(point.at, region)} · {countText(total, region)} requests
+      </p>
+      <p className="text-muted-foreground tabular-nums">
+        OK {countText(point.ok, region)} · Rejected{" "}
+        {countText(point.client_error, region)} · Failed{" "}
+        {countText(point.failed, region)} ({errorPct}% non-2xx)
+      </p>
+    </div>
+  );
+}
+
+/** The whole owner-only tab: a top band over Graphs or Logs & details (LU-C1). */
 export function LiveUsage() {
   const region = useWorkspaceRegion();
+  const [view, setView] = useState<"graphs" | "details">("graphs");
   const [paused, setPaused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const usage = useQuery({
@@ -424,12 +528,8 @@ export function LiveUsage() {
   const jobsWaiting = activeJobs
     .filter((job) => job.state !== "running")
     .reduce((total, job) => total + job.count, 0);
-  const routes = data?.routes ?? [];
-  const requestTotal = routes.reduce((total, route) => total + route.count, 0);
-  const requestFailed = routes.reduce(
-    (total, route) => total + route.failed,
-    0,
-  );
+  const requestTotal = data?.request_summary.total ?? 0;
+  const requestFailed = data?.request_summary.failed ?? 0;
 
   if (refused) {
     return (
@@ -510,6 +610,30 @@ export function LiveUsage() {
           </LoadingRegion>
           <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:justify-end">
+              <div
+                role="group"
+                aria-label="Live usage view"
+                className="border-border bg-muted/40 inline-flex rounded-[var(--radius)] border p-0.5"
+              >
+                <Button
+                  type="button"
+                  variant={view === "graphs" ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={view === "graphs"}
+                  onClick={() => setView("graphs")}
+                >
+                  Graphs
+                </Button>
+                <Button
+                  type="button"
+                  variant={view === "details" ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={view === "details"}
+                  onClick={() => setView("details")}
+                >
+                  Logs &amp; details
+                </Button>
+              </div>
               {data ? (
                 <p className="text-muted-foreground text-sm tabular-nums">
                   Updated {formatTime(data.sampled_at, region)}
@@ -569,26 +693,45 @@ export function LiveUsage() {
         ) : null}
       </section>
 
-      <div
-        className={cn(
-          "grid min-w-0 gap-4 xl:min-h-[15rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-hidden",
-        )}
-      >
-        <div data-usage-pane="machine" className={paneClassName}>
-          <MachineChartCard data={data} loading={loading} region={region} />
-          <MachineProcessesCard
-            data={data}
-            loading={loading}
-            region={region}
-            nowMs={data ? Date.parse(data.sampled_at) : 0}
-          />
-          <MachineJobsCard data={data} loading={loading} region={region} />
+      {view === "graphs" ? (
+        <div
+          className={cn(
+            "grid min-w-0 gap-4 xl:min-h-[15rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-hidden",
+          )}
+        >
+          <div data-usage-pane="machine" className={paneClassName}>
+            <MachineChartCard data={data} loading={loading} region={region} />
+            <DatabaseStorageCard
+              data={data}
+              loading={loading}
+              region={region}
+            />
+          </div>
+          <div data-usage-pane="requests" className={paneClassName}>
+            <RoutesCard data={data} loading={loading} region={region} />
+            <RequestTrafficCard data={data} loading={loading} region={region} />
+          </div>
         </div>
-        <div data-usage-pane="requests" className={paneClassName}>
-          <RoutesCard data={data} loading={loading} region={region} />
-          <LiveRequestLogCard data={data} loading={loading} region={region} />
+      ) : (
+        <div
+          className={cn(
+            "grid min-w-0 gap-4 xl:min-h-[15rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-hidden",
+          )}
+        >
+          <div data-usage-pane="machine" className={paneClassName}>
+            <MachineProcessesCard
+              data={data}
+              loading={loading}
+              region={region}
+              nowMs={data ? Date.parse(data.sampled_at) : 0}
+            />
+            <MachineJobsCard data={data} loading={loading} region={region} />
+          </div>
+          <div data-usage-pane="requests" className={paneClassName}>
+            <LiveRequestLogCard data={data} loading={loading} region={region} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -1302,6 +1445,227 @@ function LiveRequestLogCard({
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Database size & probe trend over 30 days plus files, disk, and pool summary. */
+function DatabaseStorageCard({
+  data,
+  loading,
+  region,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+}) {
+  const storage = data?.storage ?? null;
+  const dataConn =
+    data?.database_connections.find((entry) => entry.part === "data") ?? null;
+  const diskPercent =
+    storage && storage.disk_total_bytes > 0
+      ? (storage.disk_used_bytes / storage.disk_total_bytes) * 100
+      : 0;
+  const diskHigh = diskPercent >= HIGH_PERCENT;
+  const points = (data?.database_history ?? [])
+    .filter((entry) => entry.database_bytes !== null)
+    .map((entry) => ({
+      at: entry.at,
+      database_bytes: entry.database_bytes ?? 0,
+      database_mb: (entry.database_bytes ?? 0) / 1_000_000,
+      data_ms: entry.data_ms,
+    }));
+
+  return (
+    <section
+      aria-labelledby="live-usage-database"
+      className={cn(cardClassName, "flex min-w-0 flex-col")}
+    >
+      <CardHeader id="live-usage-database">
+        Database &amp; storage (last 30 days)
+      </CardHeader>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <LoadingRegion
+          loading={loading}
+          label="Loading live usage"
+          skeleton={<Skeleton className="h-48 w-full" />}
+        >
+          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
+              <p className="text-muted-foreground">Database</p>
+              <p className="mt-0.5 font-semibold tabular-nums">
+                {storage?.database_bytes !== null && storage
+                  ? sizeText(storage.database_bytes, region)
+                  : "—"}
+              </p>
+            </div>
+            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
+              <p className="text-muted-foreground">Uploaded files</p>
+              <p className="mt-0.5 font-semibold tabular-nums">
+                {storage?.files_bytes !== null && storage
+                  ? sizeText(storage.files_bytes, region)
+                  : "—"}
+              </p>
+            </div>
+            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
+              <p className="text-muted-foreground">Server disk</p>
+              <p
+                className={cn(
+                  "mt-0.5 font-semibold tabular-nums",
+                  diskHigh && "text-warn-text",
+                )}
+              >
+                {storage && storage.disk_total_bytes > 0
+                  ? `${diskHigh ? "High · " : ""}${percentText(diskPercent)}`
+                  : "—"}
+              </p>
+            </div>
+            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
+              <p className="text-muted-foreground">DB pool</p>
+              <p className="mt-0.5 font-semibold tabular-nums">
+                {storage && dataConn
+                  ? `${countText(dataConn.open, region)} / ${countText(storage.pool_max, region)}`
+                  : storage
+                    ? `0 / ${countText(storage.pool_max, region)}`
+                    : "—"}
+              </p>
+            </div>
+          </div>
+          {points.length > 0 ? (
+            <ChartContainer
+              config={databaseChartConfig}
+              className="mt-2 h-[11.5rem] w-full"
+            >
+              <AreaChart
+                data={points}
+                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="at"
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={32}
+                  tickFormatter={(value: string) => formatClock(value, region)}
+                />
+                <YAxis
+                  width={56}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value: number) =>
+                    sizeText(value * 1_000_000, region)
+                  }
+                />
+                <ChartTooltip
+                  content={<DatabaseAreaTooltip region={region} />}
+                />
+                <Area
+                  dataKey="database_mb"
+                  type="monotone"
+                  isAnimationActive={false}
+                  stroke="var(--color-database_mb)"
+                  fill="var(--color-database_mb)"
+                  fillOpacity={0.18}
+                  strokeWidth={2}
+                />
+                <Legend content={<ChartLegendContent />} />
+              </AreaChart>
+            </ChartContainer>
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">
+              No database samples yet.
+            </p>
+          )}
+        </LoadingRegion>
+      </div>
+    </section>
+  );
+}
+
+/** Per-minute request traffic and error rate over the last 15 minutes. */
+function RequestTrafficCard({
+  data,
+  loading,
+  region,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+}) {
+  const timeline = data?.request_timeline ?? [];
+  return (
+    <section
+      aria-labelledby="live-usage-traffic"
+      className={cn(
+        cardClassName,
+        "flex min-w-0 flex-col xl:min-h-0 xl:flex-1",
+      )}
+    >
+      <CardHeader id="live-usage-traffic">
+        Request traffic &amp; errors (last 15 min)
+      </CardHeader>
+      <div className="px-4 py-3">
+        <LoadingRegion
+          loading={loading}
+          label="Loading live usage"
+          skeleton={<Skeleton className="h-[13.5rem] w-full" />}
+        >
+          {timeline.length > 0 ? (
+            <ChartContainer
+              config={trafficChartConfig}
+              className="h-[13.5rem] w-full"
+            >
+              <BarChart
+                data={timeline}
+                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="at"
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={24}
+                  tickFormatter={(value: string) => formatClock(value, region)}
+                />
+                <YAxis
+                  width={36}
+                  allowDecimals={false}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <ChartTooltip
+                  cursor={false}
+                  content={<TrafficBarTooltip region={region} />}
+                />
+                <Legend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="ok"
+                  stackId="requests"
+                  isAnimationActive={false}
+                  fill="var(--color-ok)"
+                />
+                <Bar
+                  dataKey="client_error"
+                  stackId="requests"
+                  isAnimationActive={false}
+                  fill="var(--color-client_error)"
+                />
+                <Bar
+                  dataKey="failed"
+                  stackId="requests"
+                  isAnimationActive={false}
+                  fill="var(--color-failed)"
+                  radius={[3, 3, 0, 0]}
+                />
+              </BarChart>
+            </ChartContainer>
+          ) : (
+            <p className="text-muted-foreground py-12 text-center text-sm">
+              No requests in the last 15 minutes.
+            </p>
+          )}
+        </LoadingRegion>
+      </div>
     </section>
   );
 }
