@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.base_model import utc_now
 from app.systems.access.users.models import User
 from app.systems.manage.backups.service import BackupStateError, installation_id
-from app.systems.manage.health import installation
+from app.systems.manage.health import installation, usage_storage
 from app.systems.manage.health.schemas import (
     ActiveJobCount,
     DatabaseConnections,
@@ -33,6 +33,8 @@ from app.systems.manage.health.schemas import (
     MachineSnapshot,
     ProcessUsage,
     RecentRequest,
+    RequestSummary,
+    RequestTimelinePoint,
     RouteTiming,
     SystemUsageResponse,
     UsageJobs,
@@ -271,12 +273,15 @@ def _machine_snapshot() -> MachineSnapshot:
     )
 
 
-def _history_points() -> list[MachineHistoryPoint]:
+def _history_points(now: datetime) -> list[MachineHistoryPoint]:
+    cutoff = now - ROUTE_WINDOW
     with _history_lock:
         return [
-            MachineHistoryPoint(at=sample.at, cpu_percent=sample.cpu_percent,
-                                memory_percent=sample.memory_percent)
+            MachineHistoryPoint(
+                at=sample.at, cpu_percent=sample.cpu_percent, memory_percent=sample.memory_percent
+            )
             for sample in _history
+            if sample.at >= cutoff
         ]
 
 
@@ -398,21 +403,63 @@ def recent_requests() -> list[RecentRequest]:
     ]
 
 
+def request_summary_and_timeline(
+    now: datetime,
+) -> tuple[RequestSummary, list[RequestTimelinePoint]]:
+    """Whole-window request counts and 1-minute traffic buckets across all routes."""
+
+    cutoff = now - ROUTE_WINDOW
+    with _request_lock:
+        windowed = [sample for sample in _requests if sample.at >= cutoff]
+    ok = 0
+    client_error = 0
+    failed = 0
+    buckets: dict[datetime, list[int]] = {}
+    for sample in windowed:
+        minute = sample.at.replace(second=0, microsecond=0)
+        counts = buckets.setdefault(minute, [0, 0, 0])
+        if sample.status >= 500:
+            failed += 1
+            counts[2] += 1
+        elif sample.status >= 400:
+            client_error += 1
+            counts[1] += 1
+        else:
+            ok += 1
+            counts[0] += 1
+    timeline = [
+        RequestTimelinePoint(
+            at=minute, ok=counts[0], client_error=counts[1], failed=counts[2]
+        )
+        for minute, counts in sorted(buckets.items())
+    ]
+    return (
+        RequestSummary(total=len(windowed), ok=ok, client_error=client_error, failed=failed),
+        timeline,
+    )
+
+
 def system_usage(db: Session, person: User) -> SystemUsageResponse:
     """The whole usage read; the route already proved the owner (LU-C2, LU-C5)."""
 
     now = utc_now()
     owner_read()
     processes = _process_entries()
+    storage, database_history = usage_storage.storage_and_history(db, now)
+    request_summary, request_timeline = request_summary_and_timeline(now)
     return SystemUsageResponse(
         sampled_at=now,
         collecting_since=_collecting_since,
         process_count=max(1, len(processes)),
         machine=_machine_snapshot(),
-        history=_history_points(),
+        history=_history_points(now),
         processes=processes,
         database_connections=database_connections(db),
         jobs=_usage_jobs(db, person),
+        storage=storage,
+        database_history=database_history,
+        request_summary=request_summary,
+        request_timeline=request_timeline,
         routes=route_timings(now),
         requests=recent_requests(),
     )

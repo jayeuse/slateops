@@ -153,6 +153,42 @@ class RecentRequest(BaseModel):
     reference: str
 
 
+class RequestSummary(BaseModel):
+    """Whole-window request counts across all routes, not capped to the top-10 chart."""
+
+    total: int
+    ok: int
+    client_error: int
+    failed: int
+
+
+class RequestTimelinePoint(BaseModel):
+    """One 1-minute bucket of request volume and errors over the last 15 minutes."""
+
+    at: datetime
+    ok: int
+    client_error: int
+    failed: int
+
+
+class DatabaseHistoryPoint(BaseModel):
+    """One database size and readiness latency sample from the 30-day history."""
+
+    at: datetime
+    database_bytes: int | None
+    data_ms: int | None
+
+
+class StorageSnapshot(BaseModel):
+    """Current database size, uploaded files size, server disk usage, and DB pool limit."""
+
+    database_bytes: int | None
+    files_bytes: int | None
+    disk_used_bytes: int
+    disk_total_bytes: int
+    pool_max: int
+
+
 class SystemUsageResponse(BaseModel):
     """Live installation load for the installation owner only (LU-C2 to LU-C5, LU-C9)."""
 
@@ -164,5 +200,9 @@ class SystemUsageResponse(BaseModel):
     processes: list[ProcessUsage]
     database_connections: list[DatabaseConnections]
     jobs: UsageJobs
+    storage: StorageSnapshot
+    database_history: list[DatabaseHistoryPoint]
+    request_summary: RequestSummary
+    request_timeline: list[RequestTimelinePoint]
     routes: list[RouteTiming]
     requests: list[RecentRequest]
