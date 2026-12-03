@@ -123,8 +123,11 @@ def storage_and_history(
     files_bytes = _org_files_bytes(db, tick)
     disk_used, disk_total = _disk_usage()
     settings = get_settings()
+    # Include readiness, LISTEN, and invalidation publisher connections per API worker.
+    aux_connections = 3
     pool_max = int(
-        (settings.database_pool_size + settings.database_max_overflow) * settings.api_workers
+        (settings.database_pool_size + settings.database_max_overflow + aux_connections)
+        * settings.api_workers
     )
     return (
         StorageSnapshot(
