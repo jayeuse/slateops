@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -16,12 +16,21 @@ from app.common.dependencies.auth import (
 from app.common.listing.schemas import PaginationMetadata
 from app.core.base_model import utc_now
 from app.core.database import get_db
-from app.systems.access.users.models import User
-from app.systems.manage.health import diagnostics, history, installation, organization, service
+from app.systems.access.users.membership import current_membership, is_platform_operator
+from app.systems.access.users.models import User, UserRole
+from app.systems.manage.health import (
+    diagnostics,
+    history,
+    installation,
+    organization,
+    service,
+    usage,
+)
 from app.systems.manage.health.schemas import (
     HealthPeriod,
     HealthPeriodListResponse,
     SystemStatusResponse,
+    SystemUsageResponse,
 )
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -82,6 +91,28 @@ def list_system_health_periods(
         ),
         oldest_sample_at=current.oldest_sample_at,
     )
+
+
+@router.get(
+    "/usage",
+    response_model=SystemUsageResponse,
+    operation_id="get_system_usage",
+)
+def get_system_usage(person: Person, db: Database) -> SystemUsageResponse:
+    """Live installation load for the owner; hidden for everyone else, so never a 403."""
+
+    # No pooled connection may idle in a transaction while machine values are read.
+    db.rollback()
+    membership = current_membership(db, person)
+    if (
+        membership is None
+        or membership.role != UserRole.ADMIN
+        or not is_platform_operator(db, person.id)
+    ):
+        raise HTTPException(404, detail="Not found")
+    response = usage.system_usage(db, person)
+    db.rollback()
+    return response
 
 
 def _download(content: BaseModel, name: str) -> JSONResponse:

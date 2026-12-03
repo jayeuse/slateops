@@ -1,0 +1,407 @@
+"""In-memory request telemetry and the lazy machine sampler (LU-C2 to LU-C5, LU-C9).
+
+The collector keeps the last 5000 finished API requests in a bounded ring. One entry
+is the route template, the method, the status, the duration and the last 8 characters
+of the request ID: never a raw URL, a query string, an identifier or personal data.
+A daemon thread samples the machine every 5 seconds only while an owner reads the
+usage page and stops 10 minutes after the last read, so an idle installation pays
+nothing. Nothing here writes audit or security rows.
+"""
+
+import math
+import threading
+from collections import deque
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from statistics import median
+from time import monotonic
+from uuid import UUID
+
+import psutil
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.core.base_model import utc_now
+from app.systems.access.users.models import User
+from app.systems.manage.backups.service import BackupStateError, installation_id
+from app.systems.manage.health import installation
+from app.systems.manage.health.schemas import (
+    ActiveJobCount,
+    DatabaseConnections,
+    MachineHistoryPoint,
+    MachineSnapshot,
+    ProcessUsage,
+    RecentRequest,
+    RouteTiming,
+    SystemUsageResponse,
+    UsageJobs,
+)
+from app.systems.manage.jobs import registry
+
+EXCLUDED_ROUTES = frozenset({"/api/system/usage", "/api/health", "/api/ready"})
+REQUEST_BUFFER = 5000
+HISTORY_BUFFER = 180
+SAMPLE_SECONDS = 5.0
+READ_KEEPALIVE_SECONDS = 600.0
+ROUTE_WINDOW = timedelta(minutes=15)
+ROUTES_SHOWN = 10
+REQUESTS_SHOWN = 200
+
+ACTIVE_JOB_STATES = ("pending", "running", "queued")
+_ROLE_PARTS: dict[str, str] = {
+    "slateops_runtime": "data",
+    "slateops_owner": "data",
+    "supabase_auth_admin": "signing_in",
+    "supabase_storage_admin": "files",
+}
+_PART_ORDER: tuple[str, ...] = ("data", "signing_in", "files", "other")
+_PART_LABELS: dict[str, str] = {
+    "data": "Saving and loading your data",
+    "signing_in": "Signing in",
+    "files": "Files and pictures",
+    "other": "Other",
+}
+_NAME_HINTS = ("python", "uv", "uvicorn")
+
+
+@dataclass(frozen=True, slots=True)
+class _RequestSample:
+    at: datetime
+    method: str
+    route: str
+    status: int
+    duration_ms: int
+    reference: str
+
+
+@dataclass(frozen=True, slots=True)
+class _MachineSample:
+    at: datetime
+    cpu_percent: float
+    memory_percent: float
+
+
+_collecting_since = utc_now()
+_request_lock = threading.Lock()
+_requests: deque[_RequestSample] = deque(maxlen=REQUEST_BUFFER)
+_history_lock = threading.Lock()
+_history: deque[_MachineSample] = deque(maxlen=HISTORY_BUFFER)
+_process_lock = threading.Lock()
+_processes: dict[int, psutil.Process] = {}
+_sampler_lock = threading.Lock()
+_sampler_thread: threading.Thread | None = None
+_last_owner_read = monotonic()
+_stop_sampler = threading.Event()
+
+
+def request_reference(request_id: UUID | str) -> str:
+    """The last 8 characters of the request ID; enough to match a log line, no more."""
+
+    return str(request_id)[-8:]
+
+
+def record_request(
+    *, method: str, route: str, status: int, duration_ms: int, reference: str
+) -> None:
+    """Store one finished request. Telemetry never fails or delays the response."""
+
+    if route in EXCLUDED_ROUTES:
+        return
+    sample = _RequestSample(utc_now(), method, route, status, duration_ms, reference)
+    try:
+        with _request_lock:
+            _requests.append(sample)
+    except Exception:
+        pass  # A response was already produced; losing one telemetry entry is fine.
+
+
+def owner_read() -> None:
+    """One authorized read: keep the sampler alive and answer with data at once."""
+
+    global _last_owner_read
+    _last_owner_read = monotonic()
+    _ensure_sampler()
+    with _history_lock:
+        empty = not _history
+    if empty:
+        _record_machine_sample()
+
+
+def stop_sampler() -> bool:
+    """Stop the sampler thread; the next owner read starts a fresh one."""
+
+    _stop_sampler.set()
+    thread = _sampler_thread
+    if thread is not None:
+        thread.join(timeout=SAMPLE_SECONDS * 2)
+        return not thread.is_alive()
+    return True
+
+
+def _sample_machine() -> _MachineSample:
+    cpu = float(psutil.cpu_percent(interval=None))
+    memory = psutil.virtual_memory()
+    return _MachineSample(at=utc_now(), cpu_percent=cpu, memory_percent=float(memory.percent))
+
+
+def _record_machine_sample() -> None:
+    try:
+        sample = _sample_machine()
+    except Exception:
+        return
+    with _history_lock:
+        _history.append(sample)
+
+
+def _ensure_sampler() -> None:
+    global _sampler_thread
+    with _sampler_lock:
+        if _sampler_thread is not None and _sampler_thread.is_alive():
+            return
+        _stop_sampler.clear()
+        thread = threading.Thread(
+            target=_sampler_loop, name="slateops-usage-sampler", daemon=True
+        )
+        thread.start()
+        _sampler_thread = thread
+
+
+def _sampler_loop() -> None:
+    while not _stop_sampler.wait(SAMPLE_SECONDS):
+        if monotonic() - _last_owner_read >= READ_KEEPALIVE_SECONDS:
+            break
+        # The process read primes the per-process CPU deltas and drops dead processes.
+        try:
+            _process_entries()
+        except Exception:
+            pass
+        _record_machine_sample()
+
+
+def _tracked(pid: int) -> psutil.Process | None:
+    """Reuse the Process object so CPU deltas survive across reads and sampler ticks."""
+
+    with _process_lock:
+        existing = _processes.get(pid)
+    if existing is not None:
+        return existing
+    try:
+        fresh = psutil.Process(pid)
+        fresh.cpu_percent(interval=None)
+    except (psutil.Error, OSError, ValueError):
+        return None
+    with _process_lock:
+        _processes[pid] = fresh
+    return fresh
+
+
+def _forget_process(pid: int) -> None:
+    with _process_lock:
+        _processes.pop(pid, None)
+
+
+def _is_api_process(proc: psutil.Process) -> bool:
+    """Whether a surrounding process belongs to the API server, never its full command."""
+
+    try:
+        name = proc.name().lower()
+    except psutil.Error:
+        return False
+    if any(hint in name for hint in _NAME_HINTS):
+        return True
+    try:
+        return "uvicorn" in " ".join(proc.cmdline()).lower()
+    except psutil.Error:
+        return False
+
+
+def _process_entries() -> list[ProcessUsage]:
+    """This API process plus the API launcher and worker processes around it."""
+
+    candidates: list[tuple[str, psutil.Process | None]]
+    try:
+        current = psutil.Process()
+        candidates = [("API server", _tracked(current.pid))]
+        parent = current.parent()
+        if parent is not None and _is_api_process(parent):
+            candidates.append(("API launcher", _tracked(parent.pid)))
+        groups = [current.children(recursive=False)]
+        if parent is not None:
+            groups.append(parent.children(recursive=False))
+        for group in groups:
+            for proc in group:
+                if proc.pid != current.pid and _is_api_process(proc):
+                    candidates.append(("API worker", _tracked(proc.pid)))
+    except (psutil.Error, OSError, ValueError):
+        # A permission or race failure still answers with this process only.
+        candidates = [("API server", _tracked(psutil.Process().pid))]
+    entries: list[ProcessUsage] = []
+    seen: set[int] = set()
+    for label, tracked in candidates:
+        if tracked is None or tracked.pid in seen:
+            continue
+        seen.add(tracked.pid)
+        try:
+            cpu = float(tracked.cpu_percent(interval=None))
+            rss = int(tracked.memory_info().rss)
+            started_at = datetime.fromtimestamp(tracked.create_time(), tz=UTC)
+        except (psutil.Error, OSError, ValueError):
+            _forget_process(tracked.pid)
+            continue
+        entries.append(
+            ProcessUsage(label=label, cpu_percent=cpu, memory_bytes=rss, started_at=started_at)
+        )
+    return entries
+
+
+def _machine_snapshot() -> MachineSnapshot:
+    memory = psutil.virtual_memory()
+    return MachineSnapshot(
+        cpu_percent=float(psutil.cpu_percent(interval=None)),
+        cpu_count=int(psutil.cpu_count() or 0),
+        memory_used_bytes=int(memory.used),
+        memory_total_bytes=int(memory.total),
+    )
+
+
+def _history_points() -> list[MachineHistoryPoint]:
+    with _history_lock:
+        return [
+            MachineHistoryPoint(at=sample.at, cpu_percent=sample.cpu_percent,
+                                memory_percent=sample.memory_percent)
+            for sample in _history
+        ]
+
+
+def database_connections(db: Session) -> list[DatabaseConnections]:
+    """Open database connections per status part; ``[]`` when the read fails."""
+
+    try:
+        with db.begin_nested():
+            rows = db.execute(
+                text(
+                    "SELECT usename, count(*), count(*) FILTER (WHERE state = 'active') "
+                    "FROM pg_stat_activity GROUP BY 1"
+                )
+            ).all()
+    except SQLAlchemyError:
+        return []
+    open_counts: dict[str, int] = {}
+    active_counts: dict[str, int] = {}
+    for usename, opened, active in rows:
+        part = _ROLE_PARTS.get(str(usename), "other")
+        open_counts[part] = open_counts.get(part, 0) + int(opened)
+        if part == "data":
+            active_counts[part] = active_counts.get(part, 0) + int(active)
+    return [
+        DatabaseConnections(
+            part=part,
+            label=_PART_LABELS[part],
+            open=open_counts[part],
+            # PostgreSQL hides other roles' state from the runtime role (LU-C4).
+            busy=active_counts.get(part) if part == "data" else None,
+        )
+        for part in _PART_ORDER
+        if part in open_counts
+    ]
+
+
+def _active_jobs(db: Session) -> list[ActiveJobCount]:
+    try:
+        with db.begin_nested():
+            _statement, columns = registry.jobs_query(installation_id(db))
+            rows = db.execute(
+                select(columns.kind, columns.state, func.count())
+                .where(columns.state.in_(ACTIVE_JOB_STATES))
+                .group_by(columns.kind, columns.state)
+                .order_by(columns.kind, columns.state)
+            ).all()
+    except (BackupStateError, SQLAlchemyError):
+        return []
+    return [
+        ActiveJobCount(kind=str(kind), state=str(state), count=int(count))
+        for kind, state, count in rows
+    ]
+
+
+def _usage_jobs(db: Session, person: User) -> UsageJobs:
+    status = installation.installation_status(db, person)
+    workers = status.workers if status is not None else []
+    return UsageJobs(workers=workers, active=_active_jobs(db))
+
+
+def _percentile(ordered: list[int], fraction: float) -> int:
+    """The nearest-rank value at ``fraction`` of already sorted values."""
+
+    if not ordered:
+        return 0
+    rank = max(1, math.ceil(fraction * len(ordered)))
+    return ordered[min(rank, len(ordered)) - 1]
+
+
+def route_timings(now: datetime) -> list[RouteTiming]:
+    """Route templates of the last 15 minutes, slowest first, at most 10."""
+
+    with _request_lock:
+        windowed = [sample for sample in _requests if sample.at >= now - ROUTE_WINDOW]
+    durations: dict[tuple[str, str], list[int]] = {}
+    failed: dict[tuple[str, str], int] = {}
+    for sample in windowed:
+        key = (sample.method, sample.route)
+        durations.setdefault(key, []).append(sample.duration_ms)
+        if sample.status >= 500:
+            failed[key] = failed.get(key, 0) + 1
+    timings = [
+        RouteTiming(
+            method=method,
+            route=route,
+            count=len(values),
+            p50_ms=int(median(values)),
+            p95_ms=_percentile(sorted(values), 0.95),
+            max_ms=max(values),
+            failed=failed.get((method, route), 0),
+        )
+        for (method, route), values in durations.items()
+    ]
+    timings.sort(key=lambda timing: (-timing.p95_ms, -timing.count, timing.route))
+    return timings[:ROUTES_SHOWN]
+
+
+def recent_requests() -> list[RecentRequest]:
+    """The newest 200 finished requests, newest first."""
+
+    with _request_lock:
+        newest = list(_requests)[-REQUESTS_SHOWN:]
+    newest.reverse()
+    return [
+        RecentRequest(
+            at=sample.at,
+            method=sample.method,
+            route=sample.route,
+            status=sample.status,
+            duration_ms=sample.duration_ms,
+            reference=sample.reference,
+        )
+        for sample in newest
+    ]
+
+
+def system_usage(db: Session, person: User) -> SystemUsageResponse:
+    """The whole usage read; the route already proved the owner (LU-C2, LU-C5)."""
+
+    now = utc_now()
+    owner_read()
+    processes = _process_entries()
+    return SystemUsageResponse(
+        sampled_at=now,
+        collecting_since=_collecting_since,
+        process_count=max(1, len(processes)),
+        machine=_machine_snapshot(),
+        history=_history_points(),
+        processes=processes,
+        database_connections=database_connections(db),
+        jobs=_usage_jobs(db, person),
+        routes=route_timings(now),
+        requests=recent_requests(),
+    )
