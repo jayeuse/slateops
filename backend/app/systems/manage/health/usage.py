@@ -14,7 +14,6 @@ import threading
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from statistics import median
 from time import monotonic
 from uuid import UUID
 
@@ -179,11 +178,7 @@ def _sample_machine() -> _MachineSample:
     cpu = float(psutil.cpu_percent(interval=None))
     memory = psutil.virtual_memory()
     # Derive chart percentage from used/total so the line matches the Memory tile.
-    memory_percent = (
-        round((float(memory.used) / float(memory.total)) * 100, 1)
-        if memory.total > 0
-        else 0.0
-    )
+    memory_percent = round((float(memory.used) / memory.total) * 100, 1) if memory.total else 0.0
     return _MachineSample(at=utc_now(), cpu_percent=cpu, memory_percent=memory_percent)
 
 
@@ -211,9 +206,7 @@ def _ensure_sampler() -> None:
         if _sampler_thread is not None and _sampler_thread.is_alive():
             return
         _stop_sampler.clear()
-        thread = threading.Thread(
-            target=_sampler_loop, name="slateops-usage-sampler", daemon=True
-        )
+        thread = threading.Thread(target=_sampler_loop, name="slateops-usage-sampler", daemon=True)
         thread.start()
         _sampler_thread = thread
 
@@ -307,10 +300,8 @@ def _machine_snapshot() -> MachineSnapshot:
         latest_cpu = _history[-1].cpu_percent if _history else None
     cpu = latest_cpu if latest_cpu is not None else float(psutil.cpu_percent(interval=None))
     return MachineSnapshot(
-        cpu_percent=cpu,
-        cpu_count=int(psutil.cpu_count() or 0),
-        memory_used_bytes=int(memory.used),
-        memory_total_bytes=int(memory.total),
+        cpu_percent=cpu, cpu_count=int(psutil.cpu_count() or 0),
+        memory_used_bytes=int(memory.used), memory_total_bytes=int(memory.total),
     )
 
 
@@ -366,22 +357,16 @@ def _active_jobs(db: Session) -> list[ActiveJobCount]:
     try:
         with db.begin_nested():
             _statement, columns = registry.jobs_query(installation_id(db))
+            # Backups are installation-wide; keep active job counts bound to the org.
             rows = db.execute(
                 select(columns.kind, columns.state, func.count())
-                .where(
-                    columns.state.in_(ACTIVE_JOB_STATES),
-                    # Backups are installation-wide; keep active job counts bound to the org.
-                    columns.kind != "backup",
-                )
+                .where(columns.state.in_(ACTIVE_JOB_STATES), columns.kind != "backup")
                 .group_by(columns.kind, columns.state)
                 .order_by(columns.kind, columns.state)
             ).all()
     except (BackupStateError, SQLAlchemyError):
         return []
-    return [
-        ActiveJobCount(kind=str(kind), state=str(state), count=int(count))
-        for kind, state, count in rows
-    ]
+    return [ActiveJobCount(kind=str(k), state=str(s), count=int(c)) for k, s, c in rows]
 
 
 def _usage_jobs(db: Session, person: User) -> UsageJobs:
@@ -390,41 +375,52 @@ def _usage_jobs(db: Session, person: User) -> UsageJobs:
     return UsageJobs(workers=workers, active=_active_jobs(db))
 
 
-def _percentile(ordered: list[int], fraction: float) -> int:
-    """The nearest-rank value at ``fraction`` of already sorted values."""
+def _weighted_quantile(
+    weighted: list[tuple[int, float]], fraction: float, *, midpoint: bool = False
+) -> int:
+    """Nearest-rank or midpoint quantile over ``(value, weight)`` pairs sorted by value."""
 
-    if not ordered:
+    total = sum(weight for _, weight in weighted)
+    if total <= 0:
         return 0
-    rank = max(1, math.ceil(fraction * len(ordered)))
-    return ordered[min(rank, len(ordered)) - 1]
+    target = fraction * total if midpoint else float(math.ceil(fraction * total))
+    seen = 0.0
+    for idx, (value, weight) in enumerate(weighted):
+        seen += weight
+        if abs(seen - target) < 1e-9 and midpoint and idx + 1 < len(weighted):
+            return (value + weighted[idx + 1][0]) // 2
+        if seen + 1e-9 >= target:
+            return value
+    return weighted[-1][0]
 
 
 def route_timings(now: datetime) -> list[RouteTiming]:
     """Route templates of the last 15 minutes, slowest first, at most 10."""
 
     cutoff = (now - ROUTE_WINDOW).replace(second=0, microsecond=0)
-    grouped: dict[tuple[str, str], _RouteBucket] = {}
+    totals: dict[tuple[str, str], list[int]] = {}
+    weights: dict[tuple[str, str], list[tuple[int, float]]] = {}
     with _request_lock:
         for (minute, method, route), bucket in _route_buckets.items():
-            if not (cutoff <= minute <= now):
+            if not (cutoff <= minute <= now) or not bucket.samples:
                 continue
-            acc = grouped.setdefault((method, route), _RouteBucket())
-            acc.count += bucket.count
-            acc.failed += bucket.failed
-            acc.max_ms = max(acc.max_ms, bucket.max_ms)
-            acc.samples.extend(bucket.samples)
-    timings = [
-        RouteTiming(
-            method=method,
-            route=route,
-            count=acc.count,
-            p50_ms=int(median(acc.samples)),
-            p95_ms=_percentile(sorted(acc.samples), 0.95),
-            max_ms=acc.max_ms,
-            failed=acc.failed,
+            key = (method, route)
+            acc = totals.setdefault(key, [0, 0, 0])
+            acc[0] += bucket.count
+            acc[1] += bucket.failed
+            acc[2] = max(acc[2], bucket.max_ms)
+            weight = bucket.count / len(bucket.samples)
+            weights.setdefault(key, []).extend((val, weight) for val in bucket.samples)
+    timings: list[RouteTiming] = []
+    for (method, route), acc in totals.items():
+        ordered = sorted(weights[(method, route)])
+        timings.append(
+            RouteTiming(
+                method=method, route=route, count=acc[0], failed=acc[1], max_ms=acc[2],
+                p50_ms=_weighted_quantile(ordered, 0.5, midpoint=True),
+                p95_ms=_weighted_quantile(ordered, 0.95),
+            )
         )
-        for (method, route), acc in grouped.items()
-    ]
     timings.sort(key=lambda timing: (-timing.p95_ms, -timing.count, timing.route))
     return timings[:ROUTES_SHOWN]
 

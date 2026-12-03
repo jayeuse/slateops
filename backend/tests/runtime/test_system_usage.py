@@ -574,6 +574,21 @@ def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkey
     assert timings_by_route["/api/a"].failed == 1
     assert timings_by_route["/api/a"].max_ms == 50
 
+    # Traffic-volume weighting keeps a sparse slow minute from skewing high-volume routes.
+    minute_heavy = now.replace(second=0, microsecond=0) - timedelta(minutes=2)
+    minute_light = now.replace(second=0, microsecond=0) - timedelta(minutes=1)
+    usage._route_buckets[(minute_heavy, "GET", "/api/weighted")] = usage._RouteBucket(
+        count=1000, failed=0, max_ms=12, samples=[10, 12]
+    )
+    usage._route_buckets[(minute_light, "GET", "/api/weighted")] = usage._RouteBucket(
+        count=2, failed=0, max_ms=500, samples=[500, 500]
+    )
+    weighted_entry = {item.route: item for item in usage.route_timings(now)}["/api/weighted"]
+    assert weighted_entry.count == 1002
+    assert weighted_entry.p50_ms == 12
+    assert weighted_entry.p95_ms == 12
+    assert weighted_entry.max_ms == 500
+
     # Stale buckets outside the 15-minute window are pruned and broken ring raises are swallowed.
     stale_minute = now.replace(second=0, microsecond=0) - timedelta(minutes=30)
     usage._minute_buckets[stale_minute] = [9, 0, 0]
@@ -814,7 +829,7 @@ def test_process_tracking_jobs_and_percentile(monkeypatch):
     assert len(jobs.workers) == 1
     assert jobs.workers[0].key == "backup_runner"
     assert jobs.active == []
-    assert usage._percentile([], 0.95) == 0
+    assert usage._weighted_quantile([], 0.95) == 0
 
 
 def test_usage_storage_helpers_downsample_db_fallback_and_disk(monkeypatch):
