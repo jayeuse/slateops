@@ -141,16 +141,18 @@ const systemUsageSchema = z
         })
         .strict(),
     ),
-    database_connections: z.array(
-      z
-        .object({
-          part: z.enum(["data", "signing_in", "files", "other"]),
-          label: z.string().min(1),
-          open: count,
-          busy: count.nullable(),
-        })
-        .strict(),
-    ),
+    database_connections: z
+      .array(
+        z
+          .object({
+            part: z.enum(["data", "signing_in", "files", "other"]),
+            label: z.string().min(1),
+            open: count,
+            busy: count.nullable(),
+          })
+          .strict(),
+      )
+      .nullable(),
     jobs: z
       .object({
         workers: z.array(

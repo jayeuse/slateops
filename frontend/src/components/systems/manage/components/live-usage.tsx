@@ -112,7 +112,9 @@ function usageFailure(error: unknown, hasData: boolean): ApiErrorText | null {
 }
 
 type UsageRequest = SystemUsage["requests"][number];
-type ConnectionPart = SystemUsage["database_connections"][number]["part"];
+type ConnectionPart = NonNullable<
+  SystemUsage["database_connections"]
+>[number]["part"];
 
 const CONNECTION_PART_NAMES: Readonly<Record<ConnectionPart, string>> = {
   data: "Data",
@@ -879,9 +881,15 @@ function Connections({
   connections,
   region,
 }: {
-  connections: ReadonlyArray<SystemUsage["database_connections"][number]>;
+  connections: SystemUsage["database_connections"];
   region: WorkspaceRegion | undefined;
 }) {
+  if (connections === null)
+    return (
+      <p className="text-muted-foreground">
+        Database connection counts are unavailable.
+      </p>
+    );
   if (connections.length === 0)
     return (
       <p className="text-muted-foreground">No database connections are open.</p>
@@ -942,7 +950,7 @@ function MachineProcessesCard({
 }) {
   const machine = data?.machine ?? null;
   const processes = data?.processes ?? [];
-  const connections = data?.database_connections ?? [];
+  const connections = data?.database_connections ?? null;
   return (
     <section aria-labelledby="live-usage-processes" className={cardClassName}>
       <CardHeader id="live-usage-processes">Which uses what</CardHeader>
@@ -1460,8 +1468,8 @@ function DatabaseStorageCard({
   region: WorkspaceRegion | undefined;
 }) {
   const storage = data?.storage ?? null;
-  const dataConn =
-    data?.database_connections.find((entry) => entry.part === "data") ?? null;
+  const connections = data?.database_connections ?? null;
+  const dataConn = connections?.find((entry) => entry.part === "data") ?? null;
   const diskPercent =
     storage && storage.disk_total_bytes > 0
       ? (storage.disk_used_bytes / storage.disk_total_bytes) * 100
@@ -1523,11 +1531,9 @@ function DatabaseStorageCard({
             <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
               <p className="text-muted-foreground">DB pool</p>
               <p className="mt-0.5 font-semibold tabular-nums">
-                {storage && dataConn
-                  ? `${countText(dataConn.open, region)} / ${countText(storage.pool_max, region)}`
-                  : storage
-                    ? `0 / ${countText(storage.pool_max, region)}`
-                    : "—"}
+                {storage && connections !== null
+                  ? `${countText(dataConn?.open ?? 0, region)} / ${countText(storage.pool_max, region)}`
+                  : "—"}
               </p>
             </div>
           </div>

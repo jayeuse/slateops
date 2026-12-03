@@ -356,3 +356,31 @@ test("an administrator who does not own the installation gets the closed notice 
   expect(paths.filter((path) => path === "/api/system/usage")).toEqual([]);
   expect(state.reads).toBe(0);
 });
+
+test("an unavailable database connection read shows dashes instead of zero", async ({
+  page,
+}) => {
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  await page.route("**/api/system/usage", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { ...usageBody(), database_connections: null },
+    }),
+  );
+  await page.goto("/manage?view=usage");
+
+  const dbPoolTile = databaseChart(page).getByText("DB pool").locator("..");
+  await expect(dbPoolTile).toContainText("—");
+  await expect(dbPoolTile).not.toContainText("0 / 20");
+
+  await page
+    .getByRole("button", { name: "Logs & details", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Which uses what" })
+      .getByText("Database connection counts are unavailable.", {
+        exact: true,
+      }),
+  ).toBeVisible();
+});
