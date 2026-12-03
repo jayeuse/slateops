@@ -9,6 +9,7 @@ nothing. Nothing here writes audit or security rows.
 """
 
 import math
+import random
 import threading
 from collections import deque
 from dataclasses import dataclass, field
@@ -139,7 +140,7 @@ def record_request(
             rb.max_ms = max(rb.max_ms, duration_ms)
             if len(rb.samples) < _ROUTE_SAMPLE_CAP:
                 rb.samples.append(duration_ms)
-            elif (pos := ((rb.count * 2654435761) >> 16) % rb.count) < _ROUTE_SAMPLE_CAP:
+            elif (pos := random.randrange(rb.count)) < _ROUTE_SAMPLE_CAP:
                 rb.samples[pos] = duration_ms
             for old in [key for key in _minute_buckets if key < stale_minute]:
                 del _minute_buckets[old]

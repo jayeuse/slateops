@@ -547,6 +547,7 @@ def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkey
     small_ring: deque = deque(maxlen=2)
     monkeypatch.setattr(usage, "_requests", small_ring)
     monkeypatch.setattr(usage, "_ROUTE_SAMPLE_CAP", 2)
+    monkeypatch.setattr(usage.random, "randrange", lambda _n: 0)
     usage.record_request(method="GET", route="/api/a", status=200, duration_ms=10, reference="r1")
     usage.record_request(method="GET", route="/api/a", status=200, duration_ms=50, reference="r2")
     usage.record_request(method="GET", route="/api/a", status=500, duration_ms=30, reference="r3")
