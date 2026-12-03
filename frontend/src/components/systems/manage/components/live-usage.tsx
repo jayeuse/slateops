@@ -1,0 +1,1310 @@
+"use client";
+
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  Check,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Copy,
+  Pause,
+  Play,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  ChartContainer,
+  ChartLegendContent,
+  ChartTooltip,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { LoadingRegion } from "@/components/ui/loading-region";
+import { Skeleton } from "@/components/ui/skeleton";
+import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
+import { ApiError } from "@/lib/api";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  type ApiErrorText,
+} from "@/lib/api-errors";
+import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import { cn } from "@/lib/utils";
+
+import {
+  getSystemUsage,
+  type SystemUsage,
+} from "../adapters/system-status-api";
+import {
+  periodLength,
+  sizeText,
+  WORKER_LABELS,
+  type WorkerState,
+} from "../domain/health-rules";
+import { useWorkspaceRegion } from "./backup-time";
+
+/** One poll every 5 seconds while the tab is visible and not paused (LU-C6). */
+const POLL_MS = 5_000;
+/** CPU or memory at or above this share reads as high (LU-C1). */
+const HIGH_PERCENT = 85;
+/** The slow-request filter's cut-off. */
+const SLOW_MS = 500;
+/** How many log rows the table keeps; the server sends the newest first. */
+const LOG_ROW_LIMIT = 200;
+/** Scrolling further down than this pauses new rows in the log (LU-C7). */
+const SCROLL_HOLD_PX = 24;
+/** How long a copied reference shows its confirmation. */
+const COPIED_MS = 4_000;
+
+const CONNECTION_MESSAGE =
+  "Could not connect. Check your connection and try again.";
+
+/**
+ * The Live usage read. It polls because live samples have no invalidation
+ * event; like System health's 60-second read, the interval is background
+ * work, so it never refreshes or extends an idle session
+ * (`getSystemUsage`). A hidden tab is not focused, so the interval pauses
+ * while hidden and resumes when the tab is visible again.
+ */
+const systemUsageOptions = () =>
+  queryOptions({
+    queryKey: ["manage", "system-usage"] as const,
+    queryFn: ({ signal }) => getSystemUsage(signal),
+    // One sample is 5 seconds old at most; a revisit never trusts a stale one.
+    staleTime: 0,
+    refetchInterval: POLL_MS,
+    refetchIntervalInBackground: false,
+  });
+
+/** A failed poll as the tab words it; a refused session shows nothing here. */
+function usageFailure(error: unknown, hasData: boolean): ApiErrorText | null {
+  if (error instanceof ApiError && error.status === 401) return null;
+  if (error instanceof TypeError)
+    return {
+      message: hasData
+        ? `${CONNECTION_MESSAGE} The figures below are from the last successful update.`
+        : CONNECTION_MESSAGE,
+      reference: undefined,
+    };
+  return {
+    message: apiErrorMessage(
+      error,
+      hasData
+        ? "Live usage could not be refreshed. The figures below are from the last successful update."
+        : "Live usage could not be loaded. Try again in a minute.",
+    ),
+    reference: apiErrorReference(error),
+  };
+}
+
+type UsageRequest = SystemUsage["requests"][number];
+type ConnectionPart = SystemUsage["database_connections"][number]["part"];
+
+const CONNECTION_PART_NAMES: Readonly<Record<ConnectionPart, string>> = {
+  data: "Data",
+  signing_in: "Signing in",
+  files: "Files",
+  other: "Other",
+};
+const CONNECTION_PART_ORDER: readonly ConnectionPart[] = [
+  "data",
+  "signing_in",
+  "files",
+  "other",
+];
+
+// A worker's state by shape as well as color; the word always shows (LU-C1).
+const WORKER_STATUS: Readonly<
+  Record<WorkerState, { icon: LucideIcon; className: string; word: string }>
+> = {
+  running: { icon: CircleCheck, className: "text-flow-text", word: "Running" },
+  not_seen: { icon: CircleX, className: "text-danger-text", word: "Not seen" },
+  never_seen: {
+    icon: CircleDashed,
+    className: "text-muted-foreground",
+    word: "Never seen",
+  },
+};
+
+function requestStatus(status: number): {
+  icon: LucideIcon;
+  className: string;
+  word: string;
+} {
+  if (status >= 500)
+    return { icon: CircleX, className: "text-danger-text", word: "Failed" };
+  if (status >= 400)
+    return { icon: CircleAlert, className: "text-warn-text", word: "Rejected" };
+  return { icon: CircleCheck, className: "text-flow-text", word: "OK" };
+}
+
+const machineChartConfig = {
+  cpu_percent: { label: "CPU", color: "var(--chart-1)" },
+  memory_percent: { label: "Memory", color: "var(--chart-2)" },
+} satisfies ChartConfig;
+
+const routesChartConfig = {
+  p50_ms: { label: "Typical (p50)", color: "var(--chart-1)" },
+  p95_ms: { label: "Slowest 1 in 20 (p95)", color: "var(--chart-5)" },
+} satisfies ChartConfig;
+
+// Formatting helpers: the workspace region when it is known, the device
+// format otherwise.
+function formatTime(
+  value: string,
+  region: WorkspaceRegion | undefined,
+): string {
+  return region
+    ? formatWorkspaceDateTime(value, region, { timeStyle: "medium" })
+    : new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }).format(
+        new Date(value),
+      );
+}
+
+function formatClock(
+  value: string,
+  region: WorkspaceRegion | undefined,
+): string {
+  return region
+    ? formatWorkspaceDateTime(value, region, { timeStyle: "short" })
+    : new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(
+        new Date(value),
+      );
+}
+
+function formatStamp(
+  value: string,
+  region: WorkspaceRegion | undefined,
+): string {
+  return region
+    ? formatWorkspaceDateTime(value, region, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(value));
+}
+
+function countText(value: number, region: WorkspaceRegion | undefined): string {
+  return new Intl.NumberFormat(region?.locale).format(value);
+}
+
+function percentText(value: number): string {
+  return `${Math.round(value)}%`;
+}
+
+function msText(value: number, region: WorkspaceRegion | undefined): string {
+  return `${new Intl.NumberFormat(region?.locale, { maximumFractionDigits: 0 }).format(value)} ms`;
+}
+
+function truncateText(value: string, max = 22): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+const cardClassName =
+  "bg-card border-border min-w-0 rounded-[var(--radius)] border";
+
+// The machine pane scrolls alone from 1280px; its last card takes the free
+// height, so no pane shows bare ground under a card (as System health).
+const paneClassName =
+  "relative flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:[&>:last-child]:flex-1";
+
+const linkClassName =
+  "text-action-text inline-flex min-h-11 items-center gap-1 text-sm underline-offset-4 hover:underline xl:min-h-0";
+
+function CardHeader({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div className="border-border flex min-h-14 items-center border-b px-4 py-2">
+      <h2 id={id} data-slot="section-title" className="font-semibold">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+/** One summary number of the top band. */
+function Tile({
+  label,
+  value,
+  detail,
+  warn = false,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  warn?: boolean;
+}) {
+  return (
+    <div className="border-border bg-card min-w-0 rounded-[var(--radius)] border p-3">
+      <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
+      <p
+        className={cn(
+          "mt-1 text-2xl font-semibold tabular-nums",
+          warn && "text-warn-text",
+        )}
+      >
+        {value}
+      </p>
+      <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+        {detail}
+      </p>
+    </div>
+  );
+}
+
+function TileSkeleton() {
+  return (
+    <div className="border-border bg-card rounded-[var(--radius)] border p-3">
+      <Skeleton className="h-3 w-16" />
+      <Skeleton className="mt-2 h-7 w-20" />
+      <Skeleton className="mt-1.5 h-3 w-24" />
+    </div>
+  );
+}
+
+// The charts' custom tooltips read one datum straight off the payload, so
+// they never trust the chart layer's own typing.
+type MachineSample = {
+  at: string;
+  cpu_percent: number;
+  memory_percent: number;
+};
+
+function isMachineSample(value: unknown): value is MachineSample {
+  if (typeof value !== "object" || value === null) return false;
+  const sample = value as Record<string, unknown>;
+  return (
+    typeof sample.at === "string" &&
+    typeof sample.cpu_percent === "number" &&
+    typeof sample.memory_percent === "number"
+  );
+}
+
+type RouteRow = {
+  key: string;
+  method: string;
+  route: string;
+  count: number;
+  p50_ms: number;
+  p95_ms: number;
+  max_ms: number;
+  failed: number;
+};
+
+function isRouteRow(value: unknown): value is RouteRow {
+  if (typeof value !== "object" || value === null) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.method === "string" &&
+    typeof row.route === "string" &&
+    typeof row.count === "number" &&
+    typeof row.p50_ms === "number" &&
+    typeof row.p95_ms === "number" &&
+    typeof row.max_ms === "number" &&
+    typeof row.failed === "number"
+  );
+}
+
+function MachineAreaTooltip({
+  active,
+  payload,
+  cpuCount,
+  memoryTotalBytes,
+  region,
+}: {
+  active?: boolean;
+  payload?: readonly { payload?: unknown }[];
+  cpuCount: number;
+  memoryTotalBytes: number;
+  region: WorkspaceRegion | undefined;
+}) {
+  const sample = payload?.[0]?.payload;
+  if (!active || !isMachineSample(sample)) return null;
+  const memoryUsedBytes =
+    memoryTotalBytes > 0 ? (sample.memory_percent / 100) * memoryTotalBytes : 0;
+  const high =
+    sample.cpu_percent >= HIGH_PERCENT || sample.memory_percent >= HIGH_PERCENT;
+  return (
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+      <p className="font-medium tabular-nums">
+        {formatClock(sample.at, region)}
+      </p>
+      <p className="tabular-nums">
+        CPU {percentText(sample.cpu_percent)} ({countText(cpuCount, region)}{" "}
+        cores)
+      </p>
+      <p className="tabular-nums">
+        Memory {sizeText(memoryUsedBytes, region)} /{" "}
+        {sizeText(memoryTotalBytes, region)}
+      </p>
+      {high ? (
+        <p className="text-warn-text font-medium">
+          High: pages may load slowly.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function RouteBarTooltip({
+  active,
+  payload,
+  region,
+}: {
+  active?: boolean;
+  payload?: readonly { payload?: unknown }[];
+  region: WorkspaceRegion | undefined;
+}) {
+  const row = payload?.[0]?.payload;
+  if (!active || !isRouteRow(row)) return null;
+  return (
+    <div className="border-border/50 bg-background grid max-w-[22rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+      <p className="font-medium break-all">
+        {row.method} {row.route}
+      </p>
+      <p className="text-muted-foreground tabular-nums">
+        {countText(row.count, region)} requests · usually{" "}
+        {msText(row.p50_ms, region)} (p50) · slowest 1 in 20 took{" "}
+        {msText(row.p95_ms, region)} or more (p95) · max{" "}
+        {msText(row.max_ms, region)} · {countText(row.failed, region)} failed
+      </p>
+    </div>
+  );
+}
+
+/** The whole owner-only tab: a top band over two panes (LU-C1). */
+export function LiveUsage() {
+  const region = useWorkspaceRegion();
+  const [paused, setPaused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const usage = useQuery({
+    ...systemUsageOptions(),
+    // Pause or a 404 owner refusal stops the poll; the last sample stays on screen (LU-C6).
+    refetchInterval: (query) =>
+      paused ||
+      (query.state.error instanceof ApiError &&
+        query.state.error.status === 404)
+        ? false
+        : POLL_MS,
+  });
+  const data = usage.data ?? null;
+  const refused = usage.error instanceof ApiError && usage.error.status === 404;
+  const loading = usage.isPending;
+  const failure =
+    usage.isError && !refused ? usageFailure(usage.error, data !== null) : null;
+  useEffect(() => {
+    setDismissed(false);
+  }, [usage.error]);
+
+  const machine = data?.machine ?? null;
+  const memoryPercent =
+    machine && machine.memory_total_bytes > 0
+      ? (machine.memory_used_bytes / machine.memory_total_bytes) * 100
+      : 0;
+  const activeJobs = data?.jobs.active ?? [];
+  const jobsRunning = activeJobs
+    .filter((job) => job.state === "running")
+    .reduce((total, job) => total + job.count, 0);
+  const jobsWaiting = activeJobs
+    .filter((job) => job.state !== "running")
+    .reduce((total, job) => total + job.count, 0);
+  const routes = data?.routes ?? [];
+  const requestTotal = routes.reduce((total, route) => total + route.count, 0);
+  const requestFailed = routes.reduce(
+    (total, route) => total + route.failed,
+    0,
+  );
+
+  if (refused) {
+    return (
+      <section
+        aria-label="Live usage"
+        className={cn(cardClassName, "max-w-xl p-6")}
+      >
+        <p className="text-sm font-medium">
+          This section is only for the person who owns the installation.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4 xl:h-full">
+      <section
+        aria-label="Live usage summary"
+        className={cn(cardClassName, "shrink-0 p-4")}
+      >
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+          <LoadingRegion
+            loading={loading}
+            label="Loading live usage"
+            skeleton={
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <TileSkeleton />
+                <TileSkeleton />
+                <TileSkeleton />
+                <TileSkeleton />
+              </div>
+            }
+            className="min-w-0 xl:flex-1"
+          >
+            <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+              <Tile
+                label="CPU"
+                value={machine ? percentText(machine.cpu_percent) : "—"}
+                detail={
+                  machine
+                    ? `${machine.cpu_percent >= HIGH_PERCENT ? "High · " : ""}${countText(machine.cpu_count, region)} cores`
+                    : "—"
+                }
+                warn={machine !== null && machine.cpu_percent >= HIGH_PERCENT}
+              />
+              <Tile
+                label="Memory"
+                value={
+                  machine ? sizeText(machine.memory_used_bytes, region) : "—"
+                }
+                detail={
+                  machine
+                    ? `${memoryPercent >= HIGH_PERCENT ? "High · " : ""}of ${sizeText(machine.memory_total_bytes, region)} · ${percentText(memoryPercent)}`
+                    : "—"
+                }
+                warn={memoryPercent >= HIGH_PERCENT}
+              />
+              <Tile
+                label="Active jobs"
+                value={data ? countText(jobsRunning, region) : "—"}
+                detail={
+                  data ? `${countText(jobsWaiting, region)} waiting` : "—"
+                }
+              />
+              <Tile
+                label="Requests (15 min)"
+                value={data ? countText(requestTotal, region) : "—"}
+                detail={
+                  data
+                    ? requestFailed > 0
+                      ? `${countText(requestFailed, region)} failed`
+                      : "No failures"
+                    : "—"
+                }
+                warn={requestFailed > 0}
+              />
+            </div>
+          </LoadingRegion>
+          <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:justify-end">
+              {data ? (
+                <p className="text-muted-foreground text-sm tabular-nums">
+                  Updated {formatTime(data.sampled_at, region)}
+                </p>
+              ) : (
+                <p className="text-muted-foreground text-sm">—</p>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                aria-pressed={paused || undefined}
+                className="min-h-11 shrink-0 max-sm:-ml-3 xl:min-h-8"
+                onClick={() => setPaused((current) => !current)}
+              >
+                {paused ? (
+                  <Play aria-hidden="true" />
+                ) : (
+                  <Pause aria-hidden="true" />
+                )}
+                {paused ? "Resume" : "Pause"}
+              </Button>
+            </div>
+            {data && data.history.length < 2 ? (
+              <p className="text-muted-foreground text-xs tabular-nums">
+                Collecting since {formatClock(data.collecting_since, region)}
+              </p>
+            ) : null}
+            {data && data.process_count > 1 ? (
+              <p className="text-muted-foreground text-xs">
+                Figures from 1 of {countText(data.process_count, region)} server
+                processes
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {failure && !dismissed ? (
+          <Alert
+            role="alert"
+            variant="destructive"
+            className="mt-3"
+            reference={failure.reference}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p className="min-w-0 flex-1">{failure.message}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Dismiss this message"
+                className="size-8 shrink-0"
+                onClick={() => setDismissed(true)}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+      </section>
+
+      <div
+        className={cn(
+          "grid min-w-0 gap-4 xl:min-h-[15rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-hidden",
+        )}
+      >
+        <div data-usage-pane="machine" className={paneClassName}>
+          <MachineChartCard data={data} loading={loading} region={region} />
+          <MachineProcessesCard
+            data={data}
+            loading={loading}
+            region={region}
+            nowMs={data ? Date.parse(data.sampled_at) : 0}
+          />
+          <MachineJobsCard data={data} loading={loading} region={region} />
+        </div>
+        <div
+          data-usage-pane="requests"
+          className="flex min-w-0 flex-col gap-4 xl:min-h-0"
+        >
+          <RoutesCard data={data} loading={loading} region={region} />
+          <LiveRequestLogCard data={data} loading={loading} region={region} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** CPU and memory over the last 15 minutes, 0 to 100 percent (LU-C1). */
+function MachineChartCard({
+  data,
+  loading,
+  region,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+}) {
+  const machine = data?.machine ?? null;
+  const history = data?.history ?? [];
+  return (
+    <section
+      aria-labelledby="live-usage-machine-chart"
+      className={cardClassName}
+    >
+      <CardHeader id="live-usage-machine-chart">
+        CPU &amp; memory (last 15 min)
+      </CardHeader>
+      <div className="px-4 py-3">
+        <LoadingRegion
+          loading={loading}
+          label="Loading live usage"
+          skeleton={<Skeleton className="h-48 w-full" />}
+        >
+          {history.length > 0 ? (
+            <ChartContainer
+              config={machineChartConfig}
+              className="h-[12.5rem] w-full"
+            >
+              <AreaChart
+                data={history}
+                margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="at"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={48}
+                  tickFormatter={(value: string) => formatClock(value, region)}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  width={36}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value: number) => `${value}%`}
+                />
+                <ChartTooltip
+                  content={
+                    <MachineAreaTooltip
+                      cpuCount={machine?.cpu_count ?? 0}
+                      memoryTotalBytes={machine?.memory_total_bytes ?? 0}
+                      region={region}
+                    />
+                  }
+                />
+                <Area
+                  dataKey="cpu_percent"
+                  type="monotone"
+                  isAnimationActive={false}
+                  stroke="var(--color-cpu_percent)"
+                  fill="var(--color-cpu_percent)"
+                  fillOpacity={0.18}
+                  strokeWidth={2}
+                />
+                <Area
+                  dataKey="memory_percent"
+                  type="monotone"
+                  isAnimationActive={false}
+                  stroke="var(--color-memory_percent)"
+                  fill="var(--color-memory_percent)"
+                  fillOpacity={0.12}
+                  strokeWidth={2}
+                />
+                <Legend content={<ChartLegendContent />} />
+              </AreaChart>
+            </ChartContainer>
+          ) : (
+            <p className="text-muted-foreground py-10 text-center text-sm">
+              No samples yet. The first point appears within a minute.
+            </p>
+          )}
+        </LoadingRegion>
+      </div>
+    </section>
+  );
+}
+
+/** One API server process: its share of the machine's memory, CPU and age. */
+function ProcessRow({
+  process,
+  memoryTotalBytes,
+  nowMs,
+  region,
+}: {
+  process: SystemUsage["processes"][number];
+  memoryTotalBytes: number;
+  nowMs: number;
+  region: WorkspaceRegion | undefined;
+}) {
+  const share =
+    memoryTotalBytes > 0
+      ? Math.min(100, (process.memory_bytes / memoryTotalBytes) * 100)
+      : 0;
+  const uptimeMinutes = Math.max(
+    0,
+    (nowMs - Date.parse(process.started_at)) / 60_000,
+  );
+  const title = `${process.label}: CPU ${percentText(process.cpu_percent)}, memory ${sizeText(process.memory_bytes, region)}, started ${formatStamp(process.started_at, region)}`;
+  return (
+    <li
+      title={title}
+      className="border-border/70 min-w-0 border-b py-2 first:pt-0 last:border-b-0 last:pb-0"
+    >
+      <div className="flex min-w-0 items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate font-medium">{process.label}</span>
+        <span className="shrink-0 tabular-nums">
+          CPU {percentText(process.cpu_percent)}
+        </span>
+      </div>
+      <div className="bg-muted mt-1.5 h-1.5 min-w-0 overflow-hidden rounded-full">
+        <div
+          className="bg-chart-1 h-full rounded-full"
+          style={{ width: `${Math.max(share, share > 0 ? 1.5 : 0)}%` }}
+        />
+      </div>
+      <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+        {sizeText(process.memory_bytes, region)} · up{" "}
+        {periodLength(uptimeMinutes, region)}
+      </p>
+    </li>
+  );
+}
+
+/** The database connections of one service part (LU-C1). */
+function Connections({
+  connections,
+  region,
+}: {
+  connections: ReadonlyArray<SystemUsage["database_connections"][number]>;
+  region: WorkspaceRegion | undefined;
+}) {
+  if (connections.length === 0)
+    return (
+      <p className="text-muted-foreground">No database connections are open.</p>
+    );
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {CONNECTION_PART_ORDER.map((part) => {
+        const rows = connections.filter(
+          (connection) => connection.part === part,
+        );
+        if (rows.length === 0) return null;
+        return (
+          <div key={part} className="min-w-0">
+            <h3 className="text-muted-foreground text-xs font-medium">
+              {CONNECTION_PART_NAMES[part]}
+            </h3>
+            <ul className="mt-1.5 flex min-w-0 flex-col gap-1.5">
+              {rows.map((connection) => {
+                const detail =
+                  connection.busy === null
+                    ? `${countText(connection.open, region)} open connections; active state hidden for provider role`
+                    : `${countText(connection.open, region)} open connections, ${countText(connection.busy, region)} busy now`;
+                return (
+                  <li
+                    key={`${part}:${connection.label}`}
+                    title={detail}
+                    className="flex min-w-0 items-baseline justify-between gap-2"
+                  >
+                    <span className="min-w-0 truncate">{connection.label}</span>
+                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                      {countText(connection.open, region)} open ·{" "}
+                      {connection.busy === null
+                        ? "—"
+                        : `${countText(connection.busy, region)} busy`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** API server processes and database connections (LU-C1). */
+function MachineProcessesCard({
+  data,
+  loading,
+  region,
+  nowMs,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+  nowMs: number;
+}) {
+  const machine = data?.machine ?? null;
+  const processes = data?.processes ?? [];
+  const connections = data?.database_connections ?? [];
+  return (
+    <section aria-labelledby="live-usage-processes" className={cardClassName}>
+      <CardHeader id="live-usage-processes">Which uses what</CardHeader>
+      <LoadingRegion
+        loading={loading}
+        label="Loading live usage"
+        skeleton={
+          <div className="px-4 py-3">
+            <Skeleton className="h-40 w-full" />
+          </div>
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
+          {processes.length > 0 ? (
+            <ul className="flex min-w-0 flex-col">
+              {processes.map((process) => (
+                <ProcessRow
+                  key={`${process.label}:${process.started_at}`}
+                  process={process}
+                  memoryTotalBytes={machine?.memory_total_bytes ?? 0}
+                  nowMs={nowMs}
+                  region={region}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">
+              No API server processes are reporting.
+            </p>
+          )}
+          <Connections connections={connections} region={region} />
+          <p className="border-border text-muted-foreground border-t pt-3 text-xs">
+            Database, sign-in, and file services run in their own containers;
+            their CPU and memory are not visible here.
+          </p>
+        </div>
+      </LoadingRegion>
+    </section>
+  );
+}
+
+/** The five worker heartbeats and this organization's active jobs (LU-C1). */
+function MachineJobsCard({
+  data,
+  loading,
+  region,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+}) {
+  const workers = data?.jobs.workers ?? [];
+  const active = data?.jobs.active ?? [];
+  return (
+    <section aria-labelledby="live-usage-jobs" className={cardClassName}>
+      <CardHeader id="live-usage-jobs">Active background jobs</CardHeader>
+      <LoadingRegion
+        loading={loading}
+        label="Loading live usage"
+        skeleton={
+          <div className="px-4 py-3">
+            <Skeleton className="h-40 w-full" />
+          </div>
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
+          <ul className="flex min-w-0 flex-col gap-2">
+            {WORKER_LABELS.map(([key, label]) => {
+              const worker = workers.find((item) => item.key === key);
+              const status = worker ? WORKER_STATUS[worker.state] : null;
+              return (
+                <li
+                  key={key}
+                  className="grid min-w-0 gap-0.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-3"
+                >
+                  <span className="text-muted-foreground min-w-0 truncate">
+                    {label}
+                  </span>
+                  <span className="flex min-w-0 flex-col items-start">
+                    {status ? (
+                      <>
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <status.icon
+                            aria-hidden="true"
+                            className={cn(
+                              "size-3.5 shrink-0",
+                              status.className,
+                            )}
+                          />
+                          {status.word}
+                        </span>
+                        {worker?.state === "not_seen" && worker.last_seen_at ? (
+                          <span className="text-muted-foreground text-xs tabular-nums">
+                            Last seen {formatStamp(worker.last_seen_at, region)}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="font-medium">—</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="text-muted-foreground text-xs font-medium">
+              In this organization
+            </h3>
+            {active.length > 0 ? (
+              <ul className="flex min-w-0 flex-col gap-1.5">
+                {active.map((job) => (
+                  <li
+                    key={`${job.kind}:${job.state}`}
+                    className="flex min-w-0 items-baseline justify-between gap-2"
+                  >
+                    <span className="min-w-0 truncate">{job.kind}</span>
+                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                      {countText(job.count, region)} {job.state}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">
+                No active jobs in this organization.
+              </p>
+            )}
+            <GuardedWorkspaceLink
+              href="/manage?view=jobs"
+              className={linkClassName}
+            >
+              Open Jobs
+            </GuardedWorkspaceLink>
+          </div>
+        </div>
+      </LoadingRegion>
+    </section>
+  );
+}
+
+/** The slowest routes of the last 15 minutes, p50 beside p95 (LU-C1). */
+function RoutesCard({
+  data,
+  loading,
+  region,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+}) {
+  const rows = data
+    ? [...data.routes]
+        .sort((left, right) => right.p95_ms - left.p95_ms)
+        .slice(0, 10)
+        .map((route) => ({ ...route, key: `${route.method} ${route.route}` }))
+    : [];
+  return (
+    <section
+      aria-labelledby="live-usage-routes"
+      className={cn(cardClassName, "flex min-w-0 flex-col xl:shrink-0")}
+    >
+      <CardHeader id="live-usage-routes">
+        Which requests take time (last 15 min)
+      </CardHeader>
+      <div className="px-4 py-3">
+        <LoadingRegion
+          loading={loading}
+          label="Loading live usage"
+          skeleton={<Skeleton className="h-[19rem] w-full" />}
+        >
+          {rows.length > 0 ? (
+            <ChartContainer
+              config={routesChartConfig}
+              className="h-[19rem] w-full"
+            >
+              <BarChart
+                layout="vertical"
+                data={rows}
+                margin={{ top: 4, right: 8, left: 0, bottom: 4 }}
+                barGap={2}
+              >
+                <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                <XAxis
+                  type="number"
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value: number) => msText(value, region)}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="key"
+                  width={132}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value: string) => truncateText(value)}
+                />
+                <ChartTooltip
+                  cursor={false}
+                  content={<RouteBarTooltip region={region} />}
+                />
+                <Legend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="p50_ms"
+                  isAnimationActive={false}
+                  fill="var(--color-p50_ms)"
+                  radius={[0, 3, 3, 0]}
+                  maxBarSize={8}
+                />
+                <Bar
+                  dataKey="p95_ms"
+                  isAnimationActive={false}
+                  fill="var(--color-p95_ms)"
+                  radius={[0, 3, 3, 0]}
+                  maxBarSize={8}
+                />
+              </BarChart>
+            </ChartContainer>
+          ) : (
+            <p className="text-muted-foreground py-12 text-center text-sm">
+              No requests in the last 15 minutes.
+            </p>
+          )}
+        </LoadingRegion>
+      </div>
+    </section>
+  );
+}
+
+/** One log row: what happened, how long it took, and its reference (LU-C9). */
+function RequestLogRow({
+  request,
+  region,
+  copied,
+  onCopy,
+}: {
+  request: UsageRequest;
+  region: WorkspaceRegion | undefined;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  const status = requestStatus(request.status);
+  return (
+    <tr className="border-border/70 border-b last:border-b-0">
+      <td className="text-muted-foreground px-2 py-1.5 text-xs whitespace-nowrap tabular-nums">
+        {formatTime(request.at, region)}
+      </td>
+      <td className="text-muted-foreground px-2 py-1.5 font-mono text-xs whitespace-nowrap">
+        {request.method}
+      </td>
+      <td className="min-w-0 px-2 py-1.5">
+        <span title={request.route} className="block truncate text-xs">
+          {request.route}
+        </span>
+      </td>
+      <td className="px-2 py-1.5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <status.icon
+            aria-hidden="true"
+            className={cn("size-3.5 shrink-0", status.className)}
+          />
+          <span className="text-xs whitespace-nowrap">{status.word}</span>
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {request.status}
+          </span>
+        </span>
+      </td>
+      <td className="px-2 py-1.5 text-right text-xs whitespace-nowrap tabular-nums">
+        {msText(request.duration_ms, region)}
+      </td>
+      <td className="px-2 py-1.5">
+        <span className="flex items-center justify-end gap-1">
+          <code
+            title={request.reference}
+            className="font-mono text-xs tabular-nums"
+          >
+            {request.reference.slice(-8)}
+          </code>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Copy reference ${request.reference.slice(-8)}`}
+            className="size-8"
+            onClick={onCopy}
+          >
+            {copied ? (
+              <Check aria-hidden="true" />
+            ) : (
+              <Copy aria-hidden="true" />
+            )}
+          </Button>
+          {copied ? (
+            <span role="status" className="sr-only">
+              Reference copied
+            </span>
+          ) : null}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** The bounded, filterable live request log (LU-C9). */
+function LiveRequestLog({
+  requests,
+  region,
+}: {
+  requests: readonly UsageRequest[];
+  region: WorkspaceRegion | undefined;
+}) {
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [slowOnly, setSlowOnly] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [held, setHeld] = useState<readonly UsageRequest[] | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  // While the reader is away from the top, new samples wait: the rows under
+  // their eyes keep still until they scroll back (LU-C7).
+  useEffect(() => {
+    if (!scrolled) {
+      setHeld(null);
+      return;
+    }
+    setHeld((current) => current ?? requests);
+  }, [scrolled, requests]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(null), COPIED_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const shown = held ?? requests;
+  const rows = shown
+    .filter(
+      (request) =>
+        (!failedOnly || request.status >= 400) &&
+        (!slowOnly || request.duration_ms > SLOW_MS),
+    )
+    .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+    .slice(0, LOG_ROW_LIMIT);
+
+  const copyReference = (reference: string) => {
+    const wrote = navigator.clipboard?.writeText(reference);
+    if (!wrote) return;
+    wrote.then(() => setCopied(reference)).catch(() => undefined);
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+        <div
+          role="group"
+          aria-label="Filter requests"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={failedOnly}
+            className={cn(failedOnly && "bg-muted")}
+            onClick={() => setFailedOnly((current) => !current)}
+          >
+            Failed only
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={slowOnly}
+            className={cn(slowOnly && "bg-muted")}
+            onClick={() => setSlowOnly((current) => !current)}
+          >
+            &gt; 500 ms
+          </Button>
+        </div>
+        {scrolled ? (
+          <p role="status" className="text-muted-foreground ml-auto text-xs">
+            Auto-scroll paused
+          </p>
+        ) : null}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div
+          className="max-h-[26rem] min-h-0 flex-1 overflow-auto overscroll-contain xl:max-h-none"
+          onScroll={(event) =>
+            setScrolled(event.currentTarget.scrollTop > SCROLL_HOLD_PX)
+          }
+        >
+          <table className="w-full min-w-[32rem] table-fixed sm:min-w-0">
+            <colgroup>
+              <col className="w-[4.5rem]" />
+              <col className="w-[3.5rem]" />
+              <col />
+              <col className="w-[7rem]" />
+              <col className="w-[4.5rem]" />
+              <col className="w-[7rem]" />
+            </colgroup>
+            <thead className="bg-card sticky top-0 z-10">
+              <tr className="border-border border-b">
+                <th
+                  scope="col"
+                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
+                >
+                  Time
+                </th>
+                <th
+                  scope="col"
+                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
+                >
+                  Method
+                </th>
+                <th
+                  scope="col"
+                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
+                >
+                  Route
+                </th>
+                <th
+                  scope="col"
+                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
+                >
+                  Status
+                </th>
+                <th
+                  scope="col"
+                  className="text-muted-foreground px-2 py-2 text-right text-xs font-medium"
+                >
+                  Duration
+                </th>
+                <th
+                  scope="col"
+                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
+                >
+                  Reference
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <RequestLogRow
+                  key={row.reference}
+                  request={row}
+                  region={region}
+                  copied={copied === row.reference}
+                  onCopy={() => copyReference(row.reference)}
+                />
+              ))}
+              {rows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="text-muted-foreground px-2 py-6 text-center text-sm"
+                  >
+                    {failedOnly || slowOnly
+                      ? "No requests match these filters."
+                      : "No requests in the last 15 minutes."}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The log card: fills the requests pane's free height from 1280px. */
+function LiveRequestLogCard({
+  data,
+  loading,
+  region,
+}: {
+  data: SystemUsage | null;
+  loading: boolean;
+  region: WorkspaceRegion | undefined;
+}) {
+  return (
+    <section
+      aria-labelledby="live-usage-log"
+      className={cn(
+        cardClassName,
+        "flex min-w-0 flex-col xl:min-h-0 xl:flex-1",
+      )}
+    >
+      <CardHeader id="live-usage-log">Live request log</CardHeader>
+      {data ? (
+        <LiveRequestLog requests={data.requests} region={region} />
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-6">
+          {loading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Live figures are unavailable.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

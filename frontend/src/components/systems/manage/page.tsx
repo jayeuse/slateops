@@ -92,6 +92,7 @@ import { isManageBackupExportId } from "./adapters/backup-api";
 import { UpdatesPanel } from "./components/updates-panel";
 import { LicensePanel } from "./components/license-panel";
 import { SystemHealth } from "./components/system-health";
+import { LiveUsage } from "./components/live-usage";
 import { ManageUnavailable } from "./components/manage-unavailable";
 import { EmailSetupPanel } from "./components/email-setup-panel";
 
@@ -102,7 +103,8 @@ type ViewTab =
   | "Audit"
   | "Backup"
   | "Jobs"
-  | "Updates & licensing";
+  | "Updates & licensing"
+  | "Live usage";
 type LogoDraft =
   | { kind: "new" | "reservation-unknown"; file: File }
   | { kind: "candidate"; file: File; candidate: WorkspaceLogoFile }
@@ -185,6 +187,7 @@ const manageTabs: readonly ViewTab[] = [
   "Backup",
   "Jobs",
   "Updates & licensing",
+  "Live usage",
 ];
 
 /** Each tab's navigation id (`workspace-navigation.ts`). */
@@ -196,6 +199,7 @@ const manageSectionIds: Readonly<Record<ViewTab, string>> = {
   Backup: "backup",
   Jobs: "jobs",
   "Updates & licensing": "updates",
+  "Live usage": "usage",
 };
 
 function manageTabFromQuery(value: string | null): ViewTab {
@@ -203,6 +207,7 @@ function manageTabFromQuery(value: string | null): ViewTab {
   if (normalized === "updates" || normalized === "licensing")
     return "Updates & licensing";
   if (normalized === "health") return "System health";
+  if (normalized === "usage") return "Live usage";
   return (
     manageTabs.find((tab) => tab.toLowerCase() === normalized) ?? "Organization"
   );
@@ -523,7 +528,9 @@ function ManageContent() {
               ? "See who changed what, then inspect the details."
               : tab === "Updates & licensing"
                 ? "The person who runs your server installs updates."
-                : "To put back the latest backup, open Slate Operations settings on the server PC and select Restore the latest backup.";
+                : tab === "Live usage"
+                  ? "Watch this server’s live load: CPU, memory, jobs, and requests."
+                  : "To put back the latest backup, open Slate Operations settings on the server PC and select Restore the latest backup.";
   // A real owner-only refusal (a stale identity) lands on the same notice.
   const ownerRefused =
     (tab === "Backup" || tab === "Updates & licensing") &&
@@ -1409,17 +1416,35 @@ function ManageContent() {
             </Alert>
           ) : null}
           {unavailable ? (
-            <ManageUnavailable
-              section={tab}
-              home={openSections[0] ?? null}
-              {...(jobsAccessUnchecked
-                ? {
-                    message: "Your access could not be checked.",
-                    onRetry: () => void identity.refetch(),
-                    retrying: identity.isFetching,
-                  }
-                : {})}
-            />
+            tab === "Live usage" ? (
+              // The same notice ManageUnavailable words for its sections;
+              // "Live usage" is not one of their titles.
+              <Alert className="flex shrink-0 flex-wrap items-center gap-3">
+                <p className="mr-auto">
+                  Live usage is available to the person who runs your server.
+                </p>
+                {openSections[0] ? (
+                  <GuardedWorkspaceLink
+                    href={openSections[0].href as Route}
+                    className="text-action-text inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                  >
+                    Go to {openSections[0].label}
+                  </GuardedWorkspaceLink>
+                ) : null}
+              </Alert>
+            ) : (
+              <ManageUnavailable
+                section={tab}
+                home={openSections[0] ?? null}
+                {...(jobsAccessUnchecked
+                  ? {
+                      message: "Your access could not be checked.",
+                      onRetry: () => void identity.refetch(),
+                      retrying: identity.isFetching,
+                    }
+                  : {})}
+              />
+            )
           ) : !sectionDecided ? (
             <div role="status" className="flex flex-col gap-4">
               <span className="sr-only">Checking your access…</span>
@@ -1579,6 +1604,12 @@ function ManageContent() {
           {sectionShown && tab === "System health" ? (
             <div className="manage-scroll min-w-0">
               <SystemHealth viewer={referenceViewerFor(knownIdentity)} />
+            </div>
+          ) : null}
+
+          {sectionShown && tab === "Live usage" ? (
+            <div className="manage-scroll min-w-0">
+              <LiveUsage />
             </div>
           ) : null}
 

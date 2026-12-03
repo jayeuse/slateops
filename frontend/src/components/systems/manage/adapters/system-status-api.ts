@@ -105,6 +105,124 @@ const systemStatusSchema = z
 
 export type SystemStatus = z.output<typeof systemStatusSchema>;
 
+// GET /api/system/usage: the installation owner's live figures (LU-C1), one
+// sample plus the 15-minute history that produced it. The percentages are
+// 0 to 100 as the server samples them, so the charts can pin their scales.
+const systemUsageSchema = z
+  .object({
+    sampled_at: instant,
+    collecting_since: instant,
+    process_count: count,
+    machine: z
+      .object({
+        cpu_percent: z.number().min(0).max(100),
+        cpu_count: count,
+        memory_used_bytes: count,
+        memory_total_bytes: count,
+      })
+      .strict(),
+    history: z.array(
+      z
+        .object({
+          at: instant,
+          cpu_percent: z.number().min(0).max(100),
+          memory_percent: z.number().min(0).max(100),
+        })
+        .strict(),
+    ),
+    processes: z.array(
+      z
+        .object({
+          label: z.string().min(1),
+          // Per-process CPU in psutil can exceed 100% across multiple cores.
+          cpu_percent: z.number().min(0),
+          memory_bytes: count,
+          started_at: instant,
+        })
+        .strict(),
+    ),
+    database_connections: z.array(
+      z
+        .object({
+          part: z.enum(["data", "signing_in", "files", "other"]),
+          label: z.string().min(1),
+          open: count,
+          busy: count.nullable(),
+        })
+        .strict(),
+    ),
+    jobs: z
+      .object({
+        workers: z.array(
+          z
+            .object({
+              key: z.enum([
+                "record_triggers",
+                "report_scheduling",
+                "comms_jobs",
+                "provider_signout",
+                "backup_runner",
+              ]),
+              state: z.enum(["running", "not_seen", "never_seen"]),
+              last_seen_at: instant.nullable(),
+            })
+            .strict(),
+        ),
+        active: z.array(
+          z
+            .object({
+              kind: z.string().min(1),
+              state: z.string().min(1),
+              count: count,
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+    routes: z.array(
+      z
+        .object({
+          method: z.string().min(1),
+          route: z.string().min(1),
+          count: count,
+          p50_ms: z.number().min(0),
+          p95_ms: z.number().min(0),
+          max_ms: z.number().min(0),
+          failed: count,
+        })
+        .strict(),
+    ),
+    requests: z.array(
+      z
+        .object({
+          at: instant,
+          method: z.string().min(1),
+          route: z.string().min(1),
+          status: z.number().int().min(100).max(599),
+          duration_ms: z.number().min(0),
+          reference: z.string().min(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type SystemUsage = z.output<typeof systemUsageSchema>;
+
+/**
+ * The Live usage tab's 5-second sample. Every read is a background poll, not
+ * the person's activity, so it never refreshes or extends an idle session
+ * (`refreshOnUnauthorized: false`); the signed-out gate handles a refused
+ * session instead of this request.
+ */
+export function getSystemUsage(signal?: AbortSignal): Promise<SystemUsage> {
+  return apiFetch("/system/usage", systemUsageSchema, {
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}
+
 /**
  * `person` is a press on "Check again", the person's activity: a refused
  * session refreshes as for any action. `background` is the 60-second and focus
