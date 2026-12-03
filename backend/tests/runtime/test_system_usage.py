@@ -56,9 +56,11 @@ class _Savepoint:
 def empty_telemetry():
     usage._requests.clear()
     usage._minute_buckets.clear()
+    usage._route_buckets.clear()
     yield
     usage._requests.clear()
     usage._minute_buckets.clear()
+    usage._route_buckets.clear()
 
 
 def _record(
@@ -482,7 +484,7 @@ def test_storage_cache_isolates_orgs_and_scales_pool_by_api_workers(monkeypatch)
         db = Mock(spec=Session)
         snap_a, _ = usage_storage.storage_and_history(db, NOW)
         assert snap_a.files_bytes == 100
-        assert snap_a.pool_max == 30
+        assert snap_a.pool_max == 39
 
         active_org[0] = org_b
         snap_b, _ = usage_storage.storage_and_history(db, NOW)
@@ -541,26 +543,37 @@ def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkey
 
     usage._requests.clear()
     usage._minute_buckets.clear()
+    usage._route_buckets.clear()
     small_ring: deque = deque(maxlen=2)
     monkeypatch.setattr(usage, "_requests", small_ring)
+    monkeypatch.setattr(usage, "_ROUTE_SAMPLE_CAP", 2)
     usage.record_request(method="GET", route="/api/a", status=200, duration_ms=10, reference="r1")
-    usage.record_request(method="GET", route="/api/b", status=404, duration_ms=15, reference="r2")
-    usage.record_request(method="GET", route="/api/c", status=500, duration_ms=20, reference="r3")
+    usage.record_request(method="GET", route="/api/a", status=200, duration_ms=50, reference="r2")
+    usage.record_request(method="GET", route="/api/a", status=500, duration_ms=30, reference="r3")
+    usage.record_request(method="GET", route="/api/b", status=404, duration_ms=15, reference="r4")
+    usage.record_request(method="GET", route="/api/c", status=500, duration_ms=20, reference="r5")
 
     now = datetime.now(UTC)
     summary, timeline = usage.request_summary_and_timeline(now)
     assert len(usage.recent_requests()) == 2
-    assert summary.total == 3
-    assert summary.ok == 1
+    assert summary.total == 5
+    assert summary.ok == 2
     assert summary.client_error == 1
-    assert summary.failed == 1
-    assert sum(point.ok + point.client_error + point.failed for point in timeline) == 3
+    assert summary.failed == 2
+    assert sum(point.ok + point.client_error + point.failed for point in timeline) == 5
+
+    timings_by_route = {item.route: item for item in usage.route_timings(now)}
+    assert timings_by_route["/api/a"].count == 3
+    assert timings_by_route["/api/a"].failed == 1
+    assert timings_by_route["/api/a"].max_ms == 50
 
     # Stale buckets outside the 15-minute window are pruned and broken ring raises are swallowed.
     stale_minute = now.replace(second=0, microsecond=0) - timedelta(minutes=30)
     usage._minute_buckets[stale_minute] = [9, 0, 0]
-    usage.record_request(method="GET", route="/api/d", status=200, duration_ms=5, reference="r4")
+    usage._route_buckets[(stale_minute, "GET", "/api/stale")] = usage._RouteBucket(count=1)
+    usage.record_request(method="GET", route="/api/d", status=200, duration_ms=5, reference="r6")
     assert stale_minute not in usage._minute_buckets
+    assert (stale_minute, "GET", "/api/stale") not in usage._route_buckets
 
     class BrokenRing:
         def append(self, _item):
