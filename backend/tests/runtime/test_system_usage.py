@@ -494,15 +494,24 @@ def test_storage_cache_isolates_orgs_and_scales_pool_by_api_workers(monkeypatch)
 
 
 def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkeypatch):
+    import io
     from collections import deque
     from datetime import UTC, datetime, timedelta
 
-    from fastapi import FastAPI
+    from fastapi import FastAPI, Request
     from fastapi.responses import StreamingResponse
     from fastapi.testclient import TestClient
 
     from app.core.config.settings import get_settings
     from app.request_middleware import install_request_middleware
+    from app.systems.manage.backups.downloads import ExportStreamResponse
+
+    class FakeLease:
+        def run(self, fn):
+            return fn()
+
+        def release(self):
+            return None
 
     app = FastAPI()
     install_request_middleware(app, get_settings(), relaxed_development=True)
@@ -511,12 +520,21 @@ def test_request_middleware_skips_sse_and_ring_overflow_preserves_summary(monkey
     def sse_stream():
         return StreamingResponse(iter([b"data: hi\n\n"]), media_type="text/event-stream")
 
+    @app.get("/api/backups/exports/{export_id}/content")
+    def export_stream(request: Request, export_id: UUID):
+        stream = ExportStreamResponse(FakeLease(), io.BytesIO(b"tar-bytes"), export_id, 9)
+        request.state.backup_export_stream = stream
+        return stream
+
     @app.get("/api/ok")
     def ok_route():
         return {"ok": True}
 
     client = TestClient(app)
     assert client.get("/api/events").status_code == 200
+    export_res = client.get("/api/backups/exports/00000000-0000-4000-8000-0000000000e1/content")
+    assert export_res.status_code == 200
+    assert export_res.content == b"tar-bytes"
     assert client.get("/api/ok").status_code == 200
     routes = [item.route for item in usage.recent_requests()]
     assert routes == ["/api/ok"]
