@@ -376,8 +376,7 @@ def _active_jobs(db: Session) -> list[ActiveJobCount] | None:
 
 def _usage_jobs(db: Session, person: User) -> UsageJobs:
     status = installation.installation_status(db, person)
-    workers = status.workers if status is not None else []
-    return UsageJobs(workers=workers, active=_active_jobs(db))
+    return UsageJobs(workers=status.workers if status else [], active=_active_jobs(db))
 
 
 def _weighted_quantile(
@@ -480,12 +479,13 @@ def system_usage(db: Session, person: User) -> SystemUsageResponse:
     now = utc_now()
     owner_read(now)
     processes = _latest_processes()
+    serving = sum(1 for entry in processes if entry.label != "API launcher")
     storage, database_history = usage_storage.storage_and_history(db, now)
     request_summary, request_timeline = request_summary_and_timeline(now)
     return SystemUsageResponse(
         sampled_at=now,
         collecting_since=_collecting_since,
-        process_count=max(len(processes), get_settings().api_workers, 1),
+        process_count=max(serving, get_settings().api_workers, 1),
         machine=_machine_snapshot(),
         history=_history_points(now),
         processes=processes,

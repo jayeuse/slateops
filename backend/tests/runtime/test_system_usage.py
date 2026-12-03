@@ -954,3 +954,14 @@ def test_system_usage_reports_configured_api_workers_as_minimum_process_count(mo
     monkeypatch.setattr(usage, "get_settings", lambda: SimpleNamespace(api_workers=4))
     response = usage.system_usage(Mock(spec=Session), Mock())
     assert response.process_count == 4
+
+    monkeypatch.setattr(
+        usage,
+        "_latest_processes",
+        lambda: [
+            ProcessUsage(label="API server", cpu_percent=1.0, memory_bytes=100, started_at=NOW),
+            ProcessUsage(label="API launcher", cpu_percent=0.5, memory_bytes=50, started_at=NOW),
+        ],
+    )
+    monkeypatch.setattr(usage, "get_settings", lambda: SimpleNamespace(api_workers=1))
+    assert usage.system_usage(Mock(spec=Session), Mock()).process_count == 1
