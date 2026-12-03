@@ -142,7 +142,13 @@ def stop_sampler() -> bool:
 def _sample_machine() -> _MachineSample:
     cpu = float(psutil.cpu_percent(interval=None))
     memory = psutil.virtual_memory()
-    return _MachineSample(at=utc_now(), cpu_percent=cpu, memory_percent=float(memory.percent))
+    # Derive chart percentage from used/total so the line matches the Memory tile.
+    memory_percent = (
+        round((float(memory.used) / float(memory.total)) * 100, 1)
+        if memory.total > 0
+        else 0.0
+    )
+    return _MachineSample(at=utc_now(), cpu_percent=cpu, memory_percent=memory_percent)
 
 
 def _record_machine_sample() -> None:

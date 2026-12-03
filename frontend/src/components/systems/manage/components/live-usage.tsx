@@ -213,7 +213,7 @@ function msText(value: number, region: WorkspaceRegion | undefined): string {
   return `${new Intl.NumberFormat(region?.locale, { maximumFractionDigits: 0 }).format(value)} ms`;
 }
 
-function truncateText(value: string, max = 22): string {
+function truncateText(value: string, max = 28): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
@@ -584,10 +584,7 @@ export function LiveUsage() {
           />
           <MachineJobsCard data={data} loading={loading} region={region} />
         </div>
-        <div
-          data-usage-pane="requests"
-          className="flex min-w-0 flex-col gap-4 xl:min-h-0"
-        >
+        <div data-usage-pane="requests" className={paneClassName}>
           <RoutesCard data={data} loading={loading} region={region} />
           <LiveRequestLogCard data={data} loading={loading} region={region} />
         </div>
@@ -972,12 +969,12 @@ function RoutesCard({
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-[19rem] w-full" />}
+          skeleton={<Skeleton className="h-[14.5rem] w-full" />}
         >
           {rows.length > 0 ? (
             <ChartContainer
               config={routesChartConfig}
-              className="h-[19rem] w-full"
+              className="h-[14.5rem] w-full"
             >
               <BarChart
                 layout="vertical"
@@ -995,7 +992,7 @@ function RoutesCard({
                 <YAxis
                   type="category"
                   dataKey="key"
-                  width={132}
+                  width={185}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: string) => truncateText(value)}
@@ -1189,19 +1186,19 @@ function LiveRequestLog({
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         <div
-          className="max-h-[26rem] min-h-0 flex-1 overflow-auto overscroll-contain xl:max-h-none"
+          className="max-h-[28rem] min-h-[16rem] flex-1 overflow-auto overscroll-contain xl:min-h-[18rem]"
           onScroll={(event) =>
             setScrolled(event.currentTarget.scrollTop > SCROLL_HOLD_PX)
           }
         >
-          <table className="w-full min-w-[32rem] table-fixed sm:min-w-0">
+          <table className="w-full min-w-[38rem] table-fixed">
             <colgroup>
-              <col className="w-[4.5rem]" />
-              <col className="w-[3.5rem]" />
+              <col className="w-[6.5rem]" />
+              <col className="w-[4.25rem]" />
               <col />
-              <col className="w-[7rem]" />
-              <col className="w-[4.5rem]" />
-              <col className="w-[7rem]" />
+              <col className="w-[7.25rem]" />
+              <col className="w-[5rem]" />
+              <col className="w-[7.25rem]" />
             </colgroup>
             <thead className="bg-card sticky top-0 z-10">
               <tr className="border-border border-b">
