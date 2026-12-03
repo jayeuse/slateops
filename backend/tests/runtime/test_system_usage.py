@@ -176,18 +176,18 @@ def _database(rows: list[tuple[str, int, int]]) -> Mock:
 
 
 def test_lu_c4_database_connections_keep_the_r1_parts_and_hide_foreign_busy_counts():
-    connections = usage.database_connections(
-        _database(
-            [
-                ("slateops_runtime", 4, 2),
-                ("slateops_owner", 1, 0),
-                ("supabase_auth_admin", 3, 1),
-                ("supabase_storage_admin", 2, 0),
-                ("postgres", 5, 4),
-            ]
-        )
+    db = _database(
+        [
+            ("slateops_runtime", 4, 2),
+            ("slateops_owner", 1, 0),
+            ("supabase_auth_admin", 3, 1),
+            ("supabase_storage_admin", 2, 0),
+            ("postgres", 5, 4),
+        ]
     )
+    connections = usage.database_connections(db)
 
+    assert db.execute.call_args.args[0].is_select is True
     assert [(row.part, row.label, row.open, row.busy) for row in connections] == [
         ("data", "Saving and loading your data", 5, 2),
         ("signing_in", "Signing in", 3, None),

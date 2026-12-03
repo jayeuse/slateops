@@ -18,7 +18,7 @@ from time import monotonic
 from uuid import UUID
 
 import psutil
-from sqlalchemy import func, select, text
+from sqlalchemy import column, func, select, table
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -274,16 +274,21 @@ def _history_points() -> list[MachineHistoryPoint]:
         ]
 
 
+_PG_STAT_ACTIVITY = table("pg_stat_activity", column("usename"), column("state"))
+
+
 def database_connections(db: Session) -> list[DatabaseConnections]:
     """Open database connections per status part; ``[]`` when the read fails."""
 
     try:
         with db.begin_nested():
+            # Use SQLAlchemy select() so AuditSession recognizes it as a read.
             rows = db.execute(
-                text(
-                    "SELECT usename, count(*), count(*) FILTER (WHERE state = 'active') "
-                    "FROM pg_stat_activity GROUP BY 1"
-                )
+                select(
+                    _PG_STAT_ACTIVITY.c.usename,
+                    func.count(),
+                    func.count().filter(_PG_STAT_ACTIVITY.c.state == "active"),
+                ).group_by(_PG_STAT_ACTIVITY.c.usename)
             ).all()
     except SQLAlchemyError:
         return []
