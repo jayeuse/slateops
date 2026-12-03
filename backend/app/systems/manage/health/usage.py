@@ -41,8 +41,8 @@ from app.systems.manage.health.schemas import (
 )
 from app.systems.manage.jobs import registry
 
-EXCLUDED_ROUTES = frozenset({"/api/system/usage", "/api/health", "/api/ready"})
-REQUEST_BUFFER = 5000
+EXCLUDED_ROUTES = frozenset({"/api/system/usage", "/api/health", "/api/ready", "/api/events"})
+REQUEST_BUFFER = 50000
 HISTORY_BUFFER = 180
 SAMPLE_SECONDS = 5.0
 READ_KEEPALIVE_SECONDS = 600.0
@@ -87,6 +87,7 @@ class _MachineSample:
 _collecting_since = utc_now()
 _request_lock = threading.Lock()
 _requests: deque[_RequestSample] = deque(maxlen=REQUEST_BUFFER)
+_minute_buckets: dict[datetime, list[int]] = {}
 _history_lock = threading.Lock()
 _history: deque[_MachineSample] = deque(maxlen=HISTORY_BUFFER)
 _cached_process_entries: list[ProcessUsage] = []
@@ -111,10 +112,22 @@ def record_request(
 
     if route in EXCLUDED_ROUTES:
         return
-    sample = _RequestSample(utc_now(), method, route, status, duration_ms, reference)
+    now = utc_now()
+    sample = _RequestSample(now, method, route, status, duration_ms, reference)
+    minute = now.replace(second=0, microsecond=0)
+    stale_minute = minute - ROUTE_WINDOW - timedelta(minutes=5)
     try:
         with _request_lock:
             _requests.append(sample)
+            counts = _minute_buckets.setdefault(minute, [0, 0, 0])
+            if status >= 500:
+                counts[2] += 1
+            elif status >= 400:
+                counts[1] += 1
+            else:
+                counts[0] += 1
+            for old in [key for key in _minute_buckets if key < stale_minute]:
+                del _minute_buckets[old]
     except Exception:
         pass  # A response was already produced; losing one telemetry entry is fine.
 
@@ -420,35 +433,27 @@ def recent_requests() -> list[RecentRequest]:
 def request_summary_and_timeline(
     now: datetime,
 ) -> tuple[RequestSummary, list[RequestTimelinePoint]]:
-    """Whole-window request counts and 1-minute traffic buckets across all routes."""
+    """Whole-window request counts and 1-minute traffic buckets independent of ring size."""
 
-    cutoff = now - ROUTE_WINDOW
+    cutoff = (now - ROUTE_WINDOW).replace(second=0, microsecond=0)
     with _request_lock:
-        windowed = [sample for sample in _requests if sample.at >= cutoff]
-    ok = 0
-    client_error = 0
-    failed = 0
-    buckets: dict[datetime, list[int]] = {}
-    for sample in windowed:
-        minute = sample.at.replace(second=0, microsecond=0)
-        counts = buckets.setdefault(minute, [0, 0, 0])
-        if sample.status >= 500:
-            failed += 1
-            counts[2] += 1
-        elif sample.status >= 400:
-            client_error += 1
-            counts[1] += 1
-        else:
-            ok += 1
-            counts[0] += 1
+        buckets = sorted(
+            (minute, tuple(counts))
+            for minute, counts in _minute_buckets.items()
+            if cutoff <= minute <= now
+        )
+    ok = sum(counts[0] for _, counts in buckets)
+    client_error = sum(counts[1] for _, counts in buckets)
+    failed = sum(counts[2] for _, counts in buckets)
     timeline = [
         RequestTimelinePoint(
             at=minute, ok=counts[0], client_error=counts[1], failed=counts[2]
         )
-        for minute, counts in sorted(buckets.items())
+        for minute, counts in buckets
     ]
     return (
-        RequestSummary(total=len(windowed), ok=ok, client_error=client_error, failed=failed),
+        RequestSummary(total=ok + client_error + failed, ok=ok, client_error=client_error,
+                       failed=failed),
         timeline,
     )
 

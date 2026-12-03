@@ -224,8 +224,11 @@ def install_request_middleware(
                 status=response.status_code,
                 duration_ms=int((time.perf_counter() - started) * 1000),
             )
-            # Telemetry of finished API requests; skips static assets and never fails the response.
-            if request.url.path.startswith("/api"):
+            # Telemetry of finished API requests; skips static assets and SSE streams.
+            if (
+                request.url.path.startswith("/api")
+                and getattr(response, "media_type", None) != "text/event-stream"
+            ):
                 usage.record_request(
                     method=request.method,
                     route=route,
