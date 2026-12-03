@@ -13,7 +13,7 @@ Every signed-in person opens **Manage → System health** (`/manage?view=health`
 - **R3. One headline sentence.** It answers "does Slate Operations work for me?" first, for example "Email is not working. Everything else works.", with the check time "Checked at 10:42".
 - **R4. Scope never widens through this page.** Installation-wide figures go to the installation owner only. The readiness parts are shared by every organization, so everyone sees them.
 - **R5. Every error message carries a reference.** "Reference 4f9c2e1a" (the last 8 characters of `request_id`) with a Copy button that copies the full ID, and a sentence on what to do with it (D6). Exception: a sign-in refused for wrong credentials (S1-C7).
-- **R6. No raw diagnostics for non-owners.** Sentences and status words only; no graphs for anyone.
+- **R6. No raw diagnostics for non-owners.** Sentences and status words only on System health; the installation owner's **Live usage** Manage tab (`/manage?view=usage`) is the only exception that shows live graphs, worker/connection breakdown, and request logs.
 
 ## Slices
 
@@ -25,6 +25,7 @@ Every signed-in person opens **Manage → System health** (`/manage?view=health`
 | S4 Personal history | Own sign-in history in Settings → Sessions; record history for every reader, readable fields only. | #88 |
 | S5 History and installation | Samples every minute (kept 30 days), the Slow word, the 30-day timeline, email send results, file storage, block 4. | #89 |
 | S6 Diagnostics export | A JSON support file for the owner and for organization admins; the server error log. | #89 |
+| LU Live usage | `GET /api/system/usage` and the owner-only Manage tab (`/manage?view=usage`) for machine CPU/memory, processes, database connections, active jobs, route timings, and live request log. | pending |
 
 The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30 days, 3 Your organization (admins), 4 Installation (owner), 5 About this system, 6 When something goes wrong.
 
@@ -209,6 +210,12 @@ The request middleware stores each 5xx in `server_errors` (no body, header or pe
 11. Modals hold a hidden banner announcer.
 12. A recoverable 409 conflict notice shows no reference.
 13. The OpenComms error band sits in the flow.
+
+## Live usage (`LU-C1` to `LU-C9`, owner-approved 2026-12-03)
+
+- **Scope & endpoint:** `GET /api/system/usage` requires an active `admin` membership plus `PlatformOperator` (`is_platform_operator`); non-owners receive `404`, unauthenticated requests receive `401`, and the tab (`/manage?view=usage`) renders only for `installationOwnerFor`. Active jobs reflect the bound organization (`in this organization`).
+- **Collection & privacy:** In-memory ring buffers (`deque(maxlen=5000)` for API requests, `deque(maxlen=180)` at 5s intervals for machine history); skips non-`/api` paths, `/api/system/usage`, `/api/health`, and `/api/ready`; logs only route templates, method, status, duration, and 8-character `request_id` references.
+- **Known limits (accepted for on-premises):** Buffers clear on restart (`Collecting since` shown); each API worker keeps its own buffer (`Figures from 1 of N server processes` shown when `process_count > 1`); `pg_stat_activity` hides `state` for non-runtime roles (`busy` shows `—`); sibling Supabase container CPU/memory are not collected without Docker socket access.
 
 ## Deferred
 
