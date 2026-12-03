@@ -170,15 +170,17 @@ const systemUsageSchema = z
             })
             .strict(),
         ),
-        active: z.array(
-          z
-            .object({
-              kind: z.string().min(1),
-              state: z.string().min(1),
-              count: count,
-            })
-            .strict(),
-        ),
+        active: z
+          .array(
+            z
+              .object({
+                kind: z.string().min(1),
+                state: z.string().min(1),
+                count: count,
+              })
+              .strict(),
+          )
+          .nullable(),
       })
       .strict(),
     storage: z

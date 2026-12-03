@@ -523,13 +523,19 @@ export function LiveUsage() {
     machine && machine.memory_total_bytes > 0
       ? (machine.memory_used_bytes / machine.memory_total_bytes) * 100
       : 0;
-  const activeJobs = data?.jobs.active ?? [];
-  const jobsRunning = activeJobs
-    .filter((job) => job.state === "running")
-    .reduce((total, job) => total + job.count, 0);
-  const jobsWaiting = activeJobs
-    .filter((job) => job.state !== "running")
-    .reduce((total, job) => total + job.count, 0);
+  const activeJobs = data?.jobs.active ?? null;
+  const jobsRunning =
+    activeJobs !== null
+      ? activeJobs
+          .filter((job) => job.state === "running")
+          .reduce((total, job) => total + job.count, 0)
+      : null;
+  const jobsWaiting =
+    activeJobs !== null
+      ? activeJobs
+          .filter((job) => job.state !== "running")
+          .reduce((total, job) => total + job.count, 0)
+      : null;
   const requestTotal = data?.request_summary.total ?? 0;
   const requestFailed = data?.request_summary.failed ?? 0;
 
@@ -591,9 +597,13 @@ export function LiveUsage() {
               />
               <Tile
                 label="Active jobs"
-                value={data ? countText(jobsRunning, region) : "—"}
+                value={
+                  jobsRunning !== null ? countText(jobsRunning, region) : "—"
+                }
                 detail={
-                  data ? `${countText(jobsWaiting, region)} waiting` : "—"
+                  jobsWaiting !== null
+                    ? `${countText(jobsWaiting, region)} waiting`
+                    : "—"
                 }
               />
               <Tile
@@ -1003,7 +1013,7 @@ function MachineJobsCard({
   region: WorkspaceRegion | undefined;
 }) {
   const workers = data?.jobs.workers ?? [];
-  const active = data?.jobs.active ?? [];
+  const active = data?.jobs.active ?? null;
   return (
     <section aria-labelledby="live-usage-jobs" className={cardClassName}>
       <CardHeader id="live-usage-jobs">Active background jobs</CardHeader>
@@ -1060,7 +1070,11 @@ function MachineJobsCard({
             <h3 className="text-muted-foreground text-xs font-medium">
               In this organization
             </h3>
-            {active.length > 0 ? (
+            {active === null ? (
+              <p className="text-muted-foreground">
+                Active job counts are unavailable.
+              </p>
+            ) : active.length > 0 ? (
               <ul className="flex min-w-0 flex-col gap-1.5">
                 {active.map((job) => (
                   <li

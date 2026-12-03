@@ -361,7 +361,7 @@ test("an administrator who does not own the installation gets the closed notice 
   expect(state.reads).toBe(0);
 });
 
-test("an unavailable database connection read shows dashes instead of zero", async ({
+test("an unavailable database connection or active-job read shows dashes instead of zero", async ({
   page,
 }) => {
   await signedInAs(page, { id: ownerId, role: "admin", operator: true });
@@ -371,6 +371,7 @@ test("an unavailable database connection read shows dashes instead of zero", asy
       json: {
         ...usageBody(),
         database_connections: null,
+        jobs: { ...usageBody().jobs, active: null },
         storage: { ...usageBody().storage, pool_open: null },
       },
     }),
@@ -380,6 +381,7 @@ test("an unavailable database connection read shows dashes instead of zero", asy
   const dbPoolTile = databaseChart(page).getByText("DB pool").locator("..");
   await expect(dbPoolTile).toContainText("—");
   await expect(dbPoolTile).not.toContainText("0 / 20");
+  await expect(summary(page).getByText("—", { exact: true })).toHaveCount(2);
 
   await page
     .getByRole("button", { name: "Logs & details", exact: true })
@@ -390,5 +392,10 @@ test("an unavailable database connection read shows dashes instead of zero", asy
       .getByText("Database connection counts are unavailable.", {
         exact: true,
       }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Active background jobs" })
+      .getByText("Active job counts are unavailable.", { exact: true }),
   ).toBeVisible();
 });
