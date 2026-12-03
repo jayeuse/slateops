@@ -1468,8 +1468,6 @@ function DatabaseStorageCard({
   region: WorkspaceRegion | undefined;
 }) {
   const storage = data?.storage ?? null;
-  const connections = data?.database_connections ?? null;
-  const dataConn = connections?.find((entry) => entry.part === "data") ?? null;
   const diskPercent =
     storage && storage.disk_total_bytes > 0
       ? (storage.disk_used_bytes / storage.disk_total_bytes) * 100
@@ -1531,8 +1529,8 @@ function DatabaseStorageCard({
             <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
               <p className="text-muted-foreground">DB pool</p>
               <p className="mt-0.5 font-semibold tabular-nums">
-                {storage && connections !== null
-                  ? `${countText(dataConn?.open ?? 0, region)} / ${countText(storage.pool_max, region)}`
+                {storage && storage.pool_open !== null
+                  ? `${countText(storage.pool_open, region)} / ${countText(storage.pool_max, region)}`
                   : "—"}
               </p>
             </div>

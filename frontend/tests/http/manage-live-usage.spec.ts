@@ -94,6 +94,7 @@ const usageBody = () => ({
     files_bytes: 12_000_000,
     disk_used_bytes: 40_000_000_000,
     disk_total_bytes: 100_000_000_000,
+    pool_open: 4,
     pool_max: 20,
   },
   database_history: [
@@ -242,6 +243,9 @@ test("the owner reads the live figures, both charts, the request log, and can pa
   // LU-C1: Graphs view opens first with all four charts.
   await expect(machineChart(page).locator(".recharts-area")).toHaveCount(2);
   await expect(databaseChart(page).locator(".recharts-area")).toHaveCount(1);
+  await expect(
+    databaseChart(page).getByText("4 / 20", { exact: true }),
+  ).toBeVisible();
   await expect(routesChart(page).locator(".recharts-bar")).toHaveCount(2);
   await expect(trafficChart(page).locator(".recharts-bar")).toHaveCount(3);
   await expect(machineChart(page).locator('[role="application"]')).toHaveCount(
@@ -364,7 +368,11 @@ test("an unavailable database connection read shows dashes instead of zero", asy
   await page.route("**/api/system/usage", (route) =>
     route.fulfill({
       headers: { "Cache-Control": "no-store" },
-      json: { ...usageBody(), database_connections: null },
+      json: {
+        ...usageBody(),
+        database_connections: null,
+        storage: { ...usageBody().storage, pool_open: null },
+      },
     }),
   );
   await page.goto("/manage?view=usage");

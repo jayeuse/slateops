@@ -187,6 +187,7 @@ const systemUsageSchema = z
         files_bytes: count.nullable(),
         disk_used_bytes: count,
         disk_total_bytes: count,
+        pool_open: count.nullable(),
         pool_max: count,
       })
       .strict(),
