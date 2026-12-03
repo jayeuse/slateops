@@ -78,6 +78,36 @@ def _organization_file(problem):
     return body
 
 
+def _usage_body():
+    return {
+        "sampled_at": _AT,
+        "collecting_since": _AT,
+        "process_count": 1,
+        "machine": {
+            "cpu_percent": 10.0,
+            "cpu_count": 4,
+            "memory_used_bytes": 1024,
+            "memory_total_bytes": 4096,
+        },
+        "history": [],
+        "processes": [],
+        "database_connections": [],
+        "jobs": {"workers": [], "active": []},
+        "storage": {
+            "database_bytes": 4096,
+            "files_bytes": 0,
+            "disk_used_bytes": 1024,
+            "disk_total_bytes": 8192,
+            "pool_max": 10,
+        },
+        "database_history": [],
+        "request_summary": {"total": 0, "ok": 0, "client_error": 0, "failed": 0},
+        "request_timeline": [],
+        "routes": [],
+        "requests": [],
+    }
+
+
 def _installation_file(problem):
     body = {
         "summary": {"kind": "installation", "generated_at": _AT, "application_version": "0.1.0",
@@ -232,6 +262,9 @@ def _manage_run(tmp_path, pack_key, problem=None):
         if path == "/api/system/diagnostics/installation":
             assert actor == "operator"
             return httpx.Response(200, headers=headers, json=_installation_file(problem))
+        if path == "/api/system/usage":
+            assert actor == "operator"
+            return httpx.Response(200, headers=headers, json=_usage_body())
         if path == "/api/auth/sign-in-events":
             kinds = ["sign_in_failed"] if problem == "sign_in_history_shape" else ["signed_in"]
             return httpx.Response(

@@ -134,6 +134,7 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         ("GET", "/api/system/health-periods"),
         ("GET", "/api/system/diagnostics/organization"),
         ("GET", "/api/system/diagnostics/installation"),
+        ("GET", "/api/system/usage"),
         ("GET", "/api/auth/sign-in-events"),
         ("GET", "/api/auth/session"),
         ("GET", "/api/auth/sessions"),
@@ -515,6 +516,7 @@ INSTALLATION_ROUTES: frozenset[Route] = frozenset(
         ("GET", "/api/license"),
         ("PATCH", "/api/workspace/security"),
         ("GET", "/api/system/diagnostics/installation"),
+        ("GET", "/api/system/usage"),
     }
 )
 

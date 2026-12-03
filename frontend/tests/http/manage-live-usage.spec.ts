@@ -89,6 +89,27 @@ const usageBody = () => ({
       { kind: "comms_jobs", state: "waiting", count: 1 },
     ],
   },
+  storage: {
+    database_bytes: 25_000_000,
+    files_bytes: 12_000_000,
+    disk_used_bytes: 40_000_000_000,
+    disk_total_bytes: 100_000_000_000,
+    pool_max: 20,
+  },
+  database_history: [
+    { at: "2026-11-01T10:45:00Z", database_bytes: 24_000_000, data_ms: 4 },
+    { at: "2026-11-02T10:45:00Z", database_bytes: 25_000_000, data_ms: 6 },
+  ],
+  request_summary: {
+    total: 42,
+    ok: 40,
+    client_error: 1,
+    failed: 1,
+  },
+  request_timeline: [
+    { at: "2026-11-02T10:44:00Z", ok: 20, client_error: 1, failed: 0 },
+    { at: "2026-11-02T10:45:00Z", ok: 20, client_error: 0, failed: 1 },
+  ],
   routes: [
     {
       method: "GET",
@@ -166,8 +187,14 @@ const summary = (page: Page) =>
   page.getByRole("region", { name: "Live usage summary" });
 const machineChart = (page: Page) =>
   page.getByRole("region", { name: "CPU & memory (last 15 min)" });
+const databaseChart = (page: Page) =>
+  page.getByRole("region", { name: "Database & storage (last 30 days)" });
 const routesChart = (page: Page) =>
   page.getByRole("region", { name: "Which requests take time (last 15 min)" });
+const trafficChart = (page: Page) =>
+  page.getByRole("region", {
+    name: "Request traffic & errors (last 15 min)",
+  });
 const logCard = (page: Page) =>
   page.getByRole("region", { name: "Live request log" });
 
@@ -212,9 +239,11 @@ test("the owner reads the live figures, both charts, the request log, and can pa
     }),
   ).toBeVisible();
 
-  // LU-C1: one area chart of CPU and memory, one bar chart of route timings.
+  // LU-C1: Graphs view opens first with all four charts.
   await expect(machineChart(page).locator(".recharts-area")).toHaveCount(2);
+  await expect(databaseChart(page).locator(".recharts-area")).toHaveCount(1);
   await expect(routesChart(page).locator(".recharts-bar")).toHaveCount(2);
+  await expect(trafficChart(page).locator(".recharts-bar")).toHaveCount(3);
   await expect(machineChart(page).locator('[role="application"]')).toHaveCount(
     1,
   );
@@ -234,6 +263,11 @@ test("the owner reads the live figures, both charts, the request log, and can pa
   await expect(
     machineChart(page).getByText(/^Memory 3\.6 GB \/ 8 GB$/),
   ).toBeVisible();
+
+  // Switch to Logs & details to inspect processes, connections, and the full-height log.
+  await page
+    .getByRole("button", { name: "Logs & details", exact: true })
+    .click();
 
   // Which uses what: the data part counts its busy connections, and a provider
   // role hides the active state instead of claiming zero (LU-C4).
@@ -255,6 +289,10 @@ test("the owner reads the live figures, both charts, the request log, and can pa
   await expect(rows.nth(1)).toContainText("/api/records/{record_id}");
   await expect(rows.nth(2)).toContainText("OK");
   await expect(rows.nth(2)).toContainText("22222222");
+
+  // Switch back to Graphs before testing Pause so charts remain visible.
+  await page.getByRole("button", { name: "Graphs", exact: true }).click();
+  await expect(machineChart(page)).toBeVisible();
 
   // LU-C6: one poll every 5 seconds, and Pause stops it.
   const before = state.reads;

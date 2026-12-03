@@ -13,7 +13,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.systems.manage.health.diagnostics import InstallationDiagnostics, OrganizationDiagnostics
-from app.systems.manage.health.schemas import HealthPeriodListResponse
+from app.systems.manage.health.schemas import HealthPeriodListResponse, SystemUsageResponse
 from operations.sample.controls.planned_actors import OPERATOR
 from operations.sample.packs.phase_types import PhaseJsonValue
 from operations.sample.phases.actions import SamplePhaseActionError
@@ -21,8 +21,9 @@ from operations.sample.phases.actions import SamplePhaseActionError
 PERIODS = "/api/system/health-periods"
 ORGANIZATION_FILE = "/api/system/diagnostics/organization"
 INSTALLATION_FILE = "/api/system/diagnostics/installation"
+USAGE = "/api/system/usage"
 HEALTH_ROUTES = frozenset(
-    {("GET", PERIODS), ("GET", ORGANIZATION_FILE), ("GET", INSTALLATION_FILE)}
+    {("GET", PERIODS), ("GET", ORGANIZATION_FILE), ("GET", INSTALLATION_FILE), ("GET", USAGE)}
 )
 HEALTH_OPERATIONS = frozenset(
     {
@@ -97,5 +98,6 @@ def execute_health_control(operation: str, read: Read, step: str) -> dict[str, o
             raise SamplePhaseActionError(
                 "Installation support file differs from its contract", step=step
             )
+        _typed(SystemUsageResponse, read(USAGE), "System usage response is invalid", step)
         return {"installation_file_shape": True}
     raise SamplePhaseActionError("Unknown system health control", step=step)

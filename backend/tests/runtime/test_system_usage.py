@@ -20,10 +20,11 @@ from app.core.database.session import get_db
 from app.main import create_app
 from app.systems.access.users.models import UserRole
 from app.systems.manage.health import router as health_router
-from app.systems.manage.health import usage
+from app.systems.manage.health import usage, usage_storage
 from app.systems.manage.health.schemas import (
     MachineSnapshot,
     ProcessUsage,
+    StorageSnapshot,
     UsageJobs,
 )
 
@@ -230,10 +231,24 @@ def _usage_client(
             memory_total_bytes=16,
         ),
     )
-    monkeypatch.setattr(usage, "_history_points", lambda: [])
+    monkeypatch.setattr(usage, "_history_points", lambda now: [])
     monkeypatch.setattr(usage, "database_connections", lambda db: [])
     monkeypatch.setattr(
         usage, "_usage_jobs", lambda db, person: UsageJobs(workers=[], active=[])
+    )
+    monkeypatch.setattr(
+        usage_storage,
+        "storage_and_history",
+        lambda db, now: (
+            StorageSnapshot(
+                database_bytes=4096,
+                files_bytes=512,
+                disk_used_bytes=1024,
+                disk_total_bytes=8192,
+                pool_max=10,
+            ),
+            [],
+        ),
     )
     monkeypatch.setattr(usage, "route_timings", lambda now: [])
     monkeypatch.setattr(usage, "recent_requests", lambda: [])
@@ -299,9 +314,29 @@ def test_lu_c2_the_owner_reads_the_whole_usage_body(monkeypatch):
             "started_at": "2026-11-02T10:45:00Z",
         }
     ]
-    for key in ("history", "database_connections", "routes", "requests"):
+    for key in (
+        "history",
+        "database_connections",
+        "database_history",
+        "request_timeline",
+        "routes",
+        "requests",
+    ):
         assert body[key] == []
     assert body["jobs"] == {"workers": [], "active": []}
+    assert body["storage"] == {
+        "database_bytes": 4096,
+        "files_bytes": 512,
+        "disk_used_bytes": 1024,
+        "disk_total_bytes": 8192,
+        "pool_max": 10,
+    }
+    assert body["request_summary"] == {
+        "total": 0,
+        "ok": 0,
+        "client_error": 0,
+        "failed": 0,
+    }
 
 
 def test_lu_c2_usage_without_a_session_gets_401():
@@ -321,3 +356,36 @@ def test_lu_c3_middleware_skips_non_api_paths_but_records_unknown_api_paths():
     assert [(row.method, row.route, row.status) for row in usage.recent_requests()] == [
         ("GET", "unknown", 404)
     ]
+
+
+def test_history_and_request_summary_keep_only_the_15_minute_window(monkeypatch):
+    clock = _Clock(NOW)
+    monkeypatch.setattr(usage, "utc_now", clock)
+    with usage._history_lock:
+        usage._history.clear()
+        usage._history.append(
+            usage._MachineSample(
+                at=NOW - timedelta(minutes=20), cpu_percent=99.0, memory_percent=99.0
+            )
+        )
+        usage._history.append(
+            usage._MachineSample(
+                at=NOW - timedelta(minutes=2), cpu_percent=12.0, memory_percent=40.0
+            )
+        )
+    try:
+        points = usage._history_points(NOW)
+        assert [p.cpu_percent for p in points] == [12.0]
+    finally:
+        with usage._history_lock:
+            usage._history.clear()
+
+    # 12 distinct routes: top-10 routes omits 2, but request_summary keeps all 12.
+    for idx in range(11):
+        _record(clock, f"/api/r/{idx}", duration_ms=10 + idx)
+    _record(clock, "/api/r/failing", status=500, duration_ms=1)
+
+    summary, timeline = usage.request_summary_and_timeline(NOW)
+    assert (summary.total, summary.ok, summary.client_error, summary.failed) == (12, 11, 0, 1)
+    assert len(usage.route_timings(NOW)) == 10
+    assert sum(point.ok + point.failed for point in timeline) == 12
