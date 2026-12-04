@@ -167,7 +167,10 @@
         "tests/views/test_catalog_contracts.py",
         "tests/views/test_contracts.py"
       ],
-      "baseline": null
+      "baseline": {
+        "killed": 1,
+        "survivors": []
+      }
     },
     "app/core/config/development.py": {
       "owners": [
@@ -202,7 +205,12 @@
         "tests/security_events/test_api.py",
         "tests/workspace/test_workspace_contract.py"
       ],
-      "baseline": null
+      "baseline": {
+        "killed": 70,
+        "survivors": [
+          "app.core.config.development.x_is_relaxed_development__mutmut_21"
+        ]
+      }
     },
     "app/core/config/environment.py": {
       "owners": [
@@ -215,7 +223,20 @@
         "tests/security_events/test_api.py",
         "tests/workspace/test_workspace_contract.py"
       ],
-      "baseline": null
+      "baseline": {
+        "killed": 181,
+        "survivors": [
+          "app.core.config.environment.x_read_environment__mutmut_1",
+          "app.core.config.environment.x_read_environment__mutmut_3",
+          "app.core.config.environment.x_realtime_publisher_port__mutmut_10",
+          "app.core.config.environment.x_realtime_publisher_port__mutmut_11",
+          "app.core.config.environment.x_realtime_publisher_port__mutmut_46",
+          "app.core.config.environment.x_realtime_publisher_port__mutmut_47",
+          "app.core.config.environment.x_realtime_publisher_port__mutmut_8",
+          "app.core.config.environment.x_realtime_publisher_port__mutmut_9",
+          "app.core.config.environment.x_with_realtime_publisher__mutmut_28"
+        ]
+      }
     },
     "app/core/config/instance.py": {
       "owners": [
@@ -245,7 +266,10 @@
         "tests/security_events/test_api.py",
         "tests/workspace/test_workspace_contract.py"
       ],
-      "baseline": null
+      "baseline": {
+        "killed": 26,
+        "survivors": []
+      }
     },
     "app/core/database/migration_scope.py": {
       "owners": [
@@ -264,7 +288,10 @@
         "tests/sandbox_record_triggers/test_worker_lifecycle.py",
         "tests/security_events/test_model.py"
       ],
-      "baseline": null
+      "baseline": {
+        "killed": 15,
+        "survivors": []
+      }
     },
     "app/core/integrations/supabase_auth.py": {
       "owners": [
@@ -1171,7 +1198,13 @@
         "tests/views/test_catalog_contracts.py",
         "tests/views/test_contracts.py"
       ],
-      "baseline": null
+      "baseline": {
+        "killed": 49,
+        "survivors": [
+          "app.systems.access.policy.checks.x_forbidden__mutmut_2",
+          "app.systems.access.policy.checks.x_forbidden__mutmut_4"
+        ]
+      }
     },
     "app/systems/access/policy/configuration_router.py": {
       "owners": [
@@ -1747,31 +1780,28 @@
         "tests/views/test_presentation_contracts.py"
       ],
       "baseline": {
-        "killed": 162,
+        "killed": 135,
         "survivors": [
           "app.systems.openview.views.router.x__active_module__mutmut_3",
           "app.systems.openview.views.router.x__active_module__mutmut_5",
           "app.systems.openview.views.router.x__active_module__mutmut_7",
           "app.systems.openview.views.router.x__active_module__mutmut_8",
           "app.systems.openview.views.router.x__managed_response__mutmut_5",
-          "app.systems.openview.views.router.x__validate_presentation__mutmut_25",
-          "app.systems.openview.views.router.x__validate_presentation__mutmut_27",
-          "app.systems.openview.views.router.x__validate_presentation__mutmut_28",
+          "app.systems.openview.views.router.x__validate_presentation__mutmut_14",
+          "app.systems.openview.views.router.x__validate_presentation__mutmut_16",
+          "app.systems.openview.views.router.x__validate_presentation__mutmut_17",
           "app.systems.openview.views.router.x_get_view__mutmut_1",
           "app.systems.openview.views.router.x_get_view__mutmut_13",
           "app.systems.openview.views.router.x_get_view__mutmut_14",
           "app.systems.openview.views.router.x_get_view__mutmut_15",
           "app.systems.openview.views.router.x_get_view__mutmut_17",
           "app.systems.openview.views.router.x_get_view__mutmut_19",
-          "app.systems.openview.views.router.x_get_view__mutmut_21",
-          "app.systems.openview.views.router.x_get_view__mutmut_22",
           "app.systems.openview.views.router.x_get_view__mutmut_3",
           "app.systems.openview.views.router.x_get_view__mutmut_4",
           "app.systems.openview.views.router.x_get_view__mutmut_5",
           "app.systems.openview.views.router.x_get_view__mutmut_6",
           "app.systems.openview.views.router.x_get_view__mutmut_7",
-          "app.systems.openview.views.router.x_get_view__mutmut_8",
-          "app.systems.openview.views.router.x_get_view__mutmut_9"
+          "app.systems.openview.views.router.x_get_view__mutmut_8"
         ]
       }
     },

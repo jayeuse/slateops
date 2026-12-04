@@ -11,6 +11,7 @@ from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import EffectiveAccess
 from app.systems.access.users.models import Membership, User
 from app.systems.manage.audit.snapshots import REDACTED, build_update_snapshot
+from app.systems.openview.views import router as views_router
 from app.systems.openview.views.models import SavedView
 from app.systems.openview.views.schemas import ViewCreate, ViewPresentation, ViewUpdate
 from app.systems.platform.events.models import event_for_entity
@@ -187,14 +188,15 @@ def test_stale_saved_view_conflict_includes_current_revision() -> None:
     membership.user_id = user_id
 
     class ViewResultSession:
-
         def flush(self) -> None:
 
             pass  # the access function flushes before reading memberships
 
         dirty = set()
+
         def scalars(self, _statement):
             return SimpleNamespace(all=lambda: [membership])
+
         def scalar(self, _statement: object) -> object:
             return view
 
@@ -233,10 +235,7 @@ def _admin() -> tuple[User, Membership]:
 
 
 class _NoRowSession:
-
-
     def flush(self) -> None:
-
 
         pass  # the access function flushes before reading memberships
 
@@ -313,12 +312,12 @@ def test_saved_view_definition_refuses_a_deleted_field(column_deleted: bool, ref
     column = Field(id=uuid7(), module_id=module.id, type=FieldType.TEXT, is_deleted=column_deleted)
 
     class ModuleFieldSession:
-
         def flush(self) -> None:
 
             pass  # the access function flushes before reading memberships
 
         dirty = set()
+
         def get(self, model: type, ident: object) -> object:
             return module if model is Module and ident == module.id else None
 
@@ -449,3 +448,24 @@ def test_department_filter_builds_a_bounded_condition(monkeypatch) -> None:
 
     monkeypatch.setattr(checks, "effective_levels", lambda db, user: _Access(departments=set()))
     assert str(checks.department_filter(None, None, _Column())) == str(false())
+
+
+def test_get_view_write_rechecks_access_with_the_view_module(monkeypatch) -> None:
+    module_id = uuid7()
+    view = SimpleNamespace(id=uuid7(), module_id=module_id)
+    user = SimpleNamespace(id=uuid7())
+    db = SimpleNamespace(scalar=lambda statement: view)
+    seen = {}
+
+    monkeypatch.setattr(views_router, "visible_to", lambda db, user: true())
+    monkeypatch.setattr(
+        views_router, "forget_access", lambda db, actor: seen.setdefault("actor", actor)
+    )
+    monkeypatch.setattr(
+        views_router,
+        "require_module_access",
+        lambda db, user, module, level: seen.update(module=module, level=level),
+    )
+
+    assert views_router.get_view(db, user, view.id, write=True) is view
+    assert seen == {"actor": user.id, "module": module_id, "level": AccessLevel.MANAGE}

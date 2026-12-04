@@ -4,7 +4,7 @@
 
 This file belongs to item 24 of [the Tier 2.5 plan](test-suite-tier-2-5.md). It lists the surviving mutants that no new test kills, with the reason. A survivor in behavior that a user, an API client, or the data depends on is killed instead, and does not appear here.
 
-Recorded scores come from `backend/tests/app_mutation.py` (one `app/` module in its own root) or `backend/tests/sample_mutation.py` (`operations/sample`). Both run only the tests that need no stack. Item 27's machine-readable baseline is partial: 13 of 301 eligible entries are populated and 288 are null. Its stored 3,890 kills and 475 survivor names are historical inventory, not fresh scheduled mutation scores or a complete baseline. A null entry is a proposal target: when its module next changes, the scheduled run records a proposed kill count and survivor set for review and never accepts it. Each remaining module gets a reviewed, revision-bound baseline when its source or owner tests next change.
+Recorded scores come from `backend/tests/app_mutation.py` (one `app/` module in its own root) or `backend/tests/sample_mutation.py` (`operations/sample`). Both run only the tests that need no stack. Item 27's machine-readable baseline is partial: 19 of the 300 module entries are populated and 281 are null. Its 4,205 kills and 484 survivor names are the reviewed inventory for those entries, not a complete baseline. A null entry is a proposal target: when its module next changes, the scheduled run records a proposed kill count and survivor set for review and never accepts it. Each remaining module gets a reviewed, revision-bound baseline when its source or owner tests next change.
 
 ## Format
 
@@ -115,6 +115,7 @@ the `or` to `and` and `<=` to `<` guard mutations; they are not retained survivo
 - `_clear_default`, the `is_deleted` predicate removed: 1 mutant — unreachable default: `archive_view` clears `is_default` before it archives a view and `restore_view` does not set it again, so no archived view is a default.
 - `_clear_default`, `populate_existing=True` changed to `None` or `False`: 2 mutants — equivalent: every view write takes the module lock in `_active_module` first, and before `_clear_default` the request has loaded no view of the module except the kept one, so no other row can be a stale identity-map copy.
 - `_validate_presentation`, the `Field.id.in_(field_ids)` predicate (removed or `None`) and `select(None)`: 3 mutants — stack-owned: `tests/openview_access/test_openview_manage_levels.py::test_view_presentation_may_name_some_of_the_module_fields` (a module with two fields and a presentation that names one; checked against the removed predicate by hand on 2026-10-12).
+- Refreshed 2026-12-05 after `tests/views/test_contracts.py` gained the write-path owner: 135 killed, 20 survivors, 22 stack-owned no-tests. The `get_view` argument mutants (the actor passed to `forget_access`, and the module ID and level passed to `require_module_access`) are killed by `tests/views/test_contracts.py::test_get_view_write_rechecks_access_with_the_view_module`; the three `_validate_presentation` query mutants above stay stack-owned.
 
 ## app/systems/sandbox/records/aggregate_buckets.py
 
@@ -367,3 +368,19 @@ The stack-free run reaches this module only through `tests/lifecycle/test_lifecy
 - `plan_history`, `rng.random() >= chance` changed to `>` and `rng.random() < rules.reassigned_share` changed to `<=`: 2 mutants — equivalent: the seeded draw equals the share only with probability zero.
 - `plan_history`, the writer weights (`None`, or dropped from the three `rng.choices` calls): 5 mutants — planner tuning (owner approved the class 2026-10-13: the sample runs seed realistic data and prove API stability, and neither depends on when, by whom or in which order the same records are planned): the same eligible writers move the record, without the team lead's larger share.
 - `__getattr__` for `STATUS_PATHS` (the name changed or inverted, `AttributeError(None)`): 4 mutants — unreachable: nothing reads `operations.sample.history.STATUS_PATHS`; the Harbor and School packs read their own `history.STATUS_PATHS`. Dead code, listed for the owner.
+
+## app/core/config/development.py
+
+- `is_relaxed_development`, the missing `backend_bind_host` default changed from `""` to `"XXXX"`: 1 mutant — unreachable default: the protocol always supplies the attribute, and `is_loopback_host` rejects that string exactly as it rejects `""`. The `None` variants are killed by `tests/runtime/test_development_security.py::test_private_development_protocol_treats_a_missing_bind_host_as_not_relaxed`.
+
+## app/core/config/environment.py
+
+- `with_realtime_publisher`, the `ValueError` branch's `valid = False` changed to `None`: 1 mutant — equivalent: `if not valid` treats `False` and `None` the same.
+- `realtime_publisher_port`, `"SUPABASE_API_PORT"` or `"SUPABASE_REALTIME_PUBLISH_PORT"` renamed in the numeric pre-check: 4 mutants — equivalent: a non-numeric value still raises the same `ConfigurationError` through `int()`.
+- `realtime_publisher_port`, `"SUPABASE_API_PORT"` renamed in the occupied set: 2 mutants — equivalent: the `| {api}` union already inserts that port.
+- `read_environment`, `encoding="utf-8"` changed to `None` or `"UTF-8"`: 2 mutants — equivalent: UTF-8 is the default and the alias names the same codec on every supported platform.
+
+## app/systems/access/policy/checks.py
+
+- `forbidden`, `detail="Forbidden"` changed to `None` or dropped: 2 mutants — equivalent: `HTTPException` defaults a 403 detail to `"Forbidden"`, so the exception is identical.
+- The 194 stack-free no-test mutants in `require_live_session`, `_lock_authority` and `require_fresh_module_access` are stack-owned: the access integration suites own the database reads, locks and rollback; the pure helpers are killed by `tests/views/test_contracts.py`.
