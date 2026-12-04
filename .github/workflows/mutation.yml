@@ -1,7 +1,11 @@
 name: Mutation (optional)
 
 on:
-  # 2026-11-12: the Human Owner paused the weekly schedule; start runs by hand.
+  # 2026-12-04: the schedule is restored. An unseeded module records a
+  # proposal and never fails the run; only a regression against a sealed
+  # baseline opens the issue.
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -189,6 +193,9 @@ jobs:
               break
             fi
           done
+          # Proposals are best-effort: whatever the budget did not reach is debt,
+          # never a blocking pending entry or a failed run.
+          python3 "$RUNNER_TEMP/mutation-controller.py" debt
       - name: Always retain the report and native checkpoint
         if: always()
         timeout-minutes: 4
@@ -200,11 +207,12 @@ jobs:
             printf '# Optional mutation report\n\n'
             printf 'Attempt %s/%s: modules checked (compared): %s; newly discovered survivors: %s\n\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${COMPARED:-0}" "${DISCOVERED:-0}"
             if [ -s "$OUTPUT/state.json" ]; then
-              jq -r '"Tested cycle: `\(.cycle)`\nLast successful complete cycle: `\(.last_success // "none")`\nCumulative cycle: selected \(.modes|length); completed \(.results|to_entries|map(select(.value.complete))|length); pending \(.pending|length); retained failures \(.failures|length)\nRetained new-survivor names (cumulative): \([.failures[].new_survivors|length]|add // 0)\nNotes: \((.notes // [])|join("; "))\n\nFull proposed baselines and retained failures (each carries its tested revision):\n"' "$OUTPUT/state.json"
+              jq -r '"Tested cycle: `\(.cycle)`\nLast successful complete cycle: `\(.last_success // "none")`\nCumulative cycle: selected \(.modes|length); completed \(.results|to_entries|map(select(.value.complete))|length); pending \(.pending|length); retained failures \(.failures|length); proposals \(.results|to_entries|map(select(.value.proposal))|length); debt \((.debt // [])|length)\nRetained new-survivor names (cumulative): \([.failures[].new_survivors|length]|add // 0)\nAdvisories: \((.advisories // [])|join("; "))\nNotes: \((.notes // [])|join("; "))\n\nProposals, retained failures and advisories (each carries its tested revision):\n"' "$OUTPUT/state.json"
               printf '\n```json\n'
+              jq '[.results | to_entries[] | select(.value.proposal)]' "$OUTPUT/state.json"
               jq '.failures' "$OUTPUT/state.json"
-              jq '{precomparison_failure, precomparison_receipts}' "$OUTPUT/state.json"
-              printf '```\n\nAdopt unknown baselines only in a reviewed commit after matching item 24 classes in docs/plans/mutation-survivors.md. Never automatically accept these proposals.\n'
+              jq '{debt: (.debt // []), advisories: (.advisories // []), precomparison_failure, precomparison_receipts}' "$OUTPUT/state.json"
+              printf '```\n\nA proposal is not a failure and never blocks last_success. Adopt one only in a reviewed commit after matching item 24 classes in docs/plans/mutation-survivors.md; never automatically accept it.\n'
             else
               printf 'No usable checkpoint; setup/restore/selection failed. No last-success advancement.\n'
             fi

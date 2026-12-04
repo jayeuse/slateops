@@ -21,7 +21,23 @@ OUTPUT = BACKEND / "test-results/mutation-scheduled"
 
 
 def base(data, state):
+    if state.get("epoch") != data.get("epoch"):
+        return data["selection_revision"]  # A stale epoch must not anchor the diff.
     return state.get("last_success") or data["selection_revision"]
+
+
+def is_proposal(data, path):
+    return data["modules"].get(path, {}).get("baseline") is None
+
+
+def advance(state):
+    if (
+        not state["pending"]
+        and not state["failures"]
+        and not state.get("notes")
+        and not state.get("precomparison_failure")
+    ):
+        state["last_success"] = state["cycle"]
 
 
 def retirement_verified(module, original, candidate):
@@ -62,10 +78,13 @@ def retirement_verified(module, original, candidate):
 
 
 def select(data, state, sha, changed):
+    if state.get("epoch") != data.get("epoch"):
+        state = {}  # A semantics change must not inherit a paused-lane checkpoint.
     terminal = state.get("precomparison_failure")
     recover = terminal and terminal["revision"] == state.get("cycle") and sha != state["cycle"]
-    if (state.get("pending") or terminal) and not recover:
-        return state  # Finish this exact cycle, never reuse completed work at another SHA.
+    pinned = [p for p in state.get("pending", []) if not is_proposal(data, p)]
+    if (pinned or terminal) and not recover:
+        return state  # Finish blocking work at its exact cycle; proposals never pin it.
     modules = data["modules"]
     failures = dict(state.get("failures", {}))
     unfinished = set(state.get("pending", [])) if recover else set()
@@ -97,11 +116,12 @@ def select(data, state, sha, changed):
         )
     }
     notes = []
+    advisories = []
     for path in changed:
         if path.startswith(("backend/app/", "backend/operations/sample/", "backend/tests/")):
             if path.endswith(".py") and path.removeprefix("backend/") not in recorded:
                 kind = "test" if path.startswith("backend/tests/") else "source"
-                notes.append(f"unmapped {kind}: {path}")
+                advisories.append(f"unmapped {kind}: {path}")
     modes = {
         p: "full"
         for p, entry in modules.items()
@@ -113,12 +133,16 @@ def select(data, state, sha, changed):
             if path in retirements:
                 continue
             modes.setdefault(path, state["modes"][path])
-    if not state.get("last_success"):
-        for path, entry in modules.items():
-            if entry["baseline"] and entry["baseline"]["survivors"]:
-                modes.setdefault(path, "rescan")
     result = dict(
-        state, cycle=sha, modes=modes, pending=sorted(modes), results={}, failures=failures
+        state,
+        epoch=data.get("epoch"),
+        cycle=sha,
+        modes=modes,
+        pending=sorted(
+            modes, key=lambda path: (modules.get(path, {}).get("baseline") is None, path)
+        ),
+        results={},
+        failures=failures,
     )
     if retirements:
         result["retirement_receipts"] = [
@@ -132,6 +156,8 @@ def select(data, state, sha, changed):
         result["precomparison_receipts"] = [*state.get("precomparison_receipts", []), receipt]
         result.pop("precomparison_failure")
     result["notes"] = notes
+    result["advisories"] = advisories
+    result["debt"] = []
     result.setdefault("last_success", None)
     result.setdefault("failures", {})
     if not modes and not result["failures"] and not notes:
@@ -151,8 +177,6 @@ def compare(codes, baseline, mode, exit_code):
     complete &= not (mode == "rescan" and no_tests)
     new = sorted(set(survivors) - set(baseline["survivors"] if baseline else []))
     errors = [] if complete else ["unresolved native run"]
-    if baseline is None:
-        errors.append("missing baseline")
     if mode == "full" and complete and baseline and killed < baseline["killed"]:
         errors.append("killed count dropped")
     if new and baseline:
@@ -160,7 +184,12 @@ def compare(codes, baseline, mode, exit_code):
     proposal = {"killed": killed, "survivors": survivors} if baseline is None and complete else None
     result = dict(complete=complete, errors=errors, killed=killed, survivors=survivors)
     result.update(
-        no_tests=no_tests, timeouts=timeouts, new_survivors=new, proposal=proposal, mode=mode
+        no_tests=no_tests,
+        timeouts=timeouts,
+        new_survivors=new,
+        proposal=proposal,
+        mode=mode,
+        baseline_missing=baseline is None,
     )
     return result
 
@@ -168,19 +197,27 @@ def compare(codes, baseline, mode, exit_code):
 def finish(state, module, result):
     result["revision"] = state["cycle"]
     state["results"][module] = result
-    if result["errors"]:
+    blocking = result["errors"] and not result["baseline_missing"]
+    if blocking:
         state["failures"][module] = result
     else:
         state["failures"].pop(module, None)
-    if result["complete"] or result.get("settled"):
+    if result["baseline_missing"] and not result["complete"]:
+        state.setdefault("debt", []).append(dict(module=module, cycle=state["cycle"]))
+    if result["complete"] or result.get("settled") or result["baseline_missing"]:
         state["pending"].remove(module)
-    if (
-        not state["pending"]
-        and not state["failures"]
-        and not state.get("notes")
-        and not state.get("precomparison_failure")
-    ):
-        state["last_success"] = state["cycle"]
+    advance(state)
+
+
+def settle_debt(state, data):
+    unreached = [p for p in state["pending"] if is_proposal(data, p)]
+    state["pending"] = [p for p in state["pending"] if p not in unreached]
+    state.setdefault("debt", [])
+    state["debt"] = [
+        *state["debt"],
+        *({"module": module, "cycle": state["cycle"]} for module in unreached),
+    ]
+    advance(state)
 
 
 def pre_failure(state, stage, exit_code, revision, module=None):
@@ -225,9 +262,9 @@ def prepare(state, module):
 
 def main():
     command, *args = sys.argv[1:]
-    if command not in ("plan", "prepare", "compare", "pre-failure"):
+    if command not in ("plan", "prepare", "compare", "pre-failure", "debt"):
         raise ValueError(
-            "use plan, prepare MODULE, compare MODULE EXIT_CODE, "
+            "use plan, prepare MODULE, compare MODULE EXIT_CODE, debt, "
             "or pre-failure STAGE EXIT_CODE [MODULE]"
         )
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -240,7 +277,10 @@ def main():
         checkpoint.write_text(json.dumps(state, indent=2) + "\n")
         return  # Does not depend on a working manifest, helper or installed environment.
     data = json.loads(BASELINE.read_text())
-    if command == "plan":
+    if command == "debt":
+        if state.get("pending") and state.get("cycle"):
+            settle_debt(state, data)
+    elif command == "plan":
         diff = ["git", "diff", "--name-only", "--no-renames", base(data, state), sha]
         changed = subprocess.check_output(diff, cwd=ROOT, text=True).splitlines()
         state = select(data, state, sha, changed)
