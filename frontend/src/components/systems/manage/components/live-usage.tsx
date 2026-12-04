@@ -250,7 +250,7 @@ function msText(value: number, region: WorkspaceRegion | undefined): string {
   return `${new Intl.NumberFormat(region?.locale, { maximumFractionDigits: 0 }).format(value)} ms`;
 }
 
-/** A route's axis label on one line; long routes end in "…". */
+/** A route's axis label on one line; a long route keeps its start and end. */
 function RouteTick({
   x,
   y,
@@ -271,7 +271,7 @@ function RouteTick({
       className="recharts-cartesian-axis-tick-value fill-muted-foreground"
     >
       <title>{value}</title>
-      {truncateText(value, 27)}
+      {value.length > 27 ? `${value.slice(0, 13)}…${value.slice(-13)}` : value}
     </text>
   );
 }
@@ -285,10 +285,6 @@ function routeTimes(
     maximumFractionDigits: 0,
   });
   return `${number.format(row.p50_ms)} · ${number.format(row.p95_ms)} ms`;
-}
-
-function truncateText(value: string, max = 28): string {
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
 const linkClassName =
@@ -1646,7 +1642,7 @@ function DatabaseStorageCard({
                   tickFormatter={(value: number) => formatDay(value, region)}
                 />
                 <YAxis
-                  width={56}
+                  width={64}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: number) =>
