@@ -55,3 +55,33 @@ def test_get_db_attaches_request_audit_context(monkeypatch) -> None:
 
     assert session.info["audit_context"].request_method == "POST"
     generator.close()
+
+
+def test_get_db_binds_the_engine_and_every_request_field(monkeypatch) -> None:
+    engine = create_engine("sqlite://")
+    monkeypatch.setattr(database_session, "get_engine", lambda: engine)
+    actor = uuid7()
+    request_context = RequestContext(method="PATCH", path="/api/records")
+    request_context.performed_by = actor
+    request = SimpleNamespace(state=SimpleNamespace(request_context=request_context))
+    generator = database_session.get_db(request)
+
+    session = next(generator)
+    context = session.info["audit_context"]
+
+    assert session.get_bind() is engine
+    assert context.performed_by == actor
+    assert context.request_id == request_context.request_id
+    assert context.request_method == "PATCH"
+    assert context.request_path == "/api/records"
+    generator.close()
+
+
+def test_audit_session_keeps_positional_and_keyword_arguments() -> None:
+    engine = create_engine("sqlite://")
+
+    positional = database_session.AuditSession(engine)
+    keyword = database_session.AuditSession(engine, autoflush=False)
+
+    assert positional.get_bind() is engine
+    assert keyword.autoflush is False
