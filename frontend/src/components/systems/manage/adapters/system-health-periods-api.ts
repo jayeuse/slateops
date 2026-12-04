@@ -46,7 +46,7 @@ export type HealthPeriodsPage = z.output<typeof healthPeriodsPageSchema>;
 /**
  * One page of the last 30 days. As for the status read, `background` is the
  * 60-second refresh and never renews an idle session; opening the page and
- * "Show older" are the person's (`person`).
+ * a later page are the person's (`person`).
  */
 export async function listSystemHealthPeriods(
   page: { limit: number; offset: number },
@@ -78,8 +78,11 @@ export async function listSystemHealthPeriods(
   return result;
 }
 
-/** System health shows the 5 newest periods first (D15.5). */
-export const HEALTH_PERIODS_FIRST_PAGE = 5;
+/**
+ * System health shows the last 30 days 4 periods at a time (D15.5), so the
+ * Parts card keeps its height and never scrolls.
+ */
+export const HEALTH_PERIODS_FIRST_PAGE = 4;
 /**
  * The first page of System health's 30-day timeline (S5-C3, D15). It polls
  * with the status read, every 60 seconds while the page is visible; the

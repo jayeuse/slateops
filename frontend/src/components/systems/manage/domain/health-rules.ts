@@ -504,26 +504,6 @@ export function healthPeriodKey(period: HealthPeriod): string {
   return `${period.part}:${period.kind}:${period.started_at}`;
 }
 
-/**
- * The rows the person opened: the fresh first page, then the older pages
- * without the periods the first page already holds (an ongoing period that
- * ended moves pages). Server order is kept.
- */
-export function mergePeriods(
-  first: readonly HealthPeriod[],
-  older: readonly HealthPeriod[],
-): HealthPeriod[] {
-  const seen = new Set(first.map(healthPeriodKey));
-  const rows = [...first];
-  for (const period of older) {
-    const key = healthPeriodKey(period);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    rows.push(period);
-  }
-  return rows;
-}
-
 // Plural subjects take plural verbs ("Files and pictures were slow").
 const PLURAL_PARTS: ReadonlySet<PartKey> = new Set(["files"]);
 

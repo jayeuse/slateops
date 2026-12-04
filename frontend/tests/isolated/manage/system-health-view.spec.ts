@@ -614,7 +614,7 @@ function timeline(state: TimelineState, focusKey: string | null = null) {
     state,
     focusKey,
     onRetry: () => {},
-    onShowOlder: () => {},
+    onPage: () => {},
   });
 }
 
@@ -623,7 +623,8 @@ test("S5-C3: the timeline lists each period as a sentence with its times, under 
     kind: "rows",
     rows: [ongoingRow, endedRow],
     empty: "No problems in the last 30 days.",
-    older: "idle",
+    pager: { pageIndex: 0, pageCount: 2, hasMore: true },
+    page: "idle",
   });
   const markup = words(raw);
   inOrder(markup, [
@@ -634,7 +635,8 @@ test("S5-C3: the timeline lists each period as a sentence with its times, under 
     ">Files and pictures were slow for 1 hour 20 minutes yesterday.<",
     // The meta line wraps only around "to"; each time stays whole.
     "<span>Oct 31 at 11:50 PM</span> to <span>Nov 1 at 1:10 AM</span>",
-    "Show older</button>",
+    // D15.5: older periods are a page away, so the card keeps its height.
+    'aria-label="Last 30 days pages"',
   ]);
   expect(raw.indexOf("lucide-circle-x")).toBeLessThan(
     raw.indexOf("lucide-circle-gauge"),
@@ -642,37 +644,39 @@ test("S5-C3: the timeline lists each period as a sentence with its times, under 
   expect(markup).not.toContain("No problems");
 });
 
-test("S5-C3: with no period the timeline shows its sentence and no Show older", () => {
+test("S5-C3: with no period the timeline shows its sentence and no pager", () => {
   const markup = words(
     timeline({
       kind: "rows",
       rows: [],
       empty: "No problems in the last 30 days.",
-      older: "none",
+      pager: { pageIndex: 0, pageCount: 0, hasMore: false },
+      page: "idle",
     }),
   );
   expect(markup).toContain(">No problems in the last 30 days.<");
-  expect(markup).not.toMatch(/<ol|Show older/);
+  expect(markup).not.toMatch(/<ol|Last 30 days pages/);
 });
 
-test("S5-C3: older periods load busy, and a failure keeps the rows with Retry and a reference", () => {
+test("S5-C3: an older page loads busy, and a failure keeps the rows with Retry and a reference", () => {
+  const pager = { pageIndex: 0, pageCount: 2, hasMore: true };
   const busy = words(
     timeline({
       kind: "rows",
       rows: [ongoingRow],
       empty: "",
-      older: "loading",
+      pager,
+      page: "loading",
     }),
   );
-  const button = busy.match(/<button[^>]*>Show older<\/button>/)?.[0];
-  expect(button).toContain('aria-busy="true"');
-  expect(button).toContain('aria-disabled="true"');
+  expect(busy).toContain('aria-busy="true"');
   const failed = words(
     timeline({
       kind: "rows",
       rows: [ongoingRow],
       empty: "",
-      older: { failed: reference },
+      pager,
+      page: { failed: reference },
     }),
   );
   inOrder(failed, [
@@ -681,7 +685,6 @@ test("S5-C3: older periods load busy, and a failure keeps the rows with Retry an
     "Retry</button>",
     ">2e1a0b2c</code>",
   ]);
-  expect(failed).not.toContain("Show older");
 });
 
 test("S5-C3: the timeline's own read shows loading and a failure with Retry and a reference", () => {

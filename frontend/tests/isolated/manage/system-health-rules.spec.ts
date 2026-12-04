@@ -9,9 +9,7 @@ import {
   nextCheckSuffix,
   partRows,
   signInActivityText,
-  healthPeriodKey,
   installationRows,
-  mergePeriods,
   periodLength,
   periodRow,
   storageText,
@@ -759,22 +757,6 @@ test("S5-C3: with no period the timeline says how far back it looked", () => {
   ).toBe("No problems since Nov 2.");
   expect(timelineEmptyText(null, monday, ny)).toBe(
     "No history is recorded yet.",
-  );
-});
-
-test("S5-C3: older pages join the first without repeating a period, the fresh page winning", () => {
-  const ongoing = period("email", "not_working", "2026-11-02T14:42:00Z", null);
-  const ended = { ...ongoing, ended_at: "2026-11-02T14:50:00Z" };
-  const older = period(
-    "files",
-    "slow",
-    "2026-10-31T15:00:00Z",
-    "2026-10-31T15:03:00Z",
-  );
-  // The ongoing period ended and moved; the fresh first page holds it once.
-  expect(mergePeriods([ended], [ongoing, older])).toEqual([ended, older]);
-  expect(healthPeriodKey(ongoing)).toBe(
-    "email:not_working:2026-11-02T14:42:00Z",
   );
 });
 
