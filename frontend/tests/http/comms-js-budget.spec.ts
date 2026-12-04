@@ -57,9 +57,16 @@ const gzip = {
 // shell reads the edition once for the limit banner and the OpenComms gate.
 // Measured 562,515 in CI at a882d0f5; with the "Available in Office" preview
 // loaded only on Desk, 562,041 local. Revert if the owner prefers trimming.
+// Raised to 566,000 on 2026-12-04 for the December dependency update (PR #137):
+// the landed bumps add 1,385 bytes to the cold Comms shell, mostly from
+// @supabase/realtime-js, @tanstack/react-virtual and papaparse, against only
+// 571 bytes of headroom left under the old target. Measured 562,440 on main and
+// 563,825 here locally; 563,429 and 564,806 in CI. Revert if the owner prefers
+// trimming. This is headroom, not a trend: the next feature that adds bytes
+// still records its own target.
 // Growth is reported against the last recorded measurement.
 const s04BaselineColdGzipBytes = 546_979;
-const coldTargetGzipBytes = 564_000;
+const coldTargetGzipBytes = 566_000;
 // docs/plans/ci-stability.md D3: a cold load within this many bytes of the
 // target warns, so the pull request that adds approved shell code records a new
 // target in the same commit instead of after a red run.
