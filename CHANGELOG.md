@@ -25,6 +25,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the weekly mutation check runs again; a module with no baseline records a proposal instead of failing the run. (#139)
 - Internal: a manual mutation run can name the modules to check. (#140)
 - Internal: mutation tests cover six core modules; 342 of 549 mutants are killed and every remaining survivor is equivalent. (#141)
+- Internal: mutation baselines now cover 19 of 300 modules, and the stale views baseline is refreshed against current main. (#)
 
 ## [1.0.1] - 2026-11-25
 
