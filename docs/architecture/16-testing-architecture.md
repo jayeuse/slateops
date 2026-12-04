@@ -95,6 +95,30 @@ prove a user journey. Database-backed tests require the runner-owned target and 
 ownership manifest; direct persistent-database fixtures and SQLite substitutions are
 outside the supported test boundary.
 
+## Optional mutation lane
+
+Mutation testing is a separate, non-blocking signal for test integrity; it is never part
+of a pull request gate. `backend/tests/app_mutation.py` mutates one `app/` module in its
+own root against its stack-free owner tests, and `backend/tests/sample_mutation.py` does
+the same for `operations/sample`.
+
+From `backend/`, run one module at a time and nothing else beside it (root rule zero):
+
+    uv run python tests/app_mutation.py fields app/systems/sandbox/fields/validation.py run --max-children 6
+    uv run python tests/app_mutation.py fields app/systems/sandbox/fields/validation.py results --all true
+
+The scheduled [mutation workflow](../../.github/workflows/mutation.yml) runs weekly and
+selects a module when its source or one of its owner tests changed since the last
+successful cycle, using [`scripts/mutation.py`](../../scripts/mutation.py) and
+[`mutation-baseline.json`](../plans/mutation-baseline.json).
+
+A module with a sealed baseline fails the run when its killed count drops or an unnamed
+survivor appears; that failure opens one issue. A module with no baseline is a
+**proposal**: it runs, its killed count and survivor names are recorded in the artifact
+and the job summary, and it never fails the run or blocks `last_success`. Adopt a
+proposal in a reviewed commit after classifying each survivor in
+[mutation-survivors.md](../plans/mutation-survivors.md); never accept one automatically.
+
 ## Frontend and integrated checks
 
 The frontend uses Playwright Test for both `isolated` rules/adapters/state tests

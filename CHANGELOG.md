@@ -22,6 +22,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: shorter agent instructions, a documentation index, and finished specs and plans cut down to their contract (about 275,000 fewer words). (#127)
 - Internal: the architecture docs and the README now describe the shipped Windows setup program (its own WSL2 image with Docker Engine) and what its acceptance covers. (#127)
 - Internal: dependency and tooling updates across the app, its tests and the release pipeline. (#137)
+- Internal: the weekly mutation check runs again; a module with no baseline records a proposal instead of failing the run. (#)
 
 ## [1.0.1] - 2026-11-25
 
