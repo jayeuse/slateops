@@ -261,7 +261,7 @@ const slowSigningIn = {
   ],
 };
 
-test("S5-C3, S5-C4, S6-C4: a member reads Slow and the last 30 days, and Show older adds 10", async ({
+test("S5-C3, S5-C4, S6-C4: a member reads Slow and the last 30 days, 4 periods a page", async ({
   page,
 }) => {
   await page.clock.setFixedTime(now);
@@ -280,24 +280,37 @@ test("S5-C3, S5-C4, S6-C4: a member reads Slow and the last 30 days, and Show ol
   );
   const timeline = parts.getByRole("list", { name: "Last 30 days" });
   const rows = timeline.getByRole("listitem");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(4);
   await expect(rows.nth(0)).toHaveText(
     /^Email has not worked since .+ today\.Still going$/,
   );
   await expect(rows.nth(1)).toContainText(
     "Files and pictures were slow for 12 minutes yesterday.",
   );
-  await parts.getByRole("button", { name: "Show older", exact: true }).click();
-  await expect(rows).toHaveCount(15);
-  // Focus moves to the first new row; nothing older remains.
-  await expect(rows.nth(5)).toBeFocused();
-  await expect(rows.nth(5)).toContainText(
-    "Saving and loading your data did not work for 5 minutes on Oct 17.",
+  // D15.5: older periods are the next page; the card keeps its height.
+  const pager = parts.getByRole("navigation", { name: "Last 30 days pages" });
+  await pager.getByRole("button", { name: "Go to next page" }).click();
+  await expect(rows.nth(0)).toContainText(
+    "Saving and loading your data did not work for 5 minutes on Oct 18.",
   );
+  await expect(rows).toHaveCount(4);
+  // Focus moves to the first row of the page.
+  await expect(rows.nth(0)).toBeFocused();
+  await pager.getByRole("button", { name: "Go to next page" }).click();
+  await pager.getByRole("button", { name: "Go to next page" }).click();
+  // 15 periods: the fourth page holds the last 3, and nothing is older.
+  await expect(rows).toHaveCount(3);
   await expect(
-    parts.getByRole("button", { name: "Show older", exact: true }),
-  ).toHaveCount(0);
-  expect(pages).toEqual(["5:0", "10:5"]);
+    pager.getByRole("button", { name: "Go to next page" }),
+  ).toBeDisabled();
+  await pager.getByRole("button", { name: "Go to previous page" }).click();
+  await pager.getByRole("button", { name: "Go to previous page" }).click();
+  await pager.getByRole("button", { name: "Go to previous page" }).click();
+  // Page 1 is the cached first read again, with no new request.
+  await expect(rows.nth(0)).toHaveText(
+    /^Email has not worked since .+ today\.Still going$/,
+  );
+  expect(pages).toEqual(["4:0", "4:4", "4:8", "4:12", "4:8", "4:4"]);
   // S6-C4: a member gets no support file and no installation block.
   await expect(
     page.getByRole("button", { name: "Download support file" }),
@@ -775,7 +788,7 @@ test("SP-C1 to SP-C3, SP-C5, SP-C9, SP-C11: a member's two panes stay still from
   }
 });
 
-test("SP-C6, SP-C12: Show older grows pane 1 alone, and the tab order stays", async ({
+test("SP-C6, SP-C12: paging the last 30 days keeps pane 1 still, and the tab order stays", async ({
   page,
 }) => {
   await openHealth(
@@ -793,7 +806,9 @@ test("SP-C6, SP-C12: Show older grows pane 1 alone, and the tab order stays", as
     );
   }
   expect(stops).toEqual([
-    "Show older",
+    // Go to next page, an icon button; Go to previous page is disabled on
+    // page 1, so Tab passes it.
+    "",
     "Open Backup",
     "Open Jobs",
     "Open Security in Access",
@@ -824,13 +839,14 @@ test("SP-C6, SP-C12: Show older grows pane 1 alone, and the tab order stays", as
       };
     });
   const before = await places();
-  await page.getByRole("button", { name: "Show older", exact: true }).click();
+  await page.getByRole("button", { name: "Go to next page" }).click();
   const rows = partsBlock(page).getByRole("listitem");
-  await expect(rows).toHaveCount(15);
-  await expect(rows.nth(5)).toBeFocused();
+  await expect(rows.nth(0)).toContainText("on Oct 18.");
+  await expect(rows.nth(0)).toBeFocused();
   expect(await places()).toEqual(before);
-  expect((await paneOverflow(page)).down[0]).toBeGreaterThan(0);
-  const shown = await rows.nth(5).evaluate((row) => {
+  // The page fits the card: pane 1 does not scroll.
+  expect((await paneOverflow(page)).down[0]).toBe(0);
+  const shown = await rows.nth(0).evaluate((row) => {
     const pane = row.closest("[data-health-pane]")!.getBoundingClientRect();
     const box = row.getBoundingClientRect();
     return box.top >= pane.top && box.bottom <= pane.bottom;

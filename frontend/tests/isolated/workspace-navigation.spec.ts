@@ -170,7 +170,8 @@ test("Manage shows each section only to an account whose requests the server adm
   // The server rules: Organization reads admit every member; Audit lists
   // admit an administrator (a department manager is the next test); Jobs
   // admits a verified administrator; Backup and Updates admit an
-  // administrator who also owns the installation. System health admits every
+  // administrator who also owns the installation, whose System health also
+  // holds the live figures. System health admits every
   // signed-in person (S2-C5, docs/specs/system-health.md), second in the list.
   const manager = {
     role: "member" as const,

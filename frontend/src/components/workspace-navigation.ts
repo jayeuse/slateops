@@ -193,7 +193,8 @@ export function auditDepartmentsFor(
  * Organization and System health for everyone; Email for an administrator
  * (DEC-0042); Audit for an administrator (`require_admin`) and
  * a department manager (MD12, the page sends `department_id`); Jobs for a
- * verified administrator; Backup and Updates for the installation owner.
+ * verified administrator; Backup and Updates for the installation owner,
+ * whose System health also holds the live figures (LU-C1).
  */
 function visibleManageItem(
   id: string,

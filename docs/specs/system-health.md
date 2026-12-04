@@ -13,7 +13,7 @@ Every signed-in person opens **Manage → System health** (`/manage?view=health`
 - **R3. One headline sentence.** It answers "does Slate Operations work for me?" first, for example "Email is not working. Everything else works.", with the check time "Checked at 10:42".
 - **R4. Scope never widens through this page.** Installation-wide figures go to the installation owner only. The readiness parts are shared by every organization, so everyone sees them.
 - **R5. Every error message carries a reference.** "Reference 4f9c2e1a" (the last 8 characters of `request_id`) with a Copy button that copies the full ID, and a sentence on what to do with it (D6). Exception: a sign-in refused for wrong credentials (S1-C7).
-- **R6. No raw diagnostics for non-owners.** Sentences and status words only; no graphs for anyone.
+- **R6. No raw diagnostics for non-owners.** Sentences and status words only on System health; the installation owner's **Graphs** and **Logs & details** views of System health (`/manage?view=health&show=graphs|logs`) are the only exception that shows live graphs, worker/connection breakdown, and request logs.
 
 ## Slices
 
@@ -25,6 +25,7 @@ Every signed-in person opens **Manage → System health** (`/manage?view=health`
 | S4 Personal history | Own sign-in history in Settings → Sessions; record history for every reader, readable fields only. | #88 |
 | S5 History and installation | Samples every minute (kept 30 days), the Slow word, the 30-day timeline, email send results, file storage, block 4. | #89 |
 | S6 Diagnostics export | A JSON support file for the owner and for organization admins; the server error log. | #89 |
+| LU Live usage | `GET /api/system/usage` and System health's owner-only Graphs and Logs & details views (`/manage?view=health&show=graphs|logs`) for machine CPU/memory, processes, database connections, active jobs, route timings, and live request log. | #135 |
 
 The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30 days, 3 Your organization (admins), 4 Installation (owner), 5 About this system, 6 When something goes wrong.
 
@@ -48,11 +49,11 @@ The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30
 | D11, D20 | Contract values; D11 item 1 was not adopted. |
 | D13, D22, D35 | Review answers, folded into the rules here. |
 | D14 | Slow: icon `CircleGauge`, warn color; Not working always wins; Email is never Slow. The headline has up to three sentences: Not working, Slow, Not set up. |
-| D15 | The last 30 days: inside block 2, one sentence per period ("Email did not work for 12 minutes on Tuesday."), 5 rows, then "Show older". Empty: "No problems in the last 30 days." |
+| D15 | The last 30 days: inside block 2, one sentence per period ("Email did not work for 12 minutes on Tuesday."), 4 rows a page with the shared pager (D15.5), so the Parts card never scrolls. Empty: "No problems in the last 30 days." |
 | D16 | Email after S5: Working after a recent good send, Not working after failures, else Set up. |
 | D17 | File storage in block 3: "Files use 1.2 GB" (decimal units). |
 | D18 | Block 4 "Installation" (owner only): database size and each worker as Running, "Not seen since …" or "Not seen yet". |
-| D19 | The support file: block 6 gains a paragraph and "Download support file" for admins and the owner. D19.3: page tab order is Check again, Copy reference, Show older, block 3 links, version link, Download support file. D19.4: a failed download shows its message and reference. |
+| D19 | The support file: block 6 gains a paragraph and "Download support file" for admins and the owner. D19.3: page tab order is Check again, Copy reference, the timeline pager, block 3 links, version link, Download support file. D19.4: a failed download shows its message and reference. |
 | D23 | Still-page frame: from 1280px a full-width band (block 1) on top and panes under it that fill the height. The page never scrolls; each pane scrolls alone. |
 | D24 | Panes by role: member or guest `parts`, `help`; admin `parts`, `details` (block 3), `help`; owner `parts`, `details` (blocks 3, 4), `help` (`data-health-pane`). |
 | D25 | What scrolls: each pane alone; the band, page header and shell never scroll. Last 30 days has no scroller of its own. |
@@ -118,7 +119,7 @@ Result rule: "met" only where a merged test names the ID. All slices merged (PR 
 | SP-C3 | The last card reaches the pane bottom. | met |
 | SP-C4 | Panes match D24. | met |
 | SP-C5 | No pane scrolls at 1440 × 900 with the longest backup line. | met |
-| SP-C6 | "Show older" scrolls only the `parts` pane. | met |
+| SP-C6 | Paging the last 30 days keeps the `parts` pane still; it does not scroll. | met |
 | SP-C7 | SP-C1 holds with the banner or the block 1 Alert. | met |
 | SP-C8 | No pane scrolls sideways. | met |
 | SP-C9 | Label columns match D27. | met |
@@ -209,6 +210,12 @@ The request middleware stores each 5xx in `server_errors` (no body, header or pe
 11. Modals hold a hidden banner announcer.
 12. A recoverable 409 conflict notice shows no reference.
 13. The OpenComms error band sits in the flow.
+
+## Live usage (`LU-C1` to `LU-C9`, owner-approved 2026-12-03)
+
+- **Scope & endpoint:** `GET /api/system/usage` requires an active `admin` membership plus `PlatformOperator` (`is_platform_operator`); non-owners receive `404`, unauthenticated requests receive `401`, and the Status | Graphs | Logs & details switch beside the System health title renders only for `installationOwnerFor`; everyone else gets Status. From 1280px neither live view has a scrolling card or pane; the request log pages as many rows as its card fits, and a page after the first holds new requests until the reader returns to page 1 (LU-C7). Active jobs reflect the bound organization (`in this organization`).
+- **Collection & privacy:** In-memory ring buffers (`deque(maxlen=5000)` for API requests, `deque(maxlen=180)` at 5s intervals for machine history); skips non-`/api` paths, `/api/system/usage`, `/api/health`, and `/api/ready`; logs only route templates, method, status, duration, and 8-character `request_id` references.
+- **Known limits (accepted for on-premises):** Buffers clear on restart (`Collecting since` shown); each API worker keeps its own buffer (`Figures from 1 of N server processes` shown when `process_count > 1`); `pg_stat_activity` hides `state` for non-runtime roles (`busy` shows `—`); sibling Supabase container CPU/memory are not collected without Docker socket access.
 
 ## Deferred
 

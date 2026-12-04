@@ -417,6 +417,29 @@
         "title": "ActionTokenCompleteRequest",
         "type": "object"
       },
+      "ActiveJobCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "state",
+          "count"
+        ],
+        "title": "ActiveJobCount",
+        "type": "object"
+      },
       "AddedEvent": {
         "additionalProperties": false,
         "properties": {
@@ -6858,6 +6881,87 @@
         "title": "DataSourceSort",
         "type": "string"
       },
+      "DatabaseConnections": {
+        "description": "Open database connections of one status part.",
+        "properties": {
+          "busy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busy"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "part": {
+            "enum": [
+              "data",
+              "signing_in",
+              "files",
+              "other"
+            ],
+            "title": "Part",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "label",
+          "open",
+          "busy"
+        ],
+        "title": "DatabaseConnections",
+        "type": "object"
+      },
+      "DatabaseHistoryPoint": {
+        "description": "One database size and readiness latency sample from the 30-day history.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "data_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Ms"
+          },
+          "database_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Bytes"
+          }
+        },
+        "required": [
+          "at",
+          "database_bytes",
+          "data_ms"
+        ],
+        "title": "DatabaseHistoryPoint",
+        "type": "object"
+      },
       "DatabaseSize": {
         "properties": {
           "bytes": {
@@ -12973,6 +13077,60 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MachineHistoryPoint": {
+        "description": "One 5-second machine sample; 180 points cover the last 15 minutes.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cpu_percent": {
+            "title": "Cpu Percent",
+            "type": "number"
+          },
+          "memory_percent": {
+            "title": "Memory Percent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "cpu_percent",
+          "memory_percent"
+        ],
+        "title": "MachineHistoryPoint",
+        "type": "object"
+      },
+      "MachineSnapshot": {
+        "description": "The machine's load right now.",
+        "properties": {
+          "cpu_count": {
+            "title": "Cpu Count",
+            "type": "integer"
+          },
+          "cpu_percent": {
+            "title": "Cpu Percent",
+            "type": "number"
+          },
+          "memory_total_bytes": {
+            "title": "Memory Total Bytes",
+            "type": "integer"
+          },
+          "memory_used_bytes": {
+            "title": "Memory Used Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpu_percent",
+          "cpu_count",
+          "memory_used_bytes",
+          "memory_total_bytes"
+        ],
+        "title": "MachineSnapshot",
+        "type": "object"
+      },
       "MatchOffset": {
         "additionalProperties": false,
         "properties": {
@@ -16153,6 +16311,36 @@
         "title": "PreviewUserSort",
         "type": "string"
       },
+      "ProcessUsage": {
+        "description": "One API server process of this installation.",
+        "properties": {
+          "cpu_percent": {
+            "title": "Cpu Percent",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "memory_bytes": {
+            "title": "Memory Bytes",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "cpu_percent",
+          "memory_bytes",
+          "started_at"
+        ],
+        "title": "ProcessUsage",
+        "type": "object"
+      },
       "PublicationBlocker": {
         "additionalProperties": false,
         "properties": {
@@ -16933,6 +17121,46 @@
           "conversation_topics"
         ],
         "title": "RealtimeTokenRead",
+        "type": "object"
+      },
+      "RecentRequest": {
+        "description": "One finished request: route template, status, duration, request ID tail.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "method",
+          "route",
+          "status",
+          "duration_ms",
+          "reference"
+        ],
+        "title": "RecentRequest",
         "type": "object"
       },
       "RecordAssignmentNotificationResponse": {
@@ -18830,6 +19058,65 @@
         "title": "ReportUpdate",
         "type": "object"
       },
+      "RequestSummary": {
+        "description": "Whole-window request counts across all routes, not capped to the top-10 chart.",
+        "properties": {
+          "client_error": {
+            "title": "Client Error",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "ok",
+          "client_error",
+          "failed"
+        ],
+        "title": "RequestSummary",
+        "type": "object"
+      },
+      "RequestTimelinePoint": {
+        "description": "One 1-minute bucket of request volume and errors over the last 15 minutes.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "client_error": {
+            "title": "Client Error",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "ok",
+          "client_error",
+          "failed"
+        ],
+        "title": "RequestTimelinePoint",
+        "type": "object"
+      },
       "ResolvedValues": {
         "additionalProperties": false,
         "properties": {
@@ -19424,6 +19711,50 @@
           "revision"
         ],
         "title": "RevisionWrite",
+        "type": "object"
+      },
+      "RouteTiming": {
+        "description": "Timings of one route template over the last 15 minutes.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "max_ms": {
+            "title": "Max Ms",
+            "type": "integer"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "p50_ms": {
+            "title": "P50 Ms",
+            "type": "integer"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "route",
+          "count",
+          "p50_ms",
+          "p95_ms",
+          "max_ms",
+          "failed"
+        ],
+        "title": "RouteTiming",
         "type": "object"
       },
       "RunnerResponse": {
@@ -25091,6 +25422,66 @@
         "title": "StorageInUse",
         "type": "object"
       },
+      "StorageSnapshot": {
+        "description": "Current database size, uploaded files size, server disk usage, and DB pool limit.",
+        "properties": {
+          "database_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Bytes"
+          },
+          "disk_total_bytes": {
+            "title": "Disk Total Bytes",
+            "type": "integer"
+          },
+          "disk_used_bytes": {
+            "title": "Disk Used Bytes",
+            "type": "integer"
+          },
+          "files_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Bytes"
+          },
+          "pool_max": {
+            "title": "Pool Max",
+            "type": "integer"
+          },
+          "pool_open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Open"
+          }
+        },
+        "required": [
+          "database_bytes",
+          "files_bytes",
+          "disk_used_bytes",
+          "disk_total_bytes",
+          "pool_open",
+          "pool_max"
+        ],
+        "title": "StorageSnapshot",
+        "type": "object"
+      },
       "SystemPart": {
         "properties": {
           "key": {
@@ -25169,6 +25560,111 @@
           "installation"
         ],
         "title": "SystemStatusResponse",
+        "type": "object"
+      },
+      "SystemUsageResponse": {
+        "description": "Live installation load for the installation owner only (LU-C2 to LU-C5, LU-C9).",
+        "properties": {
+          "collecting_since": {
+            "format": "date-time",
+            "title": "Collecting Since",
+            "type": "string"
+          },
+          "database_connections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DatabaseConnections"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Connections"
+          },
+          "database_history": {
+            "items": {
+              "$ref": "#/components/schemas/DatabaseHistoryPoint"
+            },
+            "title": "Database History",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/MachineHistoryPoint"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "jobs": {
+            "$ref": "#/components/schemas/UsageJobs"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineSnapshot"
+          },
+          "process_count": {
+            "title": "Process Count",
+            "type": "integer"
+          },
+          "processes": {
+            "items": {
+              "$ref": "#/components/schemas/ProcessUsage"
+            },
+            "title": "Processes",
+            "type": "array"
+          },
+          "request_summary": {
+            "$ref": "#/components/schemas/RequestSummary"
+          },
+          "request_timeline": {
+            "items": {
+              "$ref": "#/components/schemas/RequestTimelinePoint"
+            },
+            "title": "Request Timeline",
+            "type": "array"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RecentRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteTiming"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "sampled_at": {
+            "format": "date-time",
+            "title": "Sampled At",
+            "type": "string"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageSnapshot"
+          }
+        },
+        "required": [
+          "sampled_at",
+          "collecting_since",
+          "process_count",
+          "machine",
+          "history",
+          "processes",
+          "database_connections",
+          "jobs",
+          "storage",
+          "database_history",
+          "request_summary",
+          "request_timeline",
+          "routes",
+          "requests"
+        ],
+        "title": "SystemUsageResponse",
         "type": "object"
       },
       "TemplateApply": {
@@ -26170,6 +26666,37 @@
           "kind"
         ],
         "title": "UnspecifiedGroupSelector",
+        "type": "object"
+      },
+      "UsageJobs": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ActiveJobCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "workers": {
+            "items": {
+              "$ref": "#/components/schemas/InstallationWorker"
+            },
+            "title": "Workers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workers",
+          "active"
+        ],
+        "title": "UsageJobs",
         "type": "object"
       },
       "UserAccessEntryResponse": {
@@ -65365,6 +65892,63 @@
           }
         ],
         "summary": "Get System Status",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/system/usage": {
+      "get": {
+        "description": "Live installation load for the owner; hidden for everyone else, so never a 403.",
+        "operationId": "get_system_usage",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get System Usage",
         "tags": [
           "system"
         ]

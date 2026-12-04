@@ -65,6 +65,7 @@ import {
 import { useWorkspaceRegion } from "./backup-time";
 import { SupportFile } from "./system-health-support-file";
 import { SystemHealthTimeline } from "./system-health-timeline";
+import { CardHeader, cardClassName, paneClassName } from "./panel-ui";
 
 const CONNECTION_MESSAGE =
   "Could not connect. Check your connection and try again.";
@@ -373,29 +374,11 @@ export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
 const linkClassName =
   "text-action-text inline-flex min-h-11 items-center gap-1 text-sm underline-offset-4 hover:underline xl:min-h-0";
 
-const cardClassName =
-  "bg-card border-border min-w-0 rounded-[var(--radius)] border";
-
 // D27: label columns follow the card, not the viewport, because a viewport
 // query cannot see the sidebar. The container variants stay behind `xl:`, or
 // a phone card would lose its stacked rows.
 const rowClassName =
   "grid min-w-0 gap-0.5 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-3 sm:py-1.5 xl:grid-cols-[minmax(0,1fr)] xl:gap-0.5 xl:@min-[20rem]:grid-cols-[7.5rem_minmax(0,1fr)] xl:@min-[20rem]:gap-3";
-
-// D23: a pane scrolls alone from 1280px, and its last card takes the free
-// height, so no pane shows bare ground under a card.
-const paneClassName =
-  "relative flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:[&>:last-child]:flex-1";
-
-function CardHeader({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <div className="border-border flex min-h-14 items-center border-b px-4 py-2">
-      <h2 id={id} data-slot="section-title" className="font-semibold">
-        {children}
-      </h2>
-    </div>
-  );
-}
 
 /** The four parts in R1 order; with no rows, a skeleton beside each name. */
 function PartList({ rows }: { rows: ReturnType<typeof partRows> | null }) {

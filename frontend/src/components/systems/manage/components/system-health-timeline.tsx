@@ -7,18 +7,19 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 
 import {
+  HEALTH_PERIODS_FIRST_PAGE,
   listSystemHealthPeriods,
   manageSystemHealthPeriodsOptions,
 } from "../adapters/system-health-periods-api";
 import {
   healthPeriodKey,
-  mergePeriods,
   periodRow,
   timelineEmptyText,
   type HealthPeriod,
@@ -26,49 +27,64 @@ import {
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
 
-/** "Show older" adds 10 rows at a time (D15.5). */
-const OLDER_PAGE_SIZE = 10;
+/** A page after the first: "idle" once shown, or why it is not shown yet. */
+export type PeriodPage = "idle" | "loading" | { failed: string | undefined };
 
-/** The older pages after the first: "none" when nothing older exists. */
-export type OlderPeriods =
-  "none" | "idle" | "loading" | { failed: string | undefined };
+/** Where the shown page sits among the pages of the last 30 days. */
+export type TimelinePager = {
+  pageIndex: number;
+  pageCount: number;
+  hasMore: boolean;
+};
 
 export type TimelineState =
   /** The session ended: the signed-out behavior applies, so nothing shows. */
   | { kind: "signed-out" }
   | { kind: "loading" }
   | { kind: "error"; reference: string | undefined }
-  | { kind: "rows"; rows: PeriodRow[]; empty: string; older: OlderPeriods };
+  | {
+      kind: "rows";
+      rows: PeriodRow[];
+      empty: string;
+      pager: TimelinePager;
+      page: PeriodPage;
+    };
 
 /**
- * The last 30 days under the parts (S5-C3, docs/specs/system-health.md D15):
- * the 5 newest periods from the cached first page, then 10 more for each
- * "Show older". The first page polls every 60 seconds; the older pages stay
- * through each refresh, so a refresh keeps the rows the person opened, and
- * the fresh first page wins over an older copy of the same period.
+ * The last 30 days under the parts (S5-C3, docs/specs/system-health.md D15),
+ * one page of `HEALTH_PERIODS_FIRST_PAGE` periods at a time, so the Parts
+ * card keeps its height. The first page is the cached read that polls every
+ * 60 seconds; a later page is the person's own read and stays as it loaded
+ * until they move again.
  */
 export function SystemHealthTimeline() {
   const region = useWorkspaceRegion();
   const query = useQuery(manageSystemHealthPeriodsOptions());
-  const [older, setOlder] = useState<{
+  const [later, setLater] = useState<{
+    pageIndex: number;
     periods: HealthPeriod[];
     hasMore: boolean;
-    status: Exclude<OlderPeriods, "none">;
   } | null>(null);
+  const [page, setPage] = useState<PeriodPage>("idle");
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const first = query.data;
-  const periods = first ? mergePeriods(first.items, older?.periods ?? []) : [];
 
   let state: TimelineState;
   if (first) {
     const now = new Date(query.dataUpdatedAt);
-    const hasMore = older ? older.hasMore : first.pagination.has_more;
-    const status = older?.status ?? "idle";
+    const periods = later ? later.periods : first.items;
     state = {
       kind: "rows",
       rows: periods.map((period) => periodRow(period, now, region)),
       empty: timelineEmptyText(first.oldest_sample_at, now, region),
-      older: typeof status === "object" ? status : hasMore ? status : "none",
+      pager: {
+        pageIndex: later?.pageIndex ?? 0,
+        pageCount: Math.ceil(
+          first.pagination.total / HEALTH_PERIODS_FIRST_PAGE,
+        ),
+        hasMore: later ? later.hasMore : first.pagination.has_more,
+      },
+      page,
     };
   } else if (query.error instanceof ApiError && query.error.status === 401)
     state = { kind: "signed-out" };
@@ -76,32 +92,33 @@ export function SystemHealthTimeline() {
     state = { kind: "error", reference: apiErrorReference(query.error) };
   else state = { kind: "loading" };
 
-  async function showOlder() {
-    if (!first || older?.status === "loading") return;
-    const loaded = older?.periods ?? [];
-    const base = {
-      periods: loaded,
-      hasMore: older?.hasMore ?? first.pagination.has_more,
-    };
-    setOlder({ ...base, status: "loading" });
+  async function openPage(pageIndex: number) {
+    if (!first || page === "loading") return;
+    if (pageIndex === 0) {
+      setLater(null);
+      setPage("idle");
+      setFocusKey(first.items[0] ? healthPeriodKey(first.items[0]) : null);
+      return;
+    }
+    setPage("loading");
     try {
       // A press is the person's action, so a refused session refreshes.
-      const page = await listSystemHealthPeriods(
-        { limit: OLDER_PAGE_SIZE, offset: periods.length },
+      const read = await listSystemHealthPeriods(
+        {
+          limit: HEALTH_PERIODS_FIRST_PAGE,
+          offset: pageIndex * HEALTH_PERIODS_FIRST_PAGE,
+        },
         "person",
       );
-      const shown = new Set(periods.map(healthPeriodKey));
-      const next = page.items.find(
-        (period) => !shown.has(healthPeriodKey(period)),
-      );
-      setOlder({
-        periods: [...loaded, ...page.items],
-        hasMore: page.pagination.has_more,
-        status: "idle",
+      setLater({
+        pageIndex,
+        periods: read.items,
+        hasMore: read.pagination.has_more,
       });
-      if (next) setFocusKey(healthPeriodKey(next));
+      setPage("idle");
+      setFocusKey(read.items[0] ? healthPeriodKey(read.items[0]) : null);
     } catch (error) {
-      setOlder({ ...base, status: { failed: apiErrorReference(error) } });
+      setPage({ failed: apiErrorReference(error) });
     }
   }
 
@@ -110,7 +127,7 @@ export function SystemHealthTimeline() {
       state={state}
       focusKey={focusKey}
       onRetry={() => void query.refetch()}
-      onShowOlder={() => void showOlder()}
+      onPage={(pageIndex) => void openPage(pageIndex)}
     />
   );
 }
@@ -123,19 +140,26 @@ export function TimelineView({
   state,
   focusKey,
   onRetry,
-  onShowOlder,
+  onPage,
 }: {
   state: TimelineState;
-  /** The first row of the page that loaded last; it takes focus. */
+  /** The first row of the page that opened last; it takes focus. */
   focusKey: string | null;
   onRetry: () => void;
-  onShowOlder: () => void;
+  /** Opens a page; for a failed page, the same index tries it again. */
+  onPage: (pageIndex: number) => void;
 }) {
   const target = useRef<HTMLLIElement | null>(null);
+  const [wanted, setWanted] = useState(0);
   useEffect(() => {
     if (focusKey) target.current?.focus();
   }, [focusKey]);
-  const older = state.kind === "rows" ? state.older : "none";
+  const page = state.kind === "rows" ? state.page : "idle";
+  const pager = state.kind === "rows" ? state.pager : null;
+  const open = (pageIndex: number) => {
+    setWanted(pageIndex);
+    onPage(pageIndex);
+  };
   return (
     <div className="border-border grid min-w-0 gap-2 border-t px-4 py-3 text-sm">
       <h3
@@ -177,6 +201,7 @@ export function TimelineView({
         ) : state.kind === "rows" ? (
           <ol
             aria-labelledby="system-health-timeline"
+            aria-busy={page === "loading" || undefined}
             className="border-border @container min-w-0 rounded-[var(--radius)] border"
           >
             {state.rows.map((row) => (
@@ -189,7 +214,7 @@ export function TimelineView({
           </ol>
         ) : null}
       </LoadingRegion>
-      {typeof older === "object" ? (
+      {typeof page === "object" ? (
         <div className={errorBlockClassName}>
           <p role="alert" className="text-destructive mr-auto text-sm">
             Older periods could not be loaded.
@@ -198,29 +223,21 @@ export function TimelineView({
             type="button"
             variant="outline"
             className="min-h-11 xl:min-h-8"
-            onClick={onShowOlder}
+            onClick={() => onPage(wanted)}
           >
             Retry
           </Button>
-          <ErrorReference id={older.failed} className="basis-full" />
+          <ErrorReference id={page.failed} className="basis-full" />
         </div>
-      ) : older === "idle" || older === "loading" ? (
-        <div>
-          {/* A focused button that turns disabled loses focus, so a running
-              page uses aria-disabled and ignores presses (D9.3, D15.5). */}
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            aria-disabled={older === "loading" || undefined}
-            aria-busy={older === "loading" || undefined}
-            onClick={() => {
-              if (older !== "loading") onShowOlder();
-            }}
-          >
-            Show older
-          </Button>
-        </div>
+      ) : null}
+      {pager && (pager.pageCount > 1 || pager.hasMore) ? (
+        <PaginationControls
+          ariaLabel="Last 30 days pages"
+          pageCount={pager.pageCount}
+          pageIndex={pager.pageIndex}
+          hasMore={pager.hasMore}
+          onPageIndexChange={open}
+        />
       ) : null}
     </div>
   );

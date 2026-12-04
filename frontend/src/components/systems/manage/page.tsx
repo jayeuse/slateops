@@ -92,6 +92,7 @@ import { isManageBackupExportId } from "./adapters/backup-api";
 import { UpdatesPanel } from "./components/updates-panel";
 import { LicensePanel } from "./components/license-panel";
 import { SystemHealth } from "./components/system-health";
+import { LiveUsage, SystemHealthViewSwitch } from "./components/live-usage";
 import { ManageUnavailable } from "./components/manage-unavailable";
 import { EmailSetupPanel } from "./components/email-setup-panel";
 
@@ -198,6 +199,16 @@ const manageSectionIds: Readonly<Record<ViewTab, string>> = {
   "Updates & licensing": "updates",
 };
 
+/** System health's three views; only the installation owner sees the live two (LU-C1). */
+type HealthView = "status" | "graphs" | "logs";
+
+function healthViewFromQuery(value: string | null): HealthView {
+  const normalized = value?.toLowerCase();
+  return normalized === "graphs" || normalized === "logs"
+    ? normalized
+    : "status";
+}
+
 function manageTabFromQuery(value: string | null): ViewTab {
   const normalized = value?.toLowerCase();
   if (normalized === "updates" || normalized === "licensing")
@@ -231,6 +242,7 @@ function ManageContent() {
   const router = useRouter();
   const legacySecurity = searchParams.get("view")?.toLowerCase() === "security";
   const requestedTab = manageTabFromQuery(searchParams.get("view"));
+  const requestedHealthView = healthViewFromQuery(searchParams.get("show"));
   const requestNavigation = useWorkspaceNavigationRequest();
   const legacyRequested = useRef(false);
   const queryClient = useQueryClient();
@@ -320,6 +332,12 @@ function ManageContent() {
     identity.isSuccess && identity.data.id === userId
       ? identity.data
       : undefined;
+  // Only the installation owner sees the live views (LU-C1); everyone else,
+  // and the owner until the identity is known, gets the status.
+  const installationOwner = installationOwnerFor(knownIdentity);
+  const healthView: HealthView = installationOwner
+    ? requestedHealthView
+    : "status";
   const openSections =
     getWorkspaceNavigation(
       "/manage",
@@ -514,7 +532,9 @@ function ManageContent() {
         ? "Only an administrator can change these settings."
         : "Set your organization’s name, region, and look."
       : tab === "System health"
-        ? "See whether Slate Operations works now, and what to do when it does not."
+        ? healthView === "status"
+          ? "See whether Slate Operations works now, and what to do when it does not."
+          : "Watch this server’s live load: CPU, memory, jobs, and requests."
         : tab === "Email"
           ? "See whether email is set up, and how to set it up on the server PC."
           : tab === "Jobs"
@@ -1352,7 +1372,19 @@ function ManageContent() {
       >
         {tab !== "Audit" || !sectionShown
           ? renderPageHeader(
-              tab === "Backup" && canEditOrganization ? (
+              tab === "System health" && sectionShown && installationOwner ? (
+                <SystemHealthViewSwitch
+                  view={healthView}
+                  onChange={(next) => {
+                    const params = new URLSearchParams(searchParams.toString());
+                    if (next === "status") params.delete("show");
+                    else params.set("show", next);
+                    router.replace(("/manage?" + params.toString()) as Route, {
+                      scroll: false,
+                    });
+                  }}
+                />
+              ) : tab === "Backup" && canEditOrganization ? (
                 // Quiet, with an icon so it reads as an action; on a phone
                 // it sits near the title edge with room for its focus ring.
                 <Button
@@ -1578,7 +1610,11 @@ function ManageContent() {
 
           {sectionShown && tab === "System health" ? (
             <div className="manage-scroll min-w-0">
-              <SystemHealth viewer={referenceViewerFor(knownIdentity)} />
+              {healthView === "status" ? (
+                <SystemHealth viewer={referenceViewerFor(knownIdentity)} />
+              ) : (
+                <LiveUsage view={healthView} />
+              )}
             </div>
           ) : null}
 

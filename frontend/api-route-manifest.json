@@ -1818,6 +1818,12 @@
     "path": "/api/system/status"
   },
   {
+    "adapter": "frontend/src/components/systems/manage/adapters/system-status-api.ts",
+    "function": "getSystemUsage",
+    "method": "GET",
+    "path": "/api/system/usage"
+  },
+  {
     "adapter": "frontend/src/components/systems/manage/adapters/system-health-periods-api.ts",
     "function": "listSystemHealthPeriods",
     "method": "GET",

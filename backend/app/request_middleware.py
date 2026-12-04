@@ -33,7 +33,13 @@ from app.core.middleware.request_context import (
     reset_request_context,
 )
 from app.core.observability import failure_cause, log_event
-from app.systems.manage.backups.downloads import release_export_response, wrap_export_response
+from app.systems.manage.backups.downloads import (
+    ExportStreamResponse,
+    ExportTransportResponse,
+    release_export_response,
+    wrap_export_response,
+)
+from app.systems.manage.health import usage
 from app.systems.manage.health.errors import record_server_error
 
 
@@ -223,7 +229,21 @@ def install_request_middleware(
                 status=response.status_code,
                 duration_ms=int((time.perf_counter() - started) * 1000),
             )
-            return CapacityResponse(wrap_export_response(request, response), capacity.close)
+            wrapped = wrap_export_response(request, response)
+            # Telemetry of finished API requests; skips static assets and streamed responses.
+            if (
+                request.url.path.startswith("/api")
+                and getattr(response, "media_type", None) != "text/event-stream"
+                and not isinstance(wrapped, (ExportStreamResponse, ExportTransportResponse))
+            ):
+                usage.record_request(
+                    method=request.method,
+                    route=route,
+                    status=response.status_code,
+                    duration_ms=int((time.perf_counter() - started) * 1000),
+                    reference=usage.request_reference(context.request_id),
+                )
+            return CapacityResponse(wrapped, capacity.close)
         except BaseException:
             capacity.close()
             release_export_response(request)
