@@ -26,6 +26,7 @@ import {
   GMAIL_TWO_STEP_URL,
   type EmailHeadline,
 } from "../domain/email-setup-rules";
+import { CardHeader, cardClassName, paneClassName } from "./panel-ui";
 
 const TONE_ICONS: Readonly<
   Record<EmailHeadline["tone"], { icon: LucideIcon; className: string }>
@@ -35,14 +36,6 @@ const TONE_ICONS: Readonly<
   not_working: { icon: CircleX, className: "text-danger-text" },
   unknown: { icon: CircleDashed, className: "text-muted-foreground" },
 };
-
-const cardClassName =
-  "bg-card border-border min-w-0 rounded-[var(--radius)] border";
-
-// From 1280px each pane scrolls alone and its last card takes the free
-// height, as on System health (D23).
-const paneClassName =
-  "relative flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:[&>:last-child]:flex-1";
 
 const linkClassName =
   "text-action-text inline-flex min-h-11 items-center gap-1 font-medium underline underline-offset-4 xl:min-h-0";
@@ -70,16 +63,6 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
       </span>
       <div className="min-w-0">{children}</div>
     </li>
-  );
-}
-
-function CardHeader({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <div className="border-border flex min-h-14 items-center border-b px-4 py-2">
-      <h2 id={id} data-slot="section-title" className="font-semibold">
-        {children}
-      </h2>
-    </div>
   );
 }
 
