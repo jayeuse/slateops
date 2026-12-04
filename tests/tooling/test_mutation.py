@@ -178,6 +178,27 @@ class MutationTests(unittest.TestCase):
         )
         self.assertEqual(state["pending"], ["app/zzz.py", "app/aaa.py"])
 
+    def test_manual_include_forces_unchanged_modules(self):
+        state = mutation.select(
+            self.data,
+            {"epoch": 2, "last_success": "prior"},
+            "head",
+            [],
+            ("app/known.py", "app/unknown.py"),
+        )
+        self.assertEqual(state["pending"], ["app/known.py", "app/unknown.py"])
+        self.assertEqual(state["modes"], {"app/known.py": "full", "app/unknown.py": "full"})
+
+    def test_manual_include_rejects_an_unknown_module(self):
+        with self.assertRaises(ValueError):
+            mutation.select(
+                self.data,
+                {"epoch": 2, "last_success": "prior"},
+                "head",
+                [],
+                ("app/missing.py",),
+            )
+
     def test_weekly_schedule_is_restored_and_proposals_stay_out_of_the_issue(self):
         workflow = (mutation.ROOT / ".github/workflows/mutation.yml").read_text()
         self.assertIn('cron: "17 3 * * 1"', workflow)
@@ -185,6 +206,9 @@ class MutationTests(unittest.TestCase):
         self.assertIn("select(.value.proposal)", report)
         native = workflow.split("- id: native\n", 1)[1].split("- name: Always retain", 1)[0]
         self.assertIn('mutation-controller.py" debt', native)
+        plan = workflow.split("- id: plan\n", 1)[1].split("- id: python\n", 1)[0]
+        self.assertIn('plan --include "$MODULES"', plan)
+        self.assertIn("inputs:\n      modules:", workflow)
         issue = workflow.split("- name: Open or update one mutation issue thread", 1)[1]
         self.assertIn(".failures | length > 0", issue)
 

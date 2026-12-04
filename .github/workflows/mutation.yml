@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
+    inputs:
+      modules:
+        description: "Comma-separated baseline module paths to run now"
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: slateops-mutation
@@ -74,9 +80,11 @@ jobs:
           echo "No valid checkpoint found; selection will use the recorded anchor."
       - id: plan
         name: Select from last success or the recorded anchor; pin unfinished cycles
+        env:
+          MODULES: ${{ inputs.modules }}
         run: |
           cp scripts/mutation.py "$RUNNER_TEMP/mutation-controller.py"
-          python3 "$RUNNER_TEMP/mutation-controller.py" plan
+          python3 "$RUNNER_TEMP/mutation-controller.py" plan --include "$MODULES"
           cycle=$(jq -r .cycle "$OUTPUT/state.json")
           git checkout --detach "$cycle"
           printf 'run=%s attempt=%s trigger=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" > "$OUTPUT/run.txt"

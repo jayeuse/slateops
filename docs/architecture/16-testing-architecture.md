@@ -110,7 +110,8 @@ From `backend/`, run one module at a time and nothing else beside it (root rule 
 The scheduled [mutation workflow](../../.github/workflows/mutation.yml) runs weekly and
 selects a module when its source or one of its owner tests changed since the last
 successful cycle, using [`scripts/mutation.py`](../../scripts/mutation.py) and
-[`mutation-baseline.json`](../plans/mutation-baseline.json).
+[`mutation-baseline.json`](../plans/mutation-baseline.json). A manual dispatch can force
+modules with the `modules` input.
 
 A module with a sealed baseline fails the run when its killed count drops or an unnamed
 survivor appears; that failure opens one issue. A module with no baseline is a
