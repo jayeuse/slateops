@@ -312,6 +312,63 @@ test("the owner reads the live figures, both charts, the request log, and can pa
   await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
 });
 
+test("the graphs read without hovering: dated 30-day axis, every route labeled, traffic inside its card", async ({
+  page,
+}) => {
+  // A short desktop window squeezes the requests pane, which once let the
+  // traffic card shrink below its own chart.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  state.body = {
+    ...usageBody(),
+    routes: Array.from({ length: 10 }, (_, index) => ({
+      method: "GET",
+      route: `/api/route-${index}`,
+      count: 10 + index,
+      p50_ms: 10 + index,
+      p95_ms: 100 + index * 10,
+      max_ms: 300,
+      failed: 0,
+    })),
+  };
+  await page.goto("/manage?view=usage");
+
+  // The view switch is the shared segmented pill rail.
+  await expect(
+    page.locator('[data-slot="toggle-group"][data-variant="segmented"]', {
+      has: page.getByRole("button", { name: "Logs & details", exact: true }),
+    }),
+  ).toBeVisible();
+
+  // A 30-day chart names days on its axis, never a bare clock time.
+  const databaseAxis = databaseChart(page).locator(
+    ".recharts-xAxis-tick-labels",
+  );
+  await expect(databaseAxis.getByText("Nov 2", { exact: true })).toBeVisible();
+  await expect(databaseAxis.getByText(/AM|PM/)).toHaveCount(0);
+
+  // Every route has its own label and its values print beside the bars.
+  await expect(
+    routesChart(page).locator(
+      ".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value",
+    ),
+  ).toHaveCount(10);
+  await expect(
+    routesChart(page).getByText("190 ms", { exact: true }),
+  ).toBeVisible();
+
+  // The traffic chart and its legend stay inside the card's border.
+  const card = await trafficChart(page).boundingBox();
+  const legend = await trafficChart(page)
+    .locator(".recharts-legend-wrapper")
+    .boundingBox();
+  expect(card).not.toBeNull();
+  expect(legend).not.toBeNull();
+  if (card && legend)
+    expect(legend.y + legend.height).toBeLessThanOrEqual(card.y + card.height);
+});
+
 test("a failed poll keeps the last figures and names the request reference", async ({
   page,
 }) => {

@@ -1,25 +1,15 @@
 "use client";
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import {
-  Check,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Copy,
-  Pause,
-  Play,
-  X,
-  type LucideIcon,
-} from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Check, Copy, Pause, Play, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Legend,
   XAxis,
   YAxis,
@@ -35,6 +25,18 @@ import {
 } from "@/components/ui/chart";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusWord, type StatusTone } from "@/components/ui/status-word";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { pillOptionHeightClass } from "@/components/ui/pill";
+import { Toggle } from "@/components/ui/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
 import {
@@ -56,6 +58,7 @@ import {
   type WorkerState,
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
+import { CardHeader, cardClassName, paneClassName } from "./panel-ui";
 
 /** One poll every 5 seconds while the tab is visible and not paused (LU-C6). */
 const POLL_MS = 5_000;
@@ -129,29 +132,19 @@ const CONNECTION_PART_ORDER: readonly ConnectionPart[] = [
   "other",
 ];
 
-// A worker's state by shape as well as color; the word always shows (LU-C1).
+// A worker's state as the shared status dot and word (LU-C1), as in Jobs.
 const WORKER_STATUS: Readonly<
-  Record<WorkerState, { icon: LucideIcon; className: string; word: string }>
+  Record<WorkerState, { tone: StatusTone; word: string }>
 > = {
-  running: { icon: CircleCheck, className: "text-flow-text", word: "Running" },
-  not_seen: { icon: CircleX, className: "text-danger-text", word: "Not seen" },
-  never_seen: {
-    icon: CircleDashed,
-    className: "text-muted-foreground",
-    word: "Never seen",
-  },
+  running: { tone: "flow", word: "Running" },
+  not_seen: { tone: "danger", word: "Not seen" },
+  never_seen: { tone: "muted", word: "Never seen" },
 };
 
-function requestStatus(status: number): {
-  icon: LucideIcon;
-  className: string;
-  word: string;
-} {
-  if (status >= 500)
-    return { icon: CircleX, className: "text-danger-text", word: "Failed" };
-  if (status >= 400)
-    return { icon: CircleAlert, className: "text-warn-text", word: "Rejected" };
-  return { icon: CircleCheck, className: "text-flow-text", word: "OK" };
+function requestStatus(status: number): { tone: StatusTone; word: string } {
+  if (status >= 500) return { tone: "danger", word: "Failed" };
+  if (status >= 400) return { tone: "warn", word: "Rejected" };
+  return { tone: "flow", word: "OK" };
 }
 
 const machineChartConfig = {
@@ -213,6 +206,36 @@ function formatStamp(
       }).format(new Date(value));
 }
 
+/** A day on a long-range axis, such as "Nov 2". */
+function formatDay(value: number, region: WorkspaceRegion | undefined): string {
+  const options = { month: "short", day: "numeric" } as const;
+  return region
+    ? formatWorkspaceDateTime(new Date(value).toISOString(), region, options)
+    : new Intl.DateTimeFormat(undefined, options).format(new Date(value));
+}
+
+const DAY_MS = 86_400_000;
+
+/** One tick per calendar day the samples cover, so no day label repeats. */
+function dayTicks(
+  min: number,
+  max: number,
+  region: WorkspaceRegion | undefined,
+): number[] {
+  const ticks: number[] = [];
+  const seen = new Set<string>();
+  for (let at = min; at <= max + DAY_MS; at += DAY_MS) {
+    const tick = Math.min(at, max);
+    const label = formatDay(tick, region);
+    if (!seen.has(label)) {
+      seen.add(label);
+      ticks.push(tick);
+    }
+    if (tick === max) break;
+  }
+  return ticks;
+}
+
 function countText(value: number, region: WorkspaceRegion | undefined): string {
   return new Intl.NumberFormat(region?.locale).format(value);
 }
@@ -229,26 +252,8 @@ function truncateText(value: string, max = 28): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-const cardClassName =
-  "bg-card border-border min-w-0 rounded-[var(--radius)] border";
-
-// The machine pane scrolls alone from 1280px; its last card takes the free
-// height, so no pane shows bare ground under a card (as System health).
-const paneClassName =
-  "relative flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:[&>:last-child]:flex-1";
-
 const linkClassName =
   "text-action-text inline-flex min-h-11 items-center gap-1 text-sm underline-offset-4 hover:underline xl:min-h-0";
-
-function CardHeader({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <div className="border-border flex min-h-14 items-center border-b px-4 py-2">
-      <h2 id={id} data-slot="section-title" className="font-semibold">
-        {children}
-      </h2>
-    </div>
-  );
-}
 
 /** One summary number of the top band. */
 function Tile({
@@ -259,7 +264,7 @@ function Tile({
 }: {
   label: string;
   value: string;
-  detail: string;
+  detail?: string;
   warn?: boolean;
 }) {
   return (
@@ -273,9 +278,11 @@ function Tile({
       >
         {value}
       </p>
-      <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-        {detail}
-      </p>
+      {detail ? (
+        <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+          {detail}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -622,30 +629,24 @@ export function LiveUsage() {
           </LoadingRegion>
           <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:justify-end">
-              <div
-                role="group"
+              <ToggleGroup
                 aria-label="Live usage view"
-                className="border-border bg-muted/40 inline-flex rounded-[var(--radius)] border p-0.5"
+                variant="segmented"
+                multiple={false}
+                value={[view]}
+                className="w-fit flex-nowrap"
+                onValueChange={(selection) => {
+                  const next = selection[0];
+                  if (next === "graphs" || next === "details") setView(next);
+                }}
               >
-                <Button
-                  type="button"
-                  variant={view === "graphs" ? "secondary" : "ghost"}
-                  size="sm"
-                  aria-pressed={view === "graphs"}
-                  onClick={() => setView("graphs")}
-                >
+                <ToggleGroupItem value="graphs" className="flex-none">
                   Graphs
-                </Button>
-                <Button
-                  type="button"
-                  variant={view === "details" ? "secondary" : "ghost"}
-                  size="sm"
-                  aria-pressed={view === "details"}
-                  onClick={() => setView("details")}
-                >
+                </ToggleGroupItem>
+                <ToggleGroupItem value="details" className="flex-none">
                   Logs &amp; details
-                </Button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
               {data ? (
                 <p className="text-muted-foreground text-sm tabular-nums">
                   Updated {formatTime(data.sampled_at, region)}
@@ -1042,16 +1043,11 @@ function MachineJobsCard({
                   <span className="flex min-w-0 flex-col items-start">
                     {status ? (
                       <>
-                        <span className="flex items-center gap-1.5 font-medium">
-                          <status.icon
-                            aria-hidden="true"
-                            className={cn(
-                              "size-3.5 shrink-0",
-                              status.className,
-                            )}
-                          />
-                          {status.word}
-                        </span>
+                        <StatusWord
+                          word={status.word}
+                          tone={status.tone}
+                          className="font-medium"
+                        />
                         {worker?.state === "not_seen" && worker.last_seen_at ? (
                           <span className="text-muted-foreground text-xs tabular-nums">
                             Last seen {formatStamp(worker.last_seen_at, region)}
@@ -1106,6 +1102,11 @@ function MachineJobsCard({
   );
 }
 
+/** One route's band in the routes chart: two bars and their gap. */
+const ROUTE_ROW_PX = 40;
+/** The routes chart's axis and legend under the bands. */
+const ROUTE_CHROME_PX = 56;
+
 /** The slowest routes of the last 15 minutes, p50 beside p95 (LU-C1). */
 function RoutesCard({
   data,
@@ -1139,13 +1140,16 @@ function RoutesCard({
           {rows.length > 0 ? (
             <ChartContainer
               config={routesChartConfig}
-              className="h-[14.5rem] w-full"
+              className="aspect-auto w-full"
+              // Each route keeps a full row, so every label shows (LU-C1).
+              style={{ height: rows.length * ROUTE_ROW_PX + ROUTE_CHROME_PX }}
             >
               <BarChart
                 layout="vertical"
                 data={rows}
-                margin={{ top: 4, right: 8, left: 0, bottom: 4 }}
+                margin={{ top: 4, right: 56, left: 0, bottom: 4 }}
                 barGap={2}
+                barCategoryGap="20%"
               >
                 <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                 <XAxis
@@ -1158,29 +1162,47 @@ function RoutesCard({
                   type="category"
                   dataKey="key"
                   width={185}
+                  interval={0}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: string) => truncateText(value)}
                 />
-                <ChartTooltip
-                  cursor={false}
-                  content={<RouteBarTooltip region={region} />}
-                />
+                <ChartTooltip content={<RouteBarTooltip region={region} />} />
                 <Legend content={<ChartLegendContent />} />
                 <Bar
                   dataKey="p50_ms"
                   isAnimationActive={false}
                   fill="var(--color-p50_ms)"
                   radius={[0, 3, 3, 0]}
-                  maxBarSize={8}
-                />
+                  maxBarSize={14}
+                >
+                  <LabelList
+                    dataKey="p50_ms"
+                    position="right"
+                    className="fill-muted-foreground"
+                    fontSize={11}
+                    formatter={(value: unknown) =>
+                      msText(Number(value), region)
+                    }
+                  />
+                </Bar>
                 <Bar
                   dataKey="p95_ms"
                   isAnimationActive={false}
                   fill="var(--color-p95_ms)"
                   radius={[0, 3, 3, 0]}
-                  maxBarSize={8}
-                />
+                  maxBarSize={14}
+                >
+                  <LabelList
+                    dataKey="p95_ms"
+                    position="right"
+                    className="fill-foreground"
+                    fontSize={11}
+                    formatter={(value: unknown) =>
+                      msText(Number(value), region)
+                    }
+                  />
+                </Bar>
               </BarChart>
             </ChartContainer>
           ) : (
@@ -1208,34 +1230,30 @@ function RequestLogRow({
 }) {
   const status = requestStatus(request.status);
   return (
-    <tr className="border-border/70 border-b last:border-b-0">
-      <td className="text-muted-foreground px-2 py-1.5 text-xs whitespace-nowrap tabular-nums">
+    <TableRow className="text-xs">
+      <TableCell className="text-muted-foreground py-1.5 tabular-nums">
         {formatTime(request.at, region)}
-      </td>
-      <td className="text-muted-foreground px-2 py-1.5 font-mono text-xs whitespace-nowrap">
+      </TableCell>
+      <TableCell className="text-muted-foreground py-1.5 font-mono">
         {request.method}
-      </td>
-      <td className="min-w-0 px-2 py-1.5">
-        <span title={request.route} className="block truncate text-xs">
+      </TableCell>
+      <TableCell className="min-w-0 py-1.5">
+        <span title={request.route} className="block truncate">
           {request.route}
         </span>
-      </td>
-      <td className="px-2 py-1.5">
+      </TableCell>
+      <TableCell className="py-1.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          <status.icon
-            aria-hidden="true"
-            className={cn("size-3.5 shrink-0", status.className)}
-          />
-          <span className="text-xs whitespace-nowrap">{status.word}</span>
-          <span className="text-muted-foreground text-xs tabular-nums">
+          <StatusWord word={status.word} tone={status.tone} />
+          <span className="text-muted-foreground tabular-nums">
             {request.status}
           </span>
         </span>
-      </td>
-      <td className="px-2 py-1.5 text-right text-xs whitespace-nowrap tabular-nums">
+      </TableCell>
+      <TableCell className="py-1.5 text-right tabular-nums">
         {msText(request.duration_ms, region)}
-      </td>
-      <td className="px-2 py-1.5">
+      </TableCell>
+      <TableCell className="py-1.5">
         <span className="flex items-center justify-end gap-1">
           <code
             title={request.reference}
@@ -1263,10 +1281,19 @@ function RequestLogRow({
             </span>
           ) : null}
         </span>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
+
+const LOG_HEADS: readonly (readonly [string, "left" | "right"])[] = [
+  ["Time", "left"],
+  ["Method", "left"],
+  ["Route", "left"],
+  ["Status", "left"],
+  ["Duration", "right"],
+  ["Reference", "left"],
+];
 
 /** The bounded, filterable live request log (LU-C9). */
 function LiveRequestLog({
@@ -1322,26 +1349,24 @@ function LiveRequestLog({
           aria-label="Filter requests"
           className="flex flex-wrap items-center gap-2"
         >
-          <Button
-            type="button"
+          <Toggle
             variant="outline"
             size="sm"
-            aria-pressed={failedOnly}
-            className={cn(failedOnly && "bg-muted")}
-            onClick={() => setFailedOnly((current) => !current)}
+            className={pillOptionHeightClass}
+            pressed={failedOnly}
+            onPressedChange={setFailedOnly}
           >
             Failed only
-          </Button>
-          <Button
-            type="button"
+          </Toggle>
+          <Toggle
             variant="outline"
             size="sm"
-            aria-pressed={slowOnly}
-            className={cn(slowOnly && "bg-muted")}
-            onClick={() => setSlowOnly((current) => !current)}
+            className={pillOptionHeightClass}
+            pressed={slowOnly}
+            onPressedChange={setSlowOnly}
           >
             &gt; 500 ms
-          </Button>
+          </Toggle>
         </div>
         {scrolled ? (
           <p role="status" className="text-muted-foreground ml-auto text-xs">
@@ -1351,12 +1376,15 @@ function LiveRequestLog({
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         <div
-          className="max-h-[28rem] min-h-[16rem] flex-1 overflow-auto overscroll-contain xl:min-h-[18rem]"
+          className="max-h-[28rem] min-h-[16rem] flex-1 overflow-auto overscroll-contain xl:min-h-[18rem] [&_[data-slot=table-container]]:overflow-visible"
           onScroll={(event) =>
             setScrolled(event.currentTarget.scrollTop > SCROLL_HOLD_PX)
           }
         >
-          <table className="w-full min-w-[38rem] table-fixed">
+          <Table
+            aria-label="Live requests"
+            className="min-w-[38rem] table-fixed"
+          >
             <colgroup>
               <col className="w-[6.5rem]" />
               <col className="w-[4.25rem]" />
@@ -1365,47 +1393,23 @@ function LiveRequestLog({
               <col className="w-[5rem]" />
               <col className="w-[7.25rem]" />
             </colgroup>
-            <thead className="bg-card sticky top-0 z-10">
-              <tr className="border-border border-b">
-                <th
-                  scope="col"
-                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
-                >
-                  Time
-                </th>
-                <th
-                  scope="col"
-                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
-                >
-                  Method
-                </th>
-                <th
-                  scope="col"
-                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
-                >
-                  Route
-                </th>
-                <th
-                  scope="col"
-                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
-                >
-                  Status
-                </th>
-                <th
-                  scope="col"
-                  className="text-muted-foreground px-2 py-2 text-right text-xs font-medium"
-                >
-                  Duration
-                </th>
-                <th
-                  scope="col"
-                  className="text-muted-foreground px-2 py-2 text-left text-xs font-medium"
-                >
-                  Reference
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+            <TableHeader className="bg-card sticky top-0 z-10">
+              <TableRow className="hover:bg-transparent">
+                {LOG_HEADS.map(([head, align]) => (
+                  <TableHead
+                    key={head}
+                    scope="col"
+                    className={cn(
+                      "text-muted-foreground h-9 text-xs",
+                      align === "right" && "text-right",
+                    )}
+                  >
+                    {head}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((row) => (
                 <RequestLogRow
                   key={row.reference}
@@ -1416,19 +1420,19 @@ function LiveRequestLog({
                 />
               ))}
               {rows.length === 0 ? (
-                <tr>
-                  <td
+                <TableRow className="hover:bg-transparent">
+                  <TableCell
                     colSpan={6}
-                    className="text-muted-foreground px-2 py-6 text-center text-sm"
+                    className="text-muted-foreground py-6 text-center text-sm"
                   >
                     {failedOnly || slowOnly
                       ? "No requests match these filters."
                       : "No requests in the last 15 minutes."}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : null}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </div>
     </>
@@ -1491,10 +1495,16 @@ function DatabaseStorageCard({
     .filter((entry) => entry.database_bytes !== null)
     .map((entry) => ({
       at: entry.at,
+      time: Date.parse(entry.at),
       database_bytes: entry.database_bytes ?? 0,
       database_mb: (entry.database_bytes ?? 0) / 1_000_000,
       data_ms: entry.data_ms,
     }));
+  const times = points.map((point) => point.time);
+  const ticks =
+    points.length > 0
+      ? dayTicks(Math.min(...times), Math.max(...times), region)
+      : [];
 
   return (
     <section
@@ -1510,44 +1520,41 @@ function DatabaseStorageCard({
           label="Loading live usage"
           skeleton={<Skeleton className="h-48 w-full" />}
         >
-          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
-              <p className="text-muted-foreground">Database</p>
-              <p className="mt-0.5 font-semibold tabular-nums">
-                {storage?.database_bytes !== null && storage
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Tile
+              label="Database"
+              value={
+                storage && storage.database_bytes !== null
                   ? sizeText(storage.database_bytes, region)
-                  : "—"}
-              </p>
-            </div>
-            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
-              <p className="text-muted-foreground">Uploaded files</p>
-              <p className="mt-0.5 font-semibold tabular-nums">
-                {storage?.files_bytes !== null && storage
+                  : "—"
+              }
+            />
+            <Tile
+              label="Uploaded files"
+              value={
+                storage && storage.files_bytes !== null
                   ? sizeText(storage.files_bytes, region)
-                  : "—"}
-              </p>
-            </div>
-            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
-              <p className="text-muted-foreground">Server disk</p>
-              <p
-                className={cn(
-                  "mt-0.5 font-semibold tabular-nums",
-                  diskHigh && "text-warn-text",
-                )}
-              >
-                {storage && storage.disk_total_bytes > 0
-                  ? `${diskHigh ? "High · " : ""}${percentText(diskPercent)}`
-                  : "—"}
-              </p>
-            </div>
-            <div className="border-border/70 rounded-[var(--radius)] border px-2.5 py-1.5">
-              <p className="text-muted-foreground">DB pool</p>
-              <p className="mt-0.5 font-semibold tabular-nums">
-                {storage && storage.pool_open !== null
+                  : "—"
+              }
+            />
+            <Tile
+              label="Server disk"
+              value={
+                storage && storage.disk_total_bytes > 0
+                  ? percentText(diskPercent)
+                  : "—"
+              }
+              detail={diskHigh ? "High" : undefined}
+              warn={diskHigh}
+            />
+            <Tile
+              label="DB pool"
+              value={
+                storage && storage.pool_open !== null
                   ? `${countText(storage.pool_open, region)} / ${countText(storage.pool_max, region)}`
-                  : "—"}
-              </p>
-            </div>
+                  : "—"
+              }
+            />
           </div>
           {points.length > 0 ? (
             <ChartContainer
@@ -1559,12 +1566,19 @@ function DatabaseStorageCard({
                 margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
               >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                {/* A real time scale: samples sit at their own day, and
+                    the axis names days because the range is 30 days. */}
                 <XAxis
-                  dataKey="at"
+                  dataKey="time"
+                  type="number"
+                  scale="time"
+                  domain={["dataMin", "dataMax"]}
+                  ticks={ticks}
                   tickLine={false}
                   axisLine={false}
+                  tickMargin={8}
                   minTickGap={32}
-                  tickFormatter={(value: string) => formatClock(value, region)}
+                  tickFormatter={(value: number) => formatDay(value, region)}
                 />
                 <YAxis
                   width={56}
@@ -1614,10 +1628,7 @@ function RequestTrafficCard({
   return (
     <section
       aria-labelledby="live-usage-traffic"
-      className={cn(
-        cardClassName,
-        "flex min-w-0 flex-col xl:min-h-0 xl:flex-1",
-      )}
+      className={cn(cardClassName, "flex min-w-0 flex-col")}
     >
       <CardHeader id="live-usage-traffic">
         Request traffic &amp; errors (last 15 min)
