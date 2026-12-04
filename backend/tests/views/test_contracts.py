@@ -3,8 +3,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
+from sqlalchemy import false, true
 from uuid6 import uuid7
 
+from app.systems.access.policy import checks
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import EffectiveAccess
 from app.systems.access.users.models import Membership, User
@@ -342,3 +344,108 @@ def test_saved_view_definition_refuses_a_deleted_field(column_deleted: bool, ref
         "code": "view_invalid",
         "message": "A referenced field is no longer active",
     }
+
+
+class _Access:
+    def __init__(self, level=None, departments=None):
+        self._level = level
+        self._departments = departments
+        self.seen_module = None
+
+    def module_level(self, module_id):
+        self.seen_module = module_id
+        return self._level
+
+    def department_ids(self):
+        return self._departments
+
+
+class _Column:
+    def __init__(self):
+        self.in_values = None
+
+    def in_(self, values):
+        self.in_values = values
+        return ("in", values)
+
+
+def test_http_error_details_are_the_documented_contract() -> None:
+    assert (checks.forbidden().status_code, checks.forbidden().detail) == (403, "Forbidden")
+    assert (checks.module_hidden().status_code, checks.module_hidden().detail) == (
+        404,
+        "Module not found",
+    )
+
+
+def test_module_checks_pass_the_exact_module_and_level(monkeypatch) -> None:
+    module_id = uuid7()
+    access = _Access(level=AccessLevel.MANAGE)
+    seen = {}
+    monkeypatch.setattr(checks, "effective_levels", lambda db, user: access)
+
+    def includes(granted, level):
+        seen["level"] = level
+        return True
+
+    monkeypatch.setattr(checks, "includes", includes)
+
+    assert checks.module_level(None, None, module_id) is AccessLevel.MANAGE
+    assert access.seen_module == module_id
+    checks.require_module_access(None, None, module_id, AccessLevel.MANAGE)
+    assert access.seen_module == module_id
+    assert seen["level"] == AccessLevel.MANAGE
+
+
+def test_module_checks_hide_a_missing_module_and_forbid_a_smaller_level(monkeypatch) -> None:
+    monkeypatch.setattr(checks, "effective_levels", lambda db, user: _Access(level=None))
+    with pytest.raises(HTTPException) as hidden:
+        checks.require_module_access(None, None, uuid7(), AccessLevel.READ)
+    assert hidden.value.status_code == 404
+
+    monkeypatch.setattr(checks, "effective_levels", lambda db, user: _Access(AccessLevel.READ))
+    monkeypatch.setattr(checks, "includes", lambda granted, level: False)
+    with pytest.raises(HTTPException) as refused:
+        checks.require_module_access(None, None, uuid7(), AccessLevel.MANAGE)
+    assert refused.value.status_code == 403
+
+
+def test_module_filter_builds_a_bounded_condition(monkeypatch) -> None:
+    first, second = uuid7(), uuid7()
+    seen = {}
+
+    def allowed(db, user, level):
+        seen["level"] = level
+        return {second, first}
+
+    monkeypatch.setattr(checks, "allowed_module_ids", allowed)
+    column = _Column()
+
+    assert checks.module_filter(None, None, AccessLevel.READ, column) == (
+        "in",
+        sorted([first, second]),
+    )
+    assert seen["level"] == AccessLevel.READ
+
+    monkeypatch.setattr(checks, "allowed_module_ids", lambda db, user, level: None)
+    assert str(checks.module_filter(None, None, AccessLevel.READ, _Column())) == str(true())
+
+    monkeypatch.setattr(checks, "allowed_module_ids", lambda db, user, level: set())
+    assert str(checks.module_filter(None, None, AccessLevel.READ, _Column())) == str(false())
+
+
+def test_department_filter_builds_a_bounded_condition(monkeypatch) -> None:
+    first, second = uuid7(), uuid7()
+    monkeypatch.setattr(
+        checks,
+        "effective_levels",
+        lambda db, user: _Access(departments={second, first}),
+    )
+    column = _Column()
+
+    assert checks.department_filter(None, None, column) == ("in", sorted([first, second]))
+
+    monkeypatch.setattr(checks, "effective_levels", lambda db, user: _Access(departments=None))
+    assert str(checks.department_filter(None, None, _Column())) == str(true())
+
+    monkeypatch.setattr(checks, "effective_levels", lambda db, user: _Access(departments=set()))
+    assert str(checks.department_filter(None, None, _Column())) == str(false())

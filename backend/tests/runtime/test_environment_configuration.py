@@ -14,8 +14,12 @@ from app.core.config import (
     get_provision_settings,
     read_environment,
 )
-from app.core.config.environment import environment_inputs
-from tests.config_support import settings_values
+from app.core.config.environment import (
+    environment_inputs,
+    realtime_publisher_port,
+    with_realtime_publisher,
+)
+from tests.config_support import settings_environment, settings_values
 
 
 def test_dotenv_reader_uses_one_file_for_expansion(tmp_path: Path) -> None:
@@ -266,3 +270,335 @@ def test_application_version_comes_from_slateops_version(
         assert create_app().version == expected
     finally:
         get_settings.cache_clear()
+
+
+def test_load_projects_the_development_realtime_publisher(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A development load derives the loopback publisher URL when the file omits it.
+    values = settings_environment()
+    values.pop("REALTIME_PUBLISH_URL")
+    values.update(
+        ENVIRONMENT="development",
+        PUBLIC_ORIGIN="http://127.0.0.1:3000",
+        SUPABASE_API_PORT="58000",
+        SUPABASE_DB_PORT="54322",
+        SUPABASE_MAIL_PORT="54324",
+        GATEWAY_PORT="8000",
+        FRONTEND_DEV_PORT="3000",
+        BACKEND_PORT="8001",
+    )
+    monkeypatch.setattr(settings_module, "environment_inputs", lambda path: dict(values))
+
+    loaded = settings_module._load(Settings)
+
+    assert loaded.realtime_publish_url == ("http://127.0.0.1:58100/realtime/v1/api/broadcast")
+
+
+def test_load_does_not_project_the_publisher_for_operation_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Only Settings gets the publisher projection; a migration load never needs it.
+    values = {
+        "ENVIRONMENT": "development",
+        "MIGRATION_DATABASE_URL": "postgresql+psycopg://owner:pass@127.0.0.1/db",
+    }
+    monkeypatch.setattr(settings_module, "environment_inputs", lambda path: dict(values))
+
+    loaded = settings_module._load(settings_module.MigrationSettings)
+
+    assert loaded.migration_database_url == "postgresql+psycopg://owner:pass@127.0.0.1/db"
+
+
+def test_load_reports_environment_when_no_field_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        settings_module,
+        "environment_inputs",
+        lambda path: {"CORS_ORIGINS": "https://example.test"},
+    )
+
+    with pytest.raises(ConfigurationError) as error:
+        settings_module._load(Settings)
+
+    assert str(error.value) == "Invalid configuration: environment"
+
+
+def test_load_joins_every_invalid_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings_module, "environment_inputs", lambda path: {})
+
+    with pytest.raises(ConfigurationError) as error:
+        settings_module._load(settings_module.AdminSettings)
+
+    assert str(error.value) == "Invalid configuration: ADMIN_EMAIL, ADMIN_USERNAME"
+
+
+def _development_inputs(**overrides: str) -> dict[str, str]:
+    values = {
+        "ENVIRONMENT": "development",
+        "SUPABASE_URL": "http://127.0.0.1:58000",
+        "SUPABASE_API_PORT": "58000",
+        "SUPABASE_DB_PORT": "54322",
+        "SUPABASE_MAIL_PORT": "54324",
+        "GATEWAY_PORT": "8000",
+        "FRONTEND_DEV_PORT": "3000",
+        "BACKEND_PORT": "8001",
+        "SMTP_PORT": "1025",
+    }
+    values.update(overrides)
+    return values
+
+
+def test_development_publisher_projects_the_owned_loopback_port() -> None:
+    values = _development_inputs()
+
+    projected = with_realtime_publisher(values)
+
+    assert projected["REALTIME_PUBLISH_URL"] == ("http://127.0.0.1:58100/realtime/v1/api/broadcast")
+    assert "REALTIME_PUBLISH_URL" not in values
+
+
+def test_development_publisher_accepts_each_owned_loopback_name() -> None:
+    for host in ("127.0.0.1", "localhost"):
+        values = _development_inputs(
+            REALTIME_PUBLISH_URL=f"http://{host}:58100/realtime/v1/api/broadcast"
+        )
+        assert (
+            with_realtime_publisher(values)["REALTIME_PUBLISH_URL"]
+            == (values["REALTIME_PUBLISH_URL"])
+        )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://10.0.0.5:58100/realtime/v1/api/broadcast",
+        "http://127.0.0.1:9999/realtime/v1/api/broadcast",
+        "http://127.0.0.1:99999/realtime/v1/api/broadcast",
+    ],
+    ids=["foreign-host", "wrong-port", "invalid-port"],
+)
+def test_development_publisher_rejects_a_foreign_binding(url: str) -> None:
+    values = _development_inputs(REALTIME_PUBLISH_URL=url)
+
+    with pytest.raises(ConfigurationError) as error:
+        with_realtime_publisher(values)
+
+    assert str(error.value) == (
+        "Development REALTIME_PUBLISH_URL must target the owned loopback publisher"
+    )
+
+
+def test_production_publisher_defaults_to_the_gateway() -> None:
+    assert with_realtime_publisher({"ENVIRONMENT": "production"}) == {
+        "ENVIRONMENT": "production",
+        "REALTIME_PUBLISH_URL": "http://api-gw:8001/realtime/v1/api/broadcast",
+    }
+
+
+def test_other_environments_are_returned_unchanged() -> None:
+    assert with_realtime_publisher({"ENVIRONMENT": "test"}) == {"ENVIRONMENT": "test"}
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        pytest.param({"SUPABASE_API_PORT": "58000"}, 58100, id="api-port"),
+        pytest.param({"SUPABASE_URL": "http://127.0.0.1:58000"}, 58100, id="url-port"),
+        pytest.param(
+            {"SUPABASE_API_PORT": "58000", "SUPABASE_REALTIME_PUBLISH_PORT": "59000"},
+            59000,
+            id="explicit-publisher",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_URL": "http://127.0.0.1:58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58200",
+            },
+            58200,
+            id="explicit-from-url",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_DB_PORT": "54322",
+                "POSTGRES_PORT": "5432",
+                "SUPABASE_MAIL_PORT": "54324",
+                "SMTP_PORT": "1025",
+                "GATEWAY_PORT": "8000",
+                "FRONTEND_DEV_PORT": "3000",
+                "BACKEND_PORT": "8001",
+            },
+            58100,
+            id="occupied-and-distinct",
+        ),
+        pytest.param({"SUPABASE_API_PORT": "1"}, 101, id="lowest-api-port"),
+        pytest.param(
+            {"SUPABASE_API_PORT": "65535", "SUPABASE_REALTIME_PUBLISH_PORT": "58000"},
+            58000,
+            id="highest-api-port",
+        ),
+        pytest.param(
+            {"SUPABASE_API_PORT": "58000", "SUPABASE_REALTIME_PUBLISH_PORT": "1"},
+            1,
+            id="lowest-publisher-port",
+        ),
+        pytest.param(
+            {"SUPABASE_API_PORT": "58000", "SUPABASE_REALTIME_PUBLISH_PORT": "65535"},
+            65535,
+            id="highest-publisher-port",
+        ),
+    ],
+)
+def test_realtime_publisher_port_selects_a_distinct_port(
+    values: dict[str, str], expected: int
+) -> None:
+    assert realtime_publisher_port(values) == expected
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pytest.param({"SUPABASE_API_PORT": "58a00"}, id="api-port-not-numeric"),
+        pytest.param(
+            {
+                "SUPABASE_URL": "http://127.0.0.1:58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "59a00",
+            },
+            id="publisher-not-numeric",
+        ),
+        pytest.param({"SUPABASE_API_PORT": "0"}, id="api-port-zero"),
+        pytest.param({"SUPABASE_API_PORT": "65536"}, id="api-port-too-large"),
+        pytest.param({"SUPABASE_URL": "http://127.0.0.1"}, id="url-without-port"),
+        pytest.param(
+            {"SUPABASE_API_PORT": "58000", "SUPABASE_REALTIME_PUBLISH_PORT": "70000"},
+            id="publisher-too-large",
+        ),
+        pytest.param(
+            {"SUPABASE_API_PORT": "65536", "SUPABASE_REALTIME_PUBLISH_PORT": "58000"},
+            id="api-port-above-the-range",
+        ),
+        pytest.param(
+            {"SUPABASE_API_PORT": "58000", "SUPABASE_REALTIME_PUBLISH_PORT": "65536"},
+            id="publisher-port-above-the-range",
+        ),
+        pytest.param(
+            {"SUPABASE_API_PORT": "58000", "SUPABASE_REALTIME_PUBLISH_PORT": "58000"},
+            id="publisher-is-api",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "SUPABASE_DB_PORT": "58100",
+            },
+            id="publisher-is-db",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "POSTGRES_PORT": "58100",
+            },
+            id="publisher-is-postgres",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "SUPABASE_MAIL_PORT": "58100",
+            },
+            id="publisher-is-mail",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "SMTP_PORT": "58100",
+            },
+            id="publisher-is-smtp",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "GATEWAY_PORT": "58100",
+            },
+            id="publisher-is-gateway",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "FRONTEND_DEV_PORT": "58100",
+            },
+            id="publisher-is-frontend",
+        ),
+        pytest.param(
+            {
+                "SUPABASE_API_PORT": "58000",
+                "SUPABASE_REALTIME_PUBLISH_PORT": "58100",
+                "BACKEND_PORT": "58100",
+            },
+            id="publisher-is-backend",
+        ),
+    ],
+)
+def test_realtime_publisher_port_rejects_an_invalid_or_shared_port(
+    values: dict[str, str],
+) -> None:
+    with pytest.raises(ConfigurationError) as error:
+        realtime_publisher_port(values)
+
+    assert str(error.value) == "SUPABASE_REALTIME_PUBLISH_PORT must be a valid distinct port"
+
+
+def test_dotenv_reader_skips_comments_and_blank_lines(tmp_path: Path) -> None:
+    environment = tmp_path / ".env"
+    environment.write_text("# a comment\nROOT=/srv\n\nLOG_DIR=${ROOT}/logs\n", encoding="utf-8")
+
+    assert read_environment(environment) == {"ROOT": "/srv", "LOG_DIR": "/srv/logs"}
+
+
+def test_dotenv_errors_name_the_exact_problem(tmp_path: Path) -> None:
+    cases = (
+        ("missing.env", None, "Environment file is unavailable"),
+        (
+            "malformed.env",
+            'DATABASE_URL="unterminated\n',
+            ("Environment file contains a malformed binding"),
+        ),
+        ("empty.env", "DATABASE_URL\n", "DATABASE_URL requires an explicit value"),
+        (
+            "duplicate.env",
+            "DATABASE_URL=first\nDATABASE_URL=second\n",
+            "Environment file defines DATABASE_URL more than once",
+        ),
+        (
+            "unsupported.env",
+            "DATABASE_URL=${MISSING_URL:-fallback}\n",
+            "DATABASE_URL contains an unsupported environment reference",
+        ),
+        (
+            "absent.env",
+            "DATABASE_URL=${MISSING_URL}\n",
+            "DATABASE_URL references missing MISSING_URL",
+        ),
+        (
+            "cycle.env",
+            "DATABASE_URL=${MIGRATION_DATABASE_URL}\nMIGRATION_DATABASE_URL=${DATABASE_URL}\n",
+            "Environment reference cycle includes DATABASE_URL",
+        ),
+    )
+    for name, contents, message in cases:
+        path = tmp_path / name
+        if contents is not None:
+            path.write_text(contents, encoding="utf-8")
+        with pytest.raises(ConfigurationError) as error:
+            read_environment(path)
+        assert str(error.value) == message
+
+    with pytest.raises(ConfigurationError) as error:
+        environment_inputs(tmp_path / "not-read.env", process={"SLATEOPS_ENV_SOURCE": "shell"})
+    assert str(error.value) == "SLATEOPS_ENV_SOURCE must be process when set"

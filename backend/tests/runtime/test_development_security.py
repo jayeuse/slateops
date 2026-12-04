@@ -1,4 +1,5 @@
 from ipaddress import ip_address, ip_network
+from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ import app.common.dependencies.auth as auth_dependencies
 import app.main as main
 from app import __main__ as entrypoint
 from app.core.config import Settings
+from app.core.config import development as development_module
 from app.core.config.development import browser_origin_is_permitted, is_relaxed_development
 from app.core.integrations.supabase_auth import InvalidProviderCredentials
 from app.systems.access.identity import rate_limits
@@ -312,3 +314,26 @@ def test_loopback_development_turns_off_anonymous_identity_limits(
     monkeypatch.setattr(provider_actions, "get_settings", _development_settings)
 
     assert provider_actions.anonymous_rate_limits_enabled() is False
+
+
+def test_loopback_host_accepts_names_and_addresses_case_insensitively() -> None:
+    assert all(
+        development_module.is_loopback_host(host)
+        for host in ("localhost", "LocalHost", "127.0.0.1", "::1")
+    )
+    assert not any(
+        development_module.is_loopback_host(host)
+        for host in ("example.test", "10.0.0.1", "", "not a host")
+    )
+
+
+def test_private_development_protocol_treats_a_missing_bind_host_as_not_relaxed() -> None:
+    assert is_relaxed_development(SimpleNamespace(environment="development")) is False
+
+
+def test_local_origin_rejects_query_path_and_bad_port() -> None:
+    assert development_module._local_origin_host("http://localhost:3000?a=1") is None
+    assert development_module._local_origin_host("http://localhost:3000/x") is None
+    assert development_module._local_origin_host("http://user@localhost:3000") is None
+    assert development_module._local_origin_host("http://localhost:99999") is None
+    assert development_module._local_origin_host("http://localhost:3000") == "localhost"
