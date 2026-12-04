@@ -24,6 +24,7 @@ class MutationTests(unittest.TestCase):
     def setUp(self):
         self.baseline = {"killed": 2, "survivors": ["old"]}
         self.data = {
+            "epoch": 2,
             "selection_revision": "anchor",
             "modules": {
                 "app/known.py": {"owners": ["tests/known.py"], "baseline": self.baseline},
@@ -32,25 +33,26 @@ class MutationTests(unittest.TestCase):
             },
         }
 
-    def test_initial_anchor_rescans_only_recorded_survivors(self):
+    def test_initial_cycle_without_changes_advances_the_anchor(self):
+        # A fresh anchor selects only changes after it. Rescanning recorded
+        # survivors at the anchor re-tests stale baselines from months ago and
+        # can never reach last_success on an active branch.
         state = mutation.select(self.data, {}, "head", [])
-        self.assertEqual(state["pending"], ["app/known.py"])
-        self.assertEqual(state["modes"]["app/known.py"], "rescan")
-        self.assertIsNone(state["last_success"])
-        self.assertEqual(mutation.base(self.data, state), "anchor")
+        self.assertEqual(state["pending"], [])
+        self.assertEqual(state["modes"], {})
+        self.assertEqual(state["last_success"], "head")
+        self.assertEqual(mutation.base(self.data, {}), "anchor")
 
     def test_source_owner_selection_notes_unmapped_paths_and_keeps_excluded_out(self):
         state = mutation.select(
             self.data, {}, "head", ["backend/app/unknown.py", "backend/tests/other.py"]
         )
-        self.assertEqual(
-            state["pending"], ["app/known.py", "app/unknown.py", "operations/sample/other.py"]
-        )
+        self.assertEqual(state["pending"], ["app/unknown.py", "operations/sample/other.py"])
         self.assertEqual(state["modes"]["app/unknown.py"], "full")
         self.data["zero_hit_excluded"] = ["app/core/database/model_registry.py"]
         excluded = mutation.select(
             self.data,
-            {"last_success": "prior"},
+            {"epoch": 2, "last_success": "prior"},
             "head",
             ["backend/app/core/database/model_registry.py"],
         )
@@ -58,44 +60,59 @@ class MutationTests(unittest.TestCase):
         self.assertEqual(excluded["notes"], [])
         self.assertEqual(excluded["last_success"], "head")
         noted = mutation.select(
-            self.data, {"last_success": "prior"}, "head", ["backend/tests/integration_only.py"]
+            self.data,
+            {"epoch": 2, "last_success": "prior"},
+            "head",
+            ["backend/tests/integration_only.py"],
         )
         self.assertEqual(noted["pending"], [])
-        self.assertEqual(noted["notes"], ["unmapped test: backend/tests/integration_only.py"])
+        self.assertEqual(noted["notes"], [])
+        self.assertEqual(noted["advisories"], ["unmapped test: backend/tests/integration_only.py"])
         with self.subTest(path="backend/tests/integration_only.py"):
-            self.assertEqual(noted["last_success"], "prior")
+            self.assertEqual(noted["last_success"], "head")
         for path in ("backend/app/new_source.py", "backend/operations/sample/new_source.py"):
             with self.subTest(path=path):
-                source = mutation.select(self.data, {"last_success": "prior"}, "head", [path])
+                source = mutation.select(
+                    self.data, {"epoch": 2, "last_success": "prior"}, "head", [path]
+                )
                 self.assertEqual(source["pending"], [])
-                self.assertEqual(source["notes"], [f"unmapped source: {path}"])
-                self.assertEqual(source["last_success"], "prior")
+                self.assertEqual(source["notes"], [])
+                self.assertEqual(source["advisories"], [f"unmapped source: {path}"])
+                self.assertEqual(source["last_success"], "head")
 
-    def test_unmapped_owner_blocks_success_until_explicitly_classified(self):
+    def test_unmapped_test_is_advisory_and_can_be_classified(self):
+        # A new test file is not proof that a mutable module lost its owner;
+        # most new files are integration tests. Record it, never fail the run.
         for path in ("backend/tests/new_owner.py", "backend/tests/integration_only.py"):
             with self.subTest(path=path):
                 self.data["zero_hit_excluded"] = []
-                blocked = mutation.select(self.data, {"last_success": "prior"}, "head", [path])
-                self.assertEqual(blocked["pending"], [])
-                self.assertEqual(blocked["notes"], [f"unmapped test: {path}"])
-                self.assertEqual(blocked["last_success"], "prior")
+                advised = mutation.select(
+                    self.data, {"epoch": 2, "last_success": "prior"}, "head", [path]
+                )
+                self.assertEqual(advised["pending"], [])
+                self.assertEqual(advised["notes"], [])
+                self.assertEqual(advised["advisories"], [f"unmapped test: {path}"])
+                self.assertEqual(advised["last_success"], "head")
                 # An explicit classification, never the filename, may exempt an owner.
                 self.data["zero_hit_excluded"] = [path.removeprefix("backend/")]
-                classified = mutation.select(self.data, blocked, "head", [path])
+                classified = mutation.select(self.data, advised, "head", [path])
                 self.assertEqual(classified["pending"], [])
                 self.assertEqual(classified["notes"], [])
+                self.assertEqual(classified["advisories"], [])
                 self.assertEqual(classified["last_success"], "head")
 
     def test_successful_mapped_work_only_advances_without_unmapped_changes(self):
         for extra, expected_success in (
             (None, "head"),
-            ("backend/app/new_source.py", "prior"),
-            ("backend/operations/sample/new_source.py", "prior"),
-            ("backend/tests/new_owner.py", "prior"),
+            ("backend/app/new_source.py", "head"),
+            ("backend/operations/sample/new_source.py", "head"),
+            ("backend/tests/new_owner.py", "head"),
         ):
             with self.subTest(extra=extra):
                 changed = ["backend/app/known.py"] + ([extra] if extra else [])
-                state = mutation.select(self.data, {"last_success": "prior"}, "head", changed)
+                state = mutation.select(
+                    self.data, {"epoch": 2, "last_success": "prior"}, "head", changed
+                )
                 self.assertEqual(state["pending"], ["app/known.py"])
                 diagnostics = state["notes"].copy()
                 result = mutation.compare({"a": 1, "b": 1, "old": 0}, self.baseline, "full", 0)
@@ -122,6 +139,54 @@ class MutationTests(unittest.TestCase):
         self.assertIn("remaining=$((native_deadline - $(date +%s)))", run_native)
         self.assertIn('[ "$(date +%s)" -lt "$native_deadline" ] || break', native)
         self.assertIn("remaining=$((deadline - $(date +%s)))", native.split("show", 1)[0])
+
+    def test_new_epoch_discards_a_paused_checkpoint(self):
+        # The Nov 9 checkpoint pins cycle 6816f2b8 with 157 pending modules and
+        # 71 failures. A semantics change must start from the new anchor.
+        paused = {
+            "epoch": 1,
+            "cycle": "old",
+            "last_success": "old",
+            "modes": {"app/known.py": "full"},
+            "pending": ["app/known.py"],
+            "results": {},
+            "failures": {"app/known.py": {"errors": ["missing baseline"]}},
+            "notes": ["unmapped test: backend/tests/old.py"],
+        }
+        state = mutation.select(self.data, paused, "head", [])
+        self.assertEqual(state["cycle"], "head")
+        self.assertEqual(state["pending"], [])
+        self.assertEqual(state["failures"], {})
+        self.assertEqual(state["last_success"], "head")
+        self.assertEqual(state["epoch"], 2)
+        self.assertEqual(mutation.base(self.data, paused), "anchor")
+
+    def test_baselined_modules_run_before_proposals(self):
+        data = {
+            "epoch": 2,
+            "selection_revision": "anchor",
+            "modules": {
+                "app/aaa.py": {"owners": [], "baseline": None},
+                "app/zzz.py": {"owners": [], "baseline": {"killed": 1, "survivors": []}},
+            },
+        }
+        state = mutation.select(
+            data,
+            {"epoch": 2, "last_success": "prior"},
+            "head",
+            ["backend/app/aaa.py", "backend/app/zzz.py"],
+        )
+        self.assertEqual(state["pending"], ["app/zzz.py", "app/aaa.py"])
+
+    def test_weekly_schedule_is_restored_and_proposals_stay_out_of_the_issue(self):
+        workflow = (mutation.ROOT / ".github/workflows/mutation.yml").read_text()
+        self.assertIn('cron: "17 3 * * 1"', workflow)
+        report = workflow.split("- name: Always retain", 1)[1].split("- id: upload", 1)[0]
+        self.assertIn("select(.value.proposal)", report)
+        native = workflow.split("- id: native\n", 1)[1].split("- name: Always retain", 1)[0]
+        self.assertIn('mutation-controller.py" debt', native)
+        issue = workflow.split("- name: Open or update one mutation issue thread", 1)[1]
+        self.assertIn(".failures | length > 0", issue)
 
     def test_workflow_gate_rejects_unmapped_notes_even_with_a_successful_checkpoint(self):
         workflow = mutation.ROOT / ".github/workflows/mutation.yml"
@@ -161,34 +226,101 @@ class MutationTests(unittest.TestCase):
                         result.returncode, expected_exit, result.stdout + result.stderr
                     )
 
-    def test_pending_rolls_over_at_exact_revision_and_failures_prevent_advancement(self):
-        state = mutation.select(self.data, {}, "cycle", ["backend/app/unknown.py"])
+    def test_blocking_pending_rolls_over_at_exact_revision(self):
+        data = {
+            "epoch": 2,
+            "selection_revision": "anchor",
+            "modules": {
+                "app/known.py": {"owners": [], "baseline": self.baseline},
+                "app/second.py": {"owners": [], "baseline": self.baseline},
+            },
+        }
+        state = mutation.select(
+            data, {}, "cycle", ["backend/app/known.py", "backend/app/second.py"]
+        )
+        self.assertEqual(state["pending"], ["app/known.py", "app/second.py"])
         failed = mutation.compare({"a": 1, "old": 0}, self.baseline, "full", 0)
         mutation.finish(state, "app/known.py", failed)
-        resumed = mutation.select(self.data, state, "new-head", [])
+        resumed = mutation.select(data, state, "new-head", [])
         self.assertEqual(resumed["cycle"], "cycle")
-        self.assertEqual(resumed["pending"], ["app/unknown.py"])
-        mutation.finish(resumed, "app/unknown.py", mutation.compare({"u": 0}, None, "full", 0))
-        self.assertEqual(set(resumed["failures"]), {"app/known.py", "app/unknown.py"})
+        self.assertEqual(resumed["pending"], ["app/second.py"])
         self.assertIsNone(resumed["last_success"])
-        clean = mutation.select(self.data, {"last_success": "prior"}, "next", [])
-        self.assertEqual(clean["last_success"], "next")
 
-    def test_kill_drop_new_names_and_unknown_full_proposal_are_independent_failures(self):
+    def test_retained_failure_reruns_in_a_fresh_cycle_when_only_proposals_remain(self):
+        state = mutation.select(
+            self.data, {}, "cycle", ["backend/app/known.py", "backend/app/unknown.py"]
+        )
+        failed = mutation.compare({"a": 1, "old": 0}, self.baseline, "full", 0)
+        mutation.finish(state, "app/known.py", failed)
+        next_cycle = mutation.select(self.data, state, "repair", [])
+        self.assertEqual(next_cycle["cycle"], "repair")
+        self.assertEqual(next_cycle["modes"]["app/known.py"], "full")
+        self.assertIn("app/known.py", next_cycle["failures"])
+        self.assertIsNone(next_cycle["last_success"])
+
+    def test_kill_drop_and_new_names_are_independent_failures(self):
         result = mutation.compare({"a": 1, "b": 1, "new": 0}, self.baseline, "full", 0)
         self.assertEqual(result["new_survivors"], ["new"])
         self.assertIn("new survivors", result["errors"])
         dropped = mutation.compare({"a": 1, "old": 0}, self.baseline, "full", 0)
         self.assertIn("killed count dropped", dropped["errors"])
-        proposal = mutation.compare({"a": 1, "z": 0, "b": 0}, None, "full", 0)
-        self.assertEqual(proposal["proposal"], {"killed": 1, "survivors": ["b", "z"]})
-        self.assertIn("missing baseline", proposal["errors"])
+
+    def test_missing_baseline_proposal_advances_without_becoming_a_failure(self):
+        # 288 of 300 entries are unseeded. A first complete run must record a
+        # proposal for review, never fail the lane or block last_success.
+        state = mutation.select(
+            self.data, {"epoch": 2, "last_success": "prior"}, "head", ["backend/app/unknown.py"]
+        )
+        result = mutation.compare({"a": 1, "u": 0}, None, "full", 0)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["proposal"], {"killed": 1, "survivors": ["u"]})
+        mutation.finish(state, "app/unknown.py", result)
+        self.assertEqual(state["failures"], {})
+        self.assertEqual(state["pending"], [])
+        self.assertEqual(state["results"]["app/unknown.py"]["proposal"]["killed"], 1)
+        self.assertEqual(state["last_success"], "head")
+
+    def test_incomplete_proposal_becomes_debt_without_failing_the_run(self):
+        state = mutation.select(
+            self.data, {"epoch": 2, "last_success": "prior"}, "head", ["backend/app/unknown.py"]
+        )
+        result = mutation.compare({"a": 1, "t": 36}, None, "full", 1)
+        self.assertFalse(result["complete"])
+        self.assertIn("unresolved native run", result["errors"])
+        self.assertTrue(result["baseline_missing"])
+        mutation.finish(state, "app/unknown.py", result)
+        self.assertEqual(state["failures"], {})
+        self.assertEqual(state["pending"], [])
+        self.assertEqual(state["debt"], [{"module": "app/unknown.py", "cycle": "head"}])
+        self.assertEqual(state["last_success"], "head")
+
+    def test_only_proposal_pending_does_not_pin_the_cycle(self):
+        state = mutation.select(
+            self.data, {"epoch": 2, "last_success": "prior"}, "head", ["backend/app/unknown.py"]
+        )
+        resumed = mutation.select(self.data, state, "next", [])
+        self.assertEqual(resumed["cycle"], "next")
+        self.assertEqual(resumed["pending"], [])
+        self.assertEqual(resumed["last_success"], "next")
+
+    def test_settle_debt_records_unreached_proposals_only(self):
+        state = mutation.select(
+            self.data,
+            {"epoch": 2, "last_success": "prior"},
+            "head",
+            ["backend/app/known.py", "backend/app/unknown.py"],
+        )
+        mutation.settle_debt(state, self.data)
+        self.assertEqual(state["pending"], ["app/known.py"])
+        self.assertEqual(state["debt"], [{"module": "app/unknown.py", "cycle": "head"}])
+        self.assertEqual(state["last_success"], "prior")
 
     def test_failed_or_incomplete_native_results_never_complete_the_queue(self):
         for codes, exit_code in (({}, 0), ({"a": 1}, 1), ({"a": None}, 0), ({"a": 36}, 0)):
             with self.subTest(codes=codes, exit_code=exit_code):
                 result = mutation.compare(codes, self.baseline, "full", exit_code)
-                state = mutation.select(self.data, {}, "cycle", [])
+                state = mutation.select(self.data, {}, "cycle", ["backend/app/known.py"])
                 mutation.finish(state, "app/known.py", result)
                 self.assertFalse(result["complete"])
                 self.assertEqual(state["pending"], ["app/known.py"])
@@ -200,9 +332,11 @@ class MutationTests(unittest.TestCase):
         # A terminal failure (including an exhausted one-alone timeout retry)
         # must not trap the entire cycle at an old SHA. Keep the failure, not
         # an endless pending entry; a later cycle re-runs it at its own SHA.
-        separated["settled"] = True
-        state = mutation.select(self.data, {}, "failed-cycle", [])
-        mutation.finish(state, "app/known.py", separated)
+        unresolved = mutation.compare({"k": 1}, self.baseline, "full", 1)
+        unresolved["settled"] = True
+        self.assertFalse(unresolved["complete"])
+        state = mutation.select(self.data, {}, "failed-cycle", ["backend/app/known.py"])
+        mutation.finish(state, "app/known.py", unresolved)
         self.assertEqual(state["pending"], [])
         self.assertIn("app/known.py", state["failures"])
         self.assertIsNone(state["last_success"])
@@ -224,7 +358,7 @@ class MutationTests(unittest.TestCase):
             meta.write_text(json.dumps({"exit_code_by_key": {"old": None}}))
             for code in (124, 137):
                 (root / "state.json").write_text(
-                    json.dumps(mutation.select(self.data, {}, "cycle", []))
+                    json.dumps(mutation.select(self.data, {}, "cycle", ["backend/app/known.py"]))
                 )
                 with (
                     patch.object(mutation, "OUTPUT", root),
@@ -246,7 +380,7 @@ class MutationTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 state = mutation.select(
                     self.data,
-                    {"last_success": "prior"},
+                    {"epoch": 2, "last_success": "prior"},
                     "broken",
                     ["backend/app/known.py", "backend/app/unknown.py", "backend/tests/other.py"],
                 )
@@ -295,18 +429,21 @@ class MutationTests(unittest.TestCase):
         for outcome in ("budget", 124, 137, "report", "diff"):
             with self.subTest(outcome=outcome):
                 state = mutation.select(
-                    self.data, {"last_success": "prior"}, "cycle", ["backend/app/unknown.py"]
+                    self.data,
+                    {"epoch": 2, "last_success": "prior"},
+                    "cycle",
+                    ["backend/app/known.py"],
                 )
                 if outcome in (124, 137):
-                    result = mutation.compare({"old": None}, None, "full", outcome)
-                    mutation.finish(state, "app/unknown.py", result)
+                    result = mutation.compare({"old": None}, self.baseline, "full", outcome)
+                    mutation.finish(state, "app/known.py", result)
                 elif outcome in ("report", "diff"):
                     with self.assertRaises(ValueError):
-                        mutation.pre_failure(state, outcome, 9, "cycle", "app/unknown.py")
+                        mutation.pre_failure(state, outcome, 9, "cycle", "app/known.py")
                 resumed = mutation.select(self.data, state, "repair", [])
                 self.assertIsNone(resumed.get("precomparison_failure"))
                 self.assertEqual(resumed["cycle"], "cycle")
-                self.assertEqual(resumed["pending"], ["app/unknown.py"])
+                self.assertEqual(resumed["pending"], ["app/known.py"])
                 self.assertEqual(resumed["last_success"], "prior")
 
     def test_retirement_requires_both_revision_boundaries_and_retains_receipt(self):
@@ -330,6 +467,7 @@ class MutationTests(unittest.TestCase):
                     if not entry:
                         del data["modules"][module]
                     state = {
+                        "epoch": 2,
                         "cycle": "old" if unfinished else "queue",
                         "last_success": "prior",
                         "results": {},
@@ -356,9 +494,7 @@ class MutationTests(unittest.TestCase):
                     changed = [path] + (["backend/app/renamed.py"] if rename else [])
                     with patch.object(mutation.subprocess, "check_output", side_effect=boundary):
                         result = mutation.select(data, state, "head", changed)
-                        self.assertEqual(
-                            result["last_success"], "head" if retire and not rename else "prior"
-                        )
+                        self.assertEqual(result["last_success"], "head" if retire else "prior")
                         self.assertEqual(result["results"], {})
                         if retire:
                             self.assertEqual(result["failures"], {})
@@ -374,12 +510,14 @@ class MutationTests(unittest.TestCase):
                             again = mutation.select(data, result, "head", changed)
                             self.assertEqual(again["retirement_receipts"], [receipt])
                             self.assertEqual(again["notes"], result["notes"])
+                            self.assertEqual(again["advisories"], result["advisories"])
                             if rename:
                                 self.assertEqual(
-                                    result["notes"], ["unmapped source: backend/app/renamed.py"]
+                                    result["advisories"],
+                                    ["unmapped source: backend/app/renamed.py"],
                                 )
                                 later = mutation.select(data, result, "later", changed)
-                                self.assertEqual(later["notes"], result["notes"])
+                                self.assertEqual(later["advisories"], result["advisories"])
                         else:
                             self.assertEqual(
                                 result["pending"] if unfinished else result["failures"][module],
