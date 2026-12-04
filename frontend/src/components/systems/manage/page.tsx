@@ -92,7 +92,7 @@ import { isManageBackupExportId } from "./adapters/backup-api";
 import { UpdatesPanel } from "./components/updates-panel";
 import { LicensePanel } from "./components/license-panel";
 import { SystemHealth } from "./components/system-health";
-import { LiveUsage } from "./components/live-usage";
+import { LiveUsage, SystemHealthViewSwitch } from "./components/live-usage";
 import { ManageUnavailable } from "./components/manage-unavailable";
 import { EmailSetupPanel } from "./components/email-setup-panel";
 
@@ -103,8 +103,7 @@ type ViewTab =
   | "Audit"
   | "Backup"
   | "Jobs"
-  | "Updates & licensing"
-  | "Live usage";
+  | "Updates & licensing";
 type LogoDraft =
   | { kind: "new" | "reservation-unknown"; file: File }
   | { kind: "candidate"; file: File; candidate: WorkspaceLogoFile }
@@ -187,7 +186,6 @@ const manageTabs: readonly ViewTab[] = [
   "Backup",
   "Jobs",
   "Updates & licensing",
-  "Live usage",
 ];
 
 /** Each tab's navigation id (`workspace-navigation.ts`). */
@@ -199,15 +197,23 @@ const manageSectionIds: Readonly<Record<ViewTab, string>> = {
   Backup: "backup",
   Jobs: "jobs",
   "Updates & licensing": "updates",
-  "Live usage": "usage",
 };
+
+/** System health's three views; only the installation owner sees the live two (LU-C1). */
+type HealthView = "status" | "graphs" | "logs";
+
+function healthViewFromQuery(value: string | null): HealthView {
+  const normalized = value?.toLowerCase();
+  return normalized === "graphs" || normalized === "logs"
+    ? normalized
+    : "status";
+}
 
 function manageTabFromQuery(value: string | null): ViewTab {
   const normalized = value?.toLowerCase();
   if (normalized === "updates" || normalized === "licensing")
     return "Updates & licensing";
   if (normalized === "health") return "System health";
-  if (normalized === "usage") return "Live usage";
   return (
     manageTabs.find((tab) => tab.toLowerCase() === normalized) ?? "Organization"
   );
@@ -236,6 +242,7 @@ function ManageContent() {
   const router = useRouter();
   const legacySecurity = searchParams.get("view")?.toLowerCase() === "security";
   const requestedTab = manageTabFromQuery(searchParams.get("view"));
+  const requestedHealthView = healthViewFromQuery(searchParams.get("show"));
   const requestNavigation = useWorkspaceNavigationRequest();
   const legacyRequested = useRef(false);
   const queryClient = useQueryClient();
@@ -325,6 +332,12 @@ function ManageContent() {
     identity.isSuccess && identity.data.id === userId
       ? identity.data
       : undefined;
+  // Only the installation owner sees the live views (LU-C1); everyone else,
+  // and the owner until the identity is known, gets the status.
+  const installationOwner = installationOwnerFor(knownIdentity);
+  const healthView: HealthView = installationOwner
+    ? requestedHealthView
+    : "status";
   const openSections =
     getWorkspaceNavigation(
       "/manage",
@@ -519,7 +532,9 @@ function ManageContent() {
         ? "Only an administrator can change these settings."
         : "Set your organization’s name, region, and look."
       : tab === "System health"
-        ? "See whether Slate Operations works now, and what to do when it does not."
+        ? healthView === "status"
+          ? "See whether Slate Operations works now, and what to do when it does not."
+          : "Watch this server’s live load: CPU, memory, jobs, and requests."
         : tab === "Email"
           ? "See whether email is set up, and how to set it up on the server PC."
           : tab === "Jobs"
@@ -528,9 +543,7 @@ function ManageContent() {
               ? "See who changed what, then inspect the details."
               : tab === "Updates & licensing"
                 ? "The person who runs your server installs updates."
-                : tab === "Live usage"
-                  ? "Watch this server’s live load: CPU, memory, jobs, and requests."
-                  : "To put back the latest backup, open Slate Operations settings on the server PC and select Restore the latest backup.";
+                : "To put back the latest backup, open Slate Operations settings on the server PC and select Restore the latest backup.";
   // A real owner-only refusal (a stale identity) lands on the same notice.
   const ownerRefused =
     (tab === "Backup" || tab === "Updates & licensing") &&
@@ -1359,7 +1372,19 @@ function ManageContent() {
       >
         {tab !== "Audit" || !sectionShown
           ? renderPageHeader(
-              tab === "Backup" && canEditOrganization ? (
+              tab === "System health" && sectionShown && installationOwner ? (
+                <SystemHealthViewSwitch
+                  view={healthView}
+                  onChange={(next) => {
+                    const params = new URLSearchParams(searchParams.toString());
+                    if (next === "status") params.delete("show");
+                    else params.set("show", next);
+                    router.replace(("/manage?" + params.toString()) as Route, {
+                      scroll: false,
+                    });
+                  }}
+                />
+              ) : tab === "Backup" && canEditOrganization ? (
                 // Quiet, with an icon so it reads as an action; on a phone
                 // it sits near the title edge with room for its focus ring.
                 <Button
@@ -1416,35 +1441,17 @@ function ManageContent() {
             </Alert>
           ) : null}
           {unavailable ? (
-            tab === "Live usage" ? (
-              // The same notice ManageUnavailable words for its sections;
-              // "Live usage" is not one of their titles.
-              <Alert className="flex shrink-0 flex-wrap items-center gap-3">
-                <p className="mr-auto">
-                  Live usage is available to the person who runs your server.
-                </p>
-                {openSections[0] ? (
-                  <GuardedWorkspaceLink
-                    href={openSections[0].href as Route}
-                    className="text-action-text inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-                  >
-                    Go to {openSections[0].label}
-                  </GuardedWorkspaceLink>
-                ) : null}
-              </Alert>
-            ) : (
-              <ManageUnavailable
-                section={tab}
-                home={openSections[0] ?? null}
-                {...(jobsAccessUnchecked
-                  ? {
-                      message: "Your access could not be checked.",
-                      onRetry: () => void identity.refetch(),
-                      retrying: identity.isFetching,
-                    }
-                  : {})}
-              />
-            )
+            <ManageUnavailable
+              section={tab}
+              home={openSections[0] ?? null}
+              {...(jobsAccessUnchecked
+                ? {
+                    message: "Your access could not be checked.",
+                    onRetry: () => void identity.refetch(),
+                    retrying: identity.isFetching,
+                  }
+                : {})}
+            />
           ) : !sectionDecided ? (
             <div role="status" className="flex flex-col gap-4">
               <span className="sr-only">Checking your access…</span>
@@ -1603,13 +1610,11 @@ function ManageContent() {
 
           {sectionShown && tab === "System health" ? (
             <div className="manage-scroll min-w-0">
-              <SystemHealth viewer={referenceViewerFor(knownIdentity)} />
-            </div>
-          ) : null}
-
-          {sectionShown && tab === "Live usage" ? (
-            <div className="manage-scroll min-w-0">
-              <LiveUsage />
+              {healthView === "status" ? (
+                <SystemHealth viewer={referenceViewerFor(knownIdentity)} />
+              ) : (
+                <LiveUsage view={healthView} />
+              )}
             </div>
           ) : null}
 

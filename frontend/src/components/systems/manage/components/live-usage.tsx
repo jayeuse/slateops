@@ -2,7 +2,13 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Check, Copy, Pause, Play, X } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import {
   Area,
   AreaChart,
@@ -25,6 +31,7 @@ import {
 } from "@/components/ui/chart";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { StatusWord, type StatusTone } from "@/components/ui/status-word";
 import {
   Table,
@@ -58,7 +65,7 @@ import {
   type WorkerState,
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
-import { CardHeader, cardClassName, paneClassName } from "./panel-ui";
+import { CardHeader, cardClassName } from "./panel-ui";
 
 /** One poll every 5 seconds while the tab is visible and not paused (LU-C6). */
 const POLL_MS = 5_000;
@@ -68,8 +75,6 @@ const HIGH_PERCENT = 85;
 const SLOW_MS = 500;
 /** How many log rows the table keeps; the server sends the newest first. */
 const LOG_ROW_LIMIT = 200;
-/** Scrolling further down than this pauses new rows in the log (LU-C7). */
-const SCROLL_HOLD_PX = 24;
 /** How long a copied reference shows its confirmation. */
 const COPIED_MS = 4_000;
 
@@ -533,10 +538,46 @@ function TrafficBarTooltip({
   );
 }
 
-/** The whole owner-only tab: a top band over Graphs or Logs & details (LU-C1). */
-export function LiveUsage() {
+/**
+ * System health's view switch, beside the page title, for the installation
+ * owner only (LU-C1): Status, then the two live views.
+ */
+export function SystemHealthViewSwitch({
+  view,
+  onChange,
+}: {
+  view: "status" | "graphs" | "logs";
+  onChange: (view: "status" | "graphs" | "logs") => void;
+}) {
+  return (
+    <ToggleGroup
+      aria-label="System health view"
+      variant="segmented"
+      multiple={false}
+      value={[view]}
+      className="w-fit flex-nowrap"
+      onValueChange={(selection) => {
+        const next = selection[0];
+        if (next === "status" || next === "graphs" || next === "logs")
+          onChange(next);
+      }}
+    >
+      <ToggleGroupItem value="status" className="flex-none">
+        Status
+      </ToggleGroupItem>
+      <ToggleGroupItem value="graphs" className="flex-none">
+        Graphs
+      </ToggleGroupItem>
+      <ToggleGroupItem value="logs" className="flex-none">
+        Logs &amp; details
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
+/** The owner's live views: a top band over Graphs or Logs & details (LU-C1). */
+export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   const region = useWorkspaceRegion();
-  const [view, setView] = useState<"graphs" | "details">("graphs");
   const [paused, setPaused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const usage = useQuery({
@@ -593,14 +634,9 @@ export function LiveUsage() {
   }
 
   return (
-    // Graphs fill at least the window; on a short one the tab scrolls as one
-    // page. Logs & details keeps the window's height so its log scrolls.
-    <div
-      className={cn(
-        "flex min-w-0 flex-col gap-4",
-        view === "graphs" ? "xl:min-h-full" : "xl:h-full",
-      )}
-    >
+    // Both views fill at least the window; on a short one the tab scrolls as
+    // one page, and no card or pane scrolls on its own.
+    <div className={cn("flex min-w-0 flex-col gap-4", "xl:min-h-full")}>
       <section
         aria-label="Live usage summary"
         className={cn(cardClassName, "shrink-0 p-4")}
@@ -669,24 +705,6 @@ export function LiveUsage() {
           </LoadingRegion>
           <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:justify-end">
-              <ToggleGroup
-                aria-label="Live usage view"
-                variant="segmented"
-                multiple={false}
-                value={[view]}
-                className="w-fit flex-nowrap"
-                onValueChange={(selection) => {
-                  const next = selection[0];
-                  if (next === "graphs" || next === "details") setView(next);
-                }}
-              >
-                <ToggleGroupItem value="graphs" className="flex-none">
-                  Graphs
-                </ToggleGroupItem>
-                <ToggleGroupItem value="details" className="flex-none">
-                  Logs &amp; details
-                </ToggleGroupItem>
-              </ToggleGroup>
               {data ? (
                 <p className="text-muted-foreground text-sm tabular-nums">
                   Updated {formatTime(data.sampled_at, region)}
@@ -757,23 +775,18 @@ export function LiveUsage() {
           <RoutesCard data={data} loading={loading} region={region} />
         </div>
       ) : (
-        <div
-          className={cn(
-            "grid min-w-0 gap-4 xl:min-h-[15rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-hidden",
-          )}
-        >
-          <div data-usage-pane="machine" className={paneClassName}>
-            <MachineProcessesCard
-              data={data}
-              loading={loading}
-              region={region}
-              nowMs={data ? Date.parse(data.sampled_at) : 0}
-            />
-            <MachineJobsCard data={data} loading={loading} region={region} />
-          </div>
-          <div data-usage-pane="requests" className={paneClassName}>
-            <LiveRequestLogCard data={data} loading={loading} region={region} />
-          </div>
+        // From 1280px: what uses the machine, the background jobs, and the
+        // paged request log side by side, with no scrolling pane. A window
+        // too short for them scrolls the tab as one page.
+        <div className="grid min-w-0 gap-4 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.4fr)]">
+          <MachineProcessesCard
+            data={data}
+            loading={loading}
+            region={region}
+            nowMs={data ? Date.parse(data.sampled_at) : 0}
+          />
+          <MachineJobsCard data={data} loading={loading} region={region} />
+          <LiveRequestLogCard data={data} loading={loading} region={region} />
         </div>
       )}
     </div>
@@ -1077,29 +1090,28 @@ function MachineJobsCard({
               return (
                 <li
                   key={key}
-                  className="grid min-w-0 gap-0.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-3"
+                  className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3"
                 >
                   <span className="text-muted-foreground min-w-0 truncate">
                     {label}
                   </span>
-                  <span className="flex min-w-0 flex-col items-start">
-                    {status ? (
-                      <>
-                        <StatusWord
-                          word={status.word}
-                          tone={status.tone}
-                          className="font-medium"
-                        />
-                        {worker?.state === "not_seen" && worker.last_seen_at ? (
-                          <span className="text-muted-foreground text-xs tabular-nums">
-                            Last seen {formatStamp(worker.last_seen_at, region)}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      <span className="font-medium">—</span>
-                    )}
-                  </span>
+                  {/* The state sits at the card's edge and its last-seen
+                      time on a line of its own, so neither leaves a narrow
+                      card. */}
+                  {status ? (
+                    <StatusWord
+                      word={status.word}
+                      tone={status.tone}
+                      className="shrink-0 font-medium"
+                    />
+                  ) : (
+                    <span className="shrink-0 font-medium">—</span>
+                  )}
+                  {worker?.state === "not_seen" && worker.last_seen_at ? (
+                    <span className="text-muted-foreground basis-full text-right text-xs tabular-nums">
+                      Last seen {formatStamp(worker.last_seen_at, region)}
+                    </span>
+                  ) : null}
                 </li>
               );
             })}
@@ -1274,19 +1286,22 @@ function RequestLogRow({
 }) {
   const status = requestStatus(request.status);
   return (
-    <TableRow className="text-xs">
-      <TableCell className="text-muted-foreground py-1.5 tabular-nums">
+    <TableRow className="h-(--log-row) text-xs">
+      <TableCell className="text-muted-foreground py-1 tabular-nums">
         {formatTime(request.at, region)}
       </TableCell>
-      <TableCell className="text-muted-foreground py-1.5 font-mono">
-        {request.method}
-      </TableCell>
-      <TableCell className="min-w-0 py-1.5">
-        <span title={request.route} className="block truncate">
+      <TableCell className="min-w-0 py-1">
+        <span
+          title={`${request.method} ${request.route}`}
+          className="block truncate"
+        >
+          <span className="text-muted-foreground font-mono">
+            {request.method}
+          </span>{" "}
           {request.route}
         </span>
       </TableCell>
-      <TableCell className="py-1.5">
+      <TableCell className="py-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <StatusWord word={status.word} tone={status.tone} />
           <span className="text-muted-foreground tabular-nums">
@@ -1294,10 +1309,10 @@ function RequestLogRow({
           </span>
         </span>
       </TableCell>
-      <TableCell className="py-1.5 text-right tabular-nums">
+      <TableCell className="py-1 text-right tabular-nums">
         {msText(request.duration_ms, region)}
       </TableCell>
-      <TableCell className="py-1.5">
+      <TableCell className="py-1">
         <span className="flex items-center justify-end gap-1">
           <code
             title={request.reference}
@@ -1332,14 +1347,52 @@ function RequestLogRow({
 
 const LOG_HEADS: readonly (readonly [string, "left" | "right"])[] = [
   ["Time", "left"],
-  ["Method", "left"],
   ["Route", "left"],
   ["Status", "left"],
   ["Duration", "right"],
   ["Reference", "left"],
 ];
 
-/** The bounded, filterable live request log (LU-C9). */
+/** One log row's height; the page holds as many as the card fits. */
+const LOG_ROW_PX = 40;
+/** Rows per page below 1280px, where the card takes its rows' height. */
+const LOG_PAGE_ROWS = 10;
+/** The fewest rows a page holds, however short the window. */
+const LOG_MIN_ROWS = 5;
+
+/**
+ * How many log rows fit the body from 1280px, where the card fills its grid
+ * cell and the body's height does not depend on its rows (`contain: size`).
+ * Below 1280px the card follows its rows, so the page keeps 10.
+ */
+function useRowsThatFit(body: RefObject<HTMLDivElement | null>): number {
+  const [rows, setRows] = useState(LOG_PAGE_ROWS);
+  useEffect(() => {
+    const element = body.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const wide = window.matchMedia("(min-width: 80rem)");
+    const measure = () => {
+      if (!wide.matches) {
+        setRows(LOG_PAGE_ROWS);
+        return;
+      }
+      // The header row takes one row's height.
+      const fits = Math.floor(element.clientHeight / LOG_ROW_PX) - 1;
+      setRows(Math.max(LOG_MIN_ROWS, fits));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    wide.addEventListener("change", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      wide.removeEventListener("change", measure);
+    };
+  }, [body]);
+  return rows;
+}
+
+/** The filterable live request log, one page at a time (LU-C7, LU-C9). */
 function LiveRequestLog({
   requests,
   region,
@@ -1349,19 +1402,21 @@ function LiveRequestLog({
 }) {
   const [failedOnly, setFailedOnly] = useState(false);
   const [slowOnly, setSlowOnly] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
   const [held, setHeld] = useState<readonly UsageRequest[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const body = useRef<HTMLDivElement | null>(null);
+  const pageSize = useRowsThatFit(body);
 
-  // While the reader is away from the top, new samples wait: the rows under
-  // their eyes keep still until they scroll back (LU-C7).
+  // On any page after the first, new samples wait: the rows under the
+  // reader's eyes keep still until they go back to page 1 (LU-C7).
   useEffect(() => {
-    if (!scrolled) {
+    if (pageIndex === 0) {
       setHeld(null);
       return;
     }
     setHeld((current) => current ?? requests);
-  }, [scrolled, requests]);
+  }, [pageIndex, requests]);
 
   useEffect(() => {
     if (!copied) return;
@@ -1370,7 +1425,7 @@ function LiveRequestLog({
   }, [copied]);
 
   const shown = held ?? requests;
-  const rows = shown
+  const matching = shown
     .filter(
       (request) =>
         (!failedOnly || request.status >= 400) &&
@@ -1378,11 +1433,18 @@ function LiveRequestLog({
     )
     .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
     .slice(0, LOG_ROW_LIMIT);
+  const lastPage = Math.max(0, Math.ceil(matching.length / pageSize) - 1);
+  const page = Math.min(pageIndex, lastPage);
+  const rows = matching.slice(page * pageSize, (page + 1) * pageSize);
 
   const copyReference = (reference: string) => {
     const wrote = navigator.clipboard?.writeText(reference);
     if (!wrote) return;
     wrote.then(() => setCopied(reference)).catch(() => undefined);
+  };
+  const filter = (change: () => void) => {
+    change();
+    setPageIndex(0);
   };
 
   return (
@@ -1398,7 +1460,7 @@ function LiveRequestLog({
             size="sm"
             className={pillOptionHeightClass}
             pressed={failedOnly}
-            onPressedChange={setFailedOnly}
+            onPressedChange={(pressed) => filter(() => setFailedOnly(pressed))}
           >
             Failed only
           </Toggle>
@@ -1407,83 +1469,87 @@ function LiveRequestLog({
             size="sm"
             className={pillOptionHeightClass}
             pressed={slowOnly}
-            onPressedChange={setSlowOnly}
+            onPressedChange={(pressed) => filter(() => setSlowOnly(pressed))}
           >
             &gt; 500 ms
           </Toggle>
         </div>
-        {scrolled ? (
+        {held ? (
           <p role="status" className="text-muted-foreground ml-auto text-xs">
-            Auto-scroll paused
+            New requests wait on page 1
           </p>
         ) : null}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div
-          className="max-h-[28rem] min-h-[16rem] flex-1 overflow-auto overscroll-contain xl:min-h-[18rem] [&_[data-slot=table-container]]:overflow-visible"
-          onScroll={(event) =>
-            setScrolled(event.currentTarget.scrollTop > SCROLL_HOLD_PX)
-          }
+      <div
+        ref={body}
+        className="min-h-0 [--log-row:2.5rem] xl:flex-1 xl:overflow-hidden xl:[contain:size]"
+      >
+        <Table
+          aria-label="Live requests"
+          className="min-w-[30rem] table-fixed xl:min-w-0"
         >
-          <Table
-            aria-label="Live requests"
-            className="min-w-[38rem] table-fixed"
-          >
-            <colgroup>
-              <col className="w-[6.5rem]" />
-              <col className="w-[4.25rem]" />
-              <col />
-              <col className="w-[7.25rem]" />
-              <col className="w-[5rem]" />
-              <col className="w-[7.25rem]" />
-            </colgroup>
-            <TableHeader className="bg-card sticky top-0 z-10">
-              <TableRow className="hover:bg-transparent">
-                {LOG_HEADS.map(([head, align]) => (
-                  <TableHead
-                    key={head}
-                    scope="col"
-                    className={cn(
-                      "text-muted-foreground h-9 text-xs",
-                      align === "right" && "text-right",
-                    )}
-                  >
-                    {head}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <RequestLogRow
-                  key={row.reference}
-                  request={row}
-                  region={region}
-                  copied={copied === row.reference}
-                  onCopy={() => copyReference(row.reference)}
-                />
+          <colgroup>
+            <col className="w-[6rem]" />
+            <col />
+            <col className="w-[6.75rem]" />
+            <col className="w-[4.5rem]" />
+            <col className="w-[7rem]" />
+          </colgroup>
+          <TableHeader>
+            <TableRow className="h-(--log-row) hover:bg-transparent">
+              {LOG_HEADS.map(([head, align]) => (
+                <TableHead
+                  key={head}
+                  scope="col"
+                  className={cn(
+                    "text-muted-foreground h-auto text-xs",
+                    align === "right" && "text-right",
+                  )}
+                >
+                  {head}
+                </TableHead>
               ))}
-              {rows.length === 0 ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell
-                    colSpan={6}
-                    className="text-muted-foreground py-6 text-center text-sm"
-                  >
-                    {failedOnly || slowOnly
-                      ? "No requests match these filters."
-                      : "No requests in the last 15 minutes."}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </div>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <RequestLogRow
+                key={row.reference}
+                request={row}
+                region={region}
+                copied={copied === row.reference}
+                onCopy={() => copyReference(row.reference)}
+              />
+            ))}
+            {rows.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell
+                  colSpan={5}
+                  className="text-muted-foreground py-6 text-center text-sm"
+                >
+                  {failedOnly || slowOnly
+                    ? "No requests match these filters."
+                    : "No requests in the last 15 minutes."}
+                </TableCell>
+              </TableRow>
+            ) : null}
+          </TableBody>
+        </Table>
       </div>
+      <TablePagination
+        ariaLabel="Live requests pages"
+        total={matching.length}
+        offset={page * pageSize}
+        rowCount={rows.length}
+        pageSize={pageSize}
+        onPageIndexChange={setPageIndex}
+        className="mt-auto rounded-b-[var(--radius)] px-4 py-2"
+      />
     </>
   );
 }
 
-/** The log card: fills the requests pane's free height from 1280px. */
+/** The log card: fills its grid cell from 1280px, and the log pages. */
 function LiveRequestLogCard({
   data,
   loading,
@@ -1496,10 +1562,7 @@ function LiveRequestLogCard({
   return (
     <section
       aria-labelledby="live-usage-log"
-      className={cn(
-        cardClassName,
-        "flex min-w-0 flex-col xl:min-h-0 xl:flex-1",
-      )}
+      className={cn(cardClassName, "flex min-w-0 flex-col xl:min-h-0")}
     >
       <CardHeader id="live-usage-log">Live request log</CardHeader>
       {data ? (

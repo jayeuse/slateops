@@ -101,8 +101,6 @@ const workspaceNavigationDefinitions = [
       { id: "audit", label: "Audit" },
       { id: "jobs", label: "Jobs" },
       { id: "updates", label: "Updates & licensing" },
-      // The owner-only live figures (LU-C1).
-      { id: "usage", label: "Live usage" },
     ],
   },
   {
@@ -195,8 +193,8 @@ export function auditDepartmentsFor(
  * Organization and System health for everyone; Email for an administrator
  * (DEC-0042); Audit for an administrator (`require_admin`) and
  * a department manager (MD12, the page sends `department_id`); Jobs for a
- * verified administrator; Backup, Updates and Live usage for the
- * installation owner.
+ * verified administrator; Backup and Updates for the installation owner,
+ * whose System health also holds the live figures (LU-C1).
  */
 function visibleManageItem(
   id: string,
@@ -208,8 +206,7 @@ function visibleManageItem(
   if (id === "email") return access === "all";
   if (id === "audit") return access === "all" || auditManager;
   if (id === "jobs") return jobsAdmitted;
-  if (id === "backup" || id === "updates" || id === "usage")
-    return installationOwner;
+  if (id === "backup" || id === "updates") return installationOwner;
   return true;
 }
 

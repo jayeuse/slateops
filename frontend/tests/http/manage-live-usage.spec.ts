@@ -8,9 +8,10 @@ import {
   test,
 } from "./helpers/test";
 
-// Manage → Live usage (LU-C1, LU-C6, LU-C7, LU-C9): the installation owner's
-// live figures, their 5-second poll, Pause, a failed poll that keeps the last
-// figures, and the closed notice for everyone else. The collection rules behind
+// Manage → System health → Graphs and Logs & details (LU-C1, LU-C6, LU-C7,
+// LU-C9): the installation owner's live figures, their 5-second poll, Pause,
+// a failed poll that keeps the last figures, and no live views for anyone
+// else. The collection rules behind
 // the figures are owned by backend/tests/runtime/test_system_usage.py.
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -203,9 +204,9 @@ async function openUsage(page: Page) {
   await page.clock.install();
   await signedInAs(page, { id: ownerId, role: "admin", operator: true });
   const state = await installUsage(page);
-  await page.goto("/manage?view=usage");
+  await page.goto("/manage?view=health&show=graphs");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Live usage", exact: true }),
+    page.getByRole("heading", { level: 1, name: "System health", exact: true }),
   ).toBeVisible();
   await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
@@ -349,7 +350,7 @@ test("the graphs fit the window and read without hovering: no scrolling card, da
       failed: 0,
     })),
   };
-  await page.goto("/manage?view=usage");
+  await page.goto("/manage?view=health&show=graphs");
 
   // The view switch is the shared segmented pill rail.
   await expect(
@@ -397,6 +398,77 @@ test("the graphs fit the window and read without hovering: no scrolling card, da
   await expectChartsInsideCards(page);
 });
 
+/** Every element under the main content that scrolls its own content. */
+async function scrollingElements(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("#main-content *")]
+      .filter(
+        (element) =>
+          (element.scrollHeight > element.clientHeight + 1 &&
+            ["auto", "scroll"].includes(getComputedStyle(element).overflowY)) ||
+          (element.scrollWidth > element.clientWidth + 1 &&
+            ["auto", "scroll"].includes(getComputedStyle(element).overflowX)),
+      )
+      .map((element) => element.className.toString()),
+  );
+}
+
+test("Logs & details fits the window and pages the request log, holding page 2 still (LU-C7, LU-C9)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  const requestsAt = (newest: number) =>
+    Array.from({ length: 30 }, (_, index) => ({
+      at: new Date(
+        Date.parse("2026-11-02T10:45:00Z") - (index - newest) * 2_000,
+      ).toISOString(),
+      method: "GET",
+      route: `/api/route-${index - newest}`,
+      status: index % 7 === 0 ? 500 : 200,
+      duration_ms: 20 + index,
+      reference: `ref${String(1000 + index - newest).padStart(5, "0")}`,
+    }));
+  state.body = {
+    ...usageBody(),
+    database_connections: [
+      { part: "data", label: "Saving and loading your data", open: 5, busy: 2 },
+      { part: "signing_in", label: "Signing in", open: 3, busy: null },
+      { part: "files", label: "Files and pictures", open: 1, busy: null },
+      { part: "other", label: "Other", open: 14, busy: null },
+    ],
+    requests: requestsAt(0),
+  };
+  await page.clock.install();
+  await page.goto("/manage?view=health&show=logs");
+  await expect(logCard(page).getByText("ref01000")).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+
+  // No card, pane, or table scrolls; the log pages instead.
+  expect(await scrollingElements(page)).toEqual([]);
+  const pager = logCard(page).getByRole("navigation", {
+    name: "Live requests pages",
+  });
+  await expect(pager).toBeVisible();
+  const firstPage = await logCard(page).getByRole("row").count();
+  expect(firstPage).toBeGreaterThan(5);
+  await expect(logCard(page).getByText(/^Showing 1–\d+ of 30$/)).toBeVisible();
+
+  // Page 2 holds still while new requests arrive, and page 1 shows them.
+  await pager.getByRole("button", { name: /next/i }).click();
+  const secondRow = logCard(page).getByRole("row").nth(1);
+  const held = await secondRow.textContent();
+  state.body = { ...state.body, requests: requestsAt(3) };
+  const before = state.reads;
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.reads).toBe(before + 1);
+  await page.clock.runFor(1_000);
+  await expect(secondRow).toHaveText(held ?? "");
+  await pager.getByRole("button", { name: /previous/i }).click();
+  await expect(logCard(page).getByText("ref00997")).toBeVisible();
+});
+
 test("a failed poll keeps the last figures and names the request reference", async ({
   page,
 }) => {
@@ -419,31 +491,67 @@ test("a failed poll keeps the last figures and names the request reference", asy
   await expect(machineChart(page).locator(".recharts-area")).toHaveCount(2);
 });
 
-test("an administrator who does not own the installation gets the closed notice and no usage read", async ({
+test("an administrator who does not own the installation gets System health with no live views and no usage read", async ({
   page,
 }) => {
   await signedInAs(page, { id: ownerId, role: "admin", operator: false });
   const paths = watchApi(page);
   const state = await installUsage(page);
-  await page.goto("/manage?view=usage");
+  // Even a link that asks for the graphs opens the status for everyone else.
+  await page.goto("/manage?view=health&show=graphs");
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Live usage", exact: true }),
+    page.getByRole("heading", { level: 1, name: "System health", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      "Live usage is available to the person who runs your server.",
-      {
-        exact: true,
-      },
-    ),
+    page.getByRole("region", { name: "Parts of Slate Operations" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Go to Organization", exact: true }),
-  ).toHaveAttribute("href", "/manage?view=organization");
+    page.getByRole("button", { name: "Graphs", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Live usage", exact: true }),
+  ).toHaveCount(0);
 
   expect(paths.filter((path) => path === "/api/system/usage")).toEqual([]);
   expect(state.reads).toBe(0);
+});
+
+test("the owner switches System health between Status, Graphs, and Logs & details in one place", async ({
+  page,
+}) => {
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  await page.goto("/manage?view=health");
+
+  // Status first, with one switch beside the page title.
+  const views = page.locator('[data-slot="page-actions"]').getByRole("group", {
+    name: "System health view",
+  });
+  await expect(views.getByRole("button")).toHaveText([
+    "Status",
+    "Graphs",
+    "Logs & details",
+  ]);
+  await expect(
+    page.getByRole("region", { name: "Parts of Slate Operations" }),
+  ).toBeVisible();
+  expect(state.reads).toBe(0);
+  await expect(
+    page.getByRole("link", { name: "Live usage", exact: true }),
+  ).toHaveCount(0);
+
+  await views.getByRole("button", { name: "Graphs", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]show=graphs/);
+  await expect(machineChart(page)).toBeVisible();
+  await views
+    .getByRole("button", { name: "Logs & details", exact: true })
+    .click();
+  await expect(logCard(page)).toBeVisible();
+  await views.getByRole("button", { name: "Status", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Parts of Slate Operations" }),
+  ).toBeVisible();
 });
 
 test("an unavailable database connection or active-job read shows dashes instead of zero", async ({
@@ -461,7 +569,7 @@ test("an unavailable database connection or active-job read shows dashes instead
       },
     }),
   );
-  await page.goto("/manage?view=usage");
+  await page.goto("/manage?view=health&show=graphs");
 
   const dbPoolTile = databaseChart(page).getByText("DB pool").locator("..");
   await expect(dbPoolTile).toContainText("—");

@@ -169,8 +169,9 @@ test("only administrators see the Sandbox in the navigation", () => {
 test("Manage shows each section only to an account whose requests the server admits", () => {
   // The server rules: Organization reads admit every member; Audit lists
   // admit an administrator (a department manager is the next test); Jobs
-  // admits a verified administrator; Backup, Updates and Live usage admit an
-  // administrator who also owns the installation. System health admits every
+  // admits a verified administrator; Backup and Updates admit an
+  // administrator who also owns the installation, whose System health also
+  // holds the live figures. System health admits every
   // signed-in person (S2-C5, docs/specs/system-health.md), second in the list.
   const manager = {
     role: "member" as const,
@@ -196,16 +197,7 @@ test("Manage shows each section only to an account whose requests the server adm
   // AC-E2 (DEC-0042): Email shows to an administrator only, after System
   // health; every other level below has no Email.
   expect(sections({ role: "admin", access: [], operator: true }, true)).toEqual(
-    [
-      "organization",
-      "health",
-      "email",
-      "backup",
-      "audit",
-      "jobs",
-      "updates",
-      "usage",
-    ],
+    ["organization", "health", "email", "backup", "audit", "jobs", "updates"],
   );
   expect(
     sections({ role: "admin", access: [], operator: false }, true),
@@ -323,7 +315,7 @@ test("UF-C7.3 an administrator sees Sandbox, Boards, Access, Manage as now, then
     "Sandbox: Build, Triggers, Test, History",
     "Boards: Company, All boards",
     "Access: Overview, People, Groups, Security",
-    "Manage: Organization, System health, Email, Backup, Audit, Jobs, Updates & licensing, Live usage",
+    "Manage: Organization, System health, Email, Backup, Audit, Jobs, Updates & licensing",
     "Files: Files, Import & export",
   ]);
   const files = getWorkspaceTools(
