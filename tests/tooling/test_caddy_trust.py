@@ -210,10 +210,10 @@ class TrustImageAndMountTests(unittest.TestCase):
     def test_ac_d1_the_image_carries_the_page_and_an_empty_trust_root_mount_point(self) -> None:
         lines = (ROOT / "infra/docker/caddy.Dockerfile").read_text().splitlines()
 
-        self.assertTrue(lines[3].startswith("# caddy-license: v2.10.2 "))
+        self.assertTrue(lines[3].startswith("# caddy-license: v2.11.9 "))
         self.assertEqual(
             lines[4],
-            "FROM caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+            "FROM caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b",
         )
         self.assertIn("RUN setcap -r /usr/bin/caddy \\", lines)
         # Both folders exist before the COPY: a folder that COPY --chmod creates gets the
