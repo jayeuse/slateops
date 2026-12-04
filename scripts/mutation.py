@@ -77,7 +77,7 @@ def retirement_verified(module, original, candidate):
         return False  # Absence is not proof when the original or candidate cannot be read.
 
 
-def select(data, state, sha, changed):
+def select(data, state, sha, changed, include=()):
     if state.get("epoch") != data.get("epoch"):
         state = {}  # A semantics change must not inherit a paused-lane checkpoint.
     terminal = state.get("precomparison_failure")
@@ -86,6 +86,9 @@ def select(data, state, sha, changed):
     if (pinned or terminal) and not recover:
         return state  # Finish blocking work at its exact cycle; proposals never pin it.
     modules = data["modules"]
+    unknown = sorted(set(include) - set(modules))
+    if unknown:
+        raise ValueError("unknown module(s): " + ", ".join(unknown))
     failures = dict(state.get("failures", {}))
     unfinished = set(state.get("pending", [])) if recover else set()
     retirements = {}
@@ -128,6 +131,7 @@ def select(data, state, sha, changed):
         if any("backend/" + f in changed for f in [p, *entry["owners"]])
     }
     modes.update({p: "full" for p in failures if p in modules})
+    modes.update({p: "full" for p in include})
     if recover:
         for path in state["pending"]:
             if path in retirements:
@@ -281,9 +285,14 @@ def main():
         if state.get("pending") and state.get("cycle"):
             settle_debt(state, data)
     elif command == "plan":
+        include = []
+        if args:
+            if len(args) != 2 or args[0] != "--include":
+                raise ValueError("plan accepts only --include MODULE,MODULE")
+            include = [path for path in args[1].split(",") if path]
         diff = ["git", "diff", "--name-only", "--no-renames", base(data, state), sha]
         changed = subprocess.check_output(diff, cwd=ROOT, text=True).splitlines()
-        state = select(data, state, sha, changed)
+        state = select(data, state, sha, changed, include)
     else:
         module = args[0]
         if module not in state["pending"] or state["cycle"] != sha:
