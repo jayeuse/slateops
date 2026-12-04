@@ -312,12 +312,29 @@ test("the owner reads the live figures, both charts, the request log, and can pa
   await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
 });
 
-test("the graphs read without hovering: dated 30-day axis, every route labeled, traffic inside its card", async ({
+/** Each graph card holds its whole chart: plot, axes, and legend. */
+async function expectChartsInsideCards(page: Page) {
+  for (const card of [
+    machineChart(page),
+    trafficChart(page),
+    databaseChart(page),
+    routesChart(page),
+  ]) {
+    const box = await card.boundingBox();
+    const chart = await card.locator('[data-slot="chart"]').boundingBox();
+    expect(box).not.toBeNull();
+    expect(chart).not.toBeNull();
+    if (box && chart) {
+      expect(chart.height).toBeGreaterThan(60);
+      expect(chart.y + chart.height).toBeLessThanOrEqual(box.y + box.height);
+    }
+  }
+}
+
+test("the graphs fit the window and read without hovering: no scrolling card, dated 30-day axis, every route labeled", async ({
   page,
 }) => {
-  // A short desktop window squeezes the requests pane, which once let the
-  // traffic card shrink below its own chart.
-  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await signedInAs(page, { id: ownerId, role: "admin", operator: true });
   const state = await installUsage(page);
   state.body = {
@@ -341,6 +358,21 @@ test("the graphs read without hovering: dated 30-day axis, every route labeled, 
     }),
   ).toBeVisible();
 
+  // From 1280px the four graphs fill the window: no pane, no card, and not
+  // the tab itself scrolls.
+  await expect(routesChart(page).locator(".recharts-bar")).toHaveCount(2);
+  await expect(page.locator("[data-usage-pane]")).toHaveCount(0);
+  const scrolls = await page.evaluate(() =>
+    [...document.querySelectorAll("#main-content *")]
+      .filter((element) => element.scrollHeight > element.clientHeight + 1)
+      .filter((element) =>
+        ["auto", "scroll"].includes(getComputedStyle(element).overflowY),
+      )
+      .map((element) => element.className.toString()),
+  );
+  expect(scrolls).toEqual([]);
+  await expectChartsInsideCards(page);
+
   // A 30-day chart names days on its axis, never a bare clock time.
   const databaseAxis = databaseChart(page).locator(
     ".recharts-xAxis-tick-labels",
@@ -348,25 +380,21 @@ test("the graphs read without hovering: dated 30-day axis, every route labeled, 
   await expect(databaseAxis.getByText("Nov 2", { exact: true })).toBeVisible();
   await expect(databaseAxis.getByText(/AM|PM/)).toHaveCount(0);
 
-  // Every route has its own label and its values print beside the bars.
+  // Every route has its own label, and its typical and slowest times print
+  // beside its bar.
   await expect(
     routesChart(page).locator(
       ".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value",
     ),
   ).toHaveCount(10);
   await expect(
-    routesChart(page).getByText("190 ms", { exact: true }),
+    routesChart(page).getByText("19 · 190 ms", { exact: true }),
   ).toBeVisible();
 
-  // The traffic chart and its legend stay inside the card's border.
-  const card = await trafficChart(page).boundingBox();
-  const legend = await trafficChart(page)
-    .locator(".recharts-legend-wrapper")
-    .boundingBox();
-  expect(card).not.toBeNull();
-  expect(legend).not.toBeNull();
-  if (card && legend)
-    expect(legend.y + legend.height).toBeLessThanOrEqual(card.y + card.height);
+  // A short window keeps every chart whole inside its card; the tab scrolls
+  // as one page instead.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await expectChartsInsideCards(page);
 });
 
 test("a failed poll keeps the last figures and names the request reference", async ({

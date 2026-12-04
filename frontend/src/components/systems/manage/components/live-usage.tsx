@@ -2,7 +2,7 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Check, Copy, Pause, Play, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   Area,
   AreaChart,
@@ -152,9 +152,11 @@ const machineChartConfig = {
   memory_percent: { label: "Memory", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
+// One bar per route: the typical time, then the rest of the way to the
+// slowest 1 in 20, so ten routes fit the card without thin bars.
 const routesChartConfig = {
   p50_ms: { label: "Typical (p50)", color: "var(--chart-1)" },
-  p95_ms: { label: "Slowest 1 in 20 (p95)", color: "var(--chart-5)" },
+  p95_rest: { label: "Slowest 1 in 20 (p95)", color: "var(--chart-5)" },
 } satisfies ChartConfig;
 
 const databaseChartConfig = {
@@ -248,6 +250,43 @@ function msText(value: number, region: WorkspaceRegion | undefined): string {
   return `${new Intl.NumberFormat(region?.locale, { maximumFractionDigits: 0 }).format(value)} ms`;
 }
 
+/** A route's axis label on one line; long routes end in "…". */
+function RouteTick({
+  x,
+  y,
+  payload,
+}: {
+  x?: number | string;
+  y?: number | string;
+  payload?: { value?: unknown };
+}) {
+  const value = typeof payload?.value === "string" ? payload.value : "";
+  return (
+    <text
+      x={x}
+      y={y}
+      dy={4}
+      textAnchor="end"
+      fontSize={12}
+      className="recharts-cartesian-axis-tick-value fill-muted-foreground"
+    >
+      <title>{value}</title>
+      {truncateText(value, 27)}
+    </text>
+  );
+}
+
+/** A route's typical and slowest-1-in-20 times, as "19 · 190 ms". */
+function routeTimes(
+  row: { p50_ms: number; p95_ms: number },
+  region: WorkspaceRegion | undefined,
+): string {
+  const number = new Intl.NumberFormat(region?.locale, {
+    maximumFractionDigits: 0,
+  });
+  return `${number.format(row.p50_ms)} · ${number.format(row.p95_ms)} ms`;
+}
+
 function truncateText(value: string, max = 28): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
@@ -264,7 +303,7 @@ function Tile({
 }: {
   label: string;
   value: string;
-  detail?: string;
+  detail: string;
   warn?: boolean;
 }) {
   return (
@@ -278,11 +317,9 @@ function Tile({
       >
         {value}
       </p>
-      {detail ? (
-        <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-          {detail}
-        </p>
-      ) : null}
+      <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+        {detail}
+      </p>
     </div>
   );
 }
@@ -560,7 +597,14 @@ export function LiveUsage() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 xl:h-full">
+    // Graphs fill at least the window; on a short one the tab scrolls as one
+    // page. Logs & details keeps the window's height so its log scrolls.
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-4",
+        view === "graphs" ? "xl:min-h-full" : "xl:h-full",
+      )}
+    >
       <section
         aria-label="Live usage summary"
         className={cn(cardClassName, "shrink-0 p-4")}
@@ -707,23 +751,14 @@ export function LiveUsage() {
       </section>
 
       {view === "graphs" ? (
-        <div
-          className={cn(
-            "grid min-w-0 gap-4 xl:min-h-[15rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-rows-[minmax(0,1fr)] xl:overflow-x-hidden",
-          )}
-        >
-          <div data-usage-pane="machine" className={paneClassName}>
-            <MachineChartCard data={data} loading={loading} region={region} />
-            <DatabaseStorageCard
-              data={data}
-              loading={loading}
-              region={region}
-            />
-          </div>
-          <div data-usage-pane="requests" className={paneClassName}>
-            <RoutesCard data={data} loading={loading} region={region} />
-            <RequestTrafficCard data={data} loading={loading} region={region} />
-          </div>
+        // From 1280px the four graphs share the window with no scrolling
+        // pane: the two 15-minute series side by side on top, the 30-day
+        // database trend and the routes below, where they get more height.
+        <div className="grid min-w-0 gap-4 xl:flex-1 xl:grid-cols-2 xl:grid-rows-[minmax(13rem,4fr)_minmax(17rem,5fr)]">
+          <MachineChartCard data={data} loading={loading} region={region} />
+          <RequestTrafficCard data={data} loading={loading} region={region} />
+          <DatabaseStorageCard data={data} loading={loading} region={region} />
+          <RoutesCard data={data} loading={loading} region={region} />
         </div>
       ) : (
         <div
@@ -749,6 +784,16 @@ export function LiveUsage() {
   );
 }
 
+// A graph card fills its grid cell from 1280px, and its chart takes the
+// height the header leaves (manage-fill passes it through LoadingRegion).
+// Below 1280px each chart keeps its own fixed height.
+const graphCardClassName = cn(
+  cardClassName,
+  "flex min-w-0 flex-col xl:min-h-0",
+);
+const graphBodyClassName = "manage-fill px-4 py-3";
+const graphChartClassName = "aspect-auto w-full xl:h-auto xl:min-h-0 xl:flex-1";
+
 /** CPU and memory over the last 15 minutes, 0 to 100 percent (LU-C1). */
 function MachineChartCard({
   data,
@@ -764,21 +809,22 @@ function MachineChartCard({
   return (
     <section
       aria-labelledby="live-usage-machine-chart"
-      className={cardClassName}
+      className={graphCardClassName}
     >
       <CardHeader id="live-usage-machine-chart">
         CPU &amp; memory (last 15 min)
       </CardHeader>
-      <div className="px-4 py-3">
+      <div className={graphBodyClassName}>
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-48 w-full" />}
+          skeleton={<Skeleton className="h-48 w-full xl:h-full" />}
+          className="manage-fill"
         >
           {history.length > 0 ? (
             <ChartContainer
               config={machineChartConfig}
-              className="h-[12.5rem] w-full"
+              className={cn("h-[12.5rem]", graphChartClassName)}
             >
               <AreaChart
                 data={history}
@@ -795,7 +841,7 @@ function MachineChartCard({
                 />
                 <YAxis
                   domain={[0, 100]}
-                  width={36}
+                  width={40}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: number) => `${value}%`}
@@ -1102,10 +1148,10 @@ function MachineJobsCard({
   );
 }
 
-/** One route's band in the routes chart: two bars and their gap. */
-const ROUTE_ROW_PX = 40;
-/** The routes chart's axis and legend under the bands. */
-const ROUTE_CHROME_PX = 56;
+/** One route's row in the routes chart below 1280px. */
+const ROUTE_ROW_PX = 28;
+/** The routes chart's legend under the rows. */
+const ROUTE_CHROME_PX = 40;
 
 /** The slowest routes of the last 15 minutes, p50 beside p95 (LU-C1). */
 function RoutesCard({
@@ -1121,43 +1167,44 @@ function RoutesCard({
     ? [...data.routes]
         .sort((left, right) => right.p95_ms - left.p95_ms)
         .slice(0, 10)
-        .map((route) => ({ ...route, key: `${route.method} ${route.route}` }))
+        .map((route) => ({
+          ...route,
+          key: `${route.method} ${route.route}`,
+          p95_rest: Math.max(0, route.p95_ms - route.p50_ms),
+        }))
     : [];
   return (
-    <section
-      aria-labelledby="live-usage-routes"
-      className={cn(cardClassName, "flex min-w-0 flex-col xl:shrink-0")}
-    >
+    <section aria-labelledby="live-usage-routes" className={graphCardClassName}>
       <CardHeader id="live-usage-routes">
         Which requests take time (last 15 min)
       </CardHeader>
-      <div className="px-4 py-3">
+      <div className={graphBodyClassName}>
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-[14.5rem] w-full" />}
+          skeleton={<Skeleton className="h-[14.5rem] w-full xl:h-full" />}
+          className="manage-fill"
         >
           {rows.length > 0 ? (
             <ChartContainer
               config={routesChartConfig}
-              className="aspect-auto w-full"
+              className={cn("h-(--routes-height)", graphChartClassName)}
               // Each route keeps a full row, so every label shows (LU-C1).
-              style={{ height: rows.length * ROUTE_ROW_PX + ROUTE_CHROME_PX }}
+              style={
+                {
+                  "--routes-height": `${rows.length * ROUTE_ROW_PX + ROUTE_CHROME_PX}px`,
+                } as CSSProperties
+              }
             >
               <BarChart
                 layout="vertical"
                 data={rows}
-                margin={{ top: 4, right: 56, left: 0, bottom: 4 }}
-                barGap={2}
-                barCategoryGap="20%"
+                margin={{ top: 0, right: 88, left: 0, bottom: 0 }}
+                barCategoryGap="22%"
               >
                 <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-                <XAxis
-                  type="number"
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(value: number) => msText(value, region)}
-                />
+                {/* The times print beside each bar, so no value axis. */}
+                <XAxis type="number" hide />
                 <YAxis
                   type="category"
                   dataKey="key"
@@ -1165,42 +1212,43 @@ function RoutesCard({
                   interval={0}
                   tickLine={false}
                   axisLine={false}
-                  tickFormatter={(value: string) => truncateText(value)}
+                  tick={<RouteTick />}
                 />
                 <ChartTooltip content={<RouteBarTooltip region={region} />} />
                 <Legend content={<ChartLegendContent />} />
                 <Bar
                   dataKey="p50_ms"
+                  stackId="route"
                   isAnimationActive={false}
                   fill="var(--color-p50_ms)"
-                  radius={[0, 3, 3, 0]}
-                  maxBarSize={14}
+                  maxBarSize={18}
                 >
+                  {/* A route whose slowest time equals its typical one has
+                      no second segment, so its times print here instead. */}
                   <LabelList
-                    dataKey="p50_ms"
-                    position="right"
-                    className="fill-muted-foreground"
-                    fontSize={11}
-                    formatter={(value: unknown) =>
-                      msText(Number(value), region)
+                    dataKey={(row: RouteRow & { p95_rest: number }) =>
+                      row.p95_rest > 0 ? "" : routeTimes(row, region)
                     }
-                  />
-                </Bar>
-                <Bar
-                  dataKey="p95_ms"
-                  isAnimationActive={false}
-                  fill="var(--color-p95_ms)"
-                  radius={[0, 3, 3, 0]}
-                  maxBarSize={14}
-                >
-                  <LabelList
-                    dataKey="p95_ms"
                     position="right"
                     className="fill-foreground"
                     fontSize={11}
-                    formatter={(value: unknown) =>
-                      msText(Number(value), region)
+                  />
+                </Bar>
+                <Bar
+                  dataKey="p95_rest"
+                  stackId="route"
+                  isAnimationActive={false}
+                  fill="var(--color-p95_rest)"
+                  radius={[0, 3, 3, 0]}
+                  maxBarSize={18}
+                >
+                  <LabelList
+                    dataKey={(row: RouteRow & { p95_rest: number }) =>
+                      row.p95_rest > 0 ? routeTimes(row, region) : ""
                     }
+                    position="right"
+                    className="fill-foreground"
+                    fontSize={11}
                   />
                 </Bar>
               </BarChart>
@@ -1500,6 +1548,40 @@ function DatabaseStorageCard({
       database_mb: (entry.database_bytes ?? 0) / 1_000_000,
       data_ms: entry.data_ms,
     }));
+  const storageFigures = [
+    {
+      label: "Database",
+      value:
+        storage && storage.database_bytes !== null
+          ? sizeText(storage.database_bytes, region)
+          : "—",
+      warn: false,
+    },
+    {
+      label: "Uploaded files",
+      value:
+        storage && storage.files_bytes !== null
+          ? sizeText(storage.files_bytes, region)
+          : "—",
+      warn: false,
+    },
+    {
+      label: "Server disk",
+      value:
+        storage && storage.disk_total_bytes > 0
+          ? `${diskHigh ? "High · " : ""}${percentText(diskPercent)}`
+          : "—",
+      warn: diskHigh,
+    },
+    {
+      label: "DB pool",
+      value:
+        storage && storage.pool_open !== null
+          ? `${countText(storage.pool_open, region)} / ${countText(storage.pool_max, region)}`
+          : "—",
+      warn: false,
+    },
+  ];
   const times = points.map((point) => point.time);
   const ticks =
     points.length > 0
@@ -1509,57 +1591,40 @@ function DatabaseStorageCard({
   return (
     <section
       aria-labelledby="live-usage-database"
-      className={cn(cardClassName, "flex min-w-0 flex-col")}
+      className={graphCardClassName}
     >
       <CardHeader id="live-usage-database">
         Database &amp; storage (last 30 days)
       </CardHeader>
-      <div className="flex flex-col gap-3 px-4 py-3">
+      <div className={graphBodyClassName}>
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-48 w-full" />}
+          skeleton={<Skeleton className="h-48 w-full xl:h-full" />}
+          className="manage-fill"
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Tile
-              label="Database"
-              value={
-                storage && storage.database_bytes !== null
-                  ? sizeText(storage.database_bytes, region)
-                  : "—"
-              }
-            />
-            <Tile
-              label="Uploaded files"
-              value={
-                storage && storage.files_bytes !== null
-                  ? sizeText(storage.files_bytes, region)
-                  : "—"
-              }
-            />
-            <Tile
-              label="Server disk"
-              value={
-                storage && storage.disk_total_bytes > 0
-                  ? percentText(diskPercent)
-                  : "—"
-              }
-              detail={diskHigh ? "High" : undefined}
-              warn={diskHigh}
-            />
-            <Tile
-              label="DB pool"
-              value={
-                storage && storage.pool_open !== null
-                  ? `${countText(storage.pool_open, region)} / ${countText(storage.pool_max, region)}`
-                  : "—"
-              }
-            />
-          </div>
+          {/* Today's figures on one line, so the trend keeps the height. */}
+          <dl className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+            {storageFigures.map((figure) => (
+              <div key={figure.label} className="min-w-0">
+                <dt className="text-muted-foreground text-xs font-medium">
+                  {figure.label}
+                </dt>
+                <dd
+                  className={cn(
+                    "text-lg font-semibold tabular-nums",
+                    figure.warn && "text-warn-text",
+                  )}
+                >
+                  {figure.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
           {points.length > 0 ? (
             <ChartContainer
               config={databaseChartConfig}
-              className="mt-2 h-[11.5rem] w-full"
+              className={cn("mt-3 h-[11.5rem]", graphChartClassName)}
             >
               <AreaChart
                 data={points}
@@ -1600,7 +1665,6 @@ function DatabaseStorageCard({
                   fillOpacity={0.18}
                   strokeWidth={2}
                 />
-                <Legend content={<ChartLegendContent />} />
               </AreaChart>
             </ChartContainer>
           ) : (
@@ -1628,21 +1692,22 @@ function RequestTrafficCard({
   return (
     <section
       aria-labelledby="live-usage-traffic"
-      className={cn(cardClassName, "flex min-w-0 flex-col")}
+      className={graphCardClassName}
     >
       <CardHeader id="live-usage-traffic">
         Request traffic &amp; errors (last 15 min)
       </CardHeader>
-      <div className="px-4 py-3">
+      <div className={graphBodyClassName}>
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-[13.5rem] w-full" />}
+          skeleton={<Skeleton className="h-[12.5rem] w-full xl:h-full" />}
+          className="manage-fill"
         >
           {timeline.length > 0 ? (
             <ChartContainer
               config={trafficChartConfig}
-              className="h-[13.5rem] w-full"
+              className={cn("h-[12.5rem]", graphChartClassName)}
             >
               <BarChart
                 data={timeline}
