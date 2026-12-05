@@ -406,6 +406,42 @@ test("no Manage section scrolls the page at 1280 by 720", async ({ page }) => {
   ).toBeInViewport();
 });
 
+test("the Organization settings fit their panel at 1440 by 900, with every group and Save in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installEverySection(page);
+  await openSection(page, sections[0]);
+  const settings = page.getByRole("region", {
+    name: "Organization settings",
+    exact: true,
+  });
+  await expect(settings.getByRole("radiogroup")).toBeVisible();
+  const overflow = () =>
+    settings.evaluate((region) =>
+      Math.max(
+        0,
+        ...[...region.querySelectorAll<HTMLElement>("*")]
+          .filter((node) =>
+            /auto|scroll/.test(getComputedStyle(node).overflowY),
+          )
+          .map((node) => node.scrollHeight - node.clientHeight),
+      ),
+    );
+  await expect.poll(overflow).toBe(0);
+  for (const group of ["Identity", "Region", "Look", "New departments"])
+    await expect(
+      settings.getByRole("group", { name: group, exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+  await expect(
+    settings.getByRole("button", { name: /^Profile/ }),
+  ).toBeInViewport();
+  await expect(
+    settings.getByRole("button", { name: "Save settings" }),
+  ).toBeInViewport();
+  await expectNoPageScroll(page);
+});
+
 test("a short Activity list fills the Audit page with its pager at the bottom", async ({
   page,
 }) => {

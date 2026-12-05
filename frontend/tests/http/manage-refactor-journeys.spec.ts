@@ -923,14 +923,14 @@ test("Organization settings read as label-left rows in Identity, Region and Look
       text,
     ).toHaveAccessibleName(new RegExp(text, "i"));
   }
-  // Four look tiles fit across at 1440, each swatch whole.
+  // The look rows sit two by two in the right column at 1440, names whole.
   const tiles = settings
     .getByRole("radiogroup", { name: "Organization look" })
     .locator("label");
   const tops = await tiles.evaluateAll((all) =>
     all.map((tile) => Math.round(tile.getBoundingClientRect().top)),
   );
-  expect(new Set(tops).size).toBe(1);
+  expect(new Set(tops).size).toBe(2);
   expect(
     await tiles
       .locator("span:not(.sr-only)")
