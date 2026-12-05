@@ -136,7 +136,10 @@ export function OrganizationEditor({
   );
 
   return (
-    <fieldset disabled={editDisabled} className="min-w-0">
+    <fieldset
+      disabled={editDisabled}
+      className="min-w-0 @min-[46rem]/org:[--row-label:7.5rem]"
+    >
       <SettingsColumns
         ruled={Boolean(profile)}
         left={
