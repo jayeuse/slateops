@@ -27,6 +27,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: mutation tests cover six core modules; 342 of 549 mutants are killed and every remaining survivor is equivalent. (#141)
 - Internal: mutation baselines now cover 19 of 300 modules, and the stale views baseline is refreshed against current main. (#142)
 - Internal: the frontend development toolchain uses a patched dependency release. (#143)
+- Internal: a second frontend development dependency uses a patched release. (#144)
 
 ## [1.0.1] - 2026-11-25
 
