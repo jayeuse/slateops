@@ -125,8 +125,8 @@ export function OrganizationLook({
         <label
           key={id}
           className={cn(
-            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring hover:bg-tint-hover flex min-w-0 items-center gap-2 rounded-[var(--radius)] border p-1.5 pr-2 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
-            disabled ? "cursor-default" : "cursor-pointer",
+            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring flex min-w-0 items-center gap-2 rounded-[var(--radius)] border p-1.5 pr-2 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
+            disabled ? "cursor-default" : "hover:bg-tint-hover cursor-pointer",
           )}
         >
           <input
