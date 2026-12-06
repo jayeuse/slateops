@@ -124,7 +124,9 @@ class ModuleGuard(BaseModel):
     enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
-    repair: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    repair: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
     position: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )

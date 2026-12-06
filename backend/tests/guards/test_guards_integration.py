@@ -617,14 +617,14 @@ def test_ac20_lifecycle_repair_reopen_and_module_purge_for_guards(
         )
     guard_id = UUID(guard["id"])
 
-    close_lifecycle(w.db, LifecycleTargetType.FIELD, w.salary.id, w.admin.id)
+    close_lifecycle(w.db, LifecycleTargetType.FIELD, w.salary.id, None)
     repaired = w.db.get(ModuleGuard, guard_id)
     assert repaired is not None
     assert repaired.enabled is False
     assert repaired.repair is not None
     assert repaired.repair["reason"] == "field_closed"
 
-    reopen_lifecycle(w.db, LifecycleTargetType.FIELD, w.salary.id, w.admin.id)
+    reopen_lifecycle(w.db, LifecycleTargetType.FIELD, w.salary.id, None)
     w.db.expire_all()
     restored = w.db.get(ModuleGuard, guard_id)
     assert restored is not None
@@ -640,6 +640,6 @@ def test_ac20_lifecycle_repair_reopen_and_module_purge_for_guards(
     for row in w.db.scalars(select(Record).where(Record.org_id == org_id)):
         w.db.delete(row)
     w.db.commit()
-    close_lifecycle(w.db, LifecycleTargetType.DEPARTMENT, w.dept.id, w.admin.id)
-    purge_lifecycle(w.db, LifecycleTargetType.DEPARTMENT, w.dept.id, w.admin.id)
+    close_lifecycle(w.db, LifecycleTargetType.DEPARTMENT, w.dept.id, None)
+    purge_lifecycle(w.db, LifecycleTargetType.DEPARTMENT, w.dept.id, None)
     assert w.db.get(ModuleGuard, guard_id) is None
