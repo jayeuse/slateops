@@ -331,3 +331,66 @@ test("AC-B3 CalculatedFieldEditorBody renders live sentence in Build header, Che
   });
   expect(checkingHtml).toContain("Checking…");
 });
+
+test("AC-N3 CalculatedBuilder renders Start from an example chips only when empty in create mode, with accessible names and 44px targets", () => {
+  const receivableCatalog = buildBuilderCatalog({
+    moduleId: receivableId,
+    departmentId: deptId,
+    fields: fieldsByModule[receivableId]!,
+    links: [
+      {
+        id: paylistToReceivableLinkId,
+        moduleId: paylistId,
+        name: "Receivable",
+        isDeleted: false,
+        targetModuleId: receivableId,
+        multipleTargets: false,
+      },
+    ],
+    modules,
+    fieldsByModule,
+  });
+
+  const emptyCreateHtml = staticMarkup(CalculatedBuilder, {
+    moduleName: "Receivable",
+    draft: createEmptyBuilderDraft(),
+    onChange: () => {},
+    catalog: receivableCatalog,
+    fieldsLoading: false,
+    fieldsError: false,
+    resultType: null,
+    result: null,
+    refusal: null,
+    showExamples: true,
+    onApplyExample: () => {},
+  });
+  expect(emptyCreateHtml).toContain("Start from an example:");
+  expect(emptyCreateHtml).toContain(
+    'aria-label="Start from example: A minus B"',
+  );
+  expect(emptyCreateHtml).toContain(
+    'aria-label="Start from example: Remaining after linked totals"',
+  );
+  expect(emptyCreateHtml).toContain(
+    'aria-label="Start from example: Total of linked records"',
+  );
+  expect(emptyCreateHtml).not.toContain(
+    "Start from example: Show a field from a linked record",
+  );
+  expect(emptyCreateHtml).toContain("min-h-11");
+
+  const hiddenExamplesHtml = staticMarkup(CalculatedBuilder, {
+    moduleName: "Receivable",
+    draft: createEmptyBuilderDraft(),
+    onChange: () => {},
+    catalog: receivableCatalog,
+    fieldsLoading: false,
+    fieldsError: false,
+    resultType: null,
+    result: null,
+    refusal: null,
+    showExamples: false,
+    onApplyExample: () => {},
+  });
+  expect(hiddenExamplesHtml).not.toContain("Start from an example:");
+});

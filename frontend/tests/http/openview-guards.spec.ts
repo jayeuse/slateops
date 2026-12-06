@@ -461,3 +461,58 @@ test("automation panels slide in and out like the record panel, preserve discard
   await expect(guard.dialog).toBeHidden();
   await expect(addGuardButton).toBeFocused();
 });
+
+test("AC-N3 Start from an example chips prefill the guard editor without saving and disappear on edit", async ({
+  page,
+}) => {
+  const api = await installGuardsApi(page, {
+    edition: "office",
+    initialGuards: [],
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Add guard" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New guard for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  const limitChip = dialog.getByRole("button", {
+    name: "Start from example: Limit a number",
+  });
+  await expect(limitChip).toBeVisible();
+  await expect(
+    dialog.getByRole("button", {
+      name: "Start from example: Require a field when…",
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", {
+      name: "Start from example: Warn when a value is low",
+    }),
+  ).toBeVisible();
+
+  await limitChip.click();
+  await expect(dialog.getByText("Start from an example:")).toHaveCount(0);
+
+  const firstCondition = dialog.getByRole("group", { name: "Condition 1" });
+  await expect(firstCondition.getByLabel("Field")).toHaveValue(guardIds.salary);
+  await expect(firstCondition.getByLabel("Operator")).toHaveValue(">");
+  await expect(firstCondition.getByLabel("Value", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(dialog.getByLabel("Message")).toHaveValue("Salary is too high");
+  await expect(
+    dialog.getByRole("radio", { name: "Refuse the save" }),
+  ).toBeChecked();
+  expect(api.state.guardCreates).toHaveLength(0);
+
+  await dialog.getByLabel("Name").fill("Max salary");
+  await firstCondition.getByLabel("Value", { exact: true }).fill("25000");
+  await expect(
+    dialog.getByText("Refuse the save when Salary is greater than 25000"),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Add guard" }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.guardCreates).toHaveLength(1);
+});

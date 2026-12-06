@@ -92,7 +92,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   ).toBeChecked();
   await dialog.getByRole("button", { name: "Add link", exact: true }).click();
 
-  await expect(dialog).toBeHidden();
+  const addedDialog = page.getByRole("dialog", { name: "Link added" });
+  await expect(addedDialog).toBeVisible();
+  await addedDialog.getByRole("button", { name: "Done" }).click();
+  await expect(addedDialog).toBeHidden();
   expect(api.state.linkCreates).toEqual([
     {
       moduleId: calculatedFieldIds.module,
@@ -440,4 +443,149 @@ test("AC-8 Sandbox module inspector lists OpenView-added fields and links read-o
   );
   await expect(page.getByText("Remaining")).toBeVisible();
   await expect(page.getByText("Receivable link")).toBeVisible();
+});
+
+test("AC-N1 link editor header sentence updates live from missing target through multiplicity edits", async ({
+  page,
+}) => {
+  await installCalculatedFieldsApi(page, { includeReceivable: true });
+  await page.route("**/api/modules?*", async (route: Route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "GET" && url.pathname === "/api/modules") {
+      return route.fulfill({
+        json: pageOf(
+          [
+            {
+              id: calculatedFieldIds.module,
+              module_name: "Paylist",
+              department_id: calculatedFieldIds.department,
+              title_field_id: calculatedFieldIds.employee,
+              is_deleted: false,
+            },
+            {
+              id: calculatedFieldIds.receivableModule,
+              module_name: "Receivable",
+              department_id: calculatedFieldIds.department,
+              title_field_id: calculatedFieldIds.receivableName,
+              is_deleted: false,
+            },
+            {
+              id: "00000000-0000-4000-8000-000000000c29",
+              module_name: "Vendors",
+              department_id: calculatedFieldIds.department,
+              title_field_id: calculatedFieldIds.receivableName,
+              is_deleted: false,
+            },
+          ],
+          { limit: 100 },
+        ),
+      });
+    }
+    return route.fallback();
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Add link" }).click();
+  const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await expect(dialog).toBeVisible();
+
+  await expect(
+    dialog.getByText(
+      "Each Paylist record picks one target module record. A target module record can have many Paylist records.",
+    ),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "Where it shows: a link name picker on every Paylist record",
+    ),
+  ).toBeVisible();
+
+  await dialog
+    .getByRole("combobox", { name: "Target module" })
+    .selectOption(calculatedFieldIds.receivableModule);
+  await expect(
+    dialog.getByText(
+      "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
+    ),
+  ).toBeVisible();
+
+  await dialog
+    .getByRole("radio", { name: "several Receivable records" })
+    .click();
+  await dialog.getByRole("radio", { name: "one Paylist record" }).click();
+  await expect(
+    dialog.getByText(
+      "Each Paylist record picks several Receivable records. A Receivable record can have one Paylist record.",
+    ),
+  ).toBeVisible();
+});
+
+test("AC-N2 creating a link offers Add a total on target and opens the target Automations editor prefilled", async ({
+  page,
+}) => {
+  const api = await installCalculatedFieldsApi(page, {
+    includeReceivable: true,
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Add link" }).click();
+  const linkDialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await linkDialog
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Receivable");
+  await linkDialog
+    .getByRole("combobox", { name: "Target module" })
+    .selectOption(calculatedFieldIds.receivableModule);
+  await linkDialog
+    .getByRole("button", { name: "Add link", exact: true })
+    .click();
+
+  const addedDialog = page.getByRole("dialog", { name: "Link added" });
+  await expect(addedDialog).toBeVisible();
+  await expect(
+    addedDialog.getByText(
+      "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
+    ),
+  ).toBeVisible();
+
+  await addedDialog
+    .getByRole("button", { name: "Add a total on Receivable" })
+    .click();
+  await expect(addedDialog).toBeHidden();
+
+  await expect(page).toHaveURL(
+    new RegExp(
+      `[?&]module=${calculatedFieldIds.receivableModule}(?:&|$).*tab=automations`,
+    ),
+  );
+
+  const calcDialog = page.getByRole("dialog", {
+    name: "New calculated field for everyone on Receivable",
+  });
+  await expect(calcDialog).toBeVisible();
+  await expect(
+    calcDialog.getByRole("textbox", { name: "Name", exact: true }),
+  ).toHaveValue("Total of Paylist");
+  await expect(
+    calcDialog.getByRole("radio", { name: "Calculate a value" }),
+  ).toBeChecked();
+  await expect(
+    calcDialog.getByRole("combobox", { name: "First value type" }),
+  ).toHaveValue("aggregate");
+  await expect(
+    calcDialog.getByRole("combobox", { name: "First linked calculation" }),
+  ).toHaveValue("SUM");
+  await expect(
+    calcDialog.getByRole("combobox", { name: "First linked field" }),
+  ).toHaveValue(calculatedFieldIds.salary);
+  await expect(calcDialog.getByText("Example: Q4 Ops → 955000")).toBeVisible();
+
+  await calcDialog.getByRole("button", { name: "Add field" }).click();
+  await expect(calcDialog).toBeHidden();
+  expect(api.state.creates).toEqual([
+    {
+      name: "Total of Paylist",
+      expression: "SUM({Paylist → Salary})",
+    },
+  ]);
 });

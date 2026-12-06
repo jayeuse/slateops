@@ -463,3 +463,118 @@ test("AC-U12-4 RecordGuardWarnings and LiveRecordInspector show status warnings 
   expect(inspectorHtml).toContain('role="status"');
   expect(inspectorHtml).toContain("Warning: Budget exceeded");
 });
+
+test("AC-N3 GuardEditorBody renders Start from an example chips when create mode is empty and hides them otherwise", () => {
+  const emptyCreateHtml = staticMarkup(GuardEditorBody, {
+    mode: "create",
+    moduleName: "Receivable",
+    titleText: "New guard for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "",
+    onNameChange: () => {},
+    nameError: null,
+    message: "",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "refuse",
+    onSeverityChange: () => {},
+    kind: "condition",
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: null,
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: budgetId,
+        operator: "<",
+        rightMode: "literal",
+        rightLiteral: "",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    enabled: true,
+    onEnabledChange: () => {},
+    inRepair: false,
+    allFields,
+    formError: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+    showExamples: true,
+    onApplyExample: () => {},
+  });
+
+  expect(emptyCreateHtml).toContain("Start from an example:");
+  expect(emptyCreateHtml).toContain(
+    'aria-label="Start from example: Limit a number"',
+  );
+  expect(emptyCreateHtml).toContain(
+    'aria-label="Start from example: Require a field when…"',
+  );
+  expect(emptyCreateHtml).toContain(
+    'aria-label="Start from example: Warn when a value is low"',
+  );
+  expect(emptyCreateHtml).toContain("min-h-11");
+
+  const dirtyHtml = staticMarkup(GuardEditorBody, {
+    mode: "create",
+    moduleName: "Receivable",
+    titleText: "New guard for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "My guard",
+    onNameChange: () => {},
+    nameError: null,
+    message: "",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "refuse",
+    onSeverityChange: () => {},
+    kind: "condition",
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: null,
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: budgetId,
+        operator: "<",
+        rightMode: "literal",
+        rightLiteral: "",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    enabled: true,
+    onEnabledChange: () => {},
+    inRepair: false,
+    allFields,
+    formError: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+    showExamples: false,
+    onApplyExample: () => {},
+  });
+  expect(dirtyHtml).not.toContain("Start from an example:");
+});

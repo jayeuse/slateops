@@ -8,7 +8,10 @@ import {
   CalculatedFieldEditorBody,
   localCalculatedSyntaxCheck,
 } from "../../../src/components/systems/openview/components/calculated-field-editor";
-import { CalculatedLinkEditorBody } from "../../../src/components/systems/openview/components/calculated-link-editor";
+import {
+  CalculatedLinkAddedBody,
+  CalculatedLinkEditorBody,
+} from "../../../src/components/systems/openview/components/calculated-link-editor";
 import { ModuleAutomations } from "../../../src/components/systems/openview/components/module-automations";
 import { RecordCalculatedSection } from "../../../src/components/systems/openview/components/record-calculated-explanation";
 import {
@@ -428,6 +431,12 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   });
 
   expect(linkEditorHtml).toContain("New link on Paylist");
+  expect(linkEditorHtml).not.toContain(
+    "Connects Paylist to another module in Payroll.",
+  );
+  expect(linkEditorHtml.replace(/<[^>]+>/g, "")).toContain(
+    "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
+  );
   expect(linkEditorHtml).toContain("A field named Receivable already exists");
   expect(linkEditorHtml).toContain(
     "Department links must target a module in the same department",
@@ -450,6 +459,68 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   );
   expect(linkEditorHtml).not.toContain("Targets per Paylist");
   expect(linkEditorHtml).not.toContain("Paylist records per target");
+
+  const missingTargetLinkHtml = staticMarkup(CalculatedLinkEditorBody, {
+    moduleName: "Paylist",
+    departmentName: "Payroll",
+    name: "",
+    onNameChange: () => {},
+    nameError: null,
+    targetModuleId: "",
+    onTargetModuleChange: () => {},
+    targetModules: [
+      { id: receivableId, departmentId: deptId, name: "Receivable" },
+    ],
+    modulesLoading: false,
+    modulesError: false,
+    onRetryModules: () => {},
+    multipleTargets: false,
+    onMultipleTargetsChange: () => {},
+    multipleSources: true,
+    onMultipleSourcesChange: () => {},
+    formError: null,
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+  });
+  expect(missingTargetLinkHtml).toContain("decoration-dashed");
+  expect(missingTargetLinkHtml.replace(/<[^>]+>/g, "")).toContain(
+    "Each Paylist record picks one target module record. A target module record can have many Paylist records.",
+  );
+
+  const linkAddedHtml = staticMarkup(CalculatedLinkAddedBody, {
+    sourceModuleName: "Paylist",
+    targetModuleName: "Receivable",
+    linkName: "Receivable",
+    multipleTargets: false,
+    multipleSources: true,
+    canAddTotal: true,
+    onAddTotal: () => {},
+    onDone: () => {},
+    titleAsPlainHeading: true,
+  });
+  expect(linkAddedHtml).toContain("Link added");
+  expect(linkAddedHtml.replace(/<[^>]+>/g, "")).toContain(
+    "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
+  );
+  expect(linkAddedHtml).toContain(">Add a total on Receivable</button>");
+  expect(linkAddedHtml).toContain(">Done</button>");
+
+  const linkAddedNoAccessHtml = staticMarkup(CalculatedLinkAddedBody, {
+    sourceModuleName: "Paylist",
+    targetModuleName: "Receivable",
+    linkName: "Receivable",
+    multipleTargets: false,
+    multipleSources: true,
+    canAddTotal: false,
+    onAddTotal: () => {},
+    onDone: () => {},
+    titleAsPlainHeading: true,
+  });
+  expect(linkAddedNoAccessHtml).toContain("Link added");
+  expect(linkAddedNoAccessHtml).not.toContain("Add a total on Receivable");
+  expect(linkAddedNoAccessHtml).toContain(">Done</button>");
 
   const linkDeleteInUseHtml = staticMarkup(CalculatedFieldDeleteContent, {
     kind: "link",

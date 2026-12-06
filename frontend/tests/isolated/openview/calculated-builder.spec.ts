@@ -2,10 +2,14 @@ import { expect, test } from "@playwright/test";
 import type { DepartmentLinkField } from "../../../src/components/systems/openview/adapters/calculated-links-api";
 import type { OpenViewDataSourceField } from "../../../src/components/systems/openview/adapters/views-schemas";
 import {
+  applyCalculatedBuilderPreset,
   buildBuilderCatalog,
   builderExpressionSentenceParts,
   builderSentenceParts,
+  createEmptyBuilderDraft,
+  createPostLinkTotalDraft,
   emitBuilderEditorExpression,
+  getCalculatedBuilderPresets,
   parseStoredFormula,
   type BuilderFormula,
 } from "../../../src/components/systems/openview/domain/calculated-builder";
@@ -614,4 +618,139 @@ test("builderSentenceParts formats readable equation sentences with left-to-righ
       .map((part) => part.text)
       .join(""),
   ).toBe("= Total plus Units ordered, then times 2");
+});
+
+test("AC-N2 / AC-N3 getCalculatedBuilderPresets, applyCalculatedBuilderPreset, and createPostLinkTotalDraft produce valid drafts and never overwrite non-empty formulas", () => {
+  const paylistCatalog = buildBuilderCatalog({
+    moduleId: paylistId,
+    departmentId: deptId,
+    fields: fieldsByModule[paylistId]!,
+    links,
+    modules,
+    fieldsByModule,
+  });
+  const receivableCatalog = buildBuilderCatalog({
+    moduleId: receivableId,
+    departmentId: deptId,
+    fields: fieldsByModule[receivableId]!,
+    links,
+    modules,
+    fieldsByModule,
+  });
+
+  // Paylist has local fields and a single-valued lookup link, but no aggregate links.
+  const paylistPresets = getCalculatedBuilderPresets(paylistCatalog);
+  expect(paylistPresets.map((item) => item.label)).toEqual([
+    "A minus B",
+    "Show a field from a linked record",
+  ]);
+  expect(paylistPresets[0]?.draft).toEqual({
+    kind: "chain",
+    first: { kind: "field", fieldId: totalId },
+    steps: [
+      {
+        key: "preset-step-1",
+        operator: "-",
+        operand: { kind: "field", fieldId: unitsId },
+      },
+    ],
+  });
+  expect(paylistPresets[1]?.draft).toEqual({
+    kind: "lookup",
+    linkId: paylistToReceivableLinkId,
+    fieldId: projectNameId,
+  });
+
+  // Receivable has an incoming link with numeric fields, so "Remaining after linked totals" and "Total of linked records" appear.
+  const receivablePresets = getCalculatedBuilderPresets(receivableCatalog);
+  expect(receivablePresets.map((item) => item.label)).toEqual([
+    "A minus B",
+    "Remaining after linked totals",
+    "Total of linked records",
+  ]);
+  expect(receivablePresets[1]?.draft).toEqual({
+    kind: "chain",
+    first: { kind: "field", fieldId: budgetId },
+    steps: [
+      {
+        key: "preset-step-1",
+        operator: "-",
+        operand: {
+          kind: "aggregate",
+          fn: "SUM",
+          linkId: paylistToReceivableLinkId,
+          direction: "in",
+          fieldId: totalId,
+        },
+      },
+    ],
+  });
+  expect(receivablePresets[2]?.draft).toEqual({
+    kind: "chain",
+    first: {
+      kind: "aggregate",
+      fn: "SUM",
+      linkId: paylistToReceivableLinkId,
+      direction: "in",
+      fieldId: totalId,
+    },
+    steps: [],
+  });
+
+  // Never overwrites a non-empty formula or modified draft.
+  const emptyDraft = createEmptyBuilderDraft();
+  expect(
+    applyCalculatedBuilderPreset(emptyDraft, "", paylistPresets[0]!.draft),
+  ).toEqual(paylistPresets[0]!.draft);
+  expect(
+    applyCalculatedBuilderPreset(
+      emptyDraft,
+      "{Total}",
+      paylistPresets[0]!.draft,
+    ),
+  ).toBeNull();
+  expect(
+    applyCalculatedBuilderPreset(
+      {
+        kind: "chain",
+        first: { kind: "field", fieldId: totalId },
+        steps: [],
+      },
+      "",
+      paylistPresets[0]!.draft,
+    ),
+  ).toBeNull();
+
+  // AC-N2 post-link total draft picks the first number/decimal/int source field, or empty when none exist.
+  expect(
+    createPostLinkTotalDraft(
+      paylistToReceivableLinkId,
+      fieldsByModule[paylistId]!,
+    ),
+  ).toEqual({
+    kind: "chain",
+    first: {
+      kind: "aggregate",
+      fn: "SUM",
+      linkId: paylistToReceivableLinkId,
+      direction: "in",
+      fieldId: totalId,
+    },
+    steps: [],
+  });
+  expect(
+    createPostLinkTotalDraft(paylistToReceivableLinkId, [
+      fieldsByModule[paylistId]![0]!,
+    ]),
+  ).toEqual({
+    kind: "chain",
+    first: {
+      kind: "aggregate",
+      fn: "SUM",
+      linkId: paylistToReceivableLinkId,
+      direction: "in",
+      fieldId: "",
+    },
+    steps: [],
+  });
 });

@@ -368,3 +368,64 @@ test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switc
   );
   expect(dialogFits).toBe(true);
 });
+
+test("AC-N3 Start from an example chips prefill the calculated builder, hide after selection, and never overwrite", async ({
+  page,
+}) => {
+  const api = await installCalculatedFieldsApi(page, {
+    includeReceivable: true,
+    links: [
+      {
+        id: calculatedFieldIds.paylistLink,
+        moduleId: calculatedFieldIds.module,
+        name: "Receivable",
+        targetModuleId: calculatedFieldIds.receivableModule,
+        multipleTargets: false,
+        multipleSources: true,
+      },
+    ],
+  });
+
+  await page.goto(
+    `/openview?section=views&module=${calculatedFieldIds.receivableModule}&view=${calculatedFieldIds.receivableView}&tab=automations`,
+  );
+  await page.getByRole("button", { name: "Add calculated field" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New calculated field for everyone on Receivable",
+  });
+  await expect(dialog).toBeVisible();
+
+  const exampleButton = dialog.getByRole("button", {
+    name: "Start from example: Remaining after linked totals",
+  });
+  await expect(exampleButton).toBeVisible();
+  await exampleButton.click();
+
+  await expect(dialog.getByText("Start from an example:")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("combobox", { name: "First field" }),
+  ).toHaveValue(calculatedFieldIds.budget);
+  await expect(
+    dialog.getByRole("combobox", { name: "Step 1 operator" }),
+  ).toHaveValue("-");
+  await expect(
+    dialog.getByRole("combobox", { name: "Step 1 value type" }),
+  ).toHaveValue("aggregate");
+  await expect(
+    dialog.getByRole("combobox", { name: "Step 1 linked field" }),
+  ).toHaveValue(calculatedFieldIds.salary);
+  await expect(dialog.getByText("Example: Q4 Ops → 955000")).toBeVisible();
+  expect(api.state.creates).toEqual([]);
+
+  await dialog
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Remaining");
+  await dialog.getByRole("button", { name: "Add field" }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.creates).toEqual([
+    {
+      name: "Remaining",
+      expression: "({Budget} - SUM({Paylist → Salary}))",
+    },
+  ]);
+});
