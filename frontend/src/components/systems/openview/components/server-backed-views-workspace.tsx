@@ -2802,7 +2802,7 @@ export default function ServerBackedViewsWorkspace({
       : null;
   const allFieldsQuery = useQuery({
     ...allFieldsOptions(moduleId ?? ""),
-    enabled: Boolean(moduleId && canManageCalculated),
+    enabled: Boolean(moduleId && canManageCalculated && !reportsTab),
   });
   const allModuleFields = useMemo(
     () =>
