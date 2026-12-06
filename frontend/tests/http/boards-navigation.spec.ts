@@ -257,6 +257,7 @@ test("a department's Announcements row opens its board by department, and a Boar
   await expect(salesPages.getByRole("link")).toHaveText([
     "Dashboard",
     "Announcements",
+    "Automations",
     "Contacts",
   ]);
   const row = salesPages.getByRole("link", { name: "Announcements" });
