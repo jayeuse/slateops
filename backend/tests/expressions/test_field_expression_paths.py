@@ -110,3 +110,11 @@ def test_the_sheet_function_set_refuses_a_path() -> None:
     with pytest.raises(ExpressionError) as refused:
         parse("{Receivable → Budget}", lookup_resolver(), functions=SHEET_FUNCTIONS)
     assert refused.value.reason == "path_not_supported"
+
+
+def test_counting_a_link_on_this_record_says_what_count_can_read() -> None:
+    resolver = lookup_resolver(multiple_targets=True)
+    with pytest.raises(ExpressionError) as refused:
+        validate_paths(_edit("COUNT({Receivable})", resolver), resolver)
+    assert refused.value.reason == "path_usage"
+    assert "records that link to this one" in refused.value.message

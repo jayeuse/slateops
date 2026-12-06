@@ -193,9 +193,14 @@ def _walk(node: Node, resolver: FieldResolver) -> None:
 
 def _check_aggregate(path: PathRef, function: str, resolver: FieldResolver) -> None:
     if function == "COUNT":
-        if path.field is not None or path.direction != "in":
-            raise ExpressionError("", "path_usage", "COUNT reads a link, such as "
-                                  "COUNT({Paylists})")
+        if path.field is not None:
+            raise ExpressionError("", "path_usage", "COUNT counts linked records and "
+                                  "reads no field; use COUNT({Paylists}), or SUM, MIN or "
+                                  "MAX to read a field")
+        if path.direction != "in":
+            raise ExpressionError("", "path_usage", "COUNT counts the records that link "
+                                  "to this one, such as COUNT({Paylists}); a link field "
+                                  "on this record cannot be counted")
         return
     if path.field is None:
         raise ExpressionError("", "path_usage", "this aggregate reads a field of each "
