@@ -107,7 +107,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
         module=module, salary=salary, take_home=take_home, actor=actor, membership=membership
     )
 
-    def settle(_db: Session, changes: Any, *, cause: Any) -> Any:
+    def settle(_db: Session, changes: Any, *, cause: Any, loaded_fields: Any = ()) -> Any:
         """The seam's contract: one value row per changed record, in this transaction."""
 
         _ = cause
