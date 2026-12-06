@@ -18,7 +18,11 @@ import {
   type DepartmentModuleSummary,
 } from "../adapters/calculated-links-api";
 import { linkWhereItShowsParts } from "../domain/link-words";
-import { AutomationSheet, AutomationSheetFrame } from "./automation-sheet";
+import {
+  AutomationSheet,
+  AutomationSheetFrame,
+  useAutomationSheetPresence,
+} from "./automation-sheet";
 import { SentencePartsText } from "./guard-message-preview";
 
 export type CalculatedLinkEditorProps = {
@@ -285,6 +289,12 @@ export function CalculatedLinkEditor({
   returnFocus,
 }: CalculatedLinkEditorProps) {
   const submitLock = useRef(false);
+  const {
+    open: sheetOpen,
+    closing,
+    requestClose: closeSheet,
+    onOpenChangeComplete,
+  } = useAutomationSheetPresence(onClose);
 
   const availableTargets = useMemo(
     () => targetModules.filter((mod) => mod.id !== moduleId),
@@ -304,7 +314,7 @@ export function CalculatedLinkEditor({
     (availableTargets.length === 1 ? availableTargets[0]!.id : "");
 
   const submit = async () => {
-    if (submitLock.current || saving) return;
+    if (submitLock.current || saving || closing) return;
     setNameError(null);
     setFormError(null);
 
@@ -329,7 +339,7 @@ export function CalculatedLinkEditor({
         multipleSources,
       });
       onSaved(created);
-      onClose();
+      closeSheet();
     } catch (error) {
       const refusal = getDepartmentLinkRefusal(error);
       if (refusal?.kind === "field_name_conflict") {
@@ -347,11 +357,12 @@ export function CalculatedLinkEditor({
 
   return (
     <AutomationSheet
-      open
-      dismissible={!saving}
+      open={sheetOpen}
+      dismissible={!saving && !closing}
       onOpenChange={(open) => {
-        if (!open && !saving) onClose();
+        if (!open && !saving) closeSheet();
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
       finalFocus={returnFocus}
     >
       <CalculatedLinkEditorBody
@@ -379,7 +390,7 @@ export function CalculatedLinkEditor({
         formError={formError}
         saving={saving}
         onCancel={() => {
-          if (!saving) onClose();
+          if (!saving) closeSheet();
         }}
         onSubmit={() => void submit()}
       />

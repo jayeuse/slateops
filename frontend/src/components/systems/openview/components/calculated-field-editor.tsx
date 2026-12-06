@@ -73,7 +73,11 @@ import {
   type ExpressionCheck,
   type ExpressionColumn,
 } from "../domain/sheet-expression";
-import { AutomationSheet, AutomationSheetFrame } from "./automation-sheet";
+import {
+  AutomationSheet,
+  AutomationSheetFrame,
+  useAutomationSheetPresence,
+} from "./automation-sheet";
 import { CalculatedBuilder } from "./calculated-builder";
 import { ExpressionEditor } from "./expression-editor";
 import { SentencePartsText } from "./guard-message-preview";
@@ -691,6 +695,12 @@ export function CalculatedFieldEditor({
   const expressionAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const builderFirstControlRef = useRef<HTMLSelectElement | null>(null);
   const submitLock = useRef(false);
+  const {
+    open: sheetOpen,
+    closing,
+    requestClose: closeSheet,
+    onOpenChangeComplete,
+  } = useAutomationSheetPresence(onClose);
 
   const focusNameInput = () => {
     nameContainerRef.current?.querySelector<HTMLInputElement>("input")?.focus();
@@ -1190,12 +1200,12 @@ export function CalculatedFieldEditor({
   const descriptionText = `Everyone who can open a ${moduleName} record sees this value.`;
 
   const requestClose = () => {
-    if (saving || confirmDiscardOpen) return;
+    if (saving || confirmDiscardOpen || closing) return;
     if (isDirty) {
       setConfirmDiscardOpen(true);
       return;
     }
-    onClose();
+    closeSheet();
   };
 
   const handleReloadField = async () => {
@@ -1218,7 +1228,7 @@ export function CalculatedFieldEditor({
   };
 
   const submit = async () => {
-    if (submitLock.current || saving) return;
+    if (submitLock.current || saving || closing) return;
     setNameError(null);
     setSubmitExpressionError(null);
     setFormError(null);
@@ -1258,7 +1268,7 @@ export function CalculatedFieldEditor({
           expression: trimmedExpression,
         });
         onSaved(created);
-        onClose();
+        closeSheet();
         return;
       }
 
@@ -1271,7 +1281,7 @@ export function CalculatedFieldEditor({
         linkContext,
       });
       if (!patch) {
-        onClose();
+        closeSheet();
         return;
       }
       const updatedAt =
@@ -1287,7 +1297,7 @@ export function CalculatedFieldEditor({
         ...patch,
       });
       onSaved(updated);
-      onClose();
+      closeSheet();
     } catch (error) {
       const refusal = getCalculatedFieldRefusal(error);
       if (refusal?.kind === "field_name_conflict") {
@@ -1332,11 +1342,12 @@ export function CalculatedFieldEditor({
   return (
     <>
       <AutomationSheet
-        open
-        dismissible={!saving && !confirmDiscardOpen}
+        open={sheetOpen}
+        dismissible={!saving && !confirmDiscardOpen && !closing}
         onOpenChange={(open) => {
           if (!open) requestClose();
         }}
+        onOpenChangeComplete={onOpenChangeComplete}
         initialFocus={initialFocus}
         finalFocus={returnFocus}
       >
@@ -1429,7 +1440,7 @@ export function CalculatedFieldEditor({
               className="min-h-11 xl:min-h-9"
               onClick={() => {
                 setConfirmDiscardOpen(false);
-                onClose();
+                closeSheet();
               }}
             >
               Discard

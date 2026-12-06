@@ -55,6 +55,7 @@ import {
   AUTOMATION_DELETE_DIALOG_CLASS,
   AutomationSheet,
   AutomationSheetFrame,
+  useAutomationSheetPresence,
 } from "./automation-sheet";
 import {
   GuardMessagePreview,
@@ -826,6 +827,12 @@ export function GuardEditor({
   const firstConditionFieldRef = useRef<HTMLSelectElement | null>(null);
   const submitLock = useRef(false);
   const nextCondId = useRef(1);
+  const {
+    open: sheetOpen,
+    closing,
+    requestClose: closeSheet,
+    onOpenChangeComplete,
+  } = useAutomationSheetPresence(onClose);
 
   const [loadedGuard, setLoadedGuard] = useState<ModuleGuard | null>(null);
   const activeGuard = loadedGuard ?? existingGuard;
@@ -921,12 +928,12 @@ export function GuardEditor({
     JSON.stringify(conditions) !== JSON.stringify(initialDraft.conditions);
 
   const requestClose = () => {
-    if (saving || confirmDiscardOpen) return;
+    if (saving || confirmDiscardOpen || closing) return;
     if (isDirty) {
       setConfirmDiscardOpen(true);
       return;
     }
-    onClose();
+    closeSheet();
   };
 
   const handleReloadGuard = async () => {
@@ -959,7 +966,7 @@ export function GuardEditor({
   };
 
   const submit = async () => {
-    if (submitLock.current || saving) return;
+    if (submitLock.current || saving || closing) return;
     setNameError(null);
     setMessageError(null);
     setRequiredFieldError(null);
@@ -1011,7 +1018,7 @@ export function GuardEditor({
           enabled,
         });
         onSaved(created);
-        onClose();
+        closeSheet();
         return;
       }
 
@@ -1029,7 +1036,7 @@ export function GuardEditor({
         enabled,
       });
       onSaved(updated);
-      onClose();
+      closeSheet();
     } catch (error) {
       const refusal = getModuleGuardRefusal(error);
       if (refusal?.kind === "guard_name_conflict") {
@@ -1076,11 +1083,12 @@ export function GuardEditor({
   return (
     <>
       <AutomationSheet
-        open
-        dismissible={!saving && !confirmDiscardOpen}
+        open={sheetOpen}
+        dismissible={!saving && !confirmDiscardOpen && !closing}
         onOpenChange={(open) => {
           if (!open) requestClose();
         }}
+        onOpenChangeComplete={onOpenChangeComplete}
         initialFocus={initialFocus}
         finalFocus={returnFocus}
       >
@@ -1196,7 +1204,7 @@ export function GuardEditor({
               className="min-h-11 xl:min-h-9"
               onClick={() => {
                 setConfirmDiscardOpen(false);
-                onClose();
+                closeSheet();
               }}
             >
               Discard

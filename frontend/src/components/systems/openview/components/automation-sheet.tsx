@@ -1,10 +1,17 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 /**
  * Right-side editor panel sizing matching the OpenView record details sheet
@@ -17,11 +24,67 @@ export const AUTOMATION_SHEET_CONTENT_CLASS =
 export const AUTOMATION_DELETE_DIALOG_CLASS =
   "slim-ui flex min-h-48 w-[28rem] max-w-[calc(100vw-2rem)] flex-col";
 
+/**
+ * Coordinates enter and exit slide transitions for conditionally-mounted
+ * `AutomationSheet` editors: starts closed so the first frame mounts with
+ * `data-starting-style`, opens after mount, and waits for Base UI's exit
+ * transition to complete before calling `onClosed` to unmount the editor.
+ */
+export function useAutomationSheetPresence(onClosed: () => void) {
+  const [phase, setPhase] = useState<"entering" | "open" | "closing">(
+    "entering",
+  );
+  const closingRef = useRef(false);
+  const closedNotifiedRef = useRef(false);
+  const onClosedRef = useRef(onClosed);
+
+  useEffect(() => {
+    onClosedRef.current = onClosed;
+  });
+
+  useEffect(() => {
+    if (!closingRef.current) {
+      setPhase((current) => (current === "entering" ? "open" : current));
+    }
+  }, []);
+
+  const notifyClosed = () => {
+    if (closedNotifiedRef.current) return;
+    closedNotifiedRef.current = true;
+    onClosedRef.current();
+  };
+
+  const requestClose = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    if (phase === "entering") {
+      setPhase("closing");
+      notifyClosed();
+      return;
+    }
+    setPhase("closing");
+  };
+
+  const onOpenChangeComplete = (nextOpen: boolean) => {
+    if (!nextOpen && closingRef.current) {
+      notifyClosed();
+    }
+  };
+
+  return {
+    open: phase === "open",
+    closing: phase === "closing",
+    requestClose,
+    onOpenChangeComplete,
+  };
+}
+
 /** Shared right-side sheet container for OpenView Automations editors. */
 export function AutomationSheet({
   open = true,
   dismissible = true,
   onOpenChange,
+  onOpenChangeComplete,
   initialFocus,
   finalFocus,
   children,
@@ -29,6 +92,7 @@ export function AutomationSheet({
   open?: boolean;
   dismissible?: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
   initialFocus?:
     boolean | RefObject<HTMLElement | null> | (() => HTMLElement | null | void);
   finalFocus?:
@@ -36,9 +100,17 @@ export function AutomationSheet({
   children: ReactNode;
 }) {
   return (
-    <Sheet open={open} dismissible={dismissible} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      dismissible={dismissible}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       <SheetContent
-        className={AUTOMATION_SHEET_CONTENT_CLASS}
+        className={cn(
+          AUTOMATION_SHEET_CONTENT_CLASS,
+          !open && "pointer-events-none",
+        )}
         initialFocus={initialFocus}
         finalFocus={finalFocus}
       >
