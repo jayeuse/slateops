@@ -356,7 +356,10 @@ def create_record(
     enqueue_record_event(db, record, previous=None)
     notify_record_assignments(db, record, previous=None, fields=fields, readers=readers)
     settle_records(
-        db, [RecordChange(record=record, previous_data=None)], cause=record_cause()
+        db,
+        [RecordChange(record=record, previous_data=None)],
+        cause=record_cause(),
+        loaded_fields=fields,
     )
     # The resolver keeps what it needs from the fields, so the commit expiring them
     # costs no second read.
@@ -412,7 +415,10 @@ def update_record(
         enqueue_record_event(db, record, previous=previous)
         notify_record_assignments(db, record, previous=previous, fields=fields, readers=readers)
         settle_records(
-            db, [RecordChange(record=record, previous_data=previous)], cause=record_cause()
+            db,
+            [RecordChange(record=record, previous_data=previous)],
+            cause=record_cause(),
+            loaded_fields=fields,
         )
     resolver = FieldDisplayResolver(db, record.module_id, fields, readers=readers)
     # After the settle, so the response shows the recomputed value (AC-3, spec 3.5).

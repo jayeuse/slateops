@@ -167,13 +167,26 @@ def _operand(value: Any) -> Decimal | None:
 
 
 def settle_records(
-    db: Session, changes: Sequence[RecordChange], *, cause: SettleCause
+    db: Session,
+    changes: Sequence[RecordChange],
+    *,
+    cause: SettleCause,
+    loaded_fields: Sequence[Field] = (),
 ) -> Settled:
     """Recompute each changed record's formulas and store one value row per formula,
-    through the caller's transaction (spec 4.1, steps 1 and 6; D6)."""
+    through the caller's transaction (spec 4.1, steps 1 and 6; D6).
+
+    ``loaded_fields`` are one module's live fields that the caller already read; they
+    spare the module's second field read (the route statement budgets)."""
 
     _ = cause  # steps 2 to 5 and 7 (parents, events, SSE, guards) land with S2 and S3
     fields_by_module: dict[UUID, list[Field]] = {}
+    for loaded in loaded_fields[:1]:
+        fields_by_module[loaded.module_id] = [
+            field
+            for field in loaded_fields
+            if field.type == FieldType.CALCULATED and not field.is_deleted
+        ]
     for change in changes:
         record = change.record
         if record.module_id not in fields_by_module:
