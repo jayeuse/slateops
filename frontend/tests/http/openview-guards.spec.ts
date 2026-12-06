@@ -28,7 +28,9 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   await expect(page.getByText("No guards yet")).toBeVisible();
 
   await page.getByRole("button", { name: "Add guard" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add guard" });
+  const dialog = page.getByRole("dialog", {
+    name: "New guard for everyone on Paylist",
+  });
   await expect(dialog).toBeVisible();
 
   await dialog.getByLabel("Name").fill("High tax cap");
@@ -45,11 +47,13 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
 
   const list = page.getByRole("list", { name: "Paylist guards" });
   await expect(list.getByText("High tax cap")).toBeVisible();
-  await expect(list.getByText("When Tax > 6000")).toBeVisible();
+  await expect(list.getByText("Tax > 6000")).toBeVisible();
   await expect(list.getByText("Refuse", { exact: true })).toBeVisible();
 
   await list.getByRole("button", { name: "Edit High tax cap" }).click();
-  const editDialog = page.getByRole("dialog", { name: "Edit High tax cap" });
+  const editDialog = page.getByRole("dialog", {
+    name: "Edit High tax cap for everyone on Paylist",
+  });
   await expect(editDialog).toBeVisible();
 
   await editDialog.getByRole("radio", { name: "Warn only" }).click();
@@ -109,8 +113,9 @@ test("AC-10 AC-11 guard refusal keeps stored values and warning shows after save
   await page.goto(paylistListUrl);
 
   await page.getByRole("row", { name: /Lina Ford/ }).click();
-  const sheet = page.getByRole("dialog", { name: /Lina Ford/ });
+  const sheet = page.getByRole("dialog", { name: "Record details" });
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Lina Ford" })).toBeVisible();
 
   await sheet.getByRole("button", { name: "Edit record" }).click();
   await sheet.getByLabel("Tax").fill("7000");
@@ -121,11 +126,11 @@ test("AC-10 AC-11 guard refusal keeps stored values and warning shows after save
   await expect(refusal).toContainText("Salary above normal band");
 
   // Stored value remained 5250 after the refused save.
-  await expect(page.getByRole("row", { name: /Lina Ford/ })).toContainText(
-    "5,250",
-  );
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet.getByText("5250")).toBeVisible();
 
   // Lower Tax within limit while Salary remains > 20,000: save succeeds with warning.
+  await sheet.getByRole("button", { name: "Edit record" }).click();
   await sheet.getByLabel("Tax").fill("4000");
   await sheet.getByRole("button", { name: "Save changes" }).click();
 
@@ -140,7 +145,7 @@ test("AC-10 AC-11 guard refusal keeps stored values and warning shows after save
   await expect(sheet).toBeHidden();
   await page.getByRole("row", { name: /Lina Ford/ }).click();
 
-  const reopenedSheet = page.getByRole("dialog", { name: /Lina Ford/ });
+  const reopenedSheet = page.getByRole("dialog", { name: "Record details" });
   await expect(
     reopenedSheet
       .getByRole("status")
@@ -175,7 +180,9 @@ test("AC-U12-2 390px phone panel creates a required_when guard without horizonta
   await page.goto(paylistAutomationsUrl);
 
   await page.getByRole("button", { name: "Add guard" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add guard" });
+  const dialog = page.getByRole("dialog", {
+    name: "New guard for everyone on Paylist",
+  });
   await expect(dialog).toBeVisible();
   await expectNoHorizontalScroll(page);
 
@@ -194,7 +201,11 @@ test("AC-U12-2 390px phone panel creates a required_when guard without horizonta
   await dialog.getByRole("button", { name: "Add guard" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
-  await expect(page.getByText("Require tax above 20k")).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Paylist guards" })
+      .getByText("Require tax above 20k"),
+  ).toBeVisible();
 });
 
 test("AC-U12-4 non-manager sees record guard warnings without Automations management", async ({
@@ -214,10 +225,14 @@ test("AC-U12-4 non-manager sees record guard warnings without Automations manage
 
   await page.goto(paylistListUrl);
 
-  await expect(page.getByRole("tab", { name: "Automations" })).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Paylist page" })
+      .getByRole("link", { name: /^Automations/ }),
+  ).toHaveCount(0);
   await page.getByRole("row", { name: /Lina Ford/ }).click();
 
-  const sheet = page.getByRole("dialog", { name: /Lina Ford/ });
+  const sheet = page.getByRole("dialog", { name: "Record details" });
   await expect(
     sheet
       .getByRole("status")

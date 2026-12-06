@@ -174,7 +174,7 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   const chips = dialog.getByRole("group", { name: "Insert a field" });
   const linked = dialog.getByRole("group", { name: "Linked records" });
-  const funcs = dialog.getByRole("group", { name: "Functions" });
+  const funcs = dialog.getByRole("group", { name: "Insert a function" });
 
   await expect(funcs.getByRole("button", { name: "COUNT" })).toBeVisible();
   await chips.getByRole("button", { name: "{Budget}" }).click();
@@ -360,14 +360,8 @@ test("AC-8 Sandbox module inspector lists OpenView-added fields and links read-o
   await openAuthenticatedSandbox(page, configuredSandboxDesign, {
     bindings: [
       liveBinding("department", dept.id, liveDeptId),
-      liveBinding("module", mod.id, liveModId, { parent: dept.id }),
-      ...(otherMod
-        ? [
-            liveBinding("module", otherMod.id, liveOtherModId, {
-              parent: dept.id,
-            }),
-          ]
-        : []),
+      liveBinding("module", mod.id, liveModId),
+      ...(otherMod ? [liveBinding("module", otherMod.id, liveOtherModId)] : []),
     ],
   });
 
@@ -412,7 +406,11 @@ test("AC-8 Sandbox module inspector lists OpenView-added fields and links read-o
     return route.fallback();
   });
 
-  await page.getByTestId("sandbox-canvas").getByText(mod.name).first().click();
+  await page
+    .getByRole("region", { name: "Organization canvas" })
+    .locator(`[data-sandbox-node="${mod.id}"] [data-sandbox-part="header"]`)
+    .first()
+    .click();
   await expect(page.getByText(`Added in OpenView by ${dept.name}`)).toHaveCount(
     2,
   );

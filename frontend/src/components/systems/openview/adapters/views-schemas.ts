@@ -1,11 +1,26 @@
 import { z } from "zod";
-import {
-  recordGuardWarningWireSchema,
-  type RecordGuardWarning,
-} from "./guards-api";
 
 const uuidSchema = z.string().uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
+
+export const recordGuardWarningWireSchema = z
+  .object({
+    guard_id: uuidSchema,
+    record_id: uuidSchema.optional(),
+    message: z.string().min(1),
+  })
+  .passthrough()
+  .transform(({ guard_id, record_id, message }) => ({
+    guardId: guard_id,
+    ...(record_id !== undefined ? { recordId: record_id } : {}),
+    message,
+  }));
+
+export type RecordGuardWarning = {
+  guardId: string;
+  recordId?: string;
+  message: string;
+};
 
 const fieldTypeSchema = z.enum([
   "text",

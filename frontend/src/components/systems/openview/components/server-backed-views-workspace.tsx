@@ -69,12 +69,14 @@ import {
 import {
   allFieldsOptions,
   authMeOptions,
-  departmentModulesOptions,
   moduleFieldKeys,
-  moduleGuardsOptions,
   openViewKeys,
-  relationshipFieldsAllOptions,
 } from "../adapters/openview-queries";
+import {
+  departmentModulesOptions,
+  moduleGuardsOptions,
+  relationshipFieldsAllOptions,
+} from "../adapters/automations-queries";
 import type { CalculatedField } from "../adapters/calculated-fields-api";
 import type { ModuleGuard } from "../adapters/guards-api";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";

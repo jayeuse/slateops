@@ -230,6 +230,7 @@ export async function installCalculatedFieldsApi(
     relationship_target_module_id: link.targetModuleId,
     relationship_multiple_targets: link.multipleTargets ?? false,
     relationship_multiple_sources: link.multipleSources ?? true,
+    is_deleted: false,
   }));
   const state = {
     /** Every live field the catalog returns; a create appends to it. */
@@ -406,6 +407,7 @@ export async function installCalculatedFieldsApi(
     const url = new URL(request.url());
     const path = url.pathname;
     const method = request.method();
+    if (path === "/api/license" && method === "GET") return route.fallback();
     if (path === "/api/departments")
       return route.fulfill({
         json: pageOf(
@@ -655,6 +657,12 @@ export async function installCalculatedFieldsApi(
         },
       });
     }
+    const moduleGuardsMatch = /^\/api\/modules\/([0-9a-f-]{36})\/guards$/.exec(
+      path,
+    );
+    if (moduleGuardsMatch && method === "GET") {
+      return route.fulfill({ json: pageOf([], { limit: 100 }) });
+    }
     const calcCreateMatch =
       /^\/api\/modules\/([0-9a-f-]{36})\/calculated-fields$/.exec(path);
     if (calcCreateMatch && method === "POST") {
@@ -687,7 +695,7 @@ export async function installCalculatedFieldsApi(
       state.fields.push(field);
       return route.fulfill({
         status: 201,
-        json: { ...detail(field), warnings: options.d9Warnings ?? [] },
+        json: detail(field),
       });
     }
     const linkCreateMatch = /^\/api\/modules\/([0-9a-f-]{36})\/links$/.exec(
@@ -720,6 +728,7 @@ export async function installCalculatedFieldsApi(
         relationship_target_module_id: body.target_module_id,
         relationship_multiple_targets: body.multiple_targets,
         relationship_multiple_sources: body.multiple_sources,
+        is_deleted: false,
       };
       state.links.push(created);
       return route.fulfill({ status: 201, json: detail(created) });

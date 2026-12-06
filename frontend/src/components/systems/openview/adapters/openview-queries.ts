@@ -7,16 +7,11 @@ import {
 } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { getAuthMe } from "@/lib/auth-api";
-import {
-  listDepartmentLinks,
-  listDepartmentModules,
-} from "./calculated-links-api";
 import { listOpenViewCharts } from "./charts-api";
 import {
   getOpenViewDepartment,
   listOpenViewDepartments,
 } from "./departments-api";
-import { listModuleGuards } from "./guards-api";
 import { listRecordFiles } from "./record-files-api";
 import {
   getOpenViewDataSource,
@@ -271,29 +266,6 @@ export const allFieldsOptions = (moduleId: string) =>
       throw new Error("The field catalog has more pages than expected");
     },
     enabled: Boolean(moduleId),
-  });
-
-export const relationshipFieldsAllOptions = () =>
-  queryOptions({
-    queryKey: openViewKeys.relationshipFieldsAll(),
-    queryFn: ({ signal }) => listDepartmentLinks(signal),
-  });
-
-export const departmentModulesOptions = (
-  departmentId: string,
-  enabled = true,
-) =>
-  queryOptions({
-    queryKey: openViewKeys.departmentModules(departmentId),
-    queryFn: ({ signal }) => listDepartmentModules(departmentId, signal),
-    enabled: Boolean(departmentId) && enabled,
-  });
-
-export const moduleGuardsOptions = (moduleId: string, enabled = true) =>
-  queryOptions({
-    queryKey: openViewKeys.moduleGuards(moduleId),
-    queryFn: ({ signal }) => listModuleGuards(moduleId, signal),
-    enabled: Boolean(moduleId) && enabled,
   });
 
 export const assignableUsersOptions = (

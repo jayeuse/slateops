@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
 import { apiErrorMessage, isEditionRefusal } from "@/lib/api-errors";
+import {
+  recordGuardWarningWireSchema,
+  type RecordGuardWarning,
+} from "./views-schemas";
+
+export { recordGuardWarningWireSchema, type RecordGuardWarning };
 
 const uuidSchema = z.string().uuid();
 
@@ -131,25 +137,6 @@ const guardResponseSchema = z
   }));
 
 export type ModuleGuard = z.output<typeof guardResponseSchema>;
-
-export const recordGuardWarningWireSchema = z
-  .object({
-    guard_id: uuidSchema,
-    record_id: uuidSchema.optional(),
-    message: z.string().min(1),
-  })
-  .passthrough()
-  .transform(({ guard_id, record_id, message }) => ({
-    guardId: guard_id,
-    ...(record_id !== undefined ? { recordId: record_id } : {}),
-    message,
-  }));
-
-export type RecordGuardWarning = {
-  guardId: string;
-  recordId?: string;
-  message: string;
-};
 
 const createGuardInputSchema = z
   .object({
