@@ -1881,6 +1881,872 @@
         "title": "AuthenticatedSessionResponse",
         "type": "object"
       },
+      "AutomationConditionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "left": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Left",
+            "type": "string"
+          },
+          "operator": {
+            "enum": [
+              "<",
+              "<=",
+              "=",
+              "!=",
+              ">",
+              ">=",
+              "empty",
+              "not_empty"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ConditionLiteral"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          }
+        },
+        "required": [
+          "left",
+          "operator"
+        ],
+        "title": "AutomationConditionInput",
+        "type": "object"
+      },
+      "AutomationCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "board_card": "#/components/schemas/BoardCardActionInput",
+                  "create_record": "#/components/schemas/CreateRecordActionInput",
+                  "notify": "#/components/schemas/NotifyActionInput",
+                  "post": "#/components/schemas/PostActionInput",
+                  "set_field": "#/components/schemas/SetFieldActionInput"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetFieldActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/CreateRecordActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/NotifyActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/PostActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/BoardCardActionInput"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationConditionInput"
+            },
+            "maxItems": 10,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "match": {
+            "default": "all",
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "when_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationConditionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "when_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Field Id"
+          },
+          "when_kind": {
+            "enum": [
+              "record-created",
+              "field-changed",
+              "threshold-crossed"
+            ],
+            "title": "When Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "when_kind",
+          "actions"
+        ],
+        "title": "AutomationCreateRequest",
+        "type": "object"
+      },
+      "AutomationLastRunInfo": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "succeeded",
+              "failed",
+              "stopped_loop",
+              "skipped",
+              "refused"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "created_at"
+        ],
+        "title": "AutomationLastRunInfo",
+        "type": "object"
+      },
+      "AutomationListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "AutomationListResponse",
+        "type": "object"
+      },
+      "AutomationRepairInfo": {
+        "properties": {
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "field_id"
+        ],
+        "title": "AutomationRepairInfo",
+        "type": "object"
+      },
+      "AutomationResponse": {
+        "properties": {
+          "actions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "enabled_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationLastRunInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "match": {
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "module_name": {
+            "title": "Module Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "performed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performed By"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "repair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationRepairInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "when_condition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Condition"
+          },
+          "when_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Field Id"
+          },
+          "when_kind": {
+            "enum": [
+              "record-created",
+              "field-changed",
+              "threshold-crossed"
+            ],
+            "title": "When Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "module_id",
+          "module_name",
+          "name",
+          "enabled",
+          "enabled_by",
+          "when_kind",
+          "when_field_id",
+          "match",
+          "conditions",
+          "actions",
+          "position",
+          "created_at",
+          "updated_at",
+          "performed_by"
+        ],
+        "title": "AutomationResponse",
+        "type": "object"
+      },
+      "AutomationRunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationRunResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "AutomationRunListResponse",
+        "type": "object"
+      },
+      "AutomationRunPostInfo": {
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "sent",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "AutomationRunPostInfo",
+        "type": "object"
+      },
+      "AutomationRunResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationRunPostInfo"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Title"
+          },
+          "state": {
+            "enum": [
+              "succeeded",
+              "failed",
+              "stopped_loop",
+              "skipped",
+              "refused"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "summary": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Summary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "record_id",
+          "state",
+          "summary"
+        ],
+        "title": "AutomationRunResponse",
+        "type": "object"
+      },
+      "AutomationRunSortField": {
+        "enum": [
+          "created_at"
+        ],
+        "title": "AutomationRunSortField",
+        "type": "string"
+      },
+      "AutomationSortField": {
+        "enum": [
+          "position",
+          "name"
+        ],
+        "title": "AutomationSortField",
+        "type": "string"
+      },
+      "AutomationTargetBoard": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetNamed"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "stages"
+        ],
+        "title": "AutomationTargetBoard",
+        "type": "object"
+      },
+      "AutomationTargetField": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "required"
+        ],
+        "title": "AutomationTargetField",
+        "type": "object"
+      },
+      "AutomationTargetLink": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "multiple_sources": {
+            "title": "Multiple Sources",
+            "type": "boolean"
+          },
+          "multiple_targets": {
+            "title": "Multiple Targets",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "multiple_targets",
+          "multiple_sources"
+        ],
+        "title": "AutomationTargetLink",
+        "type": "object"
+      },
+      "AutomationTargetModule": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "links_to_this": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetLink"
+            },
+            "title": "Links To This",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "fields",
+          "links_to_this"
+        ],
+        "title": "AutomationTargetModule",
+        "type": "object"
+      },
+      "AutomationTargetNamed": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AutomationTargetNamed",
+        "type": "object"
+      },
+      "AutomationTargetsResponse": {
+        "properties": {
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationTargetBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetNamed"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetNamed"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetModule"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationTargetNamed"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules",
+          "channels",
+          "groups",
+          "people"
+        ],
+        "title": "AutomationTargetsResponse",
+        "type": "object"
+      },
+      "AutomationUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "board_card": "#/components/schemas/BoardCardActionInput",
+                      "create_record": "#/components/schemas/CreateRecordActionInput",
+                      "notify": "#/components/schemas/NotifyActionInput",
+                      "post": "#/components/schemas/PostActionInput",
+                      "set_field": "#/components/schemas/SetFieldActionInput"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SetFieldActionInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CreateRecordActionInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotifyActionInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PostActionInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BoardCardActionInput"
+                    }
+                  ]
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions"
+          },
+          "conditions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AutomationConditionInput"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "any"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "when_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationConditionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "when_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Field Id"
+          },
+          "when_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "record-created",
+                  "field-changed",
+                  "threshold-crossed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Kind"
+          }
+        },
+        "title": "AutomationUpdateRequest",
+        "type": "object"
+      },
       "AvailableRecord": {
         "additionalProperties": false,
         "properties": {
@@ -2654,6 +3520,52 @@
         ],
         "title": "BoardActivitySort",
         "type": "string"
+      },
+      "BoardCardActionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "kind": {
+            "const": "board_card",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "BoardCardActionInput",
+        "type": "object"
       },
       "BoardCreate": {
         "additionalProperties": false,
@@ -5931,6 +6843,19 @@
         "title": "ConditionGroup",
         "type": "object"
       },
+      "ConditionLiteral": {
+        "additionalProperties": false,
+        "properties": {
+          "literal": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "literal"
+        ],
+        "title": "ConditionLiteral",
+        "type": "object"
+      },
       "ConfigurationHistory": {
         "additionalProperties": false,
         "properties": {
@@ -6292,6 +7217,21 @@
         "title": "ConversationSummary",
         "type": "object"
       },
+      "CopyValueSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "copy": {
+            "format": "uuid",
+            "title": "Copy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copy"
+        ],
+        "title": "CopyValueSpec",
+        "type": "object"
+      },
       "CreateRecordAction": {
         "additionalProperties": false,
         "properties": {
@@ -6330,6 +7270,41 @@
         "title": "CreateRecordAction",
         "type": "object"
       },
+      "CreateRecordActionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "create_record",
+            "title": "Kind",
+            "type": "string"
+          },
+          "link_field_id": {
+            "format": "uuid",
+            "title": "Link Field Id",
+            "type": "string"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/CreateRecordValueInput"
+            },
+            "maxItems": 200,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "module_id",
+          "link_field_id"
+        ],
+        "title": "CreateRecordActionInput",
+        "type": "object"
+      },
       "CreateRecordValue": {
         "additionalProperties": false,
         "properties": {
@@ -6363,6 +7338,36 @@
           "value"
         ],
         "title": "CreateRecordValue",
+        "type": "object"
+      },
+      "CreateRecordValueInput": {
+        "additionalProperties": false,
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiteralValueSpec"
+              },
+              {
+                "$ref": "#/components/schemas/CopyValueSpec"
+              },
+              {
+                "$ref": "#/components/schemas/ExpressionValueSpec"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "value"
+        ],
+        "title": "CreateRecordValueInput",
         "type": "object"
       },
       "CreationCheck": {
@@ -7323,6 +8328,14 @@
           "only"
         ],
         "title": "DeletedFilter",
+        "type": "string"
+      },
+      "DepartmentAutomationSortField": {
+        "enum": [
+          "name",
+          "module"
+        ],
+        "title": "DepartmentAutomationSortField",
         "type": "string"
       },
       "DepartmentChannel": {
@@ -9593,6 +10606,22 @@
           "definition"
         ],
         "title": "ExportRequest",
+        "type": "object"
+      },
+      "ExpressionValueSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "expression": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Expression",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "title": "ExpressionValueSpec",
         "type": "object"
       },
       "FactorResponse": {
@@ -13573,6 +14602,19 @@
         "title": "LiteralValue",
         "type": "object"
       },
+      "LiteralValueSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "literal": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "literal"
+        ],
+        "title": "LiteralValueSpec",
+        "type": "object"
+      },
       "LiveMessage": {
         "additionalProperties": false,
         "properties": {
@@ -14706,6 +15748,55 @@
           }
         },
         "title": "Notifications",
+        "type": "object"
+      },
+      "NotifyActionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "notify",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "user_field_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "User Field Ids",
+            "type": "array"
+          },
+          "user_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "User Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "message"
+        ],
+        "title": "NotifyActionInput",
         "type": "object"
       },
       "NumberFieldConfig": {
@@ -16145,6 +17236,34 @@
           "date"
         ],
         "title": "PortableVersion",
+        "type": "object"
+      },
+      "PostActionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "post",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "conversation_id",
+          "message"
+        ],
+        "title": "PostActionInput",
         "type": "object"
       },
       "PostAuthorChoice": {
@@ -22742,6 +23861,42 @@
           "value"
         ],
         "title": "SetFieldAction",
+        "type": "object"
+      },
+      "SetFieldActionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "set_field",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiteralValueSpec"
+              },
+              {
+                "$ref": "#/components/schemas/CopyValueSpec"
+              },
+              {
+                "$ref": "#/components/schemas/ExpressionValueSpec"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "kind",
+          "field_id",
+          "value"
+        ],
+        "title": "SetFieldActionInput",
         "type": "object"
       },
       "SettingLocks": {
@@ -34204,6 +35359,392 @@
         "summary": "Refresh Bearer Token",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/automations/{automation_id}": {
+      "delete": {
+        "description": "Soft-close an automation and compact module automation positions.",
+        "operationId": "close_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Automation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Automation",
+        "tags": [
+          "automations"
+        ]
+      },
+      "get": {
+        "description": "Read one automation; requires department manage (spec 6).",
+        "operationId": "read_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Automation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Automation",
+        "tags": [
+          "automations"
+        ]
+      },
+      "patch": {
+        "description": "Update an automation definition or toggle enabled (If-Match required, spec 6).",
+        "operationId": "update_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Automation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "description": "If-Match does not match the automation's updated_at"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "description": "If-Match header is missing"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Automation",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/automations/{automation_id}/runs": {
+      "get": {
+        "description": "List runs of one automation newest first; requires department manage (spec 6).",
+        "operationId": "list_automation_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Automation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AutomationRunSortField"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "desc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeletedFilter",
+              "default": "exclude"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "succeeded",
+                    "failed",
+                    "stopped_loop",
+                    "skipped",
+                    "refused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Automation Runs",
+        "tags": [
+          "automations"
         ]
       }
     },
@@ -57684,6 +59225,147 @@
         ]
       }
     },
+    "/api/departments/{department_id}/automations": {
+      "get": {
+        "description": "List automations across all modules of a department (D3, AC-E12).",
+        "operationId": "list_department_automations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "department_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Department Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DepartmentAutomationSortField"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "asc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeletedFilter",
+              "default": "exclude"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Department Automations",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
     "/api/departments/{department_id}/close": {
       "post": {
         "operationId": "close_department_api_departments__department_id__close_post",
@@ -60755,6 +62437,289 @@
         "summary": "List Assignable Users",
         "tags": [
           "modules"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/automation-targets": {
+      "get": {
+        "description": "Return available target modules, channels, Board stages, groups, and people (spec 6).",
+        "operationId": "list_automation_targets",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationTargetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Automation Targets",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/automations": {
+      "get": {
+        "description": "List automations on a module; requires department manage (spec 6).",
+        "operationId": "list_module_automations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AutomationSortField"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "asc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeletedFilter",
+              "default": "exclude"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Module Automations",
+        "tags": [
+          "automations"
+        ]
+      },
+      "post": {
+        "description": "Create a module automation owned by the module's department (starts off, D12).",
+        "operationId": "create_module_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Module Automation",
+        "tags": [
+          "automations"
         ]
       }
     },

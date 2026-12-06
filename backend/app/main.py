@@ -80,6 +80,7 @@ from app.systems.openview.automations.record_calculated_router import (
     router as record_calculated_router,
 )
 from app.systems.openview.automations.router import router as automations_router
+from app.systems.openview.automations.rules_router import router as automation_rules_router
 from app.systems.openview.charts.router import router as charts_router
 from app.systems.openview.dashboards.router import router as dashboards_router
 from app.systems.openview.reports.router import router as reports_router
@@ -291,6 +292,7 @@ def create_app() -> FastAPI:
     app.include_router(automations_router, prefix="/api")
     app.include_router(automation_guards_router, prefix="/api")
     app.include_router(automation_links_router, prefix="/api")
+    app.include_router(automation_rules_router, prefix="/api")
     app.include_router(record_calculated_router, prefix="/api")
     app.include_router(views_router, prefix="/api")
     app.include_router(worksheets_router, prefix="/api")
