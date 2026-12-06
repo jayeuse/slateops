@@ -596,6 +596,11 @@ export function currentNavigationKey(
     searchParams.get("section") === "dashboards"
   )
     return `openview:dashboard:${searchParams.get("department") ?? ""}`;
+  if (
+    definition.id === "openview" &&
+    searchParams.get("section") === "automations"
+  )
+    return `openview:automations:${searchParams.get("department") ?? ""}`;
   if (definition.id === "openview" && section === "views")
     return `openview:module:${searchParams.get("module") ?? ""}`;
   // Each board is its own place, so the fill glides between them.

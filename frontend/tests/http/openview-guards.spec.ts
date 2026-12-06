@@ -221,7 +221,11 @@ test("Desk edition shows Available in Office on Guards with no controls or guard
   await page.goto(paylistAutomationsUrl);
 
   await expect(page.getByRole("heading", { name: "Guards" })).toBeVisible();
-  await expect(page.getByText("Available in Office")).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Guards" })
+      .getByText("Available in Office"),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Add guard" })).toHaveCount(0);
   expect(api.state.guardListRequests).toBe(0);
 });

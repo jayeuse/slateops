@@ -33,6 +33,11 @@ from app.core.database.organization_scope import (
     bound_organization_column,
     session_organization,
 )
+from app.systems.sandbox.automations.models import Automation
+from app.systems.sandbox.automations.repair import (
+    automation_impacts,
+    clear_automation_repairs,
+)
 from app.systems.sandbox.calculated import settle
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -181,6 +186,24 @@ def repair_impacts(
                 field_id=guard_operand,
             )
         )
+    for auto_impact in automation_impacts(
+        db,
+        _org_filter(db),
+        closing_modules=closing_modules,
+        broken=broken,
+        repaired=repaired,
+        direct_reason=lambda ref: _direct_reason(ref, by_id, closing_modules, retyped),
+        calc_reason=lambda ref: reason_of(ref, set()),
+    ):
+        impacts.append(
+            Dependent(
+                kind="automation",
+                id=auto_impact.id,
+                name=auto_impact.name,
+                reason=auto_impact.reason,
+                field_id=auto_impact.field_id,
+            )
+        )
     return impacts
 
 
@@ -201,6 +224,15 @@ def apply_repairs(db: Session, impacts: Iterable[Dependent], actor_id: UUID | No
             guard.repair = {"reason": impact.reason, "field_id": str(impact.field_id)}
             if actor_id is not None:
                 guard.performed_by = actor_id
+            continue
+        if impact.kind == "automation":
+            rule = db.get(Automation, impact.id)
+            if rule is None:
+                continue
+            rule.enabled = False
+            rule.repair = {"reason": impact.reason, "field_id": str(impact.field_id)}
+            if actor_id is not None:
+                rule.performed_by = actor_id
             continue
         field = db.get(Field, impact.id)
         if field is None:
@@ -267,6 +299,7 @@ def clear_repairs(db: Session) -> list[Field]:
             continue
         guard.repair = None
         guard.enabled = True
+    clear_automation_repairs(db, _org_filter(db), live_ids, repaired_calc_ids)
     return cleared
 
 
@@ -321,7 +354,13 @@ def publication_repair_changes(
     closing_fields, closing_modules = publication_closing_ids(changes, bindings)
     return [
         PublicationChange(
-            kind="guard" if item.kind == "guard" else "calculated_field",
+            kind=(
+                "automation"
+                if item.kind == "automation"
+                else "guard"
+                if item.kind == "guard"
+                else "calculated_field"
+            ),
             action="needs_repair",
             sandbox_id=str(item.id),
             label=item.name,

@@ -15,6 +15,7 @@ from app.systems.comms.jobs.schedule_worker import Publish, execute_due_schedule
 from app.systems.comms.previews.jobs import execute_due_previews
 from app.systems.platform.scheduling.work_signals import WorkSignals
 from app.systems.platform.scheduling.worker import ReportSchedulingWorker
+from app.systems.sandbox.automations.delivery import deliver_automation_posts
 
 
 def scheduling_worker(
@@ -53,6 +54,10 @@ def poll_comms(
     causes: list[str] = []
     operations: list[tuple[str, Callable[[], dict[str, object] | None]]] = [
         ("schedules", lambda: execute_due_schedules(engine, org, publish=publish, now=now)),
+        (
+            "automation_posts",
+            lambda: deliver_automation_posts(engine, org, publish=publish, now=now),
+        ),
         ("exports", lambda: execute_due_exports(engine, org, now=now)),
         ("retention", lambda: run_retention_batch(engine, org, publish=publish, now=now)),
         ("previews", lambda: execute_due_previews(engine, org, publish=publish, now=now)),

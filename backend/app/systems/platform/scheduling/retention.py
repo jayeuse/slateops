@@ -26,6 +26,7 @@ from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.openview.reports.deletion_service import delete_report_run
 from app.systems.openview.reports.models import Report, ReportRun
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork
+from app.systems.sandbox.automations.models import AutomationPost, AutomationRun
 from app.systems.sandbox.record_triggers.models import (
     RecordTriggerEvent,
     RecordTriggerRun,
@@ -35,6 +36,7 @@ from app.systems.sandbox.test_runs.models import SandboxTestRun
 
 READ_NOTIFICATION_AGE = timedelta(days=30)
 UNREAD_NOTIFICATION_AGE = timedelta(days=90)
+AUTOMATION_RUN_AGE = timedelta(days=90)
 REPORT_RUN_AGE = timedelta(days=30)
 REPORT_RUNS_KEPT = 30
 TEST_RUNS_KEPT = 20
@@ -88,6 +90,32 @@ def trim_trigger_runs(db: Session, now: datetime) -> int:
     return 0
 
 
+def trim_automation_runs(db: Session, now: datetime) -> int:
+    """Delete one batch of automation runs older than 90 days whose posts are not pending."""
+
+    runs = list(
+        db.scalars(
+            select(AutomationRun)
+            .where(
+                AutomationRun.created_at < now - AUTOMATION_RUN_AGE,
+                ~exists().where(
+                    AutomationPost.run_id == AutomationRun.id,
+                    AutomationPost.state == "pending",
+                ),
+            )
+            .order_by(AutomationRun.created_at, AutomationRun.id)
+            .limit(AUDITED_BATCH)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    if not runs:
+        return 0
+    for run in runs:
+        db.delete(run)
+    db.flush()
+    return 1
+
+
 def trim_trigger_events(db: Session, now: datetime) -> int:
     """Delete finished, old events that no run or child references; a root goes after them.
 
@@ -105,6 +133,7 @@ def trim_trigger_events(db: Session, now: datetime) -> int:
                     RecordTriggerEvent.state == state,
                     RecordTriggerEvent.next_attempt_at < now - age,
                     ~exists().where(RecordTriggerRun.event_id == RecordTriggerEvent.id),
+                    ~exists().where(AutomationRun.event_id == RecordTriggerEvent.id),
                     ~exists().where(child.root_event_id == RecordTriggerEvent.id),
                 )
                 .order_by(RecordTriggerEvent.next_attempt_at, RecordTriggerEvent.id)
@@ -242,6 +271,7 @@ def trim_test_runs(db: Session, _now: datetime) -> int:
 
 _STAGES: tuple[Callable[[Session, datetime], int], ...] = (
     trim_trigger_runs,
+    trim_automation_runs,
     trim_trigger_events,
     trim_notifications,
     trim_report_run,

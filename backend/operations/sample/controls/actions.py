@@ -66,6 +66,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         return ()
     from operations.sample.controls.access import plan_access_controls
     from operations.sample.controls.account import plan_account_controls
+    from operations.sample.controls.automations import plan_automation_controls
     from operations.sample.controls.backups import plan_backup_controls
     from operations.sample.controls.boards import plan_board_controls
     from operations.sample.controls.calculated_fields import plan_calculated_field_controls
@@ -138,6 +139,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         *plan_calculated_field_controls(dataset),
         *plan_calculated_link_controls(dataset),
         *plan_guard_controls(dataset),
+        *plan_automation_controls(dataset),
         *plan_access_controls(dataset),
         *sandbox[:split],
         *platform[:3],
@@ -367,6 +369,8 @@ def execute_control_action(
         return _execute_audit(action, dataset, context, on_substep)
     from operations.sample.controls.access import execute_access_control
     from operations.sample.controls.account import execute_account_control
+    from operations.sample.controls.automations import OPERATION as AUTOMATION_OPERATION
+    from operations.sample.controls.automations import execute_automation_control
     from operations.sample.controls.backups import execute_backup_control
     from operations.sample.controls.boards import execute_board_control
     from operations.sample.controls.calculated_fields import (
@@ -434,6 +438,8 @@ def execute_control_action(
         return execute_calculated_link_control(action, dataset, context, on_substep=on_substep)
     if operation == GUARD_OPERATION:
         return execute_guard_control(action, dataset, context, on_substep=on_substep)
+    if operation == AUTOMATION_OPERATION:
+        return execute_automation_control(action, dataset, context, on_substep=on_substep)
 
     handlers = {
         "comms_controls": execute_comms_control,

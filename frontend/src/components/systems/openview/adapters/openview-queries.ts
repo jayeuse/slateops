@@ -67,6 +67,15 @@ export const openViewKeys = {
     ["openview", "calculated-check", moduleId, { name, expression }] as const,
   guards: ["openview", "guards"] as const,
   moduleGuards: (moduleId: string) => ["openview", "guards", moduleId] as const,
+  rulesAll: ["openview", "rules"] as const,
+  rules: (moduleId: string) => ["openview", "rules", moduleId] as const,
+  ruleRuns: (automationId: string) =>
+    ["openview", "rule-runs", automationId] as const,
+  ruleTargets: (moduleId: string) =>
+    ["openview", "rule-targets", moduleId] as const,
+  departmentRulesAll: ["openview", "department-rules"] as const,
+  departmentRules: (departmentId: string) =>
+    ["openview", "department-rules", departmentId] as const,
   moduleWorkspaces: ["openview", "module-workspace"] as const,
   moduleWorkspace: (moduleId: string) =>
     ["openview", "module-workspace", moduleId] as const,
@@ -399,6 +408,8 @@ export function openViewKeysForEntity(entity: string): QueryKey[] {
       openViewKeys.catalog,
       openViewKeys.fields,
       openViewKeys.guards,
+      openViewKeys.rulesAll,
+      openViewKeys.departmentRulesAll,
       openViewKeys.moduleWorkspaces,
       openViewKeys.assignableUsers,
       ...fileKeys,

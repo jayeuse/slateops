@@ -3,7 +3,6 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import Select, and_, or_, select
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
@@ -13,15 +12,22 @@ from app.systems.sandbox.calculated.settle import RecordChange, record_cause, se
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import has_org_guards
 from app.systems.sandbox.records.models import Record
+from app.systems.sandbox.relationships.edges import (
+    active_edge_statement as _active_edge_statement,
+)
+from app.systems.sandbox.relationships.edges import (
+    stage_edge,
+)
+from app.systems.sandbox.relationships.edges import (
+    validate_dependencies as _validate_dependencies,
+)
 from app.systems.sandbox.relationships.errors import (
     RelationshipConflict,
-    RelationshipInvalid,
     RelationshipNotFound,
     RelationshipUnavailable,
 )
 from app.systems.sandbox.relationships.locking import (
     _active_entity,
-    _for_update,
     _load_create_dependencies,
     _lock_relationship_rows,
     is_deadlock_error,
@@ -32,21 +38,6 @@ from app.systems.sandbox.relationships.projection import get_relationship, relat
 from app.systems.sandbox.relationships.schemas import RelationshipResponse
 
 
-def _validate_dependencies(field: Field, source: Record, target: Record) -> None:
-    _active_entity(field, "Relationship field")
-    _active_entity(source, "Source record")
-    _active_entity(target, "Target record")
-    if FieldType(field.type) is not FieldType.RELATIONSHIP:
-        raise RelationshipConflict("Field is not a relationship field")
-    if source.id == target.id:
-        raise RelationshipInvalid("Source and target records must differ")
-    if source.module_id != field.module_id:
-        raise RelationshipConflict("Source record module does not match field")
-    if field.relationship_target_module_id != target.module_id:
-        raise RelationshipConflict("Target record module does not match field")
-    # Both callers already checked the locked source and target modules are active.
-
-
 def _validate_assignment_source(field: Field, source: Record) -> None:
     _active_entity(field, "Relationship field")
     _active_entity(source, "Source record")
@@ -54,20 +45,6 @@ def _validate_assignment_source(field: Field, source: Record) -> None:
         raise RelationshipConflict("Field is not a relationship field")
     if source.module_id != field.module_id:
         raise RelationshipConflict("Source record module does not match field")
-
-
-def _active_edge_statement(
-    field_id: UUID, *, for_update: bool = True
-) -> Select[RelationshipEdge]:
-    statement = (
-        select(RelationshipEdge)
-        .where(
-            RelationshipEdge.field_id == field_id,
-            RelationshipEdge.is_deleted.is_(False),
-        )
-        .order_by(RelationshipEdge.id)
-    )
-    return _for_update(statement) if for_update else statement
 
 
 def _find_active_edge(
@@ -92,41 +69,6 @@ def _find_active_edge(
         raise RelationshipUnavailable(
             "Relationship operation is temporarily unavailable"
         ) from error
-
-
-def _create_conflict(db: Session, field: Field, source_id: UUID, target_id: UUID) -> str | None:
-    """One locked read answers the duplicate check and both cardinality checks.
-
-    It locks the active edges each check reads, and reports the first failing
-    check in the same order as separate reads: duplicate, source, then target.
-    """
-
-    single_target = field.relationship_multiple_targets is False
-    single_source = field.relationship_multiple_sources is False
-    duplicate = and_(
-        RelationshipEdge.source_record_id == source_id,
-        RelationshipEdge.target_record_id == target_id,
-    )
-    conditions = [duplicate]
-    if single_target:
-        conditions.append(RelationshipEdge.source_record_id == source_id)
-    if single_source:
-        conditions.append(RelationshipEdge.target_record_id == target_id)
-    try:
-        wait_briefly_for_locks(db)
-        edges = list(db.scalars(_active_edge_statement(field.id).where(or_(*conditions))))
-    except OperationalError as error:
-        db.rollback()
-        raise RelationshipUnavailable(
-            "Relationship operation is temporarily unavailable"
-        ) from error
-    if any(e.source_record_id == source_id and e.target_record_id == target_id for e in edges):
-        return "Relationship already exists"
-    if single_target and any(edge.source_record_id == source_id for edge in edges):
-        return "Source already has a relationship target"
-    if single_source and any(edge.target_record_id == target_id for edge in edges):
-        return "Target already has a relationship source"
-    return None
 
 
 def _commit(db: Session, message: str) -> None:
@@ -246,21 +188,7 @@ def create_relationship(
     field, source, target = _load_create_dependencies(
         db, field_id, source_record_id, target_record_id
     )
-    _validate_dependencies(field, source, target)
-    conflict = _create_conflict(db, field, source.id, target.id)
-    if conflict is not None:
-        raise RelationshipConflict(conflict)
-
-    edge = RelationshipEdge(
-        org_id=source.org_id,
-        field_id=field.id,
-        source_record_id=source.id,
-        target_record_id=target.id,
-        field=field,
-        source_record=source,
-        target_record=target,
-    )
-    db.add(edge)
+    edge = stage_edge(db, field, source, target)
     if rollups.has_rollup_or_lookup(
         rollups.org_calculated_fields(db, source.org_id)
     ) or has_org_guards(db, source.org_id):

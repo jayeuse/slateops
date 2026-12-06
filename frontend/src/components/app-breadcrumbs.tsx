@@ -17,6 +17,7 @@ import {
 } from "@/components/systems/openview/adapters/openview-queries";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import {
+  currentAutomationsDepartmentId,
   currentDashboardDepartmentId,
   currentModuleId,
   departmentNavigation,
@@ -129,11 +130,16 @@ export function AppBreadcrumbs() {
     pathname,
     new URLSearchParams(searchParams.toString()),
   );
-  if (moduleId || dashboardDepartmentId)
+  const automationsDepartmentId = currentAutomationsDepartmentId(
+    pathname,
+    new URLSearchParams(searchParams.toString()),
+  );
+  if (moduleId || dashboardDepartmentId || automationsDepartmentId)
     return (
       <ModuleCrumbs
         moduleId={moduleId}
         dashboardDepartmentId={dashboardDepartmentId}
+        automationsDepartmentId={automationsDepartmentId}
       />
     );
   const boards = boardsPlace(
@@ -219,9 +225,11 @@ function ProfileCrumb() {
 function ModuleCrumbs({
   moduleId,
   dashboardDepartmentId,
+  automationsDepartmentId,
 }: {
   moduleId: string | null;
   dashboardDepartmentId: string | null;
+  automationsDepartmentId: string | null;
 }) {
   const departments = useQuery({
     ...departmentNavigationOptions(),
@@ -235,11 +243,15 @@ function ModuleCrumbs({
     !isRefusal(modules.error)
       ? departmentNavigation(departments.data.items, modules.data.items)
       : null;
-  const department = readable?.find(
-    (entry) => entry.id === dashboardDepartmentId,
-  );
+  const departmentId = dashboardDepartmentId ?? automationsDepartmentId;
+  const department = readable?.find((entry) => entry.id === departmentId);
   const place = department
-    ? { department, module: { name: "Dashboard" } }
+    ? {
+        department,
+        module: {
+          name: automationsDepartmentId ? "Automations" : "Dashboard",
+        },
+      }
     : readable
       ? moduleLocation(readable, moduleId)
       : null;
@@ -257,7 +269,11 @@ function ModuleCrumbs({
         <BreadcrumbItem className="min-w-0">
           <BreadcrumbPage className="block min-h-6 truncate leading-6">
             {place?.module.name ??
-              (dashboardDepartmentId ? "Dashboard" : "Records")}
+              (automationsDepartmentId
+                ? "Automations"
+                : dashboardDepartmentId
+                  ? "Dashboard"
+                  : "Records")}
           </BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>

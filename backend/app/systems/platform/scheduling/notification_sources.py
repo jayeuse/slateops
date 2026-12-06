@@ -19,6 +19,7 @@ from app.systems.platform.scheduling.models import (
     WorkKind,
     WorkState,
 )
+from app.systems.sandbox.automations.models import AutomationRun
 from app.systems.sandbox.designs.models import SandboxVersion
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxPublication
@@ -111,6 +112,22 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
         InAppNotification.subject_id == InAppNotification.recipient_id,
         InAppNotification.subject_id == user.id,
     )
+    automation = (
+        select(InAppNotification.id)
+        .join(AutomationRun, AutomationRun.id == InAppNotification.subject_id)
+        .join(Record, Record.id == AutomationRun.record_id)
+        .join(Module, Module.id == Record.module_id)
+        .where(
+            InAppNotification.kind == NotificationKind.AUTOMATION_NOTICE,
+            InAppNotification.subject_type == "automation_run",
+            InAppNotification.work_id.is_(None),
+            Record.is_deleted.is_(False),
+            Record.deleted_at.is_(None),
+            Module.is_deleted.is_(False),
+            Module.deleted_at.is_(None),
+            module_filter(db, user, AccessLevel.READ, Record.module_id),
+        )
+    )
     return select(InAppNotification.id).where(
         or_(
             InAppNotification.id.in_(failed_report),
@@ -119,6 +136,7 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             InAppNotification.id.in_(invitation),
             InAppNotification.id.in_(publication),
             InAppNotification.id.in_(access),
+            InAppNotification.id.in_(automation),
             InAppNotification.id.in_(visible_notification_ids(db, user)),
         )
     )

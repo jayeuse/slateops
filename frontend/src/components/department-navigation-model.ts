@@ -66,6 +66,11 @@ export function dashboardHref(departmentId: string): string {
   return `/openview?section=dashboards&department=${encodeURIComponent(departmentId)}`;
 }
 
+/** The automations index of one department (automations-engine.md D3). */
+export function automationsHref(departmentId: string): string {
+  return `/openview?section=automations&department=${encodeURIComponent(departmentId)}`;
+}
+
 /** The department whose dashboard a URL shows, or null on any other page. */
 export function currentDashboardDepartmentId(
   pathname: string,
@@ -73,6 +78,17 @@ export function currentDashboardDepartmentId(
 ): string | null {
   return pathname === "/openview" &&
     searchParams.get("section") === "dashboards"
+    ? searchParams.get("department")
+    : null;
+}
+
+/** The department whose automations index a URL shows, or null on any other page. */
+export function currentAutomationsDepartmentId(
+  pathname: string,
+  searchParams: URLSearchParams,
+): string | null {
+  return pathname === "/openview" &&
+    searchParams.get("section") === "automations"
     ? searchParams.get("department")
     : null;
 }

@@ -7,6 +7,7 @@ export const OPENVIEW_SECTIONS = [
   "reports",
   // My sheets (docs/specs/sheets.md P4): every account's list of its sheets.
   "sheets",
+  "automations",
 ] as const;
 export type OpenViewSection = (typeof OPENVIEW_SECTIONS)[number];
 
@@ -120,7 +121,10 @@ export function parseOpenViewUrl(
   if (dashboard) result.dashboard = dashboard;
   if (invalidReportSelection) result.invalidReportSelection = true;
   const department = z.string().uuid().safeParse(departmentValue);
-  if (result.section === "dashboards" && department.success)
+  if (
+    (result.section === "dashboards" || result.section === "automations") &&
+    department.success
+  )
     result.department = department.data;
   if (result.section === "reports" && report.success)
     result.report = report.data;
@@ -156,7 +160,7 @@ export function serializeOpenViewUrl(state: OpenViewUrlState): string {
   if (state.dashboard && !safeIdentifier(state.dashboard)) return "/openview";
   if (state.section && OPENVIEW_SECTIONS.includes(state.section))
     parameters.set("section", state.section);
-  if (state.module) {
+  if (state.module && state.section !== "automations") {
     const isLegacyModule = LEGACY_MODULE_IDS.includes(
       state.module as LegacyModuleId,
     );
@@ -173,7 +177,7 @@ export function serializeOpenViewUrl(state: OpenViewUrlState): string {
     parameters.set("tab", "automations");
   if (state.view) parameters.set("view", state.view);
   if (
-    state.section === "dashboards" &&
+    (state.section === "dashboards" || state.section === "automations") &&
     state.department &&
     z.string().uuid().safeParse(state.department).success
   )

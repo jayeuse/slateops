@@ -199,6 +199,9 @@ def _terminalize(db: Session, event: RecordTriggerEvent) -> None:
             )
         )
         db.flush()
+    from app.systems.sandbox.automations.engine import terminalize_automations
+
+    terminalize_automations(db, event)
     db.info[AUDIT_CONTEXT_KEY] = AuditContext(
         request_id=uuid7(),
         request_method="TRIGGER",

@@ -664,6 +664,64 @@ test("uses the review and publish contract with a durable idempotency key", asyn
   }
 });
 
+test("accepts calculated_field, guard, and automation needs_repair entries in publication previews", async () => {
+  const preview = {
+    previewToken: "repair-review-token",
+    impactDigest: "c".repeat(64),
+    documentRevision: 8,
+    documentHash: "a".repeat(64),
+    expiresAt: "2026-12-06T00:05:00Z",
+    changes: [
+      {
+        kind: "field",
+        action: "close",
+        sandboxId: "field:raw:7:paylist:6:budget",
+        label: "Budget",
+      },
+      {
+        kind: "calculated_field",
+        action: "needs_repair",
+        sandboxId: "00000000-0000-4000-8000-000000000f10",
+        label: "Remaining",
+      },
+      {
+        kind: "guard",
+        action: "needs_repair",
+        sandboxId: "00000000-0000-4000-8000-000000000b10",
+        label: "Budget check",
+      },
+      {
+        kind: "automation",
+        action: "needs_repair",
+        sandboxId: "00000000-0000-4000-8000-000000000c10",
+        label: "Notify payroll",
+      },
+    ],
+    counts: {
+      departments: 0,
+      groups: 0,
+      dashboards: 0,
+      boards: 0,
+      categories: 0,
+      channels: 0,
+      modules: 0,
+      fields: 1,
+      relationships: 0,
+      triggers: 0,
+    },
+    warnings: [],
+    blockers: [],
+  };
+  const mock = installFetch(() => Response.json(preview));
+  try {
+    await expect(
+      createSandboxPublicationPreview({ expectedRevision: 8 }),
+    ).resolves.toEqual(preview);
+  } finally {
+    mock.restore();
+  }
+});
+
 test("normalizes a publication blocker without a target from the backend", async () => {
   const preview = {
     previewToken: "temporary-review-token",

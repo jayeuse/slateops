@@ -205,4 +205,20 @@ test("automationsSummaryText formats named counts and skips zero parts", () => {
   expect(
     automationsSummaryText({ calculatedCount: 0, linkCount: 3, guardCount: 0 }),
   ).toBe("3 links");
+  expect(
+    automationsSummaryText({
+      calculatedCount: 1,
+      linkCount: 0,
+      guardCount: 1,
+      ruleCount: 2,
+    }),
+  ).toBe("1 calculated field · 1 guard · 2 rules");
+  expect(
+    automationsSummaryText({
+      calculatedCount: 0,
+      linkCount: 0,
+      guardCount: 0,
+      ruleCount: 1,
+    }),
+  ).toBe("1 rule");
 });

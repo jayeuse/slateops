@@ -124,6 +124,7 @@ test("the sidebar lists readable departments in Sandbox order with their module 
   await expect(salesPages.getByRole("link")).toHaveText([
     "Dashboard",
     "Announcements",
+    "Automations",
     "Contacts",
     "Quotes",
   ]);

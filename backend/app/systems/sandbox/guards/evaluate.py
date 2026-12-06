@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from datetime import date
 from decimal import Decimal
@@ -138,18 +138,25 @@ def _field_value(
     return data.get(str(field_id)), effective_type(field)
 
 
+PathResolver = Callable[[PathRef], tuple[Any, FieldType | None]]
+
+
 def _eval_stored_expr(
     expr: str,
     data: Mapping[str, Any],
     calculated: Mapping[str, Any],
     fields_by_id: Mapping[UUID, Field],
+    *,
+    path_resolver: PathResolver | None = None,
 ) -> tuple[Any, FieldType | None]:
     try:
         node: Node = parse_stored(expr).node
     except ExpressionError:
         return None, None
     if isinstance(node, PathRef):
-        return None, None
+        if path_resolver is None:
+            return None, None
+        return path_resolver(node)
     if isinstance(node, Ref):
         if not node.key.startswith("f:"):
             return None, None
@@ -203,12 +210,16 @@ def _compare_condition(
     data: Mapping[str, Any],
     calculated: Mapping[str, Any],
     fields_by_id: Mapping[UUID, Field],
+    *,
+    path_resolver: PathResolver | None = None,
 ) -> bool:
     left_expr = condition.get("left")
     operator = condition.get("operator")
     if not isinstance(left_expr, str) or not isinstance(operator, str):
         return False
-    left_val, left_type = _eval_stored_expr(left_expr, data, calculated, fields_by_id)
+    left_val, left_type = _eval_stored_expr(
+        left_expr, data, calculated, fields_by_id, path_resolver=path_resolver
+    )
     if operator == "empty":
         return _is_empty_value(left_val)
     if operator == "not_empty":
@@ -453,3 +464,20 @@ def evaluate_settle_step(
     )
     warnings = evaluate_settled_guards(db, org_id, targets, loaded_fields=loaded_fields)
     return warnings_to_dicts(warnings)
+
+
+def guard_refusal_message(db: Session, error: GuardRefused) -> str:
+    """Format ``Refused by guard <name>`` (joined with ``, ``) for trigger and rule runs."""
+
+    ordered_ids = list(dict.fromkeys(item.guard_id for item in error.errors))
+    if not ordered_ids:
+        return "Refused by guard"
+    names_by_id = dict(
+        db.execute(
+            select(ModuleGuard.id, ModuleGuard.name).where(ModuleGuard.id.in_(ordered_ids))
+        ).all()
+    )
+    names = [names_by_id[gid] for gid in ordered_ids if gid in names_by_id]
+    if not names:
+        return "Refused by guard"
+    return f"Refused by guard {', '.join(names)}"[:500]

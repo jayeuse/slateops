@@ -332,7 +332,9 @@ def _finish(
     ordered_blockers = tuple(
         sorted(blockers, key=lambda item: (item.code, item.target_id or "", item.message))
     )
-    counts = publication_counts(ordered_changes)
+    counts = publication_counts(
+        item for item in ordered_changes if item.kind not in {"guard", "automation"}
+    )
     impact_payload = {
         "changes": [item.model_dump(by_alias=True) for item in ordered_changes],
         "blockers": [item.model_dump(by_alias=True) for item in ordered_blockers],

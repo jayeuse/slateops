@@ -3072,6 +3072,60 @@
     "path": "/api/records/{param}/calculated"
   },
   {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "createModuleAutomation",
+    "method": "POST",
+    "path": "/api/modules/{param}/automations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "deleteModuleAutomation",
+    "method": "DELETE",
+    "path": "/api/automations/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "getModuleAutomation",
+    "method": "GET",
+    "path": "/api/automations/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listAutomationRuns",
+    "method": "GET",
+    "path": "/api/automations/{param}/runs"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listAutomationTargets",
+    "method": "GET",
+    "path": "/api/modules/{param}/automation-targets"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listDepartmentAutomations",
+    "method": "GET",
+    "path": "/api/departments/{param}/automations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listModuleAutomations",
+    "method": "GET",
+    "path": "/api/modules/{param}/automations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "tryModuleAutomation",
+    "method": "POST",
+    "path": "/api/modules/{param}/automation-trials"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "updateModuleAutomation",
+    "method": "PATCH",
+    "path": "/api/automations/{param}"
+  },
+  {
     "adapter": "frontend/src/components/systems/sandbox/adapters/live-fields-api.ts",
     "function": "listSandboxLiveModuleFields",
     "method": "GET",

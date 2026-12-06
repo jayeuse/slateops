@@ -20,6 +20,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [access-ui-ux-pass](specs/access-ui-ux-pass.md) | done | #60 |
 | [automations-calculated-fields](specs/automations-calculated-fields.md) | in progress (S1 to S3 built) | #147 |
 | [automations-calculated-fields-ui](specs/automations-calculated-fields-ui.md) | in progress (S1 built) | #147 |
+| [automations-engine](specs/automations-engine.md) | in progress (S4, S5 built) | #148 |
 | [boards-relayout](specs/boards-relayout.md) | done | #69 |
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
@@ -50,7 +51,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [access-functionality-plan](plans/access-functionality-plan.md) | reference (current contracts) | — |
 | [access-recovery-compatibility](plans/access-recovery-compatibility.md) | reference (current contracts) | — |
 | [api-rate-limits](plans/api-rate-limits.md) | proposed | — |
-| [automations](plans/automations.md) | in progress (PR 1 of 4: S0 to S3) | #146, #147 |
+| [automations](plans/automations.md) | in progress (PR 2 of 4 in review: S4, S5) | #146, #147, #148 |
 | [boards-openview-functionality-plan](plans/boards-openview-functionality-plan.md) | reference (current contracts) | — |
 | [ci-speed](plans/ci-speed.md) | done | #92, #93 |
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |

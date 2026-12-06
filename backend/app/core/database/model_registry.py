@@ -94,6 +94,11 @@ from app.systems.openview.worksheets.models import (  # noqa: F401
 )
 from app.systems.platform.files.models import File  # noqa: F401
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork  # noqa: F401
+from app.systems.sandbox.automations.models import (  # noqa: F401
+    Automation,
+    AutomationPost,
+    AutomationRun,
+)
 from app.systems.sandbox.calculated.models import CalculatedValue  # noqa: F401
 from app.systems.sandbox.departments.models import Department  # noqa: F401
 from app.systems.sandbox.derived.models import SandboxDerivedObject  # noqa: F401

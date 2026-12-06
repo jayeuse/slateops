@@ -152,6 +152,29 @@ test("a module page's Automations view round-trips its address and rejects unkno
   ).toBe(true);
 });
 
+test("department Automations index round-trips section=automations&department=<id> and drops malformed department ids", () => {
+  const departmentId = "00000000-0000-4000-8000-000000000201";
+  const address = `/openview?section=automations&department=${departmentId}`;
+
+  expect(parseOpenViewUrl(address)).toEqual({
+    section: "automations",
+    module: "service-requests",
+    department: departmentId,
+    invalid: false,
+  });
+  expect(serializeOpenViewUrl(parseOpenViewUrl(address))).toBe(address);
+  expect(
+    parseOpenViewUrl("/openview?section=automations&department=not-a-uuid")
+      .department,
+  ).toBeUndefined();
+  expect(
+    serializeOpenViewUrl({
+      section: "automations",
+      department: "not-a-uuid",
+    }),
+  ).toBe("/openview?section=automations");
+});
+
 for (const layout of ["kanban", "calendar", "timeline"]) {
   test(`an old address with the removed ${layout} layout opens Table and keeps its other changes`, () => {
     const moduleId = "00000000-0000-4000-8000-0000000000b1";

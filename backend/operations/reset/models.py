@@ -11,6 +11,9 @@ EXPECTED_DATABASE_USER = "slateops_owner"
 APPLICATION_TABLES = (
     "audit_logs",
     "audit_seals",
+    "automation_posts",
+    "automation_runs",
+    "automations",
     "backup_export_operations",
     "backup_policies",
     "backup_runs",
@@ -196,6 +199,8 @@ DELETE_ORDER = (
     "lifecycle_rate_limit_failures",
     "lifecycle_rate_limit_buckets",
     "sandbox_test_runs",
+    "automation_posts",
+    "automation_runs",
     "record_trigger_runs",
     "record_trigger_events",
     "sandbox_bindings",
@@ -239,6 +244,7 @@ DELETE_ORDER = (
     # Both references cascade from records and fields; deleting first keeps the count
     # statements exact without waiting on the cascades.
     "calculated_values",
+    "automations",
     "module_guards",
     "records",
     "fields",
@@ -294,6 +300,7 @@ FROM public.users AS profile
 """
 _LOCK_APPLICATION_STATEMENT = """
 LOCK TABLE public.alembic_version, public.audit_logs, public.audit_seals,
+ public.automation_posts, public.automation_runs, public.automations,
  public.backup_export_operations, public.backup_policies, public.backup_runs,
  public.update_statuses, public.installation_licenses,
  public.board_attachments, public.board_calendar_sources,

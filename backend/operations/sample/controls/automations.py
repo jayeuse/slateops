@@ -1,0 +1,328 @@
+"""Sample control exercising the manager-owned module automation routes (spec 6)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from operations.sample.blueprint import SampleDataset
+from operations.sample.controls.calculated_fields import (
+    _DISRUPTED_PHASE_KINDS,
+    _NUMERIC_TYPES,
+    _require_updated_at,
+)
+from operations.sample.controls.calculated_fields import (
+    _select_target as _select_calculated_field_target,
+)
+from operations.sample.packs.phase_types import PhaseAction, PhaseJsonValue
+from operations.sample.packs.types import FieldSpec, ModuleSpec
+from operations.sample.phases.actions import (
+    PhaseExecutionContext,
+    PhaseSubstep,
+    SamplePhaseActionError,
+    _id,
+    _mapped_id,
+    _read_json,
+    _request,
+    _request_id,
+    _result,
+)
+from operations.sample.phases.planning import _manager_key
+from operations.sample.verification.automation_routes import (
+    AUTOMATION_ROUTES as AUTOMATION_ROUTES,
+)
+
+OPERATION = "automation_routes"
+_MODULE_AUTOMATIONS_TEMPLATE = "/api/modules/{module_id}/automations"
+_AUTOMATION_TEMPLATE = "/api/automations/{automation_id}"
+_AUTOMATION_RUNS_TEMPLATE = "/api/automations/{automation_id}/runs"
+_AUTOMATION_TRIALS_TEMPLATE = "/api/modules/{module_id}/automation-trials"
+_AUTOMATION_TARGETS_TEMPLATE = "/api/modules/{module_id}/automation-targets"
+_DEPARTMENT_AUTOMATIONS_TEMPLATE = "/api/departments/{department_id}/automations"
+
+
+def _select_target(dataset: SampleDataset) -> tuple[ModuleSpec, FieldSpec, str, str] | None:
+    from operations.sample.phases.plan import plan_phases
+
+    first_records: dict[str, str] = {}
+    for record in dataset.records:
+        first_records.setdefault(record.module_key, record.logical_id)
+
+    preferred = _select_calculated_field_target(dataset)
+    if preferred is not None:
+        module, (first, _second), actor_key = preferred
+        record_key = first_records.get(module.key)
+        if record_key is not None:
+            return module, first, record_key, actor_key
+
+    pack = dataset.organization
+    excluded = frozenset(
+        row.target_key for row in plan_phases(dataset) if row.kind in _DISRUPTED_PHASE_KINDS
+    )
+    candidates: list[tuple[ModuleSpec, FieldSpec, str]] = []
+    for module in pack.catalog.modules:
+        record_key = first_records.get(module.key)
+        if record_key is None:
+            continue
+        numeric = next((field for field in module.fields if field.type in _NUMERIC_TYPES), None)
+        if numeric is None:
+            continue
+        manager = _manager_key(
+            pack,
+            module.department,
+            module.key,
+            department_scope=True,
+            excluded=excluded,
+        )
+        if manager:
+            return module, numeric, record_key, manager
+        candidates.append((module, numeric, record_key))
+    if not candidates:
+        return None
+    module, numeric, record_key = candidates[0]
+    return module, numeric, record_key, "admin"
+
+
+def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
+    """Plan one reversible module-automation lifecycle across all 9 rules routes."""
+
+    if dataset.organization.phases is None:
+        return ()
+    selected = _select_target(dataset)
+    if selected is None:
+        return ()
+    module, field, record_key, actor_key = selected
+    values: dict[str, PhaseJsonValue] = {
+        "operation": OPERATION,
+        "department_key": module.department,
+        "module_key": module.key,
+        "field_key": f"{module.key}:{field.key}",
+        "record_key": record_key,
+        "rule_name": "New record notice",
+        "edited_name": "New record alert",
+    }
+    return (
+        PhaseAction(
+            key="control:openview:automation-routes",
+            phase="reorganization",
+            kind="openview_controls",
+            actor_key=actor_key,
+            target_key=module.key,
+            values=values,
+            expected_status=200,
+            expected_detail=None,
+            expected_end_state={
+                "automation_routes": len(AUTOMATION_ROUTES),
+                "automation_deleted": True,
+            },
+        ),
+    )
+
+
+def execute_automation_control(
+    action: PhaseAction,
+    dataset: SampleDataset,
+    context: PhaseExecutionContext,
+    *,
+    on_substep: PhaseSubstep | None = None,
+) -> dict[str, object]:
+    """Exercise targets, trials, create, list, dept list, read, update, runs, and close."""
+
+    if action not in plan_automation_controls(dataset):
+        raise SamplePhaseActionError("Unsupported automation route control", step=action.key)
+    values: Mapping[str, Any] = action.values
+    department_id = _id(
+        context.department_ids, str(values["department_key"]), label="department", step=action.key
+    )
+    module_id = _mapped_id(context, "modules", str(values["module_key"]), step=action.key)
+    field_id = _mapped_id(context, "fields", str(values["field_key"]), step=action.key)
+    record_id = _mapped_id(context, "records", str(values["record_key"]), step=action.key)
+    rule_name = str(values["rule_name"])
+    edited_name = str(values["edited_name"])
+    evidence: list[dict[str, object]] = []
+    routes: set[tuple[str, str]] = set()
+
+    def call(
+        step: str, method: str, path: str, template: str, expected: int, **options: Any
+    ) -> Any:
+        routes.add((method, template))
+        return _request(
+            action,
+            context,
+            evidence,
+            actor_key=action.actor_key,
+            method=method,
+            path=path,
+            step=step,
+            expected=expected,
+            on_substep=on_substep,
+            **options,
+        )
+
+    targets_step = "list_automation_targets"
+    targets_res = call(
+        targets_step,
+        "GET",
+        f"/api/modules/{module_id}/automation-targets",
+        _AUTOMATION_TARGETS_TEMPLATE,
+        200,
+    )
+    targets = _read_json(targets_res, step=targets_step, request_id=_request_id(targets_res))
+    if not isinstance(targets.get("modules"), list):
+        raise SamplePhaseActionError("Automation targets response is invalid", step=targets_step)
+
+    trial_step = "try_module_automation"
+    draft_actions = [{"kind": "set_field", "field_id": field_id, "value": {"literal": 1}}]
+    trial_res = call(
+        trial_step,
+        "POST",
+        f"/api/modules/{module_id}/automation-trials",
+        _AUTOMATION_TRIALS_TEMPLATE,
+        200,
+        json_body={
+            "record_id": record_id,
+            "automation": {
+                "name": rule_name,
+                "when_kind": "record-created",
+                "match": "all",
+                "conditions": [],
+                "actions": draft_actions,
+            },
+        },
+        expected_audit_rows=0,
+    )
+    trial_body = _read_json(trial_res, step=trial_step, request_id=_request_id(trial_res))
+    if trial_body.get("when") != "not_evaluated" or trial_body.get("conditions_met") is not True:
+        raise SamplePhaseActionError("Automation trial response is invalid", step=trial_step)
+
+    create_step = "create_automation"
+    created_res = call(
+        create_step,
+        "POST",
+        f"/api/modules/{module_id}/automations",
+        _MODULE_AUTOMATIONS_TEMPLATE,
+        201,
+        json_body={
+            "name": rule_name,
+            "when_kind": "record-created",
+            "match": "all",
+            "conditions": [],
+            "actions": draft_actions,
+        },
+        primary_entity_type="automations",
+        primary_action="create",
+        expected_audit_rows=1,
+    )
+    created = _read_json(created_res, step=create_step, request_id=_request_id(created_res))
+    rule_id = _id(created, "id", label="automation", step=create_step)
+    if (
+        created.get("module_id") != module_id
+        or created.get("name") != rule_name
+        or created.get("enabled") is not False
+    ):
+        raise SamplePhaseActionError(
+            "Created automation response did not match its plan", step=create_step
+        )
+    updated_at = _require_updated_at(created, step=create_step)
+    evidence[-1]["primary_entity_id"] = rule_id
+
+    list_step = "list_module_automations"
+    listed_res = call(
+        list_step,
+        "GET",
+        f"/api/modules/{module_id}/automations",
+        _MODULE_AUTOMATIONS_TEMPLATE,
+        200,
+    )
+    listed = _read_json(listed_res, step=list_step, request_id=_request_id(listed_res))
+    items = listed.get("items")
+    if not isinstance(items, list) or not any(
+        isinstance(row, Mapping) and row.get("id") == rule_id for row in items
+    ):
+        raise SamplePhaseActionError(
+            "Created automation was not returned in module automation list", step=list_step
+        )
+
+    dept_step = "list_department_automations"
+    dept_res = call(
+        dept_step,
+        "GET",
+        f"/api/departments/{department_id}/automations",
+        _DEPARTMENT_AUTOMATIONS_TEMPLATE,
+        200,
+    )
+    dept_listed = _read_json(dept_res, step=dept_step, request_id=_request_id(dept_res))
+    dept_items = dept_listed.get("items")
+    if not isinstance(dept_items, list) or not any(
+        isinstance(row, Mapping) and row.get("id") == rule_id for row in dept_items
+    ):
+        raise SamplePhaseActionError(
+            "Created automation was not returned in department automation list", step=dept_step
+        )
+
+    read_step = "read_automation"
+    read_res = call(
+        read_step,
+        "GET",
+        f"/api/automations/{rule_id}",
+        _AUTOMATION_TEMPLATE,
+        200,
+    )
+    read_body = _read_json(read_res, step=read_step, request_id=_request_id(read_res))
+    if read_body.get("id") != rule_id or read_body.get("name") != rule_name:
+        raise SamplePhaseActionError("Read automation did not match created rule", step=read_step)
+
+    update_step = "update_automation"
+    updated_res = call(
+        update_step,
+        "PATCH",
+        f"/api/automations/{rule_id}",
+        _AUTOMATION_TEMPLATE,
+        200,
+        headers={"If-Match": updated_at},
+        json_body={"name": edited_name},
+        primary_entity_type="automations",
+        primary_entity_id=rule_id,
+        primary_action="update",
+        expected_audit_rows=1,
+    )
+    updated = _read_json(updated_res, step=update_step, request_id=_request_id(updated_res))
+    if updated.get("id") != rule_id or updated.get("name") != edited_name:
+        raise SamplePhaseActionError(
+            "Updated automation response did not match its plan", step=update_step
+        )
+
+    runs_step = "list_automation_runs"
+    runs_res = call(
+        runs_step,
+        "GET",
+        f"/api/automations/{rule_id}/runs",
+        _AUTOMATION_RUNS_TEMPLATE,
+        200,
+    )
+    runs_body = _read_json(runs_res, step=runs_step, request_id=_request_id(runs_res))
+    if not isinstance(runs_body.get("items"), list):
+        raise SamplePhaseActionError("Automation runs response is invalid", step=runs_step)
+
+    call(
+        "close_automation",
+        "DELETE",
+        f"/api/automations/{rule_id}",
+        _AUTOMATION_TEMPLATE,
+        204,
+        primary_entity_type="automations",
+        primary_entity_id=rule_id,
+        primary_action="delete",
+        expected_audit_rows=1,
+    )
+    if routes != AUTOMATION_ROUTES:
+        raise SamplePhaseActionError(
+            "The automation control missed a declared route", step=action.key
+        )
+    return _result(
+        action,
+        context,
+        evidence,
+        [],
+        extra={"automation_routes": len(routes), "automation_deleted": True},
+    )
