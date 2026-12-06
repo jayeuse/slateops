@@ -38,7 +38,6 @@ from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.automations.guards_router import router as guards_router
 from app.systems.openview.automations.links_router import router as links_router
 from app.systems.openview.automations.router import router as automations_router
-from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.models import ModuleGuard
@@ -47,10 +46,9 @@ from app.systems.sandbox.lifecycle.service import close_lifecycle, purge_lifecyc
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.batch_router import router as batch_router
 from app.systems.sandbox.records.import_router import router as import_router
-from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
-from app.systems.sandbox.relationships.models import RelationshipEdge
 from app.systems.sandbox.relationships.router import router as relationships_router
+from tests.calculated.test_repair_lifecycle_integration import _published_paylist
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
@@ -601,45 +599,48 @@ def test_desk_edition_skips_existing_guards_on_writes_and_reads(
 
 
 def test_ac20_lifecycle_repair_reopen_and_module_purge_for_guards(
-    payroll_world: _PayrollWorld,
+    integration_owner_db: Session,
 ) -> None:
     """AC-20 + purge: field close repairs guard; reopen clears repair; purge removes guards."""
 
-    w = payroll_world
-    with w.client(w.dept_manager) as mgr_client:
-        guard = _create_guard(
-            mgr_client,
-            w.receivable.id,
-            name="Remaining check",
-            left=f"{{f:{w.remaining.id}}}",
-            operator="<",
-            right={"literal": 0},
-        )
-    guard_id = UUID(guard["id"])
+    world = _published_paylist(integration_owner_db)
+    db = integration_owner_db
+    guard = ModuleGuard(
+        org_id=world.org_id,
+        module_id=world.module.id,
+        added_by_department_id=world.department.id,
+        name="Take-home check",
+        kind="condition",
+        severity="refuse",
+        match="all",
+        conditions=[
+            {"left": f"{{f:{world.take_home.id}}}", "operator": "<", "right": {"literal": 0}}
+        ],
+        message="Take-home pay cannot be negative",
+        enabled=True,
+        position=0,
+    )
+    db.add(guard)
+    db.commit()
+    guard_id = guard.id
 
-    close_lifecycle(w.db, LifecycleTargetType.FIELD, w.salary.id, None)
-    repaired = w.db.get(ModuleGuard, guard_id)
+    close_lifecycle(db, LifecycleTargetType.FIELD, world.tax.id, None)
+    db.expire_all()
+    repaired = db.get(ModuleGuard, guard_id)
     assert repaired is not None
     assert repaired.enabled is False
     assert repaired.repair is not None
     assert repaired.repair["reason"] == "field_closed"
 
-    reopen_lifecycle(w.db, LifecycleTargetType.FIELD, w.salary.id, None)
-    w.db.expire_all()
-    restored = w.db.get(ModuleGuard, guard_id)
+    reopen_lifecycle(db, LifecycleTargetType.FIELD, world.tax.id, None)
+    db.expire_all()
+    restored = db.get(ModuleGuard, guard_id)
     assert restored is not None
     assert restored.repair is None
     assert restored.enabled is True
 
-    # Module purge removes guards cleanly without FK errors
-    org_id = w.dept.org_id
-    for row in w.db.scalars(select(RelationshipEdge).where(RelationshipEdge.org_id == org_id)):
-        w.db.delete(row)
-    for row in w.db.scalars(select(CalculatedValue).where(CalculatedValue.org_id == org_id)):
-        w.db.delete(row)
-    for row in w.db.scalars(select(Record).where(Record.org_id == org_id)):
-        w.db.delete(row)
-    w.db.commit()
-    close_lifecycle(w.db, LifecycleTargetType.DEPARTMENT, w.dept.id, None)
-    purge_lifecycle(w.db, LifecycleTargetType.DEPARTMENT, w.dept.id, None)
-    assert w.db.get(ModuleGuard, guard_id) is None
+    # A module purge removes its guards without a foreign key error.
+    close_lifecycle(db, LifecycleTargetType.MODULE, world.module.id, None)
+    purge_lifecycle(db, LifecycleTargetType.MODULE, world.module.id, None)
+    db.expire_all()
+    assert db.get(ModuleGuard, guard_id) is None
