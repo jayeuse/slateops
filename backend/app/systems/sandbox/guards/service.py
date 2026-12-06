@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -382,11 +383,14 @@ def validate_guard_definition(
         if isinstance(cond.right, GuardLiteral) or (
             isinstance(cond.right, dict) and "literal" in cond.right
         ):
-            lit_val = (
-                cond.right.literal
-                if isinstance(cond.right, GuardLiteral)
-                else GuardLiteral.model_validate(cond.right).literal
-            )
+            try:
+                lit_val = (
+                    cond.right.literal
+                    if isinstance(cond.right, GuardLiteral)
+                    else GuardLiteral.model_validate(cond.right).literal
+                )
+            except ValidationError:
+                raise guard_invalid("The right-hand value must be {\"literal\": <value>}") from None
             stored_right = {"literal": _validate_literal(db, left_type, left_field, lit_val)}
         elif isinstance(cond.right, str):
             right_node = _parse_module_expr(cond.right, adapter)
