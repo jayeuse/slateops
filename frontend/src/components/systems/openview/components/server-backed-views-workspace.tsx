@@ -3357,8 +3357,8 @@ export default function ServerBackedViewsWorkspace({
           ? automationsCount === null
             ? null
             : automationsCount === 0
-              ? "no calculated fields yet"
-              : `${automationsCount} ${automationsCount === 1 ? "calculated field" : "calculated fields"}`
+              ? "nothing set up yet"
+              : `${automationsCount} ${automationsCount === 1 ? "item" : "items"}`
           : recordTotal === null
             ? null
             : `${recordTotal} ${recordTotal === 1 ? "record" : "records"}`,
