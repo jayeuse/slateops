@@ -33,6 +33,7 @@ from app.systems.sandbox.calculated import settle
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.schemas import FieldResponse
+from app.systems.sandbox.guards.service import guard_dependents
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.relationships.errors import RelationshipError
 from app.systems.sandbox.relationships.locking import (
@@ -342,11 +343,11 @@ def close_calculated_field(
         field = _locked_calculated_field(db, field_id)
         fields = service.active_fields(db, module.id)
         org_calc = service.org_calculated_fields(db, module.org_id)
-        used = service.dependents(org_calc, field)
+        used = service.dependents(org_calc, field) + guard_dependents(db, module.org_id, field)
         if used:
             raise service.conflict(
                 "field_in_use",
-                f"{field.name} is used by other calculated fields",
+                f"{field.name} is used by other calculated fields or guards",
                 dependents=used,
             )
         service.close_and_compact(db, field, fields)
