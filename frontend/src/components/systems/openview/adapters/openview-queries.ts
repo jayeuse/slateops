@@ -60,6 +60,8 @@ export const openViewKeys = {
     ["openview", "fields", moduleId, "first-page"] as const,
   fieldsAll: (moduleId: string) =>
     ["openview", "fields", moduleId, "all"] as const,
+  calculatedCheck: (moduleId: string, name: string, expression: string) =>
+    ["openview", "calculated-check", moduleId, { name, expression }] as const,
   moduleWorkspaces: ["openview", "module-workspace"] as const,
   moduleWorkspace: (moduleId: string) =>
     ["openview", "module-workspace", moduleId] as const,
