@@ -43,6 +43,11 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
   const notifyGroup = dialog.getByRole("group", {
     name: "Action 1: Notify people",
   });
+  // The starter picks nobody: the manager chooses who is told.
+  await expect(
+    notifyGroup.getByRole("checkbox", { name: "Manager" }),
+  ).not.toBeChecked();
+  await notifyGroup.getByRole("checkbox", { name: "Manager" }).check();
   await notifyGroup.getByLabel("Message").fill("Created {Employee}");
 
   await dialog.getByRole("button", { name: "Add action" }).click();
