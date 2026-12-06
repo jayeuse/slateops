@@ -32,6 +32,7 @@ from app.systems.openview.views.models import SavedView
 from app.systems.openview.worksheets.lifecycle import SHEET_LOCK_MODELS, purge_sheets
 from app.systems.platform.files.models import File
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork
+from app.systems.sandbox.calculated.repair import apply_close_repairs, clear_repairs
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.derived.models import SandboxDerivedObject
 from app.systems.sandbox.derived.sync import sync_derived_objects
@@ -407,6 +408,10 @@ def _execute(db: Session, plan: LifecyclePlan) -> LifecycleImpactResponse:
                     # SD10: the derived items follow, as previewed (close) or by R9 (reopen).
                     steps = planned_steps(current.derived_changes)
                     sync_derived_objects(db, instance, steps, current.actor_id)
+            if plan.operation is LifecycleOperation.CLOSE:
+                apply_close_repairs(db, current.rows, current.actor_id)  # spec 6, D16
+            elif plan.operation is LifecycleOperation.REOPEN:
+                clear_repairs(db)  # Q9: reopen restores what every reference allows
         if plan.target_type in (LifecycleTargetType.DEPARTMENT, LifecycleTargetType.MODULE):
             revoke_stale(db)
         db.commit()

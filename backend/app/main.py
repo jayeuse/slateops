@@ -74,6 +74,7 @@ from app.systems.manage.licensing.limits import feature_gate
 from app.systems.manage.licensing.router import router as license_router
 from app.systems.manage.workspace.router import router as workspace_router
 from app.systems.manage.workspace.security_router import router as workspace_security_router
+from app.systems.openview.automations.router import router as automations_router
 from app.systems.openview.charts.router import router as charts_router
 from app.systems.openview.dashboards.router import router as dashboards_router
 from app.systems.openview.reports.router import router as reports_router
@@ -282,6 +283,7 @@ def create_app() -> FastAPI:
         app.include_router(
             router, prefix="/api", dependencies=[Depends(feature_gate(Feature.REPORTS))]
         )
+    app.include_router(automations_router, prefix="/api")
     app.include_router(views_router, prefix="/api")
     app.include_router(worksheets_router, prefix="/api")
     app.include_router(worksheet_rows_router, prefix="/api")

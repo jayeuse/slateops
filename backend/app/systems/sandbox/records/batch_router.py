@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.systems.access.policy.checks import require_fresh_module_access
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
+from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
@@ -89,6 +90,9 @@ def _update_item(
             enqueue_record_event(db, record, previous=previous)
             notify_record_assignments(
                 db, record, previous=previous, fields=fields, readers=readers
+            )
+            settle_records(
+                db, [RecordChange(record=record, previous_data=previous)], cause=record_cause()
             )
             db.flush()
             return RecordBatchUpdated(

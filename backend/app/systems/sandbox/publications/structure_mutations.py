@@ -103,7 +103,11 @@ def sync_module_access_departments(db: Session, actor_id: UUID) -> None:
 def stage_bound_names_and_positions(
     db: Session, document: Any, bindings: Any, actor_id: UUID
 ) -> dict[tuple[str, str], tuple[str, int | None]]:
-    """Free active unique names and positions before applying swaps or reorders."""
+    """Free active unique names and positions before applying swaps or reorders.
+
+    Live manager-added fields have no binding, so their positions are staged too,
+    which frees the dense 0..n-1 range the bound fields are about to take (D5).
+    """
 
     desired = {
         "department": {item.id for item in document.design.departments},
@@ -140,8 +144,49 @@ def stage_bound_names_and_positions(
                 field.name = f"{staged}{field.id}"
                 field.position += 10_000_000
                 field.performed_by = actor_id
+    for binding in bindings["module"].values():
+        module = db.get(Module, binding.module_id)
+        if module is None or module.is_deleted:
+            continue
+        for field in db.scalars(
+            select(Field).where(
+                Field.module_id == module.id,
+                Field.is_deleted.is_(False),
+                Field.added_by_department_id.is_not(None),
+            )
+        ).all():
+            field.position += 10_000_000
+            field.performed_by = actor_id
     db.flush()
     return retired
+
+
+def place_unbound_fields(db: Session, modules: Mapping[str, Module], actor_id: UUID) -> None:
+    """Seat live manager-added fields after the bound ones (D5, AC-5).
+
+    A publish never closes or renames a live unbound field, so once the bound
+    fields hold their dense design positions, each live unbound field follows in
+    its previous relative order and the module stays contiguous from position 0.
+    """
+
+    for module in modules.values():
+        if module.is_deleted:
+            continue
+        live = db.scalars(
+            select(Field)
+            .where(Field.module_id == module.id, Field.is_deleted.is_(False))
+            .order_by(Field.position, Field.id)
+        ).all()
+        unbound = [field for field in live if field.added_by_department_id is not None]
+        if not unbound:
+            continue
+        start = len(live) - len(unbound)
+        for offset, field in enumerate(unbound):
+            if field.position == start + offset:
+                continue
+            field.position = start + offset
+            field.performed_by = actor_id
+    db.flush()
 
 
 def close_removed_structure(

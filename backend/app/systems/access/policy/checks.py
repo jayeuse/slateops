@@ -54,6 +54,16 @@ def module_level(db: Session, user: User, module_id: UUID) -> AccessLevel | None
     return effective_levels(db, user).module_level(module_id)
 
 
+def require_department_manage(db: Session, actor: User, department_id: UUID) -> None:
+    """Require department-level ``manage`` on one department; admins pass through
+    ``unrestricted`` and a guest never passes (automations D2, spec 3.1). Module-level
+    ``manage`` does not count: ``EffectiveAccess.department_level`` reads department
+    rows only, the rule charts ``locked_source`` applies today."""
+
+    if effective_levels(db, actor).department_level(department_id) != AccessLevel.MANAGE:
+        raise forbidden()
+
+
 def can_read_module(db: Session, user: User, module_id: UUID) -> bool:
     return module_level(db, user, module_id) is not None
 

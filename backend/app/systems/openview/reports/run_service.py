@@ -33,6 +33,7 @@ from app.systems.sandbox.records.query import (
     field_expression,
     projected_record,
     projected_record_query,
+    projected_value,
     validate_definition,
     validate_fields,
 )
@@ -250,7 +251,7 @@ def capture_report_snapshot(
                         "Unspecified"
                         if group_value is None
                         else format_cell(
-                            record.data.get(str(group_field.id)),
+                            projected_value(record, group_field),
                             group_field,
                             profile.timezone,
                             profile.locale,
@@ -264,7 +265,7 @@ def capture_report_snapshot(
                 try:
                     cells = [
                         format_cell(
-                            record.data.get(str(field.id)),
+                            projected_value(record, field),
                             field,
                             profile.timezone,
                             profile.locale,

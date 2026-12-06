@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.manage.licensing.limits import require_records
+from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
@@ -54,7 +55,8 @@ def selected_import_fields(
     active = {
         str(field.id): field
         for field in fields
-        if not field.is_deleted and FieldType(field.type) is not FieldType.RELATIONSHIP
+        if not field.is_deleted
+        and FieldType(field.type) not in {FieldType.RELATIONSHIP, FieldType.CALCULATED}
     }
     if any(str(field_id) not in active for _, field_id in mapping) or set(defaults) - active.keys():
         raise ValueError("Mapping and defaults must use active primitive fields in this module")
@@ -168,5 +170,8 @@ def create_import_records(db: Session, module_id: UUID, rows: list[PreparedImpor
             record,
             previous=None,
             fields=fields,
+        )
+        settle_records(
+            db, [RecordChange(record=record, previous_data=None)], cause=record_cause()
         )
         row.record_id = record.id

@@ -6,6 +6,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from app.systems.sandbox.designs.date_values import date_in_range, valid_date, valid_datetime
+from app.systems.sandbox.fields.calculated_config import calculated_config
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.numeric import numeric_matches_step
 
@@ -219,6 +220,8 @@ def field_config(field_type: FieldType, config: dict[str, Any]) -> dict[str, Any
             raise ValueError("Boolean fields only support defaultValue configuration")
         if "defaultValue" in config and not isinstance(config["defaultValue"], bool):
             raise ValueError("Boolean field defaultValue must be boolean")
+    elif field_type is FieldType.CALCULATED:
+        return calculated_config(config)
     elif config:
         raise ValueError("This field type does not support configuration")
     return config
@@ -240,6 +243,8 @@ def validate_relationship_metadata(field: Field) -> None:
             or field.config != {}
         ):
             raise ValueError("Relationship fields have invalid relationship metadata")
+    elif field_type is FieldType.CALCULATED and field.required:
+        raise ValueError("Calculated fields cannot be required")
     elif any(value is not None for value in metadata):
         raise ValueError("Primitive fields have invalid relationship metadata")
 
@@ -418,8 +423,10 @@ def _validate_user(value: Any, field: Field) -> str:
     return value
 
 
-def _validate_relationship(value: Any, field: Field) -> Any:
-    raise ValueError(f"Relationship field {field.id} is managed separately")
+def _validate_managed(value: Any, field: Field) -> Any:
+    raise ValueError(
+        f"{FieldType(field.type).value.capitalize()} field {field.id} is managed separately"
+    )
 
 
 def _validate_numeric_bounds(value: int | float, field: Field) -> None:
@@ -453,13 +460,14 @@ FIELD_VALIDATORS: dict[FieldType, FieldValidator] = {
     FieldType.DATETIME: _validate_datetime,
     FieldType.SELECT: _validate_select,
     FieldType.USER: _validate_user,
-    FieldType.RELATIONSHIP: _validate_relationship,
+    FieldType.RELATIONSHIP: _validate_managed,
+    FieldType.CALCULATED: _validate_managed,
 }
 
 
 def validate_field_value(field: Field, value: Any) -> Any:
     field_type = FieldType(field.type)
-    if value is None and field_type is not FieldType.RELATIONSHIP:
+    if value is None and field_type not in {FieldType.RELATIONSHIP, FieldType.CALCULATED}:
         if field.required:
             raise ValueError(f"Field {field.id} is required")
         return None
@@ -474,9 +482,9 @@ def validate_record_data(data: dict[str, Any], fields: list[Field]) -> None:
 
     for field in fields:
         key = str(field.id)
-        if FieldType(field.type) is FieldType.RELATIONSHIP:
+        if FieldType(field.type) in {FieldType.RELATIONSHIP, FieldType.CALCULATED}:
             if key in data:
-                raise ValueError(f"Relationship field {field.id} is managed separately")
+                _validate_managed(None, field)
             continue
         if field.required and (key not in data or data[key] is None):
             raise ValueError(f"Field {field.id} is required")

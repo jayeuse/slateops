@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.policy.scope import module_reader_ids
 from app.systems.access.users.models import User
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
@@ -25,7 +26,7 @@ def label_readers(db: Session, module_id: UUID, fields: Iterable[Field]) -> froz
     notifications and :class:`FieldDisplayResolver`.
     """
 
-    if any(FieldType(field.type) is FieldType.USER for field in fields):
+    if any(effective_type(field) is FieldType.USER for field in fields):
         return module_reader_ids(db, module_id)
     return None
 
@@ -46,7 +47,8 @@ class FieldDisplayResolver:
         readers: frozenset[UUID] | None = None,
     ) -> None:
         by_id = {str(field.id): field for field in fields}
-        self.types = {field_id: FieldType(field.type) for field_id, field in by_id.items()}
+        # A calculated field labels its values as its result type (spec 7).
+        self.types = {field_id: effective_type(field) for field_id, field in by_id.items()}
         self.options: dict[str, dict[str, str]] = {}
         for field_id, field in by_id.items():
             if self.types[field_id] is FieldType.SELECT:
@@ -73,7 +75,7 @@ class FieldDisplayResolver:
                 }
 
     def label(self, field: Field, value: Any) -> str:
-        return self._label(str(field.id), FieldType(field.type), value)
+        return self._label(str(field.id), effective_type(field), value)
 
     def _label(self, field_id: str, field_type: FieldType, value: Any) -> str:
         if field_type is FieldType.SELECT:

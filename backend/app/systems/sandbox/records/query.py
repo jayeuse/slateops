@@ -20,6 +20,7 @@ from sqlalchemy import (
     cast,
     func,
     literal,
+    literal_column,
     or_,
     select,
     true,
@@ -34,7 +35,9 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.listing.schemas import PaginationMetadata, StandardListResponse
 from app.systems.access.policy.checks import module_hidden, module_level
 from app.systems.access.users.models import User
+from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.designs.date_values import parse_datetime
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
 from app.systems.sandbox.modules.models import Module
@@ -61,6 +64,7 @@ class RecordProjection:
     is_deleted: bool
     performed_by: UUID | None
     data: dict[str, Any]
+    calculated: dict[str, Any]
 
 
 def invalid_view(message: str = "A referenced field has changed; repair the view") -> HTTPException:
@@ -110,15 +114,16 @@ def validate_fields(
         *definition.search_fields,
     ]:
         field = fields.get(reference.field_id)
-        if field is None or field.type != reference.expected_type:
+        # A calculated reference names the field's result type, never ``calculated``.
+        if field is None or effective_type(field) != reference.expected_type:
             raise invalid_view()
     for reference in extra_references:
         field = fields.get(reference.field_id)
-        if field is None or field.is_deleted or field.type != reference.expected_type:
+        if field is None or field.is_deleted or effective_type(field) != reference.expected_type:
             raise invalid_view()
     for reference in definition.search_fields:
         field = fields[reference.field_id]
-        if field.is_deleted or field.type not in SEARCHABLE_FIELD_TYPES:
+        if field.is_deleted or effective_type(field) not in SEARCHABLE_FIELD_TYPES:
             raise invalid_view("Search fields must be active text or select fields")
     for predicate in definition.filters:
         comparison_value(fields[predicate.field_id], predicate)
@@ -126,18 +131,18 @@ def validate_fields(
 
 
 def comparison_value(field: Field, predicate: QueryFilter) -> Any:
+    kind = effective_type(field)
     if predicate.operator in {"empty", "not_empty", "blank", "not_blank"}:
         return None
-    if predicate.operator in {"contains", "prefix", "suffix"} and field.type in (
-        *TEXT_LIKE_FIELD_TYPES,
-    ):
+    if predicate.operator in {"contains", "prefix", "suffix"} and kind in (*TEXT_LIKE_FIELD_TYPES,):
         if not isinstance(predicate.value, str):
             raise HTTPException(422, detail="Filter value does not match the field type")
         return predicate.value
     # Filtering historical values must not enforce current input length/range/required rules.
+    # A calculated field validates as its result type; its config holds no input rules.
     validator = Field(
         id=field.id,
-        type=field.type,
+        type=kind,
         required=False,
         config=field.config if field.type == FieldType.SELECT else {},
     )
@@ -145,25 +150,40 @@ def comparison_value(field: Field, predicate: QueryFilter) -> Any:
     try:
         normalized = [validate_field_value(validator, value) for value in values]
     except ValueError as error:
-        if field.type == FieldType.SELECT:
+        if kind == FieldType.SELECT:
             raise invalid_view("A referenced select option is no longer valid") from error
         raise HTTPException(422, detail="Filter value does not match the field type") from error
-    if field.type in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
+    if kind in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
         normalized = [Decimal(str(value)) for value in normalized]
-    elif field.type == FieldType.DATE:
+    elif kind == FieldType.DATE:
         normalized = [date.fromisoformat(value) for value in normalized]
-    elif field.type == FieldType.DATETIME:
+    elif kind == FieldType.DATETIME:
         normalized = [parse_datetime(value) for value in normalized]
     return normalized if isinstance(predicate.value, list) else normalized[0]
 
 
 def field_expression(field: Field) -> ColumnElement[Any]:
-    value = Record.data[str(field.id)].astext
-    if field.type in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
+    kind = effective_type(field)
+    if field.type == FieldType.CALCULATED:
+        # A stored value (D6) is read from the value table, never from ``records.data``.
+        # ``#>> '{}'`` unquotes the whole JSONB value, as an indexed ``.astext`` would.
+        value = (
+            select(CalculatedValue.__table__.c.value.op("#>>")(literal_column("'{}'::text[]")))
+            .where(
+                CalculatedValue.org_id == Record.org_id,
+                CalculatedValue.record_id == Record.id,
+                CalculatedValue.field_id == field.id,
+            )
+            .correlate(Record)
+            .scalar_subquery()
+        )
+    else:
+        value = Record.data[str(field.id)].astext
+    if kind in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
         return cast(value, Numeric())
-    if field.type == FieldType.DATE:
+    if kind == FieldType.DATE:
         return cast(value, Date())
-    if field.type == FieldType.DATETIME:
+    if kind == FieldType.DATETIME:
         has_explicit_timezone = value.op("~")(r"(Z|[+-][0-9]{2}:[0-9]{2})$")
         return type_cast(
             ColumnElement[Any],
@@ -172,7 +192,7 @@ def field_expression(field: Field) -> ColumnElement[Any]:
                 else_=func.timezone("UTC", cast(value, DateTime(timezone=False))),
             ),
         )
-    if field.type == FieldType.BOOLEAN:
+    if kind == FieldType.BOOLEAN:
         return cast(value, Boolean())
     return type_cast(ColumnElement[Any], value)
 
@@ -303,6 +323,33 @@ def _record_data_projection(field_ids: Sequence[UUID]) -> ColumnElement[Any]:
     )
 
 
+def _calculated_projection(field_ids: Sequence[UUID]) -> ColumnElement[Any]:
+    """The requested calculated values of one record, from the value table (spec 7).
+
+    The requested ids are not split by type here: a stored field has no value row, so
+    only the requested calculated ids contribute a key.
+    """
+
+    ids = tuple(dict.fromkeys(field_ids))
+    if not ids:
+        return literal({}, type_=JSONB)
+
+    selected_calculated = (
+        select(func.jsonb_object_agg(cast(CalculatedValue.field_id, String), CalculatedValue.value))
+        .where(
+            CalculatedValue.org_id == Record.org_id,
+            CalculatedValue.record_id == Record.id,
+            CalculatedValue.field_id.in_(ids),
+        )
+        .correlate(Record)
+        .scalar_subquery()
+    )
+    return type_coerce(
+        func.coalesce(selected_calculated, literal({}, type_=JSONB)),
+        JSONB,
+    )
+
+
 def projected_record_query(
     statement: Select[Record],
     definition: QueryDefinition,
@@ -322,6 +369,7 @@ def projected_record_query(
         Record.is_deleted.label("is_deleted"),
         Record.performed_by.label("performed_by"),
         _record_data_projection(field_ids).label("data"),
+        _calculated_projection(field_ids).label("calculated"),
         maintain_column_froms=True,
     )
 
@@ -336,7 +384,21 @@ def projected_record(row: Row[*tuple[Any, ...]]) -> RecordProjection:
         is_deleted=row.is_deleted,
         performed_by=row.performed_by,
         data=row.data,
+        calculated=row.calculated,
     )
+
+
+def projected_value(row: RecordProjection | Record, field: Field) -> Any:
+    """Read one field's value from a projection or a Record (spec 7).
+
+    Export and Report capture read this helper, never ``row.data`` directly, so a
+    calculated column shows its stored value. A Record carries none of those values.
+    """
+
+    if field.type == FieldType.CALCULATED:
+        values: dict[str, Any] | None = getattr(row, "calculated", None)
+        return (values or {}).get(str(field.id))
+    return row.data.get(str(field.id))
 
 
 def projected_record_response(

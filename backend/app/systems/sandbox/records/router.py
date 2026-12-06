@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any, cast
@@ -22,7 +23,9 @@ from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import includes
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.limits import require_records
-from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.calculated.models import CalculatedValue
+from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
+from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import parse_field_key, validate_record_data
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
@@ -192,6 +195,35 @@ def _active_fields(db: Session, module_id: UUID) -> list[Field]:
     return [field for field in _module_fields(db, module_id) if not field.is_deleted]
 
 
+def _calculated_field_ids(fields: list[Field]) -> list[UUID]:
+    return [field.id for field in fields if field.type == FieldType.CALCULATED]
+
+
+def _calculated_values(
+    db: Session,
+    org_id: UUID,
+    record_ids: Sequence[UUID],
+    field_ids: Sequence[UUID],
+) -> dict[UUID, dict[str, Any]]:
+    """One value-table query per page: ``{record_id: {field_id: value}}`` (spec 3.5).
+
+    A calculated value follows the access of its record (D9), so no check of its own.
+    """
+
+    if not record_ids or not field_ids:
+        return {}
+    by_record: dict[UUID, dict[str, Any]] = {}
+    for record_id, field_id, value in db.execute(
+        select(CalculatedValue.record_id, CalculatedValue.field_id, CalculatedValue.value).where(
+            CalculatedValue.org_id == org_id,
+            CalculatedValue.record_id.in_(record_ids),
+            CalculatedValue.field_id.in_(field_ids),
+        )
+    ):
+        by_record.setdefault(record_id, {})[str(field_id)] = value
+    return by_record
+
+
 def _validate_data(
     db: Session,
     module_id: UUID,
@@ -245,13 +277,29 @@ def list_records(
         statement = statement.where(Record.module_id == module_id)
     result = execute_standard_list(db, statement, params, RECORD_LIST_SPEC)
     resolvers: dict[UUID, FieldDisplayResolver] = {}
-    items: list[RecordResponse] = []
+    calculated_ids: set[UUID] = set()
     for record in result.items:
         if record.module_id not in resolvers:
-            resolvers[record.module_id] = FieldDisplayResolver(
-                db, record.module_id, _module_fields(db, record.module_id)
-            )
-        items.append(displayed_record(record, resolvers[record.module_id]))
+            fields = _module_fields(db, record.module_id)
+            resolvers[record.module_id] = FieldDisplayResolver(db, record.module_id, fields)
+            # Every calculated field of each module on the page is filled (spec 3.5).
+            calculated_ids.update(_calculated_field_ids(fields))
+    values = (
+        _calculated_values(
+            db,
+            result.items[0].org_id,
+            [record.id for record in result.items],
+            sorted(calculated_ids),
+        )
+        if result.items
+        else {}
+    )
+    items = [
+        displayed_record(record, resolvers[record.module_id]).model_copy(
+            update={"calculated": values.get(record.id, {})}
+        )
+        for record in result.items
+    ]
     return RecordListResponse.model_validate(
         {"items": items, "pagination": result.pagination},
         from_attributes=True,
@@ -265,9 +313,11 @@ def get_record(
     db: Annotated[Session, Depends(get_db)],
 ) -> RecordResponse:
     record = _record(db, user, record_id)
+    fields = _module_fields(db, record.module_id)
+    values = _calculated_values(db, record.org_id, [record.id], _calculated_field_ids(fields))
     return displayed_record(
-        record, FieldDisplayResolver(db, record.module_id, _module_fields(db, record.module_id))
-    )
+        record, FieldDisplayResolver(db, record.module_id, fields)
+    ).model_copy(update={"calculated": values.get(record.id, {})})
 
 
 @router.post("", response_model=RecordResponse, status_code=status.HTTP_201_CREATED)
@@ -295,6 +345,9 @@ def create_record(
     db.flush()
     enqueue_record_event(db, record, previous=None)
     notify_record_assignments(db, record, previous=None, fields=fields, readers=readers)
+    settle_records(
+        db, [RecordChange(record=record, previous_data=None)], cause=record_cause()
+    )
     # The resolver keeps what it needs from the fields, so the commit expiring them
     # costs no second read.
     resolver = FieldDisplayResolver(db, payload.module_id, fields, readers=readers)
@@ -342,6 +395,9 @@ def update_record(
             raise _record_validation_http_error(error) from error
         enqueue_record_event(db, record, previous=previous)
         notify_record_assignments(db, record, previous=previous, fields=fields, readers=readers)
+        settle_records(
+            db, [RecordChange(record=record, previous_data=previous)], cause=record_cause()
+        )
     resolver = FieldDisplayResolver(db, record.module_id, fields, readers=readers)
     _commit(db, "Unable to update record")
     return displayed_record(record, resolver)
