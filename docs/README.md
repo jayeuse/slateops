@@ -18,6 +18,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | Spec | State | Built in |
 |---|---|---|
 | [access-ui-ux-pass](specs/access-ui-ux-pass.md) | done | #60 |
+| [automations-calculated-fields](specs/automations-calculated-fields.md) | proposed | — |
 | [boards-relayout](specs/boards-relayout.md) | done | #69 |
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
