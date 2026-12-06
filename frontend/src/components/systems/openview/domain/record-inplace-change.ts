@@ -1,5 +1,6 @@
 import { ApiError, getApiFieldErrors } from "@/lib/api";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import { formatGuardRefusalMessage } from "../adapters/guards-api";
 import type {
   OpenViewDataSourceField,
   OpenViewRecord,
@@ -157,6 +158,8 @@ export function inPlaceFailure(
 ): InPlaceFailure {
   if (error instanceof ApiError && error.status === 412)
     return { kind: "conflict" };
+  const guardMessage = formatGuardRefusalMessage(error);
+  if (guardMessage) return { kind: "field", message: guardMessage };
   if (error instanceof ApiError && error.status === 422) {
     const fieldMessages = getApiFieldErrors(error);
     const own = fieldMessages[fieldId]?.[0];
@@ -226,6 +229,8 @@ export function deleteUndoFailure(
     error.message === "Record is not deleted"
   )
     return { kind: "already-restored" };
+  const guardMessage = formatGuardRefusalMessage(error);
+  if (guardMessage) return { kind: "refused", message: guardMessage };
   if (
     error instanceof ApiError &&
     (error.status === 422 || error.code === "record_validation_failed")

@@ -285,11 +285,24 @@ function invalidReason(
   result: Extract<RecordBatchResult, { status: "invalid" }>,
   fields: readonly Pick<Field, "id" | "name">[],
 ): string {
-  const error = result.errors[0];
-  if (!error) return "This value cannot be saved.";
-  const message = serverFieldMessage(error.message);
-  const named = fields.find((field) => field.id === error.fieldId);
-  return named ? `${named.name}: ${message}` : message;
+  if (result.errors.length === 0) return "This value cannot be saved.";
+  const parts: string[] = [];
+  const seen = new Set<string>();
+  for (const error of result.errors) {
+    const formatted =
+      error.code === "guard_refused"
+        ? error.message.trim()
+        : (() => {
+            const message = serverFieldMessage(error.message);
+            const named = fields.find((field) => field.id === error.fieldId);
+            return named ? `${named.name}: ${message}` : message;
+          })();
+    if (formatted && !seen.has(formatted)) {
+      seen.add(formatted);
+      parts.push(formatted);
+    }
+  }
+  return parts.length > 0 ? parts.join("; ") : "This value cannot be saved.";
 }
 
 function reasonFor(
@@ -297,8 +310,15 @@ function reasonFor(
   fields: readonly Pick<Field, "id" | "name">[],
 ): string {
   if (result?.status === "stale") return "Someone changed it";
-  if (result?.status === "invalid")
+  if (result?.status === "invalid") {
+    if (
+      result.errors.length > 0 &&
+      result.errors.every((error) => error.code === "guard_refused")
+    ) {
+      return `Refused: ${invalidReason(result, fields)}`;
+    }
     return `Not valid: ${invalidReason(result, fields)}`;
+  }
   return "You cannot change it";
 }
 

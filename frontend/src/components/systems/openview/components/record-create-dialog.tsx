@@ -7,7 +7,12 @@ import type {
   OpenViewQueryDefinition,
   OpenViewRecord,
 } from "../adapters/views-api";
+import {
+  recordGuardWarnings,
+  recordSaveErrorMessage,
+} from "../adapters/guards-api";
 import { createOpenViewRecord } from "../adapters/records-api";
+import { RecordGuardWarnings } from "../../shared/components/record-sheet";
 import { createStartingValues } from "../domain/create-starting-values";
 import {
   encodeRecordForm,
@@ -34,7 +39,6 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { apiErrorMessage } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 
 type RecordCreateDialogProps = {
@@ -156,9 +160,9 @@ function CreateForm({
       setErrors(serverErrors);
       if (Object.keys(serverErrors).length > 0) focusFirstInvalid();
       if (Object.keys(serverErrors).length === 0)
-        // The server's words never show (S1-C6); the shared path says it.
+        // Guard messages are server-authored; other errors use the shared plain copy.
         setError(
-          apiErrorMessage(caught, "The record could not be created."),
+          recordSaveErrorMessage(caught, "The record could not be created."),
           caught,
         );
     } finally {
@@ -180,21 +184,24 @@ function CreateForm({
         {lastCreated ? (
           // G7: a dialog change reports at the top of the dialog body. The
           // next success replaces it.
-          <Alert
-            variant="success"
-            className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5"
-          >
-            <span>{createdWords(titleOf(lastCreated))}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              className={statusLinkClassName}
-              disabled={pending !== null}
-              onClick={() => onOpenRecord(lastCreated)}
+          <div className="mb-4 flex flex-col gap-2">
+            <Alert
+              variant="success"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5"
             >
-              Open record
-            </Button>
-          </Alert>
+              <span>{createdWords(titleOf(lastCreated))}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                className={statusLinkClassName}
+                disabled={pending !== null}
+                onClick={() => onOpenRecord(lastCreated)}
+              >
+                Open record
+              </Button>
+            </Alert>
+            <RecordGuardWarnings warnings={recordGuardWarnings(lastCreated)} />
+          </div>
         ) : null}
         {error ? (
           <Alert

@@ -47,6 +47,7 @@ import {
   type OpenViewQueryDefinition,
 } from "../../openview/adapters/views-api";
 import {
+  formatImportRowIssue,
   prepareRecordCsv,
   type RecordCsv,
 } from "../adapters/record-import-api";
@@ -594,7 +595,7 @@ export default function ImportExport({
                     >
                       {row.errors.map((error, index) => (
                         <p key={index}>
-                          Row {row.row_number}: {error.message}
+                          {formatImportRowIssue(row.row_number, error)}
                         </p>
                       ))}
                     </div>

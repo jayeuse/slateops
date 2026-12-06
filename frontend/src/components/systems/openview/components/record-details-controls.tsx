@@ -29,6 +29,11 @@ import type {
   OpenViewRecord,
 } from "../adapters/views-api";
 import {
+  recordGuardWarnings,
+  recordSaveErrorMessage,
+} from "../adapters/guards-api";
+import { RecordGuardWarnings } from "../../shared/components/record-sheet";
+import {
   deleteOpenViewRecord,
   getOpenViewRecord,
   isStaleRecordSave,
@@ -433,7 +438,7 @@ export function RecordDetailsControls({
         if (Object.keys(errors).length > 0) focusFirstInvalid();
         if (Object.keys(errors).length === 0)
           setError(
-            apiErrorMessage(caught, "The record could not be saved."),
+            recordSaveErrorMessage(caught, "The record could not be saved."),
             caught,
           );
       }
@@ -850,6 +855,7 @@ export function RecordDetailsControls({
           }}
         >
           {metadataGuard}
+          <RecordGuardWarnings warnings={recordGuardWarnings(editing.source)} />
           {editing.stale ? (
             <Alert role="alert" variant="destructive">
               <p className="font-medium">

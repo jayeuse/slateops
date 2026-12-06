@@ -5,6 +5,11 @@ import {
 } from "@/components/systems/openview/components/live-record-cards";
 
 import { useId, useState, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
+import {
+  recordGuardWarnings,
+  type RecordGuardWarning,
+} from "@/components/systems/openview/adapters/guards-api";
 import type { OpenViewGroupSelector } from "@/components/systems/openview/adapters/analytics-api";
 import type {
   OpenViewDataSourceField,
@@ -160,6 +165,35 @@ export function recordTitle(
 }
 
 /**
+ * Renders synchronous `warn` guard messages attached to a record (AC-10, D9).
+ * Each warning renders as a `role="status"` line visible to all readers.
+ */
+export function RecordGuardWarnings({
+  warnings,
+}: {
+  warnings: readonly RecordGuardWarning[];
+}) {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {warnings.map((warning, index) => (
+        <p
+          key={`${warning.guardId}:${index}`}
+          role="status"
+          className="bg-warn-tint text-warn-text flex items-start gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] px-3 py-2 text-xs"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0"
+          />
+          <span>Warning: {warning.message}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The record sheet's body (OD7), shared by OpenView and Boards (BR83): the
  * Details, Linked records, Files, and History tabs, with only the open tab
  * scrolling. The sheet header, which
@@ -206,17 +240,23 @@ export function LiveRecordInspector({
     valueFor?: (field: OpenViewDataSourceField, labelId: string) => ReactNode,
   ) => {
     if (!record) return null;
+    const warnings = recordGuardWarnings(record);
+    const warningsSection =
+      warnings.length > 0 ? <RecordGuardWarnings warnings={warnings} /> : null;
     if (fields.length === 0) {
       return (
-        <Empty className="py-6">
-          <EmptyHeader>
-            <EmptyTitle>No readable fields in this view</EmptyTitle>
-            <EmptyDescription>
-              This view does not include any active fields to show for this
-              record.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <div className="flex min-w-0 flex-col gap-4">
+          {warningsSection}
+          <Empty className="py-6">
+            <EmptyHeader>
+              <EmptyTitle>No readable fields in this view</EmptyTitle>
+              <EmptyDescription>
+                This view does not include any active fields to show for this
+                record.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </div>
       );
     }
 
@@ -275,15 +315,16 @@ export function LiveRecordInspector({
         )
       ) : null;
 
-    if (storedList && calculatedSection) {
+    if (storedList || warningsSection || calculatedSection) {
       return (
         <div className="flex min-w-0 flex-col gap-4">
           {storedList}
+          {warningsSection}
           {calculatedSection}
         </div>
       );
     }
-    return storedList ?? calculatedSection;
+    return null;
   };
   const details = detailsRows();
 
