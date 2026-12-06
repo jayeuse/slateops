@@ -177,8 +177,8 @@ const rows: {
     },
     presentation: {
       label: "Automation: Payroll alert",
-      href: `/openview?section=views&module=${ids.module}&tab=automations`,
-      actionLabel: "Open automations",
+      href: `/openview?section=views&module=${ids.module}&record=${ids.result}`,
+      actionLabel: "Open record",
       timeLabel: "Scheduled",
     },
   },
