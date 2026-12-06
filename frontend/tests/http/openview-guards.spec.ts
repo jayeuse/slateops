@@ -41,13 +41,24 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   await firstCondition.getByLabel("Operator").selectOption(">");
   await firstCondition.getByLabel("Value", { exact: true }).fill("6000");
 
+  await expect(
+    dialog.getByText("Refuse the save when Tax is greater than 6000"),
+  ).toBeVisible();
+  await expect(dialog.getByText("What people will see")).toBeVisible();
+  await expect(dialog.getByText("Tax cannot exceed 6,000")).toBeVisible();
+
   await dialog.getByRole("button", { name: "Add guard" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
 
   const list = page.getByRole("list", { name: "Paylist guards" });
   await expect(list.getByText("High tax cap")).toBeVisible();
-  await expect(list.getByText("Tax > 6000")).toBeVisible();
+  await expect(
+    list.getByText("Refuse the save when Tax is greater than 6000"),
+  ).toBeVisible();
+  await expect(
+    list.getByText('Shows: "Tax cannot exceed 6,000"'),
+  ).toBeVisible();
   await expect(list.getByText("Refuse", { exact: true })).toBeVisible();
 
   await list.getByRole("button", { name: "Edit High tax cap" }).click();
@@ -58,11 +69,21 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
 
   await editDialog.getByRole("radio", { name: "Warn only" }).click();
   await editDialog.getByLabel("Message").fill("Tax is above target");
+  await expect(
+    editDialog.getByText("Warn when Tax is greater than 6000"),
+  ).toBeVisible();
+  await expect(
+    editDialog.getByText("Warning: Tax is above target"),
+  ).toBeVisible();
   await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(editDialog).toBeHidden();
   expect(api.state.guardPatches).toHaveLength(1);
 
   await expect(list.getByText("Warn", { exact: true })).toBeVisible();
+  await expect(
+    list.getByText("Warn when Tax is greater than 6000"),
+  ).toBeVisible();
+  await expect(list.getByText('Shows: "Tax is above target"')).toBeVisible();
 
   await list.getByRole("button", { name: "Delete High tax cap" }).click();
   const deleteDialog = page.getByRole("alertdialog");

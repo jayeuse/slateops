@@ -57,6 +57,11 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   await page.goto(paylistAutomationsUrl);
   await expect(page.getByRole("heading", { name: "Links" })).toBeVisible();
   await expect(page.getByText("Parent receivable")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Each Paylist picks one Receivable. A Receivable can have many Paylists.",
+    ),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Add link" }).click();
   const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
@@ -65,9 +70,20 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Receivable");
+  await expect(
+    dialog.getByText(
+      "Where it shows: a Receivable picker on every Paylist record",
+    ),
+  ).toBeVisible();
   await dialog
     .getByRole("combobox", { name: "Target module" })
     .selectOption(calculatedFieldIds.receivableModule);
+  await expect(
+    dialog.getByRole("radio", { name: "one Receivable" }),
+  ).toBeChecked();
+  await expect(
+    dialog.getByRole("radio", { name: "many Paylists" }),
+  ).toBeChecked();
   await dialog.getByRole("button", { name: "Add link", exact: true }).click();
 
   await expect(dialog).toBeHidden();
