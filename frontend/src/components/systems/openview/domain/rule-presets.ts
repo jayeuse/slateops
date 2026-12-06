@@ -44,7 +44,6 @@ export function getRulePresets(input: {
     statusOptions.find((opt) => opt.label.toLowerCase().includes("approve")) ??
     statusOptions[0];
   const firstWritable = writableFields[0];
-  const firstPerson = input.targets?.people[0];
   const firstLinkModule = input.targets?.modules.find(
     (mod) => mod.linksToThis.length > 0,
   );
@@ -64,7 +63,7 @@ export function getRulePresets(input: {
         actions: [
           {
             kind: "notify",
-            userIds: firstPerson ? [firstPerson.id] : [],
+            userIds: [],
             groupIds: [],
             userFieldIds: [],
             message: "",

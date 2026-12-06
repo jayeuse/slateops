@@ -80,7 +80,8 @@ test("getRulePresets builds the three starter examples as pure draft constructor
     actions: [
       {
         kind: "notify",
-        userIds: [userId],
+        // The example never picks a stranger: the manager chooses who is told.
+        userIds: [],
         groupIds: [],
         userFieldIds: [],
       },
