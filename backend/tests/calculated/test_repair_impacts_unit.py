@@ -621,3 +621,69 @@ def test_repair_queries_carry_explicit_organization_filter(
             else ""
         )
         assert "org_id" in where_clause, f"Missing explicit org_id filter in: {compiled}"
+
+
+def test_rollup_and_lookup_repair_on_closing_link_source_field_and_relationship_publish() -> None:
+    """Spec 6: closing a link gives link_closed; closing a rollup source field gives field_closed;
+    publication_closing_ids handles relationship closes."""
+
+    repair_impacts = _api("repair_impacts")
+    publication_closing_ids = _api("publication_closing_ids")
+    from app.systems.sandbox.publications.models import SandboxBinding
+
+    salary, link, remaining, lookup_field = uuid7(), uuid7(), uuid7(), uuid7()
+    budget = uuid7()
+    fields = [
+        _field(salary, "Salary", position=0, module_id=OTHER_MODULE_ID),
+        _field(budget, "Budget", position=0, module_id=MODULE_ID),
+        _field(
+            link,
+            "Paylists",
+            position=1,
+            module_id=OTHER_MODULE_ID,
+            field_type=FieldType.RELATIONSHIP,
+        ),
+        _field(
+            remaining,
+            "Remaining",
+            position=1,
+            module_id=MODULE_ID,
+            field_type=FieldType.CALCULATED,
+            expression=f"{_ref(budget)} - SUM({{l:{link}:in:{salary}}})",
+        ),
+        _field(
+            lookup_field,
+            "Client budget",
+            position=2,
+            module_id=OTHER_MODULE_ID,
+            field_type=FieldType.CALCULATED,
+            expression=f"{{l:{link}:out:{budget}}}",
+        ),
+    ]
+
+    link_impacts = repair_impacts(_Session(fields), {link}, set(), set())
+    assert {_dependent(item) for item in link_impacts} == {
+        ("calculated_field", remaining, "Remaining", "link_closed", link),
+        ("calculated_field", lookup_field, "Client budget", "link_closed", link),
+    }
+
+    salary_impacts = repair_impacts(_Session(fields), {salary}, set(), set())
+    assert [_dependent(item) for item in salary_impacts] == [
+        ("calculated_field", remaining, "Remaining", "field_closed", salary)
+    ]
+
+    changes = [
+        PublicationChange(kind="relationship", action="close", sandbox_id="rel-1", label="Paylists")
+    ]
+    bindings = {
+        "field": {},
+        "module": {},
+        "relationship": {
+            "rel-1": SandboxBinding(
+                org_id=ORG_ID, kind="relationship", sandbox_id="rel-1", field_id=link
+            )
+        },
+    }
+    closing_fields, closing_modules = publication_closing_ids(changes, bindings)
+    assert closing_fields == {link}
+    assert closing_modules == set()
