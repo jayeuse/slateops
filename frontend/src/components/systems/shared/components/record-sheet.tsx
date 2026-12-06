@@ -155,6 +155,16 @@ export function recordTitle(
     : `Record ${record.id.slice(0, 8)}`;
 }
 
+function isCalculatedInRepair(
+  field: Pick<OpenViewDataSourceField, "type" | "config">,
+): boolean {
+  return (
+    field.type === "calculated" &&
+    field.config.repair !== null &&
+    field.config.repair !== undefined
+  );
+}
+
 /**
  * The record sheet's body (OD7), shared by OpenView and Boards (BR83): the
  * Details, Linked records, Files, and History tabs, with only the open tab
@@ -191,14 +201,35 @@ export function LiveRecordInspector({
   // A History tab that went away shows Details instead.
   const shownTab =
     tab === "history" && !controls?.canReadHistory ? "details" : tab;
+  const storedFields = fields.filter((field) => field.type !== "calculated");
+  const calculatedFields = fields.filter(
+    (field) => field.type === "calculated",
+  );
+  const calculatedHeadingId = `${rowPrefix}-calculated-heading`;
+
   // `valueFor` gives a row its in-place control, or null for a plain value.
   const detailsRows = (
     valueFor?: (field: OpenViewDataSourceField, labelId: string) => ReactNode,
-  ) =>
-    record ? (
-      fields.length > 0 ? (
+  ) => {
+    if (!record) return null;
+    if (fields.length === 0) {
+      return (
+        <Empty className="py-6">
+          <EmptyHeader>
+            <EmptyTitle>No readable fields in this view</EmptyTitle>
+            <EmptyDescription>
+              This view does not include any active fields to show for this
+              record.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      );
+    }
+
+    const storedList =
+      storedFields.length > 0 ? (
         <dl className="divide-y">
-          {fields.map((field) => {
+          {storedFields.map((field) => {
             const labelId = `${rowPrefix}-${field.id}-label`;
             const control = valueFor?.(field, labelId);
             return (
@@ -212,7 +243,6 @@ export function LiveRecordInspector({
                 <dd className="min-w-0 text-sm wrap-anywhere">
                   {control ?? (
                     // One date format and people in ink, as in the table (OD6).
-                    // A calculated value formats as its result type (D6).
                     <RecordPersonCard row={record} field={field} inline>
                       {formatOpenViewFieldValue(
                         openViewRecordFieldValue(record, field),
@@ -226,18 +256,64 @@ export function LiveRecordInspector({
             );
           })}
         </dl>
-      ) : (
-        <Empty className="py-6">
-          <EmptyHeader>
-            <EmptyTitle>No readable fields in this view</EmptyTitle>
-            <EmptyDescription>
-              This view does not include any active fields to show for this
-              record.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )
-    ) : null;
+      ) : null;
+
+    const calculatedSection =
+      calculatedFields.length > 0 ? (
+        <section
+          aria-labelledby={calculatedHeadingId}
+          className={cn(
+            "flex min-w-0 flex-col gap-1",
+            storedFields.length > 0 && "border-t pt-4",
+          )}
+        >
+          <h3 id={calculatedHeadingId} className="text-sm font-medium">
+            Calculated
+          </h3>
+          <dl className="divide-y">
+            {calculatedFields.map((field) => {
+              const labelId = `${rowPrefix}-${field.id}-label`;
+              return (
+                <div
+                  key={field.id}
+                  className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+                >
+                  <dt id={labelId} className="text-muted-foreground text-sm">
+                    {field.name}
+                  </dt>
+                  <dd className="min-w-0 text-sm wrap-anywhere">
+                    {isCalculatedInRepair(field) ? (
+                      <span className="text-warn-text font-medium">
+                        Needs repair
+                      </span>
+                    ) : (
+                      // A calculated value formats as its result type (D6).
+                      <RecordPersonCard row={record} field={field} inline>
+                        {formatOpenViewFieldValue(
+                          openViewRecordFieldValue(record, field),
+                          openViewEffectiveFieldType(field),
+                          region,
+                        )}
+                      </RecordPersonCard>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      ) : null;
+
+    if (storedList && calculatedSection) {
+      return (
+        <div className="flex min-w-0 flex-col gap-4">
+          {storedList}
+          {calculatedSection}
+        </div>
+      );
+    }
+    return storedList ?? calculatedSection;
+  };
   const details = detailsRows();
 
   const status = (
