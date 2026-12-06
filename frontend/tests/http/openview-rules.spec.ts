@@ -517,6 +517,17 @@ test("department Automations index lists rules of two modules and links to each 
   const rulesRegion = page.getByRole("region", { name: "Rules" });
   await expect(rulesRegion).toBeVisible();
   await expect(rulesRegion.getByText("Watch budget")).toBeVisible();
+
+  // "Add a rule" lands on the module with the new-rule panel open, once.
+  await page.goBack();
+  await page.getByRole("link", { name: "Add a rule in Receivable" }).click();
+  const newRule = page.getByRole("dialog", {
+    name: "New rule for everyone on Receivable",
+  });
+  await expect(newRule).toBeVisible();
+  await expect(page).not.toHaveURL(/add=rule/);
+  await page.keyboard.press("Escape");
+  await expect(newRule).toBeHidden();
 });
 
 test("AC-24 a new rule panel keeps its starter chips and closes without a prompt when its data arrives late", async ({

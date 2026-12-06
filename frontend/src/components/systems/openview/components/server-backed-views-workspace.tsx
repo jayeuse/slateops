@@ -2988,6 +2988,28 @@ export default function ServerBackedViewsWorkspace({
       ),
     ),
   });
+  // The department page's "Add a rule" lands here and opens the new-rule panel.
+  const addRuleRequested = searchParams.get("add") === "rule";
+  useEffect(() => {
+    if (!addRuleRequested || !automationsTab) return;
+    if (!canManageCalculated || !automationsReady || !hasAutomations) return;
+    if (!moduleId || !moduleName || requestedModule !== moduleId) return;
+    ruleEditorOpenerRef.current = null;
+    setRuleEditor({ moduleId, moduleName, mode: "create" });
+    // Used once: closing the panel or reloading must not reopen it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url);
+  }, [
+    addRuleRequested,
+    automationsTab,
+    canManageCalculated,
+    automationsReady,
+    hasAutomations,
+    moduleId,
+    moduleName,
+    requestedModule,
+  ]);
   const [pendingCreatedField, setPendingCreatedField] = useState<{
     moduleId: string;
     field: CalculatedField;

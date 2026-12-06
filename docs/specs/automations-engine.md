@@ -324,7 +324,7 @@ At 390px the panel is full screen, rows stack one control per line, every contro
 
 ### 7.3 Department index (D3)
 
-`components/department-automations.tsx` in the OpenView department page, managers only: rows grouped by module with the same sentence and state, each linking to `?section=views&module=<id>&tab=automations`. Data: `list_department_automations`.
+`components/department-automations.tsx` in the OpenView department page, managers only: every module of the department (the sidebar's list), each with its rules as rows with the same sentence and state, linking to `?section=views&module=<id>&tab=automations`, or "No rules yet". Each module has **Add a rule**, which opens that tab with the new-rule panel (`&add=rule`, removed once used). With more rules still to load, only modules with a loaded rule show. Data: `list_department_automations`.
 
 ### 7.4 Data layer
 

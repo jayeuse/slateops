@@ -369,3 +369,25 @@ test("AC-E12 DepartmentAutomationsBody groups rules by module and links each row
     `/openview?section=views&amp;module=${disbModuleId}&amp;tab=automations`,
   );
 });
+
+test("DepartmentAutomationsBody lists every module, with or without rules, and a way to add a rule to each", () => {
+  const html = staticMarkup(DepartmentAutomationsBody, {
+    departmentName: "Payroll",
+    modules: [
+      { id: moduleId, name: "Paylist" },
+      { id: disbModuleId, name: "Receivable" },
+    ],
+    rules: [],
+    loading: false,
+    error: null,
+    region,
+    onRetry: () => {},
+  });
+
+  expect(html).toContain("Add a rule in Paylist");
+  expect(html).toContain("Add a rule in Receivable");
+  expect(html).toContain(
+    `/openview?section=views&amp;module=${moduleId}&amp;tab=automations&amp;add=rule`,
+  );
+  expect(html).not.toContain("No rules in this department yet");
+});

@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Zap } from "lucide-react";
+import { ArrowRight, Plus, Zap } from "lucide-react";
 
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import {
@@ -87,6 +87,8 @@ function DepartmentRulesSkeleton() {
 
 export type DepartmentAutomationsBodyProps = {
   departmentName: string;
+  /** Every module of the department, listed whether or not it has a rule. */
+  modules?: readonly { id: string; name: string }[];
   rules: readonly ModuleAutomation[];
   fieldsByModule?: Readonly<Record<string, readonly OpenViewDataSourceField[]>>;
   targetsByModule?: Readonly<Record<string, AutomationTargets | undefined>>;
@@ -102,6 +104,7 @@ export type DepartmentAutomationsBodyProps = {
 /** Presentational OpenView department Automations index grouped by module (D3, AC-E12). */
 export function DepartmentAutomationsBody({
   departmentName,
+  modules = [],
   rules,
   fieldsByModule = {},
   targetsByModule = {},
@@ -119,6 +122,14 @@ export function DepartmentAutomationsBody({
       string,
       { moduleId: string; moduleName: string; rules: ModuleAutomation[] }
     >();
+    // With more rules to load, a module without one here may still have some.
+    for (const entry of hasMore ? [] : modules) {
+      byModule.set(entry.id, {
+        moduleId: entry.id,
+        moduleName: entry.name,
+        rules: [],
+      });
+    }
     for (const rule of rules) {
       const existing = byModule.get(rule.moduleId);
       if (existing) {
@@ -142,15 +153,16 @@ export function DepartmentAutomationsBody({
             a.id.localeCompare(b.id),
         ),
       }));
-  }, [rules]);
+  }, [modules, rules, hasMore]);
 
+  const ruledModules = groups.filter((group) => group.rules.length > 0).length;
   const description = loading
     ? undefined
     : error
       ? undefined
-      : groups.length === 0
+      : rules.length === 0
         ? "No rules yet"
-        : `${rules.length} ${rules.length === 1 ? "rule" : "rules"} across ${groups.length} ${groups.length === 1 ? "module" : "modules"}`;
+        : `${rules.length} ${rules.length === 1 ? "rule" : "rules"} across ${ruledModules} ${ruledModules === 1 ? "module" : "modules"}`;
 
   return (
     <div className="openview-ui slim-ui flex min-h-0 min-w-0 flex-col xl:flex-1">
@@ -212,66 +224,83 @@ export function DepartmentAutomationsBody({
                       >
                         {group.moduleName}
                       </h2>
-                      <span className="text-muted-foreground text-xs tabular-nums">
-                        {group.rules.length}{" "}
-                        {group.rules.length === 1 ? "rule" : "rules"}
-                      </span>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                      >
+                        <Link
+                          href={
+                            `${moduleAutomationsHref(group.moduleId)}&add=rule` as Route
+                          }
+                          aria-label={`Add a rule in ${group.moduleName}`}
+                        >
+                          <Plus aria-hidden="true" />
+                          Add a rule
+                        </Link>
+                      </Button>
                     </div>
 
-                    <Card className="w-full min-w-0 self-auto overflow-hidden">
-                      <ul
-                        aria-label={`${group.moduleName} automations`}
-                        className="divide-border flex min-w-0 flex-col divide-y"
-                      >
-                        {group.rules.map((rule) => {
-                          const href = moduleAutomationsHref(rule.moduleId);
-                          const sentenceId = `${id}-rule-${rule.id}`;
-                          const parts = ruleSentenceParts(rule, {
-                            moduleName: group.moduleName,
-                            fields: fieldsByModule[rule.moduleId] ?? [],
-                            targets: targetsByModule[rule.moduleId],
-                          });
-                          return (
-                            <li key={rule.id} className="min-w-0">
-                              <Link
-                                href={href as Route}
-                                scroll={false}
-                                aria-describedby={sentenceId}
-                                className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 min-w-0 flex-col gap-2 px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                              >
-                                <div className="min-w-0 flex-1 space-y-1">
-                                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                    <Zap
-                                      aria-hidden="true"
-                                      className="text-muted-foreground size-4 shrink-0"
-                                    />
-                                    <span className="min-w-0 truncate text-sm font-medium">
-                                      {rule.name}
-                                    </span>
-                                    <RuleRowStatusBadges
-                                      rule={rule}
-                                      region={region}
+                    {group.rules.length === 0 ? (
+                      <p className="bg-card/50 border-border text-muted-foreground rounded-[var(--radius)] border border-dashed px-4 py-3 text-sm">
+                        No rules yet
+                      </p>
+                    ) : (
+                      <Card className="w-full min-w-0 self-auto overflow-hidden">
+                        <ul
+                          aria-label={`${group.moduleName} automations`}
+                          className="divide-border flex min-w-0 flex-col divide-y"
+                        >
+                          {group.rules.map((rule) => {
+                            const href = moduleAutomationsHref(rule.moduleId);
+                            const sentenceId = `${id}-rule-${rule.id}`;
+                            const parts = ruleSentenceParts(rule, {
+                              moduleName: group.moduleName,
+                              fields: fieldsByModule[rule.moduleId] ?? [],
+                              targets: targetsByModule[rule.moduleId],
+                            });
+                            return (
+                              <li key={rule.id} className="min-w-0">
+                                <Link
+                                  href={href as Route}
+                                  scroll={false}
+                                  aria-describedby={sentenceId}
+                                  className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 min-w-0 flex-col gap-2 px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                                >
+                                  <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                      <Zap
+                                        aria-hidden="true"
+                                        className="text-muted-foreground size-4 shrink-0"
+                                      />
+                                      <span className="min-w-0 truncate text-sm font-medium">
+                                        {rule.name}
+                                      </span>
+                                      <RuleRowStatusBadges
+                                        rule={rule}
+                                        region={region}
+                                      />
+                                    </div>
+                                    <SentencePartsText
+                                      id={sentenceId}
+                                      parts={parts}
+                                      className="text-xs leading-relaxed wrap-anywhere"
                                     />
                                   </div>
-                                  <SentencePartsText
-                                    id={sentenceId}
-                                    parts={parts}
-                                    className="text-xs leading-relaxed wrap-anywhere"
-                                  />
-                                </div>
-                                <span className="text-action-text inline-flex shrink-0 items-center gap-1 text-xs font-medium">
-                                  Open in {group.moduleName}
-                                  <ArrowRight
-                                    aria-hidden="true"
-                                    className="size-3.5"
-                                  />
-                                </span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </Card>
+                                  <span className="text-action-text inline-flex shrink-0 items-center gap-1 text-xs font-medium">
+                                    Open in {group.moduleName}
+                                    <ArrowRight
+                                      aria-hidden="true"
+                                      className="size-3.5"
+                                    />
+                                  </span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </Card>
+                    )}
                   </section>
                 );
               })}
@@ -513,10 +542,13 @@ export default function DepartmentAutomations() {
   return (
     <DepartmentAutomationsBody
       departmentName={departmentName}
+      modules={
+        readable?.find((dept) => dept.id === effectiveDepartmentId)?.modules
+      }
       rules={rules}
       fieldsByModule={fieldsByModule}
       targetsByModule={targetsByModule}
-      loading={rulesQuery.isPending}
+      loading={rulesQuery.isPending || modulesQuery.isPending}
       error={rulesQuery.isError ? rulesQuery.error : null}
       region={displayRegion}
       hasMore={hasMore}
