@@ -54,6 +54,16 @@ const resultSchema = z
 export type ImportResultRow = z.output<typeof rowSchema>;
 export type ImportResult = z.output<typeof resultSchema>;
 
+/** Formats an import row validation or guard issue for display. */
+export function formatImportRowIssue(
+  rowNumber: number,
+  error: { code: string; message: string },
+): string {
+  return error.code === "guard_refused"
+    ? `Row ${rowNumber}: Refused by guard — ${error.message}`
+    : `Row ${rowNumber}: ${error.message}`;
+}
+
 export function importBatches(
   envelope: ImportEnvelope,
   rows: readonly CsvRow[],

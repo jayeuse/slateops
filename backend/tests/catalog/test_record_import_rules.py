@@ -122,6 +122,31 @@ def test_import_mapping_and_defaults_must_name_active_primitive_fields(
         selected_import_fields(list(fields.values()), mapping, defaults)
 
 
+def test_import_mapping_and_defaults_refuse_calculated_fields() -> None:
+    """U3, spec 1.1: an import mapping or default never targets a calculated field, because
+    a person never types a calculated value (AC-3, D6). A module with a calculated field
+    still imports its primitive columns."""
+
+    module_id = uuid7()
+    title = make_field(module_id)
+    calculated = make_field(
+        module_id,
+        FieldType.CALCULATED,
+        config={
+            "expression": "{f:0190f2c4-0000-7000-8000-000000000002}",
+            "kind": "formula",
+            "result_type": "number",
+            "repair": None,
+        },
+    )
+
+    assert selected_import_fields([title, calculated], [(0, title.id)], {}) == {0: title}
+    with pytest.raises(ValueError, match=f"^{_NOT_ACTIVE}$"):
+        selected_import_fields([title, calculated], [(0, calculated.id)], {})
+    with pytest.raises(ValueError, match=f"^{_NOT_ACTIVE}$"):
+        selected_import_fields([title, calculated], [(0, title.id)], {str(calculated.id): 0})
+
+
 def test_import_mapping_selects_each_column_field() -> None:
     fields = _module_fields()
 

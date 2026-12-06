@@ -19,6 +19,12 @@ class RecordUpdate(BaseModel):
     data: dict[str, Any] | None = None
 
 
+class RecordGuardWarning(BaseModel):
+    guard_id: UUID
+    record_id: UUID
+    message: str
+
+
 class RecordResponse(RecordCreate):
     id: UUID
     created_at: datetime
@@ -27,6 +33,10 @@ class RecordResponse(RecordCreate):
     is_deleted: bool
     performed_by: UUID | None
     display_values: dict[str, str] = Field(default_factory=dict)
+    # Stored calculated values travel beside ``data``, never inside it (spec 1.3).
+    # Both are additive, so a response without them validates as before.
+    calculated: dict[str, Any] = Field(default_factory=dict)
+    guard_warnings: list[RecordGuardWarning] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 

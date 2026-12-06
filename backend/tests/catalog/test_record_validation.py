@@ -680,6 +680,112 @@ def test_shared_record_field_validation_cases(case: dict[str, Any]) -> None:
         validate_field_value(field, case["invalid"])
 
 
+_CALCULATED_SOURCE_FIELD = "0192f0c4-6b1e-7c3a-9d2e-000000000001"
+_CALCULATED_REPAIR_FIELD = "0192f0c4-6b1e-7c3a-9d2e-000000000002"
+_CALCULATED_OPERAND_FIELD = "0192f0c4-6b1e-7c3a-9d2e-000000000003"
+
+
+def _calculated_config(**overrides: Any) -> dict[str, Any]:
+    """The spec 1.1 ``fields.config`` shape for a calculated field."""
+
+    config: dict[str, Any] = {
+        "expression": f"{{f:{_CALCULATED_OPERAND_FIELD}}}",
+        "kind": "formula",
+        "result_type": "number",
+        "repair": None,
+    }
+    config.update(overrides)
+    return config
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        _calculated_config(),
+        _calculated_config(kind="rollup", result_type="decimal"),
+        _calculated_config(
+            kind="lookup",
+            result_type="text",
+            source_field_id=_CALCULATED_SOURCE_FIELD,
+            repair={"reason": "field_retyped", "field_id": _CALCULATED_REPAIR_FIELD},
+        ),
+    ],
+    ids=["formula", "rollup", "lookup-in-repair"],
+)
+def test_calculated_field_config_accepts_the_spec_shape(config: dict[str, Any]) -> None:
+    """U3, spec 1.1, AC-3, D6: a calculated field accepts its documented config."""
+
+    assert field_config(FieldType.CALCULATED, config) == config
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {**_calculated_config(), "minimum": 0},
+        _calculated_config(kind="count"),
+        _calculated_config(result_type="currency"),
+        _calculated_config(source_field_id=_CALCULATED_SOURCE_FIELD),
+        _calculated_config(
+            repair={"reason": "module_archived", "field_id": _CALCULATED_REPAIR_FIELD}
+        ),
+    ],
+    ids=["extra-key", "bad-kind", "bad-result-type", "source-on-formula", "bad-repair-reason"],
+)
+def test_calculated_field_config_refuses_other_shapes(config: dict[str, Any]) -> None:
+    """U3, spec 1.1: extra keys, a bad kind or result type, a non-lookup source, and an
+    unknown repair reason are refused (AC-3, D6)."""
+
+    # Spec 1.1 fixes no message for this refusal; require a reasoned refusal only.
+    with pytest.raises(ValueError, match=".+"):
+        field_config(FieldType.CALCULATED, config)
+
+
+@pytest.mark.parametrize("value", [0, 12.5, "text", False])
+def test_calculated_values_are_never_stored(value: object) -> None:
+    """U3, spec 1.1: any value for a calculated field is refused, because a person never
+    types one and the stored value lives in the value table (AC-3, D6)."""
+
+    field = make_field(uuid7(), FieldType.CALCULATED, config=_calculated_config())
+
+    # Spec 1.1 fixes no message for this refusal; require a reasoned refusal only.
+    with pytest.raises(ValueError, match=".+"):
+        validate_field_value(field, value)
+    with pytest.raises(ValueError, match=".+"):
+        validate_record_data({str(field.id): value}, [field])
+
+
+def test_record_mutation_refuses_a_calculated_key_as_read_only() -> None:
+    """U3, spec 1.1: ``data`` naming a calculated field is refused with
+    ``calculated_field_read_only``, like the relationship rule (AC-3, D6)."""
+
+    module_id = uuid7()
+    text = make_field(module_id)
+    calculated = make_field(module_id, FieldType.CALCULATED, config=_calculated_config())
+
+    with pytest.raises(RecordValidationError) as raised:
+        validate_record_mutation(
+            {str(calculated.id): 5, str(text.id): "ok"},
+            {},
+            [text, calculated],
+        )
+
+    assert [issue.code for issue in raised.value.issues] == ["calculated_field_read_only"]
+    assert raised.value.issues[0].field_id == calculated.id
+
+
+def test_record_mutation_ignores_a_calculated_field_the_data_does_not_name() -> None:
+    """U3, spec 1.1: a module with a calculated field keeps its other values unchanged
+    when ``data`` names no calculated key (preserved behavior, AC-3, D6)."""
+
+    module_id = uuid7()
+    text = make_field(module_id)
+    calculated = make_field(module_id, FieldType.CALCULATED, config=_calculated_config())
+
+    assert validate_record_mutation({str(text.id): "ok"}, {}, [text, calculated]) == {
+        str(text.id): "ok"
+    }
+
+
 def test_record_patch_rejects_type_changed_closed_integer_value() -> None:
     module = make_module()
     closed = make_field(module.id, FieldType.INTEGER, deleted=True)

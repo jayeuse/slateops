@@ -1,13 +1,27 @@
 "use client";
 
-import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useSyncExternalStore,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { Calculator, ChevronDown } from "lucide-react";
 import type {
   OpenViewDataSourceField,
   OpenViewPresentation,
   OpenViewRecord,
 } from "../adapters/views-api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { TablePagination } from "@/components/ui/table-pagination";
 import {
   Table,
@@ -23,7 +37,10 @@ import {
   NewRecordTag,
   RecordPersonCard,
 } from "./live-record-cards";
-import { openViewRecordFieldValue } from "../domain/record-display";
+import {
+  openViewEffectiveFieldType,
+  openViewRecordFieldValue,
+} from "../domain/record-display";
 import { selectionLabel } from "../domain/record-batch-change";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
@@ -89,6 +106,16 @@ type LiveRecordResultsProps = {
   onOpenRecord: (recordId: string) => void;
   onPageIndexChange: (pageIndex: number) => void;
   onPageSizeChange: (pageSize: number) => void;
+  /** Manager-only: opens the calculated-field editor from the table header. */
+  onAddCalculated?: ((trigger: HTMLElement | null) => void) | null;
+  /** Manager-only: opens the editor for a calculated column from its header menu. */
+  onEditCalculated?:
+    | ((field: OpenViewDataSourceField, trigger: HTMLElement | null) => void)
+    | null;
+  /** Manager-only: opens the delete confirmation for a calculated column. */
+  onDeleteCalculated?:
+    | ((field: OpenViewDataSourceField, trigger: HTMLElement | null) => void)
+    | null;
 };
 
 export type ChoiceCellRenderer = (
@@ -172,6 +199,120 @@ function RowCheckbox({
   );
 }
 
+function isCalculatedInRepair(
+  field: Pick<OpenViewDataSourceField, "type" | "config">,
+): boolean {
+  return (
+    field.type === "calculated" &&
+    field.config.repair !== null &&
+    field.config.repair !== undefined
+  );
+}
+
+export type CalculatedColumnMenuItem = {
+  kind: "edit" | "delete";
+  label: string;
+};
+
+/** Menu items for a manager's calculated column header menu. */
+export function calculatedColumnMenuItems(
+  field: Pick<OpenViewDataSourceField, "type" | "config">,
+  actions: { canEdit: boolean; canDelete: boolean },
+): CalculatedColumnMenuItem[] {
+  const items: CalculatedColumnMenuItem[] = [];
+  if (actions.canEdit) {
+    items.push({
+      kind: "edit",
+      label: isCalculatedInRepair(field) ? "Fix formula" : "Edit formula",
+    });
+  }
+  if (actions.canDelete) {
+    items.push({ kind: "delete", label: "Delete" });
+  }
+  return items;
+}
+
+function CalculatedColumnHeader({
+  field,
+  onEdit,
+  onDelete,
+}: {
+  field: OpenViewDataSourceField;
+  onEdit:
+    | ((field: OpenViewDataSourceField, trigger: HTMLElement | null) => void)
+    | null;
+  onDelete:
+    | ((field: OpenViewDataSourceField, trigger: HTMLElement | null) => void)
+    | null;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const inRepair = isCalculatedInRepair(field);
+  const items = calculatedColumnMenuItems(field, {
+    canEdit: onEdit !== null,
+    canDelete: onDelete !== null,
+  });
+  const icon = (
+    <Calculator
+      role="img"
+      aria-label="Calculated"
+      className="text-muted-foreground size-3.5 shrink-0"
+    />
+  );
+  const repairBadge = inRepair ? (
+    <Badge variant="warning">Needs repair</Badge>
+  ) : null;
+
+  if (items.length === 0) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span>{field.name}</span>
+        {icon}
+        {repairBadge}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              ref={triggerRef}
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-calculated-field-trigger={field.id}
+              aria-label={`${field.name} options`}
+              className="text-muted-foreground hover:text-foreground -ml-2 h-7 gap-1 px-2 text-xs font-medium"
+            />
+          }
+        >
+          <span>{field.name}</span>
+          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="slim-ui min-w-44">
+          {items.map((item) => (
+            <DropdownMenuItem
+              key={item.kind}
+              variant={item.kind === "delete" ? "destructive" : "default"}
+              className="min-h-11 xl:min-h-8"
+              onClick={() => {
+                if (item.kind === "edit") onEdit?.(field, triggerRef.current);
+                else onDelete?.(field, triggerRef.current);
+              }}
+            >
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {icon}
+      {repairBadge}
+    </span>
+  );
+}
+
 export function LiveRecordResults({
   region,
   page,
@@ -191,8 +332,12 @@ export function LiveRecordResults({
   onOpenRecord: openRecord,
   onPageIndexChange,
   onPageSizeChange,
+  onAddCalculated = null,
+  onEditCalculated = null,
+  onDeleteCalculated = null,
 }: LiveRecordResultsProps) {
   const narrow = useNarrowScreen();
+  const addCalculatedRef = useRef<HTMLButtonElement>(null);
   // DR-SI-1.6: the row of a running change waits to open.
   const onOpenRecord = (recordId: string) => {
     if (recordId !== busyRecordId) openRecord(recordId);
@@ -221,7 +366,8 @@ export function LiveRecordResults({
   const cellValue = (row: OpenViewRecord, field: OpenViewDataSourceField) =>
     formatOpenViewFieldValue(
       openViewRecordFieldValue(row, field),
-      field.type,
+      // A calculated cell formats as its result type (D6).
+      openViewEffectiveFieldType(field),
       region,
     );
   return (
@@ -382,9 +528,32 @@ export function LiveRecordResults({
                         ),
                     )}
                   >
-                    {field.name}
+                    {field.type === "calculated" ? (
+                      <CalculatedColumnHeader
+                        field={field}
+                        onEdit={onEditCalculated}
+                        onDelete={onDeleteCalculated}
+                      />
+                    ) : (
+                      field.name
+                    )}
                   </TableHead>
                 ))}
+                {onAddCalculated ? (
+                  <TableHead scope="col" className={cn(headClassName, "px-2")}>
+                    <Button
+                      ref={addCalculatedRef}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Add calculated field"
+                      className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs font-medium whitespace-nowrap"
+                      onClick={() => onAddCalculated(addCalculatedRef.current)}
+                    >
+                      + Calculated field
+                    </Button>
+                  </TableHead>
+                ) : null}
                 <TableHead scope="col" className={headClassName}>
                   Updated
                 </TableHead>
@@ -487,6 +656,7 @@ export function LiveRecordResults({
                       </TableCell>
                     );
                   })}
+                  {onAddCalculated ? <TableCell className="px-2 py-0" /> : null}
                   <TableCell className="text-muted-foreground px-4 py-0 align-middle whitespace-nowrap">
                     {region
                       ? formatWorkspaceDate(row.updatedAt, region)

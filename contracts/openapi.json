@@ -3131,6 +3131,197 @@
         "title": "BootstrapResponse",
         "type": "object"
       },
+      "CalculatedFieldCheckRequest": {
+        "additionalProperties": false,
+        "description": "The editor's live check; ``kind`` and ``result_type`` never come from the client.",
+        "properties": {
+          "expression": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Expression",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "title": "CalculatedFieldCheckRequest",
+        "type": "object"
+      },
+      "CalculatedFieldCheckResponse": {
+        "properties": {
+          "expression": {
+            "title": "Expression",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalculatedFieldPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result_type": {
+            "title": "Result Type",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/CalculatedFieldWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expression",
+          "kind",
+          "result_type"
+        ],
+        "title": "CalculatedFieldCheckResponse",
+        "type": "object"
+      },
+      "CalculatedFieldCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expression": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Expression",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expression"
+        ],
+        "title": "CalculatedFieldCreateRequest",
+        "type": "object"
+      },
+      "CalculatedFieldPreview": {
+        "description": "The value the first live record of the module would show (spec 3.2).",
+        "properties": {
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "title": "CalculatedFieldPreview",
+        "type": "object"
+      },
+      "CalculatedFieldUpdateRequest": {
+        "additionalProperties": false,
+        "description": "A partial edit: the saved values stay when a field is absent.",
+        "properties": {
+          "expression": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "CalculatedFieldUpdateRequest",
+        "type": "object"
+      },
+      "CalculatedFieldWarning": {
+        "description": "A D9 disclosure warning when some readers of this module cannot read a source.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "module_name": {
+            "title": "Module Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module_id",
+          "module_name"
+        ],
+        "title": "CalculatedFieldWarning",
+        "type": "object"
+      },
       "CalendarSourceCreate": {
         "additionalProperties": false,
         "properties": {
@@ -9632,6 +9823,18 @@
       },
       "FieldResponse": {
         "properties": {
+          "added_by_department_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By Department Id"
+          },
           "audit_redacted": {
             "default": false,
             "title": "Audit Redacted",
@@ -9791,7 +9994,8 @@
           "datetime",
           "select",
           "user",
-          "relationship"
+          "relationship",
+          "calculated"
         ],
         "title": "FieldType",
         "type": "string"
@@ -10793,6 +10997,504 @@
           "selected_group"
         ],
         "title": "GroupedRecordResponse",
+        "type": "object"
+      },
+      "GuardConditionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "left": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Left",
+            "type": "string"
+          },
+          "operator": {
+            "enum": [
+              "<",
+              "<=",
+              "=",
+              "!=",
+              ">",
+              ">=",
+              "empty",
+              "not_empty"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/GuardLiteral"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          }
+        },
+        "required": [
+          "left",
+          "operator"
+        ],
+        "title": "GuardConditionInput",
+        "type": "object"
+      },
+      "GuardConditionOutput": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "operator": {
+            "enum": [
+              "<",
+              "<=",
+              "=",
+              "!=",
+              ">",
+              ">=",
+              "empty",
+              "not_empty"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/GuardLiteral"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          }
+        },
+        "required": [
+          "left",
+          "operator"
+        ],
+        "title": "GuardConditionOutput",
+        "type": "object"
+      },
+      "GuardCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/GuardConditionInput"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "condition",
+              "required_when"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "match": {
+            "default": "all",
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "required_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Field Id"
+          },
+          "severity": {
+            "enum": [
+              "refuse",
+              "warn"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "severity",
+          "conditions",
+          "message"
+        ],
+        "title": "GuardCreateRequest",
+        "type": "object"
+      },
+      "GuardListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GuardResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "GuardListResponse",
+        "type": "object"
+      },
+      "GuardLiteral": {
+        "additionalProperties": false,
+        "properties": {
+          "literal": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "literal"
+        ],
+        "title": "GuardLiteral",
+        "type": "object"
+      },
+      "GuardRepairInfo": {
+        "properties": {
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "field_id"
+        ],
+        "title": "GuardRepairInfo",
+        "type": "object"
+      },
+      "GuardResponse": {
+        "properties": {
+          "added_by_department_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By Department Id"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/GuardConditionOutput"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_deleted": {
+            "title": "Is Deleted",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "condition",
+              "required_when"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "match": {
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "performed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performed By"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "repair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardRepairInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "required_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Field Id"
+          },
+          "severity": {
+            "enum": [
+              "refuse",
+              "warn"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "module_id",
+          "name",
+          "kind",
+          "severity",
+          "match",
+          "conditions",
+          "required_field_id",
+          "message",
+          "enabled",
+          "position",
+          "added_by_department_id",
+          "created_at",
+          "updated_at",
+          "deleted_at",
+          "is_deleted",
+          "performed_by"
+        ],
+        "title": "GuardResponse",
+        "type": "object"
+      },
+      "GuardSortField": {
+        "enum": [
+          "position",
+          "name"
+        ],
+        "title": "GuardSortField",
+        "type": "string"
+      },
+      "GuardUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GuardConditionInput"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "condition",
+                  "required_when"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "any"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "required_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Field Id"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refuse",
+                  "warn"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          }
+        },
+        "title": "GuardUpdateRequest",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -12771,6 +13473,39 @@
           "used"
         ],
         "title": "LimitUse",
+        "type": "object"
+      },
+      "LinkCreateRequest": {
+        "additionalProperties": false,
+        "description": "Manager-added in-department link creation request (spec 3.3, D4).",
+        "properties": {
+          "multiple_sources": {
+            "title": "Multiple Sources",
+            "type": "boolean"
+          },
+          "multiple_targets": {
+            "title": "Multiple Targets",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "target_module_id": {
+            "format": "uuid",
+            "title": "Target Module Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "target_module_id",
+          "multiple_targets",
+          "multiple_sources"
+        ],
+        "title": "LinkCreateRequest",
         "type": "object"
       },
       "LinkPreview": {
@@ -16379,7 +17114,8 @@
               "create",
               "update",
               "close",
-              "reopen"
+              "reopen",
+              "needs_repair"
             ],
             "title": "Action",
             "type": "string"
@@ -16395,7 +17131,9 @@
               "dashboard",
               "board",
               "category",
-              "channel"
+              "channel",
+              "calculated_field",
+              "guard"
             ],
             "title": "Kind",
             "type": "string"
@@ -17512,6 +18250,225 @@
         "title": "RecordBatchUpdated",
         "type": "object"
       },
+      "RecordCalculatedExplanation": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "operands": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedOperand"
+            },
+            "title": "Operands",
+            "type": "array"
+          }
+        },
+        "title": "RecordCalculatedExplanation",
+        "type": "object"
+      },
+      "RecordCalculatedField": {
+        "properties": {
+          "explanation": {
+            "$ref": "#/components/schemas/RecordCalculatedExplanation"
+          },
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repair_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Reason"
+          },
+          "result_type": {
+            "title": "Result Type",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "needs_repair"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "name",
+          "kind",
+          "result_type",
+          "state"
+        ],
+        "title": "RecordCalculatedField",
+        "type": "object"
+      },
+      "RecordCalculatedLink": {
+        "properties": {
+          "aggregate_value": {
+            "title": "Aggregate Value"
+          },
+          "can_read_linked_module": {
+            "title": "Can Read Linked Module",
+            "type": "boolean"
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function"
+          },
+          "link_id": {
+            "format": "uuid",
+            "title": "Link Id",
+            "type": "string"
+          },
+          "link_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Name"
+          },
+          "linked_count": {
+            "title": "Linked Count",
+            "type": "integer"
+          },
+          "linked_module_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Module Id"
+          },
+          "linked_module_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Module Name"
+          },
+          "linked_records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedLinkedRecord"
+            },
+            "title": "Linked Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "link_id",
+          "link_name",
+          "linked_module_id",
+          "linked_module_name",
+          "linked_count",
+          "can_read_linked_module"
+        ],
+        "title": "RecordCalculatedLink",
+        "type": "object"
+      },
+      "RecordCalculatedLinkedRecord": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "RecordCalculatedLinkedRecord",
+        "type": "object"
+      },
+      "RecordCalculatedOperand": {
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "label"
+        ],
+        "title": "RecordCalculatedOperand",
+        "type": "object"
+      },
+      "RecordCalculatedResponse": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "title": "RecordCalculatedResponse",
+        "type": "object"
+      },
       "RecordCardCreate": {
         "additionalProperties": false,
         "properties": {
@@ -17691,6 +18648,31 @@
           "count"
         ],
         "title": "RecordGroup",
+        "type": "object"
+      },
+      "RecordGuardWarning": {
+        "properties": {
+          "guard_id": {
+            "format": "uuid",
+            "title": "Guard Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guard_id",
+          "record_id",
+          "message"
+        ],
+        "title": "RecordGuardWarning",
         "type": "object"
       },
       "RecordImportIssue": {
@@ -18128,6 +19110,11 @@
       "RecordResponse": {
         "additionalProperties": false,
         "properties": {
+          "calculated": {
+            "additionalProperties": true,
+            "title": "Calculated",
+            "type": "object"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -18156,6 +19143,13 @@
             },
             "title": "Display Values",
             "type": "object"
+          },
+          "guard_warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RecordGuardWarning"
+            },
+            "title": "Guard Warnings",
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -42836,6 +43830,163 @@
         ]
       }
     },
+    "/api/calculated-fields/{field_id}": {
+      "delete": {
+        "description": "Soft-close a calculated field; refuses if another calculated field reads it.",
+        "operationId": "close_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      },
+      "patch": {
+        "description": "Rename a calculated field or save a new expression; clears repair and backfills.",
+        "operationId": "update_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatedFieldUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "description": "If-Match does not match the field's updated_at"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "description": "If-Match header is missing"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
     "/api/charts": {
       "get": {
         "operationId": "list_charts",
@@ -58341,6 +59492,163 @@
         ]
       }
     },
+    "/api/guards/{guard_id}": {
+      "delete": {
+        "description": "Soft-close a guard and compact module guard positions (spec 3.4).",
+        "operationId": "close_module_guard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Guard Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Module Guard",
+        "tags": [
+          "automations"
+        ]
+      },
+      "patch": {
+        "description": "Update a guard; clears repair when conditions/required field are valid (spec 3.4).",
+        "operationId": "update_module_guard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Guard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "description": "If-Match does not match the guard's updated_at"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "description": "If-Match header is missing"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Module Guard",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -58855,6 +60163,66 @@
         "summary": "Import License",
         "tags": [
           "license"
+        ]
+      }
+    },
+    "/api/links/{field_id}": {
+      "delete": {
+        "description": "Soft-close a manager-added link; refuses bound Sandbox links or in-use links (spec 3.3).",
+        "operationId": "close_module_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Module Link",
+        "tags": [
+          "automations"
         ]
       }
     },
@@ -59390,6 +60758,160 @@
         ]
       }
     },
+    "/api/modules/{module_id}/calculated-field-checks": {
+      "post": {
+        "description": "The editor's live check: stored expression, kind, result type, preview, D9 warnings.",
+        "operationId": "check_module_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatedFieldCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatedFieldCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/calculated-fields": {
+      "post": {
+        "description": "Append a calculated field owned by the module's department (D4) and backfill.",
+        "operationId": "create_module_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatedFieldCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
     "/api/modules/{module_id}/close": {
       "post": {
         "operationId": "close_module_api_modules__module_id__close_post",
@@ -59529,6 +61051,299 @@
         "summary": "Preview Module Close",
         "tags": [
           "lifecycle"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/guards": {
+      "get": {
+        "description": "List guards on a module; requires department manage (spec 3.4, AC-4).",
+        "operationId": "list_module_guards",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/GuardSortField"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "asc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeletedFilter",
+              "default": "exclude"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Module Guards",
+        "tags": [
+          "automations"
+        ]
+      },
+      "post": {
+        "description": "Create a synchronous guard owned by the module's department (spec 3.4).",
+        "operationId": "create_module_guard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Module Guard",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/links": {
+      "post": {
+        "description": "Create a manager-owned link between two live modules of the same department (D4, AC-5).",
+        "operationId": "create_module_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Module Link",
+        "tags": [
+          "automations"
         ]
       }
     },
@@ -61431,6 +63246,73 @@
         "summary": "Update Record",
         "tags": [
           "records"
+        ]
+      }
+    },
+    "/api/records/{record_id}/calculated": {
+      "get": {
+        "description": "Return calculated values and access-aware explanations for one record (spec 3.5).",
+        "operationId": "get_record_calculated",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordCalculatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Record Calculated",
+        "tags": [
+          "automations"
         ]
       }
     },

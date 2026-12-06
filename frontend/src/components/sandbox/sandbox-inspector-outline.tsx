@@ -55,7 +55,6 @@ type OutlineProps = Pick<
   | "onEdit"
   | "onAddRelationship"
   | "onConnect"
-  | "onNewTrigger"
   | "onSetup"
   | "onFocusItem"
   | "createOpen"
@@ -260,7 +259,6 @@ export function SandboxInspectorOutline({
   onEdit,
   onAddRelationship,
   onConnect,
-  onNewTrigger,
   onSetup,
   onFocusItem,
   savingIds,
@@ -522,11 +520,6 @@ export function SandboxInspectorOutline({
                 onConnect(id, anchor);
               }
             : undefined
-        }
-        onNewTrigger={
-          // Focus returns to this row while the move to Triggers waits for
-          // the save queue; Triggers then focuses its Event.
-          kind === "module" && onNewTrigger ? () => onNewTrigger(id) : undefined
         }
         onSetup={
           // The keyboard route to Setup: the popover anchors to this row.

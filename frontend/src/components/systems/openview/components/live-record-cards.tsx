@@ -7,7 +7,10 @@ import type {
   OpenViewDataSourceField,
   OpenViewRecord,
 } from "../adapters/views-api";
-import { openViewRecordFieldValue } from "../domain/record-display";
+import {
+  openViewEffectiveFieldType,
+  openViewRecordFieldValue,
+} from "../domain/record-display";
 import {
   formatWorkspaceDate,
   formatWorkspaceDateTime,
@@ -61,7 +64,8 @@ function recordValue(
 ): string {
   return formatOpenViewFieldValue(
     openViewRecordFieldValue(row, field),
-    field.type,
+    // A calculated value formats as its result type (D6).
+    openViewEffectiveFieldType(field),
     region,
   );
 }
@@ -148,7 +152,7 @@ export function LiveRecordCards({
         const primaryValue = primaryField
           ? formatOpenViewFieldValue(
               openViewRecordFieldValue(row, primaryField),
-              primaryField.type,
+              openViewEffectiveFieldType(primaryField),
               region,
               "Untitled record",
             )

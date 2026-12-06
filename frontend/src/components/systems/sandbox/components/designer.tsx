@@ -109,7 +109,16 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { LifecycleActions, ModuleSettings } from "./designer-properties";
+import { useQuery } from "@tanstack/react-query";
+import { listSandboxLiveModuleFields } from "../adapters/live-fields-api";
+import {
+  LifecycleActions,
+  ModuleSettings,
+  OpenViewManagedFields,
+  OpenViewManagedLinks,
+  type OpenViewManagedFieldItem,
+  type OpenViewManagedLinkItem,
+} from "./designer-properties";
 import {
   buildAttentionItems,
   propertiesAdvancedSummary,
@@ -352,7 +361,6 @@ export function Designer({
   phoneHistory,
   savingIds,
   addHoldReason,
-  onNewTrigger,
   publishedVersionId = null,
 }: {
   initialSelected: string;
@@ -409,8 +417,6 @@ export function Designer({
    * entry and Connect show it on their controls.
    */
   addHoldReason: string | null;
-  /** "New trigger" in a module's item menu (TRIG-8); absent until wired. */
-  onNewTrigger?: (moduleId: string) => void;
   /** The latest published version, whose field types the field settings
    * warn against (FAST-5); null when nothing is published. */
   publishedVersionId?: string | null;
@@ -1634,13 +1640,6 @@ export function Designer({
               }
             : undefined
         }
-        onNewTrigger={
-          // Focus returns to the canvas while the move to Triggers waits for
-          // the save queue; Triggers then focuses its Event.
-          kind === "module" && onNewTrigger
-            ? () => onNewTrigger(target.id)
-            : undefined
-        }
       />
     );
   }
@@ -1740,7 +1739,6 @@ export function Designer({
         savingIds={create.savingMarks}
         createOpen={create.createOpen}
         newestId={create.newestShown}
-        onNewTrigger={onNewTrigger}
         {...outlineHandlers}
       />
       {selected ? (
@@ -1837,6 +1835,75 @@ export function Designer({
           ),
       ]
     : [];
+  const selectedLiveModuleId = selectedModule
+    ? (bindingFor({ kind: "module", id: selectedModule.id })?.live_id ?? null)
+    : null;
+  const liveFieldsQuery = useQuery({
+    queryKey: ["sandbox", "live-module-fields", selectedLiveModuleId],
+    queryFn: ({ signal }) =>
+      listSandboxLiveModuleFields(selectedLiveModuleId!, signal),
+    enabled: Boolean(selectedLiveModuleId),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const resolveOpenViewDepartmentName = (
+    departmentLiveId: string | null,
+  ): string => {
+    if (departmentLiveId) {
+      const deptBinding = bindings?.find(
+        (b) => b.kind === "department" && b.live_id === departmentLiveId,
+      );
+      if (deptBinding) {
+        const dept = design.departments.find(
+          (d) => d.id === deptBinding.sandbox_id,
+        );
+        if (dept) return dept.name;
+      }
+    }
+    if (selectedModule?.department) {
+      const fallbackDept = design.departments.find(
+        (d) => d.id === selectedModule.department,
+      );
+      if (fallbackDept) return fallbackDept.name;
+    }
+    return "OpenView";
+  };
+  const liveFieldItems = liveFieldsQuery.data ?? [];
+  const managerFields: OpenViewManagedFieldItem[] = liveFieldItems
+    .filter((f) => f.addedByDepartmentId !== null && f.type !== "relationship")
+    .map((f) => ({
+      id: f.id,
+      name: f.name,
+      departmentName: resolveOpenViewDepartmentName(f.addedByDepartmentId),
+    }));
+  const managerLinks: OpenViewManagedLinkItem[] = liveFieldItems
+    .filter((f) => f.addedByDepartmentId !== null && f.type === "relationship")
+    .map((f) => {
+      const targetBinding = f.relationshipTargetModuleId
+        ? bindings?.find(
+            (b) =>
+              b.kind === "module" && b.live_id === f.relationshipTargetModuleId,
+          )
+        : undefined;
+      const targetModule = targetBinding
+        ? design.modules.find((m) => m.id === targetBinding.sandbox_id)
+        : undefined;
+      const cardinalityLabel =
+        !f.relationshipMultipleTargets && !f.relationshipMultipleSources
+          ? relationshipKind("One-to-one").label
+          : f.relationshipMultipleTargets && !f.relationshipMultipleSources
+            ? relationshipKind("One-to-many").label
+            : !f.relationshipMultipleTargets && f.relationshipMultipleSources
+              ? "Many to one"
+              : relationshipKind("Many-to-many").label;
+      return {
+        id: f.id,
+        name: f.name,
+        targetModuleName: targetModule?.name ?? "Live module",
+        cardinalityLabel,
+        departmentName: resolveOpenViewDepartmentName(f.addedByDepartmentId),
+      };
+    });
   // With nothing selected, Properties summarizes the design (S12).
   const attentionItems = buildAttentionItems({
     design,
@@ -1939,203 +2006,216 @@ export function Designer({
                 >
                   Fields{" "}
                   <span className="text-muted-foreground font-normal">
-                    {selectedModule.fields.length}
+                    {selectedModule.fields.length + managerFields.length}
                   </span>
                 </h3>
-                {selectedModule.fields.length === 0 ? (
+                {selectedModule.fields.length === 0 &&
+                managerFields.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
                     No fields yet.
                   </p>
                 ) : (
-                  <div className="border-border border-y">
-                    {selectedModule.fields.map((f, i) => (
-                      <FieldRow
-                        key={f.id}
-                        field={f}
-                        selected={selectedField?.field.id === f.id}
-                      >
-                        <FieldSettings
-                          field={f}
-                          index={i}
-                          count={selectedModule.fields.length}
-                          titleFieldId={selectedModule.titleFieldId ?? null}
-                          publishedType={
-                            publishedTypeOf?.(selectedModule.id, f.id) ?? null
-                          }
-                          onSave={(nextField) =>
-                            change((previous) => {
-                              const currentModule = previous.modules.find(
-                                (item) => item.id === selectedModule.id,
-                              );
-                              if (!currentModule)
-                                throw new SandboxCommandError(
-                                  "This module was deleted. Keep the field draft open and try again.",
-                                );
-                              if (
-                                !currentModule.fields.some(
-                                  (item) => item.id === f.id,
-                                )
-                              )
-                                throw new SandboxCommandError(
-                                  "This field was deleted. Keep the field draft open and try again.",
-                                );
-                              return {
-                                ...previous,
-                                modules: previous.modules.map((item) =>
-                                  item.id === currentModule.id
-                                    ? {
-                                        ...item,
-                                        fields: item.fields.map((entry) =>
-                                          entry.id === f.id ? nextField : entry,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                              };
-                            })
-                          }
-                          onMove={(delta) =>
-                            change((previous) => {
-                              const currentModule = previous.modules.find(
-                                (item) => item.id === selectedModule.id,
-                              );
-                              if (!currentModule) return previous;
-                              const currentIndex =
-                                currentModule.fields.findIndex(
-                                  (item) => item.id === f.id,
-                                );
-                              if (currentIndex < 0) return previous;
-                              return {
-                                ...previous,
-                                modules: previous.modules.map((item) =>
-                                  item.id === currentModule.id
-                                    ? {
-                                        ...item,
-                                        fields: reorder(
-                                          item.fields,
-                                          currentIndex,
-                                          delta,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                              };
-                            })
-                          }
-                          onLifecycle={async () => {
-                            if (bindings === null)
-                              return {
-                                ok: false,
-                                error:
-                                  "Load live state before changing this item.",
-                              };
-                            const target = {
-                              kind: "field" as const,
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            };
-                            if (bindingFor(target))
-                              return toggleLifecycle(target);
-                            const removedMappings = { current: 0 };
-                            const closedFieldName = { current: "" };
-                            const result = await change((previous) => {
-                              const currentModule = previous.modules.find(
-                                (item) => item.id === selectedModule.id,
-                              );
-                              if (!currentModule) return previous;
-                              const currentField = currentModule.fields.find(
-                                (item) => item.id === f.id,
-                              );
-                              if (!currentField) return previous;
-                              const closing = !currentField.closed;
-                              const fieldReferences = new Set([
-                                mappingFieldReference(
-                                  currentModule.id,
-                                  currentField.id,
-                                ),
-                              ]);
-                              if (closing) {
-                                closedFieldName.current = currentField.name;
-                                removedMappings.current =
-                                  relationshipMappingCountForFields(
-                                    previous.relationships,
-                                    fieldReferences,
-                                  );
+                  <>
+                    {selectedModule.fields.length > 0 && (
+                      <div className="border-border border-y">
+                        {selectedModule.fields.map((f, i) => (
+                          <FieldRow
+                            key={f.id}
+                            field={f}
+                            selected={selectedField?.field.id === f.id}
+                          >
+                            <FieldSettings
+                              field={f}
+                              index={i}
+                              count={selectedModule.fields.length}
+                              titleFieldId={selectedModule.titleFieldId ?? null}
+                              publishedType={
+                                publishedTypeOf?.(selectedModule.id, f.id) ??
+                                null
                               }
-                              return {
-                                ...previous,
-                                modules: previous.modules.map((item) =>
-                                  item.id === currentModule.id
-                                    ? {
-                                        ...item,
-                                        fields: item.fields.map((entry) =>
-                                          entry.id === f.id
-                                            ? {
-                                                ...entry,
-                                                closed: !entry.closed,
-                                              }
-                                            : entry,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                                relationships: closing
-                                  ? pruneRelationshipMappingsForFields(
-                                      previous.relationships,
-                                      fieldReferences,
+                              onSave={(nextField) =>
+                                change((previous) => {
+                                  const currentModule = previous.modules.find(
+                                    (item) => item.id === selectedModule.id,
+                                  );
+                                  if (!currentModule)
+                                    throw new SandboxCommandError(
+                                      "This module was deleted. Keep the field draft open and try again.",
+                                    );
+                                  if (
+                                    !currentModule.fields.some(
+                                      (item) => item.id === f.id,
                                     )
-                                  : previous.relationships,
-                              };
-                            });
-                            if (result.ok && closedFieldName.current)
-                              notify(
-                                removedMappings.current > 0
-                                  ? `${closedFieldName.current} closed. ${plural(removedMappings.current, "linked field")} removed.`
-                                  : `${closedFieldName.current} closed.`,
-                              );
-                            return result;
-                          }}
-                          pending={pending}
-                          lifecycleReason={lifecycleReason}
-                          onDelete={() =>
-                            deleteOrReview({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            })
-                          }
-                          lifecycleClosed={
-                            lifecycleState({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            }).closed
-                          }
-                          lifecycleDisabled={
-                            lifecycleState({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            }).disabled
-                          }
-                          draftId={canvasFieldId(selectedModule.id, f.id)}
-                          onDraftStateChange={reportFieldDraft}
-                          onPurge={
-                            lifecycleState({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            }).canPurge
-                              ? () =>
-                                  purgeLifecycle({
-                                    kind: "field",
-                                    id: canvasFieldId(selectedModule.id, f.id),
-                                  })
-                              : undefined
-                          }
-                          autoFocus={
-                            focusTargetId ===
-                            canvasFieldId(selectedModule.id, f.id)
-                          }
-                        />
-                      </FieldRow>
-                    ))}
-                  </div>
+                                  )
+                                    throw new SandboxCommandError(
+                                      "This field was deleted. Keep the field draft open and try again.",
+                                    );
+                                  return {
+                                    ...previous,
+                                    modules: previous.modules.map((item) =>
+                                      item.id === currentModule.id
+                                        ? {
+                                            ...item,
+                                            fields: item.fields.map((entry) =>
+                                              entry.id === f.id
+                                                ? nextField
+                                                : entry,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  };
+                                })
+                              }
+                              onMove={(delta) =>
+                                change((previous) => {
+                                  const currentModule = previous.modules.find(
+                                    (item) => item.id === selectedModule.id,
+                                  );
+                                  if (!currentModule) return previous;
+                                  const currentIndex =
+                                    currentModule.fields.findIndex(
+                                      (item) => item.id === f.id,
+                                    );
+                                  if (currentIndex < 0) return previous;
+                                  return {
+                                    ...previous,
+                                    modules: previous.modules.map((item) =>
+                                      item.id === currentModule.id
+                                        ? {
+                                            ...item,
+                                            fields: reorder(
+                                              item.fields,
+                                              currentIndex,
+                                              delta,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  };
+                                })
+                              }
+                              onLifecycle={async () => {
+                                if (bindings === null)
+                                  return {
+                                    ok: false,
+                                    error:
+                                      "Load live state before changing this item.",
+                                  };
+                                const target = {
+                                  kind: "field" as const,
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                };
+                                if (bindingFor(target))
+                                  return toggleLifecycle(target);
+                                const removedMappings = { current: 0 };
+                                const closedFieldName = { current: "" };
+                                const result = await change((previous) => {
+                                  const currentModule = previous.modules.find(
+                                    (item) => item.id === selectedModule.id,
+                                  );
+                                  if (!currentModule) return previous;
+                                  const currentField =
+                                    currentModule.fields.find(
+                                      (item) => item.id === f.id,
+                                    );
+                                  if (!currentField) return previous;
+                                  const closing = !currentField.closed;
+                                  const fieldReferences = new Set([
+                                    mappingFieldReference(
+                                      currentModule.id,
+                                      currentField.id,
+                                    ),
+                                  ]);
+                                  if (closing) {
+                                    closedFieldName.current = currentField.name;
+                                    removedMappings.current =
+                                      relationshipMappingCountForFields(
+                                        previous.relationships,
+                                        fieldReferences,
+                                      );
+                                  }
+                                  return {
+                                    ...previous,
+                                    modules: previous.modules.map((item) =>
+                                      item.id === currentModule.id
+                                        ? {
+                                            ...item,
+                                            fields: item.fields.map((entry) =>
+                                              entry.id === f.id
+                                                ? {
+                                                    ...entry,
+                                                    closed: !entry.closed,
+                                                  }
+                                                : entry,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                    relationships: closing
+                                      ? pruneRelationshipMappingsForFields(
+                                          previous.relationships,
+                                          fieldReferences,
+                                        )
+                                      : previous.relationships,
+                                  };
+                                });
+                                if (result.ok && closedFieldName.current)
+                                  notify(
+                                    removedMappings.current > 0
+                                      ? `${closedFieldName.current} closed. ${plural(removedMappings.current, "linked field")} removed.`
+                                      : `${closedFieldName.current} closed.`,
+                                  );
+                                return result;
+                              }}
+                              pending={pending}
+                              lifecycleReason={lifecycleReason}
+                              onDelete={() =>
+                                deleteOrReview({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                })
+                              }
+                              lifecycleClosed={
+                                lifecycleState({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                }).closed
+                              }
+                              lifecycleDisabled={
+                                lifecycleState({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                }).disabled
+                              }
+                              draftId={canvasFieldId(selectedModule.id, f.id)}
+                              onDraftStateChange={reportFieldDraft}
+                              onPurge={
+                                lifecycleState({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                }).canPurge
+                                  ? () =>
+                                      purgeLifecycle({
+                                        kind: "field",
+                                        id: canvasFieldId(
+                                          selectedModule.id,
+                                          f.id,
+                                        ),
+                                      })
+                                  : undefined
+                              }
+                              autoFocus={
+                                focusTargetId ===
+                                canvasFieldId(selectedModule.id, f.id)
+                              }
+                            />
+                          </FieldRow>
+                        ))}
+                      </div>
+                    )}
+                    <OpenViewManagedFields fields={managerFields} />
+                  </>
                 )}
               </section>
               <section
@@ -2149,7 +2229,7 @@ export function Designer({
                 >
                   Relationships{" "}
                   <span className="text-muted-foreground font-normal">
-                    {relationshipRows.length}
+                    {relationshipRows.length + managerLinks.length}
                   </span>
                 </h3>
                 <RelationshipList
@@ -2164,6 +2244,7 @@ export function Designer({
                     requestDelete({ kind: "link", id }, opener)
                   }
                 />
+                <OpenViewManagedLinks links={managerLinks} />
               </section>
             </>
           ) : (

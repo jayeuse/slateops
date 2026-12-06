@@ -274,3 +274,73 @@ export function LifecycleActions({
     </div>
   );
 }
+
+export interface OpenViewManagedFieldItem {
+  id: string;
+  name: string;
+  departmentName: string;
+}
+
+export function OpenViewManagedFields({
+  fields,
+}: {
+  fields: readonly OpenViewManagedFieldItem[];
+}) {
+  if (fields.length === 0) return null;
+  return (
+    <div className="border-border mt-2 border-y">
+      {fields.map((field) => (
+        <div
+          key={field.id}
+          className="border-border flex items-baseline justify-between gap-2 border-b px-1 py-2 text-sm last:border-b-0"
+        >
+          <div className="min-w-0">
+            <div className="truncate font-medium">{field.name}</div>
+            <div className="text-muted-foreground text-xs">
+              Added in OpenView by {field.departmentName}
+            </div>
+          </div>
+          <span className="text-muted-foreground shrink-0 text-xs">
+            Calculated
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export interface OpenViewManagedLinkItem {
+  id: string;
+  name: string;
+  targetModuleName: string;
+  cardinalityLabel: string;
+  departmentName: string;
+}
+
+export function OpenViewManagedLinks({
+  links,
+}: {
+  links: readonly OpenViewManagedLinkItem[];
+}) {
+  if (links.length === 0) return null;
+  return (
+    <div className="border-border mt-2 border-y">
+      {links.map((link) => (
+        <div
+          key={link.id}
+          className="border-border flex items-baseline justify-between gap-2 border-b px-1 py-2 text-sm last:border-b-0"
+        >
+          <div className="min-w-0">
+            <div className="truncate font-medium">{link.name}</div>
+            <div className="text-muted-foreground text-xs">
+              Added in OpenView by {link.departmentName}
+            </div>
+          </div>
+          <span className="text-muted-foreground shrink-0 text-xs">
+            → {link.targetModuleName} · {link.cardinalityLabel}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

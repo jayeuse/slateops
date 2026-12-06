@@ -11,6 +11,7 @@ import {
 } from "react";
 import { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { recordSaveErrorMessage } from "../adapters/guards-api";
 import type { OpenViewDataSource, OpenViewRecord } from "../adapters/views-api";
 import {
   assignOpenViewRecordLink,
@@ -405,7 +406,7 @@ function LinkPicker({
         typeof caught.details === "string" &&
         /already has a relationship source/i.test(caught.details)
           ? "That record is already linked from another record in this field. Remove that link first."
-          : apiErrorMessage(caught, "The link could not be saved.");
+          : recordSaveErrorMessage(caught, "The link could not be saved.");
       if (mounted.current) setError(message);
     } finally {
       setPendingId(null);
@@ -763,7 +764,9 @@ function FieldLinks({
       } else {
         linkState.setWriteCheck(null);
         if (mounted.current)
-          setError(apiErrorMessage(caught, "The link could not be removed."));
+          setError(
+            recordSaveErrorMessage(caught, "The link could not be removed."),
+          );
       }
     } finally {
       setPendingId(null);

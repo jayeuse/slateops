@@ -32,6 +32,7 @@ import {
   type RecordFormErrors,
   type RecordFormValues,
 } from "../../openview/domain/record-form";
+import { openViewEffectiveFieldType } from "../../openview/domain/record-display";
 import {
   authMeOptions,
   boundedCatalogOptions,
@@ -46,6 +47,7 @@ import {
   type OpenViewQueryDefinition,
 } from "../../openview/adapters/views-api";
 import {
+  formatImportRowIssue,
   prepareRecordCsv,
   type RecordCsv,
 } from "../adapters/record-import-api";
@@ -99,16 +101,18 @@ export default function ImportExport({
     !denied && !catalog.isError ? (catalog.data?.items ?? []) : [];
   const fields =
     !denied && !workspace.isError ? (workspace.data?.fields ?? []) : [];
+  // A calculated field is not a CSV target: no mapping, no default (D6).
+  const importFields = fields.filter((field) => field.type !== "calculated");
   const views =
     !denied && !exportWorkspace.isError
       ? (exportWorkspace.data?.views.filter((view) => !view.isDeleted) ?? [])
       : [];
-  const unmapped = fields.filter(
+  const unmapped = importFields.filter(
     (field) => !Object.values(mapping).includes(field.id),
   );
   const invalid =
     importer.preview?.rows.filter((row) => row.status === "invalid") ?? [];
-  const previewColumns = fields.filter(
+  const previewColumns = importFields.filter(
     (field) =>
       Object.values(mapping).includes(field.id) || defaultFields[field.id],
   );
@@ -235,9 +239,11 @@ export default function ImportExport({
     const definition: OpenViewQueryDefinition = view?.definition ?? {
       version: 1,
       logic: "and",
+      // Export keeps a calculated column, sent as its result type: the
+      // server compares the effective type, never "calculated" (D6).
       columns: data.fields.map((field) => ({
         fieldId: field.id,
-        expectedType: field.type,
+        expectedType: openViewEffectiveFieldType(field),
       })),
       filters: [],
       sort: [],
@@ -440,7 +446,7 @@ export default function ImportExport({
                   }}
                 >
                   <option value="">Unmapped</option>
-                  {fields.map((field) => (
+                  {importFields.map((field) => (
                     <option
                       key={field.id}
                       value={field.id}
@@ -518,7 +524,7 @@ export default function ImportExport({
             disabled={
               locked ||
               !importer.csv ||
-              !fields.length ||
+              !importFields.length ||
               Boolean(workspace.data?.fieldsHasMore) ||
               workspace.isError ||
               denied
@@ -589,7 +595,7 @@ export default function ImportExport({
                     >
                       {row.errors.map((error, index) => (
                         <p key={index}>
-                          Row {row.row_number}: {error.message}
+                          {formatImportRowIssue(row.row_number, error)}
                         </p>
                       ))}
                     </div>

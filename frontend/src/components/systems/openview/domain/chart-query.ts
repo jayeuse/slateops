@@ -16,6 +16,7 @@ import {
   type AggregateBucket,
 } from "./aggregate-buckets";
 import { readsExact } from "./server-view-draft";
+import { openViewEffectiveFieldType } from "./record-display";
 
 export type ChartType = "bar" | "line" | "pie";
 export type Aggregation =
@@ -246,7 +247,8 @@ export function changeChartEditorWidgetType(
 export function editorFieldReference(
   field: OpenViewDataSourceField,
 ): OpenViewQueryFieldReference {
-  return { fieldId: field.id, expectedType: field.type };
+  // The server compares the effective type, never "calculated" (D6).
+  return { fieldId: field.id, expectedType: openViewEffectiveFieldType(field) };
 }
 
 export function editorField(
@@ -255,7 +257,8 @@ export function editorField(
 ): OpenViewDataSourceField | undefined {
   return fields.find(
     (field) =>
-      field.id === reference?.fieldId && field.type === reference.expectedType,
+      field.id === reference?.fieldId &&
+      openViewEffectiveFieldType(field) === reference.expectedType,
   );
 }
 

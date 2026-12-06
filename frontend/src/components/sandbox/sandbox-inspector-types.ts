@@ -31,8 +31,6 @@ export interface SandboxInspectorProps {
   onAddRelationship?: (anchor: HTMLElement) => void;
   /** "Connect…" in a module's item menu; `anchor` is the module's row. */
   onConnect?: (moduleId: string, anchor: HTMLElement) => void;
-  /** "New trigger" in a module's item menu (TRIG-8); absent until wired. */
-  onNewTrigger?: (moduleId: string) => void;
   /** "Setup…" in a new department's item menu (FIT-1). */
   onSetup?: (departmentId: string, anchor: HTMLElement) => void;
   /** A tree item took or lost focus: its element's bar shows on the canvas. */

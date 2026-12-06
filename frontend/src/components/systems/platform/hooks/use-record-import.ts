@@ -212,6 +212,7 @@ export function useRecordImport() {
     setError("");
     setNotice("");
     try {
+      let refusedDuringImport = 0;
       for (const request of requests) {
         if (stop.current || !mounted.current) break;
         let result;
@@ -247,9 +248,11 @@ export function useRecordImport() {
           stop.current = true;
           break;
         }
-        for (const row of result.rows)
+        for (const row of result.rows) {
           if (row.record_id)
             receipts.current.set(row.row_number, row.record_id);
+          if (row.status === "invalid") refusedDuringImport += 1;
+        }
         if (mounted.current) {
           setConfirmed(new Map(receipts.current));
           setPreview((previous) =>
@@ -277,10 +280,15 @@ export function useRecordImport() {
           });
         }
       }
-      if (mounted.current)
+      if (mounted.current) {
+        const refusedSuffix =
+          !stop.current && refusedDuringImport > 0
+            ? ` ${refusedDuringImport} ${refusedDuringImport === 1 ? "row" : "rows"} refused.`
+            : "";
         setNotice(
-          `${receipts.current.size} records imported.${stop.current ? " Import stopped; confirmed records remain." : ""}`,
+          `${receipts.current.size} records imported.${stop.current ? " Import stopped; confirmed records remain." : refusedSuffix}`,
         );
+      }
     } finally {
       current.current = null;
       if (mounted.current) {

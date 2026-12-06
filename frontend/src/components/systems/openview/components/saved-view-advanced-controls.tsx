@@ -6,6 +6,7 @@ import type {
   OpenViewSavedView,
 } from "../adapters/views-api";
 import type { SavedDraft } from "../domain/server-view-draft";
+import { openViewEffectiveFieldType } from "../domain/record-display";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -98,7 +99,9 @@ export function SavedViewAdvancedControls({
                       ...current.sort,
                       {
                         fieldId: unused.id,
-                        expectedType: unused.type,
+                        // The server compares the effective type, never
+                        // "calculated" (D6).
+                        expectedType: openViewEffectiveFieldType(unused),
                         direction: "asc",
                       },
                     ],
@@ -145,7 +148,9 @@ export function SavedViewAdvancedControls({
                             ? {
                                 ...entry,
                                 fieldId: field.id,
-                                expectedType: field.type,
+                                // The server compares the effective type,
+                                // never "calculated" (D6).
+                                expectedType: openViewEffectiveFieldType(field),
                               }
                             : entry,
                         ),

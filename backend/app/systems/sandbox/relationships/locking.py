@@ -4,13 +4,14 @@ from collections.abc import Sequence
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, exists, or_, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
+from app.core.database.organization_scope import session_organization
 from app.core.database.session import AuditSession
-from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.errors import (
@@ -46,6 +47,10 @@ def _for_update(statement: Select[Any]) -> Select[Any]:
     return statement.execution_options(populate_existing=True).with_for_update()
 
 
+def is_deadlock_error(error: OperationalError) -> bool:
+    return getattr(getattr(error, "orig", None), "pgcode", None) == "40P01"
+
+
 def lock_row[ModelT](db: Session, model: type[ModelT], object_id: UUID) -> ModelT | None:
     """Lock one lifecycle row, waiting at most LOCK_WAIT behind another mutation."""
 
@@ -61,6 +66,8 @@ def lock_row[ModelT](db: Session, model: type[ModelT], object_id: UUID) -> Model
             ),
         )
     except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
         if not db.in_nested_transaction():
             db.rollback()
         raise RelationshipUnavailable(
@@ -80,6 +87,8 @@ def lock_modules(db: Session, module_ids: Sequence[UUID]) -> dict[UUID, Module]:
             ).all()
         )
     except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
         if not db.in_nested_transaction():
             db.rollback()
         raise RelationshipUnavailable(
@@ -172,6 +181,8 @@ def _lock_relationship_rows(
         locked_source = records_by_id.get(source.id)
         locked_target = records_by_id.get(target.id) if target is not None else None
     except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
         if not db.in_nested_transaction():
             db.rollback()
         raise RelationshipUnavailable(
@@ -209,11 +220,50 @@ def validate_relationship_modules(source_module: Module, target_module: Module) 
     _active_entity(target_module, "Target module")
 
 
+def load_field_with_calculated_cache(db: Session, field_id: UUID) -> Field | None:
+    """Load one field and cache active org calculated fields in the same query."""
+
+    org_id = session_organization(db)
+    if org_id is None or not issubclass(type(db), Session):
+        return db.get(Field, field_id)
+    from app.systems.sandbox.calculated import rollups
+    from app.systems.sandbox.guards.evaluate import remember_org_has_guards
+    from app.systems.sandbox.guards.models import ModuleGuard
+
+    has_guards_col = exists(
+        select(1).where(
+            ModuleGuard.org_id == org_id,
+            ModuleGuard.is_deleted.is_(False),
+            ModuleGuard.enabled.is_(True),
+        )
+    ).label("has_guards")
+    result_rows = list(
+        db.execute(
+            select(Field, has_guards_col).where(
+                or_(
+                    Field.id == field_id,
+                    and_(
+                        Field.org_id == org_id,
+                        Field.type == FieldType.CALCULATED,
+                        Field.is_deleted.is_(False),
+                    ),
+                )
+            )
+        ).all()
+    )
+    rows = [row[0] for row in result_rows]
+    if result_rows:
+        remember_org_has_guards(db, org_id, bool(result_rows[0][1]))
+    calc_fields = [f for f in rows if f.type == FieldType.CALCULATED and not f.is_deleted]
+    rollups.remember_org_calculated_fields(db, org_id, calc_fields)
+    return next((f for f in rows if f.id == field_id), None)
+
+
 def _load_create_dependencies(
     db: Session, field_id: UUID, source_id: UUID, target_id: UUID
 ) -> tuple[Field, Record, Record]:
     # The access check already loaded the records; the locks below refresh every row.
-    field = db.get(Field, field_id)
+    field = load_field_with_calculated_cache(db, field_id)
     source = db.get(Record, source_id)
     target = db.get(Record, target_id)
     if field is None:

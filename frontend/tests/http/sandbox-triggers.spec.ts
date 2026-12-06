@@ -1,12 +1,9 @@
-import { answeredHeaders, expect, test, type Page } from "./helpers/test";
+import { expect, test, type Page } from "./helpers/test";
 import {
-  addInEntry,
   clickBesideBox,
-  createEntry,
   expectBelowAppBar,
   openAuthenticatedSandbox,
 } from "./helpers/sandbox-api";
-import type { SandboxDocumentV4 } from "../../src/components/systems/sandbox/domain/document";
 import type { Design } from "../../src/components/systems/sandbox/domain/model";
 import { configuredSandboxDesign } from "../helpers/sandbox-fixtures";
 import { settled } from "./helpers/layout";
@@ -304,8 +301,12 @@ test("deleting a trigger can be undone from its notice", async ({ page }) => {
   await page.getByRole("button", { name: "Trigger options" }).click();
   await page.getByRole("menuitem", { name: "Delete trigger" }).click();
   await expect(list.getByRole("button", { name })).toHaveCount(0);
-  // The only trigger is gone, so focus lands on New trigger, not the page.
-  await expect(page.getByRole("button", { name: "New trigger" })).toBeFocused();
+  // AC-1: nobody creates a trigger, so the list offers no New trigger and
+  // says what remains.
+  await expect(page.getByRole("button", { name: "New trigger" })).toHaveCount(
+    0,
+  );
+  await expect(list).toContainText("No triggers yet.");
   const notice = page.getByText("Trigger deleted", { exact: true });
   await expect(notice).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -366,106 +367,10 @@ test("a discard's Undo ends at the next edit", async ({ page }) => {
   await expect(page.getByText(/· 1 unsaved trigger change$/)).toBeVisible();
 });
 
-// B1 rule c and T8: a new trigger starts empty (UXD-7), and Save checks it
-// in the browser first: no request, the save bar names the first missing
-// part, the row says Incomplete, and focus lands on the empty control.
-test(
-  "Save refuses an incomplete trigger with no request and points at its empty part",
-  { tag: ["@UX-C18", "@UX-C15", "@UX-C21"] },
-  async ({ page }) => {
-    const sandbox = await openTriggers(page);
-    const list = page.getByRole("navigation", { name: "Trigger list" });
-    const detail = page.getByRole("region", { name: "Trigger details" });
-    const modulePicker = page.getByRole("combobox", {
-      name: "Event module",
-      exact: true,
-    });
-    await page
-      .getByRole("button", { name: "New trigger", exact: true })
-      .click();
-    // Module empty and focused; the sentence reads the missing parts, and
-    // no required-value note shows as the trigger opens.
-    await expect(modulePicker).toBeFocused();
-    await expect(detail).not.toContainText("is required");
-    await expect(modulePicker).toHaveText(/Choose a module/);
-    await expect(detail).toHaveAccessibleDescription(
-      "When a record is added to a module, no action yet.",
-    );
-
-    await page.getByRole("button", { name: "Save triggers" }).click();
-    await expect(
-      page.getByText("1 trigger is incomplete; choose a module.", {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      list
-        .getByRole("button", { name: /New trigger/ })
-        .getByText("Incomplete", { exact: true }),
-    ).toBeVisible();
-    await expect(modulePicker).toBeFocused();
-    expect(sandbox.documentWrites()).toBe(0);
-
-    // Modules are grouped by department, with their field counts.
-    await modulePicker.click();
-    await expect(
-      page.getByRole("group", { name: "Commercial" }).getByRole("option", {
-        name: "Customers, 4 fields",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await page
-      .getByRole("option", { name: "Service requests, 4 fields", exact: true })
-      .click();
-    await expect(
-      page.getByText("1 trigger is incomplete; add an action.", {
-        exact: true,
-      }),
-    ).toBeVisible();
-
-    // Then offers Set a field only; the new action starts with no field.
-    const then = page.getByRole("region", { name: "Then", exact: true });
-    await then.getByRole("button", { name: "Add action" }).click();
-    const action = then.getByRole("group", { name: "Action 1" });
-    await expect(action).toHaveAccessibleDescription("Choose a field.");
-    // A chosen field with a required, empty value: Save still refuses it.
-    await choose(page, "Set field target", "Request number, Text");
-    await expect(action).toHaveAccessibleDescription(
-      "Request number is required.",
-    );
-    await page.getByRole("button", { name: "Save triggers" }).click();
-    expect(sandbox.documentWrites()).toBe(0);
-
-    await action.getByRole("textbox").fill("R-100");
-    await page.getByRole("button", { name: "Save triggers" }).click();
-    await expect.poll(sandbox.documentWrites).toBe(1);
-    await expect(list.getByText("Incomplete", { exact: true })).toHaveCount(0);
-  },
-);
-
-test(
-  "Save in the leave dialog refuses an incomplete trigger and stays open",
-  { tag: "@UX-C18" },
-  async ({ page }) => {
-    const sandbox = await openTriggers(page);
-    const dialog = page.getByRole("dialog", {
-      name: "Unsaved trigger changes",
-    });
-    await page
-      .getByRole("button", { name: "New trigger", exact: true })
-      .click();
-    await page.getByRole("link", { name: "Build", exact: true }).click();
-    await dialog
-      .getByRole("button", { name: "Save and leave", exact: true })
-      .click();
-    await expect(dialog).toContainText(
-      "1 trigger is incomplete; choose a module.",
-    );
-    await expect(dialog).toBeVisible();
-    await expect(page).toHaveURL(/section=triggers/);
-    expect(sandbox.documentWrites()).toBe(0);
-  },
-);
+// B1 rule c and T8 covered the new-trigger draft's empty parts and its
+// validator. Triggers retire (AC-1): nobody starts a new trigger, so that
+// path and its tests are gone; the Incomplete markup stays covered by the
+// static row test in tests/isolated/sandbox/trigger-screen-rules.spec.ts.
 
 test(
   "the structure region shows the module's fields, types and links beside the editor",
@@ -507,14 +412,13 @@ test(
 // name the only part that clips (8rem floor), one badge on a second line
 // under the name, and the event as its 16px icon at every width.
 test(
-  "trigger list rows fit their pane with one badge under the name and the event as an icon",
+  "AC-1: trigger list rows fit their pane with one badge under the name and the event as an icon",
   { tag: "@UX-C18" },
   async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openTriggers(page, listDesign);
     const list = page.getByRole("navigation", { name: "Trigger list" });
     const rows = list.getByRole("button");
-    const newRow = rows.filter({ hasText: "New trigger" });
     const longName = list.getByText(
       "Flag status changes for the operations follow-up review",
       { exact: true },
@@ -546,33 +450,31 @@ test(
       expect(name.width).toBeGreaterThanOrEqual(128);
       expect(await fits(longName)).toBeGreaterThan(0);
     }
-    async function checkBadge(word: "Unsaved" | "Incomplete") {
-      const other = word === "Unsaved" ? "Incomplete" : "Unsaved";
-      await expect(newRow.getByText(word, { exact: true })).toHaveCount(1);
-      await expect(newRow.getByText(other, { exact: true })).toHaveCount(0);
-      const badge = (await newRow
+    // AC-1: no new trigger exists, so the Unsaved badge comes from an edit
+    // to a stored trigger.
+    const editedName = "Edited urgent request alert";
+    await page.getByLabel("Trigger name").fill(editedName);
+    const editedRow = rows.filter({ hasText: editedName });
+    async function checkBadge(word: "Unsaved") {
+      const other = "Incomplete";
+      await expect(editedRow.getByText(word, { exact: true })).toHaveCount(1);
+      await expect(editedRow.getByText(other, { exact: true })).toHaveCount(0);
+      const badge = (await editedRow
         .getByText(word, { exact: true })
         .boundingBox())!;
-      const name = (await newRow
-        .getByText("New trigger", { exact: true })
+      const name = (await editedRow
+        .getByText(editedName, { exact: true })
         .boundingBox())!;
-      const row = (await newRow.boundingBox())!;
+      const row = (await editedRow.boundingBox())!;
       close(badge.x, name.x);
       expect(badge.y).toBeGreaterThanOrEqual(name.y + name.height);
       expect(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
       expect(badge.y + badge.height).toBeLessThanOrEqual(row.y + row.height);
     }
 
-    // T2: a new trigger is Unsaved only.
-    await page
-      .getByRole("button", { name: "New trigger", exact: true })
-      .click();
     await checkBadge("Unsaved");
-    // T8: Save refuses it; the row is Incomplete only.
-    await page.getByRole("button", { name: "Save triggers" }).click();
-    await checkBadge("Incomplete");
-    await expect(newRow).toHaveAccessibleName(
-      "On, New trigger, Record added, Incomplete",
+    await expect(editedRow).toHaveAccessibleName(
+      `On, ${editedName}, Record added, Unsaved`,
     );
 
     for (const size of [
@@ -582,7 +484,7 @@ test(
     ]) {
       await page.setViewportSize(size);
       await checkRows(40, 64);
-      await checkBadge("Incomplete");
+      await checkBadge("Unsaved");
     }
     // No page scroll at 1280×720.
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -597,7 +499,7 @@ test(
     await page
       .getByRole("searchbox", { name: "Search triggers" })
       .fill("added");
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(1);
     await page.getByRole("searchbox", { name: "Search triggers" }).fill("");
 
     // On a phone: 52px rows, 76px with a badge.
@@ -944,40 +846,9 @@ test("opening another trigger keeps unsaved edits, marked and counted, without a
   expect(sandbox.documentWrites()).toBe(0);
 });
 
-// TRIG-8: "New trigger" in a module's item menu in Build opens Triggers with
-// a new trigger on that module: the module chosen, the event next.
-
-/** Triggers opened from Build with a new, unsaved trigger on `module`. */
-async function expectNewTriggerOn(page: Page, module: string, fields: number) {
-  const detail = page.getByRole("region", { name: "Trigger details" });
-  await expect(detail).toBeVisible();
-  await expect(page).toHaveURL(/section=triggers/);
-  // The one-time request leaves the address once Triggers has used it.
-  await expect(page).not.toHaveURL(/new-trigger/);
-  await expect(
-    page.getByRole("combobox", { name: "Event module", exact: true }),
-  ).toHaveText(new RegExp(module));
-  await expect(
-    page.getByRole("combobox", { name: "Event", exact: true }),
-  ).toBeFocused();
-  await expect(detail).toHaveAccessibleDescription(
-    `When a record is added to ${module}, no action yet.`,
-  );
-  // The structure region shows that module, not the whole design.
-  await expect(
-    page
-      .getByRole("complementary", { name: "Structure" })
-      .getByRole("heading", { name: `Fields ${fields}`, exact: true }),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation", { name: "Trigger list" })
-      .getByRole("button", { name: "On, New trigger, Record added, Unsaved" }),
-  ).toBeVisible();
-}
-
-// T8-C1
-test("New trigger in a module's canvas menu opens Triggers with that module chosen", async ({
+// AC-1: Build's module item menu no longer starts a trigger, on the canvas
+// or in the Structure tree (both use itemMenuEntries).
+test("AC-1: a module's item menu no longer offers New trigger", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -986,110 +857,62 @@ test("New trigger in a module's canvas menu opens Triggers with that module chos
     button: "right",
     position: { x: 40, y: 12 },
   });
-  await page
-    .getByRole("menu", { name: "Actions for module Customers" })
-    .getByRole("menuitem", { name: "New trigger", exact: true })
-    .click();
-  await expectNewTriggerOn(page, "Customers", 4);
-  // The saved trigger stays; nothing is saved until Save triggers.
+  const menu = page.getByRole("menu", { name: "Actions for module Customers" });
+  // The menu opened: its Connect… entry is there, New trigger is not.
+  await expect(menu.getByRole("menuitem", { name: "Connect…" })).toBeVisible();
   await expect(
-    page
-      .getByRole("navigation", { name: "Trigger list" })
-      .getByRole("button", { name: /Urgent request alert/ }),
-  ).toBeVisible();
+    menu.getByRole("menuitem", { name: "New trigger", exact: true }),
+  ).toHaveCount(0);
   expect(sandbox.documentWrites()).toBe(0);
 });
 
-// T8-C1
-test("New trigger in a module's Structure menu opens Triggers from the keyboard", async ({
+// AC-1: Triggers retires. The screen says so and points to OpenView →
+// Automations; nothing starts a new trigger, the retired deep link creates
+// nothing, and a stored trigger still opens for editing and saves.
+test("AC-1: Triggers shows Retiring, offers no New trigger, and ?new-trigger= creates nothing", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const sandbox = await openAuthenticatedSandbox(page);
-  await page
-    .getByRole("tablist", { name: "Workbench view" })
-    .getByRole("tab", { name: "Structure" })
-    .click();
-  const row = page
-    .getByRole("complementary", { name: "Organization structure" })
-    .getByRole("treeitem", { name: "Customers", exact: true });
-  await row.focus();
-  await page.keyboard.press("Shift+F10");
-  const menu = page.getByRole("menu", { name: "Actions for module Customers" });
-  await expect(menu).toBeVisible();
-  // New trigger sits just above Delete module, the last item.
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowUp");
-  await expect(
-    menu.getByRole("menuitem", { name: "New trigger", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expectNewTriggerOn(page, "Customers", 4);
-  expect(sandbox.documentWrites()).toBe(0);
-});
+  await page.getByRole("link", { name: "Triggers", exact: true }).click();
+  const list = page.getByRole("navigation", { name: "Trigger list" });
+  const detail = page.getByRole("region", { name: "Trigger details" });
+  await expect(detail).toBeVisible();
 
-// T8-C1, N1 rule 5
-test("New trigger waits for a held Build save, then opens on the module it added", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openAuthenticatedSandbox(page);
-  let confirm: () => void = () => {};
-  await page.route("**/api/sandbox/document", async (route) => {
-    if (route.request().method() !== "PUT") return route.fallback();
-    const body = route.request().postDataJSON() as {
-      document: SandboxDocumentV4;
-    };
-    await new Promise<void>((resolve) => {
-      confirm = resolve;
-    });
-    await route.fulfill({
-      headers: answeredHeaders,
-      json: {
-        document: body.document,
-        revision: 2,
-        contentHash: "b".repeat(64),
-        byteCount: JSON.stringify(body.document).length,
-        issues: [],
-        latestPublishedVersion: null,
-        publishedHash: null,
-        hasUnpublishedChanges: true,
-      },
-    });
-  });
-  await page
-    .getByRole("tablist", { name: "Workbench view" })
-    .getByRole("tab", { name: "Structure" })
-    .click();
-  const structure = page.getByRole("complementary", {
-    name: "Organization structure",
-  });
-  await structure
-    .getByRole("treeitem", { name: "Add module to Commercial", exact: true })
-    .click();
-  await addInEntry(createEntry(page, "Add module to Commercial"), ["Invoices"]);
-  // The add is held: its save has not returned.
-  const added = structure.getByRole("treeitem", {
-    name: "Invoices",
-    exact: true,
-  });
-  await expect(added).toBeVisible();
-  await added.click({ button: "right" });
-  await page
-    .getByRole("menu", { name: "Actions for module Invoices" })
-    .getByRole("menuitem", { name: "New trigger", exact: true })
-    .click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  // Focus stays on the row that opened the menu while the move waits.
-  await expect(added).toBeFocused();
-  // Still in Build while the save is held. The end state proves the wait:
-  // Triggers reads the saved design, which has Invoices only after the save.
-  await expect(page).not.toHaveURL(/section=triggers/);
+  // The label, and the short note that sends people to OpenView →
+  // Automations.
   await expect(
-    page.getByRole("region", { name: "Trigger details" }),
-  ).toHaveCount(0);
-  await expect(structure).toBeVisible();
+    page.getByText("Retiring", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByText(/Automations/)
+      .filter({ hasText: "OpenView" })
+      .first(),
+  ).toBeVisible();
 
-  confirm();
-  await expectNewTriggerOn(page, "Invoices", 0);
+  // No control starts a new trigger.
+  await expect(page.getByRole("button", { name: "New trigger" })).toHaveCount(
+    0,
+  );
+
+  // A stored trigger still opens, edits and saves.
+  const originalName = sandbox.document().triggers[0]!.name;
+  await list.getByRole("button", { name: originalName }).click();
+  await page.getByLabel("Trigger name").fill("Urgent request alert, retired");
+  await page.getByRole("button", { name: "Save triggers" }).click();
+  await expect.poll(sandbox.documentWrites).toBe(1);
+  await expect(page.getByText("Triggers saved", { exact: true })).toBeVisible();
+  expect(sandbox.document().triggers[0]!.name).toBe(
+    "Urgent request alert, retired",
+  );
+
+  // The retired deep link creates nothing: the one stored trigger, no
+  // unsaved row, and no write.
+  await page.goto("/sandbox?section=triggers&new-trigger=sample-customers");
+  await expect(detail).toBeVisible();
+  await expect(list.getByRole("button")).toHaveCount(1);
+  await expect(list.getByText("Unsaved", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/unsaved trigger/)).toHaveCount(0);
+  expect(sandbox.documentWrites()).toBe(1);
 });

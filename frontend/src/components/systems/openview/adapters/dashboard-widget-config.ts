@@ -33,6 +33,7 @@ const queryFieldTypeSchema = z.enum([
   "datetime",
   "select",
   "user",
+  "calculated",
 ]);
 const numericFieldTypes = new Set<OpenViewQueryFieldType>([
   "number",

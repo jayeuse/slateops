@@ -47,6 +47,8 @@ OpenView persists department Dashboards and widget configurations in [`dashboard
 
 `report_run_eligible_users` records the module readers at the time each run is created. A run read also requires current read access on the module.
 
+Calculated values and guards. `calculated_values (org_id, record_id, field_id, value jsonb, computed_at)` holds one stored value per calculated field and record, written in the record's transaction by [`settle_records`](../../backend/app/systems/sandbox/calculated/settle.py) and removed with the record or field (`ON DELETE CASCADE`). It is not audited, has row-level security on `slateops.org_id`, and is read by the record queries through a correlated subquery so sort, filter and aggregate use the stored value. `fields.added_by_department_id` marks a manager-added field. A parent value (for example a Receivable's remaining budget) is recomputed after its parent row is locked `FOR UPDATE` in `id` order; a deadlock retries once and then answers 503. `module_guards` holds each guard with its module, severity, conditions, `enabled` and a nullable `repair` reason. A parent value change enqueues one `field-changed` row in `record_trigger_events` as a child of the saving record's event.
+
 The [retention sweep](../../backend/app/systems/platform/scheduling/retention.py) bounds the tables that grow with use. It runs on the scheduling worker every 300 seconds, for one organization at a time, and yields to any trigger event that has waited longer than 1 second.
 
 | Rows | Kept |

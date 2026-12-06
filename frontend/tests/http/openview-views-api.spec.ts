@@ -3208,6 +3208,7 @@ test("saved table presentation controls persist and drive the rendered table", a
     "Equipment name",
     "Status",
     "Serial number",
+    "+ Calculated field",
     "Updated",
   ]);
   const longCell = table.getByRole("cell").filter({ hasText: longName });
@@ -3269,6 +3270,7 @@ test("saved table presentation controls persist and drive the rendered table", a
     "",
     "Status",
     "Equipment name",
+    "+ Calculated field",
     "Updated",
   ]);
   const reloadedColumns = await openColumns(page);

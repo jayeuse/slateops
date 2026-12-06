@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordGuardWarningWireSchema } from "./guards-api";
 import { openViewReadFetch } from "./openview-access";
 import type {
   OpenViewQueryDefinition,
@@ -111,7 +112,10 @@ const recordSchema = z
     id: uuidSchema,
     module_id: uuidSchema,
     data: z.record(uuidSchema, z.unknown()),
+    // Values of the module's calculated fields, by field id (D6).
+    calculated: z.record(uuidSchema, z.unknown()).optional(),
     display_values: z.record(uuidSchema, z.string()),
+    guard_warnings: z.array(recordGuardWarningWireSchema).optional(),
     created_at: z.iso.datetime({ offset: true }),
     updated_at: z.iso.datetime({ offset: true }),
     deleted_at: z.iso.datetime({ offset: true }).nullable(),
@@ -122,6 +126,7 @@ const recordSchema = z
   .transform(
     ({
       module_id,
+      guard_warnings,
       display_values,
       created_at,
       updated_at,
@@ -133,6 +138,7 @@ const recordSchema = z
       ...record,
       moduleId: module_id,
       displayValues: display_values,
+      guardWarnings: guard_warnings,
       createdAt: created_at,
       updatedAt: updated_at,
       deletedAt: deleted_at,

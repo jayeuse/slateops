@@ -26,11 +26,11 @@ from app.systems.sandbox.records.models import Record
 
 def enqueue_record_event(
     db: Session, record: Record, *, previous: dict[str, object] | None
-) -> None:
+) -> RecordTriggerEvent | None:
     """Attach an event to the caller's record transaction only when data changed."""
 
     if not has_feature(db, Feature.AUTOMATIONS):  # Desk runs no automation (ED-7)
-        return
+        return None
     current = dict(record.data)
     if previous is None:
         kind = "record-created"
@@ -41,24 +41,24 @@ def enqueue_record_event(
             key for key in set(previous) | set(current) if previous.get(key) != current.get(key)
         )
         if not changed:
-            return
+            return None
         kind = "field-changed"
         before = dict(previous)
-    db.add(
-        RecordTriggerEvent(
-            org_id=record.org_id,
-            record_id=record.id,
-            module_id=record.module_id,
-            event_kind=kind,
-            changed_field_ids=changed,
-            values=current,
-            previous_values=before,
-            depth=0,
-            action_budget=100,
-            state=TriggerEventState.PENDING,
-            next_attempt_at=utc_now(),
-        )
+    event = RecordTriggerEvent(
+        org_id=record.org_id,
+        record_id=record.id,
+        module_id=record.module_id,
+        event_kind=kind,
+        changed_field_ids=changed,
+        values=current,
+        previous_values=before,
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=utc_now(),
     )
+    db.add(event)
+    return event
 
 
 def enqueue_child_field_event(
@@ -68,7 +68,7 @@ def enqueue_child_field_event(
     previous: dict[str, object],
     parent: RecordTriggerEvent,
     action_budget: int,
-) -> bool:
+) -> RecordTriggerEvent | None:
     """Queue one next-depth change event when a trigger actually changed a record."""
 
     current = dict(record.data)
@@ -76,24 +76,23 @@ def enqueue_child_field_event(
         key for key in set(previous) | set(current) if previous.get(key) != current.get(key)
     )
     if not changed or parent.depth >= 10 or action_budget <= 0:
-        return False
-    db.add(
-        RecordTriggerEvent(
-            org_id=record.org_id,
-            record_id=record.id,
-            module_id=record.module_id,
-            event_kind="field-changed",
-            changed_field_ids=changed,
-            values=current,
-            previous_values=dict(previous),
-            root_event_id=parent.root_event_id or parent.id,
-            depth=parent.depth + 1,
-            action_budget=action_budget,
-            state=TriggerEventState.PENDING,
-            next_attempt_at=utc_now(),
-        )
+        return None
+    child = RecordTriggerEvent(
+        org_id=record.org_id,
+        record_id=record.id,
+        module_id=record.module_id,
+        event_kind="field-changed",
+        changed_field_ids=changed,
+        values=current,
+        previous_values=dict(previous),
+        root_event_id=parent.root_event_id or parent.id,
+        depth=parent.depth + 1,
+        action_budget=action_budget,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=utc_now(),
     )
-    return True
+    db.add(child)
+    return child
 
 
 @dataclass(frozen=True, slots=True)

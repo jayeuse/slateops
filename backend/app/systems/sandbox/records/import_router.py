@@ -21,6 +21,7 @@ from app.systems.sandbox.records.importing import (
     PreparedImportRow,
     create_import_records,
     creation_schema_digest,
+    evaluate_import_preview_guards,
     prepare_import_rows,
     selected_import_fields,
 )
@@ -174,19 +175,23 @@ def import_records(
         defaults,
     )
     columns = {item.field_id: item.column_index for item in payload.mapping}
+    if payload.mode == "preview":
+        evaluate_import_preview_guards(db, module.id, fields, prepared)
     valid_count = sum(not row.issues for row in prepared)
     try:
         if payload.mode == "import" and valid_count:
             create_import_records(db, module.id, prepared)
+        valid_count = sum(not row.issues for row in prepared)
+        created_count = sum(row.record_id is not None for row in prepared)
         result = RecordImportResponse(
             mode=payload.mode,
             schema_digest=digest,
             rows=[_row_response(row, columns) for row in prepared],
             valid_count=valid_count,
             invalid_count=len(prepared) - valid_count,
-            created_count=valid_count if payload.mode == "import" else 0,
+            created_count=created_count,
         )
-        if payload.mode == "import" and valid_count:
+        if payload.mode == "import" and created_count:
             db.commit()
     except IntegrityError as error:
         db.rollback()

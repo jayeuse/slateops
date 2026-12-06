@@ -60,6 +60,8 @@ ORGANIZATION_TABLES = (
         "worksheet_row_links",
         "worksheet_row_revisions",
         "worksheet_realtime_grants",
+        "calculated_values",
+        "module_guards",
     }
 )
 MIXED_TABLES = frozenset(
@@ -72,7 +74,13 @@ MIXED_TABLES = frozenset(
 # ``audit_logs`` is partitioned: a unique key must hold ``created_at`` (decision D4).
 # Nothing refers to an ``audit_seals`` row; its key is the chain and the hour (K38).
 WITHOUT_ID_KEY = frozenset(
-    {"audit_logs", "audit_seals", "report_run_eligible_users", "server_errors"}
+    {
+        "audit_logs",
+        "audit_seals",
+        "report_run_eligible_users",
+        "server_errors",
+        "calculated_values",
+    }
 )
 
 

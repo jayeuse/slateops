@@ -63,13 +63,16 @@ export function initialFormValues(
   data: Record<string, unknown> | null,
 ): RecordFormValues {
   return Object.fromEntries(
-    fields.map((field) => [
-      field.id,
-      toFormValue(
-        field,
-        data ? data[field.id] : (field.config.defaultValue ?? null),
-      ),
-    ]),
+    fields
+      // A calculated field has no input and no value to send (D6).
+      .filter((field) => field.type !== "calculated")
+      .map((field) => [
+        field.id,
+        toFormValue(
+          field,
+          data ? data[field.id] : (field.config.defaultValue ?? null),
+        ),
+      ]),
   );
 }
 
@@ -149,6 +152,9 @@ export function encodeRecordForm(
   const errors: RecordFormErrors = {};
   let changed = false;
   for (const field of fields) {
+    // A calculated field is read-only: `data` never carries its key (D6),
+    // and the server refuses one (`calculated_field_read_only`).
+    if (field.type === "calculated") continue;
     const encoded = encodeFormValue(field, values[field.id] ?? "");
     if ("error" in encoded) {
       errors[field.id] = encoded.error;

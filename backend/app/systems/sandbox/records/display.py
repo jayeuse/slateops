@@ -1,6 +1,6 @@
 """Current, access-aware labels for stored field IDs."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -9,13 +9,26 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.policy.scope import module_reader_ids
 from app.systems.access.users.models import User
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.records.schemas import RecordResponse
+from app.systems.sandbox.records.schemas import RecordGuardWarning, RecordResponse
 
 UNAVAILABLE_OPTION = "Unavailable option"
 UNAVAILABLE_USER = "Unavailable user"
+
+
+def _lookup_source_id(field: Field) -> UUID | None:
+    if field.type != FieldType.CALCULATED or field.config.get("kind") != "lookup":
+        return None
+    raw = field.config.get("source_field_id")
+    if not isinstance(raw, str):
+        return None
+    try:
+        return UUID(raw)
+    except ValueError:
+        return None
 
 
 def label_readers(db: Session, module_id: UUID, fields: Iterable[Field]) -> frozenset[UUID] | None:
@@ -25,7 +38,7 @@ def label_readers(db: Session, module_id: UUID, fields: Iterable[Field]) -> froz
     notifications and :class:`FieldDisplayResolver`.
     """
 
-    if any(FieldType(field.type) is FieldType.USER for field in fields):
+    if any(effective_type(field) is FieldType.USER for field in fields):
         return module_reader_ids(db, module_id)
     return None
 
@@ -46,11 +59,27 @@ class FieldDisplayResolver:
         readers: frozenset[UUID] | None = None,
     ) -> None:
         by_id = {str(field.id): field for field in fields}
-        self.types = {field_id: FieldType(field.type) for field_id, field in by_id.items()}
+        # A calculated field labels its values as its result type (spec 7).
+        self.types = {field_id: effective_type(field) for field_id, field in by_id.items()}
+        lookup_sources: dict[UUID, Field] = {}
+        needed_source_ids = {
+            src_id
+            for field_id, field in by_id.items()
+            if self.types[field_id] in {FieldType.SELECT, FieldType.USER}
+            and (src_id := _lookup_source_id(field)) is not None
+        }
+        if needed_source_ids:
+            query = select(Field).where(Field.id.in_(sorted(needed_source_ids)))
+            for item in db.scalars(query).all():
+                lookup_sources[item.id] = item
+
         self.options: dict[str, dict[str, str]] = {}
         for field_id, field in by_id.items():
             if self.types[field_id] is FieldType.SELECT:
-                options = field.config.get("options", [])
+                source = field
+                if (src_id := _lookup_source_id(field)) is not None and src_id in lookup_sources:
+                    source = lookup_sources[src_id]
+                options = source.config.get("options", [])
                 self.options[field_id] = {
                     option["id"]: option["label"]
                     for option in options
@@ -62,18 +91,22 @@ class FieldDisplayResolver:
         if FieldType.USER in self.types.values():
             if readers is None:
                 readers = module_reader_ids(db, module_id)
-            if readers:
+            all_readers = set(readers)
+            for src in lookup_sources.values():
+                if effective_type(src) is FieldType.USER and src.module_id != module_id:
+                    all_readers |= module_reader_ids(db, src.module_id)
+            if all_readers:
                 self.users = {
                     str(user_id): display_name or username
                     for user_id, display_name, username in db.execute(
                         select(User.id, User.display_name, User.username).where(
-                            User.id.in_(readers)
+                            User.id.in_(sorted(all_readers))
                         )
                     )
                 }
 
     def label(self, field: Field, value: Any) -> str:
-        return self._label(str(field.id), FieldType(field.type), value)
+        return self._label(str(field.id), effective_type(field), value)
 
     def _label(self, field_id: str, field_type: FieldType, value: Any) -> str:
         if field_type is FieldType.SELECT:
@@ -82,18 +115,36 @@ class FieldDisplayResolver:
             return self.users.get(str(value), UNAVAILABLE_USER)
         return str(value)
 
-    def display_values(self, data: dict[str, Any]) -> dict[str, str]:
+    def display_values(
+        self, data: Mapping[str, Any], calculated: Mapping[str, Any] | None = None
+    ) -> dict[str, str]:
+        combined = {**data, **(calculated or {})}
         return {
             field_id: self._label(field_id, field_type, value)
-            for field_id, value in data.items()
+            for field_id, value in combined.items()
             if (field_type := self.types.get(field_id)) in {FieldType.SELECT, FieldType.USER}
             and value is not None
         }
 
 
-def displayed_record(record: Any, resolver: FieldDisplayResolver) -> RecordResponse:
+def displayed_record(
+    record: Any,
+    resolver: FieldDisplayResolver,
+    *,
+    calculated: Mapping[str, Any] | None = None,
+    guard_warnings: Sequence[Mapping[str, Any] | RecordGuardWarning] | None = None,
+) -> RecordResponse:
     response = RecordResponse.model_validate(record, from_attributes=True)
-    return response.model_copy(update={"display_values": resolver.display_values(record.data)})
+    calc_map = calculated if calculated is not None else getattr(record, "calculated", None)
+    updates: dict[str, Any] = {"display_values": resolver.display_values(record.data, calc_map)}
+    if guard_warnings is not None:
+        updates["guard_warnings"] = [
+            item
+            if isinstance(item, RecordGuardWarning)
+            else RecordGuardWarning.model_validate(item)
+            for item in guard_warnings
+        ]
+    return response.model_copy(update=updates)
 
 
 def record_title(db: Session, record: Record, module: Module) -> str:

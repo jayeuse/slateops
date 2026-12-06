@@ -1,6 +1,6 @@
 # Automations plan
 
-> **Status: proposed (2026-12-06).**
+> **Status: in progress (2026-12-06), PR #146 and #147. PR 1 (S0 to S3) is built; PR 2 to PR 4 are open.**
 
 ## Outcome
 
@@ -127,9 +127,9 @@ Start state for the payroll criteria: the Payroll department with Receivable and
 | AC-21 | "When Due date is 30 days past → set Aging = Overdue" runs once per record, on the first daily check after the date. A formula with `TODAY()` shows the value from the latest daily check. |
 | AC-22 | A schedule "on the 15th and the last day of the month at 08:00" runs on those days in the organization's time zone, including February. |
 | AC-23 | A status path "Draft → Submitted → Approved; only the person in Approver, never the person in Requested by, sets Approved" refuses any other move or person with a message that names the allowed moves. |
-| AC-24 | At 390px, the calculated-field editor and the rule editor open as a bottom panel. The Records table keeps its pinned first column, and the page does not scroll sideways. |
+| AC-24 | At 390px the calculated-field editor opens as a bottom panel. The Records list (two lines per row, no table) shows the calculated value in the row, the Automations tab lists the calculated fields, and the page does not scroll sideways. |
 | AC-25 | Applying an organization template creates its starter automations, off, in the new departments. |
-| AC-26 | An admin publishes a Sandbox change that removes Tax. The publish review lists Take-home pay. After the publish, Take-home pay shows "Needs repair" and no value. |
+| AC-26 | An admin removes Tax. A field that holds no record data goes through a Sandbox publish, and the review lists Take-home pay; a field that holds data closes through lifecycle (a publish refuses it today, `close_has_live_dependencies`). Either way, Take-home pay then shows "Needs repair" and no value. |
 
 ## Slices
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, settle_records
 from app.systems.sandbox.designs.date_values import parse_datetime
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
@@ -68,10 +69,27 @@ def execute_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
             )
         db.flush()
 
+    settled_changes: list[RecordChange] = []
     for record, previous in changed.values():
         notify_record_assignments(db, record, previous=previous, fields=fields.values())
-        enqueue_child_field_event(
+        child_event = enqueue_child_field_event(
             db, record=record, previous=previous, parent=event, action_budget=root.action_budget
+        )
+        settled_changes.append(
+            RecordChange(record=record, previous_data=previous, event=child_event)
+        )
+    if settled_changes:
+        # One settle for every record this event's set-field actions changed, after the
+        # actions and before the run finishes (spec 4.2); the cause is the claimed event.
+        settle_records(
+            db,
+            settled_changes,
+            cause=SettleCause(
+                root_id=event.root_event_id or event.id,
+                depth=event.depth + 1,
+                budget=root.action_budget,
+            ),
+            loaded_fields=list(fields.values()),
         )
     if event.event_kind == "schedule" and has_more and root.action_budget > 0:
         event.schedule_cursor_record_id = (
@@ -317,7 +335,7 @@ def _apply_actions(
             field is None
             or field.is_deleted
             or field.module_id != record.module_id
-            or FieldType(field.type) is FieldType.RELATIONSHIP
+            or FieldType(field.type) in {FieldType.RELATIONSHIP, FieldType.CALCULATED}
         ):
             continue
         value = _value(action.value_kind, action.literal_value, action.value_field_id, record.data)
