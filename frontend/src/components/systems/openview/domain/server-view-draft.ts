@@ -4,6 +4,7 @@ import type {
   OpenViewQueryFieldType,
   OpenViewSavedView,
 } from "../adapters/views-api";
+import { openViewEffectiveFieldType } from "./record-display";
 
 const SEARCHABLE_TYPES = new Set<OpenViewQueryFieldType>([
   "text",
@@ -47,9 +48,10 @@ export type OpenViewFilterOperator =
 export function emptyDefinition(
   fields: readonly OpenViewDataSourceField[],
 ): OpenViewQueryDefinition {
-  const columns = fields.slice(0, 100).map(({ id, type }) => ({
-    fieldId: id,
-    expectedType: type,
+  const columns = fields.slice(0, 100).map((field) => ({
+    fieldId: field.id,
+    // The server compares the effective type, never "calculated" (D6).
+    expectedType: openViewEffectiveFieldType(field),
   }));
   return {
     version: 1,

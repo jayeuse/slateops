@@ -172,7 +172,10 @@ import {
   type SentRecord,
 } from "../domain/record-batch-change";
 import { selectOptions } from "../domain/record-form";
-import { openViewRecordFieldValue } from "../domain/record-display";
+import {
+  openViewEffectiveFieldType,
+  openViewRecordFieldValue,
+} from "../domain/record-display";
 import { ChoiceCellMenu } from "./choice-cell-menu";
 import {
   ListChangeActions,
@@ -984,7 +987,11 @@ export default function ServerBackedViewsWorkspace({
     (field) => field.id === draft.presentation.groupByFieldId,
   );
   const groupByFieldId = groupByField?.id;
-  const groupByFieldType = groupByField?.type;
+  // A calculated group-by field groups by its result type: the server
+  // compares the effective type, never "calculated" (D6).
+  const groupByFieldType = groupByField
+    ? openViewEffectiveFieldType(groupByField)
+    : undefined;
   const incompleteFilters = draft.definition.filters.some(
     (filter) => !isFilterApplied(filter),
   );
@@ -1313,6 +1320,15 @@ export default function ServerBackedViewsWorkspace({
         })
       : pageRows;
   const listRowIds = listRows.map((row) => row.id);
+  // A record write's response shows at once, in the list and the open sheet,
+  // until the reread lands (DR-SI-1.7); the key is the list it belongs to.
+  const applySavedRecord = (saved: OpenViewRecord) => {
+    setListRowUpdates((current) => {
+      const rows = new Map(current?.key === listActionsKey ? current.rows : []);
+      rows.set(saved.id, saved);
+      return { key: listActionsKey, rows };
+    });
+  };
   const listSelection =
     rowSelection?.key === listActionsKey ? rowSelection.value : emptySelection;
   const selectedIds = selectedOnPage(listSelection, listRowIds);
@@ -1457,7 +1473,12 @@ export default function ServerBackedViewsWorkspace({
     updateDefinition((current) => ({
       ...current,
       sort: [
-        { fieldId: field.id, expectedType: field.type, direction },
+        {
+          fieldId: field.id,
+          // The server compares the effective type, never "calculated" (D6).
+          expectedType: openViewEffectiveFieldType(field),
+          direction,
+        },
         ...current.sort.filter((sort) => sort.fieldId !== field.id).slice(0, 2),
       ],
     }));
@@ -2192,7 +2213,8 @@ export default function ServerBackedViewsWorkspace({
     updateDefinition((current) => {
       const newFilter: OpenViewQueryDefinition["filters"][number] = {
         fieldId: field.id,
-        expectedType: field.type,
+        // The server compares the effective type, never "calculated" (D6).
+        expectedType: openViewEffectiveFieldType(field),
         operator: "eq",
         value: "",
       };
@@ -2763,14 +2785,18 @@ export default function ServerBackedViewsWorkspace({
     columns: tableFields.length
       ? tableFields.map((field) => ({
           fieldId: field.id,
-          expectedType: field.type,
+          // The server compares the effective type, never "calculated" (D6).
+          expectedType: openViewEffectiveFieldType(field),
         }))
       : draft.definition.columns,
     filters: normalizedDraftDefinition.filters,
     logic: normalizedDraftDefinition.logic,
     sort: normalizedDraftDefinition.sort,
     groupBy: reportGroup
-      ? { fieldId: reportGroup.id, expectedType: reportGroup.type }
+      ? {
+          fieldId: reportGroup.id,
+          expectedType: openViewEffectiveFieldType(reportGroup),
+        }
       : null,
   };
   const openReportDialog = (target: ReportDialogTarget) => {
@@ -2865,12 +2891,24 @@ export default function ServerBackedViewsWorkspace({
       ? (ordinaryRecordPage.rows.find((row) => row.id === requestedRecord) ??
         null)
       : null;
+  // A write's response shows in the open sheet too, until the reread lands
+  // (D6); the authorized row must exist first, and only a newer answer wins.
+  const linkedSavedRow =
+    linkedRecordRow && listRowUpdates?.key === listActionsKey
+      ? listRowUpdates.rows.get(linkedRecordRow.id)
+      : undefined;
+  const linkedRecord =
+    linkedRecordRow && linkedSavedRow
+      ? Date.parse(linkedSavedRow.updatedAt) >=
+        Date.parse(linkedRecordRow.updatedAt)
+        ? linkedSavedRow
+        : linkedRecordRow
+      : linkedRecordRow;
   const linkedRecordLoading = Boolean(
     isUuid(requestedRecord) &&
     (!ordinaryRecordPage || ordinaryRecordPage.loading) &&
     !linkedRecordRow,
   );
-  const linkedRecord = linkedRecordLoading ? null : linkedRecordRow;
   const copyRecordLinkItem = (
     <DropdownMenuItem
       className="min-h-11 xl:min-h-8"
@@ -4296,6 +4334,9 @@ export default function ServerBackedViewsWorkspace({
                                   if (message) setNotice(message);
                                   setRecordChanges((value) => value + 1);
                                 },
+                                // The write response shows at once, before
+                                // the reread lands (D6).
+                                onSaved: applySavedRecord,
                                 onEditingChange: setRecordEditing,
                                 inPlace: { onStatus: onRecordStatus },
                                 // SI-9.1: Delete record deletes at once,

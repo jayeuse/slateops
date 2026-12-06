@@ -23,7 +23,10 @@ import {
   NewRecordTag,
   RecordPersonCard,
 } from "./live-record-cards";
-import { openViewRecordFieldValue } from "../domain/record-display";
+import {
+  openViewEffectiveFieldType,
+  openViewRecordFieldValue,
+} from "../domain/record-display";
 import { selectionLabel } from "../domain/record-batch-change";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
@@ -221,7 +224,8 @@ export function LiveRecordResults({
   const cellValue = (row: OpenViewRecord, field: OpenViewDataSourceField) =>
     formatOpenViewFieldValue(
       openViewRecordFieldValue(row, field),
-      field.type,
+      // A calculated cell formats as its result type (D6).
+      openViewEffectiveFieldType(field),
       region,
     );
   return (

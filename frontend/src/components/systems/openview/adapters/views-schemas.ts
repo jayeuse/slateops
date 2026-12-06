@@ -16,6 +16,9 @@ const fieldTypeSchema = z.enum([
   "datetime",
   "select",
   "user",
+  // A manager-added field whose value the server computes and stores
+  // separately from `data` (D6); `config.result_type` says how it reads.
+  "calculated",
 ]);
 const queryFieldTypeSchema = fieldTypeSchema;
 const viewLayoutSchema = z.enum(["table", "grid", "gallery"]);
@@ -372,6 +375,39 @@ const dataSourceSchema = z
     departmentId: department_id,
     titleFieldId: title_field_id,
   }));
+/** A field of a data source, as the frontend reads it (`fieldSchema`). */
+export type OpenViewDataSourceField = {
+  id: string;
+  moduleId: string;
+  name: string;
+  type: z.infer<typeof fieldTypeSchema>;
+  required: boolean;
+  position: number;
+  config: Record<string, unknown>;
+  /**
+   * The department that added this field from OpenView (D2); the key is
+   * present only when the server sends it.
+   */
+  addedByDepartmentId?: string | null;
+};
+
+/** A record, as the frontend reads it (`recordSchema`). */
+export type OpenViewRecord = {
+  id: string;
+  moduleId: string;
+  data: Record<string, unknown>;
+  /** Values of the module's calculated fields, by field id; `data` never holds a calculated key (D6). */
+  calculated?: Record<string, unknown>;
+  displayValues: Record<string, string>;
+  /** Guard warnings for this record; empty until guards ship (D10). */
+  guardWarnings?: unknown[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  isDeleted: boolean;
+  performedBy: string | null;
+};
+
 const fieldSchema = z
   .object({
     id: uuidSchema,
@@ -381,15 +417,37 @@ const fieldSchema = z
     required: z.boolean(),
     position: z.number().int().min(0),
     config: z.record(z.string(), z.unknown()),
+    // The department that added this field from OpenView (D2); absent on
+    // every field a Sandbox publish owns.
+    added_by_department_id: uuidSchema.nullable().optional(),
   })
   .strict()
-  .transform(({ module_id, ...field }) => ({ ...field, moduleId: module_id }));
+  .transform(
+    ({
+      module_id,
+      added_by_department_id,
+      ...field
+    }): OpenViewDataSourceField => ({
+      ...field,
+      moduleId: module_id,
+      // Present only when the server sends it, so a field the Sandbox
+      // publishes keeps its exact shape.
+      ...(added_by_department_id !== undefined
+        ? { addedByDepartmentId: added_by_department_id }
+        : {}),
+    }),
+  );
 const recordSchema = z
   .object({
     id: uuidSchema,
     module_id: uuidSchema,
     data: z.record(uuidSchema, z.unknown()),
+    // Values of the module's calculated fields, by field id; `data` never
+    // holds a calculated key (D6).
+    calculated: z.record(uuidSchema, z.unknown()).optional(),
     display_values: z.record(uuidSchema, z.string()),
+    // Guard warnings for this record; empty until guards ship (D10).
+    guard_warnings: z.array(z.unknown()).optional(),
     created_at: timestampSchema,
     updated_at: timestampSchema,
     deleted_at: timestampSchema.nullable(),
@@ -400,6 +458,7 @@ const recordSchema = z
   .transform(
     ({
       module_id,
+      guard_warnings,
       display_values,
       created_at,
       updated_at,
@@ -407,10 +466,13 @@ const recordSchema = z
       is_deleted,
       performed_by,
       ...record
-    }) => ({
+    }): OpenViewRecord => ({
       ...record,
       moduleId: module_id,
       displayValues: display_values,
+      ...(guard_warnings !== undefined
+        ? { guardWarnings: guard_warnings }
+        : {}),
       createdAt: created_at,
       updatedAt: updated_at,
       deletedAt: deleted_at,
@@ -497,8 +559,6 @@ export type OpenViewKeysetPage<T> = {
   pagination: z.output<typeof keysetPaginationSchema>;
 };
 export type OpenViewDataSource = z.output<typeof dataSourceSchema>;
-export type OpenViewDataSourceField = z.output<typeof fieldSchema>;
-export type OpenViewRecord = z.output<typeof recordSchema>;
 export type OpenViewConflict = {
   code: "stale_revision";
   message?: string;

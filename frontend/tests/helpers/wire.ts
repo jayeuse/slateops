@@ -11,6 +11,7 @@ export function wireField({
   required = false,
   position,
   config = {},
+  added_by_department_id,
 }: {
   id: string;
   module_id: string;
@@ -19,8 +20,19 @@ export function wireField({
   required?: boolean;
   position: number;
   config?: Record<string, unknown>;
+  /** Set on a field a department manager added from OpenView (D2, AC-5). */
+  added_by_department_id?: string | null;
 }) {
-  return { id, module_id, name, type, required, position, config };
+  return {
+    id,
+    module_id,
+    name,
+    type,
+    required,
+    position,
+    config,
+    ...(added_by_department_id === undefined ? {} : { added_by_department_id }),
+  };
 }
 
 /** A Board as `/api/boards` returns it: an active project Board by default. */
@@ -66,7 +78,9 @@ export function wireRecord<Data extends Record<string, unknown>>({
   id,
   module_id,
   data,
+  calculated = {},
   display_values = {},
+  guard_warnings = [],
   created_at,
   updated_at,
   deleted_at = null,
@@ -76,7 +90,11 @@ export function wireRecord<Data extends Record<string, unknown>>({
   id: string;
   module_id: string;
   data: Data;
+  /** Values of the module's calculated fields, by field id (D6). */
+  calculated?: Record<string, unknown>;
   display_values?: Record<string, string>;
+  /** Guard warnings for this record (S3; empty until guards ship). */
+  guard_warnings?: unknown[];
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;
@@ -87,7 +105,9 @@ export function wireRecord<Data extends Record<string, unknown>>({
     id,
     module_id,
     data,
+    calculated,
     display_values,
+    guard_warnings,
     created_at,
     updated_at,
     deleted_at,

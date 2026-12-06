@@ -33,6 +33,7 @@ const dueId = "00000000-0000-4000-8000-000000000713";
 const metId = "00000000-0000-4000-8000-000000000714";
 const nameId = "00000000-0000-4000-8000-000000000715";
 const deletedFieldId = "00000000-0000-4000-8000-000000000716";
+const takeHomeId = "00000000-0000-4000-8000-000000000717";
 
 function field(
   id: string,
@@ -63,6 +64,14 @@ const paid = field(paidId, "Paid", "boolean");
 const due = field(dueId, "Due", "date");
 const met = field(metId, "Met at", "datetime");
 const name = field(nameId, "Name", "text", { required: true });
+const takeHome = field(takeHomeId, "Take-home pay", "calculated", {
+  config: {
+    expression: "{Salary} - {Tax}",
+    kind: "formula",
+    result_type: "decimal",
+    repair: null,
+  },
+});
 
 function record(updatedAt: string, data: Record<string, unknown>) {
   return {
@@ -70,12 +79,14 @@ function record(updatedAt: string, data: Record<string, unknown>) {
     moduleId: "00000000-0000-4000-8000-000000000702",
     data,
     displayValues: {},
+    calculated: {},
+    guardWarnings: [],
     createdAt: "2026-11-01T08:00:00Z",
     updatedAt,
     deletedAt: null,
     isDeleted: false,
     performedBy: null,
-  } as OpenViewRecord;
+  } as unknown as OpenViewRecord;
 }
 
 const writer = {
@@ -165,6 +176,27 @@ test("UF-C2.2 a commit sends every active value of the complete record with only
     [paidId]: true,
     [dueId]: null,
   });
+});
+
+test("AC-3/D6 an in-place save never sends a calculated field", () => {
+  const stored = {
+    [nameId]: "Harbor Supplies",
+    [statusId]: "active",
+    [takeHomeId]: "17750",
+  };
+  const data = inPlacePatchData(
+    [name, status, takeHome],
+    stored,
+    statusId,
+    "former",
+  );
+  expect(data).toEqual({
+    [nameId]: "Harbor Supplies",
+    [statusId]: "former",
+  });
+  expect(Object.keys(data)).not.toContain(takeHomeId);
+  // A calculated field is never an in-place control: it stays a plain value.
+  expect(inPlaceMode(takeHome, writer)).toBe("plain");
 });
 
 test("UF-C2.2 a value commits only when it is complete and different", () => {

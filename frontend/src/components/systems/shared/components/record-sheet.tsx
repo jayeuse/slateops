@@ -13,7 +13,10 @@ import type {
   OpenViewRecord,
 } from "@/components/systems/openview/adapters/views-api";
 import type { OpenViewDataSource } from "@/components/systems/openview/adapters/views-api";
-import { openViewRecordFieldValue } from "@/components/systems/openview/domain/record-display";
+import {
+  openViewEffectiveFieldType,
+  openViewRecordFieldValue,
+} from "@/components/systems/openview/domain/record-display";
 import { RecordDetailsControls } from "@/components/systems/openview/components/record-details-controls";
 import type { RecordInPlaceStatus } from "@/components/systems/openview/domain/record-inplace-change";
 import { RecordHistoryPanel } from "@/components/systems/openview/components/record-history-panel";
@@ -73,6 +76,11 @@ export type RecordControls = {
    * through the department and keeps today's text rule (D10.1, D10.2). */
   managesHistory: boolean;
   onChanged: (message: string) => void;
+  /**
+   * The record a successful write returned (Edit save, in-place change):
+   * the caller shows its values at once, before its reread lands (D6).
+   */
+  onSaved?: (record: OpenViewRecord) => void;
   onEditingChange: (editing: boolean) => void;
   /**
    * Choice list, Checkbox, Date, and Date and time values change in place on
@@ -204,10 +212,11 @@ export function LiveRecordInspector({
                 <dd className="min-w-0 text-sm wrap-anywhere">
                   {control ?? (
                     // One date format and people in ink, as in the table (OD6).
+                    // A calculated value formats as its result type (D6).
                     <RecordPersonCard row={record} field={field} inline>
                       {formatOpenViewFieldValue(
                         openViewRecordFieldValue(record, field),
-                        field.type,
+                        openViewEffectiveFieldType(field),
                         region,
                       )}
                     </RecordPersonCard>
@@ -312,6 +321,7 @@ export function LiveRecordInspector({
                 onLoadMoreFields={controls.onLoadMoreFields}
                 canWrite={controls.canWrite}
                 onChanged={controls.onChanged}
+                onSaved={controls.onSaved}
                 onEditingChange={controls.onEditingChange}
                 actionsSlot={actionsSlot}
                 menuItems={menuItems}
