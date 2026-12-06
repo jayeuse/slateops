@@ -9,8 +9,11 @@ import {
   CalculatedFieldDeleteStatus,
 } from "../../../src/components/systems/openview/components/calculated-field-delete-dialog";
 import {
+  AUTOMATION_DELETE_DIALOG_CLASS,
+  AUTOMATION_SHEET_CONTENT_CLASS,
+} from "../../../src/components/systems/openview/components/automation-sheet";
+import {
   CalculatedFieldEditorBody,
-  NARROW_PANEL_CLASS,
   buildCalculatedUpdatePayload,
   formatCalculatedExample,
   localCalculatedSyntaxCheck,
@@ -279,7 +282,6 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     staleConflict: false,
     onReloadField: () => {},
     saving: false,
-    narrow: false,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
@@ -336,7 +338,6 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     staleConflict: true,
     onReloadField: () => {},
     saving: false,
-    narrow: true,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
@@ -374,7 +375,6 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     staleConflict: false,
     onReloadField: () => {},
     saving: false,
-    narrow: false,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
@@ -406,18 +406,17 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     staleConflict: false,
     onReloadField: () => {},
     saving: false,
-    narrow: false,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
   });
   expect(fieldsFailedHtml).toContain("Fields could not load.");
   expect(fieldsFailedHtml).toContain(">Try again</button>");
-  expect(NARROW_PANEL_CLASS).toContain("-m-4");
-  expect(NARROW_PANEL_CLASS).toContain("w-[calc(100%+2rem)]");
-  expect(NARROW_PANEL_CLASS).toContain("self-end");
-  expect(NARROW_PANEL_CLASS).toContain("rounded-b-none");
-  expect(NARROW_PANEL_CLASS).toContain("max-h-[88dvh]");
+  expect(AUTOMATION_SHEET_CONTENT_CLASS).toContain("w-full");
+  expect(AUTOMATION_SHEET_CONTENT_CLASS).toContain("sm:w-[min(92vw,40rem)]");
+  expect(AUTOMATION_SHEET_CONTENT_CLASS).toContain("overflow-hidden");
+  expect(AUTOMATION_DELETE_DIALOG_CLASS).toContain("w-[28rem]");
+  expect(AUTOMATION_DELETE_DIALOG_CLASS).toContain("min-h-48");
 });
 
 test("localCalculatedSyntaxCheck catches syntax with '.' decimal mark and defers semantic checks to server", () => {

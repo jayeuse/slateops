@@ -7,7 +7,6 @@ import {
   linkUsedByCalculatedFields,
   linkWhereItShows,
   linkWhereItShowsParts,
-  pluralModuleName,
 } from "../../../src/components/systems/openview/domain/link-words";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
@@ -42,39 +41,31 @@ function makeCalcField(
   };
 }
 
-test("AC-L2 pluralModuleName handles singular, already-plural, -y, and sibilant names", () => {
-  expect(pluralModuleName("Paylist")).toBe("Paylists");
-  expect(pluralModuleName("Receivable")).toBe("Receivables");
-  expect(pluralModuleName("Orders")).toBe("Orders");
-  expect(pluralModuleName("Category")).toBe("Categories");
-  expect(pluralModuleName("Class")).toBe("Classes");
-});
-
-test("AC-L2 linkSentence formats all four multiplicity combinations and missing targets", () => {
+test("AC-L2 linkSentence formats all four multiplicity combinations, plural module names, and missing targets", () => {
   const cases = [
     {
       multipleTargets: false,
       multipleSources: true,
       expected:
-        "Each Paylist picks one Receivable. A Receivable can have many Paylists.",
+        "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
     },
     {
       multipleTargets: false,
       multipleSources: false,
       expected:
-        "Each Paylist picks one Receivable. A Receivable can have one Paylist.",
+        "Each Paylist record picks one Receivable record. A Receivable record can have one Paylist record.",
     },
     {
       multipleTargets: true,
       multipleSources: true,
       expected:
-        "Each Paylist picks several Receivables. A Receivable can have many Paylists.",
+        "Each Paylist record picks several Receivable records. A Receivable record can have many Paylist records.",
     },
     {
       multipleTargets: true,
       multipleSources: false,
       expected:
-        "Each Paylist picks several Receivables. A Receivable can have one Paylist.",
+        "Each Paylist record picks several Receivable records. A Receivable record can have one Paylist record.",
     },
   ] as const;
 
@@ -89,6 +80,17 @@ test("AC-L2 linkSentence formats all four multiplicity combinations and missing 
     ).toBe(row.expected);
   }
 
+  expect(
+    linkSentence({
+      sourceModuleName: "Sales Orders",
+      targetModuleName: "Customers",
+      multipleTargets: false,
+      multipleSources: true,
+    }),
+  ).toBe(
+    "Each Sales Orders record picks one Customers record. A Customers record can have many Sales Orders records.",
+  );
+
   const missingTarget = linkSentenceParts({
     sourceModuleName: "Paylist",
     targetModuleName: null,
@@ -96,10 +98,10 @@ test("AC-L2 linkSentence formats all four multiplicity combinations and missing 
     multipleSources: true,
   });
   expect(missingTarget.map((part) => part.text).join("")).toBe(
-    "Each Paylist picks several target modules. A target module can have many Paylists.",
+    "Each Paylist record picks several target module records. A target module record can have many Paylist records.",
   );
   expect(missingTarget.filter((part) => part.kind === "missing")).toEqual([
-    { text: "target modules", kind: "missing" },
+    { text: "target module", kind: "missing" },
     { text: "target module", kind: "missing" },
   ]);
 });

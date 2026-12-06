@@ -110,7 +110,7 @@ const links: DepartmentLinkField[] = [
   },
 ];
 
-test("AC-B1 / AC-B5 CalculatedBuilder renders sentence summary, rows, Add/Remove step, result type, and 44px touch targets", () => {
+test("AC-B1 / AC-B5 CalculatedBuilder renders two-row step layout, Add/Remove step, result type, and 44px touch targets without duplicate sentence or radio aria-label", () => {
   const catalog = buildBuilderCatalog({
     moduleId: paylistId,
     departmentId: deptId,
@@ -134,7 +134,6 @@ test("AC-B1 / AC-B5 CalculatedBuilder renders sentence summary, rows, Add/Remove
 
   const html = staticMarkup(CalculatedBuilder, {
     moduleName: "Paylist",
-    fieldName: "Take-home pay",
     draft,
     onChange: () => {},
     catalog,
@@ -145,12 +144,13 @@ test("AC-B1 / AC-B5 CalculatedBuilder renders sentence summary, rows, Add/Remove
     refusal: null,
   });
 
-  expect(html).toContain("Take-home pay");
-  expect(html).toContain("minus");
   expect(html).toContain("Calculate a value");
   expect(html).toContain("Show a value from a linked record");
+  expect(html).not.toContain('aria-label="Formula type"');
   expect(html).toContain('aria-label="Step 1"');
   expect(html).toContain('aria-label="Remove step 1"');
+  expect(html).toContain("grid-cols-[minmax(0,1fr)_auto] items-end");
+  expect(html).toContain("grid-cols-[7rem_minmax(0,1fr)]");
   expect(html).toContain(">Add step</button>");
   expect(html).toContain("Result type:");
   expect(html).toContain("Number");
@@ -171,7 +171,6 @@ test("AC-B4 CalculatedBuilder lookup choice offers only single-valued outgoing l
 
   const html = staticMarkup(CalculatedBuilder, {
     moduleName: "Paylist",
-    fieldName: "Project budget",
     draft: {
       kind: "lookup",
       linkId: paylistToReceivableLinkId,
@@ -193,7 +192,7 @@ test("AC-B4 CalculatedBuilder lookup choice offers only single-valued outgoing l
   expect(html).toContain(">Budget</option>");
 });
 
-test("AC-B3 CalculatedFieldEditorBody renders Build | Write switch and Not available message in Write mode", () => {
+test("AC-B3 CalculatedFieldEditorBody renders live sentence in Build header, Checking… while pending switch, and short Build can't show message in Write mode", () => {
   const catalog = buildBuilderCatalog({
     moduleId: paylistId,
     departmentId: deptId,
@@ -202,6 +201,57 @@ test("AC-B3 CalculatedFieldEditorBody renders Build | Write switch and Not avail
     modules,
     fieldsByModule,
   });
+
+  const buildHtml = staticMarkup(CalculatedFieldEditorBody, {
+    mode: "create",
+    moduleName: "Paylist",
+    titleText: "New calculated field for everyone on Paylist",
+    descriptionText: "Everyone who can open a Paylist record sees this value.",
+    name: "Take-home pay",
+    onNameChange: () => {},
+    nameError: null,
+    expression: "({Salary} - {Tax})",
+    onExpressionChange: () => {},
+    onExpressionKeyDown: () => {},
+    markedNames: [],
+    operandFields: paylistFields,
+    fieldsLoading: false,
+    fieldsError: false,
+    resultLine: null,
+    warnings: [],
+    expressionRefusal: null,
+    expressionInvalid: false,
+    formError: null,
+    staleConflict: false,
+    onReloadField: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+    editorView: "build",
+    onEditorViewChange: () => {},
+    builderDraft: {
+      kind: "chain",
+      first: { kind: "field", fieldId: salaryId },
+      steps: [
+        {
+          key: "step-1",
+          operator: "-",
+          operand: { kind: "field", fieldId: taxId },
+        },
+      ],
+    },
+    onBuilderDraftChange: () => {},
+    builderCatalog: catalog,
+  });
+  const headerPart = buildHtml.slice(0, buildHtml.indexOf("<form"));
+  const bodyPart = buildHtml.slice(buildHtml.indexOf("<form"));
+  expect(headerPart.replace(/<[^>]+>/g, "")).toContain(
+    "Take-home pay = Salary minus Tax",
+  );
+  expect(bodyPart.replace(/<[^>]+>/g, "")).not.toContain(
+    "Take-home pay = Salary minus Tax",
+  );
 
   const writeDisabledHtml = staticMarkup(CalculatedFieldEditorBody, {
     mode: "create",
@@ -226,14 +276,13 @@ test("AC-B3 CalculatedFieldEditorBody renders Build | Write switch and Not avail
     staleConflict: false,
     onReloadField: () => {},
     saving: false,
-    narrow: false,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
     editorView: "write",
     onEditorViewChange: () => {},
     buildUnavailableReason:
-      "Not available for this formula: It mixes operators in a way the builder cannot show.",
+      "Build can't show this formula: It mixes operators in a way the builder cannot show.",
     builderDraft: createEmptyBuilderDraft(),
     onBuilderDraftChange: () => {},
     builderCatalog: catalog,
@@ -242,9 +291,43 @@ test("AC-B3 CalculatedFieldEditorBody renders Build | Write switch and Not avail
   expect(writeDisabledHtml).toContain('aria-label="Formula mode"');
   expect(writeDisabledHtml).toContain("Build");
   expect(writeDisabledHtml).toContain("Write");
-  expect(writeDisabledHtml).toContain("Not available for this formula");
   expect(writeDisabledHtml).toContain(
-    "It mixes operators in a way the builder cannot show.",
+    "Build can&#x27;t show this formula: It mixes operators in a way the builder cannot show.",
   );
   expect(writeDisabledHtml).toContain("{Salary} + {Tax} * 2");
+
+  const checkingHtml = staticMarkup(CalculatedFieldEditorBody, {
+    mode: "create",
+    moduleName: "Paylist",
+    titleText: "New calculated field for everyone on Paylist",
+    descriptionText: "Everyone who can open a Paylist record sees this value.",
+    name: "Pending",
+    onNameChange: () => {},
+    nameError: null,
+    expression: "{Salary} + {Tax}",
+    onExpressionChange: () => {},
+    onExpressionKeyDown: () => {},
+    markedNames: [],
+    operandFields: paylistFields,
+    fieldsLoading: false,
+    fieldsError: false,
+    resultLine: null,
+    warnings: [],
+    expressionRefusal: null,
+    expressionInvalid: false,
+    formError: null,
+    staleConflict: false,
+    onReloadField: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+    editorView: "write",
+    onEditorViewChange: () => {},
+    buildChecking: true,
+    builderDraft: createEmptyBuilderDraft(),
+    onBuilderDraftChange: () => {},
+    builderCatalog: catalog,
+  });
+  expect(checkingHtml).toContain("Checking…");
 });

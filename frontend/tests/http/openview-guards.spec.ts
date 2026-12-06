@@ -27,11 +27,40 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   await expect(page.getByRole("heading", { name: "Guards" })).toBeVisible();
   await expect(page.getByText("No guards yet")).toBeVisible();
 
+  await page.getByRole("button", { name: "Add calculated field" }).click();
+  const calcPanel = page.getByRole("dialog", {
+    name: "New calculated field for everyone on Paylist",
+  });
+  await expect(calcPanel).toBeVisible();
+  const calcBox = await calcPanel.boundingBox();
+  await calcPanel.getByRole("button", { name: "Cancel" }).click();
+  await expect(calcPanel).toBeHidden();
+
+  await page.getByRole("button", { name: "Add link" }).click();
+  const linkPanel = page.getByRole("dialog", { name: "New link on Paylist" });
+  await expect(linkPanel).toBeVisible();
+  const linkBox = await linkPanel.boundingBox();
+  await linkPanel.getByRole("button", { name: "Cancel" }).click();
+  await expect(linkPanel).toBeHidden();
+
   await page.getByRole("button", { name: "Add guard" }).click();
   const dialog = page.getByRole("dialog", {
     name: "New guard for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
+  const guardBox = await dialog.boundingBox();
+  expect(Math.round(calcBox?.width ?? 0)).toBe(
+    Math.round(linkBox?.width ?? -1),
+  );
+  expect(Math.round(calcBox?.width ?? 0)).toBe(
+    Math.round(guardBox?.width ?? -1),
+  );
+  expect(Math.round(calcBox?.height ?? 0)).toBe(
+    Math.round(linkBox?.height ?? -1),
+  );
+  expect(Math.round(calcBox?.height ?? 0)).toBe(
+    Math.round(guardBox?.height ?? -1),
+  );
 
   await dialog.getByLabel("Name").fill("High tax cap");
   await dialog.getByLabel("Message").fill("Tax cannot exceed 6,000");
@@ -53,9 +82,7 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
 
   const list = page.getByRole("list", { name: "Paylist guards" });
   await expect(list.getByText("High tax cap")).toBeVisible();
-  await expect(
-    list.getByText("Refuse the save when Tax is greater than 6000"),
-  ).toBeVisible();
+  await expect(list.getByText("When Tax is greater than 6000")).toBeVisible();
   await expect(
     list.getByText('Shows: "Tax cannot exceed 6,000"'),
   ).toBeVisible();
@@ -211,7 +238,7 @@ test("AC-U12-2 390px phone panel creates a required_when guard without horizonta
   await dialog
     .getByLabel("Message")
     .fill("Tax is required for salaries above 20,000");
-  await dialog.getByRole("radio", { name: "A field is required when" }).click();
+  await dialog.getByRole("radio", { name: "Require a field" }).click();
   await dialog.getByLabel("Required field").selectOption(guardIds.tax);
 
   const firstCondition = dialog.getByRole("group", { name: "Condition 1" });

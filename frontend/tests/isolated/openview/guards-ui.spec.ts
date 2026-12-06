@@ -186,7 +186,8 @@ test("AC-U12-1 AC-L3 ModuleAutomations Guards section renders sorted rows, sente
   expect(firstIdx).toBeGreaterThan(-1);
   expect(secondIdx).toBeGreaterThan(firstIdx);
 
-  expect(html).toContain("Refuse the save when Remaining is less than 0");
+  expect(html).toContain("When Remaining is less than 0");
+  expect(html).not.toContain("Refuse the save when Remaining is less than 0");
   expect(html).toContain("Shows: &quot;Budget exceeded&quot;");
   expect(html).toContain(
     "Warn if Corrective action is missing when Status equals Failed",
@@ -295,18 +296,23 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
     reloading: false,
     onReloadGuard: () => {},
     saving: false,
-    narrow: false,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
   });
 
   expect(html).toContain(">Name</label>");
+  expect(html).toContain(">What happens</legend>");
+  expect(html).toContain(">Rule</legend>");
+  expect(html).not.toContain(">Severity</legend>");
+  expect(html).not.toContain(">Kind</legend>");
+  expect(html).not.toContain('aria-label="What happens"');
+  expect(html).not.toContain('aria-label="Rule"');
   expect(html).toContain(">Message</label>");
   expect(html).toContain("Refuse the save");
   expect(html).toContain("Warn only");
-  expect(html).toContain("When a condition holds");
-  expect(html).toContain("A field is required when");
+  expect(html).toContain("Check a condition");
+  expect(html).toContain("Require a field");
   expect(html).toContain(">Required field</label>");
   expect(html).toContain(">Match</label>");
   expect(html).toContain('aria-label="Condition 1"');
@@ -314,6 +320,21 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(html).toContain("Needs repair");
   expect(html).toContain("A guard named Non-negative budget already exists");
   expect(html).toContain("required_field_id must be a writable module field");
+  // Field order: Name -> What happens -> Rule -> Conditions -> Message + preview -> Enabled
+  const nameIdx = html.indexOf(">Name</label>");
+  const whatHappensIdx = html.indexOf(">What happens</legend>");
+  const ruleIdx = html.indexOf(">Rule</legend>");
+  const conditionsIdx = html.indexOf(">Conditions</legend>");
+  const messageIdx = html.indexOf(">Message</label>");
+  const previewIdx = html.indexOf("What people will see");
+  const enabledIdx = html.indexOf(">Enabled</label>");
+  expect(nameIdx).toBeGreaterThan(-1);
+  expect(whatHappensIdx).toBeGreaterThan(nameIdx);
+  expect(ruleIdx).toBeGreaterThan(whatHappensIdx);
+  expect(conditionsIdx).toBeGreaterThan(ruleIdx);
+  expect(messageIdx).toBeGreaterThan(conditionsIdx);
+  expect(previewIdx).toBeGreaterThan(messageIdx);
+  expect(enabledIdx).toBeGreaterThan(previewIdx);
   // Live sentence under title follows the draft state and highlights missing parts.
   const plainText = html.replace(/<[^>]+>/g, "");
   expect(plainText).toContain("Require a field when Remaining is less than 0");
@@ -369,7 +390,6 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
     reloading: false,
     onReloadGuard: () => {},
     saving: false,
-    narrow: true,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,

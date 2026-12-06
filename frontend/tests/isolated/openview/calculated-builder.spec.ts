@@ -3,6 +3,7 @@ import type { DepartmentLinkField } from "../../../src/components/systems/openvi
 import type { OpenViewDataSourceField } from "../../../src/components/systems/openview/adapters/views-schemas";
 import {
   buildBuilderCatalog,
+  builderExpressionSentenceParts,
   builderSentenceParts,
   emitBuilderEditorExpression,
   parseStoredFormula,
@@ -553,11 +554,19 @@ test("AC-B7 emitBuilderEditorExpression prints bare single operands, explicit pa
   }
 });
 
-test("builderSentenceParts formats readable equation sentences", () => {
+test("builderSentenceParts formats readable equation sentences with left-to-right then-wording", () => {
   const receivableCatalog = buildBuilderCatalog({
     moduleId: receivableId,
     departmentId: deptId,
     fields: fieldsByModule[receivableId]!,
+    links,
+    modules,
+    fieldsByModule,
+  });
+  const paylistCatalog = buildBuilderCatalog({
+    moduleId: paylistId,
+    departmentId: deptId,
+    fields: fieldsByModule[paylistId]!,
     links,
     modules,
     fieldsByModule,
@@ -586,4 +595,23 @@ test("builderSentenceParts formats readable equation sentences", () => {
   expect(parts.map((part) => part.text).join("")).toBe(
     "Remaining = Budget minus Total of Paylist → Salary",
   );
+
+  const multiStepFormula: BuilderFormula = {
+    kind: "chain",
+    first: { kind: "field", fieldId: totalId },
+    steps: [
+      { operator: "+", operand: { kind: "field", fieldId: unitsId } },
+      { operator: "*", operand: { kind: "number", value: "2" } },
+    ],
+  };
+  expect(
+    builderSentenceParts("Line total", multiStepFormula, paylistCatalog)
+      .map((part) => part.text)
+      .join(""),
+  ).toBe("Line total = Total plus Units ordered, then times 2");
+  expect(
+    builderExpressionSentenceParts(multiStepFormula, paylistCatalog)
+      .map((part) => part.text)
+      .join(""),
+  ).toBe("= Total plus Units ordered, then times 2");
 });

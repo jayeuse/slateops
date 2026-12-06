@@ -147,7 +147,6 @@ test("AC-U10-1 / AC-U10-3 editor body renders Linked records group, COUNT functi
     staleConflict: false,
     onReloadField: () => {},
     saving: false,
-    narrow: false,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
@@ -363,7 +362,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   expect(automationsHtml).toContain('aria-label="Add link"');
   expect(automationsHtml).toContain(">Receivable<");
   expect(automationsHtml).toContain(
-    "Each Paylist picks one Receivable. A Receivable can have many Paylists.",
+    "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
   );
   expect(automationsHtml).toContain("Used by Remaining");
   expect(automationsHtml).toContain('aria-label="Delete Receivable"');
@@ -399,7 +398,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onDeleteLink: () => {},
   });
   expect(noDependentsHtml).toContain(
-    "Each Paylist picks several Receivables. A Receivable can have one Paylist.",
+    "Each Paylist record picks several Receivable records. A Receivable record can have one Paylist record.",
   );
   expect(noDependentsHtml).not.toContain("Used by");
 
@@ -423,7 +422,6 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onMultipleSourcesChange: () => {},
     formError: "Department links must target a module in the same department",
     saving: false,
-    narrow: true,
     onCancel: () => {},
     onSubmit: () => {},
     titleAsPlainHeading: true,
@@ -435,12 +433,18 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     "Department links must target a module in the same department",
   );
   expect(linkEditorHtml).toContain(">Add link</span>");
-  expect(linkEditorHtml).toContain("Each Paylist picks");
-  expect(linkEditorHtml).toContain("one Receivable");
-  expect(linkEditorHtml).toContain("several Receivables");
-  expect(linkEditorHtml).toContain("A Receivable can have");
-  expect(linkEditorHtml).toContain("one Paylist");
-  expect(linkEditorHtml).toContain("many Paylists");
+  expect(linkEditorHtml).toContain("Each Paylist record picks");
+  expect(linkEditorHtml).toContain("one Receivable record");
+  expect(linkEditorHtml).toContain("several Receivable records");
+  expect(linkEditorHtml).toContain("A Receivable record can have");
+  expect(linkEditorHtml).toContain("one Paylist record");
+  expect(linkEditorHtml).toContain("many Paylist records");
+  expect(linkEditorHtml).not.toContain(
+    'aria-label="Each Paylist record picks"',
+  );
+  expect(linkEditorHtml).not.toContain(
+    'aria-label="A Receivable record can have"',
+  );
   expect(linkEditorHtml.replace(/<[^>]+>/g, "")).toContain(
     "Where it shows: a Receivable picker on every Paylist record",
   );

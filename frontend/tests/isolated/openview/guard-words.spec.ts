@@ -275,6 +275,21 @@ test("AC-L1 guardSentence formats condition, warn, all/any joins, required_when,
   expect(guardSentence(makeGuard(), fieldsById)).toBe(
     "Refuse the save when Remaining is less than 0",
   );
+  expect(guardSentence(makeGuard(), fieldsById, { omitRefuseLead: true })).toBe(
+    "When Remaining is less than 0",
+  );
+  expect(
+    guardSentence(
+      makeGuard({
+        severity: "warn",
+        conditions: [
+          { left: `{f:${budgetId}}`, operator: ">", right: { literal: 100 } },
+        ],
+      }),
+      allFields,
+      { omitRefuseLead: true },
+    ),
+  ).toBe("Warn when Budget is greater than 100");
 
   expect(
     guardSentence(

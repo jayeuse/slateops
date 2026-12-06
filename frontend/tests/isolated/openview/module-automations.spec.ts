@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ApiError } from "../../../src/lib/api";
 import type { OpenViewDataSourceField } from "../../../src/components/systems/openview/adapters/views-schemas";
 import {
+  automationsSummaryText,
   ModuleAutomations,
   type ModuleAutomationsProps,
 } from "../../../src/components/systems/openview/components/module-automations";
@@ -94,11 +95,25 @@ function renderAutomations(
   );
 }
 
-test("renders Calculated fields section, rows sorted by position, editor formulas, Needs repair badge, and Edit/Delete labels", () => {
-  const html = renderAutomations();
+test("renders Calculated fields section, rows sorted by position, builder sentences with typed title fallback, Needs repair badge, and Edit/Delete labels", () => {
+  const multiStepField = makeField({
+    id: "00000000-0000-4000-8000-000000000a06",
+    name: "Multi",
+    type: "calculated",
+    position: 3,
+    config: {
+      expression: `({f:${salaryId}} + {f:${taxId}}) * 2`,
+      kind: "formula",
+      result_type: "decimal",
+      repair: null,
+    },
+  });
+  const html = renderAutomations({
+    calculatedFields: [takeHomeField, multiStepField, bonusField],
+  });
 
   expect(html).toContain("Calculated fields");
-  expect(html).toContain("Values that work themselves out");
+  expect(html).toContain("Worked out from other fields");
   expect(html).toContain('aria-label="Add calculated field"');
 
   // Position 2 ("Bonus") renders before position 5 ("Take-home pay").
@@ -107,11 +122,16 @@ test("renders Calculated fields section, rows sorted by position, editor formula
   expect(bonusIndex).toBeGreaterThan(-1);
   expect(takeHomeIndex).toBeGreaterThan(bonusIndex);
 
-  // Stored ids map to editor-form {Name} and {Removed field}, with title and aria-describedby.
+  // Stored ids map to editor-form {Name} and {Removed field} in title; parseable formulas show sentence text.
   const bonusFormula = "{Salary} * 0.1";
+  const multiFormula = "({Salary} + {Tax}) * 2";
   const takeHomeFormula = "{Salary} - {Tax} + {Removed field}";
   expect(html).toContain(`title="${bonusFormula}"`);
+  expect(html).toContain(">= Salary times 0.1</p>");
+  expect(html).toContain(`title="${multiFormula}"`);
+  expect(html).toContain(">= Salary plus Tax, then times 2</p>");
   expect(html).toContain(`title="${takeHomeFormula}"`);
+  expect(html).toContain(`>${takeHomeFormula}</p>`);
   expect(html).not.toContain(salaryId);
   expect(html).not.toContain(removedId);
 
@@ -170,4 +190,19 @@ test("renders error alert with Try again action when loading fails", () => {
   expect(html).toContain("Calculated fields could not load.");
   expect(html).toContain("Try again");
   expect(html).toContain("req-calc-123");
+});
+
+test("automationsSummaryText formats named counts and skips zero parts", () => {
+  expect(
+    automationsSummaryText({ calculatedCount: 0, linkCount: 0, guardCount: 0 }),
+  ).toBe("nothing set up yet");
+  expect(
+    automationsSummaryText({ calculatedCount: 2, linkCount: 1, guardCount: 1 }),
+  ).toBe("2 calculated fields · 1 link · 1 guard");
+  expect(
+    automationsSummaryText({ calculatedCount: 1, linkCount: 0, guardCount: 2 }),
+  ).toBe("1 calculated field · 2 guards");
+  expect(
+    automationsSummaryText({ calculatedCount: 0, linkCount: 3, guardCount: 0 }),
+  ).toBe("3 links");
 });

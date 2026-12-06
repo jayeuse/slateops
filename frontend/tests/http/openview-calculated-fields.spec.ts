@@ -144,7 +144,7 @@ test("AC-4 module-level manage alone gets no calculated-field controls and the A
   ).toHaveCount(0);
 });
 
-test("AC-24 at 390 the Automations tab opens the bottom-panel editor across the phone", async ({
+test("AC-24 at 390 the Automations tab opens the full-screen editor panel across the phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -162,9 +162,10 @@ test("AC-24 at 390 the Automations tab opens the bottom-panel editor across the 
   await expect(
     page.getByRole("heading", { name: "Calculated fields" }),
   ).toBeVisible();
-  // The tab counts every item on it, so the subtitle does not name one kind.
   await expect(
-    page.getByText(/ · (nothing set up yet|\d+ items?)$/),
+    page.getByText(
+      / · (nothing set up yet|\d+ calculated fields?(?: · \d+ links?)?(?: · \d+ guards?)?|\d+ links?(?: · \d+ guards?)?|\d+ guards?)$/,
+    ),
   ).toBeVisible();
   await expectNoHorizontalScroll(page);
 
@@ -175,6 +176,7 @@ test("AC-24 at 390 the Automations tab opens the bottom-panel editor across the 
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
   expect(Math.round(box?.width ?? 0)).toBe(390);
+  expect(Math.round(box?.height ?? 0)).toBe(844);
   expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(844);
 });
 
@@ -328,7 +330,7 @@ test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switc
   await expression.fill("{Salary} + {Tax} * 2");
   await expect(
     dialog.getByText(
-      "Not available for this formula: It mixes operators in a way the builder cannot show.",
+      "Build can't show this formula: It mixes operators in a way the builder cannot show.",
     ),
   ).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Build" })).toBeDisabled();

@@ -55,11 +55,17 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   });
 
   await page.goto(paylistAutomationsUrl);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Paylist page" })
+      .getByRole("link", { name: /^Automations/ }),
+  ).toContainText("1");
+  await expect(page.getByText(/ · 1 link$/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Links" })).toBeVisible();
   await expect(page.getByText("Parent receivable")).toBeVisible();
   await expect(
     page.getByText(
-      "Each Paylist picks one Receivable. A Receivable can have many Paylists.",
+      "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
     ),
   ).toBeVisible();
 
@@ -79,10 +85,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
     .getByRole("combobox", { name: "Target module" })
     .selectOption(calculatedFieldIds.receivableModule);
   await expect(
-    dialog.getByRole("radio", { name: "one Receivable" }),
+    dialog.getByRole("radio", { name: "one Receivable record" }),
   ).toBeChecked();
   await expect(
-    dialog.getByRole("radio", { name: "many Paylists" }),
+    dialog.getByRole("radio", { name: "many Paylist records" }),
   ).toBeChecked();
   await dialog.getByRole("button", { name: "Add link", exact: true }).click();
 
@@ -346,7 +352,7 @@ test("AC-7 / D9 restricted reader sees count without linked Paylist record title
   await expect(sheet.getByText("Lina Ford")).toHaveCount(0);
 });
 
-test("AC-5 link editor opens as a 390px bottom panel without horizontal overflow", async ({
+test("AC-5 link editor opens full screen at 390px without horizontal overflow", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -358,6 +364,7 @@ test("AC-5 link editor opens as a 390px bottom panel without horizontal overflow
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box).not.toBeNull();
+  expect(Math.round(box!.width)).toBe(390);
   expect(box!.y + box!.height).toBeGreaterThanOrEqual(840);
   await expectNoHorizontalScroll(page);
 });
