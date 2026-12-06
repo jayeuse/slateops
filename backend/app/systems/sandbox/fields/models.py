@@ -38,6 +38,7 @@ class FieldType(StrEnum):
     SELECT = "select"
     USER = "user"
     RELATIONSHIP = "relationship"
+    CALCULATED = "calculated"
 
 
 class Field(BaseModel):
@@ -52,14 +53,25 @@ class Field(BaseModel):
             ["org_id", "relationship_target_module_id"], ["modules.org_id", "modules.id"],
             name="fk_fields_relationship_target_module_id_modules", ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["org_id", "added_by_department_id"], ["departments.org_id", "departments.id"],
+            name="fk_fields_added_by_department_id_departments", ondelete="RESTRICT",
+        ),
         CheckConstraint(
             "lifecycle_close_operation_id IS NULL OR is_deleted",
             name="ck_fields_lifecycle_close_provenance",
         ),
+        # Provenance only: the department that added the field in OpenView. A Sandbox
+        # field is always NULL; a manager-added field is never NULL.
+        CheckConstraint(
+            "added_by_department_id IS NULL OR type IN ('calculated', 'relationship')",
+            name="ck_fields_added_by_department_provenance",
+        ),
         CheckConstraint("position >= 0", name="ck_fields_position_nonnegative"),
         CheckConstraint(
             "type IN ('text', 'long_text', 'email', 'url', 'number', 'decimal', 'int', "
-            "'boolean', 'date', 'datetime', 'select', 'user', 'relationship')",
+            "'boolean', 'date', 'datetime', 'select', 'user', 'relationship', "
+            "'calculated')",
             name="ck_fields_type",
         ),
         CheckConstraint(
@@ -117,6 +129,7 @@ class Field(BaseModel):
     relationship_target_module_id: Mapped[UUID | None] = mapped_column(nullable=True)
     relationship_multiple_targets: Mapped[bool | None] = mapped_column(nullable=True)
     relationship_multiple_sources: Mapped[bool | None] = mapped_column(nullable=True)
+    added_by_department_id: Mapped[UUID | None] = mapped_column(nullable=True)
     module: Mapped["Module"] = relationship(
         foreign_keys=[module_id],
         back_populates="fields",
