@@ -264,6 +264,16 @@ function PlannedActionItem({
   }
 }
 
+/** A record with an empty title field is told apart by its id, never shown as a bare dash. */
+function pickerLabel(
+  record: OpenViewRecord,
+  fields: readonly OpenViewDataSourceField[],
+  primaryFieldId: string | null,
+): string {
+  const title = recordTitle(record, fields, primaryFieldId);
+  return title === "—" ? `Record ${record.id.slice(0, 8)}` : title;
+}
+
 function formatTrialError(error: unknown): string {
   if (typeof error === "string") return error;
   if (error instanceof ApiError) return error.message;
@@ -363,7 +373,7 @@ export function RuleTryPanelBody({
               </NativeSelectOption>
               {records.map((record) => (
                 <NativeSelectOption key={record.id} value={record.id}>
-                  {recordTitle(record, allFields, primaryFieldId ?? null)}
+                  {pickerLabel(record, allFields, primaryFieldId ?? null)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

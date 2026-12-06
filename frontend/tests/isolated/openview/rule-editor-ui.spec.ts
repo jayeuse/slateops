@@ -347,6 +347,33 @@ test("AC-12 RuleTryPanelBody renders idle, loading, 404 Not available yet, error
   expect(idleHtml).toContain("Try on this record");
   expect(idleHtml).toContain("Approved");
 
+  // A record whose title field is empty is told apart by its id, not shown as "—".
+  const blankTitleHtml = staticMarkup(RuleTryPanelBody, {
+    moduleName: "Paylist",
+    records: [
+      {
+        ...sampleRecord,
+        id: "abcdef12-0000-4000-8000-000000000000",
+        data: {},
+        displayValues: {},
+      },
+    ],
+    recordsLoading: false,
+    recordsError: false,
+    searchText: "",
+    onSearchChange: () => {},
+    selectedRecordId: "",
+    onSelectRecord: () => {},
+    allFields,
+    targets,
+    primaryFieldId: statusId,
+    running: false,
+    result: null,
+    error: null,
+    onTry: () => {},
+  });
+  expect(blankTitleHtml).toContain("Record abcdef12");
+
   const loadingHtml = staticMarkup(RuleTryPanelBody, {
     moduleName: "Paylist",
     records: [sampleRecord],
