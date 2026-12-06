@@ -35,6 +35,16 @@ _LATER_COLUMNS = (
     ("users", "password_change_required_at"),
     ("memberships", "worksheets_released_at"),
 )
+# `Field` maps `added_by_department_id` and record reads join `calculated_values`, both from
+# c28d2ddb1bd8. The stub table stays empty, so reads see no calculated values.
+_LATER_FIELD_COLUMN = ("fields", "added_by_department_id", "uuid")
+_LATER_CALCULATED_TABLE = """
+CREATE TABLE IF NOT EXISTS public.calculated_values (
+    org_id uuid NOT NULL, record_id uuid NOT NULL, field_id uuid NOT NULL, value jsonb,
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (org_id, record_id, field_id)
+)
+"""
 
 
 _LATER_LICENSE_TABLE = """
@@ -59,12 +69,18 @@ def add_later_user_column(owner: Engine) -> None:
                 text(f"ALTER TABLE public.{table} ADD COLUMN {column} timestamptz")
             )
         connection.execute(text(_LATER_LICENSE_TABLE))
+        table, column, kind = _LATER_FIELD_COLUMN
+        connection.execute(text(f"ALTER TABLE public.{table} ADD COLUMN {column} {kind}"))
+        connection.execute(text(_LATER_CALCULATED_TABLE))
 
 
 def drop_later_user_column(owner: Engine) -> None:
     """Undo `add_later_user_column` before the upgrade that adds the columns."""
     with owner.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS public.installation_licenses"))
+        connection.execute(text("DROP TABLE IF EXISTS public.calculated_values"))
+        table, column, _kind = _LATER_FIELD_COLUMN
+        connection.execute(text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}"))
         for table, column in _LATER_COLUMNS:
             connection.execute(
                 text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}")
