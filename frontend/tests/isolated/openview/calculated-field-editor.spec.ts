@@ -308,7 +308,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
   expect(createHtml).not.toContain('role="status"');
   // Name input links to its 409 error via aria-describedby
   const describedByMatch = createHtml.match(/id="([^"]+-name-error)"/);
-  expect(describedByMatch?.[1]).toBeTruthy();
+  expect(describedByMatch).not.toBeNull();
   expect(createHtml).toContain(`aria-describedby="${describedByMatch?.[1]}"`);
 
   // Edit mode + 412 + empty numeric fields + narrow bottom-panel contract

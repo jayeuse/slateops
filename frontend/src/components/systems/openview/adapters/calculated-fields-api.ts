@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
-import { uuidSchema, type OpenViewQueryFieldType } from "./views-schemas";
+import { openViewReadFetch } from "./openview-access";
+import {
+  uuidSchema,
+  type OpenViewDataSourceField,
+  type OpenViewQueryFieldType,
+} from "./views-schemas";
 
 // Manager-added calculated fields (docs/specs/automations-calculated-fields.md
 // section 3.2, automations-calculated-fields-ui.md section 5). These routes
@@ -369,4 +374,48 @@ export function getCalculatedFieldRefusal(
     return { kind: "field_in_use", ...conflict };
   }
   return { kind: conflict.code, ...conflict };
+}
+
+const fieldRevisionSchema = z
+  .object({
+    id: uuidSchema,
+    module_id: uuidSchema,
+    name: z.string().min(1),
+    type: z.string(),
+    required: z.boolean(),
+    position: z.number().int().min(0),
+    config: z.record(z.string(), z.unknown()),
+    added_by_department_id: uuidSchema.nullable().optional(),
+    updated_at: z.iso.datetime({ offset: true }),
+    is_deleted: z.boolean(),
+  })
+  .passthrough();
+
+/** One field with its `updatedAt`, the value the editor sends as `If-Match`. */
+export async function readCalculatedFieldRevision(
+  moduleId: string,
+  fieldId: string,
+  signal?: AbortSignal,
+): Promise<OpenViewDataSourceField & { updatedAt: string }> {
+  const raw = await openViewReadFetch(
+    `/fields/${encodeURIComponent(uuidSchema.parse(fieldId))}`,
+    fieldRevisionSchema,
+    { cache: "no-store", signal },
+  );
+  if (raw.id !== fieldId || raw.module_id !== moduleId || raw.is_deleted) {
+    throw apiContractError(raw);
+  }
+  return {
+    id: raw.id,
+    moduleId: raw.module_id,
+    name: raw.name,
+    type: raw.type as OpenViewDataSourceField["type"],
+    required: raw.required,
+    position: raw.position,
+    config: raw.config,
+    updatedAt: raw.updated_at,
+    ...(raw.added_by_department_id !== undefined
+      ? { addedByDepartmentId: raw.added_by_department_id }
+      : {}),
+  };
 }

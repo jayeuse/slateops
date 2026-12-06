@@ -13,7 +13,6 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
-import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -39,22 +38,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { recordTitle } from "@/components/systems/shared/components/record-sheet";
-import { apiContractError } from "@/lib/api";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 import {
   checkCalculatedField,
   createCalculatedField,
   getCalculatedFieldRefusal,
+  readCalculatedFieldRevision,
   updateCalculatedField,
   type CalculatedField,
   type CalculatedFieldPreview,
   type CalculatedFieldWarning,
 } from "../adapters/calculated-fields-api";
-import { openViewReadFetch } from "../adapters/openview-access";
 import { openViewKeys } from "../adapters/openview-queries";
 import {
-  uuidSchema,
   type OpenViewDataSourceField,
   type OpenViewQueryFieldType,
   type OpenViewRecord,
@@ -106,47 +103,12 @@ export type CalculatedFieldEditorProps = {
   returnFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 };
 
-const fieldDetailSchema = z
-  .object({
-    id: uuidSchema,
-    module_id: uuidSchema,
-    name: z.string().min(1),
-    type: z.string(),
-    required: z.boolean(),
-    position: z.number().int().min(0),
-    config: z.record(z.string(), z.unknown()),
-    added_by_department_id: uuidSchema.nullable().optional(),
-    updated_at: z.iso.datetime({ offset: true }),
-    is_deleted: z.boolean(),
-  })
-  .passthrough();
-
 async function fetchFieldWithRevision(
   moduleId: string,
   fieldId: string,
   signal?: AbortSignal,
 ): Promise<CalculatedFieldEditorField> {
-  const raw = await openViewReadFetch(
-    `/fields/${encodeURIComponent(uuidSchema.parse(fieldId))}`,
-    fieldDetailSchema,
-    { cache: "no-store", signal },
-  );
-  if (raw.id !== fieldId || raw.module_id !== moduleId || raw.is_deleted) {
-    throw apiContractError(raw);
-  }
-  return {
-    id: raw.id,
-    moduleId: raw.module_id,
-    name: raw.name,
-    type: raw.type as OpenViewDataSourceField["type"],
-    required: raw.required,
-    position: raw.position,
-    config: raw.config,
-    updatedAt: raw.updated_at,
-    ...(raw.added_by_department_id !== undefined
-      ? { addedByDepartmentId: raw.added_by_department_id }
-      : {}),
-  };
+  return readCalculatedFieldRevision(moduleId, fieldId, signal);
 }
 
 /**

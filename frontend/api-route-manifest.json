@@ -2986,5 +2986,35 @@
     "function": "saveUserPreferences",
     "method": "PATCH",
     "path": "/api/users/{param}/preferences"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "checkCalculatedField",
+    "method": "POST",
+    "path": "/api/modules/{param}/calculated-field-checks"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "createCalculatedField",
+    "method": "POST",
+    "path": "/api/modules/{param}/calculated-fields"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "deleteCalculatedField",
+    "method": "DELETE",
+    "path": "/api/calculated-fields/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "updateCalculatedField",
+    "method": "PATCH",
+    "path": "/api/calculated-fields/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "readCalculatedFieldRevision",
+    "method": "GET",
+    "path": "/api/fields/{param}"
   }
 ]
