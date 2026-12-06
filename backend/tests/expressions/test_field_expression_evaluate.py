@@ -10,10 +10,10 @@ function name (CF-2, CF-3).
 from decimal import Decimal
 
 import pytest
+
 from app.common.expressions.evaluate import evaluate
 from app.common.expressions.grammar import Binary, Call, Negate, Number, Ref
 from app.common.expressions.paths import PathRef
-
 from tests.expressions.support import BUDGET, ROLLUP_LINK, SALARY
 
 BUDGET_KEY = f"f:{BUDGET}"

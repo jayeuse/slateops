@@ -7,6 +7,7 @@ function set refuses both COUNT and any path.
 """
 
 import pytest
+
 from app.common.expressions.grammar import (
     FIELD_FUNCTIONS,
     SHEET_FUNCTIONS,
@@ -17,7 +18,6 @@ from app.common.expressions.grammar import (
     stored_text,
 )
 from app.common.expressions.paths import PathRef, validate_paths
-
 from tests.expressions.support import (
     BUDGET,
     LOOKUP_LINK,

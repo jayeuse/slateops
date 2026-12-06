@@ -8,9 +8,9 @@ expression build the same tree.
 """
 
 import pytest
-from app.common.expressions import grammar
 
 import app.systems.openview.worksheets.expression as sheets
+from app.common.expressions import grammar
 
 # The import statements in each sheet importer at the shared-expression change (U1).
 IMPORTS = {

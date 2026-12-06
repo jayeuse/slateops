@@ -3131,6 +3131,186 @@
         "title": "BootstrapResponse",
         "type": "object"
       },
+      "CalculatedFieldCheckRequest": {
+        "additionalProperties": false,
+        "description": "The editor's live check; ``kind`` and ``result_type`` never come from the client.",
+        "properties": {
+          "expression": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Expression",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "title": "CalculatedFieldCheckRequest",
+        "type": "object"
+      },
+      "CalculatedFieldCheckResponse": {
+        "properties": {
+          "expression": {
+            "title": "Expression",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalculatedFieldPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result_type": {
+            "title": "Result Type",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/CalculatedFieldWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expression",
+          "kind",
+          "result_type"
+        ],
+        "title": "CalculatedFieldCheckResponse",
+        "type": "object"
+      },
+      "CalculatedFieldCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expression": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Expression",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expression"
+        ],
+        "title": "CalculatedFieldCreateRequest",
+        "type": "object"
+      },
+      "CalculatedFieldPreview": {
+        "description": "The value the first live record of the module would show (spec 3.2).",
+        "properties": {
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "record_id",
+          "value"
+        ],
+        "title": "CalculatedFieldPreview",
+        "type": "object"
+      },
+      "CalculatedFieldUpdateRequest": {
+        "additionalProperties": false,
+        "description": "A partial edit: the saved values stay when a field is absent.",
+        "properties": {
+          "expression": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "CalculatedFieldUpdateRequest",
+        "type": "object"
+      },
+      "CalculatedFieldWarning": {
+        "description": "A D9 disclosure warning; none are produced in S1 (no rollups yet).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "module_name": {
+            "title": "Module Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module_id",
+          "module_name"
+        ],
+        "title": "CalculatedFieldWarning",
+        "type": "object"
+      },
       "CalendarSourceCreate": {
         "additionalProperties": false,
         "properties": {
@@ -9632,6 +9812,18 @@
       },
       "FieldResponse": {
         "properties": {
+          "added_by_department_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By Department Id"
+          },
           "audit_redacted": {
             "default": false,
             "title": "Audit Redacted",
@@ -9791,7 +9983,8 @@
           "datetime",
           "select",
           "user",
-          "relationship"
+          "relationship",
+          "calculated"
         ],
         "title": "FieldType",
         "type": "string"
@@ -16379,7 +16572,8 @@
               "create",
               "update",
               "close",
-              "reopen"
+              "reopen",
+              "needs_repair"
             ],
             "title": "Action",
             "type": "string"
@@ -16395,7 +16589,8 @@
               "dashboard",
               "board",
               "category",
-              "channel"
+              "channel",
+              "calculated_field"
             ],
             "title": "Kind",
             "type": "string"
@@ -18128,6 +18323,11 @@
       "RecordResponse": {
         "additionalProperties": false,
         "properties": {
+          "calculated": {
+            "additionalProperties": true,
+            "title": "Calculated",
+            "type": "object"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -18156,6 +18356,11 @@
             },
             "title": "Display Values",
             "type": "object"
+          },
+          "guard_warnings": {
+            "items": {},
+            "title": "Guard Warnings",
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -42836,6 +43041,163 @@
         ]
       }
     },
+    "/api/calculated-fields/{field_id}": {
+      "delete": {
+        "description": "Soft-close a calculated field; later active fields move up so positions stay\ndense from 0. A field another calculated field reads is refused with its\ndependents (spec 3.2, section 6).",
+        "operationId": "close_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      },
+      "patch": {
+        "description": "Rename a calculated field or save a new expression: a valid expression clears\n``repair`` and recomputes every live record in the same transaction (D16, AC-3).",
+        "operationId": "update_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatedFieldUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "description": "If-Match does not match the field's updated_at"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "description": "If-Match header is missing"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
     "/api/charts": {
       "get": {
         "operationId": "list_charts",
@@ -59387,6 +59749,160 @@
         "summary": "List Assignable Users",
         "tags": [
           "modules"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/calculated-field-checks": {
+      "post": {
+        "description": "The editor's live check: the stored expression, its kind and result type, a\npreview on the first live record, and the D9 warnings (none in S1). Writes nothing.",
+        "operationId": "check_module_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatedFieldCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatedFieldCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Calculated Field",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/calculated-fields": {
+      "post": {
+        "description": "Append a calculated field owned by the module's department (D4) and backfill\nevery live record in the same transaction (AC-3).",
+        "operationId": "create_module_calculated_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatedFieldCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Calculated Field",
+        "tags": [
+          "automations"
         ]
       }
     },
