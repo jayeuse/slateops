@@ -18,6 +18,7 @@ from uuid6 import uuid7
 from app.systems.sandbox.automations import apply as apply_mod
 from app.systems.sandbox.automations import conditions as cond_mod
 from app.systems.sandbox.automations import plan as plan_mod
+from app.systems.sandbox.automations import plan_outside as outside_mod
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import _compare_condition, guard_refusal_message
@@ -300,6 +301,7 @@ def test_plan_actions_is_read_only_and_handles_math_copy_and_placeholders(
     monkeypatch.setattr(plan_mod, "_module_fields", lambda _db, _mid: disb_fields)
     monkeypatch.setattr(plan_mod, "require_records", lambda *_a, **_kw: None)
     monkeypatch.setattr(plan_mod, "_active_link_conflict", lambda *_a, **_kw: None)
+    monkeypatch.setattr(outside_mod, "module_reader_ids", lambda *_a, **_kw: frozenset())
 
     planned = plan_mod.plan_actions(
         db,
@@ -329,9 +331,9 @@ def test_plan_actions_is_read_only_and_handles_math_copy_and_placeholders(
     assert planned.actions[3].outcome == "applied"
     assert planned.actions[3].record_create is not None
     assert planned.actions[3].record_create.data == {str(amount_id): "850"}
-    # E-U4 placeholder is cleanly skipped.
+    # Notify with no module readers skips cleanly.
     assert planned.actions[4].outcome == "skipped"
-    assert planned.actions[4].detail["message"] == "not implemented here"
+    assert planned.actions[4].detail["reason"] == "no_recipients"
 
 
 def test_plan_actions_refuses_moved_module_and_fails_on_stale_or_limit(
