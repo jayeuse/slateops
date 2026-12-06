@@ -23,9 +23,10 @@ from app.systems.access.policy.scope import includes
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.limits import require_records
 from app.systems.sandbox.calculated import rollups, settle_effects
-from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
+from app.systems.sandbox.calculated.settle import RecordChange
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.fields.validation import parse_field_key, validate_record_data
+from app.systems.sandbox.guards.evaluate import record_warnings_for_rows, settle_or_409
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.records.access import record_access
@@ -248,6 +249,7 @@ def _finish_write_response(
     *,
     readers: frozenset[UUID] | None = None,
     refresh: bool = False,
+    guard_warnings: list[dict[str, Any]] | None = None,
 ) -> RecordResponse:
     resolver = FieldDisplayResolver(db, record.module_id, fields, readers=readers)
     calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
@@ -255,9 +257,9 @@ def _finish_write_response(
     if refresh:
         db.refresh(record)
     calcs = calculated.get(record.id, {})
-    return displayed_record(record, resolver, calculated=calcs).model_copy(
-        update={"calculated": calcs}
-    )
+    return displayed_record(
+        record, resolver, calculated=calcs, guard_warnings=guard_warnings or []
+    ).model_copy(update={"calculated": calcs})
 
 
 @router.get("", response_model=RecordListResponse)
@@ -272,10 +274,12 @@ def list_records(
         statement = statement.where(Record.module_id == module_id)
     result = execute_standard_list(db, statement, params, RECORD_LIST_SPEC)
     resolvers: dict[UUID, FieldDisplayResolver] = {}
+    all_fields: list[Field] = []
     calculated_ids: set[UUID] = set()
     for record in result.items:
         if record.module_id not in resolvers:
             fields = _module_fields(db, record.module_id)
+            all_fields.extend(fields)
             resolvers[record.module_id] = FieldDisplayResolver(db, record.module_id, fields)
             # Every calculated field of each module on the page is filled (spec 3.5).
             calculated_ids.update(_calculated_field_ids(fields))
@@ -289,11 +293,22 @@ def list_records(
         if result.items
         else {}
     )
+    warn_map = (
+        record_warnings_for_rows(
+            db,
+            result.items[0].org_id,
+            [(r.id, r.module_id, r.data, values.get(r.id, {})) for r in result.items],
+            loaded_fields=all_fields,
+        )
+        if result.items
+        else {}
+    )
     items = [
         displayed_record(
             record,
             resolvers[record.module_id],
             calculated=(calcs := values.get(record.id, {})),
+            guard_warnings=warn_map.get(record.id, []),
         ).model_copy(update={"calculated": calcs})
         for record in result.items
     ]
@@ -313,8 +328,14 @@ def get_record(
     fields = _module_fields(db, record.module_id)
     values = _calculated_values(db, record.org_id, [record.id], _calculated_field_ids(fields))
     calcs = values.get(record.id, {})
+    warn_map = record_warnings_for_rows(
+        db, record.org_id, [(record.id, record.module_id, record.data, calcs)], loaded_fields=fields
+    )
     return displayed_record(
-        record, FieldDisplayResolver(db, record.module_id, fields), calculated=calcs
+        record,
+        FieldDisplayResolver(db, record.module_id, fields),
+        calculated=calcs,
+        guard_warnings=warn_map.get(record.id, []),
     ).model_copy(update={"calculated": calcs})
 
 
@@ -343,14 +364,12 @@ def create_record(
         db.flush()
         event = enqueue_record_event(db, record, previous=None)
         notify_record_assignments(db, record, previous=None, fields=fields, readers=readers)
-        settle_records(
-            db,
-            [RecordChange(record=record, previous_data=None, event=event)],
-            cause=record_cause(),
-            loaded_fields=fields,
+        settled = settle_or_409(
+            db, [RecordChange(record=record, previous_data=None, event=event)], fields
         )
         return _finish_write_response(
-            db, record, fields, "Unable to create record", readers=readers, refresh=True
+            db, record, fields, "Unable to create record",
+            readers=readers, refresh=True, guard_warnings=settled.warnings,
         )
 
     return rollups.run_with_deadlock_retry(db, _once)
@@ -386,6 +405,7 @@ def update_record(
         _require_current_revision(record, if_match)
         fields = _module_fields(db, record.module_id)
         readers = label_readers(db, record.module_id, fields)
+        guard_warnings: list[dict[str, Any]] = []
         if payload.data is not None:
             previous = dict(record.data)
             try:
@@ -396,14 +416,12 @@ def update_record(
                 raise _record_validation_http_error(error) from error
             event = enqueue_record_event(db, record, previous=previous)
             notify_record_assignments(db, record, previous=previous, fields=fields, readers=readers)
-            settle_records(
-                db,
-                [RecordChange(record=record, previous_data=previous, event=event)],
-                cause=record_cause(),
-                loaded_fields=fields,
-            )
+            guard_warnings = settle_or_409(
+                db, [RecordChange(record=record, previous_data=previous, event=event)], fields
+            ).warnings
         return _finish_write_response(
-            db, record, fields, "Unable to update record", readers=readers
+            db, record, fields, "Unable to update record",
+            readers=readers, guard_warnings=guard_warnings,
         )
 
     return rollups.run_with_deadlock_retry(db, _once)
@@ -428,12 +446,7 @@ def delete_record(
         record.lifecycle_close_operation_id = None
         record.deleted_at = datetime.now(UTC)
         db.flush()
-        settle_records(
-            db,
-            [RecordChange(record=record, previous_data=None)],
-            cause=record_cause(),
-            loaded_fields=fields,
-        )
+        settle_or_409(db, [RecordChange(record=record, previous_data=None)], fields)
         _commit(db, "Unable to delete record")
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -461,12 +474,9 @@ def restore_record(
         record.lifecycle_close_operation_id = None
         record.deleted_at = None
         db.flush()
-        settle_records(
-            db,
-            [RecordChange(record=record, previous_data=None)],
-            cause=record_cause(),
-            loaded_fields=fields,
+        settled = settle_or_409(db, [RecordChange(record=record, previous_data=None)], fields)
+        return _finish_write_response(
+            db, record, fields, "Unable to restore record", guard_warnings=settled.warnings
         )
-        return _finish_write_response(db, record, fields, "Unable to restore record")
 
     return rollups.run_with_deadlock_retry(db, _once)

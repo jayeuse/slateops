@@ -37,6 +37,7 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.derived.models import SandboxDerivedObject
 from app.systems.sandbox.derived.sync import sync_derived_objects
 from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.lifecycle.board_card_dependencies import CARD_ROW_MODELS
 from app.systems.sandbox.lifecycle.derived_changes import planned_steps
 from app.systems.sandbox.lifecycle.design_sync import document_row, synchronize_design
@@ -91,6 +92,7 @@ _LOCK_MODELS: tuple[tuple[str, type[Any]], ...] = (
     ("modules", Module),
     ("charts", Chart),
     ("report_runs", ReportRun),
+    ("module_guards", ModuleGuard),
     ("fields", Field),
     ("records", Record),
     ("report_run_rows", ReportRunRow),
@@ -154,6 +156,7 @@ def _transition_instances(db: Session, plan: LifecyclePlan) -> list[Any]:
         "departments": Department,
         "modules": Module,
         "fields": Field,
+        "module_guards": ModuleGuard,
         "records": Record,
     }
     for row in plan.rows:
@@ -271,6 +274,7 @@ def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
         "departments": Department,
         "modules": Module,
         "fields": Field,
+        "module_guards": ModuleGuard,
         "records": Record,
         "files": File,
         "saved_views": SavedView,
@@ -329,6 +333,7 @@ def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
         "dashboard_widgets",
         "dashboards",
         "charts",
+        "module_guards",
         "records",
         "fields",
         "modules",

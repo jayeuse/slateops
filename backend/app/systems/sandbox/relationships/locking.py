@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Select, and_, or_, select
+from sqlalchemy import Select, and_, exists, or_, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
@@ -224,11 +224,22 @@ def load_field_with_calculated_cache(db: Session, field_id: UUID) -> Field | Non
     """Load one field and cache active org calculated fields in the same query."""
 
     org_id = session_organization(db)
-    if org_id is None:
+    if org_id is None or not issubclass(type(db), Session):
         return db.get(Field, field_id)
-    rows = list(
-        db.scalars(
-            select(Field).where(
+    from app.systems.sandbox.calculated import rollups
+    from app.systems.sandbox.guards.evaluate import remember_org_has_guards
+    from app.systems.sandbox.guards.models import ModuleGuard
+
+    has_guards_col = exists(
+        select(1).where(
+            ModuleGuard.org_id == org_id,
+            ModuleGuard.is_deleted.is_(False),
+            ModuleGuard.enabled.is_(True),
+        )
+    ).label("has_guards")
+    result_rows = list(
+        db.execute(
+            select(Field, has_guards_col).where(
                 or_(
                     Field.id == field_id,
                     and_(
@@ -240,8 +251,9 @@ def load_field_with_calculated_cache(db: Session, field_id: UUID) -> Field | Non
             )
         ).all()
     )
-    from app.systems.sandbox.calculated import rollups
-
+    rows = [row[0] for row in result_rows]
+    if result_rows:
+        remember_org_has_guards(db, org_id, bool(result_rows[0][1]))
     calc_fields = [f for f in rows if f.type == FieldType.CALCULATED and not f.is_deleted]
     rollups.remember_org_calculated_fields(db, org_id, calc_fields)
     return next((f for f in rows if f.id == field_id), None)

@@ -40,6 +40,7 @@ from app.systems.sandbox.designs.date_values import parse_datetime
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
+from app.systems.sandbox.guards.service import record_warnings_for_query_rows
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import FieldDisplayResolver, displayed_record
 from app.systems.sandbox.records.models import Record
@@ -402,9 +403,12 @@ def projected_value(row: RecordProjection | Record, field: Field) -> Any:
 
 
 def projected_record_response(
-    row: Row[*tuple[Any, ...]], resolver: FieldDisplayResolver
+    row: Row[*tuple[Any, ...]],
+    resolver: FieldDisplayResolver,
+    *,
+    guard_warnings: Sequence[dict[str, Any]] | None = None,
 ) -> RecordResponse:
-    return displayed_record(projected_record(row), resolver)
+    return displayed_record(projected_record(row), resolver, guard_warnings=guard_warnings)
 
 
 def _filtered_page(
@@ -457,8 +461,12 @@ def query_records(
         projected_statement = projected_record_query(statement, payload.definition)
         rows = list(db.execute(projected_statement.limit(payload.limit).offset(payload.offset)))
     resolver = FieldDisplayResolver(db, payload.module_id, fields.values())
+    warn_map = record_warnings_for_query_rows(db, payload.module_id, rows, fields)
     return StandardListResponse(
-        items=[projected_record_response(row, resolver) for row in rows],
+        items=[
+            projected_record_response(row, resolver, guard_warnings=warn_map.get(row.id, []))
+            for row in rows
+        ],
         pagination=PaginationMetadata(
             limit=payload.limit,
             offset=payload.offset,

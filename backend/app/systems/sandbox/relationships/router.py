@@ -8,6 +8,7 @@ from app.common.dependencies import get_current_user
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.sandbox.calculated import rollups
+from app.systems.sandbox.guards.evaluate import GuardRefused
 from app.systems.sandbox.relationships.access import require_link_change, require_readable_link
 from app.systems.sandbox.relationships.schemas import (
     RelationshipAssignment,
@@ -42,7 +43,7 @@ RelationshipReadUser = Annotated[User, Depends(get_current_user)]
 RelationshipWriteUser = Annotated[User, Depends(get_current_user)]
 
 
-def _raise_service_error(error: RelationshipError) -> HTTPException:
+def _raise_service_error(error: RelationshipError | GuardRefused) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.detail)
 
 
@@ -90,6 +91,9 @@ def create_relationship(
                 payload.source_record_id,
                 payload.target_record_id,
             )
+        except GuardRefused as error:
+            db.rollback()
+            raise _raise_service_error(error) from error
         except RelationshipError as error:
             raise _raise_service_error(error) from error
 
@@ -117,6 +121,9 @@ def delete_relationship(
         require_link_change(db, user, edge.source_record_id, edge.target_record_id)
         try:
             unlink_relationship_service(db, relationship_id)
+        except GuardRefused as error:
+            db.rollback()
+            raise _raise_service_error(error) from error
         except RelationshipError as error:
             raise _raise_service_error(error) from error
         return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -152,6 +159,9 @@ def assign_relationship(
                 source_record_id,
                 payload.target_record_id,
             )
+        except GuardRefused as error:
+            db.rollback()
+            raise _raise_service_error(error) from error
         except RelationshipError as error:
             raise _raise_service_error(error) from error
 

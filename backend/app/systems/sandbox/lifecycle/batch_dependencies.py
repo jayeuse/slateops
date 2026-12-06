@@ -362,6 +362,26 @@ def load_purge_dependencies(
         rows.append(state)
     rows += dashboard_rows
     blockers += dashboard_blockers
+    for guard in scope.module_guards:
+        state = row_state("module_guards", guard)
+        state.state_fingerprint = fingerprint(
+            {
+                key: getattr(guard, key)
+                for key in (
+                    "module_id",
+                    "name",
+                    "kind",
+                    "severity",
+                    "match",
+                    "conditions",
+                    "required_field_id",
+                    "message",
+                    "enabled",
+                    "position",
+                )
+            }
+        )
+        rows.append(state)
     trigger_dependencies = (
         ("record_triggers", definitions),
         ("record_trigger_conditions", conditions),

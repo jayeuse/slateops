@@ -4,17 +4,26 @@ import json
 import re
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from decimal import Decimal
 from hashlib import sha256
 from math import isfinite
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
+from uuid6 import uuid7
 
+from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import require_records
-from app.systems.sandbox.calculated import settle_effects
+from app.systems.sandbox.calculated import rollups, settle, settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.guards.evaluate import (
+    GuardRefused,
+    _active_module_guards,
+    evaluate_guards_for_record,
+    has_org_guards,
+)
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
 from app.systems.sandbox.records.models import Record
@@ -152,6 +161,49 @@ def prepare_import_rows(
     return prepared
 
 
+def evaluate_import_preview_guards(
+    db: Session, module_id: UUID, fields: list[Field], rows: list[PreparedImportRow]
+) -> None:
+    """Evaluate formulas and active guards in memory on import preview (spec 4.2, 5)."""
+
+    if not rows or not fields:
+        return
+    org_id = fields[0].org_id
+    if not has_org_guards(db, org_id) or not rollups.has_feature(db, Feature.AUTOMATIONS):
+        return
+    mod_guards = _active_module_guards(db, org_id, [module_id]).get(module_id)
+    if not mod_guards:
+        return
+    fields_by_id = {f.id: f for f in fields if not f.is_deleted}
+    calc_fields = [f for f in fields if not f.is_deleted and f.type == FieldType.CALCULATED]
+    _lookups_by_mod, rollups_by_mod, _in, _out, _m = settle._collect_path_specs(calc_fields)
+    rollup_answers: dict[tuple[str, str, str | None, str], Decimal | None] = {
+        (path.link, path.direction, path.field, fn): (Decimal(0) if fn == "COUNT" else None)
+        for _f, path, fn in rollups_by_mod.get(module_id, ())
+    }
+    placeholder_id = uuid7()
+    for row in rows:
+        if row.issues:
+            continue
+        if calc_fields:
+            computed = settle._compute_record_calculated(
+                calc_fields,
+                row.data,
+                lookups={},
+                rollup_answers=rollup_answers,
+            )
+        else:
+            computed = {}
+        errors, _warnings = evaluate_guards_for_record(
+            mod_guards, placeholder_id, row.data, computed, fields_by_id
+        )
+        for err in errors:
+            if len(row.issues) < 20:
+                row.issues.append(
+                    RecordValidationIssue("guard_refused", None, err.message)
+                )
+
+
 def create_import_records(db: Session, module_id: UUID, rows: list[PreparedImportRow]) -> None:
     """Attach each valid row and its event; the route owns the single commit."""
 
@@ -161,20 +213,29 @@ def create_import_records(db: Session, module_id: UUID, rows: list[PreparedImpor
     for row in rows:
         if row.issues:
             continue
-        record = Record(org_id=fields[0].org_id, module_id=module_id, data=row.data)
-        db.add(record)
-        db.flush()
-        event = enqueue_record_event(db, record, previous=None)
-        notify_record_assignments(
-            db,
-            record,
-            previous=None,
-            fields=fields,
-        )
-        settle_records(
-            db,
-            [RecordChange(record=record, previous_data=None, event=event)],
-            cause=record_cause(),
-            loaded_fields=fields,
-        )
-        row.record_id = record.id
+        try:
+            with db.begin_nested():
+                record = Record(org_id=fields[0].org_id, module_id=module_id, data=row.data)
+                db.add(record)
+                db.flush()
+                event = enqueue_record_event(db, record, previous=None)
+                notify_record_assignments(
+                    db,
+                    record,
+                    previous=None,
+                    fields=fields,
+                )
+                settle_records(
+                    db,
+                    [RecordChange(record=record, previous_data=None, event=event)],
+                    cause=record_cause(),
+                    loaded_fields=fields,
+                )
+                row.record_id = record.id
+        except GuardRefused as error:
+            row.record_id = None
+            for err in error.errors:
+                if len(row.issues) < 20:
+                    row.issues.append(
+                        RecordValidationIssue("guard_refused", None, err.message)
+                    )

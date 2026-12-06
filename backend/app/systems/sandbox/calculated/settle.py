@@ -30,21 +30,11 @@ from app.common.expressions.grammar import (
     references,
 )
 from app.systems.sandbox.calculated import rollups, settle_effects
-from app.systems.sandbox.calculated.settle_effects import (
-    BACKFILL_CHUNK as BACKFILL_CHUNK,
-)
-from app.systems.sandbox.calculated.settle_effects import (
-    backfill_field as backfill_field,
-)
-from app.systems.sandbox.calculated.settle_effects import (
-    operand_decimal as _operand,
-)
-from app.systems.sandbox.calculated.settle_effects import (
-    stored_decimal as _stored_decimal,
-)
-from app.systems.sandbox.calculated.settle_effects import (
-    write_raw_value as _write_raw_value,
-)
+from app.systems.sandbox.calculated.settle_effects import BACKFILL_CHUNK as BACKFILL_CHUNK
+from app.systems.sandbox.calculated.settle_effects import backfill_field as backfill_field
+from app.systems.sandbox.calculated.settle_effects import operand_decimal as _operand
+from app.systems.sandbox.calculated.settle_effects import stored_decimal as _stored_decimal
+from app.systems.sandbox.calculated.settle_effects import write_raw_value as _write_raw_value
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
 from app.systems.sandbox.records.models import Record
@@ -73,7 +63,7 @@ class SettleCause:
 class Settled:
     """What the seam did; guard warnings ride along from S3."""
 
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
 def record_cause() -> SettleCause:
@@ -290,8 +280,14 @@ def settle_records(
             fields_by_module[item.module_id].append(item)
 
     if not rollups.has_rollup_or_lookup(all_calc):
-        _settle_formulas_only(db, changes, fields_by_module)
-        return Settled()
+        computed_by_record = _settle_formulas_only(db, changes, fields_by_module)
+        from app.systems.sandbox.guards.evaluate import evaluate_settle_step
+
+        return Settled(
+            warnings=evaluate_settle_step(
+                db, org_id, changes, computed_by_record, (), loaded_fields
+            )
+        )
 
     return _settle_with_links(
         db,
@@ -301,6 +297,7 @@ def settle_records(
         all_calc=all_calc,
         fields_by_module=fields_by_module,
         locked_record_ids=set(locked_record_ids),
+        loaded_fields=loaded_fields,
     )
 
 
@@ -308,9 +305,10 @@ def _settle_formulas_only(
     db: Session,
     changes: Sequence[RecordChange],
     fields_by_module: Mapping[UUID, list[Field]],
-) -> None:
+) -> dict[UUID, dict[str, Any]]:
     """Fast path when the organization has no live rollups or lookups (0 extra queries)."""
 
+    computed_by_record: dict[UUID, dict[str, Any]] = {}
     for change in changes:
         record = change.record
         if record.is_deleted:
@@ -335,8 +333,10 @@ def _settle_formulas_only(
             new_vals[field_id] = stored
             if change.event is not None and old_vals.get(field_id) != stored:
                 changed_ids.append(field_id)
+        computed_by_record[record.id] = new_vals
         if change.event is not None and changed_ids:
             settle_effects.merge_into_record_event(change.event, changed_ids, new_vals, old_vals)
+    return computed_by_record
 
 
 def _settle_with_links(
@@ -348,6 +348,7 @@ def _settle_with_links(
     all_calc: list[Field],
     fields_by_module: dict[UUID, list[Field]],
     locked_record_ids: set[UUID],
+    loaded_fields: Sequence[Field] = (),
 ) -> Settled:
     lookups_by_mod, rollups_by_mod, in_links, out_links, _out_mod_map = _collect_path_specs(
         all_calc
@@ -407,6 +408,7 @@ def _settle_with_links(
         else {}
     )
     own_link_changed: list[tuple[Record, list[str], dict[str, Any], dict[str, Any]]] = []
+    computed_by_record: dict[UUID, dict[str, Any]] = {}
     for change in live_changes:
         rec = change.record
         mod_calc = fields_by_module.get(rec.module_id, [])
@@ -421,6 +423,7 @@ def _settle_with_links(
             lookups=own_lookups.get(rec.id, {}),
             rollup_answers=rec_rollups,
         )
+        computed_by_record[rec.id] = computed
         old_map = {str(f.id): own_old.get((rec.id, f.id)) for f in mod_calc}
         changed_ids = [fid for fid, val in computed.items() if old_map.get(fid) != val]
         for fid, val in computed.items():
@@ -484,4 +487,11 @@ def _settle_with_links(
 
     # Step 5: D6b events & SSE invalidations
     settle_effects.emit_dependent_effects(db, changes, cause, own_link_changed, changed_dependents)
-    return Settled()
+    # Step 7: synchronous guards (spec 5)
+    from app.systems.sandbox.guards.evaluate import evaluate_settle_step
+
+    return Settled(
+        warnings=evaluate_settle_step(
+            db, org_id, changes, computed_by_record, changed_dependents, loaded_fields
+        )
+    )

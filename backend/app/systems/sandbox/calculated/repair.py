@@ -36,6 +36,8 @@ from app.core.database.organization_scope import (
 from app.systems.sandbox.calculated import settle
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.guards.models import ModuleGuard
+from app.systems.sandbox.guards.service import condition_referenced_field_ids
 from app.systems.sandbox.publications.schemas import PublicationChange
 
 if TYPE_CHECKING:
@@ -155,6 +157,30 @@ def repair_impacts(
                 field_id=operand,
             )
         )
+    guards = list(
+        db.scalars(select(ModuleGuard).where(ModuleGuard.org_id == _org_filter(db))).all()
+    )
+    for guard in guards:
+        if guard.is_deleted or guard.module_id in closing_modules:
+            continue
+        refs = condition_referenced_field_ids(guard)
+        guard_operand = next((ref for ref in refs if ref in broken or ref in repaired), None)
+        if guard_operand is None:
+            continue
+        guard_reason = (
+            _direct_reason(guard_operand, by_id, closing_modules, retyped)
+            if guard_operand in broken
+            else reason_of(guard_operand, set())
+        )
+        impacts.append(
+            Dependent(
+                kind="guard",
+                id=guard.id,
+                name=guard.name,
+                reason=guard_reason,
+                field_id=guard_operand,
+            )
+        )
     return impacts
 
 
@@ -167,6 +193,15 @@ def apply_repairs(db: Session, impacts: Iterable[Dependent], actor_id: UUID | No
     """
 
     for impact in impacts:
+        if impact.kind == "guard":
+            guard = db.get(ModuleGuard, impact.id)
+            if guard is None:
+                continue
+            guard.enabled = False
+            guard.repair = {"reason": impact.reason, "field_id": str(impact.field_id)}
+            if actor_id is not None:
+                guard.performed_by = actor_id
+            continue
         field = db.get(Field, impact.id)
         if field is None:
             continue
@@ -214,6 +249,24 @@ def clear_repairs(db: Session) -> list[Field]:
                 continue
             seen_modules.add(item.module_id)
             settle.backfill_field(db, item)
+    repaired_calc_ids = {
+        item.id
+        for item in fields
+        if not item.is_deleted
+        and item.type == FieldType.CALCULATED
+        and isinstance(item.config.get("repair"), dict)
+    }
+    guards = list(
+        db.scalars(select(ModuleGuard).where(ModuleGuard.org_id == _org_filter(db))).all()
+    )
+    for guard in guards:
+        if guard.is_deleted or not isinstance(guard.repair, dict):
+            continue
+        refs = condition_referenced_field_ids(guard)
+        if any(ref not in live_ids or ref in repaired_calc_ids for ref in refs):
+            continue
+        guard.repair = None
+        guard.enabled = True
     return cleared
 
 
@@ -268,7 +321,7 @@ def publication_repair_changes(
     closing_fields, closing_modules = publication_closing_ids(changes, bindings)
     return [
         PublicationChange(
-            kind="calculated_field",
+            kind="guard" if item.kind == "guard" else "calculated_field",
             action="needs_repair",
             sandbox_id=str(item.id),
             label=item.name,

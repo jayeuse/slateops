@@ -30,7 +30,7 @@ class PublicationRequest(StrictModel):
 class PublicationChange(StrictModel):
     kind: Literal[
         "department", "module", "field", "relationship", "trigger",
-        "group", "dashboard", "board", "category", "channel", "calculated_field",
+        "group", "dashboard", "board", "category", "channel", "calculated_field", "guard",
     ]
     action: Literal["create", "update", "close", "reopen", "needs_repair"]
     sandbox_id: str = Field(alias="sandboxId", min_length=1, max_length=1_000)

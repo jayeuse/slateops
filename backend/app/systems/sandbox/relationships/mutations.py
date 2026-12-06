@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.systems.sandbox.calculated import rollups
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.guards.evaluate import has_org_guards
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.errors import (
     RelationshipConflict,
@@ -178,6 +179,24 @@ def _loaded_link_end_calc_fields(edge: RelationshipEdge) -> list[Field] | None:
     return list(seen.values())
 
 
+def _loaded_link_end_has_guards(edge: RelationshipEdge) -> bool | None:
+    field = edge.field
+    if field is None:
+        return None
+    src_mod = field.module
+    tgt_mod = field.relationship_target_module
+    if src_mod is None or "guards" in sa_inspect(src_mod).unloaded:
+        return None
+    if tgt_mod is not None and "guards" in sa_inspect(tgt_mod).unloaded:
+        return None
+    for mod in (src_mod, tgt_mod):
+        if mod is None:
+            continue
+        if any(not g.is_deleted and g.enabled and g.repair is None for g in mod.guards):
+            return True
+    return False
+
+
 def _locked_edge(db: Session, relationship_id: UUID) -> RelationshipEdge:
     try:
         wait_briefly_for_locks(db)
@@ -242,7 +261,9 @@ def create_relationship(
         target_record=target,
     )
     db.add(edge)
-    if rollups.has_rollup_or_lookup(rollups.org_calculated_fields(db, source.org_id)):
+    if rollups.has_rollup_or_lookup(
+        rollups.org_calculated_fields(db, source.org_id)
+    ) or has_org_guards(db, source.org_id):
         _flush_for_mutation(db, "Relationship cardinality or uniqueness conflict")
         settle_records(
             db,
@@ -256,6 +277,7 @@ def create_relationship(
 def unlink_relationship(db: Session, relationship_id: UUID) -> None:
     edge = get_relationship(db, relationship_id)
     end_calc_fields = _loaded_link_end_calc_fields(edge)
+    end_has_guards = _loaded_link_end_has_guards(edge)
     field = edge.field
     source = edge.source_record
     target = edge.target_record
@@ -278,14 +300,22 @@ def unlink_relationship(db: Session, relationship_id: UUID) -> None:
     edge.is_deleted = True
     edge.deleted_at = datetime.now(UTC)
     if locked_source is not None and (
-        end_calc_fields is None or rollups.has_rollup_or_lookup(end_calc_fields)
+        end_calc_fields is None
+        or rollups.has_rollup_or_lookup(end_calc_fields)
+        or end_has_guards is None
+        or end_has_guards
     ):
         calc_pool = (
             end_calc_fields
             if end_calc_fields is not None
             else rollups.org_calculated_fields(db, locked_source.org_id)
         )
-        if rollups.has_rollup_or_lookup(calc_pool):
+        needs_guards = (
+            end_has_guards
+            if end_has_guards is not None
+            else has_org_guards(db, locked_source.org_id)
+        )
+        if rollups.has_rollup_or_lookup(calc_pool) or needs_guards:
             _flush_for_mutation(db, "Unable to delete relationship")
             settle_records(
                 db,
@@ -340,7 +370,9 @@ def assign_relationship(
             return None
         current.is_deleted = True
         current.deleted_at = datetime.now(UTC)
-        if rollups.has_rollup_or_lookup(rollups.org_calculated_fields(db, locked_source.org_id)):
+        if rollups.has_rollup_or_lookup(
+            rollups.org_calculated_fields(db, locked_source.org_id)
+        ) or has_org_guards(db, locked_source.org_id):
             _flush_for_mutation(db, "Unable to clear relationship")
             settle_records(
                 db,
@@ -385,7 +417,9 @@ def assign_relationship(
         target_record=target,
     )
     db.add(replacement)
-    if rollups.has_rollup_or_lookup(rollups.org_calculated_fields(db, locked_source.org_id)):
+    if rollups.has_rollup_or_lookup(
+        rollups.org_calculated_fields(db, locked_source.org_id)
+    ) or has_org_guards(db, locked_source.org_id):
         _flush_for_mutation(db, "Unable to assign relationship")
         locked_ids = {locked_source.id, target.id}
         if old_parent_id is not None:

@@ -38,18 +38,25 @@ def get_relationship(
     field_option = joinedload(RelationshipEdge.field)
     module_option = field_option.joinedload(Field.module)
     target_module_option = field_option.joinedload(Field.relationship_target_module)
+    options: list[Any] = [
+        joinedload(RelationshipEdge.source_record).joinedload(Record.module),
+        joinedload(RelationshipEdge.target_record).joinedload(Record.module),
+    ]
     if include_fields:
-        module_option = module_option.joinedload(Module.fields)
-        target_module_option = target_module_option.joinedload(Module.fields)
+        options.extend(
+            (
+                module_option.joinedload(Module.fields),
+                module_option.joinedload(Module.guards),
+                target_module_option.joinedload(Module.fields),
+                target_module_option.joinedload(Module.guards),
+            )
+        )
+    else:
+        options.extend((module_option, target_module_option))
     edge = db.get(
         RelationshipEdge,
         relationship_id,
-        options=(
-            module_option,
-            target_module_option,
-            joinedload(RelationshipEdge.source_record).joinedload(Record.module),
-            joinedload(RelationshipEdge.target_record).joinedload(Record.module),
-        ),
+        options=tuple(options),
     )
     if edge is None:
         raise RelationshipNotFound("Relationship not found")

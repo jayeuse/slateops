@@ -15,6 +15,7 @@ from app.systems.access.users.models import User
 from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.guards.evaluate import GuardRefused
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
 from app.systems.sandbox.records.display import (
@@ -96,7 +97,7 @@ def _update_item(
                 db, record, previous=previous, fields=fields, readers=readers
             )
             if locked_parent_ids:
-                settle_records(
+                settled = settle_records(
                     db,
                     [RecordChange(record=record, previous_data=previous, event=event)],
                     cause=record_cause(),
@@ -104,7 +105,7 @@ def _update_item(
                     locked_record_ids=locked_parent_ids,
                 )
             else:
-                settle_records(
+                settled = settle_records(
                     db,
                     [RecordChange(record=record, previous_data=previous, event=event)],
                     cause=record_cause(),
@@ -113,8 +114,19 @@ def _update_item(
             db.flush()
             return RecordBatchUpdated(
                 record_id=item.record_id,
-                record=displayed_record(record, resolver),
+                record=displayed_record(record, resolver, guard_warnings=settled.warnings),
             )
+    except GuardRefused as error:
+        return RecordBatchInvalid(
+            record_id=item.record_id,
+            errors=[
+                RecordBatchFieldError(
+                    code="guard_refused", field_id=None, message=issue.message
+                )
+                for issue in error.errors
+            ],
+            truncated=error.truncated,
+        )
     except RecordValidationError as error:
         return RecordBatchInvalid(
             record_id=item.record_id,

@@ -1,6 +1,6 @@
 """Current, access-aware labels for stored field IDs."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -13,7 +13,7 @@ from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.records.schemas import RecordResponse
+from app.systems.sandbox.records.schemas import RecordGuardWarning, RecordResponse
 
 UNAVAILABLE_OPTION = "Unavailable option"
 UNAVAILABLE_USER = "Unavailable user"
@@ -132,12 +132,19 @@ def displayed_record(
     resolver: FieldDisplayResolver,
     *,
     calculated: Mapping[str, Any] | None = None,
+    guard_warnings: Sequence[Mapping[str, Any] | RecordGuardWarning] | None = None,
 ) -> RecordResponse:
     response = RecordResponse.model_validate(record, from_attributes=True)
     calc_map = calculated if calculated is not None else getattr(record, "calculated", None)
-    return response.model_copy(
-        update={"display_values": resolver.display_values(record.data, calc_map)}
-    )
+    updates: dict[str, Any] = {"display_values": resolver.display_values(record.data, calc_map)}
+    if guard_warnings is not None:
+        updates["guard_warnings"] = [
+            item
+            if isinstance(item, RecordGuardWarning)
+            else RecordGuardWarning.model_validate(item)
+            for item in guard_warnings
+        ]
+    return response.model_copy(update=updates)
 
 
 def record_title(db: Session, record: Record, module: Module) -> str:
