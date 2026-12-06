@@ -1,6 +1,6 @@
 # Automations: calculated-field screens (S1 frontend)
 
-> **Status: proposed (2026-12-06).**
+> **Status: in progress (2026-12-06), PR #147. S1 screens built.**
 
 UI structure contract for slice S1 of the [automations plan](../plans/automations.md): units U8, the S1 part of U10 and the shell of U12 in the [calculated-fields spec](automations-calculated-fields.md). It covers AC-3, AC-4, AC-24 and AC-26 on screen. The routes of spec 3.2 are built (`backend/app/systems/openview/automations/`). Labels: **[O]** observed in code on `feat/automations-pr1`, **[P]** proposed here.
 

@@ -1,6 +1,6 @@
 # Automations: calculated fields, links and guards (S1 to S3)
 
-> **Status: proposed (2026-12-06).**
+> **Status: in progress (2026-12-06), PR #147. S1 to S3 backend built.**
 
 Technical contract for slices S1 to S3 of the [automations plan](../plans/automations.md). The plan's decisions D1 to D18 are fixed; this spec says how to build them. It covers AC-3 to AC-11, AC-24 (the 390px part for the calculated-field editor) and AC-26. Labels: **[O]** observed in code at `f1366b47`, **[P]** proposed here, **[A]** assumption that an implementer checks first.
 
