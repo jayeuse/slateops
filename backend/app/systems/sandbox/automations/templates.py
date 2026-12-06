@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import ExpressionError, PathRef, Ref
+from app.systems.sandbox.automations.reach import keep_same_department
 from app.systems.sandbox.calculated import settle_effects
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -342,6 +343,7 @@ def load_template_context(
             select(Record).where(Record.id.in_(target_record_ids), Record.is_deleted.is_(False))
         ).all()
     }
+    target_records = keep_same_department(db, record, target_records)
     needed_field_ids = sorted({fid for fids in link_targets.values() for fid in fids})
     target_fields_by_id = (
         {

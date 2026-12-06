@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -11,10 +12,11 @@ from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import ExpressionError, PathRef, parse_stored
 from app.systems.sandbox.automations.models import Automation
+from app.systems.sandbox.automations.reach import keep_same_department
 from app.systems.sandbox.calculated import settle_effects
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.guards.evaluate import _compare_condition
+from app.systems.sandbox.guards.evaluate import _compare_condition, _eval_stored_expr
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
@@ -86,7 +88,13 @@ def _load_fields_by_id(db: Session, field_ids: Iterable[UUID]) -> dict[UUID, Fie
     }
 
 
-def evaluate_conditions(
+def _json_condition_value(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    return value
+
+
+def evaluate_conditions_with_details(
     db: Session,
     rule: Automation,
     record: Record,
@@ -94,12 +102,12 @@ def evaluate_conditions(
     *,
     own_calculated: Mapping[str, Any] | None = None,
     lock_targets: bool = True,
-) -> bool:
-    """Evaluate ``rule.conditions`` against ``record`` and any CO-2 outgoing linked records."""
+) -> tuple[bool, list[dict[str, Any]]]:
+    """Evaluate ``rule.conditions`` and return ``(overall_met, per_condition_details)``."""
 
     conditions = rule.conditions or []
     if not conditions:
-        return True
+        return True, []
 
     calc_values: Mapping[str, Any]
     if own_calculated is not None:
@@ -147,7 +155,9 @@ def evaluate_conditions(
         target_record_ids = sorted(
             {edge.target_record_id for edge in edges.values() if edge.target_record_id != record.id}
         )
-        target_records = _load_target_records(db, target_record_ids, lock_share=lock_targets)
+        target_records = keep_same_department(
+            db, record, _load_target_records(db, target_record_ids, lock_share=lock_targets)
+        )
         if record.id in {edge.target_record_id for edge in edges.values()}:
             target_records[record.id] = record
         target_fields = _load_fields_by_id(db, target_field_ids)
@@ -196,10 +206,41 @@ def evaluate_conditions(
 
         path_resolver = _resolve_path
 
-    outcomes = [
-        _compare_condition(
+    details: list[dict[str, Any]] = []
+    outcomes: list[bool] = []
+    for idx, cond in enumerate(conditions):
+        left_expr = cond.get("left")
+        left_val = None
+        if isinstance(left_expr, str):
+            left_val, _ = _eval_stored_expr(
+                left_expr, record.data, calc_values, fields_by_id, path_resolver=path_resolver
+            )
+        met = _compare_condition(
             cond, record.data, calc_values, fields_by_id, path_resolver=path_resolver
         )
-        for cond in conditions
-    ]
-    return all(outcomes) if rule.match == "all" else any(outcomes)
+        outcomes.append(met)
+        details.append({"index": idx, "met": met, "left_value": _json_condition_value(left_val)})
+    overall = all(outcomes) if rule.match == "all" else any(outcomes)
+    return overall, details
+
+
+def evaluate_conditions(
+    db: Session,
+    rule: Automation,
+    record: Record,
+    fields_by_id: Mapping[UUID, Field],
+    *,
+    own_calculated: Mapping[str, Any] | None = None,
+    lock_targets: bool = True,
+) -> bool:
+    """Evaluate ``rule.conditions`` against ``record`` and any CO-2 outgoing linked records."""
+
+    overall, _details = evaluate_conditions_with_details(
+        db,
+        rule,
+        record,
+        fields_by_id,
+        own_calculated=own_calculated,
+        lock_targets=lock_targets,
+    )
+    return overall

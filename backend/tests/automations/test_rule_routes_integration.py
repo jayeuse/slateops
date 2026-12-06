@@ -823,3 +823,71 @@ def test_module_purge_deletes_automations_runs_posts_and_notices(
     assert db.get(AutomationRun, run_id) is None
     assert db.get(AutomationPost, post_id) is None
     assert db.get(InAppNotification, notice_id) is None
+
+
+def test_template_and_condition_cannot_read_a_link_into_another_department(
+    automation_world: _AutomationWorld,
+) -> None:
+    """AC-E10, D13: a link to another department gives a rule no template or condition value."""
+
+    w = automation_world
+    amount = Field(
+        org_id=w.other_mod.org_id,
+        module_id=w.other_mod.id,
+        name="Amount",
+        type=FieldType.NUMBER,
+        required=False,
+        position=0,
+        config={},
+    )
+    ledger = Field(
+        org_id=w.paylist.org_id,
+        module_id=w.paylist.id,
+        name="Ledger",
+        type=FieldType.RELATIONSHIP,
+        required=False,
+        position=9,
+        config={},
+        relationship_target_module_id=w.other_mod.id,
+        relationship_multiple_targets=False,
+        relationship_multiple_sources=True,
+    )
+    w.db.add_all([amount, ledger])
+    w.db.flush()
+    path = "{Ledger → Amount}"
+
+    with w.client(w.dept_manager) as mgr:
+        bodies = {
+            "template": {
+                "name": "Leaky template",
+                "when_kind": "record-created",
+                "match": "all",
+                "conditions": [],
+                "actions": [
+                    {
+                        "kind": "notify",
+                        "user_ids": [str(w.writer.id)],
+                        "group_ids": [],
+                        "user_field_ids": [],
+                        "message": f"Ledger says {path}",
+                    }
+                ],
+            },
+            "condition": {
+                "name": "Leaky condition",
+                "when_kind": "record-created",
+                "match": "all",
+                "conditions": [{"left": path, "operator": ">", "right": "0"}],
+                "actions": [
+                    {
+                        "kind": "set_field",
+                        "field_id": str(w.status.id),
+                        "value": {"literal": "ready"},
+                    }
+                ],
+            },
+        }
+        for body in bodies.values():
+            res = mgr.post(f"/api/modules/{w.paylist.id}/automations", json=body)
+            assert res.status_code == 422, res.text
+            assert res.json()["detail"]["code"] == "automation_invalid"

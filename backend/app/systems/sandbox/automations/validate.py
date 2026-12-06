@@ -283,6 +283,9 @@ def validate_automation_definition(
         if (link.module_id == module.id or link.relationship_target_module_id == module.id)
         and link.module_id in org_modules
         and link.relationship_target_module_id in org_modules
+        # A rule reads only its own department's values through a link (D13).
+        and org_modules[link.module_id].department_id == module.department_id
+        and org_modules[link.relationship_target_module_id].department_id == module.department_id
     ]
     linked_mod_ids = {module.id}
     for link in links:
