@@ -24,6 +24,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: dependency and tooling updates across the app, its tests and the release pipeline. (#137)
 - Internal: the weekly mutation check runs again; a module with no baseline records a proposal instead of failing the run. (#139)
 - Internal: a plan for department automations (calculated fields, checks on save, and rules) that will replace record triggers. (#146)
+- Triggers are retiring: the Sandbox no longer creates new ones, and department managers can add formula fields such as take-home pay to a module. (#147)
 - Internal: a manual mutation run can name the modules to check. (#140)
 - Internal: mutation tests cover six core modules; 342 of 549 mutants are killed and every remaining survivor is equivalent. (#141)
 - Internal: mutation baselines now cover 19 of 300 modules, and the stale views baseline is refreshed against current main. (#142)
