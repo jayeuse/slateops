@@ -16,6 +16,7 @@ import {
   getOpenViewDepartment,
   listOpenViewDepartments,
 } from "./departments-api";
+import { listModuleGuards } from "./guards-api";
 import { listRecordFiles } from "./record-files-api";
 import {
   getOpenViewDataSource,
@@ -69,6 +70,8 @@ export const openViewKeys = {
     ["openview", "catalog", "department-modules", departmentId] as const,
   calculatedCheck: (moduleId: string, name: string, expression: string) =>
     ["openview", "calculated-check", moduleId, { name, expression }] as const,
+  guards: ["openview", "guards"] as const,
+  moduleGuards: (moduleId: string) => ["openview", "guards", moduleId] as const,
   moduleWorkspaces: ["openview", "module-workspace"] as const,
   moduleWorkspace: (moduleId: string) =>
     ["openview", "module-workspace", moduleId] as const,
@@ -286,6 +289,13 @@ export const departmentModulesOptions = (
     enabled: Boolean(departmentId) && enabled,
   });
 
+export const moduleGuardsOptions = (moduleId: string, enabled = true) =>
+  queryOptions({
+    queryKey: openViewKeys.moduleGuards(moduleId),
+    queryFn: ({ signal }) => listModuleGuards(moduleId, signal),
+    enabled: Boolean(moduleId) && enabled,
+  });
+
 export const assignableUsersOptions = (
   moduleId: string,
   search: string,
@@ -384,6 +394,7 @@ export function invalidatesRecords(entity: string): boolean {
     entity === "records" ||
     entity === "relationships" ||
     entity === "charts" ||
+    entity === "module_guards" ||
     CATALOG_ENTITIES.has(entity) ||
     USER_DISPLAY_ENTITIES.has(entity)
   );
@@ -392,6 +403,7 @@ export function invalidatesRecords(entity: string): boolean {
 /** The cached reads that depend on one invalidated entity. */
 export function openViewKeysForEntity(entity: string): QueryKey[] {
   if (entity === "charts") return [openViewKeys.chartLists];
+  if (entity === "module_guards") return [openViewKeys.guards];
   // The sheet lists (worksheet-queries.ts keys, named here so no sheet code
   // rides in the shell): My sheets, a record's Sheets tab and its count, a
   // module's Sheets view and a record's Appears in. An open sheet's page
@@ -414,6 +426,7 @@ export function openViewKeysForEntity(entity: string): QueryKey[] {
     return [
       openViewKeys.catalog,
       openViewKeys.fields,
+      openViewKeys.guards,
       openViewKeys.moduleWorkspaces,
       openViewKeys.assignableUsers,
       ...fileKeys,

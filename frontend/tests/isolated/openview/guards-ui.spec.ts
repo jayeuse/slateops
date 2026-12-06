@@ -1,0 +1,374 @@
+import { expect, test } from "@playwright/test";
+
+import { ApiError } from "../../../src/lib/api";
+import type { ModuleGuard } from "../../../src/components/systems/openview/adapters/guards-api";
+import type {
+  OpenViewDataSourceField,
+  OpenViewRecord,
+} from "../../../src/components/systems/openview/adapters/views-schemas";
+import {
+  GuardDeleteContent,
+  GuardEditorBody,
+} from "../../../src/components/systems/openview/components/guard-editor";
+import { ModuleAutomations } from "../../../src/components/systems/openview/components/module-automations";
+import {
+  LiveRecordInspector,
+  RecordGuardWarnings,
+} from "../../../src/components/systems/shared/components/record-sheet";
+import { staticMarkup } from "../sandbox/static-markup";
+
+const moduleId = "00000000-0000-4000-8000-000000000a01";
+const deptId = "00000000-0000-4000-8000-000000000d01";
+const budgetId = "00000000-0000-4000-8000-000000000f01";
+const remainingId = "00000000-0000-4000-8000-000000000f02";
+const brokenCalcId = "00000000-0000-4000-8000-000000000f03";
+const statusId = "00000000-0000-4000-8000-000000000f04";
+const reasonId = "00000000-0000-4000-8000-000000000f05";
+const guard1Id = "00000000-0000-4000-8000-000000000b01";
+const guard2Id = "00000000-0000-4000-8000-000000000b02";
+const recordId = "00000000-0000-4000-8000-000000000c01";
+
+const budgetField: OpenViewDataSourceField = {
+  id: budgetId,
+  moduleId,
+  name: "Budget",
+  type: "number",
+  required: false,
+  position: 0,
+  config: {},
+};
+
+const remainingField: OpenViewDataSourceField = {
+  id: remainingId,
+  moduleId,
+  name: "Remaining",
+  type: "calculated",
+  required: false,
+  position: 1,
+  config: {
+    expression: `{f:${budgetId}}`,
+    kind: "formula",
+    result_type: "decimal",
+    repair: null,
+  },
+};
+
+const brokenCalcField: OpenViewDataSourceField = {
+  id: brokenCalcId,
+  moduleId,
+  name: "Broken calc",
+  type: "calculated",
+  required: false,
+  position: 2,
+  config: {
+    expression: `{f:${budgetId}}`,
+    kind: "formula",
+    result_type: "decimal",
+    repair: { reason: "field_closed", field_id: budgetId },
+  },
+};
+
+const statusField: OpenViewDataSourceField = {
+  id: statusId,
+  moduleId,
+  name: "Status",
+  type: "select",
+  required: false,
+  position: 3,
+  config: {
+    options: [
+      { id: "open", label: "Open" },
+      { id: "failed", label: "Failed" },
+    ],
+  },
+};
+
+const reasonField: OpenViewDataSourceField = {
+  id: reasonId,
+  moduleId,
+  name: "Corrective action",
+  type: "text",
+  required: false,
+  position: 4,
+  config: {},
+};
+
+const allFields = [
+  budgetField,
+  remainingField,
+  brokenCalcField,
+  statusField,
+  reasonField,
+];
+
+const refuseGuard: ModuleGuard = {
+  id: guard1Id,
+  moduleId,
+  name: "Non-negative budget",
+  kind: "condition",
+  severity: "refuse",
+  match: "all",
+  conditions: [
+    { left: `{f:${remainingId}}`, operator: "<", right: { literal: 0 } },
+  ],
+  requiredFieldId: null,
+  message: "Budget exceeded",
+  enabled: true,
+  position: 0,
+  addedByDepartmentId: deptId,
+  repair: null,
+  createdAt: "2026-12-06T08:00:00Z",
+  updatedAt: "2026-12-06T08:00:00Z",
+  deletedAt: null,
+  isDeleted: false,
+  performedBy: null,
+};
+
+const repairWarnGuard: ModuleGuard = {
+  id: guard2Id,
+  moduleId,
+  name: "Action check",
+  kind: "required_when",
+  severity: "warn",
+  match: "all",
+  conditions: [
+    { left: `{f:${statusId}}`, operator: "=", right: { literal: "failed" } },
+  ],
+  requiredFieldId: reasonId,
+  message: "Add a corrective action",
+  enabled: false,
+  position: 3,
+  addedByDepartmentId: deptId,
+  repair: { reason: "field_closed", fieldId: reasonId },
+  createdAt: "2026-12-06T08:00:00Z",
+  updatedAt: "2026-12-06T08:00:00Z",
+  deletedAt: null,
+  isDeleted: false,
+  performedBy: null,
+};
+
+function baseAutomationsProps(
+  overrides: Record<string, unknown> = {},
+): Parameters<typeof ModuleAutomations>[0] {
+  return {
+    moduleName: "Receivable",
+    calculatedFields: [remainingField],
+    allFields,
+    loading: false,
+    error: null,
+    onRetry: () => {},
+    onAdd: () => {},
+    onEdit: () => {},
+    onDelete: () => {},
+    showGuards: true,
+    guards: [repairWarnGuard, refuseGuard],
+    guardsLoading: false,
+    guardsError: null,
+    guardsEditionRequired: false,
+    onRetryGuards: () => {},
+    onAddGuard: () => {},
+    onEditGuard: () => {},
+    onDeleteGuard: () => {},
+    ...overrides,
+  };
+}
+
+test("AC-U12-1 ModuleAutomations Guards section renders sorted rows, summary, severity & Needs repair badges, and Edit/Delete labels", () => {
+  const html = staticMarkup(ModuleAutomations, baseAutomationsProps());
+
+  expect(html).toContain(">Guards</h2>");
+  expect(html).toContain('aria-label="Add guard"');
+
+  // Position 0 ("Non-negative budget") renders before position 3 ("Action check").
+  const firstIdx = html.indexOf("Non-negative budget");
+  const secondIdx = html.indexOf("Action check");
+  expect(firstIdx).toBeGreaterThan(-1);
+  expect(secondIdx).toBeGreaterThan(firstIdx);
+
+  expect(html).toContain("Remaining &lt; 0");
+  expect(html).toContain("Corrective action required when Status = Failed");
+  expect(html).toContain(">Refuse<");
+  expect(html).toContain(">Warn<");
+  expect(html).toContain(">Needs repair<");
+  expect(html).toContain('aria-label="Edit Non-negative budget"');
+  expect(html).toContain('aria-label="Delete Non-negative budget"');
+  expect(html).toContain('aria-label="Edit Action check"');
+  expect(html).toContain('aria-label="Delete Action check"');
+});
+
+test("AC-U12-1 ModuleAutomations Guards section renders empty, delayed loading, error, and Desk states", () => {
+  const emptyHtml = staticMarkup(
+    ModuleAutomations,
+    baseAutomationsProps({ guards: [] }),
+  );
+  expect(emptyHtml).toContain("No guards yet");
+  expect(emptyHtml).toContain('aria-label="Add guard"');
+
+  const loadingHtml = staticMarkup(
+    ModuleAutomations,
+    baseAutomationsProps({ guards: [], guardsLoading: true }),
+  );
+  expect(loadingHtml).toContain('aria-busy="true"');
+  expect(loadingHtml).toContain('data-slot="loading-region"');
+  expect(loadingHtml).toContain("invisible");
+  expect(loadingHtml).not.toContain("No guards yet");
+
+  const errorHtml = staticMarkup(
+    ModuleAutomations,
+    baseAutomationsProps({
+      guards: [],
+      guardsError: new ApiError(
+        500,
+        "Failed",
+        undefined,
+        undefined,
+        undefined,
+        "req-guard-123",
+      ),
+    }),
+  );
+  expect(errorHtml).toContain('role="alert"');
+  expect(errorHtml).toContain("Guards could not load.");
+  expect(errorHtml).toContain("Try again");
+  expect(errorHtml).toContain("req-guard-123");
+
+  const deskHtml = staticMarkup(
+    ModuleAutomations,
+    baseAutomationsProps({
+      guards: [],
+      guardsEditionRequired: true,
+    }),
+  );
+  expect(deskHtml).toContain(">Guards</h2>");
+  expect(deskHtml).toContain("Available in Office");
+  expect(deskHtml).not.toContain('aria-label="Add guard"');
+  expect(deskHtml).not.toContain("No guards yet");
+  expect(deskHtml).not.toContain("Try again");
+});
+
+test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated fields, marks refusals, and GuardDeleteContent renders confirmation", () => {
+  const html = staticMarkup(GuardEditorBody, {
+    mode: "edit",
+    moduleName: "Receivable",
+    titleText: "Edit Non-negative budget for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "Non-negative budget",
+    onNameChange: () => {},
+    nameError: "A guard named Non-negative budget already exists",
+    message: "Budget exceeded",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "refuse",
+    onSeverityChange: () => {},
+    kind: "required_when",
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: "required_field_id must be a writable module field",
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: remainingId,
+        operator: "<",
+        rightMode: "literal",
+        rightLiteral: "0",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    enabled: false,
+    onEnabledChange: () => {},
+    inRepair: true,
+    allFields,
+    formError: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    narrow: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+  });
+
+  expect(html).toContain(">Name</label>");
+  expect(html).toContain(">Message</label>");
+  expect(html).toContain("Refuse the save");
+  expect(html).toContain("Warn only");
+  expect(html).toContain("When a condition holds");
+  expect(html).toContain("A field is required when");
+  expect(html).toContain(">Required field</label>");
+  expect(html).toContain(">Match</label>");
+  expect(html).toContain('aria-label="Condition 1"');
+  expect(html).toContain(">Enabled</label>");
+  expect(html).toContain("Needs repair");
+  expect(html).toContain("A guard named Non-negative budget already exists");
+  expect(html).toContain("required_field_id must be a writable module field");
+  // Repaired calculated field must not be offered as a condition operand or required target.
+  expect(html).not.toContain(`value="${brokenCalcId}"`);
+
+  const deleteHtml = staticMarkup(GuardDeleteContent, {
+    guardName: "Non-negative budget",
+    moduleName: "Receivable",
+    error: null,
+    deleting: false,
+    onCancel: () => {},
+    onConfirm: () => {},
+    titleAsPlainHeading: true,
+  });
+  expect(deleteHtml).toContain("Delete Non-negative budget?");
+  expect(deleteHtml).toContain("Delete guard");
+  expect(deleteHtml).toContain("Cancel");
+});
+
+test("AC-U12-4 RecordGuardWarnings and LiveRecordInspector show status warnings to readers", () => {
+  const warningsHtml = staticMarkup(RecordGuardWarnings, {
+    warnings: [
+      { guardId: guard1Id, recordId, message: "Budget exceeded" },
+      { guardId: guard2Id, recordId, message: "Missing review note" },
+    ],
+  });
+  expect(warningsHtml).toContain('role="status"');
+  expect(warningsHtml).toContain("Warning: Budget exceeded");
+  expect(warningsHtml).toContain("Warning: Missing review note");
+
+  const emptyWarnings = staticMarkup(RecordGuardWarnings, { warnings: [] });
+  expect(emptyWarnings).toBe("");
+
+  const record: OpenViewRecord = {
+    id: recordId,
+    moduleId,
+    data: { [budgetId]: 100 },
+    calculated: { [remainingId]: "-50" },
+    displayValues: {},
+    guardWarnings: [
+      { guardId: guard1Id, recordId, message: "Budget exceeded" },
+    ],
+    createdAt: "2026-12-06T08:00:00Z",
+    updatedAt: "2026-12-06T08:00:00Z",
+    deletedAt: null,
+    isDeleted: false,
+    performedBy: null,
+  };
+
+  // Reader (no controls) still sees guard warnings in the details sheet.
+  const inspectorHtml = staticMarkup(LiveRecordInspector, {
+    region: undefined,
+    actionsSlot: null,
+    menuItems: null,
+    record,
+    recordLoading: false,
+    recordError: "",
+    inspectionLoading: false,
+    inspectionError: "",
+    fields: [budgetField, remainingField],
+    onRetryRecord: () => {},
+  });
+  expect(inspectorHtml).toContain('role="status"');
+  expect(inspectorHtml).toContain("Warning: Budget exceeded");
+});

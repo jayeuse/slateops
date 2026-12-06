@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordGuardWarningWireSchema } from "./guards-api";
 import { apiFetch } from "@/lib/api";
 import { getWorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import { openViewReadFetch, trackOpenViewRead } from "./openview-access";
@@ -96,7 +97,7 @@ const wireRecordSchema = z
     // Values of the module's calculated fields, by field id (D6).
     calculated: z.record(uuidSchema, z.unknown()).optional(),
     display_values: z.record(uuidSchema, z.string()),
-    guard_warnings: z.array(z.unknown()).optional(),
+    guard_warnings: z.array(recordGuardWarningWireSchema).optional(),
     created_at: z.iso.datetime({ offset: true }),
     updated_at: z.iso.datetime({ offset: true }),
     deleted_at: z.iso.datetime({ offset: true }).nullable(),

@@ -3042,6 +3042,30 @@
     "path": "/api/modules"
   },
   {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "createModuleGuard",
+    "method": "POST",
+    "path": "/api/modules/{param}/guards"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "deleteModuleGuard",
+    "method": "DELETE",
+    "path": "/api/guards/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "listModuleGuards",
+    "method": "GET",
+    "path": "/api/modules/{param}/guards"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "updateModuleGuard",
+    "method": "PATCH",
+    "path": "/api/guards/{param}"
+  },
+  {
     "adapter": "frontend/src/components/systems/openview/adapters/record-calculated-api.ts",
     "function": "getRecordCalculated",
     "method": "GET",

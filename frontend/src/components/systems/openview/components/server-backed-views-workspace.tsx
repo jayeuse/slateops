@@ -20,7 +20,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { ApiContractError, ApiError } from "@/lib/api";
-import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  isEditionRefusal,
+} from "@/lib/api-errors";
 import {
   ChevronDown,
   ChevronUp,
@@ -67,10 +71,12 @@ import {
   authMeOptions,
   departmentModulesOptions,
   moduleFieldKeys,
+  moduleGuardsOptions,
   openViewKeys,
   relationshipFieldsAllOptions,
 } from "../adapters/openview-queries";
 import type { CalculatedField } from "../adapters/calculated-fields-api";
+import type { ModuleGuard } from "../adapters/guards-api";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
@@ -203,6 +209,7 @@ import {
   CalculatedFieldDeleteDialog,
   type CalculatedFieldDeleteTarget,
 } from "./calculated-field-delete-dialog";
+import { GuardDeleteDialog, GuardEditor } from "./guard-editor";
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import {
   afterCreateColumnOutcome,
@@ -2813,6 +2820,14 @@ export default function ServerBackedViewsWorkspace({
     ...relationshipFieldsAllOptions(),
     enabled: Boolean(moduleId && canManageCalculated && !reportsTab),
   });
+  const hasAutomations = useHasFeature("automations");
+  const automationsReady = useFeatureReady("automations");
+  const guardsQuery = useQuery({
+    ...moduleGuardsOptions(moduleId ?? ""),
+    enabled: Boolean(
+      moduleId && canManageCalculated && !reportsTab && automationsReady,
+    ),
+  });
   const allModuleFields = useMemo(
     () =>
       allFieldsQuery.data && !exportAccessDenied ? allFieldsQuery.data : [],
@@ -2836,9 +2851,17 @@ export default function ServerBackedViewsWorkspace({
     () => allModuleFields.filter((field) => field.type === "calculated"),
     [allModuleFields],
   );
+  const moduleGuards = useMemo(
+    () => (guardsQuery.data && !exportAccessDenied ? guardsQuery.data : []),
+    [guardsQuery.data, exportAccessDenied],
+  );
+  const guardsEditionRequired =
+    !hasAutomations ||
+    (guardsQuery.isError && isEditionRefusal(guardsQuery.error));
   const automationsCount =
     canManageCalculated && allFieldsQuery.data && !exportAccessDenied
-      ? calculatedFields.length
+      ? calculatedFields.length +
+        (guardsEditionRequired ? 0 : moduleGuards.length)
       : null;
   const [calculatedEditor, setCalculatedEditor] = useState<{
     moduleId: string;
@@ -2851,15 +2874,28 @@ export default function ServerBackedViewsWorkspace({
     moduleName: string;
     departmentId: string;
   } | null>(null);
+  const [guardEditor, setGuardEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    mode: "create" | "edit";
+    existingGuard?: ModuleGuard;
+  } | null>(null);
   const [calculatedDelete, setCalculatedDelete] = useState<{
     kind: "calculated" | "link";
     moduleId: string;
     moduleName: string;
     field: CalculatedFieldDeleteTarget;
   } | null>(null);
+  const [guardDelete, setGuardDelete] = useState<{
+    moduleId: string;
+    moduleName: string;
+    guard: ModuleGuard;
+  } | null>(null);
   const calculatedEditorOpenerRef = useRef<HTMLElement | null>(null);
   const linkEditorOpenerRef = useRef<HTMLElement | null>(null);
   const calculatedDeleteOpenerRef = useRef<HTMLElement | null>(null);
+  const guardEditorOpenerRef = useRef<HTMLElement | null>(null);
+  const guardDeleteOpenerRef = useRef<HTMLElement | null>(null);
   const departmentModulesQuery = useQuery(
     departmentModulesOptions(
       linkEditor?.departmentId ?? "",
@@ -3059,6 +3095,41 @@ export default function ServerBackedViewsWorkspace({
       }),
     ]);
     setNotice(`${created.name} link added.`);
+  };
+
+  const openAddGuard = (trigger: HTMLElement | null) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    guardEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setGuardEditor({ moduleId, moduleName, mode: "create" });
+  };
+
+  const openEditGuard = (guard: ModuleGuard, trigger: HTMLElement | null) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    guardEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setGuardEditor({
+      moduleId,
+      moduleName,
+      mode: "edit",
+      existingGuard: guard,
+    });
+  };
+
+  const openDeleteGuard = (guard: ModuleGuard, trigger: HTMLElement | null) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    guardDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setGuardDelete({ moduleId, moduleName, guard });
+  };
+
+  const handleGuardSaved = async (
+    saved: ModuleGuard,
+    mode: "create" | "edit",
+  ) => {
+    await queryClient.invalidateQueries({
+      queryKey: openViewKeys.moduleGuards(saved.moduleId),
+    });
+    setNotice(
+      mode === "create" ? `${saved.name} created.` : `${saved.name} saved.`,
+    );
   };
 
   const handleCalculatedSaved = async (
@@ -3775,6 +3846,15 @@ export default function ServerBackedViewsWorkspace({
           onDeleteLink={(link) =>
             openDeleteCalculated({ id: link.id, name: link.name }, null, "link")
           }
+          showGuards
+          guards={moduleGuards}
+          guardsLoading={guardsQuery.isPending}
+          guardsError={guardsQuery.isError ? guardsQuery.error : null}
+          guardsEditionRequired={guardsEditionRequired}
+          onRetryGuards={() => void guardsQuery.refetch()}
+          onAddGuard={() => openAddGuard(null)}
+          onEditGuard={(guard) => openEditGuard(guard, null)}
+          onDeleteGuard={(guard) => openDeleteGuard(guard, null)}
         />
       ) : null}
       {calculatedEditor &&
@@ -3905,6 +3985,53 @@ export default function ServerBackedViewsWorkspace({
           });
         }}
         returnFocus={calculatedDeleteOpenerRef}
+      />
+      {guardEditor &&
+      canManageCalculated &&
+      guardEditor.moduleId === moduleId ? (
+        <GuardEditor
+          moduleId={guardEditor.moduleId}
+          moduleName={guardEditor.moduleName}
+          allFields={allModuleFields}
+          mode={guardEditor.mode}
+          existingGuard={guardEditor.existingGuard}
+          onSaved={(saved) => void handleGuardSaved(saved, guardEditor.mode)}
+          onClose={() => setGuardEditor(null)}
+          onReloadGuard={async () => {
+            const targetId = guardEditor.existingGuard?.id;
+            const targetModuleId = guardEditor.moduleId;
+            await queryClient.invalidateQueries({
+              queryKey: openViewKeys.moduleGuards(targetModuleId),
+            });
+            const result = await guardsQuery.refetch();
+            return targetId
+              ? result.data?.find((item) => item.id === targetId)
+              : undefined;
+          }}
+          returnFocus={guardEditorOpenerRef}
+        />
+      ) : null}
+      <GuardDeleteDialog
+        guard={
+          canManageCalculated &&
+          guardDelete &&
+          guardDelete.moduleId === moduleId
+            ? guardDelete.guard
+            : null
+        }
+        moduleName={guardDelete?.moduleName ?? moduleName ?? ""}
+        onClose={() => setGuardDelete(null)}
+        onDeleted={async (_guard, statusMessage) => {
+          const targetModuleId = guardDelete?.moduleId ?? moduleId;
+          setGuardDelete(null);
+          if (targetModuleId) {
+            await queryClient.invalidateQueries({
+              queryKey: openViewKeys.moduleGuards(targetModuleId),
+            });
+          }
+          setNotice(statusMessage);
+        }}
+        returnFocus={guardDeleteOpenerRef}
       />
       {reportDialog ? (
         <ReportRecipeEditor

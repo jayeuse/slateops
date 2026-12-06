@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  recordGuardWarningWireSchema,
+  type RecordGuardWarning,
+} from "./guards-api";
 
 const uuidSchema = z.string().uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -399,8 +403,8 @@ export type OpenViewRecord = {
   /** Values of the module's calculated fields, by field id; `data` never holds a calculated key (D6). */
   calculated?: Record<string, unknown>;
   displayValues: Record<string, string>;
-  /** Guard warnings for this record; empty until guards ship (D10). */
-  guardWarnings?: unknown[];
+  /** Guard warnings for this record (D10). */
+  guardWarnings?: RecordGuardWarning[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -446,8 +450,8 @@ const recordSchema = z
     // holds a calculated key (D6).
     calculated: z.record(uuidSchema, z.unknown()).optional(),
     display_values: z.record(uuidSchema, z.string()),
-    // Guard warnings for this record; empty until guards ship (D10).
-    guard_warnings: z.array(z.unknown()).optional(),
+    // Guard warnings for this record (D10).
+    guard_warnings: z.array(recordGuardWarningWireSchema).optional(),
     created_at: timestampSchema,
     updated_at: timestampSchema,
     deleted_at: timestampSchema.nullable(),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Calculator, Link2, Plus } from "lucide-react";
+import { Calculator, Link2, Lock, Plus, ShieldCheck } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -9,14 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
 
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
+import type { ModuleGuard } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
   calculatedEditorExpression,
   type CalculatedLinkContext,
 } from "../domain/calculated-expression";
+import { guardConditionSummary } from "../domain/guard-words";
 
 /** Props for the module Automations view (`ModuleAutomations`). */
 export type ModuleAutomationsProps = {
@@ -54,6 +56,24 @@ export type ModuleAutomationsProps = {
   onAddLink?: () => void;
   /** Opens the delete confirmation dialog for a manager-added link. */
   onDeleteLink?: (link: DepartmentLinkField) => void;
+  /** Show the Guards section (S3). */
+  showGuards?: boolean;
+  /** Active guards on this module. */
+  guards?: readonly ModuleGuard[];
+  /** True during a cold load (`isPending`) before guard data has arrived. */
+  guardsLoading?: boolean;
+  /** Load error when guards failed to fetch, or `null` when healthy. */
+  guardsError?: unknown;
+  /** True on Desk edition where guards are unavailable (Q4). */
+  guardsEditionRequired?: boolean;
+  /** Retries fetching the module's guards from the error state. */
+  onRetryGuards?: () => void;
+  /** Opens the guard editor in create mode. */
+  onAddGuard?: () => void;
+  /** Opens the guard editor for an existing guard. */
+  onEditGuard?: (guard: ModuleGuard) => void;
+  /** Opens the delete confirmation dialog for a guard. */
+  onDeleteGuard?: (guard: ModuleGuard) => void;
 };
 
 const SKELETON_ROWS = ["a", "b", "c"] as const;
@@ -129,24 +149,39 @@ export function ModuleAutomations({
   onRetryLinks,
   onAddLink,
   onDeleteLink,
+  showGuards = false,
+  guards = [],
+  guardsLoading = false,
+  guardsError = null,
+  guardsEditionRequired = false,
+  onRetryGuards,
+  onAddGuard,
+  onEditGuard,
+  onDeleteGuard,
 }: ModuleAutomationsProps) {
   const id = useId();
   const headingId = `${id}-heading`;
   const linksHeadingId = `${id}-links-heading`;
+  const guardsHeadingId = `${id}-guards-heading`;
   const sortedFields = [...calculatedFields].sort(
     (a, b) => a.position - b.position,
   );
   const managerLinks = [...links]
     .filter((link) => link.addedByDepartmentId !== null)
     .sort((a, b) => a.position - b.position);
+  const sortedGuards = [...guards].sort((a, b) => a.position - b.position);
   const showLinksSection = Boolean(onAddLink);
+  const isDeskGuards = guardsEditionRequired || isEditionRefusal(guardsError);
+  const showGuardsSection = showGuards || Boolean(onAddGuard) || isDeskGuards;
 
   return (
     <div
       className={
-        showLinksSection
-          ? "grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start"
-          : "flex min-w-0 flex-col gap-4"
+        showLinksSection && showGuardsSection
+          ? "grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start xl:grid-cols-3"
+          : showLinksSection || showGuardsSection
+            ? "grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start"
+            : "flex min-w-0 flex-col gap-4"
       }
     >
       <section
@@ -385,6 +420,170 @@ export function ModuleAutomations({
               </Card>
             )}
           </LoadingRegion>
+        </section>
+      ) : null}
+
+      {showGuardsSection ? (
+        <section
+          aria-labelledby={guardsHeadingId}
+          className="flex min-w-0 flex-col gap-3"
+        >
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
+            <h2
+              id={guardsHeadingId}
+              data-slot="section-title"
+              className="text-base font-semibold"
+            >
+              Guards
+            </h2>
+            {!isDeskGuards && onAddGuard ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                aria-label="Add guard"
+                onClick={onAddGuard}
+              >
+                <Plus aria-hidden="true" />
+                Guard
+              </Button>
+            ) : null}
+          </div>
+
+          {isDeskGuards ? (
+            <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+              <Lock
+                aria-hidden="true"
+                className="text-muted-foreground size-4 shrink-0"
+              />
+              <span className="font-medium">Available in Office</span>
+            </div>
+          ) : (
+            <LoadingRegion
+              loading={guardsLoading}
+              label="Loading guards…"
+              skeleton={<CalculatedFieldsSkeleton />}
+            >
+              {guardsError ? (
+                <Alert
+                  role="alert"
+                  variant="destructive"
+                  reference={apiErrorReference(guardsError)}
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <span>Guards could not load.</span>
+                  {onRetryGuards ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                      onClick={onRetryGuards}
+                    >
+                      Try again
+                    </Button>
+                  ) : null}
+                </Alert>
+              ) : sortedGuards.length === 0 ? (
+                <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="text-muted-foreground size-4 shrink-0"
+                  />
+                  <span className="font-medium">No guards yet</span>
+                </div>
+              ) : (
+                <Card className="w-full min-w-0 self-auto overflow-hidden">
+                  <ul
+                    aria-label={`${moduleName} guards`}
+                    className="divide-border flex min-w-0 flex-col divide-y"
+                  >
+                    {sortedGuards.map((guard) => {
+                      const summary = guardConditionSummary(guard, allFields);
+                      const summaryId = `${id}-guard-summary-${guard.id}`;
+                      const needsRepair = guard.repair !== null;
+                      return (
+                        <li
+                          key={guard.id}
+                          aria-describedby={summary ? summaryId : undefined}
+                          className="flex min-w-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <ShieldCheck
+                                aria-hidden="true"
+                                className="text-muted-foreground size-4 shrink-0"
+                              />
+                              <span className="min-w-0 truncate text-sm font-medium">
+                                {guard.name}
+                              </span>
+                              <Badge
+                                variant={
+                                  guard.severity === "refuse"
+                                    ? "destructive"
+                                    : "warning"
+                                }
+                                className="shrink-0"
+                              >
+                                {guard.severity === "refuse"
+                                  ? "Refuse"
+                                  : "Warn"}
+                              </Badge>
+                              {!guard.enabled && !needsRepair ? (
+                                <Badge variant="outline" className="shrink-0">
+                                  Off
+                                </Badge>
+                              ) : null}
+                              {needsRepair ? (
+                                <Badge variant="warning" className="shrink-0">
+                                  Needs repair
+                                </Badge>
+                              ) : null}
+                            </div>
+                            {summary ? (
+                              <p
+                                id={summaryId}
+                                title={summary}
+                                className="text-muted-foreground truncate text-xs"
+                              >
+                                {summary}
+                              </p>
+                            ) : null}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {onEditGuard ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                                aria-label={`Edit ${guard.name}`}
+                                aria-describedby={
+                                  summary ? summaryId : undefined
+                                }
+                                onClick={() => onEditGuard(guard)}
+                              >
+                                Edit
+                              </Button>
+                            ) : null}
+                            {onDeleteGuard ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                                aria-label={`Delete ${guard.name}`}
+                                onClick={() => onDeleteGuard(guard)}
+                              >
+                                Delete
+                              </Button>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+              )}
+            </LoadingRegion>
+          )}
         </section>
       ) : null}
     </div>
