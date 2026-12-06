@@ -6,13 +6,50 @@ import { cn } from "@/lib/utils";
 
 /**
  * Label-left rows for Manage › Organization (MD4): from 768px a 160px muted
- * label column and the value on the right in a 40px row, so the panel reads
- * as facts until someone edits it. Phones stack the label above. The editor
- * and the reader share the grid, so a value sits in the same place in both.
+ * label column (`--row-label`; the two-column settings narrow it) and the
+ * value on the right in a 40px row, so the panel reads as facts until someone
+ * edits it. Phones stack the label above. The editor and the reader share the
+ * grid, so a value sits in the same place in both.
  */
 const rowGrid =
-  "grid min-w-0 gap-1.5 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-4";
+  "grid min-w-0 gap-1.5 md:grid-cols-[var(--row-label,10rem)_minmax(0,1fr)] md:gap-x-4";
 const labelText = "text-sm md:text-muted-foreground";
+
+/**
+ * The settings in two columns once their panel is 46rem wide (container
+ * `org`): `left` and `right` keep their reading order, each column drops its
+ * last rule, and a rule runs between them. A narrower panel stacks them.
+ */
+export function SettingsColumns({
+  left,
+  right,
+  ruled,
+}: {
+  left: ReactNode;
+  right: ReactNode;
+  /** A rule under both columns, when a block follows them. */
+  ruled: boolean;
+}) {
+  const column = "min-w-0 @min-[46rem]/org:[&>*:last-child]:border-b-0";
+  return (
+    <div
+      className={cn(
+        "border-border min-w-0 @min-[46rem]/org:grid @min-[46rem]/org:grid-cols-2 @min-[46rem]/org:[--row-label:7.5rem]",
+        ruled && "@min-[46rem]/org:border-b",
+      )}
+    >
+      <div className={cn(column, "@min-[46rem]/org:pr-6")}>{left}</div>
+      <div
+        className={cn(
+          column,
+          "border-border @min-[46rem]/org:border-l @min-[46rem]/org:pl-6",
+        )}
+      >
+        {right}
+      </div>
+    </div>
+  );
+}
 
 /** One named group of rows (Identity, Region, Look), divided by a rule. */
 export function SettingsGroup({

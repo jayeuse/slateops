@@ -1015,7 +1015,11 @@ Wrong: a split sign-in page whose left half is ground on ground and holds the on
 
 ### Organization look picker
 
-A radio group of four tiles (two columns below 1440px, four from 1440px). Each tile shows a small canvas swatch drawn with that look's own tokens (`data-theme-preview`): a department head with its identity mark, and a table card with a header and two field rows. The checked tile takes an `--action` border and ring. The look is saved for the workspace; each person keeps their own color mode.
+A radio group of four compact rows: one across in a settings panel narrower than 30rem (a phone), else two across. Each row shows a 44×40px chip drawn with that look's own tokens (`data-theme-preview`): a table card on the look's canvas with the department band and "Aa" in the look's type, then the name and a check. The checked row takes an `--action` border and ring. The full canvas swatch (a department head with its identity mark, and a table card with a header and two field rows) closes the Preview pane, drawn in the chosen look with no name beside it, so a look never changes the page's words; a reader's Look group shows the chip and name as text. Do not nest a second size container inside the settings container: with one nested, the look radios sometimes had no layout box (0px wide) for seconds after load in parallel test runs; without it, 63 repeated runs passed. The look is saved for the workspace; each person keeps their own color mode.
+
+**Organization settings columns.** The settings body is a size container (`@container/org`). From 46rem of its own width it shows two columns: Identity and Region on the left, Look and New departments on the right, with a `--rule` line between them, a 7.5rem label column, and the closed Profile block across both, last. A narrower body stacks the groups in the same order. At 1440×900 and larger every group and Save show without scrolling; the body still scrolls when it must (open Profile, errors, or a 1280×720 window).
+Correct: at 1440×900 the panel shows Identity, Region, Look, New departments, Profile, and Save with no scroll.
+Wrong: the panel hides groups behind tabs to avoid the scroll, or drops its scroll so an open Profile is cut off.
 
 ### Access overview (dashboard)
 

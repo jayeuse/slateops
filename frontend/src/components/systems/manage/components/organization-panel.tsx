@@ -17,6 +17,7 @@ import {
 import { readableTimezone } from "@/lib/timezone-options";
 import { OrganizationEditor } from "./organization-editor";
 import { OrganizationFooter } from "./organization-footer";
+import { LookSwatch } from "./organization-look";
 import { OrganizationReader } from "./organization-reader";
 import type { SettingsPanelForm } from "./panel-ui";
 
@@ -79,9 +80,12 @@ type OrganizationPanelProps = {
 
 /**
  * Manage › Organization (MD4): the settings panel and the preview. From
- * 1280px the page stays still; the settings body scrolls above its pinned
- * footer and the preview scrolls on its own. Below 1280px the page scrolls
- * and the preview follows the settings.
+ * 1280px the page stays still; the settings fill two columns above their
+ * pinned footer once the panel is wide enough (container `org`), so a usual
+ * desktop shows every group without scrolling, and the body scrolls only
+ * when it must (open Profile, errors, a short window). The preview scrolls
+ * on its own. Below 1280px the page scrolls and the preview follows the
+ * settings.
  */
 export function OrganizationPanel({
   form,
@@ -157,7 +161,7 @@ export function OrganizationPanel({
           className="bg-card border-border flex min-w-0 flex-col rounded-[var(--radius)] border xl:min-h-0"
         >
           {readOnly ? (
-            <div className="relative min-w-0 px-4 pb-2 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
+            <div className="@container/org relative min-w-0 px-4 pb-2 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
               <OrganizationReader
                 saved={current}
                 workspace={workspace}
@@ -176,7 +180,7 @@ export function OrganizationPanel({
                 void saveSection("organization");
               }}
             >
-              <div className="relative min-w-0 px-4 pb-2 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
+              <div className="@container/org relative min-w-0 px-4 pb-2 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
                 <OrganizationEditor
                   current={current}
                   errors={errors}
@@ -222,6 +226,7 @@ export function OrganizationPanel({
             logo={logo}
             relatedAreasVisible={relatedAreasVisible}
             live={!readOnly}
+            theme={theme}
           />
         </aside>
       </div>
@@ -239,6 +244,7 @@ function OrganizationPreview({
   logo,
   relatedAreasVisible,
   live,
+  theme,
 }: {
   workspace: ManageWorkspaceProfile | undefined;
   organizationName: string;
@@ -249,6 +255,8 @@ function OrganizationPreview({
   relatedAreasVisible: boolean;
   /** An editor's preview follows the draft; a reader's shows the saved look. */
   live: boolean;
+  /** The look, drawn on a piece of the Sandbox canvas. */
+  theme: OrganizationTheme;
 }) {
   return (
     <div
@@ -318,6 +326,9 @@ function OrganizationPreview({
             </div>
           ))}
         </dl>
+        {/* The look on a piece of the Sandbox canvas; the look picker names
+            it, and a look never changes the page's words. */}
+        <LookSwatch theme={theme} />
       </div>
       {relatedAreasVisible ? (
         <nav

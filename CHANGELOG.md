@@ -18,6 +18,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Organization settings show every group side by side on a usual desktop screen, without scrolling, and the preview draws the chosen look. (#145)
 - The security policy now covers the Windows setup program and the installation it makes. (#127)
 - Internal: shorter agent instructions, a documentation index, and finished specs and plans cut down to their contract (about 275,000 fewer words). (#127)
 - Internal: the architecture docs and the README now describe the shipped Windows setup program (its own WSL2 image with Docker Engine) and what its acceptance covers. (#127)
