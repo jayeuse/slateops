@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog-frame";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { recordTitle } from "@/components/systems/shared/components/record-sheet";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,16 @@ import {
   type OpenViewRecord,
 } from "../adapters/views-schemas";
 import {
+  buildBuilderCatalog,
+  createEmptyBuilderDraft,
+  draftFromFormula,
+  emitBuilderEditorExpression,
+  formulaFromDraft,
+  parseStoredFormula,
+  type BuilderCatalog,
+  type BuilderDraft,
+} from "../domain/calculated-builder";
+import {
   CALCULATED_FIELD_FUNCTIONS,
   calculatedEditorExpression,
   formatD9Warning,
@@ -72,6 +83,7 @@ import {
   type ExpressionCheck,
   type ExpressionColumn,
 } from "../domain/sheet-expression";
+import { CalculatedBuilder } from "./calculated-builder";
 import { ExpressionEditor } from "./expression-editor";
 import { formatOpenViewFieldValue } from "./live-record-cards";
 import { useNarrowScreen } from "./live-record-results";
@@ -345,6 +357,15 @@ export type CalculatedFieldEditorBodyProps = {
   onCancel: () => void;
   onSubmit: () => void;
   titleAsPlainHeading?: boolean;
+  editorView?: "build" | "write";
+  onEditorViewChange?: (next: "build" | "write") => void;
+  buildUnavailableReason?: string | null;
+  builderDraft?: BuilderDraft;
+  onBuilderDraftChange?: (next: BuilderDraft) => void;
+  builderCatalog?: BuilderCatalog;
+  builderResultType?: string | null;
+  builderRefusal?: string | null;
+  builderFirstControlRef?: Ref<HTMLSelectElement>;
 };
 
 /** Presentational form body shared between the desktop dialog and narrow bottom panel. */
@@ -380,10 +401,20 @@ export function CalculatedFieldEditorBody({
   onCancel,
   onSubmit,
   titleAsPlainHeading = false,
+  editorView = "write",
+  onEditorViewChange,
+  buildUnavailableReason = null,
+  builderDraft,
+  onBuilderDraftChange,
+  builderCatalog,
+  builderResultType = null,
+  builderRefusal = null,
+  builderFirstControlRef,
 }: CalculatedFieldEditorBodyProps) {
   const id = useId();
   const nameId = `${id}-name`;
   const nameErrorId = `${id}-name-error`;
+  const buildNoteId = `${id}-build-note`;
 
   const titleNode = titleAsPlainHeading ? (
     <h2 className="text-base font-semibold">{titleText}</h2>
@@ -469,32 +500,100 @@ export function CalculatedFieldEditorBody({
         ) : null}
       </div>
 
-      <ExpressionEditor
-        text={expression}
-        onChange={onExpressionChange}
-        markedNames={markedNames}
-        insertables={operandFields.map((field) => ({
-          id: field.id,
-          label: `{${field.name}}`,
-          snippet: `{${field.name}}`,
-        }))}
-        linkedInsertables={linkedInsertables}
-        functions={CALCULATED_FIELD_FUNCTIONS}
-        result={resultLine}
-        warnings={warningsSlot}
-        refusal={expressionRefusal}
-        invalid={expressionInvalid}
-        label="Expression"
-        placeholder="{Salary} - {Tax}"
-        insertablesLabel="Insert a field"
-        insertablesFallback={
-          fieldsLoading || fieldsError || linkedInsertables.length === 0
-            ? insertablesFallback
-            : null
-        }
-        onTextareaMount={onExpressionTextareaMount}
-        onKeyDown={onExpressionKeyDown}
-      />
+      {onEditorViewChange ? (
+        <div className="flex flex-col gap-1.5">
+          <ToggleGroup
+            aria-label="Formula mode"
+            variant="segmented"
+            multiple={false}
+            value={[editorView]}
+            className="w-fit"
+            onValueChange={(selection) => {
+              const next = selection[0];
+              if (next === "build" || next === "write") {
+                onEditorViewChange(next);
+              }
+            }}
+          >
+            <ToggleGroupItem
+              value="build"
+              disabled={Boolean(
+                editorView === "write" && buildUnavailableReason,
+              )}
+              title={
+                editorView === "write" && buildUnavailableReason
+                  ? "Not available for this formula"
+                  : undefined
+              }
+              aria-describedby={
+                editorView === "write" && buildUnavailableReason
+                  ? buildNoteId
+                  : undefined
+              }
+              className="flex-none px-4"
+            >
+              Build
+            </ToggleGroupItem>
+            <ToggleGroupItem value="write" className="flex-none px-4">
+              Write
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {editorView === "write" && buildUnavailableReason ? (
+            <p id={buildNoteId} className="text-muted-foreground text-xs">
+              {buildUnavailableReason}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {editorView === "build" &&
+      builderDraft &&
+      onBuilderDraftChange &&
+      builderCatalog ? (
+        <CalculatedBuilder
+          moduleName={moduleName}
+          fieldName={name}
+          draft={builderDraft}
+          onChange={onBuilderDraftChange}
+          catalog={builderCatalog}
+          fieldsLoading={fieldsLoading}
+          fieldsError={fieldsError}
+          onRetryFields={onRetryFields}
+          resultType={builderResultType}
+          result={resultLine}
+          warnings={warningsSlot}
+          refusal={builderRefusal ?? expressionRefusal}
+          disabled={saving}
+          firstControlRef={builderFirstControlRef}
+        />
+      ) : (
+        <ExpressionEditor
+          text={expression}
+          onChange={onExpressionChange}
+          markedNames={markedNames}
+          insertables={operandFields.map((field) => ({
+            id: field.id,
+            label: `{${field.name}}`,
+            snippet: `{${field.name}}`,
+          }))}
+          linkedInsertables={linkedInsertables}
+          functions={CALCULATED_FIELD_FUNCTIONS}
+          result={resultLine}
+          warnings={warningsSlot}
+          refusal={expressionRefusal}
+          invalid={expressionInvalid}
+          label="Expression"
+          placeholder="{Salary} - {Tax}"
+          insertablesLabel="Insert a field"
+          insertablesFallback={
+            fieldsLoading || fieldsError || linkedInsertables.length === 0
+              ? insertablesFallback
+              : null
+          }
+          onTextareaMount={onExpressionTextareaMount}
+          onKeyDown={onExpressionKeyDown}
+        />
+      )}
 
       {staleConflict ? (
         <div
@@ -662,6 +761,7 @@ export function CalculatedFieldEditor({
   const narrow = useNarrowScreen();
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const expressionAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const builderFirstControlRef = useRef<HTMLSelectElement | null>(null);
   const submitLock = useRef(false);
 
   const focusNameInput = () => {
@@ -736,6 +836,17 @@ export function CalculatedFieldEditor({
 
   const [typedName, setTypedName] = useState<string | null>(null);
   const [typedExpression, setTypedExpression] = useState<string | null>(null);
+  const [userView, setUserView] = useState<"build" | "write" | null>(null);
+  const [editedBuilderDraft, setEditedBuilderDraft] =
+    useState<BuilderDraft | null>(null);
+  const [lastBuiltSnapshot, setLastBuiltSnapshot] = useState<{
+    expression: string;
+    draft: BuilderDraft;
+  } | null>(null);
+  const [builderValidationError, setBuilderValidationError] = useState<
+    string | null
+  >(null);
+  const [pendingSwitchToBuild, setPendingSwitchToBuild] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitExpressionError, setSubmitExpressionError] =
     useState<unknown>(null);
@@ -763,6 +874,66 @@ export function CalculatedFieldEditor({
   const name = typedName ?? initialName;
   const expression = typedExpression ?? initialExpression;
   const isDirty = name !== initialName || expression !== initialExpression;
+
+  const builderCatalog = useMemo(
+    () =>
+      buildBuilderCatalog({
+        moduleId,
+        departmentId,
+        fields,
+        selfId: mode === "edit" ? activeField?.id : undefined,
+        links,
+        modules,
+        fieldsByModule: resolvedFieldsByModule,
+      }),
+    [
+      moduleId,
+      departmentId,
+      fields,
+      mode,
+      activeField?.id,
+      links,
+      modules,
+      resolvedFieldsByModule,
+    ],
+  );
+  const catalogLoading =
+    fieldsLoading || linkedQueries.some((query) => query.isPending);
+  const editStructuralParse = useMemo(
+    () =>
+      mode === "edit" && storedExpression
+        ? parseStoredFormula(storedExpression)
+        : null,
+    [mode, storedExpression],
+  );
+  const editCatalogParse = useMemo(() => {
+    if (mode !== "edit" || !storedExpression) return null;
+    if (editStructuralParse && !editStructuralParse.ok) {
+      return editStructuralParse;
+    }
+    if (catalogLoading) {
+      return editStructuralParse;
+    }
+    return parseStoredFormula(storedExpression, builderCatalog);
+  }, [
+    mode,
+    storedExpression,
+    editStructuralParse,
+    catalogLoading,
+    builderCatalog,
+  ]);
+  const defaultView: "build" | "write" =
+    mode === "create" || editCatalogParse?.ok ? "build" : "write";
+  const editorView: "build" | "write" = userView ?? defaultView;
+
+  const initialBuilderDraft = useMemo(
+    () =>
+      mode === "edit" && editCatalogParse?.ok
+        ? draftFromFormula(editCatalogParse.formula)
+        : createEmptyBuilderDraft(),
+    [mode, editCatalogParse],
+  );
+  const activeBuilderDraft = editedBuilderDraft ?? initialBuilderDraft;
 
   // Edit mode may open from `allFieldsOptions`, whose rows omit `updatedAt`.
   // Fetch the field record once so `PATCH` always has a current `If-Match`.
@@ -873,6 +1044,151 @@ export function CalculatedFieldEditor({
   const checkFailedUnexpectedly =
     checkEnabled && checkQuery.isError && !activeMarks && !checking;
 
+  type BuildAvailability =
+    | { available: true; draft: BuilderDraft }
+    | { available: false; reason: string }
+    | { available: "pending" };
+
+  const buildAvailability: BuildAvailability = useMemo(() => {
+    const trimmed = expression.trim();
+    if (!trimmed) {
+      return { available: true, draft: createEmptyBuilderDraft() };
+    }
+    if (
+      lastBuiltSnapshot !== null &&
+      expression === lastBuiltSnapshot.expression
+    ) {
+      return { available: true, draft: lastBuiltSnapshot.draft };
+    }
+    if (mode === "edit" && trimmed === initialExpression.trim()) {
+      if (editCatalogParse?.ok) {
+        return {
+          available: true,
+          draft: draftFromFormula(editCatalogParse.formula),
+        };
+      }
+      return {
+        available: false,
+        reason:
+          "Not available for this formula. The builder cannot show this formula.",
+      };
+    }
+    if (localProblem || activeMarks) {
+      return {
+        available: false,
+        reason: "Not available for this formula: Fix the formula errors first.",
+      };
+    }
+    if (checkFailedUnexpectedly) {
+      return {
+        available: false,
+        reason:
+          "Not available for this formula: Check the formula before switching to Build.",
+      };
+    }
+    if (checkEnabled && checkQuery.data && !checkQuery.isFetching) {
+      const parsed = parseStoredFormula(
+        checkQuery.data.expression,
+        builderCatalog,
+      );
+      if (parsed.ok) {
+        return { available: true, draft: draftFromFormula(parsed.formula) };
+      }
+      return {
+        available: false,
+        reason: `Not available for this formula: ${parsed.reason}`,
+      };
+    }
+    return { available: "pending" };
+  }, [
+    expression,
+    lastBuiltSnapshot,
+    mode,
+    initialExpression,
+    editCatalogParse,
+    localProblem,
+    activeMarks,
+    checkFailedUnexpectedly,
+    checkEnabled,
+    checkQuery.data,
+    checkQuery.isFetching,
+    builderCatalog,
+  ]);
+
+  useEffect(() => {
+    if (!pendingSwitchToBuild || editorView !== "write") return;
+    if (buildAvailability.available === true) {
+      setPendingSwitchToBuild(false);
+      setEditedBuilderDraft(buildAvailability.draft);
+      setBuilderValidationError(null);
+      setUserView("build");
+    } else if (buildAvailability.available === false) {
+      setPendingSwitchToBuild(false);
+    }
+  }, [pendingSwitchToBuild, editorView, buildAvailability]);
+
+  const handleBuilderDraftChange = (nextDraft: BuilderDraft) => {
+    setEditedBuilderDraft(nextDraft);
+    setBuilderValidationError(null);
+    if (submitExpressionError) setSubmitExpressionError(null);
+    if (formError) setFormError(null);
+
+    const formula = formulaFromDraft(nextDraft, builderCatalog);
+    if (formula) {
+      const emitted = emitBuilderEditorExpression(formula, builderCatalog);
+      setTypedExpression(emitted);
+      setLastBuiltSnapshot({ expression: emitted, draft: nextDraft });
+      return;
+    }
+
+    const isBlankCreateDraft =
+      mode === "create" &&
+      ((nextDraft.kind === "chain" &&
+        nextDraft.steps.length === 0 &&
+        ((nextDraft.first.kind === "field" && !nextDraft.first.fieldId) ||
+          (nextDraft.first.kind === "number" &&
+            !nextDraft.first.value.trim()))) ||
+        (nextDraft.kind === "lookup" && !nextDraft.fieldId));
+    if (isBlankCreateDraft) {
+      setTypedExpression("");
+      setLastBuiltSnapshot({ expression: "", draft: nextDraft });
+    } else {
+      setLastBuiltSnapshot({ expression, draft: nextDraft });
+    }
+  };
+
+  const handleEditorViewChange = (next: "build" | "write") => {
+    if (next === editorView) return;
+    if (next === "write") {
+      setPendingSwitchToBuild(false);
+      setBuilderValidationError(null);
+      setUserView("write");
+      return;
+    }
+    if (buildAvailability.available === true) {
+      setEditedBuilderDraft(buildAvailability.draft);
+      setBuilderValidationError(null);
+      setUserView("build");
+      return;
+    }
+    if (buildAvailability.available === "pending") {
+      setDebouncedInput({
+        name: name.trim(),
+        expression: expression.trim(),
+      });
+      setPendingSwitchToBuild(true);
+    }
+  };
+
+  const builderResultType =
+    checkEnabled && checkQuery.data && !activeMarks
+      ? checkQuery.data.resultType
+      : mode === "edit" &&
+          expression.trim() === initialExpression.trim() &&
+          typeof activeField?.config.result_type === "string"
+        ? activeField.config.result_type
+        : null;
+
   let resultLine: ReactNode = null;
   if (localProblem) {
     resultLine = (
@@ -978,6 +1294,18 @@ export function CalculatedFieldEditor({
       focusNameInput();
       return;
     }
+    if (editorView === "build") {
+      const formula = formulaFromDraft(activeBuilderDraft, builderCatalog);
+      if (!formula) {
+        setBuilderValidationError(
+          activeBuilderDraft.kind === "lookup"
+            ? "Choose a linked record and field."
+            : "Complete or remove any unfinished step, and use digits with . for numbers.",
+        );
+        builderFirstControlRef.current?.focus();
+        return;
+      }
+    }
     if (!trimmedExpression || !localSyntax.ok) {
       expressionAreaRef.current?.focus();
       return;
@@ -1058,7 +1386,11 @@ export function CalculatedFieldEditor({
     mode === "create"
       ? (nameContainerRef.current?.querySelector<HTMLInputElement>("input") ??
         null)
-      : expressionAreaRef.current;
+      : editorView === "write"
+        ? expressionAreaRef.current
+        : (builderFirstControlRef.current ??
+          nameContainerRef.current?.querySelector<HTMLInputElement>("input") ??
+          null);
 
   return (
     <>
@@ -1093,6 +1425,7 @@ export function CalculatedFieldEditor({
             expression={expression}
             onExpressionChange={(next) => {
               setTypedExpression(next);
+              setPendingSwitchToBuild(false);
               if (submitExpressionError) setSubmitExpressionError(null);
               if (formError) setFormError(null);
             }}
@@ -1122,6 +1455,19 @@ export function CalculatedFieldEditor({
             narrow={narrow}
             onCancel={requestClose}
             onSubmit={() => void submit()}
+            editorView={editorView}
+            onEditorViewChange={handleEditorViewChange}
+            buildUnavailableReason={
+              editorView === "write" && buildAvailability.available === false
+                ? buildAvailability.reason
+                : null
+            }
+            builderDraft={activeBuilderDraft}
+            onBuilderDraftChange={handleBuilderDraftChange}
+            builderCatalog={builderCatalog}
+            builderResultType={builderResultType}
+            builderRefusal={builderValidationError}
+            builderFirstControlRef={builderFirstControlRef}
           />
         </DialogContent>
       </Dialog>
