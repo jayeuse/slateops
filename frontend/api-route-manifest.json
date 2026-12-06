@@ -3115,6 +3115,12 @@
   },
   {
     "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "tryModuleAutomation",
+    "method": "POST",
+    "path": "/api/modules/{param}/automation-trials"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
     "function": "updateModuleAutomation",
     "method": "PATCH",
     "path": "/api/automations/{param}"

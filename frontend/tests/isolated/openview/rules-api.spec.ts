@@ -6,10 +6,12 @@ import {
   deleteModuleAutomation,
   getModuleAutomation,
   getModuleAutomationRefusal,
+  isAutomationTrialUnavailableError,
   listAutomationRuns,
   listAutomationTargets,
   listDepartmentAutomations,
   listModuleAutomations,
+  tryModuleAutomation,
   updateModuleAutomation,
 } from "../../../src/components/systems/openview/adapters/rules-api";
 import { installSyncFetch as installFetch } from "../helpers/fake-fetch";
@@ -403,4 +405,155 @@ test("classifies 403 edition_required, 409 conflicts, 412, 422 automation_invali
     status: 428,
     message: "If-Match required",
   });
+});
+
+test("AC-12 tryModuleAutomation posts draft and recordId and parses planned effects and refusals", async () => {
+  const requests: Array<{ url: string; method: string; body: string | null }> =
+    [];
+  const mock = installFetch((input, init) => {
+    const url = typeof input === "string" ? input : input.toString();
+    requests.push({
+      url,
+      method: (init?.method ?? "GET").toUpperCase(),
+      body: typeof init?.body === "string" ? init.body : null,
+    });
+    return Response.json({
+      when: "not_evaluated",
+      conditions_met: true,
+      conditions: [{ index: 0, met: true, left_value: "Approved" }],
+      actions: [
+        {
+          index: 0,
+          kind: "set_field",
+          field_id: fieldId,
+          from: "1200",
+          to: "180",
+        },
+        {
+          index: 1,
+          kind: "create_record",
+          module_id: targetModuleId,
+          values: { [targetFieldId]: "1020" },
+          link_field_id: linkFieldId,
+        },
+        {
+          index: 2,
+          kind: "notify",
+          recipient_count: 1,
+          recipients: [{ id: userId, name: "Mara" }],
+          message: "Paylist approved",
+        },
+        {
+          index: 3,
+          kind: "post",
+          channel_name: "payroll",
+          message: "Automation: Notify — Paylist approved",
+        },
+        {
+          index: 4,
+          kind: "board_card",
+          stage_name: "To do",
+          title: "Release payroll",
+        },
+      ],
+      refusals: [
+        {
+          index: 3,
+          code: "outside_department",
+          message: "Channel is outside the department",
+        },
+      ],
+      guards_note: "Guards run when the rule runs.",
+    });
+  });
+
+  try {
+    const result = await tryModuleAutomation({
+      moduleId,
+      recordId,
+      automation: {
+        name: "Paylist trial",
+        whenKind: "record-created",
+        whenFieldId: null,
+        whenCondition: null,
+        match: "all",
+        conditions: [
+          {
+            left: `{f:${fieldId}}`,
+            operator: "=",
+            right: { literal: "Approved" },
+          },
+        ],
+        actions: [{ kind: "set_field", fieldId, value: { literal: "180" } }],
+      },
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.method).toBe("POST");
+    expect(requests[0]!.url).toBe(`/api/modules/${moduleId}/automation-trials`);
+    expect(JSON.parse(requests[0]!.body!)).toMatchObject({
+      record_id: recordId,
+      automation: {
+        name: "Paylist trial",
+        when_kind: "record-created",
+      },
+    });
+    expect(result).toEqual({
+      when: "not_evaluated",
+      conditionsMet: true,
+      conditions: [{ index: 0, met: true, leftValue: "Approved" }],
+      actions: [
+        {
+          index: 0,
+          kind: "set_field",
+          fieldId,
+          from: "1200",
+          to: "180",
+        },
+        {
+          index: 1,
+          kind: "create_record",
+          moduleId: targetModuleId,
+          values: { [targetFieldId]: "1020" },
+          linkFieldId,
+        },
+        {
+          index: 2,
+          kind: "notify",
+          recipientCount: 1,
+          recipients: [{ id: userId, name: "Mara" }],
+          message: "Paylist approved",
+        },
+        {
+          index: 3,
+          kind: "post",
+          channelName: "payroll",
+          message: "Automation: Notify — Paylist approved",
+        },
+        {
+          index: 4,
+          kind: "board_card",
+          stageName: "To do",
+          title: "Release payroll",
+          description: null,
+        },
+      ],
+      refusals: [
+        {
+          index: 3,
+          code: "outside_department",
+          message: "Channel is outside the department",
+        },
+      ],
+      guardsNote: "Guards run when the rule runs.",
+    });
+
+    expect(
+      isAutomationTrialUnavailableError(new ApiError(404, "Not Found")),
+    ).toBe(true);
+    expect(
+      isAutomationTrialUnavailableError(new ApiError(422, "Invalid")),
+    ).toBe(false);
+  } finally {
+    mock.restore();
+  }
 });

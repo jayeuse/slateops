@@ -1,3 +1,4 @@
+import type { GuardCondition } from "../adapters/guards-api";
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import type {
   AutomationAction,
@@ -5,14 +6,25 @@ import type {
   AutomationCondition,
   AutomationConditionOperator,
   AutomationMatch,
+  AutomationRepairInfo,
   AutomationRunState,
+  AutomationTargetField,
   AutomationTargets,
+  AutomationTrialDraft,
   ModuleAutomation,
   WhenKind,
 } from "../adapters/rules-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
+  calculatedEditorExpression,
+  type CalculatedLinkContext,
+} from "./calculated-expression";
+import {
+  conditionDraftFromWire,
+  conditionWireFromDraft,
   GUARD_OPERATOR_WORDS,
+  isGuardConditionField,
+  type ConditionSerializeResult,
   type GuardConditionDraft,
   type GuardFieldLookup,
   type SentencePart,
@@ -80,11 +92,20 @@ export type AutomationActionDraft =
       stageId: string;
     };
 
+export type RuleThresholdConditionDraft = {
+  id: string;
+  leftFieldId: string;
+  operator: AutomationConditionOperator;
+  rightMode: "literal" | "field" | "expression";
+  rightLiteral: string;
+  rightFieldId: string;
+};
+
 export type AutomationRuleDraft = {
   name: string;
   whenKind: WhenKind;
   whenFieldId: string;
-  whenCondition: GuardConditionDraft | null;
+  whenCondition: RuleThresholdConditionDraft | null;
   match: AutomationMatch;
   conditions: GuardConditionDraft[];
   actions: AutomationActionDraft[];
@@ -555,6 +576,11 @@ function draftWhenParts(
   if (cond.operator !== "empty" && cond.operator !== "not_empty") {
     if (cond.rightMode === "field") {
       rightPart = fieldPart(cond.rightFieldId, context.fields).part;
+    } else if (cond.rightMode === "expression") {
+      const trimmed = cond.rightLiteral.trim();
+      rightPart = trimmed
+        ? namePart(formatExpr(trimmed, context.fields))
+        : missingPart("an expression");
     } else {
       const trimmed = cond.rightLiteral.trim();
       rightPart = trimmed
@@ -741,4 +767,877 @@ export function automationRunReasonText(run: {
   if (run.state === "refused") return AUTOMATION_RUN_STATE_LABELS.refused;
   if (run.state === "skipped") return AUTOMATION_RUN_STATE_LABELS.skipped;
   return trimmed || AUTOMATION_RUN_STATE_LABELS[run.state];
+}
+
+export type ConditionLinkedOperandItem = {
+  path: string;
+  label: string;
+  field: OpenViewDataSourceField;
+};
+
+export type TemplateChipItem = {
+  id: string;
+  label: string;
+  snippet: string;
+};
+
+export type RuleTemplateLinkInput = Pick<
+  DepartmentLinkField,
+  "id" | "moduleId" | "name" | "targetModuleId" | "multipleTargets"
+> & { isDeleted?: boolean };
+
+/**
+ * Builds single-valued outgoing link operands (`{l:<link>:out:<field>}`) for
+ * CO-2 conditions and template linked chips.
+ */
+export function buildConditionLinkedOperands(input: {
+  moduleId: string;
+  links?: readonly RuleTemplateLinkInput[];
+  linkedFieldsByModule?: Readonly<
+    Record<string, readonly OpenViewDataSourceField[]>
+  >;
+}): ConditionLinkedOperandItem[] {
+  if (!input.links || !input.linkedFieldsByModule) return [];
+  const items: ConditionLinkedOperandItem[] = [];
+  for (const link of input.links) {
+    if (
+      link.isDeleted ||
+      link.moduleId !== input.moduleId ||
+      link.multipleTargets ||
+      !link.targetModuleId
+    ) {
+      continue;
+    }
+    const targetFields = input.linkedFieldsByModule[link.targetModuleId] ?? [];
+    for (const field of targetFields) {
+      if (!isGuardConditionField(field)) continue;
+      items.push({
+        path: `{l:${link.id}:out:${field.id}}`,
+        label: `${link.name} → ${field.name}`,
+        field,
+      });
+    }
+  }
+  return items;
+}
+
+/** Builds `{Field}` and `{Link → Field}` insert chips for template inputs. */
+export function templateInsertables(input: {
+  moduleId: string;
+  fields: readonly OpenViewDataSourceField[];
+  links?: readonly RuleTemplateLinkInput[];
+  linkedFieldsByModule?: Readonly<
+    Record<string, readonly OpenViewDataSourceField[]>
+  >;
+}): { own: TemplateChipItem[]; linked: TemplateChipItem[] } {
+  const own = input.fields.filter(isGuardConditionField).map((field) => ({
+    id: field.id,
+    label: field.name,
+    snippet: `{${field.name}}`,
+  }));
+  const linked = buildConditionLinkedOperands({
+    moduleId: input.moduleId,
+    links: input.links,
+    linkedFieldsByModule: input.linkedFieldsByModule,
+  }).map((item) => ({
+    id: item.path.slice(3, -1),
+    label: item.label,
+    snippet: `{${item.label}}`,
+  }));
+  return { own, linked };
+}
+
+/** Converts a stored template (`{f:...}`, `{l:...}`) into readable `{Field}` / `{Link → Field}` text. */
+export function templateToEditorText(
+  stored: string,
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[],
+  linkContext?: CalculatedLinkContext,
+): string {
+  return calculatedEditorExpression(stored, fields, linkContext);
+}
+
+export type TemplateValidationResult = {
+  ok: boolean;
+  message?: string;
+  invalidTokens: string[];
+};
+
+/** Validates template braces and `{Field}` / `{Link → Field}` tokens against live fields and single-valued links. */
+export function validateAutomationTemplate(
+  text: string,
+  context: {
+    moduleId: string;
+    fields: readonly OpenViewDataSourceField[];
+    links?: readonly RuleTemplateLinkInput[];
+    linkedFieldsByModule?: Readonly<
+      Record<string, readonly OpenViewDataSourceField[]>
+    >;
+  },
+): TemplateValidationResult {
+  const tokens: string[] = [];
+  let idx = 0;
+  while (idx < text.length) {
+    const openPos = text.indexOf("{", idx);
+    const closePos = text.indexOf("}", idx);
+    if (closePos !== -1 && (openPos === -1 || closePos < openPos)) {
+      return {
+        ok: false,
+        message: "Unexpected '}' in template.",
+        invalidTokens: [],
+      };
+    }
+    if (openPos === -1) break;
+    const endPos = text.indexOf("}", openPos + 1);
+    if (endPos === -1) {
+      return {
+        ok: false,
+        message: "Template reference is missing a closing '}'.",
+        invalidTokens: [],
+      };
+    }
+    const rawToken = text.slice(openPos + 1, endPos);
+    if (rawToken.includes("{")) {
+      return {
+        ok: false,
+        message: "Nested '{' is not allowed in templates.",
+        invalidTokens: [],
+      };
+    }
+    const token = rawToken.trim();
+    if (!token) {
+      return {
+        ok: false,
+        message: "Template reference '{}' cannot be empty.",
+        invalidTokens: [],
+      };
+    }
+    tokens.push(token);
+    idx = endPos + 1;
+  }
+
+  const ownFields = context.fields.filter(isGuardConditionField);
+  const ownByName = new Set(
+    ownFields.map((field) => field.name.trim().toLowerCase()),
+  );
+  const ownById = new Set(ownFields.map((field) => field.id.toLowerCase()));
+  const linkedItems = buildConditionLinkedOperands(context);
+  const linkedByLabel = new Set(
+    linkedItems.map((item) => item.label.trim().toLowerCase()),
+  );
+  const linkedByPath = new Set(
+    linkedItems.map((item) => item.path.slice(1, -1).toLowerCase()),
+  );
+
+  const invalidTokens: string[] = [];
+  for (const token of tokens) {
+    const folded = token.toLowerCase();
+    if (token.startsWith("f:") && ownById.has(folded.slice(2).trim())) {
+      continue;
+    }
+    if (token.startsWith("l:") && linkedByPath.has(folded)) {
+      continue;
+    }
+    if (ownByName.has(folded) || linkedByLabel.has(folded)) {
+      continue;
+    }
+    if (!invalidTokens.includes(token)) {
+      invalidTokens.push(token);
+    }
+  }
+
+  if (invalidTokens.length > 0) {
+    return {
+      ok: false,
+      message: `Unknown template token {${invalidTokens[0]}}.`,
+      invalidTokens,
+    };
+  }
+  return { ok: true, invalidTokens: [] };
+}
+
+/**
+ * Validates and serializes a rule condition draft, supporting CO-1 own fields,
+ * CO-2 single-valued outgoing link paths, and threshold expressions.
+ */
+export function ruleConditionWireFromDraft(
+  draft: GuardConditionDraft | RuleThresholdConditionDraft,
+  allFields: readonly OpenViewDataSourceField[],
+  linkedOperands: readonly ConditionLinkedOperandItem[] = [],
+): ConditionSerializeResult {
+  if (draft.rightMode === "expression") {
+    const leftField = draft.leftFieldId
+      ? allFields.find((field) => field.id === draft.leftFieldId)
+      : undefined;
+    if (!leftField) {
+      return { ok: false, error: "Choose a field for the threshold." };
+    }
+    if (draft.operator === "empty" || draft.operator === "not_empty") {
+      return {
+        ok: true,
+        condition: {
+          left: `{f:${leftField.id}}`,
+          operator: draft.operator,
+          right: null,
+        },
+      };
+    }
+    const expr = draft.rightLiteral.trim();
+    if (!expr) {
+      return { ok: false, error: "Enter an expression." };
+    }
+    return {
+      ok: true,
+      condition: {
+        left: `{f:${leftField.id}}`,
+        operator: draft.operator,
+        right: expr,
+      },
+    };
+  }
+
+  if (!draft.leftFieldId && "rawLeft" in draft && draft.rawLeft?.trim()) {
+    const lowered = draft.rawLeft.trim().toLowerCase();
+    const linked = linkedOperands.find(
+      (item) => item.path.toLowerCase() === lowered,
+    );
+    if (linked) {
+      const syntheticField: OpenViewDataSourceField = {
+        ...linked.field,
+        id: linked.field.id,
+      };
+      const result = conditionWireFromDraft(
+        {
+          ...(draft as GuardConditionDraft),
+          leftFieldId: syntheticField.id,
+          rawLeft: undefined,
+        },
+        [...allFields, syntheticField],
+      );
+      if (!result.ok) return result;
+      return {
+        ok: true,
+        condition: {
+          ...result.condition,
+          left: linked.path,
+        },
+      };
+    }
+  }
+
+  return conditionWireFromDraft(draft as GuardConditionDraft, allFields);
+}
+
+function actionValueDraftFromWire(
+  value: AutomationActionValue,
+  sourceFields: readonly OpenViewDataSourceField[],
+): {
+  valueMode: "literal" | "copy" | "expression";
+  literal: string;
+  copyFieldId: string;
+  expression: string;
+} {
+  if ("copy" in value) {
+    return {
+      valueMode: "copy",
+      literal: "",
+      copyFieldId: value.copy,
+      expression: "",
+    };
+  }
+  if ("expression" in value) {
+    return {
+      valueMode: "expression",
+      literal: "",
+      copyFieldId: "",
+      expression: calculatedEditorExpression(value.expression, sourceFields),
+    };
+  }
+  const lit = value.literal;
+  return {
+    valueMode: "literal",
+    literal: lit === null || lit === undefined ? "" : String(lit),
+    copyFieldId: "",
+    expression: "",
+  };
+}
+
+function asGuardCondition(cond: AutomationCondition): GuardCondition {
+  if (
+    cond.right !== null &&
+    typeof cond.right === "object" &&
+    "literal" in cond.right
+  ) {
+    const lit = cond.right.literal;
+    const scalar =
+      typeof lit === "string" ||
+      typeof lit === "number" ||
+      typeof lit === "boolean" ||
+      lit === null
+        ? lit
+        : JSON.stringify(lit);
+    return {
+      left: cond.left,
+      operator: cond.operator,
+      right: { literal: scalar },
+    };
+  }
+  return {
+    left: cond.left,
+    operator: cond.operator,
+    right: typeof cond.right === "string" ? cond.right : null,
+  };
+}
+
+/** Converts a stored `ModuleAutomation` into an editable `AutomationRuleDraft`. */
+export function ruleDraftFromAutomation(
+  rule: ModuleAutomation,
+  context: {
+    moduleId: string;
+    fields: readonly OpenViewDataSourceField[];
+    links?: readonly RuleTemplateLinkInput[];
+    linkedFieldsByModule?: Readonly<
+      Record<string, readonly OpenViewDataSourceField[]>
+    >;
+  },
+): AutomationRuleDraft {
+  const linkContext: CalculatedLinkContext | undefined = context.links
+    ? {
+        moduleId: context.moduleId,
+        links: context.links.map((link) => ({
+          id: link.id,
+          moduleId: link.moduleId,
+          name: link.name,
+          targetModuleId: link.targetModuleId,
+          multipleTargets: Boolean(link.multipleTargets),
+          isDeleted: Boolean(link.isDeleted),
+        })),
+        fieldsByModule: context.linkedFieldsByModule ?? {},
+        modules: [],
+      }
+    : undefined;
+
+  let whenCondition: RuleThresholdConditionDraft | null = null;
+  if (rule.whenKind === "threshold-crossed") {
+    if (rule.whenCondition) {
+      const base = conditionDraftFromWire(
+        asGuardCondition(rule.whenCondition),
+        context.fields,
+        "when-cond",
+      );
+      const isRightExpression =
+        typeof rule.whenCondition.right === "string" &&
+        !FIELD_REF_RE.test(rule.whenCondition.right.trim());
+      whenCondition = {
+        id: base.id,
+        leftFieldId: base.leftFieldId || (rule.whenFieldId ?? ""),
+        operator: base.operator,
+        rightMode: isRightExpression ? "expression" : base.rightMode,
+        rightLiteral: isRightExpression
+          ? calculatedEditorExpression(
+              rule.whenCondition.right as string,
+              context.fields,
+            )
+          : base.rightLiteral,
+        rightFieldId: base.rightFieldId,
+      };
+    } else {
+      whenCondition = {
+        id: "when-cond",
+        leftFieldId: rule.whenFieldId ?? "",
+        operator: "<",
+        rightMode: "literal",
+        rightLiteral: "",
+        rightFieldId: "",
+      };
+    }
+  }
+
+  return {
+    name: rule.name,
+    whenKind: rule.whenKind,
+    whenFieldId: rule.whenFieldId ?? "",
+    whenCondition,
+    match: rule.match,
+    conditions: rule.conditions.map((cond, index) =>
+      conditionDraftFromWire(
+        asGuardCondition(cond),
+        context.fields,
+        `init-${index}`,
+      ),
+    ),
+    actions: rule.actions.map((action): AutomationActionDraft => {
+      switch (action.kind) {
+        case "set_field":
+          return {
+            kind: "set_field",
+            fieldId: action.fieldId,
+            ...actionValueDraftFromWire(action.value, context.fields),
+          };
+        case "create_record":
+          return {
+            kind: "create_record",
+            moduleId: action.moduleId,
+            linkFieldId: action.linkFieldId,
+            values: action.values.map((entry) => ({
+              fieldId: entry.fieldId,
+              ...actionValueDraftFromWire(entry.value, context.fields),
+            })),
+          };
+        case "notify":
+          return {
+            kind: "notify",
+            userIds: [...action.userIds],
+            groupIds: [...action.groupIds],
+            userFieldIds: [...action.userFieldIds],
+            message: templateToEditorText(
+              action.message,
+              context.fields,
+              linkContext,
+            ),
+          };
+        case "post":
+          return {
+            kind: "post",
+            conversationId: action.conversationId,
+            message: templateToEditorText(
+              action.message,
+              context.fields,
+              linkContext,
+            ),
+          };
+        case "board_card":
+          return {
+            kind: "board_card",
+            title: templateToEditorText(
+              action.title,
+              context.fields,
+              linkContext,
+            ),
+            description: action.description
+              ? templateToEditorText(
+                  action.description,
+                  context.fields,
+                  linkContext,
+                )
+              : "",
+            stageId: action.stageId ?? "",
+          };
+      }
+    }),
+  };
+}
+
+export type RuleDraftValidationTarget =
+  | { area: "name" }
+  | { area: "whenField" }
+  | { area: "whenCondition" }
+  | { area: "conditions"; index?: number }
+  | { area: "action"; index: number; field?: string }
+  | { area: "form" };
+
+type ActionTargetFieldLike =
+  | Pick<
+      OpenViewDataSourceField,
+      "id" | "name" | "type" | "required" | "config"
+    >
+  | Pick<
+      AutomationTargetField,
+      "id" | "name" | "type" | "required" | "options"
+    >;
+
+function serializeActionValueDraft(
+  entry: {
+    valueMode: "literal" | "copy" | "expression";
+    literal: string;
+    copyFieldId: string;
+    expression: string;
+  },
+  targetField: ActionTargetFieldLike,
+  sourceFields: readonly OpenViewDataSourceField[],
+): { ok: true; value: AutomationActionValue } | { ok: false; error: string } {
+  if (entry.valueMode === "copy") {
+    if (!entry.copyFieldId.trim()) {
+      return { ok: false, error: "Choose a field to copy from." };
+    }
+    return { ok: true, value: { copy: entry.copyFieldId } };
+  }
+  if (entry.valueMode === "expression") {
+    const expr = entry.expression.trim();
+    if (!expr) {
+      return { ok: false, error: "Enter an expression." };
+    }
+    return { ok: true, value: { expression: expr } };
+  }
+
+  const config =
+    "config" in targetField
+      ? targetField.config
+      : { options: targetField.options ?? [] };
+  const effective = openViewEffectiveFieldType({
+    type: targetField.type as OpenViewDataSourceField["type"],
+    config,
+  });
+  const syntheticField: OpenViewDataSourceField = {
+    id: targetField.id,
+    moduleId: sourceFields[0]?.moduleId ?? targetField.id,
+    name: targetField.name,
+    type: effective,
+    required: targetField.required,
+    position: 0,
+    config,
+  };
+  const serialized = conditionWireFromDraft(
+    {
+      id: "val",
+      leftFieldId: syntheticField.id,
+      operator: "=",
+      rightMode: "literal",
+      rightLiteral: entry.literal,
+      rightFieldId: "",
+    },
+    [syntheticField],
+  );
+  if (!serialized.ok) {
+    return { ok: false, error: serialized.error };
+  }
+  const right = serialized.condition.right;
+  if (right && typeof right === "object" && "literal" in right) {
+    return { ok: true, value: { literal: right.literal } };
+  }
+  return { ok: false, error: "Enter a value." };
+}
+
+export type RulePayloadResult =
+  | { ok: true; payload: AutomationTrialDraft }
+  | { ok: false; error: string; target: RuleDraftValidationTarget };
+
+/**
+ * Validates an editor `AutomationRuleDraft` and builds the API create/trial payload,
+ * returning inline target info on the first incomplete piece.
+ */
+export function rulePayloadFromDraft(
+  draft: AutomationRuleDraft,
+  context: {
+    fields: readonly OpenViewDataSourceField[];
+    linkedOperands?: readonly ConditionLinkedOperandItem[];
+    targets?: AutomationTargets;
+    allowBlankNameForTrial?: boolean;
+  },
+): RulePayloadResult {
+  const trimmedName = draft.name.trim();
+  if (!trimmedName && !context.allowBlankNameForTrial) {
+    return {
+      ok: false,
+      error: "Enter a rule name.",
+      target: { area: "name" },
+    };
+  }
+
+  let whenFieldId: string | null = null;
+  let whenCondition: AutomationCondition | null = null;
+
+  if (draft.whenKind === "field-changed") {
+    whenFieldId = draft.whenFieldId.trim() ? draft.whenFieldId : null;
+  } else if (draft.whenKind === "threshold-crossed") {
+    if (!draft.whenFieldId.trim()) {
+      return {
+        ok: false,
+        error: "Choose a field to watch.",
+        target: { area: "whenField" },
+      };
+    }
+    whenFieldId = draft.whenFieldId;
+    const cond = draft.whenCondition;
+    if (!cond) {
+      return {
+        ok: false,
+        error: "Set the limit to watch for.",
+        target: { area: "whenCondition" },
+      };
+    }
+    const serialized = ruleConditionWireFromDraft(
+      { ...cond, leftFieldId: whenFieldId },
+      context.fields,
+    );
+    if (!serialized.ok) {
+      return {
+        ok: false,
+        error: serialized.error,
+        target: { area: "whenCondition" },
+      };
+    }
+    whenCondition = serialized.condition;
+  }
+
+  const wireConditions: AutomationCondition[] = [];
+  for (let idx = 0; idx < draft.conditions.length; idx += 1) {
+    const result = ruleConditionWireFromDraft(
+      draft.conditions[idx]!,
+      context.fields,
+      context.linkedOperands,
+    );
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: result.error,
+        target: { area: "conditions", index: idx },
+      };
+    }
+    wireConditions.push(result.condition);
+  }
+
+  if (draft.actions.length === 0) {
+    return {
+      ok: false,
+      error: "Add at least one action.",
+      target: { area: "form" },
+    };
+  }
+
+  const wireActions: AutomationTrialDraft["actions"] = [];
+  for (let idx = 0; idx < draft.actions.length; idx += 1) {
+    const action = draft.actions[idx]!;
+    switch (action.kind) {
+      case "set_field": {
+        const targetField = context.fields.find(
+          (item) => item.id === action.fieldId,
+        );
+        if (!targetField) {
+          return {
+            ok: false,
+            error: "Choose a field to update.",
+            target: { area: "action", index: idx, field: "fieldId" },
+          };
+        }
+        const val = serializeActionValueDraft(
+          action,
+          targetField,
+          context.fields,
+        );
+        if (!val.ok) {
+          return {
+            ok: false,
+            error: val.error,
+            target: { area: "action", index: idx, field: "value" },
+          };
+        }
+        wireActions.push({
+          kind: "set_field",
+          fieldId: targetField.id,
+          value: val.value,
+        });
+        break;
+      }
+      case "create_record": {
+        if (!action.moduleId.trim()) {
+          return {
+            ok: false,
+            error: "Choose a module to create a record in.",
+            target: { area: "action", index: idx, field: "moduleId" },
+          };
+        }
+        if (!action.linkFieldId.trim()) {
+          return {
+            ok: false,
+            error: "Choose the link back to this module.",
+            target: { area: "action", index: idx, field: "linkFieldId" },
+          };
+        }
+        const targetModule = context.targets?.modules.find(
+          (mod) => mod.id === action.moduleId,
+        );
+        const serializedValues: Array<{
+          fieldId: string;
+          value: AutomationActionValue;
+        }> = [];
+        for (const entry of action.values) {
+          const targetField = targetModule?.fields.find(
+            (item) => item.id === entry.fieldId,
+          );
+          if (!targetField) {
+            return {
+              ok: false,
+              error: "Choose a target field for each value row.",
+              target: { area: "action", index: idx, field: "values" },
+            };
+          }
+          const val = serializeActionValueDraft(
+            entry,
+            targetField,
+            context.fields,
+          );
+          if (!val.ok) {
+            return {
+              ok: false,
+              error: val.error,
+              target: { area: "action", index: idx, field: "values" },
+            };
+          }
+          serializedValues.push({ fieldId: targetField.id, value: val.value });
+        }
+        wireActions.push({
+          kind: "create_record",
+          moduleId: action.moduleId,
+          linkFieldId: action.linkFieldId,
+          values: serializedValues,
+        });
+        break;
+      }
+      case "notify": {
+        if (
+          action.userIds.length === 0 &&
+          action.groupIds.length === 0 &&
+          action.userFieldIds.length === 0
+        ) {
+          return {
+            ok: false,
+            error: "Choose at least one recipient.",
+            target: { area: "action", index: idx, field: "recipients" },
+          };
+        }
+        if (!action.message.trim()) {
+          return {
+            ok: false,
+            error: "Enter a notification message.",
+            target: { area: "action", index: idx, field: "message" },
+          };
+        }
+        wireActions.push({
+          kind: "notify",
+          userIds: action.userIds,
+          groupIds: action.groupIds,
+          userFieldIds: action.userFieldIds,
+          message: action.message.trim(),
+        });
+        break;
+      }
+      case "post": {
+        if (!action.conversationId.trim()) {
+          return {
+            ok: false,
+            error: "Choose a channel.",
+            target: { area: "action", index: idx, field: "conversationId" },
+          };
+        }
+        if (!action.message.trim()) {
+          return {
+            ok: false,
+            error: "Enter a post message.",
+            target: { area: "action", index: idx, field: "message" },
+          };
+        }
+        wireActions.push({
+          kind: "post",
+          conversationId: action.conversationId,
+          message: action.message.trim(),
+        });
+        break;
+      }
+      case "board_card": {
+        if (!action.title.trim()) {
+          return {
+            ok: false,
+            error: "Enter a card title.",
+            target: { area: "action", index: idx, field: "title" },
+          };
+        }
+        wireActions.push({
+          kind: "board_card",
+          title: action.title.trim(),
+          description: action.description.trim()
+            ? action.description.trim()
+            : null,
+          stageId: action.stageId.trim() ? action.stageId : null,
+        });
+        break;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name: trimmedName || "Draft rule",
+      whenKind: draft.whenKind,
+      whenFieldId,
+      whenCondition,
+      match: draft.match,
+      conditions: wireConditions,
+      actions: wireActions,
+    },
+  };
+}
+
+/** Maps a server 422 `automation_invalid` path (`actions[2].message`, etc.) to an editor control. */
+export function mapAutomationRefusalTarget(
+  path: string,
+): RuleDraftValidationTarget {
+  const trimmed = path.trim();
+  if (trimmed === "when_field_id") return { area: "whenField" };
+  if (trimmed.startsWith("when_condition")) return { area: "whenCondition" };
+  const condMatch = /^conditions\[(\d+)\]/.exec(trimmed);
+  if (condMatch) {
+    return { area: "conditions", index: Number(condMatch[1]) };
+  }
+  if (trimmed === "conditions") return { area: "conditions" };
+  const actionMatch = /^actions\[(\d+)\](?:\.(.+))?$/.exec(trimmed);
+  if (actionMatch) {
+    const rawSubfield = actionMatch[2] ?? "";
+    let field: string | undefined;
+    if (rawSubfield.startsWith("field_id")) field = "fieldId";
+    else if (rawSubfield.startsWith("module_id")) field = "moduleId";
+    else if (rawSubfield.startsWith("link_field_id")) field = "linkFieldId";
+    else if (rawSubfield.startsWith("values")) field = "values";
+    else if (
+      rawSubfield.startsWith("user_ids") ||
+      rawSubfield.startsWith("group_ids") ||
+      rawSubfield.startsWith("user_field_ids")
+    ) {
+      field = "recipients";
+    } else if (rawSubfield.startsWith("conversation_id")) {
+      field = "conversationId";
+    } else if (rawSubfield.startsWith("stage_id")) field = "stageId";
+    else if (rawSubfield.startsWith("title")) field = "title";
+    else if (rawSubfield.startsWith("description")) field = "description";
+    else if (rawSubfield.startsWith("message")) field = "message";
+    else if (rawSubfield.startsWith("value")) field = "value";
+    return { area: "action", index: Number(actionMatch[1]), field };
+  }
+  return { area: "form" };
+}
+
+/** Plain-language banner text for a rule's `repair` payload. */
+export function formatAutomationRepairMessage(
+  repair: AutomationRepairInfo,
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[],
+  modules?: readonly { id: string; name: string }[],
+): string {
+  const lowered = repair.fieldId.toLowerCase();
+  const fieldName = fields.find(
+    (item) => item.id.toLowerCase() === lowered,
+  )?.name;
+  const modName = modules?.find(
+    (item) => item.id.toLowerCase() === lowered,
+  )?.name;
+  const target = fieldName ?? modName;
+  switch (repair.reason) {
+    case "field_closed":
+      return target
+        ? `${target} was closed. Fix the broken reference and save to re-enable.`
+        : "A field used by this rule was closed. Fix the broken reference and save to re-enable.";
+    case "field_retyped":
+      return target
+        ? `${target} changed type. Fix the broken reference and save to re-enable.`
+        : "A field used by this rule changed type. Fix the broken reference and save to re-enable.";
+    case "module_closed":
+      return target
+        ? `${target} was closed. Fix the broken reference and save to re-enable.`
+        : "A target module used by this rule was closed. Fix the broken reference and save to re-enable.";
+    case "link_closed":
+      return target
+        ? `Link ${target} was closed. Fix the broken reference and save to re-enable.`
+        : "A link used by this rule was closed. Fix the broken reference and save to re-enable.";
+    default:
+      return "Update the broken reference and save to re-enable.";
+  }
 }

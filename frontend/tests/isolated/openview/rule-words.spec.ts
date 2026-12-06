@@ -9,9 +9,18 @@ import {
   AUTOMATION_RUN_STATE_LABELS,
   automationRunReasonText,
   automationRunStateLabel,
+  buildConditionLinkedOperands,
+  formatAutomationRepairMessage,
+  mapAutomationRefusalTarget,
+  ruleConditionWireFromDraft,
+  ruleDraftFromAutomation,
   ruleDraftSentenceParts,
+  rulePayloadFromDraft,
   ruleSentence,
   ruleSentenceParts,
+  templateInsertables,
+  templateToEditorText,
+  validateAutomationTemplate,
 } from "../../../src/components/systems/openview/domain/rule-words";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
@@ -291,4 +300,217 @@ test("formats run-state words including Stopped: loop and Refused by guard <name
       message: null,
     }),
   ).toBe("Refused: outside the department");
+});
+
+test("AC-E11 validates template tokens and builds insertables from own and single-valued linked fields", () => {
+  const links = [
+    {
+      id: linkId,
+      moduleId,
+      name: "Department",
+      targetModuleId: deptModuleId,
+      multipleTargets: false,
+      isDeleted: false,
+    },
+    {
+      id: disbLinkId,
+      moduleId,
+      name: "Items",
+      targetModuleId: disbursementId,
+      multipleTargets: true,
+      isDeleted: false,
+    },
+  ];
+  const linkedFieldsByModule = {
+    [deptModuleId]: [
+      {
+        id: deptTierId,
+        moduleId: deptModuleId,
+        name: "Tier",
+        type: "text" as const,
+        required: false,
+        position: 0,
+        config: {},
+      },
+    ],
+  };
+
+  const chips = templateInsertables({
+    moduleId,
+    fields,
+    links,
+    linkedFieldsByModule,
+  });
+  expect(chips.own).toContainEqual({
+    id: statusId,
+    label: "Status",
+    snippet: "{Status}",
+  });
+  expect(chips.linked).toEqual([
+    {
+      id: `${linkId}:out:${deptTierId}`,
+      label: "Department → Tier",
+      snippet: "{Department → Tier}",
+    },
+  ]);
+
+  expect(
+    validateAutomationTemplate("Approved: {Status} ({Department → Tier})", {
+      moduleId,
+      fields,
+      links,
+      linkedFieldsByModule,
+    }),
+  ).toEqual({ ok: true, invalidTokens: [] });
+
+  expect(
+    validateAutomationTemplate("Hello {UnknownField} and {Items → X}", {
+      moduleId,
+      fields,
+      links,
+      linkedFieldsByModule,
+    }),
+  ).toMatchObject({
+    ok: false,
+    invalidTokens: ["UnknownField", "Items → X"],
+  });
+
+  expect(
+    validateAutomationTemplate("Unclosed {Status", {
+      moduleId,
+      fields,
+      links,
+      linkedFieldsByModule,
+    }),
+  ).toMatchObject({ ok: false });
+
+  expect(
+    templateToEditorText(
+      `Status {f:${statusId}} in {l:${linkId}:out:${deptTierId}}`,
+      fields,
+      { moduleId, links, fieldsByModule: linkedFieldsByModule, modules: [] },
+    ),
+  ).toBe("Status {Status} in {Department → Tier}");
+});
+
+test("CO-2 builds linked operands, serializes rule drafts, and maps 422 refusal paths and repair reasons", () => {
+  const links = [
+    {
+      id: linkId,
+      moduleId,
+      name: "Department",
+      targetModuleId: deptModuleId,
+      multipleTargets: false,
+      isDeleted: false,
+    },
+  ];
+  const linkedFieldsByModule = {
+    [deptModuleId]: [
+      {
+        id: deptTierId,
+        moduleId: deptModuleId,
+        name: "Tier",
+        type: "text" as const,
+        required: false,
+        position: 0,
+        config: {},
+      },
+    ],
+  };
+  const linkedOperands = buildConditionLinkedOperands({
+    moduleId,
+    links,
+    linkedFieldsByModule,
+  });
+  expect(linkedOperands).toHaveLength(1);
+  expect(linkedOperands[0]!.path).toBe(`{l:${linkId}:out:${deptTierId}}`);
+
+  const linkedCond = ruleConditionWireFromDraft(
+    {
+      id: "c1",
+      leftFieldId: "",
+      rawLeft: `{l:${linkId}:out:${deptTierId}}`,
+      operator: "=",
+      rightMode: "literal",
+      rightLiteral: "Tier 1",
+      rightFieldId: "",
+    },
+    fields,
+    linkedOperands,
+  );
+  expect(linkedCond).toEqual({
+    ok: true,
+    condition: {
+      left: `{l:${linkId}:out:${deptTierId}}`,
+      operator: "=",
+      right: { literal: "Tier 1" },
+    },
+  });
+
+  const existing = makeRule({
+    name: "Alert budget",
+    whenKind: "threshold-crossed",
+    whenFieldId: amountId,
+    whenCondition: {
+      left: `{f:${amountId}}`,
+      operator: "<",
+      right: `{f:${budgetId}} * 0.1`,
+    },
+    actions: [
+      {
+        kind: "set_field",
+        fieldId: amountId,
+        value: { expression: `{f:${budgetId}} * 0.5` },
+      },
+      {
+        kind: "notify",
+        userIds: [userId],
+        groupIds: [],
+        userFieldIds: [],
+        message: `{f:${statusId}} changed`,
+      },
+    ],
+  });
+  const draft = ruleDraftFromAutomation(existing, {
+    moduleId,
+    fields,
+    links,
+    linkedFieldsByModule,
+  });
+  expect(draft.whenCondition?.rightMode).toBe("expression");
+  expect(draft.whenCondition?.rightLiteral).toBe("{Budget} * 0.1");
+  expect(draft.actions[0]).toMatchObject({
+    kind: "set_field",
+    valueMode: "expression",
+    expression: "{Budget} * 0.5",
+  });
+  expect(draft.actions[1]).toMatchObject({
+    kind: "notify",
+    message: "{Status} changed",
+  });
+
+  const payload = rulePayloadFromDraft(draft, {
+    fields,
+    linkedOperands,
+  });
+  expect(payload.ok).toBe(true);
+
+  expect(mapAutomationRefusalTarget("actions[2].message")).toEqual({
+    area: "action",
+    index: 2,
+    field: "message",
+  });
+  expect(mapAutomationRefusalTarget("conditions[0].right")).toEqual({
+    area: "conditions",
+    index: 0,
+  });
+  expect(mapAutomationRefusalTarget("when_field_id")).toEqual({
+    area: "whenField",
+  });
+  expect(
+    formatAutomationRepairMessage(
+      { reason: "field_closed", fieldId: amountId },
+      fields,
+    ),
+  ).toContain("Amount");
 });

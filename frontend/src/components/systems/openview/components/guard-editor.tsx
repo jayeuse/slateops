@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 import {
   AlertDialog,
@@ -44,25 +44,22 @@ import {
   type GuardPresetDraft,
 } from "../domain/guard-presets";
 import {
-  compatibleCompareFields,
   conditionDraftFromWire,
   conditionWireFromDraft,
-  GUARD_OPERATOR_LABELS,
   guardDraftErrorTarget,
   guardDraftSentenceParts,
-  guardOperatorsForType,
   isGuardConditionField,
   isGuardRequiredTargetField,
   type GuardConditionDraft,
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
-import { selectOptions } from "../domain/record-form";
 import {
   AUTOMATION_DELETE_DIALOG_CLASS,
   AutomationSheet,
   AutomationSheetFrame,
   useAutomationSheetPresence,
 } from "./automation-sheet";
+import { ConditionRows, FieldInlineAlert } from "./condition-rows";
 import {
   GuardMessagePreview,
   SentencePartsText,
@@ -126,117 +123,6 @@ export type GuardEditorBodyProps = {
   onApplyExample?: (preset: GuardPresetDraft) => void;
 };
 
-function FieldInlineAlert({ id, message }: { id?: string; message: string }) {
-  return (
-    <p
-      id={id}
-      role="alert"
-      className="text-danger-text flex items-start gap-1.5 text-xs"
-    >
-      <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
-}
-
-function ConditionValueInput({
-  id,
-  leftField,
-  value,
-  disabled,
-  assignableUsers,
-  onChange,
-}: {
-  id: string;
-  leftField: OpenViewDataSourceField | undefined;
-  value: string;
-  disabled: boolean;
-  assignableUsers?: readonly OpenViewAssignableUser[];
-  onChange: (next: string) => void;
-}) {
-  const effective = leftField
-    ? openViewEffectiveFieldType(leftField)
-    : "decimal";
-
-  if (effective === "select" && leftField) {
-    const options = selectOptions(leftField);
-    return (
-      <NativeSelect
-        id={id}
-        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <NativeSelectOption value="">Choose an option</NativeSelectOption>
-        {options.map((option) => (
-          <NativeSelectOption key={option.id} value={option.id}>
-            {option.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    );
-  }
-
-  if (effective === "boolean") {
-    return (
-      <NativeSelect
-        id={id}
-        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-        value={value === "false" ? "false" : "true"}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <NativeSelectOption value="true">True</NativeSelectOption>
-        <NativeSelectOption value="false">False</NativeSelectOption>
-      </NativeSelect>
-    );
-  }
-
-  if (effective === "user" && assignableUsers && assignableUsers.length > 0) {
-    return (
-      <NativeSelect
-        id={id}
-        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <NativeSelectOption value="">Choose a person</NativeSelectOption>
-        {assignableUsers.map((person) => (
-          <NativeSelectOption key={person.id} value={person.id}>
-            {person.displayName ?? person.username}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    );
-  }
-
-  const inputType =
-    effective === "number" || effective === "int"
-      ? "number"
-      : effective === "date"
-        ? "date"
-        : effective === "datetime"
-          ? "datetime-local"
-          : "text";
-
-  return (
-    <Input
-      id={id}
-      type={inputType}
-      step={
-        effective === "int" ? "1" : effective === "number" ? "any" : undefined
-      }
-      inputMode={effective === "decimal" ? "decimal" : undefined}
-      value={value}
-      disabled={disabled}
-      placeholder={effective === "user" ? "User ID" : "Value"}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
-}
-
 /** Presentational guard editor form inside the right-side guard panel. */
 export function GuardEditorBody({
   mode,
@@ -290,13 +176,10 @@ export function GuardEditorBody({
   const messageErrorId = `${id}-message-error`;
   const requiredSelectId = `${id}-required-field`;
   const requiredErrorId = `${id}-required-field-error`;
-  const matchId = `${id}-match`;
-  const conditionsErrorId = `${id}-conditions-error`;
   const enabledId = `${id}-enabled`;
   const sentenceId = `${id}-sentence`;
   const previewLabelId = `${id}-preview-label`;
 
-  const conditionFields = allFields.filter(isGuardConditionField);
   const requiredTargetFields = allFields.filter(isGuardRequiredTargetField);
   const sentenceParts = guardDraftSentenceParts(
     { kind, severity, match, requiredFieldId, conditions },
@@ -321,38 +204,6 @@ export function GuardEditorBody({
       {descriptionNode}
     </>
   );
-
-  const handleLeftFieldChange = (
-    index: number,
-    cond: GuardConditionDraft,
-    nextFieldId: string,
-  ) => {
-    const nextField = conditionFields.find((item) => item.id === nextFieldId);
-    const nextType = nextField
-      ? openViewEffectiveFieldType(nextField)
-      : "decimal";
-    const allowedOps = guardOperatorsForType(nextType);
-    const nextOperator = allowedOps.includes(cond.operator)
-      ? cond.operator
-      : allowedOps[0]!;
-    const compatibleRights = compatibleCompareFields(nextField, allFields);
-    const keepRightField = compatibleRights.some(
-      (item) => item.id === cond.rightFieldId,
-    );
-    onConditionChange(index, {
-      ...cond,
-      leftFieldId: nextFieldId,
-      rawLeft: undefined,
-      operator: nextOperator,
-      rightLiteral:
-        cond.rightMode === "literal"
-          ? nextType === "boolean" || nextType === "select"
-            ? defaultGuardLiteralForField(nextField)
-            : cond.rightLiteral
-          : "",
-      rightFieldId: keepRightField ? cond.rightFieldId : "",
-    });
-  };
 
   const examplePresets =
     mode === "create" && showExamples && onApplyExample
@@ -495,264 +346,19 @@ export function GuardEditorBody({
         </div>
       ) : null}
 
-      <fieldset className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <legend className="text-xs font-medium">Conditions</legend>
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor={matchId}
-              className="text-muted-foreground text-xs font-medium"
-            >
-              Match
-            </label>
-            <NativeSelect
-              id={matchId}
-              className="[&_select]:min-h-11 xl:[&_select]:min-h-8"
-              value={match}
-              disabled={saving}
-              onChange={(event) =>
-                onMatchChange(event.target.value as GuardMatch)
-              }
-            >
-              <NativeSelectOption value="all">
-                All conditions
-              </NativeSelectOption>
-              <NativeSelectOption value="any">Any condition</NativeSelectOption>
-            </NativeSelect>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          {conditions.map((cond, index) => {
-            const leftField = cond.leftFieldId
-              ? allFields.find((field) => field.id === cond.leftFieldId)
-              : undefined;
-            const leftInAvailable = conditionFields.some(
-              (field) => field.id === cond.leftFieldId,
-            );
-            const leftEffective = leftField
-              ? openViewEffectiveFieldType(leftField)
-              : "decimal";
-            const allowedOps = guardOperatorsForType(leftEffective);
-            const hasRightOperand =
-              cond.operator !== "empty" && cond.operator !== "not_empty";
-            const compareFields = compatibleCompareFields(leftField, allFields);
-
-            const fieldSelectId = `${id}-cond-${cond.id}-field`;
-            const opSelectId = `${id}-cond-${cond.id}-op`;
-            const modeSelectId = `${id}-cond-${cond.id}-mode`;
-            const valueInputId = `${id}-cond-${cond.id}-value`;
-            const compareFieldId = `${id}-cond-${cond.id}-compare-field`;
-
-            return (
-              <div
-                key={cond.id}
-                role="group"
-                aria-label={`Condition ${index + 1}`}
-                className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
-              >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor={fieldSelectId}
-                      className="text-muted-foreground text-xs"
-                    >
-                      Field
-                    </label>
-                    <NativeSelect
-                      ref={index === 0 ? firstConditionFieldRef : undefined}
-                      id={fieldSelectId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                      value={cond.leftFieldId}
-                      disabled={saving}
-                      aria-invalid={conditionsError ? true : undefined}
-                      aria-describedby={
-                        conditionsError ? conditionsErrorId : undefined
-                      }
-                      onChange={(event) =>
-                        handleLeftFieldChange(index, cond, event.target.value)
-                      }
-                    >
-                      <NativeSelectOption value="">
-                        {cond.rawLeft ? "Custom expression" : "Select a field"}
-                      </NativeSelectOption>
-                      {cond.leftFieldId && !leftInAvailable ? (
-                        <NativeSelectOption value={cond.leftFieldId} disabled>
-                          {leftField
-                            ? `${leftField.name} (repair)`
-                            : "Removed field"}
-                        </NativeSelectOption>
-                      ) : null}
-                      {conditionFields.map((field) => (
-                        <NativeSelectOption key={field.id} value={field.id}>
-                          {field.name}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor={opSelectId}
-                      className="text-muted-foreground text-xs"
-                    >
-                      Operator
-                    </label>
-                    <NativeSelect
-                      id={opSelectId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                      value={cond.operator}
-                      disabled={saving}
-                      onChange={(event) =>
-                        onConditionChange(index, {
-                          ...cond,
-                          operator: event.target.value as GuardOperator,
-                        })
-                      }
-                    >
-                      {allowedOps.map((op) => (
-                        <NativeSelectOption key={op} value={op}>
-                          {GUARD_OPERATOR_LABELS[op]}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </div>
-
-                  {conditions.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
-                      aria-label={`Remove condition ${index + 1}`}
-                      disabled={saving}
-                      onClick={() => onRemoveCondition(index)}
-                    >
-                      <Trash2 aria-hidden="true" className="size-4" />
-                    </Button>
-                  ) : null}
-                </div>
-
-                {hasRightOperand ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-end">
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor={modeSelectId}
-                        className="text-muted-foreground text-xs"
-                      >
-                        Compare to
-                      </label>
-                      <NativeSelect
-                        id={modeSelectId}
-                        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                        value={cond.rightMode}
-                        disabled={saving}
-                        onChange={(event) => {
-                          const nextMode = event.target.value as
-                            "literal" | "field";
-                          onConditionChange(index, {
-                            ...cond,
-                            rightMode: nextMode,
-                            rightLiteral:
-                              nextMode === "literal"
-                                ? defaultGuardLiteralForField(leftField)
-                                : "",
-                            rightFieldId:
-                              nextMode === "field"
-                                ? (compareFields[0]?.id ?? "")
-                                : "",
-                          });
-                        }}
-                      >
-                        <NativeSelectOption value="literal">
-                          Value
-                        </NativeSelectOption>
-                        <NativeSelectOption
-                          value="field"
-                          disabled={compareFields.length === 0}
-                        >
-                          Another field
-                        </NativeSelectOption>
-                      </NativeSelect>
-                    </div>
-
-                    {cond.rightMode === "field" ? (
-                      <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor={compareFieldId}
-                          className="text-muted-foreground text-xs"
-                        >
-                          Compare field
-                        </label>
-                        <NativeSelect
-                          id={compareFieldId}
-                          className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                          value={cond.rightFieldId}
-                          disabled={saving}
-                          onChange={(event) =>
-                            onConditionChange(index, {
-                              ...cond,
-                              rightFieldId: event.target.value,
-                            })
-                          }
-                        >
-                          <NativeSelectOption value="">
-                            Select a field
-                          </NativeSelectOption>
-                          {compareFields.map((field) => (
-                            <NativeSelectOption key={field.id} value={field.id}>
-                              {field.name}
-                            </NativeSelectOption>
-                          ))}
-                        </NativeSelect>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor={valueInputId}
-                          className="text-muted-foreground text-xs"
-                        >
-                          Value
-                        </label>
-                        <ConditionValueInput
-                          id={valueInputId}
-                          leftField={leftField}
-                          value={cond.rightLiteral}
-                          disabled={saving}
-                          assignableUsers={assignableUsers}
-                          onChange={(nextValue) =>
-                            onConditionChange(index, {
-                              ...cond,
-                              rightLiteral: nextValue,
-                            })
-                          }
-                        />
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-
-        {conditions.length < 10 ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 self-start xl:h-8 xl:min-h-8"
-            disabled={saving}
-            onClick={onAddCondition}
-          >
-            <Plus aria-hidden="true" />
-            Add condition
-          </Button>
-        ) : null}
-
-        {conditionsError ? (
-          <FieldInlineAlert id={conditionsErrorId} message={conditionsError} />
-        ) : null}
-      </fieldset>
+      <ConditionRows
+        match={match}
+        onMatchChange={onMatchChange}
+        conditions={conditions}
+        onConditionChange={onConditionChange}
+        onAddCondition={onAddCondition}
+        onRemoveCondition={onRemoveCondition}
+        conditionsError={conditionsError}
+        allFields={allFields}
+        assignableUsers={assignableUsers}
+        disabled={saving}
+        firstConditionFieldRef={firstConditionFieldRef}
+      />
 
       <div ref={messageContainerRef} className="flex flex-col gap-1.5">
         <label htmlFor={messageId} className="text-xs font-medium">

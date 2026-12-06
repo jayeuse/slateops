@@ -544,6 +544,189 @@ export type UpdateModuleAutomationInput = z.input<
   typeof updateAutomationInputSchema
 >;
 
+const automationTrialDefinitionSchema = createAutomationInputSchema.omit({
+  moduleId: true,
+});
+
+export type AutomationTrialDraft = z.input<
+  typeof automationTrialDefinitionSchema
+>;
+
+const automationTrialInputSchema = z
+  .object({
+    moduleId: uuidSchema,
+    recordId: uuidSchema,
+    automation: automationTrialDefinitionSchema,
+  })
+  .strict();
+
+export type TryModuleAutomationInput = z.input<
+  typeof automationTrialInputSchema
+>;
+
+const trialConditionResultSchema = z
+  .object({
+    index: z.number().int().min(0),
+    met: z.boolean(),
+    left_value: jsonValueSchema.optional(),
+  })
+  .passthrough()
+  .transform(({ index, met, left_value }) => ({
+    index,
+    met,
+    leftValue: left_value ?? null,
+  }));
+
+const trialSetFieldActionSchema = z
+  .object({
+    index: z.number().int().min(0),
+    kind: z.literal("set_field"),
+    field_id: uuidSchema,
+    from: jsonValueSchema.optional(),
+    to: jsonValueSchema.optional(),
+    outcome: z.string().optional(),
+    reason: z.string().optional(),
+  })
+  .passthrough()
+  .transform(({ index, kind, field_id, from, to, outcome, reason }) => ({
+    index,
+    kind,
+    fieldId: field_id,
+    from: from ?? null,
+    to: to ?? null,
+    ...(outcome !== undefined ? { outcome } : {}),
+    ...(reason !== undefined ? { reason } : {}),
+  }));
+
+const trialCreateRecordActionSchema = z
+  .object({
+    index: z.number().int().min(0),
+    kind: z.literal("create_record"),
+    module_id: uuidSchema,
+    link_field_id: uuidSchema,
+    values: z.record(z.string(), jsonValueSchema).default({}),
+    outcome: z.string().optional(),
+  })
+  .passthrough()
+  .transform(({ index, kind, module_id, link_field_id, values, outcome }) => ({
+    index,
+    kind,
+    moduleId: module_id,
+    linkFieldId: link_field_id,
+    values,
+    ...(outcome !== undefined ? { outcome } : {}),
+  }));
+
+const trialNotifyRecipientSchema = z
+  .object({
+    id: uuidSchema,
+    name: z.string(),
+  })
+  .passthrough();
+
+const trialNotifyActionSchema = z
+  .object({
+    index: z.number().int().min(0),
+    kind: z.literal("notify"),
+    recipient_count: z.number().int().min(0),
+    recipients: z.array(trialNotifyRecipientSchema).default([]),
+    message: z.string(),
+    outcome: z.string().optional(),
+  })
+  .passthrough()
+  .transform(
+    ({ index, kind, recipient_count, recipients, message, outcome }) => ({
+      index,
+      kind,
+      recipientCount: recipient_count,
+      recipients,
+      message,
+      ...(outcome !== undefined ? { outcome } : {}),
+    }),
+  );
+
+const trialPostActionSchema = z
+  .object({
+    index: z.number().int().min(0),
+    kind: z.literal("post"),
+    channel_name: z.string(),
+    message: z.string(),
+    outcome: z.string().optional(),
+  })
+  .passthrough()
+  .transform(({ index, kind, channel_name, message, outcome }) => ({
+    index,
+    kind,
+    channelName: channel_name,
+    message,
+    ...(outcome !== undefined ? { outcome } : {}),
+  }));
+
+const trialBoardCardActionSchema = z
+  .object({
+    index: z.number().int().min(0),
+    kind: z.literal("board_card"),
+    stage_name: z.string().nullable().optional(),
+    title: z.string(),
+    description: z.string().nullable().optional(),
+    outcome: z.string().optional(),
+  })
+  .passthrough()
+  .transform(({ index, kind, stage_name, title, description, outcome }) => ({
+    index,
+    kind,
+    stageName: stage_name ?? null,
+    title,
+    description: description ?? null,
+    ...(outcome !== undefined ? { outcome } : {}),
+  }));
+
+const trialPlannedActionSchema = z.discriminatedUnion("kind", [
+  trialSetFieldActionSchema,
+  trialCreateRecordActionSchema,
+  trialNotifyActionSchema,
+  trialPostActionSchema,
+  trialBoardCardActionSchema,
+]);
+
+const trialRefusalSchema = z
+  .object({
+    index: z.number().int().min(0),
+    code: z.string(),
+    message: z.string(),
+  })
+  .passthrough();
+
+const automationTrialResponseSchema = z
+  .object({
+    when: z.string().default("not_evaluated"),
+    conditions_met: z.boolean(),
+    conditions: z.array(trialConditionResultSchema).default([]),
+    actions: z.array(trialPlannedActionSchema).default([]),
+    refusals: z.array(trialRefusalSchema).default([]),
+    guards_note: z.string().default("Guards run when the rule runs."),
+  })
+  .passthrough()
+  .transform((res) => ({
+    when: res.when,
+    conditionsMet: res.conditions_met,
+    conditions: res.conditions,
+    actions: res.actions,
+    refusals: res.refusals,
+    guardsNote: res.guards_note,
+  }));
+
+export type AutomationTrialConditionResult = z.output<
+  typeof trialConditionResultSchema
+>;
+export type AutomationTrialPlannedAction = z.output<
+  typeof trialPlannedActionSchema
+>;
+export type AutomationTrialRefusal = z.output<typeof trialRefusalSchema>;
+export type AutomationTrialResult = z.output<
+  typeof automationTrialResponseSchema
+>;
+
 export type ListModuleAutomationsOptions = {
   limit?: number;
   offset?: number;
@@ -831,6 +1014,40 @@ export async function listAutomationTargets(
     automationTargetsResponseSchema,
     { cache: "no-store", signal },
   );
+}
+
+/** Previews what an unsaved rule draft would do on one record without writing (spec 5, AC-12). */
+export async function tryModuleAutomation(
+  input: TryModuleAutomationInput,
+  signal?: AbortSignal,
+): Promise<AutomationTrialResult> {
+  const parsed = automationTrialInputSchema.parse(input);
+  return apiFetch(
+    `/modules/${encodeURIComponent(parsed.moduleId)}/automation-trials`,
+    automationTrialResponseSchema,
+    {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      body: JSON.stringify({
+        record_id: parsed.recordId,
+        automation: {
+          name: parsed.automation.name,
+          when_kind: parsed.automation.whenKind,
+          when_field_id: parsed.automation.whenFieldId ?? null,
+          when_condition: parsed.automation.whenCondition ?? null,
+          match: parsed.automation.match,
+          conditions: parsed.automation.conditions,
+          actions: parsed.automation.actions.map(serializeAction),
+        },
+      }),
+    },
+  );
+}
+
+/** Whether the trial endpoint is not mounted on the server yet (404). */
+export function isAutomationTrialUnavailableError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
 }
 
 export type AutomationInvalidReason =
