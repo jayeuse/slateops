@@ -1102,6 +1102,9 @@ export function RuleEditor({
     targets,
   ]);
 
+  // The baseline is the draft the panel opened with. Field and target data that arrives later
+  // must not make an untouched panel look edited (it hides the starter chips and asks to discard).
+  const [baseline] = useState(initialState);
   const [draft, setDraft] = useState<AutomationRuleDraft>(initialState.draft);
   const [enabled, setEnabled] = useState<boolean>(initialState.enabled);
   const [presetApplied, setPresetApplied] = useState(false);
@@ -1131,8 +1134,8 @@ export function RuleEditor({
   };
 
   const isDirty =
-    enabled !== initialState.enabled ||
-    JSON.stringify(draft) !== JSON.stringify(initialState.draft);
+    enabled !== baseline.enabled ||
+    JSON.stringify(draft) !== JSON.stringify(baseline.draft);
 
   const showExamples =
     mode === "create" && !presetApplied && !isDirty && draft.name.trim() === "";

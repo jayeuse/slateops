@@ -513,3 +513,29 @@ test("department Automations index lists rules of two modules and links to each 
   await expect(rulesRegion).toBeVisible();
   await expect(rulesRegion.getByText("Watch budget")).toBeVisible();
 });
+
+test("AC-24 a new rule panel keeps its starter chips and closes without a prompt when its data arrives late", async ({
+  page,
+}) => {
+  await installRulesApi(page, { edition: "office", initialRules: [] });
+  await page.route(
+    /\/api\/views\/data-sources\/[0-9a-f-]{36}\/fields/,
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.fallback();
+    },
+  );
+
+  await page.goto(paylistAutomationsUrl);
+  const rulesRegion = page.getByRole("region", { name: "Rules" });
+  await rulesRegion.getByRole("button", { name: "Add rule" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New rule for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  await page.waitForTimeout(1800);
+  await expect(dialog.getByText("Start from an example:")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+});
