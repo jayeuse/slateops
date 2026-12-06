@@ -1,11 +1,29 @@
 import type {
   GuardCondition,
+  GuardKind,
+  GuardMatch,
   GuardOperator,
+  GuardSeverity,
   ModuleGuard,
 } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import { openViewEffectiveFieldType } from "./record-display";
 import { selectOptions } from "./record-form";
+
+/** A segment of a generated plain-English rule sentence. */
+export type SentencePart = {
+  text: string;
+  /** Plain glue words, a referenced name/value, or a missing placeholder. */
+  kind: "plain" | "name" | "missing";
+};
+
+export type GuardFieldLookup =
+  | readonly OpenViewDataSourceField[]
+  | ReadonlyMap<string, OpenViewDataSourceField>;
+
+const plain = (text: string): SentencePart => ({ text, kind: "plain" });
+const namePart = (text: string): SentencePart => ({ text, kind: "name" });
+const missingPart = (text: string): SentencePart => ({ text, kind: "missing" });
 
 const FIELD_REF_RE = /^\{f:([0-9a-f-]{36})\}$/i;
 const ANY_FIELD_REF_RE = /\{f:([0-9a-f-]{36})\}/gi;
@@ -51,6 +69,18 @@ export const GUARD_OPERATOR_LABELS: Record<GuardOperator, string> = {
   "!=": "does not equal (!=)",
   ">": "is greater than (>)",
   ">=": "is at least (>=)",
+  empty: "is empty",
+  not_empty: "is not empty",
+};
+
+/** Plain-language operator words used in guard sentences. */
+export const GUARD_OPERATOR_WORDS: Record<GuardOperator, string> = {
+  "<": "is less than",
+  "<=": "is at most",
+  "=": "equals",
+  "!=": "does not equal",
+  ">": "is greater than",
+  ">=": "is at least",
   empty: "is empty",
   not_empty: "is not empty",
 };
@@ -205,6 +235,244 @@ export function guardConditionSummary(
       : `${requiredName} required`;
   }
   return conditionsText;
+}
+
+function normalizeFieldList(
+  fields: GuardFieldLookup,
+): readonly OpenViewDataSourceField[] {
+  return Array.isArray(fields)
+    ? fields
+    : Array.from(
+        (fields as ReadonlyMap<string, OpenViewDataSourceField>).values(),
+      );
+}
+
+function lookupFieldById(
+  fieldId: string,
+  fields: GuardFieldLookup,
+): OpenViewDataSourceField | undefined {
+  if (!Array.isArray(fields)) {
+    const map = fields as ReadonlyMap<string, OpenViewDataSourceField>;
+    const direct = map.get(fieldId);
+    if (direct) return direct;
+  }
+  const lowered = fieldId.toLowerCase();
+  return normalizeFieldList(fields).find(
+    (field) => field.id.toLowerCase() === lowered,
+  );
+}
+
+function fieldSentencePart(
+  fieldId: string | null | undefined,
+  fields: GuardFieldLookup,
+): { part: SentencePart; field: OpenViewDataSourceField | undefined } {
+  const trimmed = fieldId?.trim() ?? "";
+  if (!trimmed) return { part: missingPart("a field"), field: undefined };
+  const match = lookupFieldById(trimmed, fields);
+  return match
+    ? { part: namePart(match.name), field: match }
+    : { part: missingPart("Removed field"), field: undefined };
+}
+
+function joinedSentenceParts(
+  groups: SentencePart[][],
+  word: string,
+): SentencePart[] {
+  return groups.flatMap((group, index) =>
+    index ? [plain(word), ...group] : group,
+  );
+}
+
+function wireConditionSentenceParts(
+  condition: GuardCondition,
+  fields: GuardFieldLookup,
+): SentencePart[] {
+  const trimmedLeft = condition.left.trim();
+  let leftPart: SentencePart;
+  let leftField: OpenViewDataSourceField | undefined;
+  if (!trimmedLeft) {
+    leftPart = missingPart("a field");
+  } else {
+    const leftMatch = FIELD_REF_RE.exec(trimmedLeft);
+    if (leftMatch) {
+      ({ part: leftPart, field: leftField } = fieldSentencePart(
+        leftMatch[1],
+        fields,
+      ));
+    } else {
+      leftPart = namePart(
+        formatExprWords(trimmedLeft, normalizeFieldList(fields)),
+      );
+    }
+  }
+
+  const opWord = GUARD_OPERATOR_WORDS[condition.operator];
+  if (condition.operator === "empty" || condition.operator === "not_empty") {
+    return [leftPart, plain(` ${opWord}`)];
+  }
+
+  let rightPart: SentencePart;
+  if (typeof condition.right === "string") {
+    const trimmedRight = condition.right.trim();
+    if (!trimmedRight) {
+      rightPart = missingPart("a value");
+    } else {
+      const rightMatch = FIELD_REF_RE.exec(trimmedRight);
+      rightPart = rightMatch
+        ? fieldSentencePart(rightMatch[1], fields).part
+        : namePart(formatExprWords(trimmedRight, normalizeFieldList(fields)));
+    }
+  } else if (
+    condition.right !== null &&
+    typeof condition.right === "object" &&
+    "literal" in condition.right
+  ) {
+    const lit = condition.right.literal;
+    if (
+      lit === null ||
+      lit === undefined ||
+      (typeof lit === "string" && lit.trim() === "")
+    ) {
+      rightPart = missingPart("a value");
+    } else {
+      rightPart = namePart(formatLiteralWords(lit, leftField));
+    }
+  } else {
+    rightPart = missingPart("a value");
+  }
+
+  return [leftPart, plain(` ${opWord} `), rightPart];
+}
+
+function draftConditionSentenceParts(
+  cond: GuardConditionDraft,
+  fields: GuardFieldLookup,
+): SentencePart[] {
+  let leftPart: SentencePart;
+  let leftField: OpenViewDataSourceField | undefined;
+  if (cond.leftFieldId.trim()) {
+    ({ part: leftPart, field: leftField } = fieldSentencePart(
+      cond.leftFieldId,
+      fields,
+    ));
+  } else if (cond.rawLeft?.trim()) {
+    leftPart = namePart(
+      formatExprWords(cond.rawLeft.trim(), normalizeFieldList(fields)),
+    );
+  } else {
+    leftPart = missingPart("a field");
+  }
+
+  const opWord = GUARD_OPERATOR_WORDS[cond.operator];
+  if (cond.operator === "empty" || cond.operator === "not_empty") {
+    return [leftPart, plain(` ${opWord}`)];
+  }
+
+  let rightPart: SentencePart;
+  if (cond.rightMode === "field") {
+    rightPart = fieldSentencePart(cond.rightFieldId, fields).part;
+  } else {
+    const trimmed = cond.rightLiteral.trim();
+    if (!trimmed) {
+      rightPart = missingPart("a value");
+    } else if (
+      leftField &&
+      openViewEffectiveFieldType(leftField) === "boolean"
+    ) {
+      rightPart = namePart(trimmed === "true" ? "On" : "Off");
+    } else {
+      rightPart = namePart(formatLiteralWords(trimmed, leftField));
+    }
+  }
+
+  return [leftPart, plain(` ${opWord} `), rightPart];
+}
+
+function buildGuardSentenceParts(
+  guard: {
+    kind: GuardKind;
+    severity: GuardSeverity;
+    match: GuardMatch;
+    requiredFieldId: string | null;
+  },
+  conditionGroups: SentencePart[][],
+  fields: GuardFieldLookup,
+): SentencePart[] {
+  const joinWord = guard.match === "any" ? " or " : " and ";
+  const joinedConditions = joinedSentenceParts(conditionGroups, joinWord);
+  const whenSuffix = joinedConditions.length
+    ? [plain(" when "), ...joinedConditions]
+    : [];
+
+  if (guard.kind === "required_when") {
+    const { part: requiredPart } = fieldSentencePart(
+      guard.requiredFieldId,
+      fields,
+    );
+    if (guard.severity === "warn") {
+      return [
+        plain("Warn if "),
+        requiredPart,
+        plain(" is missing"),
+        ...whenSuffix,
+      ];
+    }
+    return [plain("Require "), requiredPart, ...whenSuffix];
+  }
+
+  const lead = guard.severity === "warn" ? "Warn" : "Refuse the save";
+  return [plain(lead), ...whenSuffix];
+}
+
+/** Plain-language guard rule sentence in parts, highlighting names and missing pieces. */
+export function guardSentenceParts(
+  guard: Pick<
+    ModuleGuard,
+    "kind" | "severity" | "match" | "conditions" | "requiredFieldId"
+  >,
+  fields: GuardFieldLookup,
+): SentencePart[] {
+  return buildGuardSentenceParts(
+    guard,
+    guard.conditions.map((cond) => wireConditionSentenceParts(cond, fields)),
+    fields,
+  );
+}
+
+/** Plain-language guard rule sentence for lists and accessible labels. */
+export function guardSentence(
+  guard: Pick<
+    ModuleGuard,
+    "kind" | "severity" | "match" | "conditions" | "requiredFieldId"
+  >,
+  fields: GuardFieldLookup,
+): string {
+  return guardSentenceParts(guard, fields)
+    .map((part) => part.text)
+    .join("");
+}
+
+/** Live plain-language sentence for the guard editor draft, following every edit. */
+export function guardDraftSentenceParts(
+  draft: {
+    kind: GuardKind;
+    severity: GuardSeverity;
+    match: GuardMatch;
+    requiredFieldId: string;
+    conditions: readonly GuardConditionDraft[];
+  },
+  fields: GuardFieldLookup,
+): SentencePart[] {
+  return buildGuardSentenceParts(
+    {
+      kind: draft.kind,
+      severity: draft.severity,
+      match: draft.match,
+      requiredFieldId: draft.requiredFieldId || null,
+    },
+    draft.conditions.map((cond) => draftConditionSentenceParts(cond, fields)),
+    fields,
+  );
 }
 
 export type GuardConditionDraft = {

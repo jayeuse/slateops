@@ -55,6 +55,7 @@ import {
   conditionWireFromDraft,
   GUARD_OPERATOR_LABELS,
   guardDraftErrorTarget,
+  guardDraftSentenceParts,
   guardOperatorsForType,
   isGuardConditionField,
   isGuardRequiredTargetField,
@@ -63,6 +64,10 @@ import {
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
 import { NARROW_PANEL_CLASS } from "./calculated-field-editor";
+import {
+  GuardMessagePreview,
+  SentencePartsText,
+} from "./guard-message-preview";
 import { useNarrowScreen } from "./live-record-results";
 
 export type GuardEditorProps = {
@@ -299,9 +304,15 @@ export function GuardEditorBody({
   const matchId = `${id}-match`;
   const conditionsErrorId = `${id}-conditions-error`;
   const enabledId = `${id}-enabled`;
+  const sentenceId = `${id}-sentence`;
+  const previewLabelId = `${id}-preview-label`;
 
   const conditionFields = allFields.filter(isGuardConditionField);
   const requiredTargetFields = allFields.filter(isGuardRequiredTargetField);
+  const sentenceParts = guardDraftSentenceParts(
+    { kind, severity, match, requiredFieldId, conditions },
+    allFields,
+  );
 
   const titleNode = titleAsPlainHeading ? (
     <h2 className="text-base font-semibold">{titleText}</h2>
@@ -310,12 +321,23 @@ export function GuardEditorBody({
       {titleText}
     </DialogTitle>
   );
+  const sentenceNode = (
+    <SentencePartsText
+      id={sentenceId}
+      parts={sentenceParts}
+      className={narrow ? "text-xs leading-relaxed" : "text-sm leading-relaxed"}
+    />
+  );
   const descriptionNode = titleAsPlainHeading ? (
-    <p className="text-muted-foreground text-sm">{descriptionText}</p>
+    <p className="text-muted-foreground text-xs">{descriptionText}</p>
   ) : (
-    <DialogDescription className={narrow ? "text-xs" : undefined}>
-      {descriptionText}
-    </DialogDescription>
+    <DialogDescription className="text-xs">{descriptionText}</DialogDescription>
+  );
+  const headerDescription = (
+    <>
+      {sentenceNode}
+      {descriptionNode}
+    </>
   );
 
   const handleLeftFieldChange = (
@@ -403,6 +425,16 @@ export function GuardEditorBody({
         {messageError ? (
           <FieldInlineAlert id={messageErrorId} message={messageError} />
         ) : null}
+      </div>
+
+      <div aria-labelledby={previewLabelId} className="flex flex-col gap-1.5">
+        <p
+          id={previewLabelId}
+          className="text-muted-foreground text-xs font-medium"
+        >
+          What people will see
+        </p>
+        <GuardMessagePreview severity={severity} message={message} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -778,9 +810,9 @@ export function GuardEditorBody({
     return (
       <>
         <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             {titleNode}
-            {descriptionNode}
+            {headerDescription}
           </div>
           <Button
             type="button"
@@ -842,7 +874,7 @@ export function GuardEditorBody({
     >
       <DialogFrameHeader
         title={titleNode}
-        description={descriptionNode}
+        description={headerDescription}
         closeLabel="Close"
         closeDisabled={saving}
         onClose={onCancel}

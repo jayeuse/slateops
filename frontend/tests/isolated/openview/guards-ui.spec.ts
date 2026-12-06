@@ -173,10 +173,11 @@ function baseAutomationsProps(
   };
 }
 
-test("AC-U12-1 ModuleAutomations Guards section renders sorted rows, summary, severity & Needs repair badges, and Edit/Delete labels", () => {
+test("AC-U12-1 AC-L3 ModuleAutomations Guards section renders sorted rows, sentence, Shows message, severity & Needs repair badges, and Edit/Delete labels", () => {
   const html = staticMarkup(ModuleAutomations, baseAutomationsProps());
 
   expect(html).toContain(">Guards</h2>");
+  expect(html).toContain("Refuse or warn when a save breaks a rule");
   expect(html).toContain('aria-label="Add guard"');
 
   // Position 0 ("Non-negative budget") renders before position 3 ("Action check").
@@ -185,8 +186,12 @@ test("AC-U12-1 ModuleAutomations Guards section renders sorted rows, summary, se
   expect(firstIdx).toBeGreaterThan(-1);
   expect(secondIdx).toBeGreaterThan(firstIdx);
 
-  expect(html).toContain("Remaining &lt; 0");
-  expect(html).toContain("Corrective action required when Status = Failed");
+  expect(html).toContain("Refuse the save when Remaining is less than 0");
+  expect(html).toContain("Shows: &quot;Budget exceeded&quot;");
+  expect(html).toContain(
+    "Warn if Corrective action is missing when Status equals Failed",
+  );
+  expect(html).toContain("Shows: &quot;Add a corrective action&quot;");
   expect(html).toContain(">Refuse<");
   expect(html).toContain(">Warn<");
   expect(html).toContain(">Needs repair<");
@@ -309,8 +314,74 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(html).toContain("Needs repair");
   expect(html).toContain("A guard named Non-negative budget already exists");
   expect(html).toContain("required_field_id must be a writable module field");
+  // Live sentence under title follows the draft state and highlights missing parts.
+  const plainText = html.replace(/<[^>]+>/g, "");
+  expect(plainText).toContain("Require a field when Remaining is less than 0");
+  expect(html).toContain("decoration-dashed");
+  // "What people will see" preview box renders the refusal treatment with typed message.
+  expect(html).toContain("What people will see");
+  expect(html).toContain('data-variant="destructive"');
+  expect(html).toContain("Budget exceeded");
   // Repaired calculated field must not be offered as a condition operand or required target.
   expect(html).not.toContain(`value="${brokenCalcId}"`);
+
+  // Warn severity + blank message shows the warning treatment and placeholder on 390px panel.
+  const warnBlankHtml = staticMarkup(GuardEditorBody, {
+    mode: "create",
+    moduleName: "Receivable",
+    titleText: "New guard for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "",
+    onNameChange: () => {},
+    nameError: null,
+    message: "   ",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "warn",
+    onSeverityChange: () => {},
+    kind: "condition",
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: null,
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: budgetId,
+        operator: ">",
+        rightMode: "literal",
+        rightLiteral: "100",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    enabled: true,
+    onEnabledChange: () => {},
+    inRepair: false,
+    allFields,
+    formError: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    narrow: true,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+  });
+  expect(warnBlankHtml.replace(/<[^>]+>/g, "")).toContain(
+    "Warn when Budget is greater than 100",
+  );
+  expect(warnBlankHtml).toContain("bg-warn-tint");
+  expect(warnBlankHtml).toContain("Warning:");
+  expect(warnBlankHtml).toContain("Your message appears here");
+  expect(warnBlankHtml).not.toContain('role="alert"');
+  expect(warnBlankHtml).not.toContain('role="status"');
 
   const deleteHtml = staticMarkup(GuardDeleteContent, {
     guardName: "Non-negative budget",

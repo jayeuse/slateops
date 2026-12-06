@@ -18,7 +18,12 @@ import {
   calculatedEditorExpression,
   type CalculatedLinkContext,
 } from "../domain/calculated-expression";
-import { guardConditionSummary } from "../domain/guard-words";
+import { guardSentence } from "../domain/guard-words";
+import {
+  linkSentence,
+  linkUsedByCalculatedFields,
+  type CalculatedFieldCandidate,
+} from "../domain/link-words";
 
 /** Props for the module Automations view (`ModuleAutomations`). */
 export type ModuleAutomationsProps = {
@@ -173,6 +178,11 @@ export function ModuleAutomations({
   const showLinksSection = Boolean(onAddLink);
   const isDeskGuards = guardsEditionRequired || isEditionRefusal(guardsError);
   const showGuardsSection = showGuards || Boolean(onAddGuard) || isDeskGuards;
+  const loadedCalculatedCandidates: CalculatedFieldCandidate[] = [
+    ...calculatedFields,
+    ...allFields,
+    ...Object.values(linkContext?.fieldsByModule ?? {}).flat(),
+  ];
 
   return (
     <div
@@ -188,24 +198,29 @@ export function ModuleAutomations({
         aria-labelledby={headingId}
         className="flex min-w-0 flex-col gap-3"
       >
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
-          <h2
-            id={headingId}
-            data-slot="section-title"
-            className="text-base font-semibold"
-          >
-            Calculated fields
-          </h2>
-          <Button
-            type="button"
-            variant="outline"
-            className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-            aria-label="Add calculated field"
-            onClick={onAdd}
-          >
-            <Plus aria-hidden="true" />
-            Calculated field
-          </Button>
+        <div className="flex flex-col gap-1">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
+            <h2
+              id={headingId}
+              data-slot="section-title"
+              className="text-base font-semibold"
+            >
+              Calculated fields
+            </h2>
+            <Button
+              type="button"
+              variant="outline"
+              className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+              aria-label="Add calculated field"
+              onClick={onAdd}
+            >
+              <Plus aria-hidden="true" />
+              Calculated field
+            </Button>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Values that work themselves out
+          </p>
         </div>
 
         <LoadingRegion
@@ -318,24 +333,29 @@ export function ModuleAutomations({
           aria-labelledby={linksHeadingId}
           className="flex min-w-0 flex-col gap-3"
         >
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
-            <h2
-              id={linksHeadingId}
-              data-slot="section-title"
-              className="text-base font-semibold"
-            >
-              Links
-            </h2>
-            <Button
-              type="button"
-              variant="outline"
-              className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-              aria-label="Add link"
-              onClick={onAddLink}
-            >
-              <Plus aria-hidden="true" />
-              Link
-            </Button>
+          <div className="flex flex-col gap-1">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
+              <h2
+                id={linksHeadingId}
+                data-slot="section-title"
+                className="text-base font-semibold"
+              >
+                Links
+              </h2>
+              <Button
+                type="button"
+                variant="outline"
+                className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                aria-label="Add link"
+                onClick={onAddLink}
+              >
+                <Plus aria-hidden="true" />
+                Link
+              </Button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Connect two modules so one can total or show the other
+            </p>
           </div>
 
           <LoadingRegion
@@ -378,12 +398,23 @@ export function ModuleAutomations({
                 >
                   {managerLinks.map((link) => {
                     const targetName = link.targetModuleId
-                      ? (moduleNamesById?.get(link.targetModuleId) ??
-                        "Target module")
-                      : "Target module";
+                      ? moduleNamesById?.get(link.targetModuleId)
+                      : undefined;
+                    const sentence = linkSentence({
+                      sourceModuleName: moduleName,
+                      targetModuleName: targetName,
+                      multipleTargets: link.multipleTargets,
+                      multipleSources: link.multipleSources,
+                    });
+                    const sentenceId = `${id}-link-sentence-${link.id}`;
+                    const usedBy = linkUsedByCalculatedFields(
+                      link.id,
+                      loadedCalculatedCandidates,
+                    );
                     return (
                       <li
                         key={link.id}
+                        aria-describedby={sentenceId}
                         className="flex min-w-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                       >
                         <div className="min-w-0 flex-1 space-y-1">
@@ -396,9 +427,17 @@ export function ModuleAutomations({
                               {link.name}
                             </span>
                           </div>
-                          <p className="text-muted-foreground truncate text-xs">
-                            → {targetName}
+                          <p
+                            id={sentenceId}
+                            className="text-muted-foreground text-xs leading-relaxed wrap-anywhere"
+                          >
+                            {sentence}
                           </p>
+                          {usedBy.length > 0 ? (
+                            <p className="text-muted-foreground text-xs wrap-anywhere">
+                              Used by {usedBy.join(", ")}
+                            </p>
+                          ) : null}
                         </div>
                         {onDeleteLink ? (
                           <div className="flex shrink-0 items-center gap-2">
@@ -428,26 +467,31 @@ export function ModuleAutomations({
           aria-labelledby={guardsHeadingId}
           className="flex min-w-0 flex-col gap-3"
         >
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
-            <h2
-              id={guardsHeadingId}
-              data-slot="section-title"
-              className="text-base font-semibold"
-            >
-              Guards
-            </h2>
-            {!isDeskGuards && onAddGuard ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                aria-label="Add guard"
-                onClick={onAddGuard}
+          <div className="flex flex-col gap-1">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 xl:min-h-8">
+              <h2
+                id={guardsHeadingId}
+                data-slot="section-title"
+                className="text-base font-semibold"
               >
-                <Plus aria-hidden="true" />
-                Guard
-              </Button>
-            ) : null}
+                Guards
+              </h2>
+              {!isDeskGuards && onAddGuard ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                  aria-label="Add guard"
+                  onClick={onAddGuard}
+                >
+                  <Plus aria-hidden="true" />
+                  Guard
+                </Button>
+              ) : null}
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Refuse or warn when a save breaks a rule
+            </p>
           </div>
 
           {isDeskGuards ? (
@@ -498,7 +542,7 @@ export function ModuleAutomations({
                     className="divide-border flex min-w-0 flex-col divide-y"
                   >
                     {sortedGuards.map((guard) => {
-                      const summary = guardConditionSummary(guard, allFields);
+                      const summary = guardSentence(guard, allFields);
                       const summaryId = `${id}-guard-summary-${guard.id}`;
                       const needsRepair = guard.repair !== null;
                       return (
@@ -542,12 +586,14 @@ export function ModuleAutomations({
                             {summary ? (
                               <p
                                 id={summaryId}
-                                title={summary}
-                                className="text-muted-foreground truncate text-xs"
+                                className="text-muted-foreground text-xs leading-relaxed wrap-anywhere"
                               >
                                 {summary}
                               </p>
                             ) : null}
+                            <p className="text-muted-foreground text-xs wrap-anywhere">
+                              Shows: &quot;{guard.message}&quot;
+                            </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
                             {onEditGuard ? (

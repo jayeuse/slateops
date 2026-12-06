@@ -21,6 +21,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import {
   createDepartmentLink,
@@ -28,7 +29,9 @@ import {
   type DepartmentLinkField,
   type DepartmentModuleSummary,
 } from "../adapters/calculated-links-api";
+import { linkWhereItShowsParts, pluralModuleName } from "../domain/link-words";
 import { NARROW_PANEL_CLASS } from "./calculated-field-editor";
+import { SentencePartsText } from "./guard-message-preview";
 import { useNarrowScreen } from "./live-record-results";
 
 export type CalculatedLinkEditorProps = {
@@ -95,9 +98,17 @@ export function CalculatedLinkEditorBody({
   const id = useId();
   const nameId = `${id}-name`;
   const nameErrorId = `${id}-name-error`;
+  const whereItShowsId = `${id}-where-it-shows`;
   const targetId = `${id}-target`;
-  const targetsCardinalityId = `${id}-multiple-targets`;
-  const sourcesCardinalityId = `${id}-multiple-sources`;
+
+  const selectedTargetName = targetModules.find(
+    (mod) => mod.id === targetModuleId,
+  )?.name;
+  const targetSingular = selectedTargetName || "target module";
+  const targetPlural = pluralModuleName(targetSingular);
+  const sourcePlural = pluralModuleName(moduleName);
+  const firstHalfLegend = `Each ${moduleName} picks`;
+  const secondHalfLegend = `A ${targetSingular} can have`;
 
   const titleText = `New link on ${moduleName}`;
   const descriptionText = `Connects ${moduleName} to another module in ${departmentName || "this department"}.`;
@@ -132,7 +143,14 @@ export function CalculatedLinkEditorBody({
           placeholder="Receivable"
           onChange={(event) => onNameChange(event.target.value)}
           aria-invalid={nameError ? true : undefined}
-          aria-describedby={nameError ? nameErrorId : undefined}
+          aria-describedby={
+            nameError ? `${nameErrorId} ${whereItShowsId}` : whereItShowsId
+          }
+        />
+        <SentencePartsText
+          id={whereItShowsId}
+          parts={linkWhereItShowsParts(name, moduleName)}
+          className="text-muted-foreground text-xs leading-relaxed"
         />
         {nameError ? (
           <p
@@ -192,42 +210,50 @@ export function CalculatedLinkEditorBody({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={targetsCardinalityId} className="text-xs font-medium">
-            Targets per {moduleName}
-          </label>
-          <NativeSelect
-            id={targetsCardinalityId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="text-xs font-medium">{firstHalfLegend}</legend>
+          <RadioGroup
+            aria-label={firstHalfLegend}
             value={multipleTargets ? "many" : "one"}
             disabled={saving}
-            onChange={(event) =>
-              onMultipleTargetsChange(event.target.value === "many")
-            }
+            className="gap-1"
+            onValueChange={(value) => onMultipleTargetsChange(value === "many")}
           >
-            <NativeSelectOption value="one">One</NativeSelectOption>
-            <NativeSelectOption value="many">Many</NativeSelectOption>
-          </NativeSelect>
-        </div>
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <RadioGroupItem value="one" />
+              <span className="min-w-0 wrap-anywhere">
+                one {targetSingular}
+              </span>
+            </label>
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <RadioGroupItem value="many" />
+              <span className="min-w-0 wrap-anywhere">
+                several {targetPlural}
+              </span>
+            </label>
+          </RadioGroup>
+        </fieldset>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={sourcesCardinalityId} className="text-xs font-medium">
-            {moduleName} records per target
-          </label>
-          <NativeSelect
-            id={sourcesCardinalityId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="text-xs font-medium">{secondHalfLegend}</legend>
+          <RadioGroup
+            aria-label={secondHalfLegend}
             value={multipleSources ? "many" : "one"}
             disabled={saving}
-            onChange={(event) =>
-              onMultipleSourcesChange(event.target.value === "many")
-            }
+            className="gap-1"
+            onValueChange={(value) => onMultipleSourcesChange(value === "many")}
           >
-            <NativeSelectOption value="many">Many</NativeSelectOption>
-            <NativeSelectOption value="one">One</NativeSelectOption>
-          </NativeSelect>
-        </div>
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <RadioGroupItem value="one" />
+              <span className="min-w-0 wrap-anywhere">one {moduleName}</span>
+            </label>
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <RadioGroupItem value="many" />
+              <span className="min-w-0 wrap-anywhere">many {sourcePlural}</span>
+            </label>
+          </RadioGroup>
+        </fieldset>
       </div>
 
       {formError ? (

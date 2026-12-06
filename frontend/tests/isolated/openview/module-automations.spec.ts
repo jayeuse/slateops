@@ -98,6 +98,7 @@ test("renders Calculated fields section, rows sorted by position, editor formula
   const html = renderAutomations();
 
   expect(html).toContain("Calculated fields");
+  expect(html).toContain("Values that work themselves out");
   expect(html).toContain('aria-label="Add calculated field"');
 
   // Position 2 ("Bonus") renders before position 5 ("Take-home pay").

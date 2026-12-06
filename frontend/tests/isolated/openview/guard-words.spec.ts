@@ -6,9 +6,13 @@ import {
   compatibleCompareFields,
   conditionDraftFromWire,
   conditionWireFromDraft,
+  GUARD_OPERATOR_WORDS,
   guardConditionSummary,
   guardDraftErrorTarget,
+  guardDraftSentenceParts,
   guardOperatorsForType,
+  guardSentence,
+  guardSentenceParts,
   isGuardConditionField,
   isGuardRequiredTargetField,
 } from "../../../src/components/systems/openview/domain/guard-words";
@@ -263,4 +267,159 @@ test("maps guard_invalid server messages to requiredField, conditions, or form",
     "conditions",
   );
   expect(guardDraftErrorTarget("Unsupported guard kind")).toBe("form");
+});
+
+test("AC-L1 guardSentence formats condition, warn, all/any joins, required_when, and Map lookups", () => {
+  const fieldsById = new Map(allFields.map((field) => [field.id, field]));
+
+  expect(guardSentence(makeGuard(), fieldsById)).toBe(
+    "Refuse the save when Remaining is less than 0",
+  );
+
+  expect(
+    guardSentence(
+      makeGuard({
+        severity: "warn",
+        conditions: [
+          { left: `{f:${budgetId}}`, operator: ">", right: { literal: 100 } },
+        ],
+      }),
+      allFields,
+    ),
+  ).toBe("Warn when Budget is greater than 100");
+
+  expect(
+    guardSentence(
+      makeGuard({
+        match: "all",
+        conditions: [
+          { left: `{f:${budgetId}}`, operator: ">=", right: { literal: 100 } },
+          {
+            left: `{f:${statusId}}`,
+            operator: "!=",
+            right: { literal: "opt-open" },
+          },
+        ],
+      }),
+      allFields,
+    ),
+  ).toBe(
+    "Refuse the save when Budget is at least 100 and Status does not equal Open",
+  );
+
+  expect(
+    guardSentence(
+      makeGuard({
+        kind: "required_when",
+        requiredFieldId: actionId,
+        match: "any",
+        conditions: [
+          {
+            left: `{f:${statusId}}`,
+            operator: "=",
+            right: { literal: "opt-failed" },
+          },
+          {
+            left: `{f:${budgetId}}`,
+            operator: "<=",
+            right: `{f:${remainingId}}`,
+          },
+        ],
+      }),
+      fieldsById,
+    ),
+  ).toBe(
+    "Require Corrective action when Status equals Failed or Budget is at most Remaining",
+  );
+
+  expect(
+    guardSentence(
+      makeGuard({
+        kind: "required_when",
+        severity: "warn",
+        requiredFieldId: actionId,
+        conditions: [
+          {
+            left: `{f:${statusId}}`,
+            operator: "=",
+            right: { literal: "opt-failed" },
+          },
+        ],
+      }),
+      fieldsById,
+    ),
+  ).toBe("Warn if Corrective action is missing when Status equals Failed");
+
+  expect(GUARD_OPERATOR_WORDS).toEqual({
+    "<": "is less than",
+    "<=": "is at most",
+    "=": "equals",
+    "!=": "does not equal",
+    ">": "is greater than",
+    ">=": "is at least",
+    empty: "is empty",
+    not_empty: "is not empty",
+  });
+});
+
+test("AC-L1 guardSentenceParts and guardDraftSentenceParts render missing parts as their kind", () => {
+  const missingStored = guardSentenceParts(
+    makeGuard({
+      kind: "required_when",
+      requiredFieldId: null,
+      conditions: [
+        { left: "", operator: ">", right: null },
+        { left: `{f:${removedId}}`, operator: "not_empty", right: null },
+      ],
+    }),
+    allFields,
+  );
+  expect(missingStored.map((part) => part.text).join("")).toBe(
+    "Require a field when a field is greater than a value and Removed field is not empty",
+  );
+  expect(missingStored.filter((part) => part.kind === "missing")).toEqual([
+    { text: "a field", kind: "missing" },
+    { text: "a field", kind: "missing" },
+    { text: "a value", kind: "missing" },
+    { text: "Removed field", kind: "missing" },
+  ]);
+
+  const draftParts = guardDraftSentenceParts(
+    {
+      kind: "condition",
+      severity: "refuse",
+      match: "all",
+      requiredFieldId: "",
+      conditions: [
+        {
+          id: "c1",
+          leftFieldId: budgetId,
+          operator: ">",
+          rightMode: "literal",
+          rightLiteral: "",
+          rightFieldId: "",
+        },
+        {
+          id: "c2",
+          leftFieldId: budgetId,
+          operator: "<",
+          rightMode: "field",
+          rightLiteral: "",
+          rightFieldId: "",
+        },
+      ],
+    },
+    allFields,
+  );
+  expect(draftParts.map((part) => part.text).join("")).toBe(
+    "Refuse the save when Budget is greater than a value and Budget is less than a field",
+  );
+  expect(draftParts.filter((part) => part.kind === "missing")).toEqual([
+    { text: "a value", kind: "missing" },
+    { text: "a field", kind: "missing" },
+  ]);
+  expect(draftParts.filter((part) => part.kind === "name")).toEqual([
+    { text: "Budget", kind: "name" },
+    { text: "Budget", kind: "name" },
+  ]);
 });

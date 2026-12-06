@@ -309,6 +309,26 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     moduleName: "Paylist",
     calculatedFields: [],
     allFields: [budgetField],
+    linkContext: {
+      moduleId: paylistId,
+      links: [
+        {
+          id: linkId,
+          moduleId: paylistId,
+          name: "Receivable",
+          targetModuleId: receivableId,
+          multipleTargets: false,
+          isDeleted: false,
+        },
+      ],
+      fieldsByModule: {
+        [receivableId]: [remainingField],
+      },
+      modules: [
+        { id: paylistId, name: "Paylist", departmentId: deptId },
+        { id: receivableId, name: "Receivable", departmentId: deptId },
+      ],
+    },
     loading: false,
     error: null,
     onRetry: () => {},
@@ -337,9 +357,51 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   });
 
   expect(automationsHtml).toContain(">Links</h2>");
+  expect(automationsHtml).toContain(
+    "Connect two modules so one can total or show the other",
+  );
   expect(automationsHtml).toContain('aria-label="Add link"');
   expect(automationsHtml).toContain(">Receivable<");
+  expect(automationsHtml).toContain(
+    "Each Paylist picks one Receivable. A Receivable can have many Paylists.",
+  );
+  expect(automationsHtml).toContain("Used by Remaining");
   expect(automationsHtml).toContain('aria-label="Delete Receivable"');
+
+  const noDependentsHtml = staticMarkup(ModuleAutomations, {
+    moduleName: "Paylist",
+    calculatedFields: [],
+    allFields: [budgetField],
+    loading: false,
+    error: null,
+    onRetry: () => {},
+    onAdd: () => {},
+    onEdit: () => {},
+    onDelete: () => {},
+    links: [
+      {
+        id: linkId,
+        moduleId: paylistId,
+        name: "Receivable",
+        position: 0,
+        isDeleted: false,
+        targetModuleId: receivableId,
+        multipleTargets: true,
+        multipleSources: false,
+        addedByDepartmentId: deptId,
+      },
+    ],
+    moduleNamesById: new Map([[receivableId, "Receivable"]]),
+    linksLoading: false,
+    linksError: null,
+    onRetryLinks: () => {},
+    onAddLink: () => {},
+    onDeleteLink: () => {},
+  });
+  expect(noDependentsHtml).toContain(
+    "Each Paylist picks several Receivables. A Receivable can have one Paylist.",
+  );
+  expect(noDependentsHtml).not.toContain("Used by");
 
   const linkEditorHtml = staticMarkup(CalculatedLinkEditorBody, {
     moduleName: "Paylist",
@@ -373,6 +435,17 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     "Department links must target a module in the same department",
   );
   expect(linkEditorHtml).toContain(">Add link</span>");
+  expect(linkEditorHtml).toContain("Each Paylist picks");
+  expect(linkEditorHtml).toContain("one Receivable");
+  expect(linkEditorHtml).toContain("several Receivables");
+  expect(linkEditorHtml).toContain("A Receivable can have");
+  expect(linkEditorHtml).toContain("one Paylist");
+  expect(linkEditorHtml).toContain("many Paylists");
+  expect(linkEditorHtml.replace(/<[^>]+>/g, "")).toContain(
+    "Where it shows: a Receivable picker on every Paylist record",
+  );
+  expect(linkEditorHtml).not.toContain("Targets per Paylist");
+  expect(linkEditorHtml).not.toContain("Paylist records per target");
 
   const linkDeleteInUseHtml = staticMarkup(CalculatedFieldDeleteContent, {
     kind: "link",
