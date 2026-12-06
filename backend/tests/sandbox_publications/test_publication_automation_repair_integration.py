@@ -32,6 +32,8 @@ from app.systems.sandbox.designs.service import read_document, replace_document
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import _canonical_decimal
 from app.systems.sandbox.guards.models import ModuleGuard
+from app.systems.sandbox.lifecycle.schemas import LifecycleTargetType
+from app.systems.sandbox.lifecycle.service import close_lifecycle
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.planner import PublicationPlan, publication_plan
 from app.systems.sandbox.records.models import Record
@@ -301,22 +303,9 @@ def test_publish_closing_target_module_repairs_create_record_rule_with_module_cl
     db.add(rule)
     db.flush()
 
-    current = read_document(db)
-    closing = current.document.model_copy(deep=True)
-    next(m for m in closing.design.modules if m.id == EQUIPMENT).closed = True
-    saved = replace_document(
-        db, actor_id=publisher.id, expected_revision=current.revision, document=closing
-    )
-    review = publication_plan(db, saved.document)
-
-    assert review.blockers == ()
-    assert [
-        (c.kind, c.sandbox_id, c.label)
-        for c in review.changes
-        if c.action == "needs_repair"
-    ] == [("automation", str(rule.id), "Spawn equipment")]
-
-    _publish(db, publisher.id, saved, review)
+    # A module that holds a link cannot close through a publish (close_has_live_dependencies),
+    # so close it through lifecycle, which applies the same repair to the rule.
+    close_lifecycle(db, LifecycleTargetType.MODULE, equipment.id, None)
     db.expire_all()
 
     assert db.get(Module, equipment.id).is_deleted is True

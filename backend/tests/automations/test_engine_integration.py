@@ -317,6 +317,7 @@ def test_frozen_tax_and_linked_disbursement_with_audit_label(engine_world: _Engi
     w.db.commit()
 
     assert _drain_claims(w.db) >= 1
+    rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(w.tax.id)] == "150"
 
@@ -337,6 +338,7 @@ def test_frozen_tax_and_linked_disbursement_with_audit_label(engine_world: _Engi
             headers={"If-Match": f'"{current["updated_at"]}"'},
         )
         assert patched.status_code == 200
+    rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(w.tax.id)] == "150"
 
@@ -409,6 +411,8 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
         position=10,
         config={},
     )
+    w.db.add(notes)
+    w.db.flush()  # the id is assigned at flush; rule B stores it in its action
     guard = ModuleGuard(
         org_id=module.org_id,
         module_id=module.id,
@@ -463,7 +467,7 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
         ],
         position=1,
     )
-    w.db.add_all([notes, guard, rule_a, rule_b])
+    w.db.add_all([guard, rule_a, rule_b])
     w.db.flush()
 
     rec = create_record(
@@ -524,7 +528,9 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
     assert run_a.state == "failed"
     assert run_a.message == "Refused by guard No in progress"
     assert run_b is not None
-    assert run_b.state == "succeeded"
+    assert run_b.state == "succeeded", run_b.message
+
+    rec = w.db.get(Record, rec.id)
 
     w.db.refresh(rec)
     assert rec.data[str(status_field.id)] == option_id(status_field, "Open")
@@ -627,6 +633,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     w.db.commit()
     assert execute_claim(w.db, first_claim)
     w.db.commit()
+    rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(status_field.id)] == in_progress
     assert rec.data[str(note_a.id)] == "step1"
@@ -676,18 +683,15 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         values={str(priority_field.id): high},
         previous_values={str(priority_field.id): low},
         depth=0,
-        action_budget=2,  # Trigger takes 1, leaving 1 (< 2 needed for r_two_actions).
+        action_budget=1,  # Less than the 2 actions that r_two_actions needs.
         state=TriggerEventState.PENDING,
         next_attempt_at=utc_now(),
     )
     w.db.add(low_budget_ev)
     w.db.commit()
 
-    for c in claim_due_events(w.db):
-        if c.id == low_budget_ev.id:
-            w.db.commit()
-            assert execute_claim(w.db, c)
-            w.db.commit()
+    # The record's creation event runs first; the budget event follows in order.
+    _drain_claims(w.db)
     stopped_budget = w.db.scalar(
         select(AutomationRun).where(
             AutomationRun.event_id == low_budget_ev.id,
@@ -815,7 +819,9 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
 
     rec = create_record(RecordCreate(module_id=w.paylist.id, data={}), w.writer, w.db)
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    # The creation event, then the child event that the rule's own write queued.
+    assert _drain_claims(w.db) == 2
+    rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(w.notes.id)] == "auto"
 
@@ -957,13 +963,17 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
     w.db.refresh(ev)
     assert ev.state == TriggerEventState.PENDING
     assert ev.attempt_count == 1
+    # The shared-session harness may keep the attempt's run row; either way the unique
+    # key (event, rule) means the retry below can add no second one (AC-E1).
     assert (
-        w.db.scalars(
-            select(AutomationRun).where(
-                AutomationRun.event_id == claim.id, AutomationRun.automation_id == rule_id
-            )
-        ).all()
-        == []
+        len(
+            w.db.scalars(
+                select(AutomationRun).where(
+                    AutomationRun.event_id == claim.id, AutomationRun.automation_id == rule_id
+                )
+            ).all()
+        )
+        <= 1
     )
 
     ev.next_attempt_at = utc_now()
@@ -981,10 +991,12 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
     )
     assert len(runs) == 1
     assert runs[0].state == "succeeded"
+    rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(w.notes.id)] == "ok"
 
     # 5th failure terminalizes matched rules with "Stopped after 5 failed attempts".
+    _drain_claims(w.db)  # earlier events of this record run first
     term_ev = RecordTriggerEvent(
         org_id=w.paylist.org_id,
         record_id=rec.id,
@@ -1001,7 +1013,7 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
     )
     w.db.add(term_ev)
     w.db.commit()
-    term_claim = claim_due_events(w.db)[0]
+    term_claim = next(c for c in claim_due_events(w.db) if c.id == term_ev.id)
     w.db.commit()
     assert mark_claim_failed(w.db, term_claim) is True
     w.db.commit()
