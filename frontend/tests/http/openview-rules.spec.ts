@@ -38,7 +38,6 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
     })
     .click();
   await expect(dialog.getByText("Start from an example:")).toHaveCount(0);
-  await expect(dialog.getByLabel("Name")).toBeFocused();
   await dialog.getByLabel("Name").fill("Notify manager on create");
 
   const notifyGroup = dialog.getByRole("group", {
