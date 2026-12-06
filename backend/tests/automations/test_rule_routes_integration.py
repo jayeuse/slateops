@@ -297,14 +297,14 @@ def automation_world(
         board_id=dept_board.id,
         name="To review",
         position=0,
-        color="#3b82f6",
+        color="chart-1",
     )
     other_stage = BoardStage(
         org_id=other_dept.org_id,
         board_id=other_board.id,
         name="Finance Queue",
         position=0,
-        color="#10b981",
+        color="chart-2",
     )
     db.add_all([stage, other_stage])
     db.commit()
@@ -343,6 +343,7 @@ def automation_world(
 def _create_rule(
     client: TestClient,
     module_id: UUID,
+    status_field_id: UUID,
     *,
     name: str = "Alert on ready",
     actions: list[dict[str, Any]] | None = None,
@@ -354,7 +355,7 @@ def _create_rule(
         "match": "all",
         "conditions": [{"left": "{Status}", "operator": "=", "right": {"literal": status_value}}],
         "actions": actions
-        or [{"kind": "set_field", "field_id": "{Status}", "value": {"literal": "paid"}}],
+        or [{"kind": "set_field", "field_id": str(status_field_id), "value": {"literal": "paid"}}],
     }
     res = client.post(f"/api/modules/{module_id}/automations", json=body)
     assert res.status_code == 201, res.text
@@ -403,6 +404,7 @@ def test_crud_if_match_permissions_department_index_and_desk_gate(
         created = _create_rule(
             mgr,
             w.paylist.id,
+            w.status.id,
             name="Paylist notice",
             actions=[
                 {
@@ -506,6 +508,10 @@ def test_crud_if_match_permissions_department_index_and_desk_gate(
     with w.client(w.admin) as admin_client:
         assert admin_client.get(f"/api/departments/{w.dept.id}/automations").status_code == 200
 
+    for row in w.db.scalars(select(InstallationLicense)).all():
+        w.db.delete(row)
+    w.db.commit()
+    forget_cached_state()
     install(w.db, license_text(Edition.DESK))
     w.db.commit()
     with w.client(w.dept_manager) as mgr:
@@ -543,7 +549,12 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
                 "match": "all",
                 "conditions": [],
                 "actions": [
-                    {"kind": "create_record", "module_id": str(w.other_mod.id), "values": []}
+                    {
+                        "kind": "create_record",
+                        "module_id": str(w.other_mod.id),
+                        "link_field_id": str(uuid7()),
+                        "values": [],
+                    }
                 ],
             },
             {
@@ -593,6 +604,7 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
         locked_rule = _create_rule(
             mgr,
             w.paylist.id,
+            w.status.id,
             name="Locked channel post",
             actions=[
                 {"kind": "post", "conversation_id": str(w.locked_channel.id), "message": "Test"}
@@ -608,7 +620,7 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
 
         # 51st active rule on a module returns 409 limit_reached.
         for idx in range(49):
-            _create_rule(mgr, w.paylist.id, name=f"Rule {idx:02d}")
+            _create_rule(mgr, w.paylist.id, w.status.id, name=f"Rule {idx:02d}")
         fifty_first = mgr.post(
             f"/api/modules/{w.paylist.id}/automations",
             json={
@@ -647,7 +659,7 @@ def test_rls_isolates_automation_tables_across_organizations(integration_owner_d
             conn.execute(
                 WorkspaceProfile.__table__.insert().values(
                     id=oid,
-                    slug=f"rls-auto-{oid.hex[:8]}",
+                    slug=f"rls-auto-{uuid7().hex[-8:]}",
                     display_name="RLS",
                     timezone="UTC",
                     locale="en-US",
@@ -758,11 +770,34 @@ def test_module_purge_deletes_automations_runs_posts_and_notices(
     )
     db.add(run)
     db.flush()
+    category = CommsCategory(
+        id=uuid7(),
+        org_id=world.org_id,
+        name="Purge Comms",
+        position=0,
+        department_id=world.department.id,
+    )
+    db.add(category)
+    db.flush()
+    channel = CommsConversation(
+        id=uuid7(),
+        org_id=world.org_id,
+        kind="channel",
+        scope="department",
+        category_id=category.id,
+        department_id=world.department.id,
+        name="#purge",
+        topic="",
+        position=0,
+        created_by=recipient.id,
+    )
+    db.add(channel)
+    db.flush()
     post = AutomationPost(
         org_id=world.org_id,
         run_id=run.id,
         action_index=0,
-        conversation_id=uuid7(),
+        conversation_id=channel.id,
         author_id=recipient.id,
         client_key=uuid7(),
         body="Automation: Purge me — Hi",
