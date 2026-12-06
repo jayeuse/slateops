@@ -12,7 +12,11 @@ from uuid6 import uuid7
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
-from app.systems.sandbox.automations.apply import apply_plan
+from app.systems.sandbox.automations.apply import (
+    AutomationActionFailed,
+    AutomationActionRefused,
+    apply_plan,
+)
 from app.systems.sandbox.automations.conditions import evaluate_conditions
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.plan import plan_actions
@@ -248,6 +252,7 @@ def _run_one_rule(
             record=record,
             source_module=source_module,
             source_fields=source_fields,
+            run_id=run.id,
         )
         root.action_budget -= applied.applied_count
 
@@ -337,6 +342,30 @@ def _run_one_rule(
             record_id=record.id,
             state="failed",
             message=str(error.detail),
+        )
+    except AutomationActionRefused as error:
+        nested.rollback()
+        root.action_budget = budget_before
+        db.expire(record)
+        _record_outer_run(
+            db,
+            event=event,
+            rule=rule,
+            record_id=record.id,
+            state="refused",
+            message=str(error),
+        )
+    except AutomationActionFailed as error:
+        nested.rollback()
+        root.action_budget = budget_before
+        db.expire(record)
+        _record_outer_run(
+            db,
+            event=event,
+            rule=rule,
+            record_id=record.id,
+            state="failed",
+            message=str(error),
         )
     except Exception:
         nested.rollback()

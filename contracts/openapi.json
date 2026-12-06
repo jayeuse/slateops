@@ -2077,6 +2077,99 @@
         "title": "AutomationListResponse",
         "type": "object"
       },
+      "AutomationNoticeNotificationResponse": {
+        "properties": {
+          "automation_name": {
+            "title": "Automation Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "automation-notice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "null"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "read"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "automation_run",
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_for",
+          "created_at",
+          "read_at",
+          "kind",
+          "subject_type",
+          "subject_id",
+          "module_id",
+          "record_id",
+          "automation_name"
+        ],
+        "title": "AutomationNoticeNotificationResponse",
+        "type": "object"
+      },
       "AutomationRepairInfo": {
         "properties": {
           "field_id": {
@@ -15565,6 +15658,7 @@
               "discriminator": {
                 "mapping": {
                   "access-changed": "#/components/schemas/AccessChangedNotificationResponse",
+                  "automation-notice": "#/components/schemas/AutomationNoticeNotificationResponse",
                   "backup-failed": "#/components/schemas/BackupFailureNotificationResponse",
                   "comms-direct": "#/components/schemas/CommsNotificationResponse",
                   "comms-keyword": "#/components/schemas/CommsNotificationResponse",
@@ -15607,6 +15701,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/AccessChangedNotificationResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"
                 },
                 {
                   "$ref": "#/components/schemas/CommsNotificationResponse"
@@ -18252,7 +18349,8 @@
               "category",
               "channel",
               "calculated_field",
-              "guard"
+              "guard",
+              "automation"
             ],
             "title": "Kind",
             "type": "string"
@@ -63974,6 +64072,7 @@
                   "discriminator": {
                     "mapping": {
                       "access-changed": "#/components/schemas/AccessChangedNotificationResponse",
+                      "automation-notice": "#/components/schemas/AutomationNoticeNotificationResponse",
                       "backup-failed": "#/components/schemas/BackupFailureNotificationResponse",
                       "comms-direct": "#/components/schemas/CommsNotificationResponse",
                       "comms-keyword": "#/components/schemas/CommsNotificationResponse",
@@ -64016,6 +64115,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AccessChangedNotificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"
                     },
                     {
                       "$ref": "#/components/schemas/CommsNotificationResponse"

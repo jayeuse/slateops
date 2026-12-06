@@ -1,14 +1,27 @@
-"""Action applier for planned automation effects (spec 4.1, 4.2, 4.6)."""
+"""Action applier for planned automation effects (spec 4.1-4.6)."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import UUID, uuid5
 
+from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+from uuid6 import uuid7
 
-from app.systems.sandbox.automations.models import Automation
+from app.core.base_model import utc_now
+from app.systems.boards.kanban_models import BoardCard
+from app.systems.boards.kanban_service import active_stage, place
+from app.systems.boards.models import Board, BoardStatus
+from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
+from app.systems.sandbox.automations.models import (
+    AUTOMATION_POST_NS,
+    Automation,
+    AutomationPost,
+)
 from app.systems.sandbox.automations.plan import ActionPlan, PlannedAction
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
@@ -17,6 +30,14 @@ from app.systems.sandbox.records.display import record_title
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.edges import stage_edge
 from app.systems.sandbox.relationships.errors import RelationshipConflict
+
+
+class AutomationActionFailed(ValueError):
+    """Raised when applying an action fails because a target is stale or incomplete."""
+
+
+class AutomationActionRefused(ValueError):
+    """Raised when applying an action is refused by department reach at apply time."""
 
 
 @dataclass(slots=True)
@@ -88,6 +109,131 @@ def _apply_create_record(
     }
 
 
+def _apply_notify(
+    db: Session,
+    item: PlannedAction,
+    *,
+    rule: Automation,
+    run_id: UUID | None,
+    applied: AppliedPlan,
+) -> dict[str, Any]:
+    spec = item.notify
+    assert spec is not None
+    if run_id is None:
+        raise AutomationActionFailed("Automation run id is required for notifications")
+    for recipient_id in spec.recipient_ids:
+        db.add(
+            InAppNotification(
+                org_id=rule.org_id,
+                recipient_id=recipient_id,
+                kind=NotificationKind.AUTOMATION_NOTICE,
+                subject_type="automation_run",
+                subject_id=run_id,
+            )
+        )
+    applied.applied_count += 1
+    return {
+        "index": item.index,
+        "kind": item.kind,
+        "outcome": item.outcome,
+        "detail": dict(item.detail),
+    }
+
+
+def _apply_post(
+    db: Session,
+    item: PlannedAction,
+    *,
+    rule: Automation,
+    run_id: UUID | None,
+    applied: AppliedPlan,
+) -> dict[str, Any]:
+    spec = item.post
+    assert spec is not None
+    if run_id is None:
+        raise AutomationActionFailed("Automation run id is required for posts")
+    if rule.enabled_by is None:
+        raise AutomationActionFailed("Automation has no poster assigned")
+    client_key = uuid5(AUTOMATION_POST_NS, f"{run_id}:{item.index}")
+    post = AutomationPost(
+        org_id=rule.org_id,
+        run_id=run_id,
+        action_index=item.index,
+        conversation_id=spec.conversation_id,
+        author_id=rule.enabled_by,
+        client_key=client_key,
+        body=spec.body,
+        state="pending",
+        attempts=0,
+        next_attempt_at=utc_now(),
+    )
+    db.add(post)
+    db.flush()
+    applied.applied_count += 1
+    detail = dict(item.detail)
+    detail["post_id"] = str(post.id)
+    return {
+        "index": item.index,
+        "kind": item.kind,
+        "outcome": item.outcome,
+        "detail": detail,
+    }
+
+
+def _apply_board_card(
+    db: Session,
+    item: PlannedAction,
+    *,
+    rule: Automation,
+    applied: AppliedPlan,
+) -> dict[str, Any]:
+    spec = item.board_card
+    assert spec is not None
+    board = db.scalar(
+        select(Board)
+        .where(
+            Board.org_id == rule.org_id,
+            Board.id == spec.board_id,
+            Board.is_deleted.is_(False),
+            Board.status == BoardStatus.ACTIVE,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if board is None:
+        raise AutomationActionRefused("Department Board is unavailable")
+    try:
+        stage = active_stage(db, board.id, spec.stage_id)
+    except HTTPException as error:
+        msg = (
+            str(error.detail["message"])
+            if isinstance(error.detail, dict) and "message" in error.detail
+            else str(error.detail)
+        )
+        raise AutomationActionFailed(msg) from error
+
+    card = BoardCard(
+        id=uuid7(),
+        org_id=rule.org_id,
+        board_id=board.id,
+        kind="objective",
+        title=spec.title,
+        description=spec.description,
+    )
+    place(db, card, stage.id, None)
+    db.add(card)
+    db.flush()
+    applied.applied_count += 1
+    detail = dict(item.detail)
+    detail["card_id"] = str(card.id)
+    return {
+        "index": item.index,
+        "kind": item.kind,
+        "outcome": item.outcome,
+        "detail": detail,
+    }
+
+
 def apply_plan(
     db: Session,
     plan: ActionPlan,
@@ -96,10 +242,11 @@ def apply_plan(
     record: Record,
     source_module: Module,
     source_fields: Sequence[Field],
+    run_id: UUID | None = None,
 ) -> AppliedPlan:
     """Apply a validated read-only ``ActionPlan`` inside the caller's savepoint."""
 
-    del source_fields  # reserved for callers / E-U4 extensions
+    del source_fields  # reserved for callers / engine extensions
     applied = AppliedPlan()
     for item in plan.actions:
         if item.outcome != "applied":
@@ -125,6 +272,16 @@ def apply_plan(
                     applied=applied,
                 )
             )
+        elif item.kind == "notify" and item.notify is not None:
+            applied.summary.append(
+                _apply_notify(db, item, rule=rule, run_id=run_id, applied=applied)
+            )
+        elif item.kind == "post" and item.post is not None:
+            applied.summary.append(
+                _apply_post(db, item, rule=rule, run_id=run_id, applied=applied)
+            )
+        elif item.kind == "board_card" and item.board_card is not None:
+            applied.summary.append(_apply_board_card(db, item, rule=rule, applied=applied))
         else:
             applied.summary.append(
                 {

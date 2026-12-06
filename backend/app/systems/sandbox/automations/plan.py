@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -16,12 +15,29 @@ from app.common.expressions.evaluate import evaluate
 from app.common.expressions.grammar import ExpressionError, PathRef, parse_stored, references
 from app.systems.manage.licensing.limits import require_records
 from app.systems.sandbox.automations.models import Automation
+from app.systems.sandbox.automations.plan_outside import (
+    OUTSIDE_KINDS,
+    OutsidePlanError,
+    OutsidePlanner,
+)
+from app.systems.sandbox.automations.plan_types import (
+    ActionPlan,
+    PlanFailure,
+    PlannedAction,
+    PlannedBoardCard,
+    PlannedFieldChange,
+    PlannedNotify,
+    PlannedPost,
+    PlannedRecordCreate,
+    PlanRefusal,
+)
+from app.systems.sandbox.automations.templates import LinkedTemplateEntry, load_template_context
 from app.systems.sandbox.calculated import settle, settle_effects
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.records.display import record_title
+from app.systems.sandbox.records.display import FieldDisplayResolver, record_title
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import (
     RecordValidationError,
@@ -30,59 +46,22 @@ from app.systems.sandbox.records.mutation_validation import (
 )
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
-_PLACEHOLDER_KINDS = frozenset({"notify", "post", "board_card"})
+__all__ = [
+    "ActionPlan",
+    "PlanFailure",
+    "PlanRefusal",
+    "PlannedAction",
+    "PlannedBoardCard",
+    "PlannedFieldChange",
+    "PlannedNotify",
+    "PlannedPost",
+    "PlannedRecordCreate",
+    "plan_actions",
+]
 
 
 class _PlanError(ValueError):
     """Internal failure while resolving a planned action."""
-
-
-@dataclass(frozen=True, slots=True)
-class PlannedFieldChange:
-    field_id: UUID
-    field_name: str
-    old_value: Any
-    new_value: Any
-
-
-@dataclass(frozen=True, slots=True)
-class PlannedRecordCreate:
-    module_id: UUID
-    link_field_id: UUID
-    data: dict[str, Any]
-    target_fields: tuple[Field, ...]
-    target_module_name: str
-
-
-@dataclass(frozen=True, slots=True)
-class PlannedAction:
-    index: int
-    kind: str
-    outcome: str
-    detail: dict[str, Any]
-    field_change: PlannedFieldChange | None = None
-    record_create: PlannedRecordCreate | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class PlanRefusal:
-    index: int
-    code: str
-    message: str
-
-
-@dataclass(frozen=True, slots=True)
-class PlanFailure:
-    index: int
-    message: str
-
-
-@dataclass(frozen=True, slots=True)
-class ActionPlan:
-    actions: tuple[PlannedAction, ...] = ()
-    refusal: PlanRefusal | None = None
-    failure: PlanFailure | None = None
-    final_source_data: dict[str, Any] = field(default_factory=dict)
 
 
 def _module_fields(db: Session, module_id: UUID) -> list[Field]:
@@ -453,14 +432,24 @@ def plan_actions(
             else {}
         )
 
+    template_texts = [
+        str(action[key])
+        for action in (rule.actions or ())
+        if isinstance(action, Mapping)
+        for key in ("message", "title", "description")
+        if isinstance(action.get(key), str)
+    ]
+    own_display: FieldDisplayResolver | None = None
+    linked_templates: dict[UUID, LinkedTemplateEntry] = {}
+    if template_texts:
+        own_display, linked_templates = load_template_context(
+            db, record, fields_by_id, template_texts
+        )
+
     planned: list[PlannedAction] = []
+    outside = OutsidePlanner(own_display, linked_templates)
     for index, action in enumerate(rule.actions or ()):
         kind = str(action.get("kind", ""))
-        if kind in _PLACEHOLDER_KINDS:
-            planned.append(
-                PlannedAction(index, kind, "skipped", {"message": "not implemented here"})
-            )
-            continue
         try:
             if kind == "set_field":
                 planned.append(
@@ -482,10 +471,28 @@ def plan_actions(
                     )
                 assert item is not None
                 planned.append(item)
+            elif kind in OUTSIDE_KINDS:
+                outcome, detail, p_notify, p_post, p_card, out_refusal = outside.plan_one(
+                    db, kind, action, rule=rule, record=record,
+                    owner_department_id=owner_department_id, fields_by_id=fields_by_id,
+                    working_data=working_data, working_calc=working_calc,
+                )
+                if out_refusal is not None:
+                    return ActionPlan(
+                        tuple(planned),
+                        refusal=PlanRefusal(index, out_refusal.code, out_refusal.message),
+                        final_source_data=working_data,
+                    )
+                planned.append(
+                    PlannedAction(
+                        index, kind, outcome, detail,
+                        notify=p_notify, post=p_post, board_card=p_card,
+                    )
+                )
             else:
                 failure = PlanFailure(index=index, message=f"Unsupported action kind: {kind}")
                 return ActionPlan(tuple(planned), failure=failure, final_source_data=working_data)
-        except _PlanError as error:
+        except (_PlanError, OutsidePlanError) as error:
             failure = PlanFailure(index=index, message=str(error)[:500])
             return ActionPlan(tuple(planned), failure=failure, final_source_data=working_data)
 
