@@ -48,6 +48,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [access-functionality-plan](plans/access-functionality-plan.md) | reference (current contracts) | — |
 | [access-recovery-compatibility](plans/access-recovery-compatibility.md) | reference (current contracts) | — |
 | [api-rate-limits](plans/api-rate-limits.md) | proposed | — |
+| [automations](plans/automations.md) | proposed | — |
 | [boards-openview-functionality-plan](plans/boards-openview-functionality-plan.md) | reference (current contracts) | — |
 | [ci-speed](plans/ci-speed.md) | done | #92, #93 |
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
