@@ -126,15 +126,17 @@ def org_calculated_fields(db: Session, org_id: UUID) -> list[Field]:
     cached = recall_org_calculated_fields(db, org_id)
     if cached is not None:
         return cached
-    fields = list(
-        db.scalars(
-            select(Field).where(
-                Field.org_id == org_id,
-                Field.type == FieldType.CALCULATED,
-                Field.is_deleted.is_(False),
-            )
-        ).all()
-    )
+    # A pending edge must stay pending here: its flush belongs to the caller's error mapping.
+    with db.no_autoflush:
+        fields = list(
+            db.scalars(
+                select(Field).where(
+                    Field.org_id == org_id,
+                    Field.type == FieldType.CALCULATED,
+                    Field.is_deleted.is_(False),
+                )
+            ).all()
+        )
     remember_org_calculated_fields(db, org_id, fields)
     return fields
 
