@@ -62,6 +62,9 @@ ORGANIZATION_TABLES = (
         "worksheet_realtime_grants",
         "calculated_values",
         "module_guards",
+        "automations",
+        "automation_runs",
+        "automation_posts",
     }
 )
 MIXED_TABLES = frozenset(

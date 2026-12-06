@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
+from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.guards.models import ModuleGuard
@@ -42,6 +43,7 @@ class LifecycleScope:
     records: tuple[Record, ...]
     edges: tuple[RelationshipEdge, ...]
     module_guards: tuple[ModuleGuard, ...] = ()
+    automations: tuple[Automation, ...] = ()
 
     @property
     def ids(self) -> dict[str, tuple[UUID, ...]]:
@@ -52,6 +54,7 @@ class LifecycleScope:
             "records": tuple(sorted(row.id for row in self.records)),
             "relationship_edges": tuple(sorted(row.id for row in self.edges)),
             "module_guards": tuple(sorted(row.id for row in self.module_guards)),
+            "automations": tuple(sorted(row.id for row in self.automations)),
         }
 
 
@@ -282,12 +285,29 @@ def _load_scope(
         module_guards = _sorted_scalars(
             db, select(ModuleGuard).where(guard_filter).order_by(ModuleGuard.id)
         )
+        automation_filter = (
+            or_(
+                Automation.module_id.in_(module_ids),
+                Automation.added_by_department_id == departments[0].id,
+            )
+            if module_ids
+            else Automation.added_by_department_id == departments[0].id
+        )
+        automations = _sorted_scalars(
+            db, select(Automation).where(automation_filter).order_by(Automation.id)
+        )
     elif target_type is LifecycleTargetType.MODULE:
         module_guards = _sorted_scalars(
             db,
             select(ModuleGuard)
             .where(ModuleGuard.module_id == modules[0].id)
             .order_by(ModuleGuard.id),
+        )
+        automations = _sorted_scalars(
+            db,
+            select(Automation)
+            .where(Automation.module_id == modules[0].id)
+            .order_by(Automation.id),
         )
     elif target_type is LifecycleTargetType.FIELD:
         module_guards = _sorted_scalars(
@@ -296,9 +316,16 @@ def _load_scope(
             .where(ModuleGuard.required_field_id == fields[0].id)
             .order_by(ModuleGuard.id),
         )
+        automations = _sorted_scalars(
+            db,
+            select(Automation)
+            .where(Automation.when_field_id == fields[0].id)
+            .order_by(Automation.id),
+        )
     else:
         module_guards = ()
-    return LifecycleScope(departments, modules, fields, records, edges, module_guards)
+        automations = ()
+    return LifecycleScope(departments, modules, fields, records, edges, module_guards, automations)
 
 
 def load_lifecycle_scope(
