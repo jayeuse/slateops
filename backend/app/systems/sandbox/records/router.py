@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any, cast
@@ -23,9 +22,9 @@ from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import includes
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.limits import require_records
-from app.systems.sandbox.calculated.models import CalculatedValue
+from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.fields.validation import parse_field_key, validate_record_data
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
@@ -188,50 +187,16 @@ def _lock_record(db: Session, record: Record) -> Record:
 
 
 def _module_fields(db: Session, module_id: UUID) -> list[Field]:
-    return list(db.scalars(select(Field).where(Field.module_id == module_id)).all())
+    return settle_effects.module_fields_with_calculated_cache(db, module_id)
 
 
 def _active_fields(db: Session, module_id: UUID) -> list[Field]:
     return [field for field in _module_fields(db, module_id) if not field.is_deleted]
 
 
-def _calculated_field_ids(fields: list[Field]) -> list[UUID]:
-    return [field.id for field in fields if field.type == FieldType.CALCULATED]
-
-
-def _calculated_values(
-    db: Session,
-    org_id: UUID,
-    record_ids: Sequence[UUID],
-    field_ids: Sequence[UUID],
-) -> dict[UUID, dict[str, Any]]:
-    """One value-table query per page: ``{record_id: {field_id: value}}`` (spec 3.5).
-
-    A calculated value follows the access of its record (D9), so no check of its own.
-    """
-
-    if not record_ids or not field_ids:
-        return {}
-    by_record: dict[UUID, dict[str, Any]] = {}
-    for record_id, field_id, value in db.execute(
-        select(CalculatedValue.record_id, CalculatedValue.field_id, CalculatedValue.value).where(
-            CalculatedValue.org_id == org_id,
-            CalculatedValue.record_id.in_(record_ids),
-            CalculatedValue.field_id.in_(field_ids),
-        )
-    ):
-        by_record.setdefault(record_id, {})[str(field_id)] = value
-    return by_record
-
-
-def _live_calculated_ids(fields: list[Field]) -> list[UUID]:
-    """A write response's ``calculated``: the module's non-deleted calculated fields."""
-
-    return [
-        field.id
-        for field in fields
-        if not field.is_deleted and field.type == FieldType.CALCULATED
-    ]
+_calculated_field_ids = settle_effects.calculated_field_ids
+_calculated_values = settle_effects.calculated_values
+_live_calculated_ids = settle_effects.live_calculated_ids
 
 
 def _validate_data(
@@ -275,6 +240,26 @@ def _commit(db: Session, message: str) -> None:
         raise _conflict(message) from error
 
 
+def _finish_write_response(
+    db: Session,
+    record: Record,
+    fields: list[Field],
+    message: str,
+    *,
+    readers: frozenset[UUID] | None = None,
+    refresh: bool = False,
+) -> RecordResponse:
+    resolver = FieldDisplayResolver(db, record.module_id, fields, readers=readers)
+    calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
+    _commit(db, message)
+    if refresh:
+        db.refresh(record)
+    calcs = calculated.get(record.id, {})
+    return displayed_record(record, resolver, calculated=calcs).model_copy(
+        update={"calculated": calcs}
+    )
+
+
 @router.get("", response_model=RecordListResponse)
 def list_records(
     user: RecordReadUser,
@@ -305,9 +290,11 @@ def list_records(
         else {}
     )
     items = [
-        displayed_record(record, resolvers[record.module_id]).model_copy(
-            update={"calculated": values.get(record.id, {})}
-        )
+        displayed_record(
+            record,
+            resolvers[record.module_id],
+            calculated=(calcs := values.get(record.id, {})),
+        ).model_copy(update={"calculated": calcs})
         for record in result.items
     ]
     return RecordListResponse.model_validate(
@@ -325,9 +312,10 @@ def get_record(
     record = _record(db, user, record_id)
     fields = _module_fields(db, record.module_id)
     values = _calculated_values(db, record.org_id, [record.id], _calculated_field_ids(fields))
+    calcs = values.get(record.id, {})
     return displayed_record(
-        record, FieldDisplayResolver(db, record.module_id, fields)
-    ).model_copy(update={"calculated": values.get(record.id, {})})
+        record, FieldDisplayResolver(db, record.module_id, fields), calculated=calcs
+    ).model_copy(update={"calculated": calcs})
 
 
 @router.post("", response_model=RecordResponse, status_code=status.HTTP_201_CREATED)
@@ -336,43 +324,36 @@ def create_record(
     user: RecordWriteUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> RecordResponse:
-    require_module_access(db, user, payload.module_id, AccessLevel.WRITE)
-    _lock_active_module(db, payload.module_id)
-    require_records(db, payload.module_id)  # edition limit (spec editions.md ED-5)
-    fields = _module_fields(db, payload.module_id)
-    if not any(not field.is_deleted for field in fields):
-        raise _conflict("Module has no active fields")
-    # One read of the module's readers serves validation, notifications and labels.
-    readers = label_readers(db, payload.module_id, fields)
-    try:
-        normalized_data = prepare_record_creation(
-            db, payload.module_id, payload.data, fields, readers=readers
+    def _once() -> RecordResponse:
+        require_module_access(db, user, payload.module_id, AccessLevel.WRITE)
+        _lock_active_module(db, payload.module_id)
+        require_records(db, payload.module_id)
+        fields = _module_fields(db, payload.module_id)
+        if not any(not field.is_deleted for field in fields):
+            raise _conflict("Module has no active fields")
+        readers = label_readers(db, payload.module_id, fields)
+        try:
+            normalized_data = prepare_record_creation(
+                db, payload.module_id, payload.data, fields, readers=readers
+            )
+        except RecordValidationError as error:
+            raise _record_validation_http_error(error) from error
+        record = Record(org_id=fields[0].org_id, module_id=payload.module_id, data=normalized_data)
+        db.add(record)
+        db.flush()
+        event = enqueue_record_event(db, record, previous=None)
+        notify_record_assignments(db, record, previous=None, fields=fields, readers=readers)
+        settle_records(
+            db,
+            [RecordChange(record=record, previous_data=None, event=event)],
+            cause=record_cause(),
+            loaded_fields=fields,
         )
-    except RecordValidationError as error:
-        raise _record_validation_http_error(error) from error
-    record = Record(org_id=fields[0].org_id, module_id=payload.module_id, data=normalized_data)
-    db.add(record)
-    db.flush()
-    enqueue_record_event(db, record, previous=None)
-    notify_record_assignments(db, record, previous=None, fields=fields, readers=readers)
-    settle_records(
-        db,
-        [RecordChange(record=record, previous_data=None)],
-        cause=record_cause(),
-        loaded_fields=fields,
-    )
-    # The resolver keeps what it needs from the fields, so the commit expiring them
-    # costs no second read.
-    resolver = FieldDisplayResolver(db, payload.module_id, fields, readers=readers)
-    # Read the values settle_records just stored, in its transaction (spec 3.5).
-    calculated = _calculated_values(
-        db, record.org_id, [record.id], _live_calculated_ids(fields)
-    )
-    _commit(db, "Unable to create record")
-    db.refresh(record)
-    return displayed_record(record, resolver).model_copy(
-        update={"calculated": calculated.get(record.id, {})}
-    )
+        return _finish_write_response(
+            db, record, fields, "Unable to create record", readers=readers, refresh=True
+        )
+
+    return rollups.run_with_deadlock_retry(db, _once)
 
 
 @router.patch(
@@ -391,42 +372,41 @@ def update_record(
     if_match: Annotated[str | None, Header()] = None,
 ) -> RecordResponse:
     _require_patch(payload)
-    record = _record(db, user, record_id, AccessLevel.WRITE)
-    if record.is_deleted:
-        raise _conflict("Record is deleted")
-    if payload.module_id is not None and payload.module_id != record.module_id:
-        raise _conflict("Record module cannot be changed")
-    _lock_active_module(db, record.module_id)
-    record = _lock_record(db, record)
-    if record.is_deleted:
-        raise _conflict("Record is deleted")
-    _require_current_revision(record, if_match)
-    fields = _module_fields(db, record.module_id)
-    # One read of the module's readers serves validation, notifications and labels.
-    readers = label_readers(db, record.module_id, fields)
-    if payload.data is not None:
-        previous = dict(record.data)
-        try:
-            record.data = _merge_patch_data(
-                db, record.module_id, record.data, payload.data, fields, readers=readers
+
+    def _once() -> RecordResponse:
+        record = _record(db, user, record_id, AccessLevel.WRITE)
+        if record.is_deleted:
+            raise _conflict("Record is deleted")
+        if payload.module_id is not None and payload.module_id != record.module_id:
+            raise _conflict("Record module cannot be changed")
+        _lock_active_module(db, record.module_id)
+        record = _lock_record(db, record)
+        if record.is_deleted:
+            raise _conflict("Record is deleted")
+        _require_current_revision(record, if_match)
+        fields = _module_fields(db, record.module_id)
+        readers = label_readers(db, record.module_id, fields)
+        if payload.data is not None:
+            previous = dict(record.data)
+            try:
+                record.data = _merge_patch_data(
+                    db, record.module_id, record.data, payload.data, fields, readers=readers
+                )
+            except RecordValidationError as error:
+                raise _record_validation_http_error(error) from error
+            event = enqueue_record_event(db, record, previous=previous)
+            notify_record_assignments(db, record, previous=previous, fields=fields, readers=readers)
+            settle_records(
+                db,
+                [RecordChange(record=record, previous_data=previous, event=event)],
+                cause=record_cause(),
+                loaded_fields=fields,
             )
-        except RecordValidationError as error:
-            raise _record_validation_http_error(error) from error
-        enqueue_record_event(db, record, previous=previous)
-        notify_record_assignments(db, record, previous=previous, fields=fields, readers=readers)
-        settle_records(
-            db,
-            [RecordChange(record=record, previous_data=previous)],
-            cause=record_cause(),
-            loaded_fields=fields,
+        return _finish_write_response(
+            db, record, fields, "Unable to update record", readers=readers
         )
-    resolver = FieldDisplayResolver(db, record.module_id, fields, readers=readers)
-    # After the settle, so the response shows the recomputed value (AC-3, spec 3.5).
-    calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
-    _commit(db, "Unable to update record")
-    return displayed_record(record, resolver).model_copy(
-        update={"calculated": calculated.get(record.id, {})}
-    )
+
+    return rollups.run_with_deadlock_retry(db, _once)
 
 
 @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -435,18 +415,29 @@ def delete_record(
     user: RecordWriteUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
-    record = _record(db, user, record_id, AccessLevel.WRITE)
-    if record.is_deleted:
-        raise _conflict("Record is already deleted")
-    _lock_active_module(db, record.module_id)
-    record = _lock_record(db, record)
-    if record.is_deleted:
-        raise _conflict("Record is already deleted")
-    record.is_deleted = True
-    record.lifecycle_close_operation_id = None
-    record.deleted_at = datetime.now(UTC)
-    _commit(db, "Unable to delete record")
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    def _once() -> Response:
+        record = _record(db, user, record_id, AccessLevel.WRITE)
+        if record.is_deleted:
+            raise _conflict("Record is already deleted")
+        _lock_active_module(db, record.module_id)
+        record = _lock_record(db, record)
+        if record.is_deleted:
+            raise _conflict("Record is already deleted")
+        fields = _module_fields(db, record.module_id)
+        record.is_deleted = True
+        record.lifecycle_close_operation_id = None
+        record.deleted_at = datetime.now(UTC)
+        db.flush()
+        settle_records(
+            db,
+            [RecordChange(record=record, previous_data=None)],
+            cause=record_cause(),
+            loaded_fields=fields,
+        )
+        _commit(db, "Unable to delete record")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return rollups.run_with_deadlock_retry(db, _once)
 
 
 @router.post("/{record_id}/restore", response_model=RecordResponse)
@@ -455,29 +446,27 @@ def restore_record(
     user: RecordWriteUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> RecordResponse:
-    record = _record(db, user, record_id, AccessLevel.WRITE)
-    if not record.is_deleted:
-        raise _conflict("Record is not deleted")
-    _lock_active_module(db, record.module_id)
-    record = _lock_record(db, record)
-    if not record.is_deleted:
-        raise _conflict("Record is not deleted")
-    require_records(db, record.module_id)  # a restore adds a live record (spec editions.md ED-5)
-    # A record keeps values for primitive fields that were closed after it was
-    # created.  Restore validates those values against the complete module
-    # field set; create and update continue to validate against active fields.
-    fields = _module_fields(db, record.module_id)
-    _validate_data(db, record.module_id, record.data, fields)
-    record.is_deleted = False
-    record.lifecycle_close_operation_id = None
-    record.deleted_at = None
-    settle_records(
-        db, [RecordChange(record=record, previous_data=None)], cause=record_cause()
-    )
-    resolver = FieldDisplayResolver(db, record.module_id, fields)
-    # Read the values settle_records just stored, in its transaction (spec 3.5).
-    calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
-    _commit(db, "Unable to restore record")
-    return displayed_record(record, resolver).model_copy(
-        update={"calculated": calculated.get(record.id, {})}
-    )
+    def _once() -> RecordResponse:
+        record = _record(db, user, record_id, AccessLevel.WRITE)
+        if not record.is_deleted:
+            raise _conflict("Record is not deleted")
+        _lock_active_module(db, record.module_id)
+        record = _lock_record(db, record)
+        if not record.is_deleted:
+            raise _conflict("Record is not deleted")
+        require_records(db, record.module_id)
+        fields = _module_fields(db, record.module_id)
+        _validate_data(db, record.module_id, record.data, fields)
+        record.is_deleted = False
+        record.lifecycle_close_operation_id = None
+        record.deleted_at = None
+        db.flush()
+        settle_records(
+            db,
+            [RecordChange(record=record, previous_data=None)],
+            cause=record_cause(),
+            loaded_fields=fields,
+        )
+        return _finish_write_response(db, record, fields, "Unable to restore record")
+
+    return rollups.run_with_deadlock_retry(db, _once)

@@ -19,7 +19,16 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
-from app.common.expressions.grammar import ExpressionError, parse_stored, references
+from app.common.expressions.grammar import (
+    Binary,
+    Call,
+    ExpressionError,
+    Negate,
+    Node,
+    PathRef,
+    parse_stored,
+    references,
+)
 from app.core.database.organization_scope import (
     bound_organization_column,
     session_organization,
@@ -33,7 +42,7 @@ if TYPE_CHECKING:
     from app.systems.sandbox.lifecycle.schemas import LifecycleRowState
     from app.systems.sandbox.publications.models import SandboxBinding
 
-RepairReason = Literal["field_closed", "field_retyped", "module_closed"]
+RepairReason = Literal["field_closed", "field_retyped", "module_closed", "link_closed"]
 
 # The fixed point stops after ten rounds: a longer chain keeps its last values
 # instead of growing one close's repair work without bound (spec section 6).
@@ -80,11 +89,16 @@ def repair_impacts(
     if not (closing or retyped or closing_modules):
         return []
     fields = list(db.scalars(select(Field).where(Field.org_id == _org_filter(db))).all())
-    module_of = {item.id: item.module_id for item in fields}
+    by_id = {item.id: item for item in fields}
     # Round zero: every field a caller closes or retypes, plus every field of a
     # closing module, whether or not the caller also listed its id.
     broken = closing | retyped
-    broken.update(item.id for item in fields if item.module_id in closing_modules)
+    broken.update(
+        item.id
+        for item in fields
+        if item.module_id in closing_modules
+        or item.relationship_target_module_id in closing_modules
+    )
     subjects: dict[UUID, Field] = {}
     reads: dict[UUID, list[UUID]] = {}
     for item in fields:
@@ -118,7 +132,7 @@ def repair_impacts(
         outcome: RepairReason = "field_closed"
         for ref in reads[field_id]:
             if ref in broken:
-                outcome = _direct_reason(ref, module_of, closing_modules, retyped)
+                outcome = _direct_reason(ref, by_id, closing_modules, retyped)
                 break
             if ref in repaired:
                 outcome = reason_of(ref, visiting)
@@ -229,8 +243,8 @@ def publication_closing_ids(
     for change in changes:
         if change.action != "close":
             continue
-        if change.kind == "field":
-            binding = bindings["field"].get(change.sandbox_id)
+        if change.kind in {"field", "relationship"}:
+            binding = bindings[change.kind].get(change.sandbox_id)
             if binding is not None and binding.field_id is not None:
                 closing_fields.add(binding.field_id)
         elif change.kind == "module":
@@ -275,36 +289,65 @@ def apply_publication_repairs(
     apply_repairs(db, repair_impacts(db, closing_fields, set(), closing_modules), actor_id)
 
 
+def _path_refs(node: Node) -> list[PathRef]:
+    found: list[PathRef] = []
+    if isinstance(node, PathRef):
+        found.append(node)
+    elif isinstance(node, Negate):
+        found.extend(_path_refs(node.operand))
+    elif isinstance(node, Binary):
+        found.extend(_path_refs(node.left))
+        found.extend(_path_refs(node.right))
+    elif isinstance(node, Call):
+        for argument in node.arguments:
+            found.extend(_path_refs(argument))
+    return found
+
+
 def _referenced_ids(field: Field) -> list[UUID]:
-    """The field ids a stored expression reads (spec section 2: ``{f:<uuid>}``)."""
+    """Every field and link id a stored expression reads (spec section 2 and 6)."""
 
     expression = field.config.get("expression")
     if not isinstance(expression, str):
         return []
     try:
-        keys = references(parse_stored(expression).node)
+        node = parse_stored(expression).node
     except ExpressionError:
         # The save checked the stored form; a corrupt one reads nothing here.
         return []
     result: list[UUID] = []
-    for key in keys:
+    for key in references(node):
         if not key.startswith("f:"):
             continue
         try:
             result.append(UUID(key[2:]))
         except ValueError:
             continue
+    for path in _path_refs(node):
+        for raw in (path.link, path.field):
+            if raw is None:
+                continue
+            try:
+                result.append(UUID(raw))
+            except ValueError:
+                continue
     return result
 
 
 def _direct_reason(
     ref: UUID,
-    module_of: Mapping[UUID, UUID],
+    by_id: Mapping[UUID, Field],
     closing_modules: set[UUID],
     retyped: set[UUID],
 ) -> RepairReason:
-    if module_of.get(ref) in closing_modules:
+    item = by_id.get(ref)
+    if item is not None and (
+        item.module_id in closing_modules
+        or item.relationship_target_module_id in closing_modules
+    ):
         return "module_closed"
     if ref in retyped:
         return "field_retyped"
+    if item is not None and item.type == FieldType.RELATIONSHIP:
+        return "link_closed"
     return "field_closed"

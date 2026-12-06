@@ -9,10 +9,10 @@ from math import isfinite
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.manage.licensing.limits import require_records
+from app.systems.sandbox.calculated import settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
@@ -157,14 +157,14 @@ def create_import_records(db: Session, module_id: UUID, rows: list[PreparedImpor
 
     # Edition limit (spec editions.md ED-5): the whole import or nothing.
     require_records(db, module_id, adding=sum(1 for row in rows if not row.issues))
-    fields = list(db.scalars(select(Field).where(Field.module_id == module_id)))
+    fields = settle_effects.module_fields_with_calculated_cache(db, module_id)
     for row in rows:
         if row.issues:
             continue
         record = Record(org_id=fields[0].org_id, module_id=module_id, data=row.data)
         db.add(record)
         db.flush()
-        enqueue_record_event(db, record, previous=None)
+        event = enqueue_record_event(db, record, previous=None)
         notify_record_assignments(
             db,
             record,
@@ -172,6 +172,9 @@ def create_import_records(db: Session, module_id: UUID, rows: list[PreparedImpor
             fields=fields,
         )
         settle_records(
-            db, [RecordChange(record=record, previous_data=None)], cause=record_cause()
+            db,
+            [RecordChange(record=record, previous_data=None, event=event)],
+            cause=record_cause(),
+            loaded_fields=fields,
         )
         row.record_id = record.id

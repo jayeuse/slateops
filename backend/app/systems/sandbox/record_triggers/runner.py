@@ -69,25 +69,27 @@ def execute_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
             )
         db.flush()
 
+    settled_changes: list[RecordChange] = []
     for record, previous in changed.values():
         notify_record_assignments(db, record, previous=previous, fields=fields.values())
-        enqueue_child_field_event(
+        child_event = enqueue_child_field_event(
             db, record=record, previous=previous, parent=event, action_budget=root.action_budget
         )
-    if changed:
+        settled_changes.append(
+            RecordChange(record=record, previous_data=previous, event=child_event)
+        )
+    if settled_changes:
         # One settle for every record this event's set-field actions changed, after the
         # actions and before the run finishes (spec 4.2); the cause is the claimed event.
         settle_records(
             db,
-            [
-                RecordChange(record=record, previous_data=previous)
-                for record, previous in changed.values()
-            ],
+            settled_changes,
             cause=SettleCause(
                 root_id=event.root_event_id or event.id,
                 depth=event.depth + 1,
                 budget=root.action_budget,
             ),
+            loaded_fields=list(fields.values()),
         )
     if event.event_kind == "schedule" and has_more and root.action_budget > 0:
         event.schedule_cursor_record_id = (

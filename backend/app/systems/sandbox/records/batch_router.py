@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.systems.access.policy.checks import require_fresh_module_access
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
+from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
@@ -69,6 +70,7 @@ def _update_item(
     fields: list[Field],
     resolver: FieldDisplayResolver,
     readers: frozenset[UUID] | None,
+    locked_parent_ids: set[UUID],
 ) -> RecordBatchResult:
     try:
         with db.begin_nested():
@@ -89,13 +91,25 @@ def _update_item(
             record.data = _merge_patch_data(
                 db, payload.module_id, previous, requested, fields, readers=readers
             )
-            enqueue_record_event(db, record, previous=previous)
+            event = enqueue_record_event(db, record, previous=previous)
             notify_record_assignments(
                 db, record, previous=previous, fields=fields, readers=readers
             )
-            settle_records(
-                db, [RecordChange(record=record, previous_data=previous)], cause=record_cause()
-            )
+            if locked_parent_ids:
+                settle_records(
+                    db,
+                    [RecordChange(record=record, previous_data=previous, event=event)],
+                    cause=record_cause(),
+                    loaded_fields=fields,
+                    locked_record_ids=locked_parent_ids,
+                )
+            else:
+                settle_records(
+                    db,
+                    [RecordChange(record=record, previous_data=previous, event=event)],
+                    cause=record_cause(),
+                    loaded_fields=fields,
+                )
             db.flush()
             return RecordBatchUpdated(
                 record_id=item.record_id,
@@ -132,48 +146,67 @@ def batch_update_records(
     db: Annotated[Session, Depends(get_db)],
 ) -> RecordBatchResponse:
     response.headers["Cache-Control"] = "private, no-store"
-    try:
-        user = require_fresh_module_access(
-            db,
-            actor_id=identity.user.id,
-            session_id=identity.session_id,
-            module_id=payload.module_id,
-            level=AccessLevel.WRITE,
-        )
-        # Keep module and authority locks outside item savepoints until the final commit.
-        module = _lock_active_module(db, payload.module_id)
-        fields = _module_fields(db, payload.module_id)
-        # One read of the module's readers serves every item's validation, notifications
-        # and labels, as the single create and edit routes do.
-        readers = label_readers(db, payload.module_id, fields)
-        resolver = FieldDisplayResolver(db, payload.module_id, fields, readers=readers)
-        results = [
-            _update_item(db, user, payload, item, fields, resolver, readers)
-            for item in payload.items
-        ]
-        # One value-table read for the whole batch (spec 3.5): each item's record
-        # carries what its savepoint's settle_records wrote, in this transaction.
-        updated = [result for result in results if isinstance(result, RecordBatchUpdated)]
-        values = _calculated_values(
-            db,
-            module.org_id,
-            [result.record.id for result in updated],
-            _live_calculated_ids(fields),
-        )
-        for result in updated:
-            result.record = result.record.model_copy(
-                update={"calculated": values.get(result.record.id, {})}
+
+    def _once() -> RecordBatchResponse:
+        try:
+            user = require_fresh_module_access(
+                db,
+                actor_id=identity.user.id,
+                session_id=identity.session_id,
+                module_id=payload.module_id,
+                level=AccessLevel.WRITE,
             )
-        db.commit()
+            # Keep module and authority locks outside item savepoints until the final commit.
+            module = _lock_active_module(db, payload.module_id)
+            fields = _module_fields(db, payload.module_id)
+            locked_parents = settle_effects.prelock_batch_parents(
+                db, module.org_id, [item.record_id for item in payload.items]
+            )
+            # One read of the module's readers serves every item's validation, notifications
+            # and labels, as the single create and edit routes do.
+            readers = label_readers(db, payload.module_id, fields)
+            resolver = FieldDisplayResolver(db, payload.module_id, fields, readers=readers)
+            results = [
+                _update_item(db, user, payload, item, fields, resolver, readers, locked_parents)
+                for item in payload.items
+            ]
+            # One value-table read for the whole batch (spec 3.5): each item's record
+            # carries what its savepoint's settle_records wrote, in this transaction.
+            updated = [result for result in results if isinstance(result, RecordBatchUpdated)]
+            values = _calculated_values(
+                db,
+                module.org_id,
+                [result.record.id for result in updated],
+                _live_calculated_ids(fields),
+            )
+            for result in updated:
+                calcs = values.get(result.record.id, {})
+                extra_labels = resolver.display_values({}, calcs)
+                merged_display = {**result.record.display_values, **extra_labels}
+                result.record = result.record.model_copy(
+                    update={"calculated": calcs, "display_values": merged_display}
+                )
+            db.commit()
+            return RecordBatchResponse(results=results)
+        except HTTPException:
+            db.rollback()
+            raise
+        except IntegrityError as error:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Unable to update records") from error
+
+    try:
+        return rollups.run_with_deadlock_retry(
+            db,
+            _once,
+            unavailable_error=lambda err: HTTPException(
+                status_code=503, detail="Batch outcome could not be confirmed"
+            ),
+        )
     except HTTPException:
-        db.rollback()
         raise
-    except IntegrityError as error:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Unable to update records") from error
     except SQLAlchemyError as error:
         db.rollback()
         raise HTTPException(
             status_code=503, detail="Batch outcome could not be confirmed"
         ) from error
-    return RecordBatchResponse(results=results)

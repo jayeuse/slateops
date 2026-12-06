@@ -32,13 +32,21 @@ from app.systems.sandbox.relationships.schemas import (
 )
 
 
-def get_relationship(db: Session, relationship_id: UUID) -> RelationshipEdge:
+def get_relationship(
+    db: Session, relationship_id: UUID, *, include_fields: bool = False
+) -> RelationshipEdge:
+    field_option = joinedload(RelationshipEdge.field)
+    module_option = field_option.joinedload(Field.module)
+    target_module_option = field_option.joinedload(Field.relationship_target_module)
+    if include_fields:
+        module_option = module_option.joinedload(Module.fields)
+        target_module_option = target_module_option.joinedload(Module.fields)
     edge = db.get(
         RelationshipEdge,
         relationship_id,
         options=(
-            joinedload(RelationshipEdge.field).joinedload(Field.module),
-            joinedload(RelationshipEdge.field).joinedload(Field.relationship_target_module),
+            module_option,
+            target_module_option,
             joinedload(RelationshipEdge.source_record).joinedload(Record.module),
             joinedload(RelationshipEdge.target_record).joinedload(Record.module),
         ),
