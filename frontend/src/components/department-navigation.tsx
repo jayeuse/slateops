@@ -45,7 +45,9 @@ export function useDepartmentNavigation(
     enabled: !suspended,
   });
   const openViewSyncs =
-    pathname === "/openview" && searchParams.get("section") !== "dashboards";
+    pathname === "/openview" &&
+    searchParams.get("section") !== "dashboards" &&
+    searchParams.get("section") !== "automations";
   useEffect(() => {
     if (openViewSyncs) return;
     return subscribeWorkspaceInvalidations((event) => {

@@ -77,8 +77,19 @@ import {
   moduleGuardsOptions,
   relationshipFieldsAllOptions,
 } from "../adapters/automations-queries";
+import {
+  invalidateAutomationRuleQueries,
+  moduleRulesOptions,
+  ruleTargetsOptions,
+} from "../adapters/rules-queries";
 import type { CalculatedField } from "../adapters/calculated-fields-api";
 import type { ModuleGuard } from "../adapters/guards-api";
+import {
+  getModuleAutomation,
+  getModuleAutomationRefusal,
+  updateModuleAutomation,
+  type ModuleAutomation,
+} from "../adapters/rules-api";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
@@ -219,6 +230,9 @@ import {
   type CalculatedFieldDeleteTarget,
 } from "./calculated-field-delete-dialog";
 import { GuardDeleteDialog, GuardEditor } from "./guard-editor";
+import { RuleDeleteDialog } from "./module-rules-section";
+import { RuleEditor } from "./rule-editor";
+import { RuleRunsPanel } from "./rule-runs-panel";
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import {
   afterCreateColumnOutcome,
@@ -2837,6 +2851,12 @@ export default function ServerBackedViewsWorkspace({
       moduleId && canManageCalculated && !reportsTab && automationsReady,
     ),
   });
+  const rulesQuery = useQuery({
+    ...moduleRulesOptions(moduleId ?? ""),
+    enabled: Boolean(
+      moduleId && canManageCalculated && !reportsTab && automationsReady,
+    ),
+  });
   const allModuleFields = useMemo(
     () =>
       allFieldsQuery.data && !exportAccessDenied ? allFieldsQuery.data : [],
@@ -2868,11 +2888,22 @@ export default function ServerBackedViewsWorkspace({
     !hasAutomations ||
     (guardsQuery.isError && isEditionRefusal(guardsQuery.error));
   const visibleGuardsCount = guardsEditionRequired ? 0 : moduleGuards.length;
+  const moduleRules = useMemo(
+    () => (rulesQuery.data && !exportAccessDenied ? rulesQuery.data.items : []),
+    [rulesQuery.data, exportAccessDenied],
+  );
+  const rulesEditionRequired =
+    !hasAutomations ||
+    (rulesQuery.isError && isEditionRefusal(rulesQuery.error));
+  const visibleRulesCount = rulesEditionRequired
+    ? 0
+    : (rulesQuery.data?.pagination.total ?? moduleRules.length);
   const automationsCount =
     canManageCalculated && allFieldsQuery.data && !exportAccessDenied
       ? calculatedFields.length +
         moduleOutgoingLinks.length +
-        visibleGuardsCount
+        visibleGuardsCount +
+        visibleRulesCount
       : null;
   const [calculatedEditor, setCalculatedEditor] = useState<{
     moduleId: string;
@@ -2909,17 +2940,54 @@ export default function ServerBackedViewsWorkspace({
     moduleName: string;
     guard: ModuleGuard;
   } | null>(null);
+  const [ruleEditor, setRuleEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    mode: "create" | "edit";
+    existingRule?: ModuleAutomation;
+  } | null>(null);
+  const [ruleDelete, setRuleDelete] = useState<{
+    moduleId: string;
+    moduleName: string;
+    rule: ModuleAutomation;
+  } | null>(null);
+  const [ruleRuns, setRuleRuns] = useState<{
+    moduleId: string;
+    moduleName: string;
+    rule: ModuleAutomation;
+  } | null>(null);
+  const [togglingRuleIds, setTogglingRuleIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [ruleToggleErrors, setRuleToggleErrors] = useState<
+    Record<string, string>
+  >({});
   const calculatedEditorOpenerRef = useRef<HTMLElement | null>(null);
   const linkEditorOpenerRef = useRef<HTMLElement | null>(null);
   const calculatedDeleteOpenerRef = useRef<HTMLElement | null>(null);
   const guardEditorOpenerRef = useRef<HTMLElement | null>(null);
   const guardDeleteOpenerRef = useRef<HTMLElement | null>(null);
+  const ruleEditorOpenerRef = useRef<HTMLElement | null>(null);
+  const ruleDeleteOpenerRef = useRef<HTMLElement | null>(null);
+  const ruleRunsOpenerRef = useRef<HTMLElement | null>(null);
   const departmentModulesQuery = useQuery(
     departmentModulesOptions(
       linkEditor?.departmentId ?? "",
       Boolean(linkEditor?.departmentId),
     ),
   );
+  const ruleTargetsQuery = useQuery({
+    ...ruleTargetsOptions(
+      moduleId ?? "",
+      Boolean(
+        moduleId &&
+        canManageCalculated &&
+        (automationsTab || ruleEditor !== null) &&
+        automationsReady &&
+        hasAutomations,
+      ),
+    ),
+  });
   const [pendingCreatedField, setPendingCreatedField] = useState<{
     moduleId: string;
     field: CalculatedField;
@@ -3186,6 +3254,112 @@ export default function ServerBackedViewsWorkspace({
     );
   };
 
+  const openAddRule = (trigger: HTMLElement | null) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    ruleEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setRuleEditor({ moduleId, moduleName, mode: "create" });
+  };
+
+  const openEditRule = (
+    rule: ModuleAutomation,
+    trigger: HTMLElement | null,
+  ) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    ruleEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setRuleEditor({
+      moduleId,
+      moduleName,
+      mode: "edit",
+      existingRule: rule,
+    });
+  };
+
+  const openDeleteRule = (
+    rule: ModuleAutomation,
+    trigger: HTMLElement | null,
+  ) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    ruleDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setRuleDelete({ moduleId, moduleName, rule });
+  };
+
+  const openRuleRuns = (
+    rule: ModuleAutomation,
+    trigger: HTMLElement | null,
+  ) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    ruleRunsOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setRuleRuns({ moduleId, moduleName, rule });
+  };
+
+  const handleRuleSaved = async (
+    saved: ModuleAutomation,
+    mode: "create" | "edit",
+  ) => {
+    await invalidateAutomationRuleQueries(queryClient, {
+      moduleId: saved.moduleId,
+      departmentId: departmentId ?? undefined,
+      automationId: saved.id,
+    });
+    setNotice(
+      mode === "create" ? `${saved.name} created.` : `${saved.name} saved.`,
+    );
+  };
+
+  const handleToggleRuleEnabled = async (
+    rule: ModuleAutomation,
+    nextEnabled: boolean,
+  ) => {
+    if (!canManageCalculated || togglingRuleIds.has(rule.id)) return;
+    setTogglingRuleIds((current) => {
+      const next = new Set(current);
+      next.add(rule.id);
+      return next;
+    });
+    setRuleToggleErrors((current) => {
+      if (!(rule.id in current)) return current;
+      const next = { ...current };
+      delete next[rule.id];
+      return next;
+    });
+    try {
+      const updated = await updateModuleAutomation({
+        automationId: rule.id,
+        updatedAt: rule.updatedAt,
+        enabled: nextEnabled,
+      });
+      await invalidateAutomationRuleQueries(queryClient, {
+        moduleId: updated.moduleId,
+        departmentId: departmentId ?? undefined,
+        automationId: updated.id,
+      });
+      setNotice(
+        updated.enabled
+          ? `${updated.name} turned on.`
+          : `${updated.name} turned off.`,
+      );
+    } catch (error) {
+      const refusal = getModuleAutomationRefusal(error);
+      let message = apiErrorMessage(
+        error,
+        `${rule.name} could not be updated. Try again.`,
+      );
+      if (refusal?.kind === "stale_automation") {
+        void rulesQuery.refetch();
+        message = "Someone changed this rule. Reloaded the latest state.";
+      } else if (refusal) {
+        message = refusal.message;
+      }
+      setRuleToggleErrors((current) => ({ ...current, [rule.id]: message }));
+    } finally {
+      setTogglingRuleIds((current) => {
+        const next = new Set(current);
+        next.delete(rule.id);
+        return next;
+      });
+    }
+  };
+
   const handleCalculatedSaved = async (
     saved: CalculatedField,
     mode: "create" | "edit",
@@ -3414,6 +3588,7 @@ export default function ServerBackedViewsWorkspace({
                 calculatedCount: calculatedFields.length,
                 linkCount: moduleOutgoingLinks.length,
                 guardCount: visibleGuardsCount,
+                ruleCount: visibleRulesCount,
               })
           : recordTotal === null
             ? null
@@ -3911,6 +4086,25 @@ export default function ServerBackedViewsWorkspace({
           onAddGuard={() => openAddGuard(null)}
           onEditGuard={(guard) => openEditGuard(guard, null)}
           onDeleteGuard={(guard) => openDeleteGuard(guard, null)}
+          showRules
+          rules={moduleRules}
+          rulesLoading={rulesQuery.isPending}
+          rulesError={rulesQuery.isError ? rulesQuery.error : null}
+          rulesEditionRequired={rulesEditionRequired}
+          rulesTargets={ruleTargetsQuery.data}
+          rulesLinks={allLinks}
+          rulesLinkedFieldsByModule={linkedFieldsByModule}
+          togglingRuleIds={togglingRuleIds}
+          ruleToggleErrors={ruleToggleErrors}
+          region={displayRegion}
+          onRetryRules={() => void rulesQuery.refetch()}
+          onAddRule={openAddRule}
+          onEditRule={openEditRule}
+          onDeleteRule={openDeleteRule}
+          onToggleRuleEnabled={(rule, nextEnabled) =>
+            void handleToggleRuleEnabled(rule, nextEnabled)
+          }
+          onViewRuleRuns={openRuleRuns}
         />
       ) : null}
       {calculatedEditor &&
@@ -4120,6 +4314,68 @@ export default function ServerBackedViewsWorkspace({
         }}
         returnFocus={guardDeleteOpenerRef}
       />
+      {ruleEditor && canManageCalculated && ruleEditor.moduleId === moduleId ? (
+        <RuleEditor
+          moduleId={ruleEditor.moduleId}
+          moduleName={ruleEditor.moduleName}
+          allFields={allModuleFields}
+          links={allLinks}
+          modules={catalog ?? []}
+          linkedFieldsByModule={linkedFieldsByModule}
+          primaryFieldId={draft.presentation.primaryFieldId}
+          region={displayRegion}
+          mode={ruleEditor.mode}
+          existingRule={ruleEditor.existingRule}
+          targets={ruleTargetsQuery.data}
+          targetsLoading={ruleTargetsQuery.isPending}
+          targetsError={ruleTargetsQuery.isError && !ruleTargetsQuery.data}
+          onRetryTargets={() => void ruleTargetsQuery.refetch()}
+          onSaved={(saved, savedMode) => void handleRuleSaved(saved, savedMode)}
+          onClose={() => setRuleEditor(null)}
+          onReloadRule={async () => {
+            const targetId = ruleEditor.existingRule?.id;
+            if (!targetId) return;
+            const fresh = await getModuleAutomation(targetId);
+            await invalidateAutomationRuleQueries(queryClient, {
+              moduleId: fresh.moduleId,
+              departmentId: departmentId ?? undefined,
+              automationId: fresh.id,
+            });
+            return fresh;
+          }}
+          returnFocus={ruleEditorOpenerRef}
+        />
+      ) : null}
+      <RuleDeleteDialog
+        rule={
+          canManageCalculated && ruleDelete && ruleDelete.moduleId === moduleId
+            ? ruleDelete.rule
+            : null
+        }
+        moduleName={ruleDelete?.moduleName ?? moduleName ?? ""}
+        onClose={() => setRuleDelete(null)}
+        onDeleted={async (_rule, statusMessage) => {
+          const targetModuleId = ruleDelete?.moduleId ?? moduleId;
+          setRuleDelete(null);
+          if (targetModuleId) {
+            await invalidateAutomationRuleQueries(queryClient, {
+              moduleId: targetModuleId,
+              departmentId: departmentId ?? undefined,
+            });
+          }
+          setNotice(statusMessage);
+        }}
+        returnFocus={ruleDeleteOpenerRef}
+      />
+      {ruleRuns && canManageCalculated && ruleRuns.moduleId === moduleId ? (
+        <RuleRunsPanel
+          rule={ruleRuns.rule}
+          moduleName={ruleRuns.moduleName}
+          region={displayRegion}
+          onClose={() => setRuleRuns(null)}
+          returnFocus={ruleRunsOpenerRef}
+        />
+      ) : null}
       {reportDialog ? (
         <ReportRecipeEditor
           moduleId={reportDialog.moduleId}

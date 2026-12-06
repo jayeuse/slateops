@@ -17,6 +17,7 @@ import ServerBackedViewsWorkspace, {
 } from "./server-backed-views-workspace";
 
 const SheetPage = lazy(() => import("./sheet-page"));
+const DepartmentAutomations = lazy(() => import("./department-automations"));
 
 function OpenViewRouteContent() {
   const pathname = usePathname();
@@ -53,6 +54,12 @@ function OpenViewRouteContent() {
     );
   // My sheets reads its own list, with no records.read and no stream (P4).
   else if (section === "sheets") content = <MySheets />;
+  else if (section === "automations")
+    content = (
+      <Suspense fallback={<OpenViewLoading />}>
+        <DepartmentAutomations />
+      </Suspense>
+    );
   // The Reports page is gone (DC8, DC9): its links open a module page's
   // Reports view.
   else if (section === "reports")

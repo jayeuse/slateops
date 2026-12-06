@@ -10,9 +10,14 @@ import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
+import type { WorkspaceRegion } from "@/lib/date-time";
 
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import type { ModuleGuard } from "../adapters/guards-api";
+import type {
+  AutomationTargets,
+  ModuleAutomation,
+} from "../adapters/rules-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
   buildBuilderCatalog,
@@ -29,6 +34,8 @@ import {
   linkUsedByCalculatedFields,
   type CalculatedFieldCandidate,
 } from "../domain/link-words";
+import type { RuleLinkLookup } from "../domain/rule-words";
+import { ModuleRulesSection } from "./module-rules-section";
 
 /** Props for the module Automations view (`ModuleAutomations`). */
 export type ModuleAutomationsProps = {
@@ -84,6 +91,45 @@ export type ModuleAutomationsProps = {
   onEditGuard?: (guard: ModuleGuard) => void;
   /** Opens the delete confirmation dialog for a guard. */
   onDeleteGuard?: (guard: ModuleGuard) => void;
+  /** Show the Rules section (S4/S5). */
+  showRules?: boolean;
+  /** Active rules on this module. */
+  rules?: readonly ModuleAutomation[];
+  /** True during a cold load (`isPending`) before rule data has arrived. */
+  rulesLoading?: boolean;
+  /** Load error when rules failed to fetch, or `null` when healthy. */
+  rulesError?: unknown;
+  /** True on Desk edition where rules are unavailable. */
+  rulesEditionRequired?: boolean;
+  /** Optional targets lookup for resolving rule action labels. */
+  rulesTargets?: AutomationTargets;
+  /** Optional links lookup for CO-2 path sentences. */
+  rulesLinks?: readonly RuleLinkLookup[];
+  /** Optional linked module fields lookup for CO-2 path sentences. */
+  rulesLinkedFieldsByModule?: Readonly<
+    Record<string, readonly OpenViewDataSourceField[]>
+  >;
+  /** Rule ids whose On/Off switch request is in flight. */
+  togglingRuleIds?: ReadonlySet<string>;
+  /** Inline refusal messages keyed by rule id. */
+  ruleToggleErrors?: Readonly<Record<string, string>>;
+  /** Workspace display region for last-run timestamps. */
+  region?: WorkspaceRegion;
+  /** Retries fetching the module's rules from the error state. */
+  onRetryRules?: () => void;
+  /** Opens the rule editor in create mode. */
+  onAddRule?: (trigger: HTMLElement | null) => void;
+  /** Opens the rule editor for an existing rule. */
+  onEditRule?: (rule: ModuleAutomation, trigger: HTMLElement | null) => void;
+  /** Opens the delete confirmation dialog for a rule. */
+  onDeleteRule?: (rule: ModuleAutomation, trigger: HTMLElement | null) => void;
+  /** Toggles a rule's enabled state. */
+  onToggleRuleEnabled?: (rule: ModuleAutomation, enabled: boolean) => void;
+  /** Opens the runs side panel for a rule. */
+  onViewRuleRuns?: (
+    rule: ModuleAutomation,
+    trigger: HTMLElement | null,
+  ) => void;
 };
 
 const SKELETON_ROWS = ["a", "b", "c"] as const;
@@ -155,10 +201,12 @@ export function automationsSummaryText({
   calculatedCount,
   linkCount,
   guardCount,
+  ruleCount = 0,
 }: {
   calculatedCount: number;
   linkCount: number;
   guardCount: number;
+  ruleCount?: number;
 }): string {
   const parts: string[] = [];
   if (calculatedCount > 0) {
@@ -171,6 +219,9 @@ export function automationsSummaryText({
   }
   if (guardCount > 0) {
     parts.push(`${guardCount} ${guardCount === 1 ? "guard" : "guards"}`);
+  }
+  if (ruleCount > 0) {
+    parts.push(`${ruleCount} ${ruleCount === 1 ? "rule" : "rules"}`);
   }
   return parts.length > 0 ? parts.join(" · ") : "nothing set up yet";
 }
@@ -216,6 +267,23 @@ export function ModuleAutomations({
   onAddGuard,
   onEditGuard,
   onDeleteGuard,
+  showRules = false,
+  rules = [],
+  rulesLoading = false,
+  rulesError = null,
+  rulesEditionRequired = false,
+  rulesTargets,
+  rulesLinks,
+  rulesLinkedFieldsByModule,
+  togglingRuleIds,
+  ruleToggleErrors,
+  region,
+  onRetryRules,
+  onAddRule,
+  onEditRule,
+  onDeleteRule,
+  onToggleRuleEnabled,
+  onViewRuleRuns,
 }: ModuleAutomationsProps) {
   const id = useId();
   const headingId = `${id}-heading`;
@@ -231,13 +299,15 @@ export function ModuleAutomations({
   const showLinksSection = Boolean(onAddLink);
   const isDeskGuards = guardsEditionRequired || isEditionRefusal(guardsError);
   const showGuardsSection = showGuards || Boolean(onAddGuard) || isDeskGuards;
+  const isDeskRules = rulesEditionRequired || isEditionRefusal(rulesError);
+  const showRulesSection = showRules || Boolean(onAddRule) || isDeskRules;
   const loadedCalculatedCandidates: CalculatedFieldCandidate[] = [
     ...calculatedFields,
     ...allFields,
     ...Object.values(linkContext?.fieldsByModule ?? {}).flat(),
   ];
 
-  return (
+  const topSections = (
     <div
       className={
         showLinksSection && showGuardsSection
@@ -696,6 +766,38 @@ export function ModuleAutomations({
           )}
         </section>
       ) : null}
+    </div>
+  );
+
+  if (!showRulesSection) {
+    return topSections;
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6 pb-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
+      {topSections}
+      <ModuleRulesSection
+        moduleName={moduleName}
+        allFields={allFields}
+        targets={rulesTargets}
+        links={rulesLinks ?? linkContext?.links}
+        linkedFieldsByModule={rulesLinkedFieldsByModule}
+        rules={rules}
+        loading={rulesLoading}
+        error={rulesError}
+        editionRequired={isDeskRules}
+        region={region}
+        togglingRuleIds={togglingRuleIds}
+        toggleErrorByRuleId={ruleToggleErrors}
+        onRetry={onRetryRules ?? (() => {})}
+        onAdd={(trigger) => onAddRule?.(trigger)}
+        onEdit={(rule, trigger) => onEditRule?.(rule, trigger)}
+        onDelete={(rule, trigger) => onDeleteRule?.(rule, trigger)}
+        onToggleEnabled={(rule, enabled) =>
+          onToggleRuleEnabled?.(rule, enabled)
+        }
+        onViewRuns={(rule, trigger) => onViewRuleRuns?.(rule, trigger)}
+      />
     </div>
   );
 }
