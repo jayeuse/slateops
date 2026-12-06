@@ -61,6 +61,7 @@ ORGANIZATION_TABLES = (
         "worksheet_row_revisions",
         "worksheet_realtime_grants",
         "calculated_values",
+        "module_guards",
     }
 )
 MIXED_TABLES = frozenset(

@@ -45,6 +45,17 @@ CREATE TABLE IF NOT EXISTS public.calculated_values (
     PRIMARY KEY (org_id, record_id, field_id)
 )
 """
+_LATER_GUARDS_TABLE = """
+CREATE TABLE IF NOT EXISTS public.module_guards (
+    id uuid PRIMARY KEY, org_id uuid NOT NULL, module_id uuid NOT NULL,
+    added_by_department_id uuid, name varchar(120) NOT NULL, kind varchar(20) NOT NULL,
+    severity varchar(10) NOT NULL, match varchar(3) NOT NULL DEFAULT 'all',
+    conditions jsonb NOT NULL, required_field_id uuid, message varchar(200) NOT NULL,
+    enabled boolean NOT NULL DEFAULT true, repair jsonb, position integer NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz, is_deleted boolean NOT NULL DEFAULT false, performed_by uuid
+)
+"""
 
 
 _LATER_LICENSE_TABLE = """
@@ -72,12 +83,14 @@ def add_later_user_column(owner: Engine) -> None:
         table, column, kind = _LATER_FIELD_COLUMN
         connection.execute(text(f"ALTER TABLE public.{table} ADD COLUMN {column} {kind}"))
         connection.execute(text(_LATER_CALCULATED_TABLE))
+        connection.execute(text(_LATER_GUARDS_TABLE))
 
 
 def drop_later_user_column(owner: Engine) -> None:
     """Undo `add_later_user_column` before the upgrade that adds the columns."""
     with owner.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS public.installation_licenses"))
+        connection.execute(text("DROP TABLE IF EXISTS public.module_guards"))
         connection.execute(text("DROP TABLE IF EXISTS public.calculated_values"))
         table, column, _kind = _LATER_FIELD_COLUMN
         connection.execute(text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}"))
