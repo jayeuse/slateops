@@ -854,3 +854,93 @@ def test_delete_answers_field_in_use(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     assert detail["dependents"][0]["kind"] == "calculated_field"
     assert target.is_deleted is False and dependent.position == 2
+
+
+def test_create_refuses_when_module_closes_before_lock_modules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N2: _lock_department_module must recheck module.is_deleted after lock_modules."""
+
+    world = _base_world()
+    _install_backfill(monkeypatch)
+    router_module = _router_module()
+    real_lock_modules = router_module.lock_modules
+
+    def close_during_lock(db: Session, module_ids: list[UUID]) -> None:
+        real_lock_modules(db, module_ids)
+        world.module.is_deleted = True
+
+    monkeypatch.setattr(router_module, "lock_modules", close_during_lock)
+
+    response = _create(
+        _client(world, monkeypatch),
+        world,
+        {"name": "Take-home pay", "expression": "{Salary} - {Tax}"},
+    )
+
+    assert response.status_code in {404, 409}
+
+
+def test_create_runs_wait_briefly_for_locks_before_department_for_share(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N3: wait_briefly_for_locks(db) must run before the department FOR SHARE select."""
+
+    world = _base_world()
+    _install_backfill(monkeypatch)
+    events: list[str] = []
+    real_connection = world.db.connection
+    real_scalar = world.db.scalar
+    txn = object()
+
+    def spy_connection() -> Any:
+        conn = real_connection()
+        real_exec = conn.exec_driver_sql
+
+        def spy_exec(sql: str, *args: Any, **kwargs: Any) -> Any:
+            if "lock_timeout" in sql:
+                events.append("lock_timeout")
+            return real_exec(sql, *args, **kwargs)
+
+        conn.exec_driver_sql = spy_exec
+        return conn
+
+    def spy_scalar(statement: Any, *args: Any, **kwargs: Any) -> Any:
+        descriptions = getattr(statement, "column_descriptions", None) or []
+        entity = descriptions[0].get("entity") if descriptions else None
+        if entity is Department:
+            events.append("department_for_share")
+        return real_scalar(statement, *args, **kwargs)
+
+    monkeypatch.setattr(world.db, "get_transaction", lambda: txn)
+    monkeypatch.setattr(world.db, "connection", spy_connection)
+    monkeypatch.setattr(world.db, "scalar", spy_scalar)
+
+    response = _create(
+        _client(world, monkeypatch),
+        world,
+        {"name": "Take-home pay", "expression": "{Salary} - {Tax}"},
+    )
+
+    assert response.status_code == 201
+    assert "lock_timeout" in events and "department_for_share" in events
+    assert events.index("lock_timeout") < events.index("department_for_share")
+
+
+def test_patch_name_only_skips_backfill_while_expression_change_backfills(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N6: a PATCH that changes only the name must not backfill; an expression change must."""
+
+    world = _base_world()
+    target = world.fields[2]
+    backfills = _install_backfill(monkeypatch)
+    client = _client(world, monkeypatch)
+
+    renamed = _patch(client, target, {"name": "Net Pay"})
+    assert renamed.status_code == 200
+    assert backfills == []
+
+    re_expressed = _patch(client, target, {"expression": "{Salary} * 2"})
+    assert re_expressed.status_code == 200
+    assert [item.id for item in backfills] == [target.id]

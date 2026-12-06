@@ -214,3 +214,16 @@ def test_batch_items_carry_the_value_their_savepoint_wrote(world: World) -> None
     updated = response.results[0]
     assert updated.status == "updated"
     assert updated.record.calculated == world.expected
+
+
+def test_restore_response_settles_and_carries_recomputed_value(world: World) -> None:
+    """N1: restore_record must call settle_records before building the response so a field
+    added or edited while the record was deleted shows its value."""
+
+    record = Record(module_id=world.module.id, data={world.salary_key: 15000})
+    _persist(record, deleted=True)
+    db = _database(world, record)
+
+    response = restore_record(record.id, world.actor, db)
+
+    assert response.calculated == world.expected

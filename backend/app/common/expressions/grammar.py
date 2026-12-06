@@ -127,6 +127,10 @@ class _Token:
     text: str
 
 
+def _is_ascii_digit(char: str) -> bool:
+    return char.isascii() and char.isdigit()
+
+
 def _tokens(text: str, decimal_mark: str, stored: bool) -> Iterator[_Token]:
     """``stored`` reads the canonical form only: ``.`` in numbers, ``,`` between values."""
 
@@ -137,13 +141,13 @@ def _tokens(text: str, decimal_mark: str, stored: bool) -> Iterator[_Token]:
         char = text[index]
         if char.isspace():
             index += 1
-        elif char.isdigit():
+        elif _is_ascii_digit(char):
             end = index
-            while end < len(text) and text[end].isdigit():
+            while end < len(text) and _is_ascii_digit(text[end]):
                 end += 1
-            if end + 1 < len(text) and text[end] in marks and text[end + 1].isdigit():
+            if end + 1 < len(text) and text[end] in marks and _is_ascii_digit(text[end + 1]):
                 end += 1
-                while end < len(text) and text[end].isdigit():
+                while end < len(text) and _is_ascii_digit(text[end]):
                     end += 1
             yield _Token("number", text[index:end].replace(",", "."))
             index = end
@@ -300,7 +304,7 @@ class _Parser:
             if len(arguments) != 2:
                 raise _Refused("arguments", "ROUND takes a value and a number of places")
             places = arguments[1]
-            if not (isinstance(places, Number) and places.text.isdigit()
+            if not (isinstance(places, Number) and _is_ascii_digit(places.text)
                     and int(places.text) <= 10):
                 raise _Refused("round_places", "ROUND needs a whole number of places "
                                                 "from 0 to 10")

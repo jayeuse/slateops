@@ -276,3 +276,165 @@ def test_settle_writes_one_row_per_formula_and_stores_none_as_its_null_row() -> 
     assert (row.org_id, row.record_id, row.field_id) == (ORG_ID, record_id, take_home)
     assert row.value == _stored(Decimal("12750"))
     assert existing.value is None
+
+
+@pytest.mark.parametrize(
+    ("left_value", "operator", "right_value", "expected"),
+    [
+        ("1000", "/", "12", "83.333333333333333333"),
+        ("100", "/", "0.25", "400"),
+        ("0", "*", "0.0000001", "0"),
+        ("5", "/", "2", "2.5"),
+    ],
+    ids=["1000/12-18-places-half-up", "100/0.25-exponent", "0*0.0000001-exponent", "5/2"],
+)
+def test_settle_rounds_excess_fractional_digits_and_normalizes_exponent_notation(
+    left_value: str,
+    operator: str,
+    right_value: str,
+    expected: str,
+) -> None:
+    """B1: _stored_decimal must round >18 fractional digits (ROUND_HALF_UP) and normalize
+    exponent notation instead of storing null."""
+
+    settle_records = _api("settle_records")
+    RecordChange = _api("RecordChange")
+    left_id, right_id, target_id, record_id = uuid7(), uuid7(), uuid7(), uuid7()
+    target_field = _formula(
+        target_id, "Result", f"{_ref(left_id)} {operator} {_ref(right_id)}", 0
+    )
+    record = Record(
+        id=record_id,
+        org_id=ORG_ID,
+        module_id=MODULE_ID,
+        is_deleted=False,
+        data={str(left_id): left_value, str(right_id): right_value},
+    )
+
+    db = Mock(spec=Session)
+    db.scalars.side_effect = lambda *_args, **_kwargs: _Rows([target_field])
+    db.get.return_value = None
+
+    settle_records(db, [RecordChange(record=record, previous_data=None)], cause=_cause())
+
+    added = [call.args[0] for call in db.add.call_args_list]
+    assert len(added) == 1
+    assert isinstance(added[0], CalculatedValue)
+    assert added[0].value == expected
+
+
+def test_settle_stores_null_when_result_exceeds_38_integer_digits() -> None:
+    """B1: a result with >38 integer digits cannot fit the decimal column and stores null."""
+
+    settle_records = _api("settle_records")
+    RecordChange = _api("RecordChange")
+    left_id, target_id, record_id = uuid7(), uuid7(), uuid7()
+    target_field = _formula(target_id, "Result", f"{_ref(left_id)} * 10", 0)
+    record = Record(
+        id=record_id,
+        org_id=ORG_ID,
+        module_id=MODULE_ID,
+        is_deleted=False,
+        data={str(left_id): "9" * 38},
+    )
+
+    db = Mock(spec=Session)
+    db.scalars.side_effect = lambda *_args, **_kwargs: _Rows([target_field])
+    db.get.return_value = None
+
+    settle_records(db, [RecordChange(record=record, previous_data=None)], cause=_cause())
+
+    added = [call.args[0] for call in db.add.call_args_list]
+    assert len(added) == 1
+    assert isinstance(added[0], CalculatedValue)
+    assert added[0].value is None
+
+
+@pytest.mark.parametrize(
+    ("expression_template", "operand_value"),
+    [
+        ("ROUND({ref}, 10)", "1" + "0" * 18),
+        ("ROUND({ref}, 2)", "1" + "0" * 26),
+        ("{ref} * 10", "9e999999"),
+    ],
+    ids=["round-19-int-digits", "round-27-int-digits", "product-overflow"],
+)
+def test_compute_formulas_returns_none_on_decimal_arithmetic_errors(
+    expression_template: str,
+    operand_value: str,
+) -> None:
+    """B2a: Decimal InvalidOperation/Overflow in ROUND or arithmetic must return None."""
+
+    compute_formulas = _api("compute_formulas")
+    operand_id, target_id = uuid7(), uuid7()
+    fields = [
+        _formula(target_id, "Result", expression_template.format(ref=_ref(operand_id)), 0),
+    ]
+
+    result = compute_formulas(fields, {str(operand_id): operand_value}, {})
+
+    assert result == {str(target_id): None}
+
+
+def test_backfill_field_recomputes_every_transitive_reader_when_expression_changes() -> None:
+    """B3a: backfill_field for A must also recompute transitive readers B={A}*2 and C={B}+1."""
+
+    backfill_field = _api("backfill_field")
+    salary_id, a_id, b_id, c_id, unrelated_id, record_id = (
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+    )
+    field_a = _formula(a_id, "A", f"{_ref(salary_id)} + 100", 0)
+    field_b = _formula(b_id, "B", f"{_ref(a_id)} * 2", 1)
+    field_c = _formula(c_id, "C", f"{_ref(b_id)} + 1", 2)
+    field_unrelated = _formula(unrelated_id, "Unrelated", f"{_ref(salary_id)} * 3", 3)
+    record = Record(
+        id=record_id,
+        org_id=ORG_ID,
+        module_id=MODULE_ID,
+        is_deleted=False,
+        data={str(salary_id): 1000},
+    )
+    existing = {
+        (ORG_ID, record_id, a_id): CalculatedValue(
+            org_id=ORG_ID, record_id=record_id, field_id=a_id, value="1000"
+        ),
+        (ORG_ID, record_id, b_id): CalculatedValue(
+            org_id=ORG_ID, record_id=record_id, field_id=b_id, value="2000"
+        ),
+        (ORG_ID, record_id, c_id): CalculatedValue(
+            org_id=ORG_ID, record_id=record_id, field_id=c_id, value="2001"
+        ),
+        # Every live formula has a stored row after the record's own settle, so the
+        # unrelated formula's row exists too and a backfill updates it in place.
+        (ORG_ID, record_id, unrelated_id): CalculatedValue(
+            org_id=ORG_ID, record_id=record_id, field_id=unrelated_id, value="3000"
+        ),
+    }
+
+    db = Mock(spec=Session)
+    record_calls = 0
+
+    def _scalars(statement: Any, *_args: Any, **_kwargs: Any) -> _Rows:
+        nonlocal record_calls
+        entity = statement.column_descriptions[0].get("entity")
+        if entity is Field:
+            return _Rows([field_a, field_b, field_c, field_unrelated])
+        if entity is Record:
+            record_calls += 1
+            return _Rows([record] if record_calls == 1 else [])
+        return _Rows([])
+
+    db.scalars.side_effect = _scalars
+    db.get.side_effect = lambda _model, key, **_kwargs: existing.get(_identity(key))
+
+    backfill_field(db, field_a)
+
+    assert existing[(ORG_ID, record_id, a_id)].value == "1100"
+    assert existing[(ORG_ID, record_id, b_id)].value == "2200"
+    assert existing[(ORG_ID, record_id, c_id)].value == "2201"
+    assert db.add.call_count == 0

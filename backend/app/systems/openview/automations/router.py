@@ -42,7 +42,11 @@ from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.schemas import FieldResponse
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.relationships.errors import RelationshipError
-from app.systems.sandbox.relationships.locking import lock_modules, lock_row
+from app.systems.sandbox.relationships.locking import (
+    lock_modules,
+    lock_row,
+    wait_briefly_for_locks,
+)
 
 
 def _private_cache(response: Response) -> None:
@@ -109,11 +113,14 @@ def _lock_department_module(db: Session, module: Module, actor: User) -> None:
     writers upgrading it deadlock. A module that moved departments between the
     read and the lock fails closed; the manager retries against the new one."""
 
+    wait_briefly_for_locks(db)
     department_id = module.department_id
     department = db.scalar(
         select(Department).where(Department.id == department_id).with_for_update(read=True)
     )
     lock_modules(db, [module.id])
+    if module.is_deleted or module.deleted_at is not None:
+        raise module_hidden()
     if (
         department is None
         or department.is_deleted
@@ -253,18 +260,22 @@ def update_calculated_field(
             raise service.conflict(
                 "field_name_conflict", f"A field named {payload.name} already exists"
             )
+        should_backfill = False
         if payload.expression is not None:
-            field.config = service.calculated_config(
+            new_config = service.calculated_config(
                 module.id,
                 fields,
                 payload.expression,
                 name=payload.name or field.name,
                 replacing=field,
             )
+            should_backfill = new_config != field.config
+            field.config = new_config
         if payload.name is not None:
             field.name = payload.name
         db.flush()
-        settle.backfill_field(db, field)
+        if should_backfill:
+            settle.backfill_field(db, field)
         db.commit()
         db.refresh(field)
         return FieldResponse.model_validate(field)

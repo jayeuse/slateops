@@ -16,10 +16,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import ExpressionError, parse_stored, references
+from app.core.database.organization_scope import (
+    bound_organization_column,
+    session_organization,
+)
 from app.systems.sandbox.calculated import settle
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -47,6 +51,13 @@ class Dependent:
     field_id: UUID
 
 
+def _org_filter(db: Session) -> UUID | ColumnElement[UUID]:
+    """Explicit organization predicate for queries in this module (RLS is only the backstop)."""
+
+    org_id = session_organization(db)
+    return org_id if org_id is not None else bound_organization_column()
+
+
 def repair_impacts(
     db: Session,
     closing_field_ids: Iterable[UUID],
@@ -68,7 +79,7 @@ def repair_impacts(
     closing_modules = set(closing_module_ids)
     if not (closing or retyped or closing_modules):
         return []
-    fields = list(db.scalars(select(Field)).all())
+    fields = list(db.scalars(select(Field).where(Field.org_id == _org_filter(db))).all())
     module_of = {item.id: item.module_id for item in fields}
     # Round zero: every field a caller closes or retypes, plus every field of a
     # closing module, whether or not the caller also listed its id.
@@ -151,7 +162,10 @@ def apply_repairs(db: Session, impacts: Iterable[Dependent], actor_id: UUID | No
         if actor_id is not None:
             field.performed_by = actor_id
         for row in db.scalars(
-            select(CalculatedValue).where(CalculatedValue.field_id == field.id)
+            select(CalculatedValue).where(
+                CalculatedValue.org_id == field.org_id,
+                CalculatedValue.field_id == field.id,
+            )
         ).all():
             db.delete(row)
 
@@ -164,7 +178,7 @@ def clear_repairs(db: Session) -> list[Field]:
     reference that is still closed keeps its reader in repair, with no values.
     """
 
-    fields = list(db.scalars(select(Field)).all())
+    fields = list(db.scalars(select(Field).where(Field.org_id == _org_filter(db))).all())
     live_ids = {item.id for item in fields if not item.is_deleted}
     cleared: list[Field] = []
     for item in fields:
@@ -177,8 +191,15 @@ def clear_repairs(db: Session) -> list[Field]:
         config = dict(item.config)
         config["repair"] = None
         item.config = config
-        settle.backfill_field(db, item)
         cleared.append(item)
+    if cleared:
+        db.flush()
+        seen_modules: set[UUID] = set()
+        for item in cleared:
+            if item.module_id in seen_modules:
+                continue
+            seen_modules.add(item.module_id)
+            settle.backfill_field(db, item)
     return cleared
 
 

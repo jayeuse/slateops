@@ -465,8 +465,11 @@ def restore_record(
     record.is_deleted = False
     record.lifecycle_close_operation_id = None
     record.deleted_at = None
+    settle_records(
+        db, [RecordChange(record=record, previous_data=None)], cause=record_cause()
+    )
     resolver = FieldDisplayResolver(db, record.module_id, fields)
-    # The stored value rows survive the soft delete; the response carries them (spec 3.5).
+    # Read the values settle_records just stored, in its transaction (spec 3.5).
     calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
     _commit(db, "Unable to restore record")
     return displayed_record(record, resolver).model_copy(

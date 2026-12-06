@@ -14,6 +14,7 @@ keep a ``_graph`` alias for it.
 from pathlib import Path
 
 import pytest
+
 from app.common.expressions.grammar import (
     FIELD_FUNCTIONS,
     MAX_CHAIN,
@@ -33,7 +34,6 @@ from app.common.expressions.grammar import (
     renamed,
     stored_text,
 )
-
 from tests.expressions.support import (
     BUDGET,
     SALARY,
@@ -194,3 +194,28 @@ def test_an_expanded_size_above_two_thousand_nodes_is_refused() -> None:
         check_graph(parsed, names)
     assert refused.value.reason == "too_large"
     assert names[keys[4]] in refused.value.message
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "2²",
+        "ROUND(1, ²)",
+        "２ + 1",
+        "ROUND(1, ２)",
+    ],
+    ids=["superscript-number", "superscript-round-places", "fullwidth-number", "fullwidth-round"],
+)
+def test_non_ascii_digits_raise_expression_error(expression: str) -> None:
+    """B2b: non-ASCII digits (superscript/fullwidth) must raise ExpressionError, never
+    Decimal InvalidOperation or bare ValueError."""
+
+    with pytest.raises(ExpressionError):
+        parse(expression, formula_resolver(), functions=FIELD_FUNCTIONS)
+
+
+def test_shared_parser_accepts_ascii_decimals_and_round() -> None:
+    """B2b: ASCII decimals and ROUND places stay accepted by the shared parser."""
+
+    assert _stored("1.5") == "1.5"
+    assert _stored("ROUND({Salary}, 2)") == f"ROUND({{f:{SALARY}}}, 2)"

@@ -21,6 +21,7 @@ value), D16 (nothing fails silently) and Q9 (a reopen restores what it can).
 from __future__ import annotations
 
 import importlib
+import re
 from typing import Any
 from uuid import UUID
 
@@ -136,6 +137,7 @@ class _Session:
         self._values = list(values or [])
         self.deleted: list[Any] = []
         self.added: list[Any] = []
+        self.statements: list[Any] = []
 
     @staticmethod
     def _entity(statement: Any) -> Any:
@@ -143,6 +145,7 @@ class _Session:
         return descriptions[0].get("entity") if descriptions else None
 
     def scalars(self, statement: Any, *args: Any, **kwargs: Any) -> _Rows:
+        self.statements.append(statement)
         entity = self._entity(statement)
         if entity is Field:
             return _Rows([item for item in self._fields if not item.is_deleted])
@@ -159,11 +162,7 @@ class _Session:
         if model is CalculatedValue:
             key = tuple(ident) if isinstance(ident, (tuple, list)) else (ident,)
             return next(
-                (
-                    row
-                    for row in self._values
-                    if (row.org_id, row.record_id, row.field_id) == key
-                ),
+                (row for row in self._values if (row.org_id, row.record_id, row.field_id) == key),
                 None,
             )
         return None
@@ -456,7 +455,9 @@ def test_clear_repairs_restores_a_field_whose_references_are_live(
         "reason": "module_closed",
         "field_id": str(salary),
     }
-    assert {item.id for item in backfills} == {take_home, deductions}
+    # One backfill per module: it recomputes every formula of the module, so a reader is
+    # never backfilled while its operand is still in repair.
+    assert len(backfills) == 1
 
 
 def test_clear_repairs_keeps_a_field_with_a_closed_reference(
@@ -499,18 +500,14 @@ def test_a_plan_without_calculated_fields_keeps_its_review_digest() -> None:
     empty = _finish([], [])
     assert empty.impact_digest == EMPTY_IMPACT_DIGEST
 
-    closing = PublicationChange(
-        kind="field", action="close", sandbox_id=CLOSING_FIELD, label="Tax"
-    )
+    closing = PublicationChange(kind="field", action="close", sandbox_id=CLOSING_FIELD, label="Tax")
     assert _finish([closing], []).impact_digest == FIELD_CLOSE_IMPACT_DIGEST
 
 
 def test_the_impact_digest_covers_a_needs_repair_change() -> None:
     """Spec 6: the review digest covers a repair entry, so review and publish agree."""
 
-    closing = PublicationChange(
-        kind="field", action="close", sandbox_id=CLOSING_FIELD, label="Tax"
-    )
+    closing = PublicationChange(kind="field", action="close", sandbox_id=CLOSING_FIELD, label="Tax")
     needs_repair = PublicationChange(
         kind="calculated_field",
         action="needs_repair",
@@ -526,3 +523,101 @@ def test_the_impact_digest_covers_a_needs_repair_change() -> None:
         ("field", "close"),
         ("calculated_field", "needs_repair"),
     }
+
+
+def test_clear_repairs_clears_all_repairs_and_flushes_before_backfilling_once_per_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B3b: clear_repairs must clear all repair flags and flush before backfilling once per
+    module, so reader B is never backfilled while dependency A is still in repair."""
+
+    clear_repairs = _api("clear_repairs")
+    settle = _module(SETTLE_MODULE)
+    salary, field_a_id, field_b_id = uuid7(), uuid7(), uuid7()
+    field_a = _field(
+        field_a_id,
+        "A",
+        position=1,
+        field_type=FieldType.CALCULATED,
+        expression=f"{_ref(salary)} + 1",
+        repair={"reason": "field_closed", "field_id": str(salary)},
+    )
+    field_b = _field(
+        field_b_id,
+        "B",
+        position=2,
+        field_type=FieldType.CALCULATED,
+        expression=f"{_ref(field_a_id)} * 2",
+        repair={"reason": "field_closed", "field_id": str(salary)},
+    )
+    # Put B before A so the old loop hits B while A is still in repair.
+    db = _Session([_field(salary, "Salary", position=0), field_b, field_a])
+    events: list[tuple[str, Any]] = []
+
+    def spy_flush() -> None:
+        events.append(("flush", (field_a.config["repair"], field_b.config["repair"])))
+
+    def spy_backfill(_db: Any, item: Field) -> int:
+        events.append(("backfill", (item.id, field_a.config["repair"], field_b.config["repair"])))
+        return 0
+
+    monkeypatch.setattr(db, "flush", spy_flush)
+    monkeypatch.setattr(settle, "backfill_field", spy_backfill)
+
+    clear_repairs(db)
+
+    flush_events = [index for index, (kind, _data) in enumerate(events) if kind == "flush"]
+    backfill_events = [
+        (index, data) for index, (kind, data) in enumerate(events) if kind == "backfill"
+    ]
+    assert len(backfill_events) == 1
+    assert flush_events, "clear_repairs must flush cleared repair flags before backfilling"
+    assert flush_events[0] < backfill_events[0][0]
+    _backfilled_id, a_repair_at_backfill, b_repair_at_backfill = backfill_events[0][1]
+    assert a_repair_at_backfill is None
+    assert b_repair_at_backfill is None
+
+
+def test_repair_queries_carry_explicit_organization_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N7: repair.py selects on Field and CalculatedValue must include an explicit org_id
+    predicate in their WHERE clauses (backend/AGENTS.md organization-scope rule)."""
+
+    repair_impacts = _api("repair_impacts")
+    apply_repairs = _api("apply_repairs")
+    clear_repairs = _api("clear_repairs")
+    Dependent = _api("Dependent")
+    settle = _module(SETTLE_MODULE)
+    monkeypatch.setattr(settle, "backfill_field", lambda *_args, **_kwargs: 0)
+
+    salary, tax, take_home = uuid7(), uuid7(), uuid7()
+    take_home_field = _field(
+        take_home,
+        "Take-home pay",
+        position=2,
+        field_type=FieldType.CALCULATED,
+        expression=f"{_ref(salary)} - {_ref(tax)}",
+        repair={"reason": "field_closed", "field_id": str(tax)},
+    )
+    db = _Session(
+        [_field(salary, "Salary", position=0), _field(tax, "Tax", position=1), take_home_field]
+    )
+
+    repair_impacts(db, {tax}, set(), set())
+    apply_repairs(
+        db,
+        [Dependent("calculated_field", take_home, "Take-home pay", "field_closed", tax)],
+        ACTOR_ID,
+    )
+    clear_repairs(db)
+
+    assert len(db.statements) >= 3
+    for statement in db.statements:
+        compiled = str(statement.compile())
+        where_clause = (
+            re.split(r"\sWHERE\s", compiled, maxsplit=1)[-1]
+            if re.search(r"\sWHERE\s", compiled)
+            else ""
+        )
+        assert "org_id" in where_clause, f"Missing explicit org_id filter in: {compiled}"

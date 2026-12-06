@@ -417,3 +417,75 @@ def test_trigger_set_field_recomputes_after_the_run(integration_owner_db: Sessio
     assert changed is not None
     assert changed.data[str(salary.id)] == 5000
     assert _value(db, module.org_id, record.id, take_home.id) == _stored(Decimal("4750"))
+
+
+def test_restore_settles_calculated_field_added_while_deleted(world: _World) -> None:
+    """N1: restore_record must settle the restored record so a field added while deleted
+    shows its computed value in both the database and the response."""
+
+    row = world.create()
+    record_id = UUID(row["id"])
+    assert world.client.delete(f"/api/records/{row['id']}").status_code == 204
+
+    bonus = Field(
+        org_id=world.module.org_id,
+        module_id=world.module.id,
+        name="Bonus",
+        type=FieldType.CALCULATED,
+        required=False,
+        position=3,
+        config={
+            "expression": f"{{f:{world.salary.id}}} * 2",
+            "kind": "formula",
+            "result_type": "decimal",
+            "repair": None,
+        },
+    )
+    world.db.add(bonus)
+    world.db.commit()
+
+    restored = world.client.post(f"/api/records/{row['id']}/restore")
+
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["calculated"][str(bonus.id)] == _stored(Decimal("30000"))
+    assert _value(world.db, world.module.org_id, record_id, bonus.id) == _stored(Decimal("30000"))
+
+
+def test_backfill_field_recomputes_transitive_readers_in_postgres(world: _World) -> None:
+    """B3a: backfill_field after a formula change recomputes transitive readers in PostgreSQL."""
+
+    backfill_field = _settle_api("backfill_field")
+    row = world.create(salary=1000, tax=200)
+    record_id = UUID(row["id"])
+    doubled = Field(
+        org_id=world.module.org_id,
+        module_id=world.module.id,
+        name="Doubled take-home",
+        type=FieldType.CALCULATED,
+        required=False,
+        position=3,
+        config={
+            "expression": f"{{f:{world.take_home.id}}} * 2",
+            "kind": "formula",
+            "result_type": "decimal",
+            "repair": None,
+        },
+    )
+    world.db.add(doubled)
+    world.db.flush()
+    backfill_field(world.db, doubled)
+    world.db.commit()
+    assert _value(world.db, world.module.org_id, record_id, doubled.id) == _stored(Decimal("1600"))
+
+    world.take_home.config = {
+        **world.take_home.config,
+        "expression": f"{{f:{world.salary.id}}} - {{f:{world.tax.id}}} + 100",
+    }
+    world.db.flush()
+    backfill_field(world.db, world.take_home)
+    world.db.commit()
+
+    assert _value(world.db, world.module.org_id, record_id, world.take_home.id) == _stored(
+        Decimal("900")
+    )
+    assert _value(world.db, world.module.org_id, record_id, doubled.id) == _stored(Decimal("1800"))

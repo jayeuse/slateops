@@ -30,9 +30,17 @@ def evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
 
     ``values`` answers a field reference (``None`` when the record holds nothing);
     ``rollup`` answers an aggregate over a link path, with the function name, and
-    ``None`` when the link holds no records.
+    ``None`` when the link holds no records. Arithmetic failures (such as overflow
+    or invalid ``ROUND`` precision) return ``None`` rather than failing a save.
     """
 
+    try:
+        return _evaluate(node, values, rollup)
+    except ArithmeticError:
+        return None
+
+
+def _evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
     if isinstance(node, Number):
         return node.value
     if isinstance(node, PathRef):
@@ -40,11 +48,11 @@ def evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
     if isinstance(node, Ref):
         return values(node.key)
     if isinstance(node, Negate):
-        value = evaluate(node.operand, values, rollup)
+        value = _evaluate(node.operand, values, rollup)
         return None if value is None else -value
     if isinstance(node, Binary):
-        left = evaluate(node.left, values, rollup)
-        right = evaluate(node.right, values, rollup)
+        left = _evaluate(node.left, values, rollup)
+        right = _evaluate(node.right, values, rollup)
         if left is None or right is None:
             return None
         if node.operator == "+":

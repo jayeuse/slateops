@@ -14,7 +14,7 @@ with a null value, so a reader can tell "no value" from "never computed".
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from math import isfinite
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
@@ -140,8 +140,8 @@ def compute_formulas(
     for key in order:
         try:
             result[key.removeprefix("f:")] = evaluate(parsed[key], operand, no_rollup)
-        except ValueError:
-            pass  # a link path in a formula: not this seam's step (S2)
+        except (ValueError, ArithmeticError):
+            pass  # a link path in a formula (S2) or Decimal arithmetic failure leaves None
     return result
 
 
@@ -210,8 +210,9 @@ def backfill_field(db: Session, target: Field) -> int:
             values = compute_formulas(fields, record.data, {})
             if key not in values:
                 return written  # the target is repaired or not a live formula
-            _write_value(db, record, target.id, values[key])
-            written += 1
+            for field_id, amount in values.items():
+                _write_value(db, record, UUID(field_id), amount)
+                written += 1
         db.flush()
 
 
@@ -245,16 +246,23 @@ def _write_value(db: Session, record: Record, field_id: UUID, amount: Decimal | 
         row.value = stored
 
 
+_STORED_DECIMAL_QUANTUM = Decimal("0.000000000000000001")
+
+
 def _stored_decimal(amount: Decimal | None) -> dict[str, Any] | None:
     """The JSON shape a record stores for a decimal: the canonical string the value
     column holds for a decimal result (``fields.validation``), or null for no value."""
 
-    if amount is None:
+    if amount is None or not amount.is_finite():
         return None
     try:
-        canonical = _canonical_decimal(str(amount), "value")
-    except ValueError:
-        # The record's decimal shape holds at most 18 fractional digits; a result
-        # outside it (an unrounded division) stores no value rather than failing save.
+        with localcontext() as context:
+            context.prec = 80
+            quantized = amount.quantize(_STORED_DECIMAL_QUANTUM, rounding=ROUND_HALF_UP)
+            rendered = format(quantized, "f")
+        canonical = _canonical_decimal(rendered, "value")
+    except (ValueError, ArithmeticError):
+        # The record's decimal shape holds at most 38 integer digits and 18 fractional
+        # digits; a result outside it stores no value rather than failing save.
         return None
     return cast("dict[str, Any] | None", canonical)
