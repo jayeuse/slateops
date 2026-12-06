@@ -414,6 +414,15 @@ export function recordSaveErrorMessage(
   return formatGuardRefusalMessage(error) ?? apiErrorMessage(error, fallback);
 }
 
+/**
+ * The error a save form hands to its reference line: a guard's refusal is a
+ * message for the person to act on, so it carries no "give this reference to
+ * your administrator" footer. Any other failure keeps its reference.
+ */
+export function referenceableSaveError(error: unknown): unknown {
+  return getGuardRefusal(error) ? undefined : error;
+}
+
 const moduleGuardConflictSchema = z
   .object({
     code: z.enum(["guard_name_conflict", "limit_reached"]),

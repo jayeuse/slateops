@@ -31,6 +31,7 @@ import type {
 import {
   recordGuardWarnings,
   recordSaveErrorMessage,
+  referenceableSaveError,
 } from "../adapters/guards-api";
 import { RecordGuardWarnings } from "../../shared/components/record-sheet";
 import {
@@ -439,7 +440,8 @@ export function RecordDetailsControls({
         if (Object.keys(errors).length === 0)
           setError(
             recordSaveErrorMessage(caught, "The record could not be saved."),
-            caught,
+            // A refused save is not a failure to report: no reference line.
+            referenceableSaveError(caught),
           );
       }
     } finally {

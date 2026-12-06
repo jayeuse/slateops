@@ -7,6 +7,7 @@ import {
   deleteUndoFailure,
   inPlaceFailure,
 } from "../../../src/components/systems/openview/domain/record-inplace-change";
+import { referenceableSaveError } from "../../../src/components/systems/openview/adapters/guards-api";
 import { formatImportRowIssue } from "../../../src/components/systems/platform/adapters/record-import-api";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
@@ -165,4 +166,21 @@ test("AC-U12-5 formatImportRowIssue highlights guard_refused issues while preser
       message: "Employee is required.",
     }),
   ).toBe("Row 4: Employee is required.");
+});
+
+test("a guard refusal carries no error reference line, other failures keep theirs", () => {
+  const refused = makeGuardRefusedError([
+    { guard_id: guard1Id, record_id: recordId, message: "Too many units" },
+  ]);
+  expect(referenceableSaveError(refused)).toBeUndefined();
+
+  const server = new ApiError(
+    500,
+    "Server error",
+    null,
+    undefined,
+    undefined,
+    "req-1",
+  );
+  expect(referenceableSaveError(server)).toBe(server);
 });

@@ -10,6 +10,7 @@ import type {
 import {
   recordGuardWarnings,
   recordSaveErrorMessage,
+  referenceableSaveError,
 } from "../adapters/guards-api";
 import { createOpenViewRecord } from "../adapters/records-api";
 import { RecordGuardWarnings } from "../../shared/components/record-sheet";
@@ -163,7 +164,8 @@ function CreateForm({
         // Guard messages are server-authored; other errors use the shared plain copy.
         setError(
           recordSaveErrorMessage(caught, "The record could not be created."),
-          caught,
+          // A refused save is not a failure to report: no reference line.
+          referenceableSaveError(caught),
         );
     } finally {
       setPending(null);
