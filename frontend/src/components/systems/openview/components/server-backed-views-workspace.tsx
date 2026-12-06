@@ -62,7 +62,12 @@ import {
   type OpenViewRecord,
   type OpenViewSavedView,
 } from "../adapters/views-api";
-import { authMeOptions } from "../adapters/openview-queries";
+import {
+  allFieldsOptions,
+  authMeOptions,
+  moduleFieldKeys,
+} from "../adapters/openview-queries";
+import type { CalculatedField } from "../adapters/calculated-fields-api";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
@@ -185,6 +190,20 @@ import {
 import { useCreatedRecord } from "../hooks/use-created-record";
 import { RecordCreateDialog } from "./record-create-dialog";
 import { ModulePageSwitch } from "./module-page-switch";
+import { ModuleAutomations } from "./module-automations";
+import {
+  CalculatedFieldEditor,
+  type CalculatedFieldEditorField,
+} from "./calculated-field-editor";
+import {
+  CalculatedFieldDeleteDialog,
+  type CalculatedFieldDeleteTarget,
+} from "./calculated-field-delete-dialog";
+import {
+  afterCreateColumnOutcome,
+  appendCalculatedColumnToDefinition,
+  resolveDisplayFields,
+} from "../domain/calculated-column-steps";
 import {
   ModuleSheets,
   RecordSheetsPanel,
@@ -419,6 +438,8 @@ export default function ServerBackedViewsWorkspace({
   const reportsTab = searchParams.get("tab") === "reports";
   // The page's Sheets view lists its module sheets (docs/specs/sheets.md P2).
   const sheetsTab = searchParams.get("tab") === "sheets";
+  // The page's Automations view lists manager-owned calculated fields.
+  const automationsTab = searchParams.get("tab") === "automations";
   const requestedReport = searchParams.get("report");
   const requestedCopy = searchParams.get("copy");
   const resource = useServerViewsResource(requestedModule);
@@ -734,6 +755,40 @@ export default function ServerBackedViewsWorkspace({
     source?.departmentId,
     moduleId,
   );
+  // Calculated fields belong to the whole module and require department-level
+  // manage (or admin), never module-only manage.
+  const canManageCalculated = canManageOpenView(
+    identity.data,
+    source?.departmentId,
+  );
+  useEffect(() => {
+    if (!automationsTab || !catalog || !moduleId || identity.isPending) return;
+    if (canManageCalculated) return;
+    if (requestedModule && requestedModule !== moduleId) return;
+    startNavigation(() =>
+      router.replace(
+        serializeOpenViewUrl({
+          section: "views",
+          module: moduleId,
+          view: isUuid(requestedView) ? requestedView : undefined,
+          record: isUuid(requestedRecord) ? requestedRecord : undefined,
+          changes: requestedChanges ?? undefined,
+        }) as Route,
+        { scroll: false },
+      ),
+    );
+  }, [
+    automationsTab,
+    canManageCalculated,
+    catalog,
+    identity.isPending,
+    moduleId,
+    requestedChanges,
+    requestedModule,
+    requestedRecord,
+    requestedView,
+    router,
+  ]);
   const recordLevel =
     source && moduleId
       ? openViewLevel(identity.data, source.departmentId, moduleId)
@@ -1354,12 +1409,11 @@ export default function ServerBackedViewsWorkspace({
       activeInspectionContext.offset + activeInspectionContext.rows.length <
         activeInspectionContext.total),
   );
-  const displayFields = draft.presentation.columnFieldIds.flatMap((fieldId) => {
-    const field = fields.find(
-      (candidate) => candidate.id === fieldId && queryFieldIds.has(fieldId),
-    );
-    return field ? [field] : [];
-  });
+  const displayFields = resolveDisplayFields(
+    fields,
+    draft.definition.columns,
+    draft.presentation.columnFieldIds,
+  );
   const isCardPresentation =
     presentationLayout === "grid" || presentationLayout === "gallery";
   const visibleFields = displayFields.length
@@ -2746,6 +2800,167 @@ export default function ServerBackedViewsWorkspace({
     sheetCountQuery.data && !exportAccessDenied
       ? sheetCountQuery.data.total
       : null;
+  const allFieldsQuery = useQuery({
+    ...allFieldsOptions(moduleId ?? ""),
+    enabled: Boolean(moduleId && canManageCalculated),
+  });
+  const allModuleFields = useMemo(
+    () =>
+      allFieldsQuery.data && !exportAccessDenied ? allFieldsQuery.data : [],
+    [allFieldsQuery.data, exportAccessDenied],
+  );
+  const calculatedFields = useMemo(
+    () => allModuleFields.filter((field) => field.type === "calculated"),
+    [allModuleFields],
+  );
+  const automationsCount =
+    canManageCalculated && allFieldsQuery.data && !exportAccessDenied
+      ? calculatedFields.length
+      : null;
+  const [calculatedEditor, setCalculatedEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    mode: "create" | "edit";
+    existingField?: CalculatedFieldEditorField;
+  } | null>(null);
+  const [calculatedDelete, setCalculatedDelete] = useState<{
+    moduleId: string;
+    moduleName: string;
+    field: CalculatedFieldDeleteTarget;
+  } | null>(null);
+  const calculatedEditorOpenerRef = useRef<HTMLElement | null>(null);
+  const calculatedDeleteOpenerRef = useRef<HTMLElement | null>(null);
+  const [pendingCreatedField, setPendingCreatedField] = useState<{
+    moduleId: string;
+    field: CalculatedField;
+    phase: "append-column" | "show-column";
+    focusHeader: boolean;
+  } | null>(null);
+  const [pendingFocusFieldId, setPendingFocusFieldId] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    setPendingFocusFieldId(null);
+    setPendingCreatedField((current) =>
+      current && current.moduleId === moduleId ? current : null,
+    );
+  }, [moduleId]);
+  const reportsActive = Boolean(reportsTab && moduleId && moduleName);
+  // Only the module the address names: a module the person cannot read keeps
+  // the Records view's notice, never another module's sheets (SH-67).
+  const sheetsActive = Boolean(
+    sheetsTab && moduleId && moduleName && requestedModule === moduleId,
+  );
+  const automationsActive = Boolean(
+    automationsTab &&
+    moduleId &&
+    moduleName &&
+    requestedModule === moduleId &&
+    canManageCalculated,
+  );
+  // Reports, Sheets, or Automations: the Records view's list, statuses and actions rest.
+  const otherViewActive = reportsActive || sheetsActive || automationsActive;
+  useEffect(() => {
+    if (!pendingCreatedField || pendingCreatedField.moduleId !== moduleId) {
+      return;
+    }
+    if (pendingCreatedField.phase === "append-column") {
+      updateDefinition((current) =>
+        appendCalculatedColumnToDefinition(current, pendingCreatedField.field),
+      );
+      setPendingCreatedField((current) =>
+        current ? { ...current, phase: "show-column" } : null,
+      );
+      return;
+    }
+    const outcome = afterCreateColumnOutcome({
+      field: pendingCreatedField.field,
+      columnFieldIds: draft.presentation.columnFieldIds,
+      visibleFieldIds: visibleFields.map((field) => field.id),
+    });
+    updatePresentationFieldVisibility(pendingCreatedField.field.id, true);
+    setRecordChanges((value) => value + 1);
+    if (outcome.statusMessage) {
+      setNotice(outcome.statusMessage);
+    } else if (
+      pendingCreatedField.focusHeader &&
+      !isCardPresentation &&
+      !narrowList
+    ) {
+      setPendingFocusFieldId(pendingCreatedField.field.id);
+    }
+    setPendingCreatedField(null);
+  }, [pendingCreatedField, moduleId]);
+
+  useEffect(() => {
+    if (!pendingFocusFieldId) return;
+    const trigger = document.querySelector<HTMLElement>(
+      `[data-calculated-field-trigger="${CSS.escape(pendingFocusFieldId)}"]`,
+    );
+    if (!trigger) return;
+    setPendingFocusFieldId(null);
+    if (trigger.getClientRects().length > 0) {
+      trigger.focus();
+    }
+  }, [pendingFocusFieldId, tableFields, otherViewActive]);
+
+  const resolveCalculatedTrigger = (trigger: HTMLElement | null) =>
+    trigger ??
+    (typeof document !== "undefined" &&
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null);
+
+  const openAddCalculated = (trigger: HTMLElement | null) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    calculatedEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setCalculatedEditor({ moduleId, moduleName, mode: "create" });
+  };
+
+  const openEditCalculated = (
+    field: CalculatedFieldEditorField,
+    trigger: HTMLElement | null,
+  ) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    calculatedEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setCalculatedEditor({
+      moduleId,
+      moduleName,
+      mode: "edit",
+      existingField: field,
+    });
+  };
+
+  const openDeleteCalculated = (
+    field: CalculatedFieldDeleteTarget,
+    trigger: HTMLElement | null,
+  ) => {
+    if (!canManageCalculated || !moduleId || !moduleName) return;
+    calculatedDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setCalculatedDelete({ moduleId, moduleName, field });
+  };
+
+  const handleCalculatedSaved = async (
+    saved: CalculatedField,
+    mode: "create" | "edit",
+  ) => {
+    const targetModuleId = saved.moduleId;
+    await Promise.all(
+      moduleFieldKeys(targetModuleId).map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+    if (mode === "create") {
+      setPendingCreatedField({
+        moduleId: targetModuleId,
+        field: saved,
+        phase: "append-column",
+        focusHeader: !otherViewActive,
+      });
+    } else {
+      setRecordChanges((value) => value + 1);
+    }
+  };
   // The dialog keeps its module and name, so a refused read that hides the
   // catalog does not close it or drop the draft.
   const [reportDialog, setReportDialog] = useState<{
@@ -2946,9 +3161,15 @@ export default function ServerBackedViewsWorkspace({
           : sheetCount === 0
             ? "no sheets yet"
             : `${sheetCount} ${sheetCount === 1 ? "sheet" : "sheets"}`
-        : recordTotal === null
-          ? null
-          : `${recordTotal} ${recordTotal === 1 ? "record" : "records"}`,
+        : automationsActive
+          ? automationsCount === null
+            ? null
+            : automationsCount === 0
+              ? "no calculated fields yet"
+              : `${automationsCount} ${automationsCount === 1 ? "calculated field" : "calculated fields"}`
+          : recordTotal === null
+            ? null
+            : `${recordTotal} ${recordTotal === 1 ? "record" : "records"}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -3213,15 +3434,7 @@ export default function ServerBackedViewsWorkspace({
       ) : null}
     </>
   ) : null;
-  const reportsActive = Boolean(reportsTab && moduleId && moduleName);
-  // Only the module the address names: a module the person cannot read keeps
-  // the Records view's notice, never another module's sheets (SH-67).
-  const sheetsActive = Boolean(
-    sheetsTab && moduleId && moduleName && requestedModule === moduleId,
-  );
-  // Reports or Sheets: the Records view's list, statuses and actions rest.
-  const otherViewActive = reportsActive || sheetsActive;
-  const pageHref = (tab: "records" | "reports" | "sheets") =>
+  const pageHref = (tab: "records" | "reports" | "sheets" | "automations") =>
     serializeOpenViewUrl({
       section: "views",
       module: moduleId,
@@ -3233,13 +3446,25 @@ export default function ServerBackedViewsWorkspace({
     moduleId && moduleName ? (
       <ModulePageSwitch
         moduleName={moduleName}
-        view={reportsTab ? "reports" : sheetsActive ? "sheets" : "records"}
+        view={
+          reportsTab
+            ? "reports"
+            : sheetsActive
+              ? "sheets"
+              : automationsActive
+                ? "automations"
+                : "records"
+        }
         recordsHref={pageHref("records")}
         reportsHref={pageHref("reports")}
         sheetsHref={pageHref("sheets")}
+        automationsHref={
+          canManageCalculated ? pageHref("automations") : undefined
+        }
         recordCount={recordTotal}
         reportCount={reportCount}
         sheetCount={sheetCount}
+        automationsCount={canManageCalculated ? automationsCount : undefined}
       />
     ) : null;
   // Item 6: its status holds the meta text's place while it is active, even
@@ -3407,6 +3632,97 @@ export default function ServerBackedViewsWorkspace({
           canCreate={identity.data ? identity.data.role !== "guest" : false}
         />
       ) : null}
+      {automationsActive && moduleId && moduleName ? (
+        <ModuleAutomations
+          key={moduleId}
+          moduleName={moduleName}
+          calculatedFields={calculatedFields}
+          allFields={allModuleFields}
+          loading={allFieldsQuery.isPending}
+          error={allFieldsQuery.isError ? allFieldsQuery.error : null}
+          onRetry={() => void allFieldsQuery.refetch()}
+          onAdd={() => openAddCalculated(null)}
+          onEdit={(field) => openEditCalculated(field, null)}
+          onDelete={(field) => openDeleteCalculated(field, null)}
+        />
+      ) : null}
+      {calculatedEditor &&
+      canManageCalculated &&
+      calculatedEditor.moduleId === moduleId ? (
+        <CalculatedFieldEditor
+          moduleId={calculatedEditor.moduleId}
+          moduleName={calculatedEditor.moduleName}
+          fields={allModuleFields}
+          rows={listRows}
+          primaryFieldId={draft.presentation.primaryFieldId}
+          region={displayRegion}
+          mode={calculatedEditor.mode}
+          existingField={calculatedEditor.existingField}
+          fieldsLoading={allFieldsQuery.isPending}
+          fieldsError={allFieldsQuery.isError && !allFieldsQuery.data}
+          onRetryFields={() => void allFieldsQuery.refetch()}
+          onSaved={(saved) =>
+            void handleCalculatedSaved(saved, calculatedEditor.mode)
+          }
+          onClose={() => setCalculatedEditor(null)}
+          onReloadField={async () => {
+            await Promise.all(
+              moduleFieldKeys(calculatedEditor.moduleId).map((queryKey) =>
+                queryClient.invalidateQueries({ queryKey }),
+              ),
+            );
+          }}
+          returnFocus={calculatedEditorOpenerRef}
+        />
+      ) : null}
+      <CalculatedFieldDeleteDialog
+        field={
+          canManageCalculated &&
+          calculatedDelete &&
+          calculatedDelete.moduleId === moduleId
+            ? calculatedDelete.field
+            : null
+        }
+        moduleName={calculatedDelete?.moduleName ?? moduleName ?? ""}
+        onClose={() => setCalculatedDelete(null)}
+        onDeleted={async (_field, statusMessage) => {
+          const targetModuleId = calculatedDelete?.moduleId ?? moduleId;
+          setCalculatedDelete(null);
+          if (targetModuleId) {
+            await Promise.all(
+              moduleFieldKeys(targetModuleId).map((queryKey) =>
+                queryClient.invalidateQueries({ queryKey }),
+              ),
+            );
+          }
+          setRecordChanges((value) => value + 1);
+          setNotice(statusMessage);
+        }}
+        onEditDependent={(dependent) => {
+          if (!moduleId || !moduleName) return;
+          const target =
+            allModuleFields.find(
+              (candidate) => candidate.id === dependent.id,
+            ) ?? fields.find((candidate) => candidate.id === dependent.id);
+          setCalculatedDelete(null);
+          calculatedEditorOpenerRef.current = calculatedDeleteOpenerRef.current;
+          setCalculatedEditor({
+            moduleId,
+            moduleName,
+            mode: "edit",
+            existingField: target ?? {
+              id: dependent.id,
+              moduleId,
+              name: dependent.name,
+              type: "calculated",
+              required: false,
+              position: 0,
+              config: {},
+            },
+          });
+        }}
+        returnFocus={calculatedDeleteOpenerRef}
+      />
       {reportDialog ? (
         <ReportRecipeEditor
           moduleId={reportDialog.moduleId}
@@ -3980,6 +4296,15 @@ export default function ServerBackedViewsWorkspace({
                         }
                         busyRecordId={listBusy?.recordId ?? null}
                         onOpenRecord={openRecordFromResults}
+                        onAddCalculated={
+                          canManageCalculated ? openAddCalculated : null
+                        }
+                        onEditCalculated={
+                          canManageCalculated ? openEditCalculated : null
+                        }
+                        onDeleteCalculated={
+                          canManageCalculated ? openDeleteCalculated : null
+                        }
                         onPageIndexChange={(pageIndex) => {
                           if (rowPageLoading || pendingAction) return;
                           const pageSize =
