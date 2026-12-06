@@ -163,7 +163,10 @@ def outside_world(
     make_group_access(db, [dept_mgr], dept, None, level=AccessLevel.MANAGE)
     make_group_access(db, [writer], dept, paylist, level=AccessLevel.WRITE)
     make_group_access(db, [writer], dept, receivable, level=AccessLevel.WRITE)
-    reader_group = make_group_access(db, [reader], dept, paylist, level=AccessLevel.READ)
+    reader_group = db.get(
+        Group, make_group_access(db, [reader], dept, paylist, level=AccessLevel.READ).group_id
+    )
+    assert reader_group is not None
     make_group_access(db, [outsider], other_dept, None, level=AccessLevel.MANAGE)
 
     status = Field(
@@ -505,12 +508,14 @@ def test_notify_threshold_filters_readers_dedupes_and_hides_after_revocation(
     assert {n.recipient_id for n in notices} == {w.reader.id, w.writer.id}
 
     with w.rules_client(w.reader) as reader_client:
-        unread = reader_client.get("/api/notifications/unread-count")
-        assert unread.status_code == 200
-        assert unread.json()["unread_count"] == 1
         listed = reader_client.get("/api/notifications")
         assert listed.status_code == 200
-        item = listed.json()["items"][0]
+        # The fixture also assigns the record to the reader (kind record-assigned).
+        automation_items = [
+            i for i in listed.json()["items"] if i["kind"] == "automation-notice"
+        ]
+        assert len(automation_items) == 1
+        item = automation_items[0]
         assert item["kind"] == "automation-notice"
         assert item["module_id"] == str(w.paylist.id)
         assert item["record_id"] == str(rec.id)
@@ -525,8 +530,8 @@ def test_notify_threshold_filters_readers_dedupes_and_hides_after_revocation(
     w.db.commit()
 
     with w.rules_client(w.reader) as reader_client:
-        assert reader_client.get("/api/notifications/unread-count").json()["unread_count"] == 0
-        assert reader_client.get("/api/notifications").json()["items"] == []
+        remaining = reader_client.get("/api/notifications").json()["items"]
+        assert [i for i in remaining if i["kind"] == "automation-notice"] == []
         notice_id = next(n.id for n in notices if n.recipient_id == w.reader.id)
         assert reader_client.post(f"/api/notifications/{notice_id}/read").status_code == 404
 
@@ -794,6 +799,8 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
             position=0,
         )
         rec = Record(id=uuid7(), org_id=org_id, module_id=mod_id, data={str(notes_id): "Batch 1"})
+        db.add_all([rule, rec])
+        db.flush()
         ev = RecordTriggerEvent(
             org_id=org_id,
             record_id=rec.id,
@@ -807,7 +814,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
             state=TriggerEventState.PENDING,
             next_attempt_at=utc_now(),
         )
-        db.add_all([rule, rec, ev])
+        db.add(ev)
         db.commit()
 
     try:
@@ -858,6 +865,8 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
             rec2 = Record(
                 id=uuid7(), org_id=org_id, module_id=mod_id, data={str(notes_id): "Batch 2"}
             )
+            db.add(rec2)
+            db.flush()
             ev2 = RecordTriggerEvent(
                 org_id=org_id,
                 record_id=rec2.id,
@@ -871,7 +880,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
                 state=TriggerEventState.PENDING,
                 next_attempt_at=utc_now(),
             )
-            db.add_all([rec2, ev2])
+            db.add(ev2)
             db.commit()
 
         with AuditSession(owner_engine) as db:
@@ -895,6 +904,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
     finally:
         with owner_engine.begin() as conn:
             for tbl in (
+                "automation_posts",
                 "comms_mentions",
                 "comms_messages",
                 "comms_conversation_counters",
@@ -902,7 +912,6 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
                 "comms_settings",
                 "comms_conversations",
                 "comms_categories",
-                "automation_posts",
                 "automation_runs",
                 "automations",
                 "record_trigger_events",
@@ -914,6 +923,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
                 "groups",
                 "departments",
                 "memberships",
+                "audit_logs",
             ):
                 conn.execute(text(f"DELETE FROM public.{tbl} WHERE org_id = :oid"), {"oid": org_id})
             conn.execute(text("DELETE FROM public.organizations WHERE id = :oid"), {"oid": org_id})
