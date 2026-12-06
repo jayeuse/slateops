@@ -3235,8 +3235,20 @@
           "value": {
             "anyOf": [
               {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
               },
               {
                 "type": "null"
@@ -3246,8 +3258,7 @@
           }
         },
         "required": [
-          "record_id",
-          "value"
+          "record_id"
         ],
         "title": "CalculatedFieldPreview",
         "type": "object"
@@ -3287,7 +3298,7 @@
         "type": "object"
       },
       "CalculatedFieldWarning": {
-        "description": "A D9 disclosure warning; none are produced in S1 (no rollups yet).",
+        "description": "A D9 disclosure warning when some readers of this module cannot read a source.",
         "properties": {
           "code": {
             "title": "Code",
@@ -12966,6 +12977,39 @@
         "title": "LimitUse",
         "type": "object"
       },
+      "LinkCreateRequest": {
+        "additionalProperties": false,
+        "description": "Manager-added in-department link creation request (spec 3.3, D4).",
+        "properties": {
+          "multiple_sources": {
+            "title": "Multiple Sources",
+            "type": "boolean"
+          },
+          "multiple_targets": {
+            "title": "Multiple Targets",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "target_module_id": {
+            "format": "uuid",
+            "title": "Target Module Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "target_module_id",
+          "multiple_targets",
+          "multiple_sources"
+        ],
+        "title": "LinkCreateRequest",
+        "type": "object"
+      },
       "LinkPreview": {
         "additionalProperties": false,
         "properties": {
@@ -17705,6 +17749,204 @@
           "record"
         ],
         "title": "RecordBatchUpdated",
+        "type": "object"
+      },
+      "RecordCalculatedExplanation": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "operands": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedOperand"
+            },
+            "title": "Operands",
+            "type": "array"
+          }
+        },
+        "title": "RecordCalculatedExplanation",
+        "type": "object"
+      },
+      "RecordCalculatedField": {
+        "properties": {
+          "explanation": {
+            "$ref": "#/components/schemas/RecordCalculatedExplanation"
+          },
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repair_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Reason"
+          },
+          "result_type": {
+            "title": "Result Type",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "needs_repair"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "name",
+          "kind",
+          "result_type",
+          "state"
+        ],
+        "title": "RecordCalculatedField",
+        "type": "object"
+      },
+      "RecordCalculatedLink": {
+        "properties": {
+          "aggregate_value": {
+            "title": "Aggregate Value"
+          },
+          "can_read_linked_module": {
+            "title": "Can Read Linked Module",
+            "type": "boolean"
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function"
+          },
+          "link_id": {
+            "format": "uuid",
+            "title": "Link Id",
+            "type": "string"
+          },
+          "link_name": {
+            "title": "Link Name",
+            "type": "string"
+          },
+          "linked_count": {
+            "title": "Linked Count",
+            "type": "integer"
+          },
+          "linked_module_id": {
+            "format": "uuid",
+            "title": "Linked Module Id",
+            "type": "string"
+          },
+          "linked_module_name": {
+            "title": "Linked Module Name",
+            "type": "string"
+          },
+          "linked_records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedLinkedRecord"
+            },
+            "title": "Linked Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "link_id",
+          "link_name",
+          "linked_module_id",
+          "linked_module_name",
+          "linked_count",
+          "can_read_linked_module"
+        ],
+        "title": "RecordCalculatedLink",
+        "type": "object"
+      },
+      "RecordCalculatedLinkedRecord": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "RecordCalculatedLinkedRecord",
+        "type": "object"
+      },
+      "RecordCalculatedOperand": {
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "label"
+        ],
+        "title": "RecordCalculatedOperand",
+        "type": "object"
+      },
+      "RecordCalculatedResponse": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCalculatedField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "title": "RecordCalculatedResponse",
         "type": "object"
       },
       "RecordCardCreate": {
@@ -43043,7 +43285,7 @@
     },
     "/api/calculated-fields/{field_id}": {
       "delete": {
-        "description": "Soft-close a calculated field; later active fields move up so positions stay\ndense from 0. A field another calculated field reads is refused with its\ndependents (spec 3.2, section 6).",
+        "description": "Soft-close a calculated field; refuses if another calculated field reads it.",
         "operationId": "close_calculated_field",
         "parameters": [
           {
@@ -43101,7 +43343,7 @@
         ]
       },
       "patch": {
-        "description": "Rename a calculated field or save a new expression: a valid expression clears\n``repair`` and recomputes every live record in the same transaction (D16, AC-3).",
+        "description": "Rename a calculated field or save a new expression; clears repair and backfills.",
         "operationId": "update_calculated_field",
         "parameters": [
           {
@@ -59220,6 +59462,66 @@
         ]
       }
     },
+    "/api/links/{field_id}": {
+      "delete": {
+        "description": "Soft-close a manager-added link; refuses bound Sandbox links or in-use links (spec 3.3).",
+        "operationId": "close_module_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Module Link",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
     "/api/me/calendar-sources": {
       "get": {
         "operationId": "list_my_calendar_sources_api_me_calendar_sources_get",
@@ -59754,7 +60056,7 @@
     },
     "/api/modules/{module_id}/calculated-field-checks": {
       "post": {
-        "description": "The editor's live check: the stored expression, its kind and result type, a\npreview on the first live record, and the D9 warnings (none in S1). Writes nothing.",
+        "description": "The editor's live check: stored expression, kind, result type, preview, D9 warnings.",
         "operationId": "check_module_calculated_field",
         "parameters": [
           {
@@ -59831,7 +60133,7 @@
     },
     "/api/modules/{module_id}/calculated-fields": {
       "post": {
-        "description": "Append a calculated field owned by the module's department (D4) and backfill\nevery live record in the same transaction (AC-3).",
+        "description": "Append a calculated field owned by the module's department (D4) and backfill.",
         "operationId": "create_module_calculated_field",
         "parameters": [
           {
@@ -60045,6 +60347,83 @@
         "summary": "Preview Module Close",
         "tags": [
           "lifecycle"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/links": {
+      "post": {
+        "description": "Create a manager-owned link between two live modules of the same department (D4, AC-5).",
+        "operationId": "create_module_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Module Link",
+        "tags": [
+          "automations"
         ]
       }
     },
@@ -61947,6 +62326,73 @@
         "summary": "Update Record",
         "tags": [
           "records"
+        ]
+      }
+    },
+    "/api/records/{record_id}/calculated": {
+      "get": {
+        "description": "Return calculated values and access-aware explanations for one record (spec 3.5).",
+        "operationId": "get_record_calculated",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordCalculatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Record Calculated",
+        "tags": [
+          "automations"
         ]
       }
     },
