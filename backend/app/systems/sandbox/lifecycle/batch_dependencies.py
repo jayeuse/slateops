@@ -383,6 +383,8 @@ def load_purge_dependencies(
                     "match",
                     "conditions",
                     "required_field_id",
+                    "status_field_id",
+                    "moves",
                     "message",
                     "enabled",
                     "position",

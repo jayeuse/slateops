@@ -284,7 +284,7 @@ def _run_one_rule(
                 db, record=created, parent=event, action_budget=root.action_budget
             )
             changes.append(
-                RecordChange(record=created, previous_data=None, event=created_child)
+                RecordChange(record=created, event=created_child, created=True)
             )
             if created_child is None:
                 changes_without_event.add(created.id)

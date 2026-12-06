@@ -48,6 +48,8 @@ class RecordChange:
     previous_data: dict[str, Any] | None = None
     event: RecordTriggerEvent | None = None
     old_parent_ids: tuple[UUID, ...] = ()
+    # True only for a write that makes the record; status paths judge it as a start.
+    created: bool = False
 
 
 @dataclass(frozen=True)

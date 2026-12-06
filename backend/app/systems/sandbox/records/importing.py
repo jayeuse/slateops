@@ -227,7 +227,7 @@ def create_import_records(db: Session, module_id: UUID, rows: list[PreparedImpor
                 )
                 settle_records(
                     db,
-                    [RecordChange(record=record, previous_data=None, event=event)],
+                    [RecordChange(record=record, event=event, created=True)],
                     cause=record_cause(),
                     loaded_fields=fields,
                 )
