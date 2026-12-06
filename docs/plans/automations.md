@@ -1,6 +1,6 @@
 # Automations plan
 
-> **Status: in progress (2026-12-06), PR #146 and #147. PR 1 (S0 to S3) is built; PR 2 to PR 4 are open.**
+> **Status: in progress (2026-12-06), PR #146, #147 and #148. PR 1 (S0 to S3) is built; PR 2 (S4, S5) is in review as #148; PR 3 and PR 4 are open.**
 
 ## Outcome
 

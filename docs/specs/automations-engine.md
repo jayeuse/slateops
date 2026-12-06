@@ -1,6 +1,6 @@
 # Automations: rules engine and outside actions (S4, S5)
 
-> **Status: approved (2026-12-06).**
+> **Status: in progress (2026-12-06), PR #148.**
 
 Technical contract for slices S4 and S5 of the [automations plan](../plans/automations.md) (PR 2). The plan's decisions D1 to D18 are fixed; this spec says how to build them on top of the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md) and its [screens spec](automations-calculated-fields-ui.md). It covers AC-11 (automation and trigger writes), AC-12 to AC-17, AC-19, AC-20 and the rules part of AC-24, plus engine criteria AC-E1 to AC-E13. Labels: **[O]** observed in code on `feat/automations-pr2` (base `c526379a`), **[P]** proposed here.
 

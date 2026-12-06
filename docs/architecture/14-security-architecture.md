@@ -184,6 +184,8 @@ response. Neither path retains a Session or pooled connection through publisher
 HTTP I/O, and neither makes network delivery atomic with SQL. See the
 [protected runtime boundary](../../SECURITY.md#current-opencomms-runtime-boundary).
 
+Rule text is data, never code: message templates substitute display values of fields the rule's module exposes and never mention anyone, notification text lives in the run summary and is filtered at read time by the reader's current access, and a rule is bounded by 50 rules per module, 10 conditions, 10 actions, 50 notify recipients, the shared event depth stop of 10 and the shared action budget ([`automations/engine.py`](../../backend/app/systems/sandbox/automations/engine.py), [`validate.py`](../../backend/app/systems/sandbox/automations/validate.py)).
+
 Resource bounds remain concrete, not throughput guarantees. The
 [SSE hub](../../backend/app/systems/platform/events/hub.py) uses queues of 32,
 four streams per user and a process ceiling of
