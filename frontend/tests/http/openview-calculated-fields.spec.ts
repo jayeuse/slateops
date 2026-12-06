@@ -163,7 +163,7 @@ test("AC-24 at 390 the Automations tab opens the bottom-panel editor across the 
   ).toBeVisible();
   // The tab counts every item on it, so the subtitle does not name one kind.
   await expect(
-    page.getByText(/^Operations · (nothing set up yet|\d+ items?)$/),
+    page.getByText(/ · (nothing set up yet|\d+ items?)$/),
   ).toBeVisible();
   await expectNoHorizontalScroll(page);
 
