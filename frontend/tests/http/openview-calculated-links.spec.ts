@@ -171,6 +171,7 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Remaining");
+  await dialog.getByRole("button", { name: "Write" }).click();
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   const chips = dialog.getByRole("group", { name: "Insert a field" });
   const linked = dialog.getByRole("group", { name: "Linked records" });

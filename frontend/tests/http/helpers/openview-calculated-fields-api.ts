@@ -343,10 +343,69 @@ export async function installCalculatedFieldsApi(
     return null;
   };
 
-  const storedExpression = (expression: string) =>
+  const moduleNameById = new Map<string, string>([
+    [calculatedFieldIds.module, "Paylist"],
+    [calculatedFieldIds.receivableModule, "Receivable"],
+  ]);
+
+  const storedExpression = (expression: string, targetModuleId: string) =>
     expression.replace(/\{([^}]*)\}/g, (whole, token: string) => {
+      const trimmed = token.trim();
+      if (trimmed.includes(" → ")) {
+        const [linkOrModRaw, fieldRaw] = trimmed.split(" → ");
+        const linkOrMod = (linkOrModRaw ?? "").trim().toLowerCase();
+        const fieldName = (fieldRaw ?? "").trim().toLowerCase();
+        for (const link of state.links) {
+          if (link.module_id === targetModuleId) {
+            if (link.name.trim().toLowerCase() === linkOrMod) {
+              const targetField = state.fields.find(
+                (f) =>
+                  f.module_id === link.relationship_target_module_id &&
+                  f.name.trim().toLowerCase() === fieldName,
+              );
+              if (targetField) {
+                return `{l:${link.id}:out:${targetField.id}}`;
+              }
+            }
+          } else if (link.relationship_target_module_id === targetModuleId) {
+            const sourceModName = (
+              moduleNameById.get(link.module_id) ?? link.name
+            )
+              .trim()
+              .toLowerCase();
+            if (
+              sourceModName === linkOrMod ||
+              link.name.trim().toLowerCase() === linkOrMod
+            ) {
+              const sourceField = state.fields.find(
+                (f) =>
+                  f.module_id === link.module_id &&
+                  f.name.trim().toLowerCase() === fieldName,
+              );
+              if (sourceField) {
+                return `{l:${link.id}:in:${sourceField.id}}`;
+              }
+            }
+          }
+        }
+        return whole;
+      }
       const field = fieldForToken(token);
-      return field ? `{f:${field.id}}` : whole;
+      if (field) return `{f:${field.id}}`;
+      const folded = trimmed.toLowerCase();
+      for (const link of state.links) {
+        if (link.relationship_target_module_id === targetModuleId) {
+          const sourceModName = (
+            moduleNameById.get(link.module_id) ?? link.name
+          )
+            .trim()
+            .toLowerCase();
+          if (sourceModName === folded) {
+            return `{l:${link.id}:in}`;
+          }
+        }
+      }
+      return whole;
     });
 
   const calculatedValues = (moduleId: string) => {
@@ -635,7 +694,7 @@ export async function installCalculatedFieldsApi(
         return route.fulfill({ status: 422, json: { detail: refusal } });
       return route.fulfill({
         json: {
-          expression: body.expression,
+          expression: storedExpression(body.expression, targetModuleId),
           kind:
             targetModuleId === calculatedFieldIds.receivableModule
               ? "rollup"
@@ -682,7 +741,7 @@ export async function installCalculatedFieldsApi(
         type: "calculated",
         position: state.fields.length,
         config: {
-          expression: storedExpression(body.expression),
+          expression: storedExpression(body.expression, targetModuleId),
           kind:
             targetModuleId === calculatedFieldIds.receivableModule
               ? "rollup"

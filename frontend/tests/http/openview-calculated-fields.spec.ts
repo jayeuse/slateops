@@ -65,6 +65,7 @@ test("AC-3 a department manager adds a calculated field from the Paylist table h
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Take-home pay");
+  await dialog.getByRole("button", { name: "Write" }).click();
 
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   const chips = dialog.getByRole("group", { name: "Insert a field" });
@@ -184,6 +185,7 @@ test("AC-26 a field in repair shows Needs repair and blank cells, and Edit opens
     calculated: [
       {
         ...takeHome,
+        expression: `{f:${calculatedFieldIds.salary}} - {f:00000000-0000-4000-8000-000000000c99}`,
         repair: { reason: "field_closed", field_id: calculatedFieldIds.tax },
       },
     ],
@@ -257,6 +259,7 @@ test("refusal-marking a not_numeric 422 marks the typed field and shows the aler
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Bad total");
+  await dialog.getByRole("button", { name: "Write" }).click();
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   await expression.fill("{Employee} - {Tax}");
   await dialog.getByRole("button", { name: "Add field" }).click();
@@ -270,4 +273,96 @@ test("refusal-marking a not_numeric 422 marks the typed field and shows the aler
   // The typed text stays after the refusal.
   await expect(expression).toHaveValue("{Employee} - {Tax}");
   await expect(dialog).toBeVisible();
+});
+
+test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switches views losslessly, refuses mixed precedence in Write, and fits 390px", async ({
+  page,
+}) => {
+  const api = await installCalculatedFieldsApi(page);
+  await page.goto(listUrl);
+  await expect(recordRow(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Add calculated field" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New calculated field for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Build" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await dialog
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Take-home pay");
+  await dialog
+    .getByRole("combobox", { name: "First field" })
+    .selectOption(calculatedFieldIds.salary);
+  await dialog.getByRole("button", { name: "Add step" }).click();
+  await dialog
+    .getByRole("combobox", { name: "Step 1 operator" })
+    .selectOption("-");
+  await dialog
+    .getByRole("combobox", { name: "Step 1 field" })
+    .selectOption(calculatedFieldIds.tax);
+
+  await expect(
+    dialog.getByText("Take-home pay = Salary minus Tax"),
+  ).toBeVisible();
+  await expect(dialog.getByText("Example: Lina Ford → 17750")).toBeVisible();
+
+  // Build -> Write -> Build preserves rows and prints explicit parentheses.
+  await dialog.getByRole("button", { name: "Write" }).click();
+  const expression = dialog.getByRole("textbox", { name: "Expression" });
+  await expect(expression).toHaveValue("({Salary} - {Tax})");
+  await dialog.getByRole("button", { name: "Build" }).click();
+  await expect(
+    dialog.getByRole("combobox", { name: "First field" }),
+  ).toHaveValue(calculatedFieldIds.salary);
+  await expect(
+    dialog.getByRole("combobox", { name: "Step 1 field" }),
+  ).toHaveValue(calculatedFieldIds.tax);
+
+  // Mixed precedence typed in Write disables Build and keeps text untouched.
+  await dialog.getByRole("button", { name: "Write" }).click();
+  await expression.fill("{Salary} + {Tax} * 2");
+  await expect(
+    dialog.getByText(
+      "Not available for this formula: It mixes operators in a way the builder cannot show.",
+    ),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Build" })).toBeDisabled();
+  await expect(expression).toHaveValue("{Salary} + {Tax} * 2");
+
+  // Restoring a buildable formula re-enables Build and saves from Build.
+  await expression.fill("({Salary} - {Tax})");
+  await expect(dialog.getByRole("button", { name: "Build" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Build" }).click();
+  await dialog.getByRole("button", { name: "Add field" }).click();
+  await expect(dialog).toBeHidden();
+
+  expect(api.state.creates).toEqual([
+    { name: "Take-home pay", expression: "({Salary} - {Tax})" },
+  ]);
+
+  // AC-B5: at 390px, the builder fits inside the bottom panel with >=44px controls.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(automationsUrl);
+  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await expect(dialog).toBeVisible();
+  const firstField = dialog.getByRole("combobox", { name: "First field" });
+  const addStep = dialog.getByRole("button", { name: "Add step" });
+  await addStep.click();
+  const stepOp = dialog.getByRole("combobox", { name: "Step 1 operator" });
+  const stepField = dialog.getByRole("combobox", { name: "Step 1 field" });
+
+  for (const control of [firstField, addStep, stepOp, stepField]) {
+    const box = await control.boundingBox();
+    expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  await expectNoHorizontalScroll(page);
+  const dialogFits = await dialog.evaluate(
+    (node) => node.scrollWidth <= node.clientWidth,
+  );
+  expect(dialogFits).toBe(true);
 });
