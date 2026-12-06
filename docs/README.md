@@ -20,6 +20,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [access-ui-ux-pass](specs/access-ui-ux-pass.md) | done | #60 |
 | [automations-calculated-fields](specs/automations-calculated-fields.md) | in progress (S1 to S3 built) | #147 |
 | [automations-calculated-fields-ui](specs/automations-calculated-fields-ui.md) | in progress (S1 built) | #147 |
+| [automations-engine](specs/automations-engine.md) | approved (S4, S5) | — |
 | [boards-relayout](specs/boards-relayout.md) | done | #69 |
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
