@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.access.users.models import Membership
+from app.systems.sandbox.calculated import settle as settle_module
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records import batch_router
@@ -118,8 +119,11 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     def module_fields(_db: Session, _module_id: UUID) -> list[Field]:
         return [salary, take_home]
 
+    # The single routes reach the seam through the guard wrapper, which imports it at call
+    # time; the batch route binds it by name.
+    monkeypatch.setattr(settle_module, "settle_records", settle)
+    monkeypatch.setattr(batch_router, "settle_records", settle)
     for binding in (records_router, batch_router):
-        monkeypatch.setattr(binding, "settle_records", settle)
         monkeypatch.setattr(binding, "_module_fields", module_fields)
     monkeypatch.setattr(
         batch_router, "require_fresh_module_access", lambda *_args, **_kwargs: actor
