@@ -255,7 +255,7 @@ def test_rollup_backfills_and_recomputes_on_child_lifecycle(rollup_world: _Rollu
 
     rem_resp = w.client.post(
         f"/api/modules/{w.receivable.id}/calculated-fields",
-        json={"name": "Remaining", "expression": "{Budget} - SUM({Receivable.Salary})"},
+        json={"name": "Remaining", "expression": "{Budget} - SUM({Receivable → Salary})"},
     )
     assert rem_resp.status_code == 201, rem_resp.text
     rem_id = UUID(rem_resp.json()["id"])
@@ -269,7 +269,7 @@ def test_rollup_backfills_and_recomputes_on_child_lifecycle(rollup_world: _Rollu
 
     gross_sum = w.client.post(
         f"/api/modules/{w.receivable.id}/calculated-fields",
-        json={"name": "Total Gross", "expression": "SUM({Receivable.Gross})"},
+        json={"name": "Total Gross", "expression": "SUM({Receivable → Gross})"},
     )
     assert gross_sum.status_code == 201, gross_sum.text
     gross_sum_id = UUID(gross_sum.json()["id"])
@@ -330,7 +330,7 @@ def test_lookup_fanout_relink_and_display_labels(rollup_world: _RollupWorld) -> 
 
     status_lk = w.client.post(
         f"/api/modules/{w.paylist.id}/calculated-fields",
-        json={"name": "Parent Status", "expression": "{Receivable.Status}"},
+        json={"name": "Parent Status", "expression": "{Receivable → Status}"},
     )
     assert status_lk.status_code == 201, status_lk.text
     status_lk_id = UUID(status_lk.json()["id"])
@@ -375,8 +375,8 @@ def test_record_calculated_explanation_and_d9_warning(rollup_world: _RollupWorld
 
     w = rollup_world
     check = w.client.post(
-        f"/api/modules/{w.receivable.id}/calculated-fields/check",
-        json={"name": "Remaining", "expression": "{Budget} - SUM({Receivable.Salary})"},
+        f"/api/modules/{w.receivable.id}/calculated-field-checks",
+        json={"name": "Remaining", "expression": "{Budget} - SUM({Receivable → Salary})"},
     )
     assert check.status_code == 200, check.text
     assert [warning["code"] for warning in check.json()["warnings"]] == [
@@ -385,7 +385,7 @@ def test_record_calculated_explanation_and_d9_warning(rollup_world: _RollupWorld
 
     w.client.post(
         f"/api/modules/{w.receivable.id}/calculated-fields",
-        json={"name": "Remaining", "expression": "{Budget} - SUM({Receivable.Salary})"},
+        json={"name": "Remaining", "expression": "{Budget} - SUM({Receivable → Salary})"},
     )
     rec = w.client.post(
         "/api/records",
@@ -421,6 +421,7 @@ def test_record_calculated_explanation_and_d9_warning(rollup_world: _RollupWorld
 
 def test_parallel_child_saves_serialize_on_parent_lock(
     relationship_http_fixture: RelationshipHTTPFixture,
+    request: pytest.FixtureRequest,
 ) -> None:
     """AC-6 / spec 4.3: two concurrent child saves wait on parent lock and compute exact SUM."""
 
@@ -459,11 +460,59 @@ def test_parallel_child_saves_serialize_on_parent_lock(
             },
         )
 
+    extra_records: list[str] = []
+
+    def drop_fields() -> None:
+        from sqlalchemy import text
+
+        with fixture.owner_engine.begin() as conn:
+            ids = {"salary": salary_id, "rollup": rollup_id}
+            for record_id in extra_records:
+                conn.execute(
+                    text("DELETE FROM public.relationship_edges WHERE source_record_id = :id"),
+                    {"id": record_id},
+                )
+                conn.execute(
+                    text(
+                        "DELETE FROM public.record_trigger_events "
+                        "WHERE org_id = :org AND depth > 0"
+                    ),
+                    {"org": fixture.org_id},
+                )
+                conn.execute(
+                    text("DELETE FROM public.record_trigger_events WHERE record_id = :id"),
+                    {"id": record_id},
+                )
+                conn.execute(
+                    text("DELETE FROM public.audit_logs WHERE entity_id = :id"), {"id": record_id}
+                )
+                conn.execute(
+                    text("DELETE FROM public.records WHERE id = :id"), {"id": record_id}
+                )
+            conn.execute(
+                text("DELETE FROM public.calculated_values WHERE field_id IN (:salary, :rollup)"),
+                ids,
+            )
+            conn.execute(
+                text("DELETE FROM public.fields WHERE id IN (:salary, :rollup)"),
+                ids,
+            )
+
+    # Runs before the fixture's own teardown, which knows nothing of these two fields.
+    request.addfinalizer(drop_fields)
+    with fixture.owner_engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE public.fields SET relationship_multiple_sources = true WHERE id = :id"
+            ),
+            {"id": graph.field_id},
+        )
     c1, c2 = fixture.client(), fixture.client()
     p2 = c2.post(
         "/api/records",
         json={"module_id": str(graph.source_module_id), "data": {str(salary_id): 100}},
     ).json()
+    extra_records.append(p2["id"])
     c2.post(
         "/api/relationships",
         json={
@@ -472,9 +521,20 @@ def test_parallel_child_saves_serialize_on_parent_lock(
             "target_record_id": str(graph.target_id),
         },
     )
+    linked = c2.post(
+        "/api/relationships",
+        json={
+            "field_id": str(graph.field_id),
+            "source_record_id": str(graph.source_id),
+            "target_record_id": str(graph.target_id),
+        },
+    )
+    assert linked.status_code == 201, linked.text
     rev1_resp = c1.get(f"/api/records/{graph.source_id}").json()
 
-    pause = StatementPause(fixture.runtime_engine, "SELECT records.id")
+    pause = StatementPause(
+        fixture.runtime_engine, "SELECT relationship_edges.target_record_id AS parent_id"
+    )
     started: list[tuple[threading.Thread, list[Any]]] = []
     try:
         started.append(
@@ -486,7 +546,9 @@ def test_parallel_child_saves_serialize_on_parent_lock(
                 )
             )
         )
-        assert pause.paused.wait(WAIT), "first request did not pause while holding parent lock"
+        assert pause.paused.wait(WAIT), (
+            f"first request did not pause while holding parent lock: {started[0][1]!r}"
+        )
         started.append(
             start(
                 lambda: c2.patch(

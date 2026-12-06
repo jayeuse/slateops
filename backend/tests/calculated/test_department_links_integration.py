@@ -44,6 +44,7 @@ from tests.sandbox_publications.support import (
     bound_department,
     bound_field,
     bound_module,
+    publish_revision,
     publish_structure,
     publishable_document,
 )
@@ -106,13 +107,17 @@ def link_world(integration_owner_db: Session) -> LinkWorld:
     db.add_all([salary, budget])
     manager = add_user(db, "link-manager")
     make_group_access(db, [manager], dept, level=AccessLevel.MANAGE)
+    # Readable, so the refusal under test is the department rule, not a hidden module.
+    make_group_access(db, [manager], other_dept, other_mod, level=AccessLevel.READ)
     module_manager = add_user(db, "link-module-manager")
     make_group_access(db, [module_manager], dept, paylist, level=AccessLevel.MANAGE)
     make_group_access(db, [module_manager], dept, receivable, level=AccessLevel.READ)
     writer = add_user(db, "link-writer")
     make_group_access(db, [writer], dept, paylist, level=AccessLevel.WRITE)
+    make_group_access(db, [writer], dept, receivable, level=AccessLevel.READ)
     guest = add_user(db, "link-guest", role=UserRole.GUEST)
     make_group_access(db, [guest], dept, paylist, level=AccessLevel.READ)
+    make_group_access(db, [guest], dept, receivable, level=AccessLevel.READ)
     admin = add_user(db, "link-admin", role=UserRole.ADMIN)
     outsider = add_user(db, "link-outsider")
     db.flush()
@@ -282,7 +287,13 @@ def test_delete_manager_link_and_refuse_bound_or_in_use_link(link_world: LinkWor
 
         rollup_resp = client.post(
             f"/api/modules/{link_world.receivable.id}/calculated-fields",
-            json={"name": "Total Pay", "expression": "SUM({Receivable Link.Salary})"},
+            json={
+                "name": "Total Pay",
+                # An incoming link is named by its source module; two links come from it.
+                "expression": (
+                    f"SUM({{{link_world.paylist.module_name} via Receivable Link → Salary}})"
+                ),
+            },
         )
         assert rollup_resp.status_code == 201, rollup_resp.text
         rollup_id = rollup_resp.json()["id"]
@@ -324,9 +335,9 @@ def test_sandbox_publish_keeps_manager_link_and_rollup_open(
             }
         )
     )
-    publish_structure(db, document)
+    publisher, _ = publish_structure(db, document)
     source_mod = bound_module(db, sample_mod_id)
-    target_mod = bound_module(db, "sample-budget")
+    target_mod = bound_module(db, "sample-equipment")
     dept = bound_department(db, "sample-operations")
     salary = bound_field(db, "field", f"{sample_mod_id}:{salary_design_id}")
 
@@ -372,7 +383,7 @@ def test_sandbox_publish_keeps_manager_link_and_rollup_open(
     db.add(rollup)
     db.flush()
 
-    publish_structure(db, document)
+    publish_revision(db, publisher, document, "again")
     db.expire_all()
     assert db.get(Field, mgr_link.id) is not None and not db.get(Field, mgr_link.id).is_deleted
     assert db.get(Field, rollup.id) is not None and not db.get(Field, rollup.id).is_deleted

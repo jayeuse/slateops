@@ -16,6 +16,9 @@ POST records 16 -> 14, GET 7 -> 6, PATCH 17 -> 15, POST link 13 -> 12, PUT 15 ->
 New budgets, before -> after: GET links 6 -> 4, DELETE link 13 -> 10, batch update
 29 -> 23 for one item and 53 -> 41 for three; each further item costs only its own
 record reads and writes.
+
+Automations S2 (2026-12): the batch route reads each module's calculated fields with the
+fields it already loads, so batch update falls 23 -> 22 for one item and 41 -> 38 for three.
 """
 
 from __future__ import annotations
@@ -62,8 +65,8 @@ BUDGETS = {
     "PUT /api/relationships/fields/{field_id}/sources/{source_record_id}": 14,
     "GET /api/relationships": 4,
     "DELETE /api/relationships/{relationship_id}": 10,
-    "POST /api/records/batch-update (1 item)": 23,
-    "POST /api/records/batch-update (3 items)": 41,
+    "POST /api/records/batch-update (1 item)": 22,
+    "POST /api/records/batch-update (3 items)": 38,
 }
 
 
