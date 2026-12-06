@@ -1,0 +1,406 @@
+import { expect, test } from "@playwright/test";
+
+import { ApiContractError, ApiError } from "../../../src/lib/api";
+import {
+  createModuleAutomation,
+  deleteModuleAutomation,
+  getModuleAutomation,
+  getModuleAutomationRefusal,
+  listAutomationRuns,
+  listAutomationTargets,
+  listDepartmentAutomations,
+  listModuleAutomations,
+  updateModuleAutomation,
+} from "../../../src/components/systems/openview/adapters/rules-api";
+import { installSyncFetch as installFetch } from "../helpers/fake-fetch";
+
+const moduleId = "00000000-0000-4000-8000-000000000a01";
+const deptId = "00000000-0000-4000-8000-000000000d01";
+const targetModuleId = "00000000-0000-4000-8000-000000000a02";
+const automationId = "00000000-0000-4000-8000-000000000b01";
+const runId = "00000000-0000-4000-8000-000000000c01";
+const recordId = "00000000-0000-4000-8000-000000000c02";
+const fieldId = "00000000-0000-4000-8000-000000000f01";
+const linkFieldId = "00000000-0000-4000-8000-000000000f02";
+const targetFieldId = "00000000-0000-4000-8000-000000000f03";
+const channelId = "00000000-0000-4000-8000-000000000e01";
+const boardId = "00000000-0000-4000-8000-000000000e02";
+const stageId = "00000000-0000-4000-8000-000000000e03";
+const groupId = "00000000-0000-4000-8000-000000000e04";
+const userId = "00000000-0000-4000-8000-000000000e05";
+const timestamp = "2026-12-06T08:00:00Z";
+
+function wireAutomation(overrides: Record<string, unknown> = {}) {
+  return {
+    id: automationId,
+    module_id: moduleId,
+    module_name: "Paylist",
+    name: "Create disbursement",
+    enabled: false,
+    enabled_by: null,
+    when_kind: "threshold-crossed",
+    when_field_id: fieldId,
+    when_condition: {
+      left: `{f:${fieldId}}`,
+      operator: "=",
+      right: { literal: "opt-approved" },
+    },
+    match: "all",
+    conditions: [],
+    actions: [
+      {
+        kind: "create_record",
+        module_id: targetModuleId,
+        link_field_id: linkFieldId,
+        values: [{ field_id: targetFieldId, value: { copy: fieldId } }],
+      },
+    ],
+    repair: null,
+    position: 0,
+    last_run: { state: "succeeded", created_at: timestamp },
+    created_at: timestamp,
+    updated_at: timestamp,
+    performed_by: userId,
+    ...overrides,
+  };
+}
+
+function wirePagination(total = 1) {
+  return {
+    limit: 25,
+    offset: 0,
+    count: total,
+    total,
+    has_more: false,
+    total_is_capped: false,
+  };
+}
+
+test("list, get, create, update (If-Match), and delete module automations map OpenAPI wire contracts", async () => {
+  const requests: Array<{
+    url: string;
+    method: string;
+    headers: Headers;
+    body: string | null;
+  }> = [];
+  let step = 0;
+  const mock = installFetch((input, init) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const method = (init?.method ?? "GET").toUpperCase();
+    requests.push({
+      url,
+      method,
+      headers: new Headers(init?.headers),
+      body: typeof init?.body === "string" ? init.body : null,
+    });
+    step += 1;
+    if (step === 1) {
+      return Response.json({
+        items: [wireAutomation()],
+        pagination: wirePagination(1),
+      });
+    }
+    if (step === 2) {
+      return Response.json(wireAutomation());
+    }
+    if (step === 3) {
+      return Response.json(wireAutomation(), { status: 201 });
+    }
+    if (step === 4) {
+      return Response.json(
+        wireAutomation({
+          enabled: true,
+          enabled_by: userId,
+          updated_at: "2026-12-06T09:00:00Z",
+        }),
+      );
+    }
+    return new Response(null, { status: 204 });
+  });
+
+  try {
+    const page = await listModuleAutomations(moduleId, {
+      limit: 25,
+      offset: 0,
+      sortBy: "position",
+      sortOrder: "asc",
+    });
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({
+      id: automationId,
+      moduleId,
+      moduleName: "Paylist",
+      name: "Create disbursement",
+      enabled: false,
+      whenKind: "threshold-crossed",
+      whenFieldId: fieldId,
+      lastRun: { state: "succeeded", createdAt: timestamp },
+    });
+    expect(requests[0]!.url).toContain(`/api/modules/${moduleId}/automations?`);
+    expect(requests[0]!.url).toContain("sort_by=position");
+    expect(requests[0]!.url).toContain("sort_order=asc");
+
+    const single = await getModuleAutomation(automationId);
+    expect(single.id).toBe(automationId);
+    expect(requests[1]!.url).toBe(`/api/automations/${automationId}`);
+
+    const created = await createModuleAutomation({
+      moduleId,
+      name: "Create disbursement",
+      whenKind: "threshold-crossed",
+      whenFieldId: fieldId,
+      whenCondition: {
+        left: `{f:${fieldId}}`,
+        operator: "=",
+        right: { literal: "opt-approved" },
+      },
+      match: "all",
+      conditions: [],
+      actions: [
+        {
+          kind: "create_record",
+          moduleId: targetModuleId,
+          linkFieldId,
+          values: [{ fieldId: targetFieldId, value: { copy: fieldId } }],
+        },
+      ],
+    });
+    expect(created.enabled).toBe(false);
+    expect(requests[2]!.method).toBe("POST");
+    expect(requests[2]!.url).toBe(`/api/modules/${moduleId}/automations`);
+    expect(JSON.parse(requests[2]!.body!)).not.toHaveProperty("enabled");
+
+    const updated = await updateModuleAutomation({
+      automationId,
+      updatedAt: timestamp,
+      enabled: true,
+    });
+    expect(updated.enabled).toBe(true);
+    expect(requests[3]!.method).toBe("PATCH");
+    expect(requests[3]!.url).toBe(`/api/automations/${automationId}`);
+    expect(requests[3]!.headers.get("If-Match")).toBe(timestamp);
+
+    await deleteModuleAutomation(automationId);
+    expect(requests[4]!.method).toBe("DELETE");
+    expect(requests[4]!.url).toBe(`/api/automations/${automationId}`);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("lists automation runs, department automations, and module targets", async () => {
+  const requests: string[] = [];
+  let step = 0;
+  const mock = installFetch((input) => {
+    requests.push(typeof input === "string" ? input : input.toString());
+    step += 1;
+    if (step === 1) {
+      return Response.json({
+        items: [
+          {
+            id: runId,
+            created_at: timestamp,
+            record_id: recordId,
+            record_title: "March payroll",
+            state: "stopped_loop",
+            message: "Stopped: loop (10 steps)",
+            summary: [{ index: 0, kind: "set_field", outcome: "skipped" }],
+            posts: [{ state: "failed", failure: "poster_cannot_post" }],
+          },
+        ],
+        pagination: wirePagination(1),
+      });
+    }
+    if (step === 2) {
+      return Response.json({
+        items: [wireAutomation()],
+        pagination: wirePagination(1),
+      });
+    }
+    return Response.json({
+      modules: [
+        {
+          id: targetModuleId,
+          name: "Disbursement",
+          fields: [
+            {
+              id: targetFieldId,
+              name: "Amount",
+              type: "decimal",
+              required: true,
+              options: null,
+            },
+          ],
+          links_to_this: [
+            {
+              id: linkFieldId,
+              name: "Paylist",
+              multiple_targets: false,
+              multiple_sources: true,
+            },
+          ],
+        },
+      ],
+      channels: [{ id: channelId, name: "payroll" }],
+      board: { id: boardId, stages: [{ id: stageId, name: "To do" }] },
+      groups: [{ id: groupId, name: "Payroll" }],
+      people: [{ id: userId, name: "Mara" }],
+    });
+  });
+
+  try {
+    const runs = await listAutomationRuns(automationId, {
+      state: "stopped_loop",
+    });
+    expect(runs.items[0]).toEqual({
+      id: runId,
+      createdAt: timestamp,
+      recordId,
+      recordTitle: "March payroll",
+      state: "stopped_loop",
+      message: "Stopped: loop (10 steps)",
+      summary: [{ index: 0, kind: "set_field", outcome: "skipped" }],
+      posts: [{ state: "failed", failure: "poster_cannot_post" }],
+    });
+    expect(requests[0]).toContain(`/api/automations/${automationId}/runs?`);
+    expect(requests[0]).toContain("state=stopped_loop");
+
+    const deptRules = await listDepartmentAutomations(deptId, {
+      sortBy: "module",
+    });
+    expect(deptRules.items).toHaveLength(1);
+    expect(requests[1]).toContain(`/api/departments/${deptId}/automations?`);
+    expect(requests[1]).toContain("sort_by=module");
+
+    const targets = await listAutomationTargets(moduleId);
+    expect(targets).toEqual({
+      modules: [
+        {
+          id: targetModuleId,
+          name: "Disbursement",
+          fields: [
+            {
+              id: targetFieldId,
+              name: "Amount",
+              type: "decimal",
+              required: true,
+              options: null,
+            },
+          ],
+          linksToThis: [
+            {
+              id: linkFieldId,
+              name: "Paylist",
+              multipleTargets: false,
+              multipleSources: true,
+            },
+          ],
+        },
+      ],
+      channels: [{ id: channelId, name: "payroll" }],
+      board: { id: boardId, stages: [{ id: stageId, name: "To do" }] },
+      groups: [{ id: groupId, name: "Payroll" }],
+      people: [{ id: userId, name: "Mara" }],
+    });
+    expect(requests[2]).toBe(`/api/modules/${moduleId}/automation-targets`);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("rejects create responses that return enabled true or mismatched module id", async () => {
+  const mock = installFetch(() =>
+    Response.json(wireAutomation({ enabled: true }), { status: 201 }),
+  );
+  try {
+    await expect(
+      createModuleAutomation({
+        moduleId,
+        name: "Notify",
+        whenKind: "record-created",
+        whenFieldId: null,
+        whenCondition: null,
+        match: "all",
+        conditions: [],
+        actions: [
+          {
+            kind: "notify",
+            userIds: [userId],
+            groupIds: [],
+            userFieldIds: [],
+            message: "Created",
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(ApiContractError);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("classifies 403 edition_required, 409 conflicts, 412, 422 automation_invalid, and 428 refusals", () => {
+  expect(
+    getModuleAutomationRefusal(
+      new ApiError(
+        403,
+        "Automations are available in Office.",
+        { code: "edition_required", feature: "automations" },
+        "edition_required",
+      ),
+    ),
+  ).toEqual({
+    kind: "edition_required",
+    message: "Automations are available in Office.",
+  });
+
+  for (const code of [
+    "name_conflict",
+    "limit_reached",
+    "automation_needs_repair",
+    "poster_cannot_post",
+  ] as const) {
+    expect(
+      getModuleAutomationRefusal(
+        new ApiError(409, "Conflict", { code, message: "Conflict" }, code),
+      ),
+    ).toEqual({ kind: code, code, message: "Conflict" });
+  }
+
+  expect(
+    getModuleAutomationRefusal(
+      new ApiError(
+        422,
+        "Target field is not writable",
+        {
+          code: "automation_invalid",
+          message: "Target field is not writable",
+          path: "actions[0].field_id",
+          reason: "target_not_writable",
+        },
+        "automation_invalid",
+      ),
+    ),
+  ).toEqual({
+    kind: "automation_invalid",
+    code: "automation_invalid",
+    message: "Target field is not writable",
+    path: "actions[0].field_id",
+    reason: "target_not_writable",
+  });
+
+  expect(
+    getModuleAutomationRefusal(new ApiError(412, "Automation changed")),
+  ).toEqual({
+    kind: "stale_automation",
+    status: 412,
+    message: "Automation changed",
+  });
+
+  expect(
+    getModuleAutomationRefusal(new ApiError(428, "If-Match required")),
+  ).toEqual({
+    kind: "missing_precondition",
+    status: 428,
+    message: "If-Match required",
+  });
+});

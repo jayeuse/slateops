@@ -164,6 +164,24 @@ const rows: {
       timeLabel: "Scheduled",
     },
   },
+  {
+    item: {
+      ...common,
+      kind: "automation-notice",
+      subjectType: "automation_run",
+      scheduledFor: null,
+      moduleId: ids.module,
+      recordId: ids.result,
+      automationName: "Payroll alert",
+      message: null,
+    },
+    presentation: {
+      label: "Automation: Payroll alert",
+      href: `/openview?section=views&module=${ids.module}&tab=automations`,
+      actionLabel: "Open automations",
+      timeLabel: "Scheduled",
+    },
+  },
 ];
 
 for (const row of rows)

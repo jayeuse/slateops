@@ -1,0 +1,294 @@
+import { expect, test } from "@playwright/test";
+
+import type {
+  AutomationTargets,
+  ModuleAutomation,
+} from "../../../src/components/systems/openview/adapters/rules-api";
+import type { OpenViewDataSourceField } from "../../../src/components/systems/openview/adapters/views-schemas";
+import {
+  AUTOMATION_RUN_STATE_LABELS,
+  automationRunReasonText,
+  automationRunStateLabel,
+  ruleDraftSentenceParts,
+  ruleSentence,
+  ruleSentenceParts,
+} from "../../../src/components/systems/openview/domain/rule-words";
+
+const moduleId = "00000000-0000-4000-8000-000000000a01";
+const disbursementId = "00000000-0000-4000-8000-000000000a02";
+const statusId = "00000000-0000-4000-8000-000000000f01";
+const amountId = "00000000-0000-4000-8000-000000000f02";
+const budgetId = "00000000-0000-4000-8000-000000000f03";
+const ownerId = "00000000-0000-4000-8000-000000000f04";
+const linkId = "00000000-0000-4000-8000-000000000f05";
+const disbLinkId = "00000000-0000-4000-8000-000000000f06";
+const deptTierId = "00000000-0000-4000-8000-000000000f07";
+const removedId = "00000000-0000-4000-8000-000000000f99";
+const channelId = "00000000-0000-4000-8000-000000000e01";
+const stageId = "00000000-0000-4000-8000-000000000e02";
+const groupId = "00000000-0000-4000-8000-000000000e03";
+const userId = "00000000-0000-4000-8000-000000000e04";
+
+const fields: OpenViewDataSourceField[] = [
+  {
+    id: statusId,
+    moduleId,
+    name: "Status",
+    type: "select",
+    required: true,
+    position: 0,
+    config: {
+      options: [
+        { id: "opt-draft", label: "Draft" },
+        { id: "opt-approved", label: "Approved" },
+      ],
+    },
+  },
+  {
+    id: amountId,
+    moduleId,
+    name: "Amount",
+    type: "decimal",
+    required: false,
+    position: 1,
+    config: {},
+  },
+  {
+    id: budgetId,
+    moduleId,
+    name: "Budget",
+    type: "number",
+    required: false,
+    position: 2,
+    config: {},
+  },
+  {
+    id: ownerId,
+    moduleId,
+    name: "Owner",
+    type: "user",
+    required: false,
+    position: 3,
+    config: {},
+  },
+];
+
+const targets: AutomationTargets = {
+  modules: [
+    {
+      id: disbursementId,
+      name: "Disbursement",
+      fields: [],
+      linksToThis: [
+        {
+          id: disbLinkId,
+          name: "Paylist",
+          multipleTargets: false,
+          multipleSources: true,
+        },
+      ],
+    },
+  ],
+  channels: [{ id: channelId, name: "payroll" }],
+  board: {
+    id: "00000000-0000-4000-8000-000000000e10",
+    stages: [{ id: stageId, name: "To do" }],
+  },
+  groups: [{ id: groupId, name: "Payroll" }],
+  people: [{ id: userId, name: "Mara" }],
+};
+
+const deptModuleId = "00000000-0000-4000-8000-000000000a03";
+
+function makeRule(overrides: Partial<ModuleAutomation> = {}): ModuleAutomation {
+  return {
+    id: "00000000-0000-4000-8000-000000000b01",
+    moduleId,
+    moduleName: "Paylist",
+    name: "Rule",
+    enabled: false,
+    enabledBy: null,
+    whenKind: "record-created",
+    whenFieldId: null,
+    whenCondition: null,
+    match: "all",
+    conditions: [],
+    actions: [],
+    repair: null,
+    position: 0,
+    lastRun: null,
+    createdAt: "2026-12-06T08:00:00Z",
+    updatedAt: "2026-12-06T08:00:00Z",
+    performedBy: null,
+    ...overrides,
+  };
+}
+
+test("AC-E11 ruleSentence builds the Paylist approval -> Disbursement example and all 5 action clauses", () => {
+  const approvalRule = makeRule({
+    whenKind: "threshold-crossed",
+    whenFieldId: statusId,
+    whenCondition: {
+      left: `{f:${statusId}}`,
+      operator: "=",
+      right: { literal: "opt-approved" },
+    },
+    actions: [
+      {
+        kind: "create_record",
+        moduleId: disbursementId,
+        linkFieldId: disbLinkId,
+        values: [],
+      },
+    ],
+  });
+  expect(
+    ruleSentence(approvalRule, { moduleName: "Paylist", fields, targets }),
+  ).toBe(
+    "When a Paylist's Status changes to Approved → create a Disbursement linked to it",
+  );
+
+  const multiAction = makeRule({
+    whenKind: "field-changed",
+    whenFieldId: amountId,
+    match: "any",
+    conditions: [
+      { left: `{f:${amountId}}`, operator: ">", right: { literal: 500 } },
+      {
+        left: `{l:${linkId}:out:${deptTierId}}`,
+        operator: "=",
+        right: { literal: "Tier 1" },
+      },
+    ],
+    actions: [
+      {
+        kind: "set_field",
+        fieldId: statusId,
+        value: { literal: "opt-approved" },
+      },
+      {
+        kind: "notify",
+        userIds: [userId],
+        groupIds: [],
+        userFieldIds: [],
+        message: "Check",
+      },
+      { kind: "post", conversationId: channelId, message: "Posted" },
+      { kind: "board_card", title: "Follow up", description: null, stageId },
+    ],
+  });
+  expect(
+    ruleSentence(multiAction, {
+      moduleName: "Paylist",
+      fields,
+      targets,
+      links: [
+        {
+          id: linkId,
+          moduleId,
+          name: "Department",
+          targetModuleId: deptModuleId,
+        },
+      ],
+      linkedFieldsByModule: {
+        [deptModuleId]: [
+          {
+            id: deptTierId,
+            moduleId: deptModuleId,
+            name: "Tier",
+            type: "text",
+            required: false,
+            position: 0,
+            config: {},
+          },
+        ],
+      },
+    }),
+  ).toBe(
+    "When a Paylist's Amount changes, if Amount is greater than 500 or Department → Tier equals Tier 1 → set Status to Approved and notify Mara and post in #payroll and add a Board card in To do",
+  );
+});
+
+test("ruleSentenceParts and ruleDraftSentenceParts render missing parts as their kind", () => {
+  const parts = ruleSentenceParts(
+    makeRule({
+      whenKind: "threshold-crossed",
+      whenFieldId: null,
+      whenCondition: null,
+      conditions: [
+        { left: `{f:${removedId}}`, operator: "empty", right: null },
+      ],
+      actions: [],
+    }),
+    { moduleName: "", fields, targets },
+  );
+  expect(parts.map((p) => p.text).join("")).toBe(
+    "When a field reaches a value, if Removed field is empty → no action yet",
+  );
+  expect(parts.filter((p) => p.kind === "missing")).toEqual([
+    { text: "a field", kind: "missing" },
+    { text: "a value", kind: "missing" },
+    { text: "Removed field", kind: "missing" },
+    { text: "no action yet", kind: "missing" },
+  ]);
+
+  const draftParts = ruleDraftSentenceParts(
+    {
+      name: "",
+      whenKind: "record-created",
+      whenFieldId: "",
+      whenCondition: null,
+      match: "all",
+      conditions: [],
+      actions: [
+        {
+          kind: "set_field",
+          fieldId: "",
+          valueMode: "literal",
+          literal: "",
+          copyFieldId: "",
+          expression: "",
+        },
+        { kind: "post", conversationId: "", message: "" },
+      ],
+    },
+    { moduleName: "Paylist", fields, targets },
+  );
+  expect(draftParts.map((p) => p.text).join("")).toBe(
+    "When a Paylist is created → set a field to a value and post in a channel",
+  );
+  expect(draftParts.filter((p) => p.kind === "missing")).toEqual([
+    { text: "a field", kind: "missing" },
+    { text: "a value", kind: "missing" },
+    { text: "a channel", kind: "missing" },
+  ]);
+});
+
+test("formats run-state words including Stopped: loop and Refused by guard <name>", () => {
+  expect(AUTOMATION_RUN_STATE_LABELS).toEqual({
+    succeeded: "Succeeded",
+    failed: "Failed",
+    stopped_loop: "Stopped: loop",
+    skipped: "Skipped: conditions not met",
+    refused: "Refused: outside the department",
+  });
+  expect(automationRunStateLabel("stopped_loop")).toBe("Stopped: loop");
+  expect(
+    automationRunReasonText({
+      state: "failed",
+      message: "Refused by guard Budget check",
+    }),
+  ).toBe("Refused by guard Budget check");
+  expect(
+    automationRunReasonText({
+      state: "stopped_loop",
+      message: "Stopped: loop (10 steps)",
+    }),
+  ).toBe("Stopped: loop (10 steps)");
+  expect(
+    automationRunReasonText({
+      state: "refused",
+      message: null,
+    }),
+  ).toBe("Refused: outside the department");
+});

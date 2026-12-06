@@ -236,8 +236,11 @@ export type SandboxPublicationChange = {
     | "module"
     | "field"
     | "relationship"
-    | "trigger";
-  action: "create" | "update" | "close" | "reopen";
+    | "trigger"
+    | "calculated_field"
+    | "guard"
+    | "automation";
+  action: "create" | "update" | "close" | "reopen" | "needs_repair";
   sandboxId: string;
   label: string;
 };
@@ -371,8 +374,11 @@ const publicationChangeSchema: z.ZodType<SandboxPublicationChange> =
       "field",
       "relationship",
       "trigger",
+      "calculated_field",
+      "guard",
+      "automation",
     ]),
-    action: z.enum(["create", "update", "close", "reopen"]),
+    action: z.enum(["create", "update", "close", "reopen", "needs_repair"]),
     sandboxId: z.string().min(1),
     // "<150-character department name> managers · manage" (BE-SD2).
     label: z.string().min(1).max(200),

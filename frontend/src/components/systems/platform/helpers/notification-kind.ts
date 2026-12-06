@@ -71,6 +71,11 @@ export function notificationPresentation(
       href = null;
       actionLabel = "";
       break;
+    case "automation-notice":
+      label = `Automation: ${item.automationName}`;
+      href = `/openview?section=views&module=${item.moduleId}&tab=automations`;
+      actionLabel = "Open automations";
+      break;
   }
   const timeLabel =
     item.kind === "post-publish"
