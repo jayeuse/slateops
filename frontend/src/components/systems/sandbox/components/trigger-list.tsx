@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type Ref } from "react";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,9 +15,10 @@ import {
 } from "./trigger-flow";
 
 // The list pane of Triggers (docs/specs/sandbox-relayout.md S6, S7): the
-// count and New trigger in the head, a search and the All, On, and Off quick
-// filters, then one 40px row per trigger: a dot and a word for its state,
-// the name on one line, and the event as a mark and a word.
+// count and the Retiring label in the head, with the note that points at
+// OpenView → Automations under it, then a search and the All, On, and Off
+// quick filters, then one 40px row per trigger: a dot and a word for its
+// state, the name on one line, and the event as a mark and a word.
 
 export type TriggerStatusFilter = "all" | "on" | "off";
 
@@ -87,9 +88,7 @@ export function TriggerList({
   unsaved,
   incomplete,
   phone,
-  canCreate,
   onOpen,
-  onCreate,
 }: {
   listRef: Ref<HTMLElement>;
   /** The quick filter; the studio owns it, so a link can set it back. */
@@ -102,9 +101,7 @@ export function TriggerList({
   /** After Save refused: ids of changed triggers with an empty part (B1). */
   incomplete?: ReadonlySet<string> | undefined;
   phone: boolean;
-  canCreate: boolean;
   onOpen: (id: string) => void;
-  onCreate: () => void;
 }) {
   const [query, setQuery] = useState("");
   const counts = triggerStatusCounts(triggers);
@@ -126,22 +123,15 @@ export function TriggerList({
         <span className="text-muted-foreground text-sm tabular-nums">
           {triggers.length}
         </span>
-        <Button
-          variant="ghost"
-          className="ml-auto min-h-11"
-          onClick={() => {
-            // A new trigger is On and unnamed, so it shows whatever the
-            // search and filter were.
-            setQuery("");
-            onStatusChange("all");
-            onCreate();
-          }}
-          disabled={!canCreate}
-        >
-          <Plus aria-hidden="true" />
-          New trigger
-        </Button>
+        {/* Triggers retire (AC-1): the label says so, and no control adds
+            one. */}
+        <Badge variant="warning" className="ml-auto">
+          Retiring
+        </Badge>
       </div>
+      <p className="text-muted-foreground border-border border-b px-4 py-2 text-sm">
+        Triggers are retiring. Make new rules in OpenView → Automations.
+      </p>
       {/* Nothing to search or filter until a trigger exists (S27). */}
       {triggers.length ? (
         <div className="border-border flex flex-wrap items-center gap-2 border-b p-3">

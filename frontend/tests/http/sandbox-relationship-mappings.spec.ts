@@ -1563,7 +1563,7 @@ test("the bound department outline reviews blockers and reopens with explicit co
   expect(sandbox.documentWrites()).toBe(0);
 });
 
-test("an organization template replaces the empty draft only after confirmation", async ({
+test("AC-2: an organization template replaces the empty draft only after confirmation and creates no triggers", async ({
   page,
 }) => {
   const sandbox = await openAuthenticatedSandbox(page, initialDesign);
@@ -1578,6 +1578,8 @@ test("an organization template replaces the empty draft only after confirmation"
   await expect(
     dialog.getByText(/departments.*modules.*fields.*relationships/i),
   ).toBeVisible();
+  // AC-2: the dialog counts no triggers.
+  await expect(dialog.getByText(/triggers\b/i)).toHaveCount(0);
   await dialog
     .getByRole("button", { name: "Use Inventory & procurement" })
     .click();
@@ -1589,7 +1591,8 @@ test("an organization template replaces the empty draft only after confirmation"
   const document = sandbox.document();
   expect(document.design.departments.length).toBeGreaterThanOrEqual(3);
   expect(document.design.modules.length).toBeGreaterThanOrEqual(6);
-  expect(document.triggers.length).toBeGreaterThanOrEqual(3);
+  // AC-2: applying an organization template creates no triggers.
+  expect(document.triggers).toEqual([]);
   expect(document.scenarios).toEqual([]);
 });
 
@@ -1663,7 +1666,7 @@ test("an empty Sandbox can create Finance as its first department", async ({
   ).toBeVisible();
 });
 
-test("an empty trigger list explains how to start and offers no save", async ({
+test("AC-1: an empty trigger list shows the retirement note and offers no way to start one", async ({
   page,
 }) => {
   await openAuthenticatedSandbox(page, initialDesign);
@@ -1685,10 +1688,19 @@ test("an empty trigger list explains how to start and offers no save", async ({
     settings.getByRole("button", { name: "Discard changes" }),
   ).toHaveCount(0);
 
-  await page.getByRole("button", { name: "New trigger" }).click();
+  // AC-1: nobody creates a new trigger; the note points at the replacement.
   await expect(
-    settings.getByRole("button", { name: "Save triggers" }),
-  ).toBeEnabled();
+    page.getByText("Retiring", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByText(/Automations/)
+      .filter({ hasText: "OpenView" })
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "New trigger" })).toHaveCount(
+    0,
+  );
 });
 
 test("the Build canvas owns most of a wide screen and one workbench switches Structure and Properties", async ({
@@ -2037,31 +2049,21 @@ test("an empty Sandbox authors and persists a complete connected organization", 
     .getByRole("button", { name: "Connect modules", exact: true })
     .click();
   await expect(connect).toBeHidden();
+  // The last save is the relationship; read the stored document once it has
+  // landed.
+  await expect
+    .poll(() => sandbox.document().design.relationships.length)
+    .toBe(1);
 
+  // AC-1: triggers retire, so this authored organization has none, and
+  // Triggers offers no way to add one.
   await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await page.getByRole("button", { name: "New trigger" }).click();
-  await page.getByLabel("Trigger name").fill("Notify inventory intake");
-  // A new trigger starts empty (UXD-7): choose its module and its action.
-  await page
-    .getByRole("combobox", { name: "Event module", exact: true })
-    .click();
-  await page
-    .getByRole("option", { name: "Suppliers, 1 field", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Add action" }).click();
-  await page
-    .getByRole("combobox", { name: "Set field target", exact: true })
-    .click();
-  await page
-    .getByRole("option", { name: "Supplier name, Text", exact: true })
-    .click();
-  await page
-    .getByRole("region", { name: "Then", exact: true })
-    .getByRole("textbox")
-    .fill("Acme supplies");
-  await page.getByRole("button", { name: "Save triggers" }).click();
-  // The save is a request: read the stored document once it has landed.
-  await expect.poll(() => sandbox.document().triggers.length).toBe(1);
+  await expect(
+    page.getByRole("navigation", { name: "Trigger list" }),
+  ).toContainText("No triggers yet.");
+  await expect(page.getByRole("button", { name: "New trigger" })).toHaveCount(
+    0,
+  );
 
   const document = sandbox.document();
   expect(document.design.departments).toHaveLength(1);
@@ -2070,7 +2072,7 @@ test("an empty Sandbox authors and persists a complete connected organization", 
     1,
   );
   expect(document.design.relationships).toHaveLength(1);
-  expect(document.triggers).toHaveLength(1);
+  expect(document.triggers).toEqual([]);
   expect(document.scenarios).toEqual([]);
 });
 
@@ -3770,21 +3772,25 @@ test("the trigger sentence follows the unsaved rule draft", async ({
   );
 });
 
-test("unsaved Service request follow-up trigger draft fits the original viewport and theme matrix", async ({
+// AC-1: editing a stored trigger is preserved, so the draft editor still
+// holds together at every viewport and theme.
+test("an unsaved trigger edit fits the original viewport and theme matrix", async ({
   page,
 }) => {
-  await openAuthenticatedSandbox(page);
+  const sandbox = await openAuthenticatedSandbox(page);
   await page.getByRole("link", { name: "Triggers", exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Trigger details" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "New trigger" }).click();
+  const settings = page.getByRole("region", { name: "Trigger details" });
+  await page
+    .getByRole("navigation", { name: "Trigger list" })
+    .getByRole("button", { name: sandbox.document().triggers[0]!.name })
+    .click();
   await page.getByLabel("Trigger name").fill("Service request follow-up");
   await page.getByLabel("Event", { exact: true }).selectOption("field-changed");
-  const settings = page.getByRole("region", { name: "Trigger details" });
-  // Module and field pickers (TRIG-2); a new trigger starts with no module,
-  // no field, and no action (UXD-7).
+  // Module and field pickers (TRIG-2), on a stored trigger.
   const choose = async (picker: string, option: string) => {
     await settings.getByRole("combobox", { name: picker, exact: true }).click();
     await page.getByRole("option", { name: option, exact: true }).click();
@@ -3793,15 +3799,11 @@ test("unsaved Service request follow-up trigger draft fits the original viewport
   };
   await choose("Event module", "Service requests, 4 fields");
   await choose("Event field", "Status, Choice list");
-  await page.getByRole("button", { name: "Add condition" }).click();
-  await choose("Condition 1 field", "Status, Choice list");
-  await settings.getByLabel("Condition 1 operator").selectOption("=");
-  await page.getByRole("button", { name: "Add action" }).click();
-  await choose("Set field target", "Status, Choice list");
-  // Status is a select field, so its values are picked by label.
-  const values = settings.getByLabel("Value", { exact: true });
-  await values.first().selectOption({ label: "Open" });
-  await values.last().selectOption({ label: "In progress" });
+  // The stored condition takes a new fixed value.
+  await settings.getByLabel("Value", { exact: true }).first().fill("critical");
+  await expect(page.locator("[data-sandbox-save-state]")).toHaveText(
+    /· 1 unsaved trigger change$/,
+  );
 
   const views = [
     { width: 1440, height: 1080, theme: "light" },

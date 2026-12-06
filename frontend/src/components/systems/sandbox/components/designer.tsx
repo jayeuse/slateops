@@ -352,7 +352,6 @@ export function Designer({
   phoneHistory,
   savingIds,
   addHoldReason,
-  onNewTrigger,
   publishedVersionId = null,
 }: {
   initialSelected: string;
@@ -409,8 +408,6 @@ export function Designer({
    * entry and Connect show it on their controls.
    */
   addHoldReason: string | null;
-  /** "New trigger" in a module's item menu (TRIG-8); absent until wired. */
-  onNewTrigger?: (moduleId: string) => void;
   /** The latest published version, whose field types the field settings
    * warn against (FAST-5); null when nothing is published. */
   publishedVersionId?: string | null;
@@ -1634,13 +1631,6 @@ export function Designer({
               }
             : undefined
         }
-        onNewTrigger={
-          // Focus returns to the canvas while the move to Triggers waits for
-          // the save queue; Triggers then focuses its Event.
-          kind === "module" && onNewTrigger
-            ? () => onNewTrigger(target.id)
-            : undefined
-        }
       />
     );
   }
@@ -1740,7 +1730,6 @@ export function Designer({
         savingIds={create.savingMarks}
         createOpen={create.createOpen}
         newestId={create.newestShown}
-        onNewTrigger={onNewTrigger}
         {...outlineHandlers}
       />
       {selected ? (

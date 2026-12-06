@@ -166,7 +166,6 @@ export type ItemMenuAction =
   | "purge"
   | "duplicate"
   | "connect"
-  | "newTrigger"
   | "setup"
   | "delete";
 export type ItemMenuEntry = {
@@ -178,9 +177,9 @@ export type ItemMenuEntry = {
 
 /**
  * The item menu of a department, module, or field: the same in the
- * Structure tree and on the canvas (FIND-6). A module adds "Connect…" and,
- * when Triggers can take it, "New trigger" (TRIG-8); a new open department
- * adds "Setup…".
+ * Structure tree and on the canvas (FIND-6). A module adds "Connect…";
+ * a new open department adds "Setup…". Triggers retire, so no module
+ * offers a New trigger (AC-1).
  */
 export function itemMenuEntries(
   kind: ItemMenuKind,
@@ -191,7 +190,6 @@ export function itemMenuEntries(
     lifecycle: boolean;
     duplicate: boolean;
     connect: boolean;
-    newTrigger: boolean;
     /** The department has no live binding, so Setup applies. */
     setup?: boolean;
   },
@@ -212,11 +210,6 @@ export function itemMenuEntries(
     // relationships), so a closed module has no Connect… either.
     ...(kind === "module" && options.connect && !options.closed
       ? [entry("connect", "Connect…")]
-      : []),
-    // Triggers offers only open modules (`moduleChoiceGroups`), so a closed
-    // module has no New trigger (TRIG-8).
-    ...(kind === "module" && options.newTrigger && !options.closed
-      ? [entry("newTrigger", "New trigger")]
       : []),
     // The keyboard route to a new open department's Setup (FIT-1).
     ...(kind === "department" && options.setup && !options.closed
