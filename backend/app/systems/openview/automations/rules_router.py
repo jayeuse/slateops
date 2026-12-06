@@ -27,7 +27,7 @@ from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import feature_gate
 from app.systems.openview.automations import service as calc_service
-from app.systems.sandbox.automations import service, validate
+from app.systems.sandbox.automations import service, trials, validate
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.schemas import (
     AUTOMATION_LIMIT,
@@ -40,12 +40,15 @@ from app.systems.sandbox.automations.schemas import (
     AutomationRunSortField,
     AutomationSortField,
     AutomationTargetsResponse,
+    AutomationTrialRequest,
+    AutomationTrialResponse,
     AutomationUpdateRequest,
     DepartmentAutomationListRequest,
     DepartmentAutomationSortField,
 )
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.errors import RelationshipError
 from app.systems.sandbox.relationships.locking import (
     lock_modules,
@@ -383,6 +386,41 @@ def list_automation_runs(
         result = execute_standard_list(db, statement, params, AUTOMATION_RUN_LIST_SPEC)
         items = service.build_run_responses(db, module, actor, result.items)
         return AutomationRunListResponse(items=items, pagination=result.pagination)
+
+
+@router.post(
+    "/modules/{module_id}/automation-trials",
+    response_model=AutomationTrialResponse,
+    operation_id="try_module_automation",
+)
+def try_module_automation(
+    module_id: UUID,
+    payload: AutomationTrialRequest,
+    identity: Identity,
+    db: Database,
+) -> AutomationTrialResponse:
+    """Evaluate conditions and plan actions on one record without writing anything (spec 5)."""
+
+    with _database_errors(db):
+        module, actor = _managed_module(db, identity, module_id)
+        require_department_manage(db, actor, module.department_id)
+        record = db.get(Record, payload.record_id)
+        if (
+            record is None
+            or record.org_id != module.org_id
+            or record.module_id != module.id
+            or record.is_deleted
+            or record.deleted_at is not None
+        ):
+            raise HTTPException(404, detail="Record not found", headers=service.CACHE)
+        validated = validate.validate_automation_definition(
+            db=db, module=module, actor=actor, payload=payload.automation
+        )
+        result = trials.run_automation_trial(
+            db, module=module, record=record, draft=payload.automation, validated=validated
+        )
+        db.rollback()
+        return result
 
 
 @router.get(

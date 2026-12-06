@@ -5,7 +5,16 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.common.listing import StandardListRequest, StandardListResponse
 from app.common.listing.schemas import SortOrder
@@ -328,3 +337,100 @@ class AutomationTargetsResponse(BaseModel):
     board: AutomationTargetBoard | None = None
     groups: list[AutomationTargetNamed]
     people: list[AutomationTargetNamed]
+
+
+class AutomationTrialRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    record_id: UUID
+    automation: AutomationCreateRequest
+
+
+class TrialConditionResult(BaseModel):
+    index: int = Field(ge=0)
+    met: bool
+    left_value: JsonValue = None
+
+
+class TrialSetFieldAction(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    index: int = Field(ge=0)
+    kind: Literal["set_field"] = "set_field"
+    field_id: UUID
+    from_value: JsonValue = Field(default=None, alias="from")
+    to: JsonValue = None
+    outcome: str
+    reason: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_null_reason(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = dict(handler(self))
+        if data.get("reason") is None:
+            data.pop("reason", None)
+        return data
+
+
+class TrialCreateRecordAction(BaseModel):
+    index: int = Field(ge=0)
+    kind: Literal["create_record"] = "create_record"
+    module_id: UUID
+    link_field_id: UUID
+    values: dict[str, JsonValue] = Field(default_factory=dict)
+    outcome: str
+
+
+class TrialNotifyRecipient(BaseModel):
+    id: UUID
+    name: str
+
+
+class TrialNotifyAction(BaseModel):
+    index: int = Field(ge=0)
+    kind: Literal["notify"] = "notify"
+    recipient_count: int = Field(ge=0)
+    recipients: list[TrialNotifyRecipient] = Field(default_factory=list)
+    message: str
+    outcome: str
+
+
+class TrialPostAction(BaseModel):
+    index: int = Field(ge=0)
+    kind: Literal["post"] = "post"
+    channel_name: str
+    message: str
+    outcome: str
+
+
+class TrialBoardCardAction(BaseModel):
+    index: int = Field(ge=0)
+    kind: Literal["board_card"] = "board_card"
+    stage_name: str | None = None
+    title: str
+    description: str | None = None
+    outcome: str
+
+
+TrialPlannedAction = Annotated[
+    TrialSetFieldAction
+    | TrialCreateRecordAction
+    | TrialNotifyAction
+    | TrialPostAction
+    | TrialBoardCardAction,
+    Field(discriminator="kind"),
+]
+
+
+class TrialRefusal(BaseModel):
+    index: int = Field(ge=0)
+    code: str
+    message: str
+
+
+class AutomationTrialResponse(BaseModel):
+    when: str = "not_evaluated"
+    conditions_met: bool
+    conditions: list[TrialConditionResult] = Field(default_factory=list)
+    actions: list[TrialPlannedAction] = Field(default_factory=list)
+    refusals: list[TrialRefusal] = Field(default_factory=list)
+    guards_note: str = "Guards run when the rule runs."

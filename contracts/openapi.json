@@ -2687,6 +2687,95 @@
         "title": "AutomationTargetsResponse",
         "type": "object"
       },
+      "AutomationTrialRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "automation": {
+            "$ref": "#/components/schemas/AutomationCreateRequest"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "automation"
+        ],
+        "title": "AutomationTrialRequest",
+        "type": "object"
+      },
+      "AutomationTrialResponse": {
+        "properties": {
+          "actions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "board_card": "#/components/schemas/TrialBoardCardAction",
+                  "create_record": "#/components/schemas/TrialCreateRecordAction",
+                  "notify": "#/components/schemas/TrialNotifyAction",
+                  "post": "#/components/schemas/TrialPostAction",
+                  "set_field": "#/components/schemas/TrialSetFieldAction"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TrialSetFieldAction"
+                },
+                {
+                  "$ref": "#/components/schemas/TrialCreateRecordAction"
+                },
+                {
+                  "$ref": "#/components/schemas/TrialNotifyAction"
+                },
+                {
+                  "$ref": "#/components/schemas/TrialPostAction"
+                },
+                {
+                  "$ref": "#/components/schemas/TrialBoardCardAction"
+                }
+              ]
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/TrialConditionResult"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "conditions_met": {
+            "title": "Conditions Met",
+            "type": "boolean"
+          },
+          "guards_note": {
+            "default": "Guards run when the rule runs.",
+            "title": "Guards Note",
+            "type": "string"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/components/schemas/TrialRefusal"
+            },
+            "title": "Refusals",
+            "type": "array"
+          },
+          "when": {
+            "default": "not_evaluated",
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conditions_met"
+        ],
+        "title": "AutomationTrialResponse",
+        "type": "object"
+      },
       "AutomationUpdateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -28561,6 +28650,249 @@
           "uri"
         ],
         "title": "TotpResponse",
+        "type": "object"
+      },
+      "TrialBoardCardAction": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "board_card",
+            "default": "board_card",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "stage_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Name"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "title",
+          "outcome"
+        ],
+        "title": "TrialBoardCardAction",
+        "type": "object"
+      },
+      "TrialConditionResult": {
+        "properties": {
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "left_value": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "met": {
+            "title": "Met",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "index",
+          "met"
+        ],
+        "title": "TrialConditionResult",
+        "type": "object"
+      },
+      "TrialCreateRecordAction": {
+        "properties": {
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "create_record",
+            "default": "create_record",
+            "title": "Kind",
+            "type": "string"
+          },
+          "link_field_id": {
+            "format": "uuid",
+            "title": "Link Field Id",
+            "type": "string"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "index",
+          "module_id",
+          "link_field_id",
+          "outcome"
+        ],
+        "title": "TrialCreateRecordAction",
+        "type": "object"
+      },
+      "TrialNotifyAction": {
+        "properties": {
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "notify",
+            "default": "notify",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "recipient_count": {
+            "minimum": 0.0,
+            "title": "Recipient Count",
+            "type": "integer"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/TrialNotifyRecipient"
+            },
+            "title": "Recipients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "recipient_count",
+          "message",
+          "outcome"
+        ],
+        "title": "TrialNotifyAction",
+        "type": "object"
+      },
+      "TrialNotifyRecipient": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TrialNotifyRecipient",
+        "type": "object"
+      },
+      "TrialPostAction": {
+        "properties": {
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "post",
+            "default": "post",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "channel_name",
+          "message",
+          "outcome"
+        ],
+        "title": "TrialPostAction",
+        "type": "object"
+      },
+      "TrialRefusal": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "code",
+          "message"
+        ],
+        "title": "TrialRefusal",
+        "type": "object"
+      },
+      "TrialSetFieldAction": {
+        "additionalProperties": true,
         "type": "object"
       },
       "TriggerCondition": {
@@ -62600,6 +62932,83 @@
           }
         ],
         "summary": "List Automation Targets",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/modules/{module_id}/automation-trials": {
+      "post": {
+        "description": "Evaluate conditions and plan actions on one record without writing anything (spec 5).",
+        "operationId": "try_module_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Module Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationTrialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationTrialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Try Module Automation",
         "tags": [
           "automations"
         ]
