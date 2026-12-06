@@ -1,0 +1,1014 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle } from "lucide-react";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DialogFrameFooter,
+  DialogFrameHeader,
+  dialogFrameContentClass,
+} from "@/components/ui/dialog-frame";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { recordTitle } from "@/components/systems/shared/components/record-sheet";
+import { apiContractError } from "@/lib/api";
+import type { WorkspaceRegion } from "@/lib/date-time";
+import { cn } from "@/lib/utils";
+import {
+  checkCalculatedField,
+  createCalculatedField,
+  getCalculatedFieldRefusal,
+  updateCalculatedField,
+  type CalculatedField,
+  type CalculatedFieldPreview,
+  type CalculatedFieldWarning,
+} from "../adapters/calculated-fields-api";
+import { openViewReadFetch } from "../adapters/openview-access";
+import { openViewKeys } from "../adapters/openview-queries";
+import {
+  uuidSchema,
+  type OpenViewDataSourceField,
+  type OpenViewQueryFieldType,
+  type OpenViewRecord,
+} from "../adapters/views-schemas";
+import {
+  calculatedEditorExpression,
+  operandOptions,
+  refusalMarks,
+} from "../domain/calculated-expression";
+import {
+  EXPRESSION_FUNCTIONS,
+  checkExpression,
+  type ExpressionCheck,
+  type ExpressionColumn,
+} from "../domain/sheet-expression";
+import { ExpressionEditor } from "./expression-editor";
+import { formatOpenViewFieldValue } from "./live-record-cards";
+import { useNarrowScreen } from "./live-record-results";
+
+export const NARROW_PANEL_CLASS =
+  "-m-4 flex max-h-[88dvh] w-[calc(100%+2rem)] max-w-none flex-col gap-0 self-end rounded-b-none p-0";
+
+const LIVE_CHECK_DEBOUNCE_MS = 400;
+const CHECKING_INDICATOR_DELAY_MS = 400;
+
+export type CalculatedFieldEditorField = OpenViewDataSourceField & {
+  updatedAt?: string;
+};
+
+export type CalculatedFieldEditorProps = {
+  moduleId: string;
+  moduleName: string;
+  fields: readonly CalculatedFieldEditorField[];
+  rows?: readonly OpenViewRecord[];
+  primaryFieldId?: string | null;
+  region?: WorkspaceRegion;
+  mode: "create" | "edit";
+  existingField?: CalculatedFieldEditorField;
+  fieldsLoading?: boolean;
+  fieldsError?: boolean;
+  onRetryFields?: () => void;
+  onSaved: (field: CalculatedField) => void;
+  onClose: () => void;
+  onReloadField?: () =>
+    | Promise<CalculatedField | CalculatedFieldEditorField | void>
+    | CalculatedField
+    | CalculatedFieldEditorField
+    | void;
+  returnFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
+};
+
+const fieldDetailSchema = z
+  .object({
+    id: uuidSchema,
+    module_id: uuidSchema,
+    name: z.string().min(1),
+    type: z.string(),
+    required: z.boolean(),
+    position: z.number().int().min(0),
+    config: z.record(z.string(), z.unknown()),
+    added_by_department_id: uuidSchema.nullable().optional(),
+    updated_at: z.iso.datetime({ offset: true }),
+    is_deleted: z.boolean(),
+  })
+  .passthrough();
+
+async function fetchFieldWithRevision(
+  moduleId: string,
+  fieldId: string,
+  signal?: AbortSignal,
+): Promise<CalculatedFieldEditorField> {
+  const raw = await openViewReadFetch(
+    `/fields/${encodeURIComponent(uuidSchema.parse(fieldId))}`,
+    fieldDetailSchema,
+    { cache: "no-store", signal },
+  );
+  if (raw.id !== fieldId || raw.module_id !== moduleId || raw.is_deleted) {
+    throw apiContractError(raw);
+  }
+  return {
+    id: raw.id,
+    moduleId: raw.module_id,
+    name: raw.name,
+    type: raw.type as OpenViewDataSourceField["type"],
+    required: raw.required,
+    position: raw.position,
+    config: raw.config,
+    updatedAt: raw.updated_at,
+    ...(raw.added_by_department_id !== undefined
+      ? { addedByDepartmentId: raw.added_by_department_id }
+      : {}),
+  };
+}
+
+/**
+ * Reuses `checkExpression` with field ids as keys and `"."` as the decimal
+ * mark to catch syntax errors locally while leaving field/type/graph authority
+ * to the server.
+ */
+export function localCalculatedSyntaxCheck(
+  text: string,
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[],
+): ExpressionCheck {
+  if (/\{\s*\}/.test(text)) {
+    return {
+      ok: false,
+      reason: "syntax",
+      words: "Enter a field name inside {}.",
+      names: [],
+    };
+  }
+  const knownNames = new Set(
+    fields.map((field) => field.name.trim().toLowerCase()),
+  );
+  const columns: ExpressionColumn[] = fields.map((field) => ({
+    key: field.id,
+    name: field.name,
+    numeric: true,
+  }));
+  // Keep unknown `{Name}` placeholders out of `unknown_column` so the parser
+  // still catches syntax errors immediately and the server owns missing names.
+  for (const match of text.matchAll(/\{([^}]*)\}/g)) {
+    const raw = match[1].trim();
+    if (!raw) continue;
+    const folded = raw.toLowerCase();
+    if (!knownNames.has(folded)) {
+      knownNames.add(folded);
+      columns.push({ key: "__unknown__", name: raw, numeric: true });
+    }
+  }
+  return checkExpression(text, columns, ".");
+}
+
+/** Formats the preview line using the loaded row title when present. */
+export function formatCalculatedExample({
+  moduleName,
+  resultType,
+  preview,
+  fields,
+  rows,
+  primaryFieldId,
+  region,
+}: {
+  moduleName: string;
+  resultType: OpenViewQueryFieldType;
+  preview: CalculatedFieldPreview | null;
+  fields: readonly OpenViewDataSourceField[];
+  rows: readonly OpenViewRecord[];
+  primaryFieldId: string | null;
+  region: WorkspaceRegion | undefined;
+}): string {
+  if (!preview) {
+    return `The example shows here once ${moduleName} has a record.`;
+  }
+  const matched = rows.find((row) => row.id === preview.recordId);
+  const prefix = matched
+    ? `Example: ${recordTitle(matched, fields, primaryFieldId)}`
+    : `Example (first ${moduleName} record)`;
+  const valueText =
+    preview.value === null
+      ? "blank"
+      : formatOpenViewFieldValue(preview.value, resultType, region);
+  return `${prefix} → ${valueText}`;
+}
+
+/**
+ * Computes the PATCH body for edit mode so only changed fields are sent.
+ * Returns `null` when nothing changed and the field is not in repair.
+ */
+export function buildCalculatedUpdatePayload({
+  existingField,
+  name,
+  expression,
+  fields,
+}: {
+  existingField: CalculatedFieldEditorField;
+  name: string;
+  expression: string;
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[];
+}): { name?: string; expression?: string } | null {
+  const stored =
+    typeof existingField.config.expression === "string"
+      ? existingField.config.expression
+      : "";
+  const initialExpression = calculatedEditorExpression(stored, fields).trim();
+  const trimmedName = name.trim();
+  const trimmedExpression = expression.trim();
+  const nameChanged = trimmedName !== existingField.name.trim();
+  const inRepair =
+    existingField.config.repair !== undefined &&
+    existingField.config.repair !== null;
+  const expressionChanged = trimmedExpression !== initialExpression || inRepair;
+  if (!nameChanged && !expressionChanged) return null;
+  const payload: { name?: string; expression?: string } = {};
+  if (nameChanged) payload.name = trimmedName;
+  if (expressionChanged) payload.expression = trimmedExpression;
+  return payload;
+}
+
+export type CalculatedFieldEditorBodyProps = {
+  mode: "create" | "edit";
+  moduleName: string;
+  titleText: string;
+  descriptionText: string;
+  name: string;
+  onNameChange: (next: string) => void;
+  nameError: string | null;
+  nameContainerRef?: Ref<HTMLDivElement>;
+  expression: string;
+  onExpressionChange: (next: string) => void;
+  onExpressionKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onExpressionTextareaMount?: (node: HTMLTextAreaElement | null) => void;
+  markedNames: readonly string[];
+  operandFields: readonly CalculatedFieldEditorField[];
+  fieldsLoading: boolean;
+  fieldsError: boolean;
+  onRetryFields?: () => void;
+  resultLine: ReactNode;
+  warnings: readonly CalculatedFieldWarning[];
+  expressionRefusal: string | null;
+  expressionInvalid: boolean;
+  formError: string | null;
+  staleConflict: boolean;
+  reloading?: boolean;
+  onReloadField: () => void;
+  saving: boolean;
+  narrow: boolean;
+  onCancel: () => void;
+  onSubmit: () => void;
+  titleAsPlainHeading?: boolean;
+};
+
+/** Presentational form body shared between the desktop dialog and narrow bottom panel. */
+export function CalculatedFieldEditorBody({
+  mode,
+  moduleName,
+  titleText,
+  descriptionText,
+  name,
+  onNameChange,
+  nameError,
+  nameContainerRef,
+  expression,
+  onExpressionChange,
+  onExpressionKeyDown,
+  onExpressionTextareaMount,
+  markedNames,
+  operandFields,
+  fieldsLoading,
+  fieldsError,
+  onRetryFields,
+  resultLine,
+  warnings,
+  expressionRefusal,
+  expressionInvalid,
+  formError,
+  staleConflict,
+  reloading = false,
+  onReloadField,
+  saving,
+  narrow,
+  onCancel,
+  onSubmit,
+  titleAsPlainHeading = false,
+}: CalculatedFieldEditorBodyProps) {
+  const id = useId();
+  const nameId = `${id}-name`;
+  const nameErrorId = `${id}-name-error`;
+
+  const titleNode = titleAsPlainHeading ? (
+    <h2 className="text-base font-semibold">{titleText}</h2>
+  ) : (
+    <DialogTitle className={narrow ? "truncate" : undefined}>
+      {titleText}
+    </DialogTitle>
+  );
+  const descriptionNode = titleAsPlainHeading ? (
+    <p className="text-muted-foreground text-sm">{descriptionText}</p>
+  ) : (
+    <DialogDescription className={narrow ? "text-xs" : undefined}>
+      {descriptionText}
+    </DialogDescription>
+  );
+
+  const insertablesFallback = fieldsLoading ? (
+    <div aria-label="Loading fields" className="flex flex-wrap gap-1">
+      <Skeleton className="h-11 w-20 rounded-sm xl:h-6" />
+      <Skeleton className="h-11 w-24 rounded-sm xl:h-6" />
+      <Skeleton className="h-11 w-16 rounded-sm xl:h-6" />
+    </div>
+  ) : fieldsError ? (
+    <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
+      <span>Fields could not load.</span>
+      {onRetryFields ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 xl:min-h-7"
+          onClick={onRetryFields}
+        >
+          Try again
+        </Button>
+      ) : null}
+    </div>
+  ) : (
+    <p className="text-muted-foreground text-xs">
+      {moduleName} has no number fields yet.
+    </p>
+  );
+
+  const warningsSlot =
+    warnings.length > 0 ? (
+      <div role="status" className="text-warn-text flex flex-col gap-1 text-xs">
+        {warnings.map((warning) => (
+          <p key={`${warning.code}:${warning.moduleId}`}>
+            {warning.moduleName}: {warning.code}
+          </p>
+        ))}
+      </div>
+    ) : null;
+
+  const formFields = (
+    <>
+      <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+        <label htmlFor={nameId} className="text-xs font-medium">
+          Name
+        </label>
+        <Input
+          id={nameId}
+          type="text"
+          required
+          maxLength={150}
+          value={name}
+          onChange={(event) => onNameChange(event.target.value)}
+          aria-invalid={nameError ? true : undefined}
+          aria-describedby={nameError ? nameErrorId : undefined}
+        />
+        {nameError ? (
+          <p
+            id={nameErrorId}
+            role="alert"
+            className="text-danger-text flex items-start gap-1.5 text-xs"
+          >
+            <AlertCircle
+              aria-hidden="true"
+              className="mt-0.5 size-3.5 shrink-0"
+            />
+            <span>{nameError}</span>
+          </p>
+        ) : null}
+      </div>
+
+      <ExpressionEditor
+        text={expression}
+        onChange={onExpressionChange}
+        markedNames={markedNames}
+        insertables={operandFields.map((field) => ({
+          id: field.id,
+          label: `{${field.name}}`,
+          snippet: `{${field.name}}`,
+        }))}
+        functions={EXPRESSION_FUNCTIONS}
+        result={resultLine}
+        warnings={warningsSlot}
+        refusal={expressionRefusal}
+        invalid={expressionInvalid}
+        label="Expression"
+        placeholder="{Salary} - {Tax}"
+        insertablesLabel="Insert a field"
+        insertablesFallback={insertablesFallback}
+        onTextareaMount={onExpressionTextareaMount}
+        onKeyDown={onExpressionKeyDown}
+      />
+
+      {staleConflict ? (
+        <div
+          role="alert"
+          className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
+        >
+          <span>
+            Someone changed this field. Reload it to see their version.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 xl:min-h-8"
+            pending={reloading}
+            pendingLabel="Reloading…"
+            onClick={onReloadField}
+          >
+            Reload field
+          </Button>
+        </div>
+      ) : null}
+
+      {formError ? (
+        <p
+          role="alert"
+          className="text-danger-text flex items-start gap-1.5 text-xs"
+        >
+          <AlertCircle
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0"
+          />
+          <span>{formError}</span>
+        </p>
+      ) : null}
+    </>
+  );
+
+  const primaryLabel = mode === "create" ? "Add field" : "Save changes";
+
+  if (narrow) {
+    return (
+      <>
+        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {titleNode}
+            {descriptionNode}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-mr-2 size-11 shrink-0"
+            aria-label="Close"
+            disabled={saving}
+            onClick={onCancel}
+          >
+            <span aria-hidden="true" className="text-lg leading-none">
+              ×
+            </span>
+          </Button>
+        </header>
+        <form
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
+            {formFields}
+          </div>
+          <div className="bg-card sticky bottom-0 flex items-center justify-end gap-2 border-t px-4 py-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={saving}
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="min-h-11 flex-1"
+              pending={saving}
+              pendingLabel="Saving…"
+            >
+              {primaryLabel}
+            </Button>
+          </div>
+        </form>
+      </>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <DialogFrameHeader
+        title={titleNode}
+        description={descriptionNode}
+        closeLabel="Close"
+        closeDisabled={saving}
+        onClose={onCancel}
+      />
+      {formFields}
+      <DialogFrameFooter>
+        <DialogFooter className="mt-0">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 xl:min-h-9"
+            disabled={saving}
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            className="min-h-11 xl:min-h-9"
+            pending={saving}
+            pendingLabel="Saving…"
+          >
+            {primaryLabel}
+          </Button>
+        </DialogFooter>
+      </DialogFrameFooter>
+    </form>
+  );
+}
+
+/**
+ * Create/edit modal for module-wide calculated fields. Renders a centered dialog
+ * from 768px and a bottom panel below it, running live debounced checks on the server.
+ */
+export function CalculatedFieldEditor({
+  moduleId,
+  moduleName,
+  fields,
+  rows = [],
+  primaryFieldId = null,
+  region,
+  mode,
+  existingField,
+  fieldsLoading = false,
+  fieldsError = false,
+  onRetryFields,
+  onSaved,
+  onClose,
+  onReloadField,
+  returnFocus,
+}: CalculatedFieldEditorProps) {
+  const narrow = useNarrowScreen();
+  const nameContainerRef = useRef<HTMLDivElement | null>(null);
+  const expressionAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const submitLock = useRef(false);
+
+  const focusNameInput = () => {
+    nameContainerRef.current?.querySelector<HTMLInputElement>("input")?.focus();
+  };
+
+  const [loadedField, setLoadedField] =
+    useState<CalculatedFieldEditorField | null>(null);
+  const activeField = loadedField ?? existingField;
+
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const [typedExpression, setTypedExpression] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [submitExpressionError, setSubmitExpressionError] =
+    useState<unknown>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [staleConflict, setStaleConflict] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+
+  const storedExpression =
+    mode === "edit" &&
+    activeField &&
+    typeof activeField.config.expression === "string"
+      ? activeField.config.expression
+      : "";
+  const initialExpression = useMemo(
+    () =>
+      mode === "edit" && storedExpression
+        ? calculatedEditorExpression(storedExpression, fields)
+        : "",
+    [mode, storedExpression, fields],
+  );
+  const initialName = mode === "edit" && activeField ? activeField.name : "";
+
+  const name = typedName ?? initialName;
+  const expression = typedExpression ?? initialExpression;
+  const isDirty = name !== initialName || expression !== initialExpression;
+
+  // Edit mode may open from `allFieldsOptions`, whose rows omit `updatedAt`.
+  // Fetch the field record once so `PATCH` always has a current `If-Match`.
+  const revisionQuery = useQuery({
+    queryKey: [
+      "openview",
+      "calculated-field-revision",
+      moduleId,
+      activeField?.id ?? "",
+    ],
+    queryFn: ({ signal }) =>
+      fetchFieldWithRevision(moduleId, activeField!.id, signal),
+    enabled: Boolean(mode === "edit" && activeField && !activeField.updatedAt),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  const currentUpdatedAt =
+    activeField?.updatedAt ?? revisionQuery.data?.updatedAt;
+
+  const localSyntax = useMemo(
+    () => localCalculatedSyntaxCheck(expression, fields),
+    [expression, fields],
+  );
+  const hasExpressionText = expression.trim().length > 0;
+  const localProblem =
+    hasExpressionText && !localSyntax.ok ? localSyntax : null;
+
+  const [debouncedInput, setDebouncedInput] = useState<{
+    name: string;
+    expression: string;
+  }>(() => ({
+    name: initialName.trim(),
+    expression: initialExpression.trim(),
+  }));
+
+  useEffect(() => {
+    const trimmedName = name.trim();
+    const trimmedExpression = expression.trim();
+    if (!trimmedExpression || !localSyntax.ok) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedInput({
+        name: trimmedName,
+        expression: trimmedExpression,
+      });
+    }, LIVE_CHECK_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [name, expression, localSyntax.ok]);
+
+  const checkEnabled =
+    hasExpressionText &&
+    localSyntax.ok &&
+    debouncedInput.expression.length > 0 &&
+    debouncedInput.expression === expression.trim() &&
+    debouncedInput.name === name.trim();
+
+  const checkQuery = useQuery({
+    queryKey: openViewKeys.calculatedCheck(
+      moduleId,
+      debouncedInput.name,
+      debouncedInput.expression,
+    ),
+    queryFn: ({ signal }) =>
+      checkCalculatedField(
+        {
+          moduleId,
+          name: debouncedInput.name,
+          expression: debouncedInput.expression,
+        },
+        signal,
+      ),
+    enabled: checkEnabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  const [showCheckingDelayed, setShowCheckingDelayed] = useState(false);
+  useEffect(() => {
+    if (!checkQuery.isFetching) {
+      setShowCheckingDelayed(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setShowCheckingDelayed(true);
+    }, CHECKING_INDICATOR_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [checkQuery.isFetching]);
+
+  const checking = checkQuery.isFetching && showCheckingDelayed;
+
+  const liveExpressionError =
+    checkEnabled && checkQuery.isError ? checkQuery.error : null;
+  const activeExpressionError = submitExpressionError ?? liveExpressionError;
+  const activeMarks =
+    !localProblem && activeExpressionError
+      ? refusalMarks(activeExpressionError, fields, expression)
+      : null;
+
+  const checkFailedUnexpectedly =
+    checkEnabled && checkQuery.isError && !activeMarks && !checking;
+
+  let resultLine: ReactNode = null;
+  if (localProblem) {
+    resultLine = (
+      <span className="text-danger-text flex items-start gap-1.5">
+        <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+        <span>{localProblem.words}</span>
+      </span>
+    );
+  } else if (checking) {
+    resultLine = <span className="text-muted-foreground">Checking…</span>;
+  } else if (checkFailedUnexpectedly) {
+    resultLine = (
+      <span className="text-muted-foreground inline-flex flex-wrap items-center gap-2">
+        <span>The example could not be checked.</span>
+        <button
+          type="button"
+          className="text-action-text underline underline-offset-4"
+          onClick={() => void checkQuery.refetch()}
+        >
+          Check again
+        </button>
+      </span>
+    );
+  } else if (checkEnabled && checkQuery.data && !activeMarks) {
+    const example = formatCalculatedExample({
+      moduleName,
+      resultType: checkQuery.data.resultType,
+      preview: checkQuery.data.preview,
+      fields,
+      rows,
+      primaryFieldId,
+      region,
+    });
+    resultLine = (
+      <span className="text-muted-foreground tabular-nums">{example}</span>
+    );
+  }
+
+  const operandFields = useMemo(
+    () => operandOptions(fields, mode === "edit" ? activeField?.id : undefined),
+    [fields, mode, activeField?.id],
+  );
+
+  const titleText =
+    mode === "create"
+      ? `New calculated field for everyone on ${moduleName}`
+      : `Edit ${activeField?.name ?? ""} for everyone on ${moduleName}`;
+  const descriptionText = `Everyone who can open a ${moduleName} record sees this value.`;
+
+  const requestClose = () => {
+    if (saving || confirmDiscardOpen) return;
+    if (isDirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onClose();
+  };
+
+  const handleReloadField = async () => {
+    if (!activeField || reloading) return;
+    setReloading(true);
+    setFormError(null);
+    try {
+      const result = await onReloadField?.();
+      const fresh =
+        result && "updatedAt" in result && result.updatedAt
+          ? result
+          : await fetchFieldWithRevision(moduleId, activeField.id);
+      setLoadedField(fresh);
+      setStaleConflict(false);
+    } catch {
+      setFormError("The field could not be reloaded. Try again.");
+    } finally {
+      setReloading(false);
+    }
+  };
+
+  const submit = async () => {
+    if (submitLock.current || saving) return;
+    setNameError(null);
+    setSubmitExpressionError(null);
+    setFormError(null);
+    setStaleConflict(false);
+
+    const trimmedName = name.trim();
+    const trimmedExpression = expression.trim();
+    if (!trimmedName) {
+      setNameError("Enter a field name.");
+      focusNameInput();
+      return;
+    }
+    if (!trimmedExpression || !localSyntax.ok) {
+      expressionAreaRef.current?.focus();
+      return;
+    }
+
+    submitLock.current = true;
+    setSaving(true);
+    try {
+      if (mode === "create") {
+        const created = await createCalculatedField({
+          moduleId,
+          name: trimmedName,
+          expression: trimmedExpression,
+        });
+        onSaved(created);
+        onClose();
+        return;
+      }
+
+      if (!activeField) return;
+      const patch = buildCalculatedUpdatePayload({
+        existingField: activeField,
+        name: trimmedName,
+        expression: trimmedExpression,
+        fields,
+      });
+      if (!patch) {
+        onClose();
+        return;
+      }
+      const updatedAt =
+        currentUpdatedAt ??
+        (await fetchFieldWithRevision(moduleId, activeField.id)).updatedAt;
+      if (!updatedAt) {
+        setFormError("Changes could not be saved. Try again.");
+        return;
+      }
+      const updated = await updateCalculatedField({
+        fieldId: activeField.id,
+        updatedAt,
+        ...patch,
+      });
+      onSaved(updated);
+      onClose();
+    } catch (error) {
+      const refusal = getCalculatedFieldRefusal(error);
+      if (refusal?.kind === "field_name_conflict") {
+        setNameError(refusal.message);
+        focusNameInput();
+      } else if (refusal?.kind === "expression_invalid") {
+        setSubmitExpressionError(error);
+        expressionAreaRef.current?.focus();
+      } else if (refusal?.kind === "stale_field") {
+        setStaleConflict(true);
+      } else if (refusal?.kind === "limit_reached") {
+        setFormError(refusal.message);
+      } else {
+        // Includes 428 missing_precondition and unexpected server failures.
+        setFormError("Changes could not be saved. Try again.");
+      }
+    } finally {
+      submitLock.current = false;
+      setSaving(false);
+    }
+  };
+
+  const handleExpressionKeyDown = (
+    event: KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      void submit();
+    }
+  };
+
+  const initialFocus = () =>
+    mode === "create"
+      ? (nameContainerRef.current?.querySelector<HTMLInputElement>("input") ??
+        null)
+      : expressionAreaRef.current;
+
+  return (
+    <>
+      <Dialog
+        open
+        dismissible={!saving && !confirmDiscardOpen}
+        onOpenChange={(open) => {
+          if (!open) requestClose();
+        }}
+      >
+        <DialogContent
+          className={
+            narrow
+              ? cn("slim-ui", NARROW_PANEL_CLASS)
+              : cn(dialogFrameContentClass, "sm:max-w-lg")
+          }
+          initialFocus={initialFocus}
+          finalFocus={returnFocus}
+        >
+          <CalculatedFieldEditorBody
+            mode={mode}
+            moduleName={moduleName}
+            titleText={titleText}
+            descriptionText={descriptionText}
+            name={name}
+            onNameChange={(next) => {
+              setTypedName(next);
+              if (nameError) setNameError(null);
+            }}
+            nameError={nameError}
+            nameContainerRef={nameContainerRef}
+            expression={expression}
+            onExpressionChange={(next) => {
+              setTypedExpression(next);
+              if (submitExpressionError) setSubmitExpressionError(null);
+              if (formError) setFormError(null);
+            }}
+            onExpressionKeyDown={handleExpressionKeyDown}
+            onExpressionTextareaMount={(node) => {
+              expressionAreaRef.current = node;
+            }}
+            markedNames={
+              localProblem ? localProblem.names : (activeMarks?.names ?? [])
+            }
+            operandFields={operandFields}
+            fieldsLoading={fieldsLoading}
+            fieldsError={fieldsError}
+            onRetryFields={onRetryFields}
+            resultLine={resultLine}
+            warnings={checkEnabled ? (checkQuery.data?.warnings ?? []) : []}
+            expressionRefusal={
+              localProblem ? null : (activeMarks?.message ?? null)
+            }
+            expressionInvalid={Boolean(localProblem || activeMarks)}
+            formError={formError}
+            staleConflict={staleConflict}
+            reloading={reloading}
+            onReloadField={() => void handleReloadField()}
+            saving={saving}
+            narrow={narrow}
+            onCancel={requestClose}
+            onSubmit={() => void submit()}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={confirmDiscardOpen}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDiscardOpen(false);
+        }}
+      >
+        <AlertDialogContent className="slim-ui">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your unsaved changes will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 xl:min-h-9"
+              onClick={() => setConfirmDiscardOpen(false)}
+            >
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="min-h-11 xl:min-h-9"
+              onClick={() => {
+                setConfirmDiscardOpen(false);
+                onClose();
+              }}
+            >
+              Discard
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
