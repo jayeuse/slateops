@@ -344,6 +344,8 @@ def test_load_template_context_fetches_linked_records_calculated_and_display(
         "calculated_values",
         lambda *_a, **_kw: {target_rec_id: {str(target_calc_id): "42.5"}},
     )
+    # Department reach has its own unit tests (test_rule_reach_unit.py).
+    monkeypatch.setattr(tpl_mod, "keep_same_department", lambda _db, _source, found: found)
 
     template = (
         f"{{f:{sel_id}}} -> {{l:{link_id}:out:{target_calc_id}}} "

@@ -98,8 +98,8 @@ def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         "module_key": module.key,
         "field_key": f"{module.key}:{field.key}",
         "record_key": record_key,
-        "rule_name": "Sample automation check",
-        "edited_name": "Sample automation updated",
+        "rule_name": "New record notice",
+        "edited_name": "New record alert",
     }
     return (
         PhaseAction(

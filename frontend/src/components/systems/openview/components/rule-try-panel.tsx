@@ -482,6 +482,8 @@ export function RuleTryPanel({
   const [selectedRecordId, setSelectedRecordId] = useState("");
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<AutomationTrialResult | null>(null);
+  // The record a result belongs to: a result is never shown for another record.
+  const [resultRecordId, setResultRecordId] = useState("");
   const [error, setError] = useState<unknown>(null);
   const requestSeq = useRef(0);
 
@@ -551,6 +553,7 @@ export function RuleTryPanel({
       });
       if (requestSeq.current !== seq) return;
       setResult(trial);
+      setResultRecordId(effectiveSelectedId);
     } catch (caught) {
       if (requestSeq.current !== seq) return;
       setResult(null);
@@ -581,7 +584,7 @@ export function RuleTryPanel({
       primaryFieldId={primaryFieldId}
       region={region}
       running={running}
-      result={result}
+      result={resultRecordId === effectiveSelectedId ? result : null}
       error={error}
       disabled={disabled}
       onTry={() => void handleTry()}

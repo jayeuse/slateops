@@ -172,6 +172,8 @@ def test_conditions_evaluate_empty_and_co2_link_paths(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(cond_mod, "_load_outgoing_edges", lambda *_a, **_kw: {link_id: edge})
     monkeypatch.setattr(cond_mod, "_load_target_records", lambda *_a, **_kw: {target_id: target})
+    # Department reach has its own unit tests (test_rule_reach_unit.py).
+    monkeypatch.setattr(cond_mod, "keep_same_department", lambda _db, _source, found: found)
     monkeypatch.setattr(
         cond_mod,
         "_load_fields_by_id",
@@ -609,6 +611,8 @@ def test_conditions_loaders_and_guard_path_resolver_branches(
 
     # Exercise evaluate_conditions with own_calculated=None, CO-2 stored & repaired fields.
     db.scalars.return_value.all.side_effect = [[edge], [target], target_fields]
+    # Department reach has its own unit tests (test_rule_reach_unit.py).
+    monkeypatch.setattr(cond_mod, "keep_same_department", lambda _db, _source, found: found)
     monkeypatch.setattr(
         cond_mod.settle_effects,
         "calculated_values",
