@@ -39,7 +39,7 @@ function linkSummaryWords(
   resultType: OpenViewDataSourceField["type"],
   region: WorkspaceRegion | undefined,
 ): string {
-  const targetLabel = link.linkedModuleName || link.linkName;
+  const targetLabel = link.linkedModuleName || link.linkName || "records";
   if (link.function === "COUNT") {
     return `${link.linkedCount} linked ${targetLabel}`;
   }
@@ -56,8 +56,8 @@ function linkSummaryWords(
     return `${link.function} of ${countPart} (${aggText})`;
   }
   return link.linkedCount > 0
-    ? `${link.linkName} (${link.linkedCount} linked)`
-    : `${link.linkName} (none linked)`;
+    ? `${link.linkName || "Linked records"} (${link.linkedCount} linked)`
+    : `${link.linkName || "Linked records"} (none linked)`;
 }
 
 /**

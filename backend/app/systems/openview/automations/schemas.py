@@ -118,9 +118,11 @@ class RecordCalculatedLinkedRecord(BaseModel):
 
 class RecordCalculatedLink(BaseModel):
     link_id: UUID
-    link_name: str
-    linked_module_id: UUID
-    linked_module_name: str
+    # Left out (null) when the reader cannot read the linked module: its id, its name and, for
+    # an incoming link that lives on it, the link's name stay hidden (hidden modules are 404).
+    link_name: str | None
+    linked_module_id: UUID | None
+    linked_module_name: str | None
     function: str | None = None
     aggregate_value: Any = None
     linked_count: int

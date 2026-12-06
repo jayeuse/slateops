@@ -219,9 +219,11 @@ def explain_record_calculated(db: Session, user: User, record: Record) -> Record
                 links_info.append(
                     RecordCalculatedLink(
                         link_id=link.id,
-                        link_name=link.name,
-                        linked_module_id=linked_mod_id,
-                        linked_module_name=linked_mod_name,
+                        link_name=(
+                            link.name if can_read or path.direction == "out" else None
+                        ),
+                        linked_module_id=linked_mod_id if can_read else None,
+                        linked_module_name=linked_mod_name if can_read else None,
                         function=fn,
                         aggregate_value=agg_val,
                         linked_count=linked_count,

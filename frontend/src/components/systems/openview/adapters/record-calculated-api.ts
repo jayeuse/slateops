@@ -30,9 +30,9 @@ const linkedRecordSchema = z
 const explanationLinkSchema = z
   .object({
     link_id: uuidSchema,
-    link_name: z.string(),
-    linked_module_id: uuidSchema,
-    linked_module_name: z.string(),
+    link_name: z.string().nullable(),
+    linked_module_id: uuidSchema.nullable(),
+    linked_module_name: z.string().nullable(),
     function: z.string().nullable().default(null),
     aggregate_value: z.unknown().default(null),
     linked_count: z.number().int().min(0),
@@ -42,9 +42,9 @@ const explanationLinkSchema = z
   .strict()
   .transform((link) => ({
     linkId: link.link_id,
-    linkName: link.link_name,
+    linkName: link.link_name ?? "",
     linkedModuleId: link.linked_module_id,
-    linkedModuleName: link.linked_module_name,
+    linkedModuleName: link.linked_module_name ?? "",
     function: link.function,
     aggregateValue: link.aggregate_value ?? null,
     linkedCount: link.linked_count,

@@ -417,6 +417,11 @@ def test_record_calculated_explanation_and_d9_warning(rollup_world: _RollupWorld
     assert limited_link["linked_count"] == 1
     assert limited_link["can_read_linked_module"] is False
     assert limited_link["linked_records"] == []
+    # A hidden module stays hidden: no id, no name, and no name of the link that lives on it.
+    assert limited_link["linked_module_id"] is None
+    assert limited_link["linked_module_name"] is None
+    assert limited_link["link_name"] is None
+    assert admin_link["linked_module_name"] is not None
 
 
 def test_parallel_child_saves_serialize_on_parent_lock(

@@ -18351,21 +18351,42 @@
             "type": "string"
           },
           "link_name": {
-            "title": "Link Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Name"
           },
           "linked_count": {
             "title": "Linked Count",
             "type": "integer"
           },
           "linked_module_id": {
-            "format": "uuid",
-            "title": "Linked Module Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Module Id"
           },
           "linked_module_name": {
-            "title": "Linked Module Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Module Name"
           },
           "linked_records": {
             "items": {

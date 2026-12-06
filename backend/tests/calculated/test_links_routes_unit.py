@@ -682,7 +682,10 @@ def test_explain_record_calculated_direct_populates_operands_and_hides_unreadabl
     assert item.explanation is not None
     assert item.explanation.operands[0].label == "Budget"
     assert item.explanation.operands[0].value == 1000
-    assert item.explanation.links[0].link_name == "Receivable"
+    # The reader cannot read the Paylist module, so only the count and the aggregate remain.
+    assert item.explanation.links[0].link_name is None
+    assert item.explanation.links[0].linked_module_id is None
+    assert item.explanation.links[0].linked_module_name is None
     assert item.explanation.links[0].linked_count == 2
     assert item.explanation.links[0].can_read_linked_module is False
     assert item.explanation.links[0].linked_records == []
