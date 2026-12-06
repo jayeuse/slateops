@@ -17,6 +17,10 @@ import {
   openViewEffectiveFieldType,
   openViewRecordFieldValue,
 } from "@/components/systems/openview/domain/record-display";
+import {
+  LiveRecordCalculatedSection,
+  RecordCalculatedSection,
+} from "@/components/systems/openview/components/record-calculated-explanation";
 import { RecordDetailsControls } from "@/components/systems/openview/components/record-details-controls";
 import type { RecordInPlaceStatus } from "@/components/systems/openview/domain/record-inplace-change";
 import { RecordHistoryPanel } from "@/components/systems/openview/components/record-history-panel";
@@ -155,16 +159,6 @@ export function recordTitle(
     : `Record ${record.id.slice(0, 8)}`;
 }
 
-function isCalculatedInRepair(
-  field: Pick<OpenViewDataSourceField, "type" | "config">,
-): boolean {
-  return (
-    field.type === "calculated" &&
-    field.config.repair !== null &&
-    field.config.repair !== undefined
-  );
-}
-
 /**
  * The record sheet's body (OD7), shared by OpenView and Boards (BR83): the
  * Details, Linked records, Files, and History tabs, with only the open tab
@@ -260,48 +254,25 @@ export function LiveRecordInspector({
 
     const calculatedSection =
       calculatedFields.length > 0 ? (
-        <section
-          aria-labelledby={calculatedHeadingId}
-          className={cn(
-            "flex min-w-0 flex-col gap-1",
-            storedFields.length > 0 && "border-t pt-4",
-          )}
-        >
-          <h3 id={calculatedHeadingId} className="text-sm font-medium">
-            Calculated
-          </h3>
-          <dl className="divide-y">
-            {calculatedFields.map((field) => {
-              const labelId = `${rowPrefix}-${field.id}-label`;
-              return (
-                <div
-                  key={field.id}
-                  className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
-                >
-                  <dt id={labelId} className="text-muted-foreground text-sm">
-                    {field.name}
-                  </dt>
-                  <dd className="min-w-0 text-sm wrap-anywhere">
-                    {isCalculatedInRepair(field) ? (
-                      <span className="text-warn-text font-medium">
-                        Needs repair
-                      </span>
-                    ) : (
-                      // A calculated value formats as its result type (D6).
-                      <RecordPersonCard row={record} field={field} inline>
-                        {formatOpenViewFieldValue(
-                          openViewRecordFieldValue(record, field),
-                          openViewEffectiveFieldType(field),
-                          region,
-                        )}
-                      </RecordPersonCard>
-                    )}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </section>
+        controls ? (
+          <LiveRecordCalculatedSection
+            rowPrefix={rowPrefix}
+            headingId={calculatedHeadingId}
+            calculatedFields={calculatedFields}
+            hasStoredFields={storedFields.length > 0}
+            record={record}
+            region={region}
+          />
+        ) : (
+          <RecordCalculatedSection
+            rowPrefix={rowPrefix}
+            headingId={calculatedHeadingId}
+            calculatedFields={calculatedFields}
+            hasStoredFields={storedFields.length > 0}
+            record={record}
+            region={region}
+          />
+        )
       ) : null;
 
     if (storedList && calculatedSection) {
