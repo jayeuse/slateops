@@ -523,14 +523,13 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
   page,
 }) => {
   await installRulesApi(page, { edition: "office", initialRules: [] });
-  await page.route(
-    /\/api\/views\/data-sources\/[0-9a-f-]{36}\/fields/,
-    async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      await route.fallback();
-    },
-  );
+  const fieldsUrl = /\/api\/views\/data-sources\/[0-9a-f-]{36}\/fields/;
+  await page.route(fieldsUrl, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.fallback();
+  });
 
+  const fieldsArrived = page.waitForResponse(fieldsUrl);
   await page.goto(paylistAutomationsUrl);
   const rulesRegion = page.getByRole("region", { name: "Rules" });
   await rulesRegion.getByRole("button", { name: "Add rule" }).click();
@@ -539,7 +538,7 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
   });
   await expect(dialog).toBeVisible();
 
-  await page.waitForTimeout(1800);
+  await fieldsArrived;
   await expect(dialog.getByText("Start from an example:")).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
