@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { signedInAs } from "./test";
 import {
   guardIds,
   installGuardsApi,
@@ -9,12 +10,15 @@ export const ruleIds = {
   ...guardIds,
   rule1: "00000000-0000-4000-8000-000000000e01",
   createdRule: "00000000-0000-4000-8000-000000000e02",
+  rule2: "00000000-0000-4000-8000-000000000e03",
   run1: "00000000-0000-4000-8000-000000000e11",
   run2: "00000000-0000-4000-8000-000000000e12",
   channel: "00000000-0000-4000-8000-000000000e21",
   board: "00000000-0000-4000-8000-000000000e22",
   stage: "00000000-0000-4000-8000-000000000e23",
   group: "00000000-0000-4000-8000-000000000e24",
+  receivableLink: "00000000-0000-4000-8000-000000000e25",
+  mara: "00000000-0000-4000-8000-000000000e26",
 } as const;
 
 export type SeededAutomationRule = {
@@ -63,9 +67,12 @@ export type SeededAutomationRun = {
   }>;
 };
 
-export type InstallRulesApiOptions = InstallGuardsApiOptions & {
+export type InstallRulesApiOptions = Omit<InstallGuardsApiOptions, "viewer"> & {
+  viewer?: InstallGuardsApiOptions["viewer"] | "reader";
   initialRules?: readonly SeededAutomationRule[];
   initialRunsByRule?: Readonly<Record<string, readonly SeededAutomationRun[]>>;
+  trialResult?: Record<string, unknown>;
+  needsRepairOnEnableRuleIds?: readonly string[];
 };
 
 const TIMESTAMP = "2026-12-06T09:00:00Z";
@@ -127,7 +134,24 @@ export async function installRulesApi(
   page: Page,
   options: InstallRulesApiOptions = {},
 ) {
-  const { state: guardState } = await installGuardsApi(page, options);
+  const { viewer, ...guardOptions } = options;
+  const { state: guardState } = await installGuardsApi(page, {
+    ...guardOptions,
+    viewer: viewer === "reader" ? "writer" : viewer,
+  });
+  if (viewer === "reader") {
+    await signedInAs(page, {
+      id: ruleIds.user,
+      role: "member",
+      access: [
+        {
+          department_id: ruleIds.department,
+          module_id: null,
+          level: "read",
+        },
+      ],
+    });
+  }
 
   const rules: SeededAutomationRule[] = [...(options.initialRules ?? [])];
   const runsByRule: Record<string, SeededAutomationRun[]> = {};
@@ -140,6 +164,7 @@ export async function installRulesApi(
     runsByRule,
     rulePatches: [] as Array<Record<string, unknown>>,
     ruleCreates: [] as Array<Record<string, unknown>>,
+    trialRequests: [] as Array<Record<string, unknown>>,
     departmentRuleRequests: 0,
   };
 
@@ -214,8 +239,30 @@ export async function installRulesApi(
                 {
                   id: ruleIds.receivableModule,
                   name: "Receivable",
-                  fields: [],
-                  links_to_this: [],
+                  fields: [
+                    {
+                      id: ruleIds.receivableName,
+                      name: "Project",
+                      type: "text",
+                      required: true,
+                      options: null,
+                    },
+                    {
+                      id: ruleIds.budget,
+                      name: "Budget",
+                      type: "number",
+                      required: false,
+                      options: null,
+                    },
+                  ],
+                  links_to_this: [
+                    {
+                      id: ruleIds.receivableLink,
+                      name: "Paylist",
+                      multiple_targets: false,
+                      multiple_sources: true,
+                    },
+                  ],
                 },
               ]
             : [],
@@ -226,6 +273,26 @@ export async function installRulesApi(
           },
           groups: [{ id: ruleIds.group, name: "Payroll" }],
           people: [{ id: ruleIds.user, name: "Manager" }],
+        },
+      });
+    },
+  );
+
+  await page.route(
+    "**/api/modules/*/automation-trials*",
+    async (route: Route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.fallback();
+      const body = request.postDataJSON() as Record<string, unknown>;
+      ruleState.trialRequests.push(body);
+      return route.fulfill({
+        json: options.trialResult ?? {
+          when: "not_evaluated",
+          conditions_met: true,
+          conditions: [],
+          actions: [],
+          refusals: [],
+          guards_note: "Guards run when the rule runs.",
         },
       });
     },
@@ -295,11 +362,51 @@ export async function installRulesApi(
       const body = request.postDataJSON() as Record<string, unknown>;
       ruleState.rulePatches.push(body);
       const current = ruleState.rules[idx]!;
+      const mustRejectRepair =
+        body.enabled === true &&
+        (current.repair !== null ||
+          Boolean(options.needsRepairOnEnableRuleIds?.includes(ruleId)));
+      if (mustRejectRepair) {
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: {
+              code: "automation_needs_repair",
+              message: "Save a valid rule before switching it on.",
+            },
+          },
+        });
+      }
+      const clearsRepair =
+        body.when_kind !== undefined ||
+        body.when_field_id !== undefined ||
+        body.when_condition !== undefined ||
+        body.match !== undefined ||
+        body.conditions !== undefined ||
+        body.actions !== undefined;
       const next: SeededAutomationRule = {
         ...current,
         name: body.name !== undefined ? String(body.name) : current.name,
         enabled:
           body.enabled !== undefined ? Boolean(body.enabled) : current.enabled,
+        when_kind:
+          (body.when_kind as SeededAutomationRule["when_kind"]) ??
+          current.when_kind,
+        when_field_id:
+          body.when_field_id !== undefined
+            ? (body.when_field_id as string | null)
+            : current.when_field_id,
+        when_condition:
+          body.when_condition !== undefined
+            ? (body.when_condition as SeededAutomationRule["when_condition"])
+            : current.when_condition,
+        match: (body.match as SeededAutomationRule["match"]) ?? current.match,
+        conditions:
+          (body.conditions as SeededAutomationRule["conditions"]) ??
+          current.conditions,
+        actions:
+          (body.actions as SeededAutomationRule["actions"]) ?? current.actions,
+        repair: clearsRepair ? null : current.repair,
         updated_at: UPDATED_TIMESTAMP,
       };
       ruleState.rules[idx] = next;
