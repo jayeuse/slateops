@@ -75,6 +75,25 @@ Typed text stays after a refusal.
 
 **Conflicts.** `PATCH` sends `If-Match: <updatedAt>`. `412` shows "Someone changed this field. Reload it to see their version." with "Reload field", which refetches the field and keeps the typed text in the input. `428` is a client defect and shows the generic error.
 
+## 2b. Build and Write (proposed 2026-12-06)
+
+Owner request after hands-on: typing an expression is hard. The editor gets pickers like the Sandbox trigger steps, and the typed expression stays for people who prefer it.
+
+**One state, two views.** The expression text is the only state. A segmented control "Build | Write" switches the view; the live example line and the refusal area show in both.
+
+| Rule | Contract |
+|---|---|
+| Default view | Create opens Build. Edit opens Build when the stored expression fits the builder shape (below), else Write with the line "The builder cannot show this formula." |
+| Build to Write | Always lossless: the rows print as editor text with explicit parentheses, left to right, so the rows and the server's math precedence give the same result: `(({Total} * {Units ordered}) - {Tax})`. |
+| Write to Build | Only when the text fits the shape. The live check returns the stored id form (`expression`); the builder reads that, never the typed names, so no second name parser exists. A text that does not fit stays as typed and the Build control shows "Not available for this formula" with the reason in words. The builder never rewrites typed text. |
+| Shape | One row chain: first operand, then any number of steps "operator operand". Operators `+ - × ÷`. An operand is a field of this record, a number, or a linked total ("Total of Paylists → Salary", "Number of Paylists", smallest, largest). A second choice at the top, "Show a value from a linked record", is the lookup: one link, one field, nothing else. |
+| Options | Operands come only from `operandOptions` and `linkInsertables`, so the builder never offers what the server refuses (`COUNT` of an outgoing link, a repaired formula, the field itself). |
+| Labels | Rows read as a sentence: "Remaining = [Budget] [minus] [Total of Paylists → Salary]". The result type shows under the rows. |
+| Touch | Every control is at least 44 px below `xl`; at 390 px the rows stack one control per line inside the bottom panel. |
+| Keyboard | Row controls tab in reading order; "Add step" and "Remove step <n>" have names; the focus moves to the new row. |
+
+Acceptance: **AC-B1** a manager builds `Total * Units ordered - Tax` from pickers alone and the live example shows the value; **AC-B2** switching Build to Write shows the explicit-parenthesis text and back loses nothing; **AC-B3** `a + b * c` typed in Write does not open in Build and the text stays unchanged; **AC-B4** the lookup choice offers only single-valued outgoing links; **AC-B5** at 390 px the builder fits the bottom panel without sideways scroll; **AC-B6** the typed-expression path of the S1 specs still works through Write.
+
 ## 3. Calculated column and cell states
 
 | State | Header (table and grouped, 768px+) | Cells | Card and phone row | Details row |
