@@ -86,6 +86,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     from operations.sample.controls.comms_structure import plan_structure_controls
     from operations.sample.controls.email_change import plan_email_change_controls
     from operations.sample.controls.files import plan_file_controls
+    from operations.sample.controls.guards import plan_guard_controls
     from operations.sample.controls.host_delivery import plan_host_controls
     from operations.sample.controls.jobs import plan_job_controls
     from operations.sample.controls.manage import plan_manage_controls
@@ -136,6 +137,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         *plan_worksheet_controls(dataset),
         *plan_calculated_field_controls(dataset),
         *plan_calculated_link_controls(dataset),
+        *plan_guard_controls(dataset),
         *plan_access_controls(dataset),
         *sandbox[:split],
         *platform[:3],
@@ -382,6 +384,8 @@ def execute_control_action(
     from operations.sample.controls.comms import execute_comms_control
     from operations.sample.controls.email_change import execute_email_change_control
     from operations.sample.controls.files import FILE_OPERATIONS, execute_file_control
+    from operations.sample.controls.guards import OPERATION as GUARD_OPERATION
+    from operations.sample.controls.guards import execute_guard_control
     from operations.sample.controls.jobs import execute_job_control
     from operations.sample.controls.manage import execute_manage_control
     from operations.sample.controls.mfa import execute_mfa_control
@@ -428,6 +432,8 @@ def execute_control_action(
         return execute_calculated_field_control(action, dataset, context, on_substep=on_substep)
     if operation == CALCULATED_LINK_OPERATION:
         return execute_calculated_link_control(action, dataset, context, on_substep=on_substep)
+    if operation == GUARD_OPERATION:
+        return execute_guard_control(action, dataset, context, on_substep=on_substep)
 
     handlers = {
         "comms_controls": execute_comms_control,

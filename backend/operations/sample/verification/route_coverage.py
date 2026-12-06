@@ -16,6 +16,7 @@ from operations.sample.journal import append_event
 from operations.sample.verification.calculated_field_routes import CALCULATED_FIELD_ROUTES
 from operations.sample.verification.calculated_link_routes import CALCULATED_LINK_ROUTES
 from operations.sample.verification.comms_routes import COMMS_ROUTES
+from operations.sample.verification.guard_routes import GUARD_ROUTES
 
 Route = tuple[str, str]
 
@@ -26,6 +27,7 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         *CALCULATED_FIELD_ROUTES,
         *CALCULATED_LINK_ROUTES,
         *COMMS_ROUTES,
+        *GUARD_ROUTES,
         # Sheets (TASK-0101): the routes the sheet pages call (F1, F2). The sheet sample
         # controls (B16) exercise them; until then a run lists them as uncovered.
         ("GET", "/api/worksheets"),
