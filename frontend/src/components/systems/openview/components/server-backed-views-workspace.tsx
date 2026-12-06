@@ -17,7 +17,7 @@ import {
   useTransition,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { ApiContractError, ApiError } from "@/lib/api";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
@@ -65,7 +65,10 @@ import {
 import {
   allFieldsOptions,
   authMeOptions,
+  departmentModulesOptions,
   moduleFieldKeys,
+  openViewKeys,
+  relationshipFieldsAllOptions,
 } from "../adapters/openview-queries";
 import type { CalculatedField } from "../adapters/calculated-fields-api";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
@@ -195,10 +198,12 @@ import {
   CalculatedFieldEditor,
   type CalculatedFieldEditorField,
 } from "./calculated-field-editor";
+import { CalculatedLinkEditor } from "./calculated-link-editor";
 import {
   CalculatedFieldDeleteDialog,
   type CalculatedFieldDeleteTarget,
 } from "./calculated-field-delete-dialog";
+import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import {
   afterCreateColumnOutcome,
   appendCalculatedColumnToDefinition,
@@ -2804,10 +2809,28 @@ export default function ServerBackedViewsWorkspace({
     ...allFieldsOptions(moduleId ?? ""),
     enabled: Boolean(moduleId && canManageCalculated && !reportsTab),
   });
+  const linksQuery = useQuery({
+    ...relationshipFieldsAllOptions(),
+    enabled: Boolean(moduleId && canManageCalculated && !reportsTab),
+  });
   const allModuleFields = useMemo(
     () =>
       allFieldsQuery.data && !exportAccessDenied ? allFieldsQuery.data : [],
     [allFieldsQuery.data, exportAccessDenied],
+  );
+  const allLinks = useMemo(
+    () => (linksQuery.data && !exportAccessDenied ? linksQuery.data : []),
+    [linksQuery.data, exportAccessDenied],
+  );
+  const moduleOutgoingLinks = useMemo(
+    () =>
+      moduleId
+        ? allLinks.filter(
+            (link) =>
+              link.moduleId === moduleId && link.addedByDepartmentId !== null,
+          )
+        : [],
+    [allLinks, moduleId],
   );
   const calculatedFields = useMemo(
     () => allModuleFields.filter((field) => field.type === "calculated"),
@@ -2823,13 +2846,26 @@ export default function ServerBackedViewsWorkspace({
     mode: "create" | "edit";
     existingField?: CalculatedFieldEditorField;
   } | null>(null);
+  const [linkEditor, setLinkEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    departmentId: string;
+  } | null>(null);
   const [calculatedDelete, setCalculatedDelete] = useState<{
+    kind: "calculated" | "link";
     moduleId: string;
     moduleName: string;
     field: CalculatedFieldDeleteTarget;
   } | null>(null);
   const calculatedEditorOpenerRef = useRef<HTMLElement | null>(null);
+  const linkEditorOpenerRef = useRef<HTMLElement | null>(null);
   const calculatedDeleteOpenerRef = useRef<HTMLElement | null>(null);
+  const departmentModulesQuery = useQuery(
+    departmentModulesOptions(
+      linkEditor?.departmentId ?? "",
+      Boolean(linkEditor?.departmentId),
+    ),
+  );
   const [pendingCreatedField, setPendingCreatedField] = useState<{
     moduleId: string;
     field: CalculatedField;
@@ -2860,6 +2896,71 @@ export default function ServerBackedViewsWorkspace({
   );
   // Reports, Sheets, or Automations: the Records view's list, statuses and actions rest.
   const otherViewActive = reportsActive || sheetsActive || automationsActive;
+  const departmentId = source?.departmentId ?? null;
+  const linkedModuleIds = useMemo(() => {
+    if (
+      !moduleId ||
+      !canManageCalculated ||
+      (!automationsActive && !calculatedEditor)
+    ) {
+      return [];
+    }
+    const ids = new Set<string>();
+    for (const link of allLinks) {
+      if (link.isDeleted || !link.targetModuleId) continue;
+      if (link.moduleId === moduleId && link.targetModuleId !== moduleId) {
+        const target = catalog?.find((item) => item.id === link.targetModuleId);
+        if (!departmentId || target?.departmentId === departmentId) {
+          ids.add(link.targetModuleId);
+        }
+      } else if (
+        link.targetModuleId === moduleId &&
+        link.moduleId !== moduleId
+      ) {
+        const sourceMod = catalog?.find((item) => item.id === link.moduleId);
+        if (!departmentId || sourceMod?.departmentId === departmentId) {
+          ids.add(link.moduleId);
+        }
+      }
+    }
+    return [...ids];
+  }, [
+    moduleId,
+    canManageCalculated,
+    automationsActive,
+    calculatedEditor,
+    allLinks,
+    catalog,
+    departmentId,
+  ]);
+  const linkedModuleFieldQueries = useQueries({
+    queries: linkedModuleIds.map((linkedId) => allFieldsOptions(linkedId)),
+  });
+  const linkedFieldsByModule = useMemo(() => {
+    const map: Record<string, OpenViewDataSourceField[]> = {};
+    if (moduleId) map[moduleId] = allModuleFields;
+    linkedModuleIds.forEach((linkedId, index) => {
+      const data = linkedModuleFieldQueries[index]?.data;
+      if (data) map[linkedId] = data;
+    });
+    return map;
+  }, [moduleId, allModuleFields, linkedModuleIds, linkedModuleFieldQueries]);
+  const moduleNamesById = useMemo(
+    () => new Map((catalog ?? []).map((item) => [item.id, item.name])),
+    [catalog],
+  );
+  const automationsLinkContext = useMemo(
+    () =>
+      moduleId && allLinks.length > 0
+        ? {
+            moduleId,
+            links: allLinks,
+            fieldsByModule: linkedFieldsByModule,
+            modules: catalog ?? [],
+          }
+        : undefined,
+    [moduleId, allLinks, linkedFieldsByModule, catalog],
+  );
   useEffect(() => {
     if (!pendingCreatedField || pendingCreatedField.moduleId !== moduleId) {
       return;
@@ -2934,10 +3035,30 @@ export default function ServerBackedViewsWorkspace({
   const openDeleteCalculated = (
     field: CalculatedFieldDeleteTarget,
     trigger: HTMLElement | null,
+    kind: "calculated" | "link" = "calculated",
   ) => {
     if (!canManageCalculated || !moduleId || !moduleName) return;
     calculatedDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setCalculatedDelete({ moduleId, moduleName, field });
+    setCalculatedDelete({ kind, moduleId, moduleName, field });
+  };
+
+  const openAddLink = (trigger: HTMLElement | null) => {
+    if (!canManageCalculated || !moduleId || !moduleName || !departmentId)
+      return;
+    linkEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
+    setLinkEditor({ moduleId, moduleName, departmentId });
+  };
+
+  const handleLinkSaved = async (created: DepartmentLinkField) => {
+    await Promise.all([
+      ...moduleFieldKeys(created.moduleId).map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+      queryClient.invalidateQueries({
+        queryKey: openViewKeys.relationshipFieldsAll(),
+      }),
+    ]);
+    setNotice(`${created.name} link added.`);
   };
 
   const handleCalculatedSaved = async (
@@ -3638,12 +3759,22 @@ export default function ServerBackedViewsWorkspace({
           moduleName={moduleName}
           calculatedFields={calculatedFields}
           allFields={allModuleFields}
+          linkContext={automationsLinkContext}
           loading={allFieldsQuery.isPending}
           error={allFieldsQuery.isError ? allFieldsQuery.error : null}
           onRetry={() => void allFieldsQuery.refetch()}
           onAdd={() => openAddCalculated(null)}
           onEdit={(field) => openEditCalculated(field, null)}
-          onDelete={(field) => openDeleteCalculated(field, null)}
+          onDelete={(field) => openDeleteCalculated(field, null, "calculated")}
+          links={moduleOutgoingLinks}
+          moduleNamesById={moduleNamesById}
+          linksLoading={linksQuery.isPending}
+          linksError={linksQuery.isError ? linksQuery.error : null}
+          onRetryLinks={() => void linksQuery.refetch()}
+          onAddLink={() => openAddLink(null)}
+          onDeleteLink={(link) =>
+            openDeleteCalculated({ id: link.id, name: link.name }, null, "link")
+          }
         />
       ) : null}
       {calculatedEditor &&
@@ -3652,7 +3783,11 @@ export default function ServerBackedViewsWorkspace({
         <CalculatedFieldEditor
           moduleId={calculatedEditor.moduleId}
           moduleName={calculatedEditor.moduleName}
+          departmentId={departmentId ?? undefined}
           fields={allModuleFields}
+          links={allLinks}
+          modules={catalog ?? []}
+          linkedFieldsByModule={linkedFieldsByModule}
           rows={listRows}
           primaryFieldId={draft.presentation.primaryFieldId}
           region={displayRegion}
@@ -3675,7 +3810,33 @@ export default function ServerBackedViewsWorkspace({
           returnFocus={calculatedEditorOpenerRef}
         />
       ) : null}
+      {linkEditor && canManageCalculated && linkEditor.moduleId === moduleId ? (
+        <CalculatedLinkEditor
+          moduleId={linkEditor.moduleId}
+          moduleName={linkEditor.moduleName}
+          departmentName={departmentName}
+          targetModules={
+            departmentModulesQuery.data ??
+            (catalog ?? [])
+              .filter((item) => item.departmentId === linkEditor.departmentId)
+              .map((item) => ({
+                id: item.id,
+                departmentId: item.departmentId,
+                name: item.name,
+              }))
+          }
+          modulesLoading={departmentModulesQuery.isPending}
+          modulesError={
+            departmentModulesQuery.isError && !departmentModulesQuery.data
+          }
+          onRetryModules={() => void departmentModulesQuery.refetch()}
+          onSaved={(created) => void handleLinkSaved(created)}
+          onClose={() => setLinkEditor(null)}
+          returnFocus={linkEditorOpenerRef}
+        />
+      ) : null}
       <CalculatedFieldDeleteDialog
+        kind={calculatedDelete?.kind ?? "calculated"}
         field={
           canManageCalculated &&
           calculatedDelete &&
@@ -3705,6 +3866,28 @@ export default function ServerBackedViewsWorkspace({
               (candidate) => candidate.id === dependent.id,
             ) ?? fields.find((candidate) => candidate.id === dependent.id);
           setCalculatedDelete(null);
+          if (!target) {
+            for (const [modId, modFields] of Object.entries(
+              linkedFieldsByModule,
+            )) {
+              const crossModuleField = modFields.find(
+                (candidate) => candidate.id === dependent.id,
+              );
+              if (crossModuleField) {
+                startNavigation(() =>
+                  router.push(
+                    serializeOpenViewUrl({
+                      section: "views",
+                      module: modId,
+                      tab: "automations",
+                    }) as Route,
+                    { scroll: false },
+                  ),
+                );
+                return;
+              }
+            }
+          }
           calculatedEditorOpenerRef.current = calculatedDeleteOpenerRef.current;
           setCalculatedEditor({
             moduleId,

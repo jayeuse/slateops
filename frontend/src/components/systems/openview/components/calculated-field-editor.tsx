@@ -11,7 +11,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -50,19 +50,24 @@ import {
   type CalculatedFieldPreview,
   type CalculatedFieldWarning,
 } from "../adapters/calculated-fields-api";
-import { openViewKeys } from "../adapters/openview-queries";
+import type { DepartmentLinkField } from "../adapters/calculated-links-api";
+import { allFieldsOptions, openViewKeys } from "../adapters/openview-queries";
 import {
   type OpenViewDataSourceField,
   type OpenViewQueryFieldType,
   type OpenViewRecord,
 } from "../adapters/views-schemas";
 import {
+  CALCULATED_FIELD_FUNCTIONS,
   calculatedEditorExpression,
+  formatD9Warning,
+  linkInsertables,
   operandOptions,
   refusalMarks,
+  type CalculatedLinkContext,
+  type LinkInsertable,
 } from "../domain/calculated-expression";
 import {
-  EXPRESSION_FUNCTIONS,
   checkExpression,
   type ExpressionCheck,
   type ExpressionColumn,
@@ -84,7 +89,13 @@ export type CalculatedFieldEditorField = OpenViewDataSourceField & {
 export type CalculatedFieldEditorProps = {
   moduleId: string;
   moduleName: string;
+  departmentId?: string;
   fields: readonly CalculatedFieldEditorField[];
+  links?: readonly DepartmentLinkField[];
+  modules?: readonly { id: string; name: string; departmentId?: string }[];
+  linkedFieldsByModule?: Readonly<
+    Record<string, readonly CalculatedFieldEditorField[]>
+  >;
   rows?: readonly OpenViewRecord[];
   primaryFieldId?: string | null;
   region?: WorkspaceRegion;
@@ -111,10 +122,86 @@ async function fetchFieldWithRevision(
   return readCalculatedFieldRevision(moduleId, fieldId, signal);
 }
 
+function normalizeCountCalls(
+  text: string,
+): { ok: true; rewritten: string } | { ok: false; check: ExpressionCheck } {
+  let out = "";
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index]!;
+    if (char === "{") {
+      const end = text.indexOf("}", index);
+      if (end < 0) return { ok: true, rewritten: out + text.slice(index) };
+      out += text.slice(index, end + 1);
+      index = end + 1;
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(char)) {
+      let end = index;
+      while (end < text.length && /[a-zA-Z0-9_]/.test(text[end]!)) end += 1;
+      const word = text.slice(index, end);
+      let ws = end;
+      while (ws < text.length && /\s/.test(text[ws]!)) ws += 1;
+      if (word.toUpperCase() === "COUNT" && text[ws] === "(") {
+        let depth = 1;
+        let cursor = ws + 1;
+        let commas = 0;
+        let hasContent = false;
+        while (cursor < text.length && depth > 0) {
+          const ch = text[cursor]!;
+          if (ch === "{") {
+            hasContent = true;
+            const closeBrace = text.indexOf("}", cursor);
+            if (closeBrace < 0) break;
+            cursor = closeBrace + 1;
+            continue;
+          }
+          if (ch === "(") depth += 1;
+          else if (ch === ")") depth -= 1;
+          else if (depth === 1 && (ch === "," || ch === ";")) commas += 1;
+          else if (!/\s/.test(ch)) hasContent = true;
+          cursor += 1;
+        }
+        if (depth > 0) {
+          return {
+            ok: false,
+            check: {
+              ok: false,
+              reason: "syntax",
+              words: "COUNT( is missing its ).",
+              names: [],
+            },
+          };
+        }
+        if (!hasContent || commas > 0) {
+          return {
+            ok: false,
+            check: {
+              ok: false,
+              reason: "arguments",
+              words: "COUNT takes one link, such as COUNT({Paylists}).",
+              names: [],
+            },
+          };
+        }
+        out += "SUM";
+        index = end;
+        continue;
+      }
+      out += word;
+      index = end;
+      continue;
+    }
+    out += char;
+    index += 1;
+  }
+  return { ok: true, rewritten: out };
+}
+
 /**
  * Reuses `checkExpression` with field ids as keys and `"."` as the decimal
  * mark to catch syntax errors locally while leaving field/type/graph authority
- * to the server.
+ * to the server. Supports `COUNT` in addition to sheet functions.
  */
 export function localCalculatedSyntaxCheck(
   text: string,
@@ -128,6 +215,9 @@ export function localCalculatedSyntaxCheck(
       names: [],
     };
   }
+  const normalized = normalizeCountCalls(text);
+  if (!normalized.ok) return normalized.check;
+
   const knownNames = new Set(
     fields.map((field) => field.name.trim().toLowerCase()),
   );
@@ -136,8 +226,9 @@ export function localCalculatedSyntaxCheck(
     name: field.name,
     numeric: true,
   }));
-  // Keep unknown `{Name}` placeholders out of `unknown_column` so the parser
-  // still catches syntax errors immediately and the server owns missing names.
+  // Keep unknown `{Name}` and link path placeholders out of `unknown_column`
+  // so the parser still catches syntax errors immediately and the server owns
+  // missing names.
   for (const match of text.matchAll(/\{([^}]*)\}/g)) {
     const raw = match[1].trim();
     if (!raw) continue;
@@ -147,7 +238,7 @@ export function localCalculatedSyntaxCheck(
       columns.push({ key: "__unknown__", name: raw, numeric: true });
     }
   }
-  return checkExpression(text, columns, ".");
+  return checkExpression(normalized.rewritten, columns, ".");
 }
 
 /** Formats the preview line using the loaded row title when present. */
@@ -191,17 +282,23 @@ export function buildCalculatedUpdatePayload({
   name,
   expression,
   fields,
+  linkContext,
 }: {
   existingField: CalculatedFieldEditorField;
   name: string;
   expression: string;
   fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[];
+  linkContext?: CalculatedLinkContext;
 }): { name?: string; expression?: string } | null {
   const stored =
     typeof existingField.config.expression === "string"
       ? existingField.config.expression
       : "";
-  const initialExpression = calculatedEditorExpression(stored, fields).trim();
+  const initialExpression = calculatedEditorExpression(
+    stored,
+    fields,
+    linkContext,
+  ).trim();
   const trimmedName = name.trim();
   const trimmedExpression = expression.trim();
   const nameChanged = trimmedName !== existingField.name.trim();
@@ -231,6 +328,7 @@ export type CalculatedFieldEditorBodyProps = {
   onExpressionTextareaMount?: (node: HTMLTextAreaElement | null) => void;
   markedNames: readonly string[];
   operandFields: readonly CalculatedFieldEditorField[];
+  linkedInsertables?: readonly LinkInsertable[];
   fieldsLoading: boolean;
   fieldsError: boolean;
   onRetryFields?: () => void;
@@ -265,6 +363,7 @@ export function CalculatedFieldEditorBody({
   onExpressionTextareaMount,
   markedNames,
   operandFields,
+  linkedInsertables = [],
   fieldsLoading,
   fieldsError,
   onRetryFields,
@@ -333,7 +432,7 @@ export function CalculatedFieldEditorBody({
       <div role="status" className="text-warn-text flex flex-col gap-1 text-xs">
         {warnings.map((warning) => (
           <p key={`${warning.code}:${warning.moduleId}`}>
-            {warning.moduleName}: {warning.code}
+            {formatD9Warning(warning, moduleName)}
           </p>
         ))}
       </div>
@@ -379,7 +478,8 @@ export function CalculatedFieldEditorBody({
           label: `{${field.name}}`,
           snippet: `{${field.name}}`,
         }))}
-        functions={EXPRESSION_FUNCTIONS}
+        linkedInsertables={linkedInsertables}
+        functions={CALCULATED_FIELD_FUNCTIONS}
         result={resultLine}
         warnings={warningsSlot}
         refusal={expressionRefusal}
@@ -387,7 +487,11 @@ export function CalculatedFieldEditorBody({
         label="Expression"
         placeholder="{Salary} - {Tax}"
         insertablesLabel="Insert a field"
-        insertablesFallback={insertablesFallback}
+        insertablesFallback={
+          fieldsLoading || fieldsError || linkedInsertables.length === 0
+            ? insertablesFallback
+            : null
+        }
         onTextareaMount={onExpressionTextareaMount}
         onKeyDown={onExpressionKeyDown}
       />
@@ -537,7 +641,11 @@ export function CalculatedFieldEditorBody({
 export function CalculatedFieldEditor({
   moduleId,
   moduleName,
+  departmentId,
   fields,
+  links = [],
+  modules = [],
+  linkedFieldsByModule = {},
   rows = [],
   primaryFieldId = null,
   region,
@@ -564,6 +672,68 @@ export function CalculatedFieldEditor({
     useState<CalculatedFieldEditorField | null>(null);
   const activeField = loadedField ?? existingField;
 
+  const linkedModuleIds = useMemo(() => {
+    const ownDepartment =
+      departmentId ??
+      modules.find((item) => item.id === moduleId)?.departmentId;
+    const modulesById = new Map(modules.map((item) => [item.id, item]));
+    const ids = new Set<string>();
+    for (const link of links) {
+      if (link.isDeleted || !link.targetModuleId) continue;
+      if (link.moduleId !== moduleId && link.targetModuleId !== moduleId) {
+        continue;
+      }
+      const otherId =
+        link.moduleId === moduleId ? link.targetModuleId : link.moduleId;
+      if (otherId in linkedFieldsByModule) continue;
+      if (ownDepartment !== undefined) {
+        const otherMod = modulesById.get(otherId);
+        if (!otherMod || otherMod.departmentId !== ownDepartment) continue;
+      }
+      ids.add(otherId);
+    }
+    return [...ids];
+  }, [links, moduleId, departmentId, modules, linkedFieldsByModule]);
+
+  const linkedQueries = useQueries({
+    queries: linkedModuleIds.map((linkedId) => allFieldsOptions(linkedId)),
+  });
+
+  const resolvedFieldsByModule = useMemo(() => {
+    const merged: Record<string, readonly CalculatedFieldEditorField[]> = {
+      ...linkedFieldsByModule,
+      [moduleId]: fields,
+    };
+    linkedModuleIds.forEach((linkedId, index) => {
+      const data = linkedQueries[index]?.data;
+      if (data) merged[linkedId] = data;
+    });
+    return merged;
+  }, [linkedFieldsByModule, moduleId, fields, linkedModuleIds, linkedQueries]);
+
+  const linkContext: CalculatedLinkContext | undefined = useMemo(
+    () =>
+      links.length > 0
+        ? {
+            moduleId,
+            links,
+            fieldsByModule: resolvedFieldsByModule,
+            modules,
+          }
+        : undefined,
+    [moduleId, links, resolvedFieldsByModule, modules],
+  );
+
+  const allKnownFields = useMemo(
+    () => [
+      ...fields,
+      ...Object.entries(resolvedFieldsByModule).flatMap(([id, list]) =>
+        id === moduleId ? [] : list,
+      ),
+    ],
+    [fields, resolvedFieldsByModule, moduleId],
+  );
+
   const [typedName, setTypedName] = useState<string | null>(null);
   const [typedExpression, setTypedExpression] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -584,9 +754,9 @@ export function CalculatedFieldEditor({
   const initialExpression = useMemo(
     () =>
       mode === "edit" && storedExpression
-        ? calculatedEditorExpression(storedExpression, fields)
+        ? calculatedEditorExpression(storedExpression, fields, linkContext)
         : "",
-    [mode, storedExpression, fields],
+    [mode, storedExpression, fields, linkContext],
   );
   const initialName = mode === "edit" && activeField ? activeField.name : "";
 
@@ -692,7 +862,12 @@ export function CalculatedFieldEditor({
   const activeExpressionError = submitExpressionError ?? liveExpressionError;
   const activeMarks =
     !localProblem && activeExpressionError
-      ? refusalMarks(activeExpressionError, fields, expression)
+      ? refusalMarks(
+          activeExpressionError,
+          allKnownFields,
+          expression,
+          moduleId,
+        )
       : null;
 
   const checkFailedUnexpectedly =
@@ -739,6 +914,20 @@ export function CalculatedFieldEditor({
   const operandFields = useMemo(
     () => operandOptions(fields, mode === "edit" ? activeField?.id : undefined),
     [fields, mode, activeField?.id],
+  );
+
+  const linkedChips = useMemo(
+    () =>
+      links.length > 0
+        ? linkInsertables({
+            moduleId,
+            departmentId,
+            links,
+            fieldsByModule: resolvedFieldsByModule,
+            modules,
+          })
+        : [],
+    [links, moduleId, departmentId, resolvedFieldsByModule, modules],
   );
 
   const titleText =
@@ -814,6 +1003,7 @@ export function CalculatedFieldEditor({
         name: trimmedName,
         expression: trimmedExpression,
         fields,
+        linkContext,
       });
       if (!patch) {
         onClose();
@@ -914,6 +1104,7 @@ export function CalculatedFieldEditor({
               localProblem ? localProblem.names : (activeMarks?.names ?? [])
             }
             operandFields={operandFields}
+            linkedInsertables={linkedChips}
             fieldsLoading={fieldsLoading}
             fieldsError={fieldsError}
             onRetryFields={onRetryFields}

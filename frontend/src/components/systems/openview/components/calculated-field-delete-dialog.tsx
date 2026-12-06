@@ -17,6 +17,10 @@ import {
   getCalculatedFieldConflict,
   type CalculatedFieldDependent,
 } from "../adapters/calculated-fields-api";
+import {
+  deleteDepartmentLink,
+  getDepartmentLinkRefusal,
+} from "../adapters/calculated-links-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 
 export type CalculatedFieldDeleteTarget = Pick<
@@ -25,6 +29,7 @@ export type CalculatedFieldDeleteTarget = Pick<
 >;
 
 export type CalculatedFieldDeleteDialogProps = {
+  kind?: "calculated" | "link";
   field: CalculatedFieldDeleteTarget | null;
   moduleName: string;
   onClose: () => void;
@@ -50,6 +55,7 @@ export function CalculatedFieldDeleteStatus({
 }
 
 export type CalculatedFieldDeleteContentProps = {
+  kind?: "calculated" | "link";
   fieldName: string;
   moduleName: string;
   dependents: readonly CalculatedFieldDependent[] | null;
@@ -61,8 +67,9 @@ export type CalculatedFieldDeleteContentProps = {
   titleAsPlainHeading?: boolean;
 };
 
-/** Presentational body of the calculated-field delete confirmation dialog. */
+/** Presentational body of the calculated-field or link delete confirmation dialog. */
 export function CalculatedFieldDeleteContent({
+  kind = "calculated",
   fieldName,
   moduleName,
   dependents,
@@ -73,19 +80,21 @@ export function CalculatedFieldDeleteContent({
   onEditDependent,
   titleAsPlainHeading = false,
 }: CalculatedFieldDeleteContentProps) {
+  const descriptionText =
+    kind === "link"
+      ? `${fieldName} leaves ${moduleName} and stops linking its records for everyone.`
+      : `${fieldName} leaves every view and record on ${moduleName} for everyone.`;
+  const buttonLabel = kind === "link" ? "Delete link" : "Delete field";
+
   const titleNode = titleAsPlainHeading ? (
     <h2 className="text-base font-semibold">Delete {fieldName}?</h2>
   ) : (
     <AlertDialogTitle>Delete {fieldName}?</AlertDialogTitle>
   );
   const descriptionNode = titleAsPlainHeading ? (
-    <p className="text-muted-foreground text-sm">
-      {fieldName} leaves every view and record on {moduleName} for everyone.
-    </p>
+    <p className="text-muted-foreground text-sm">{descriptionText}</p>
   ) : (
-    <AlertDialogDescription>
-      {fieldName} leaves every view and record on {moduleName} for everyone.
-    </AlertDialogDescription>
+    <AlertDialogDescription>{descriptionText}</AlertDialogDescription>
   );
 
   return (
@@ -147,7 +156,7 @@ export function CalculatedFieldDeleteContent({
             pendingLabel="Deleting…"
             onClick={onConfirm}
           >
-            Delete field
+            {buttonLabel}
           </Button>
         ) : null}
       </AlertDialogFooter>
@@ -156,11 +165,12 @@ export function CalculatedFieldDeleteContent({
 }
 
 /**
- * Confirmation dialog for soft-closing a calculated field. Stays open with
- * "Edit <name>" links on `409 field_in_use`, and announces "<field> deleted."
- * in a status line on `204`.
+ * Confirmation dialog for soft-closing a calculated field or manager link.
+ * Stays open with "Edit <name>" links on `409 field_in_use`, and announces
+ * "<field> deleted." in a status line on `204`.
  */
 export function CalculatedFieldDeleteDialog({
+  kind = "calculated",
   field,
   moduleName,
   onClose,
@@ -194,16 +204,31 @@ export function CalculatedFieldDeleteDialog({
     setDeleting(true);
     setError(null);
     try {
-      await deleteCalculatedField(field.id);
+      if (kind === "link") {
+        await deleteDepartmentLink(field.id);
+      } else {
+        await deleteCalculatedField(field.id);
+      }
       const statusMessage = `${field.name} deleted.`;
       setDeletedMessage(statusMessage);
       onDeleted(field, statusMessage);
     } catch (caught) {
-      const conflict = getCalculatedFieldConflict(caught);
-      if (conflict?.code === "field_in_use") {
-        setDependents(conflict.dependents);
+      if (kind === "link") {
+        const refusal = getDepartmentLinkRefusal(caught);
+        if (refusal?.kind === "field_in_use") {
+          setDependents(refusal.dependents);
+        } else if (refusal?.kind === "not_manager_link") {
+          setError(refusal.message);
+        } else {
+          setError(`${field.name} could not be deleted. Try again.`);
+        }
       } else {
-        setError(`${field.name} could not be deleted. Try again.`);
+        const conflict = getCalculatedFieldConflict(caught);
+        if (conflict?.code === "field_in_use") {
+          setDependents(conflict.dependents);
+        } else {
+          setError(`${field.name} could not be deleted. Try again.`);
+        }
       }
     } finally {
       deleteLock.current = false;
@@ -223,6 +248,7 @@ export function CalculatedFieldDeleteDialog({
         <AlertDialogContent className="slim-ui" finalFocus={returnFocus}>
           {field ? (
             <CalculatedFieldDeleteContent
+              kind={kind}
               fieldName={field.name}
               moduleName={moduleName}
               dependents={dependents}

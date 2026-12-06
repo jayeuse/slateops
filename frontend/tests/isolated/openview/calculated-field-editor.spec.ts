@@ -432,7 +432,7 @@ test("localCalculatedSyntaxCheck catches syntax with '.' decimal mark and defers
     localCalculatedSyntaxCheck("({Salary} + 1", sampleFields),
   ).toMatchObject({ ok: false, reason: "syntax" });
   expect(
-    localCalculatedSyntaxCheck("COUNT({Salary})", sampleFields),
+    localCalculatedSyntaxCheck("LOG({Salary})", sampleFields),
   ).toMatchObject({ ok: false, reason: "unknown_function" });
   // Non-numeric and unknown fields pass local syntax so server is authoritative
   expect(localCalculatedSyntaxCheck("{Status} + 1", sampleFields).ok).toBe(

@@ -9,6 +9,7 @@ export type ExpressionInsertable = {
   id?: string;
   label: string;
   snippet: string;
+  replace?: boolean;
 };
 
 export type ExpressionEditorProps = {
@@ -16,6 +17,7 @@ export type ExpressionEditorProps = {
   onChange: (next: string) => void;
   markedNames: readonly string[];
   insertables: readonly ExpressionInsertable[];
+  linkedInsertables?: readonly ExpressionInsertable[];
   functions: readonly string[];
   result: ReactNode;
   refusal: string | null;
@@ -23,6 +25,7 @@ export type ExpressionEditorProps = {
   label?: string;
   placeholder?: string;
   insertablesLabel?: string;
+  linkedInsertablesLabel?: string;
   insertablesFallback?: ReactNode;
   warnings?: ReactNode;
   onTextareaMount?: (node: HTMLTextAreaElement | null) => void;
@@ -68,6 +71,7 @@ export function ExpressionEditor({
   onChange,
   markedNames,
   insertables,
+  linkedInsertables = [],
   functions,
   result,
   refusal,
@@ -75,6 +79,7 @@ export function ExpressionEditor({
   label = "Expression",
   placeholder = "{Quiz 1} + {Quiz 2}",
   insertablesLabel = "Insert a field",
+  linkedInsertablesLabel = "Linked records",
   insertablesFallback,
   warnings,
   onTextareaMount,
@@ -88,7 +93,15 @@ export function ExpressionEditor({
     onTextareaMount?.(node);
   };
 
-  const insert = (snippet: string, call: boolean) => {
+  const insert = (snippet: string, call: boolean, replace = false) => {
+    if (replace && !call) {
+      onChange(snippet);
+      requestAnimationFrame(() => {
+        area.current?.focus();
+        area.current?.setSelectionRange(snippet.length, snippet.length);
+      });
+      return;
+    }
     const field = area.current;
     const start = field?.selectionStart ?? text.length;
     const end = field?.selectionEnd ?? text.length;
@@ -171,7 +184,7 @@ export function ExpressionEditor({
               key={item.id ?? item.snippet}
               type="button"
               className={CHIP_BUTTON_CLASS}
-              onClick={() => insert(item.snippet, false)}
+              onClick={() => insert(item.snippet, false, item.replace)}
             >
               {item.label}
             </button>
@@ -180,6 +193,27 @@ export function ExpressionEditor({
       ) : (
         (insertablesFallback ?? null)
       )}
+      {linkedInsertables.length > 0 ? (
+        <div
+          role="group"
+          aria-label={linkedInsertablesLabel}
+          className="flex flex-wrap items-center gap-1"
+        >
+          <span className="text-muted-foreground w-full text-xs">
+            {linkedInsertablesLabel}
+          </span>
+          {linkedInsertables.map((item) => (
+            <button
+              key={item.id ?? item.snippet}
+              type="button"
+              className={CHIP_BUTTON_CLASS}
+              onClick={() => insert(item.snippet, false, item.replace)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         role="group"
         aria-label="Insert a function"

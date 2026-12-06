@@ -7,6 +7,10 @@ import {
 } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { getAuthMe } from "@/lib/auth-api";
+import {
+  listDepartmentLinks,
+  listDepartmentModules,
+} from "./calculated-links-api";
 import { listOpenViewCharts } from "./charts-api";
 import {
   getOpenViewDepartment,
@@ -60,6 +64,9 @@ export const openViewKeys = {
     ["openview", "fields", moduleId, "first-page"] as const,
   fieldsAll: (moduleId: string) =>
     ["openview", "fields", moduleId, "all"] as const,
+  relationshipFieldsAll: () => ["openview", "fields", "relationships"] as const,
+  departmentModules: (departmentId: string) =>
+    ["openview", "catalog", "department-modules", departmentId] as const,
   calculatedCheck: (moduleId: string, name: string, expression: string) =>
     ["openview", "calculated-check", moduleId, { name, expression }] as const,
   moduleWorkspaces: ["openview", "module-workspace"] as const,
@@ -120,6 +127,7 @@ export function moduleFieldKeys(moduleId: string): QueryKey[] {
     openViewKeys.fieldsFirstPage(moduleId),
     openViewKeys.fieldsAll(moduleId),
     openViewKeys.moduleWorkspace(moduleId),
+    openViewKeys.relationshipFieldsAll(),
   ];
 }
 
@@ -260,6 +268,22 @@ export const allFieldsOptions = (moduleId: string) =>
       throw new Error("The field catalog has more pages than expected");
     },
     enabled: Boolean(moduleId),
+  });
+
+export const relationshipFieldsAllOptions = () =>
+  queryOptions({
+    queryKey: openViewKeys.relationshipFieldsAll(),
+    queryFn: ({ signal }) => listDepartmentLinks(signal),
+  });
+
+export const departmentModulesOptions = (
+  departmentId: string,
+  enabled = true,
+) =>
+  queryOptions({
+    queryKey: openViewKeys.departmentModules(departmentId),
+    queryFn: ({ signal }) => listDepartmentModules(departmentId, signal),
+    enabled: Boolean(departmentId) && enabled,
   });
 
 export const assignableUsersOptions = (

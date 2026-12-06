@@ -3016,5 +3016,41 @@
     "function": "readCalculatedFieldRevision",
     "method": "GET",
     "path": "/api/fields/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "createDepartmentLink",
+    "method": "POST",
+    "path": "/api/modules/{param}/links"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "deleteDepartmentLink",
+    "method": "DELETE",
+    "path": "/api/links/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "listDepartmentLinks",
+    "method": "GET",
+    "path": "/api/fields"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "listDepartmentModules",
+    "method": "GET",
+    "path": "/api/modules"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/record-calculated-api.ts",
+    "function": "getRecordCalculated",
+    "method": "GET",
+    "path": "/api/records/{param}/calculated"
+  },
+  {
+    "adapter": "frontend/src/components/systems/sandbox/adapters/live-fields-api.ts",
+    "function": "listSandboxLiveModuleFields",
+    "method": "GET",
+    "path": "/api/fields"
   }
 ]
