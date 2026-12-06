@@ -1000,16 +1000,14 @@ function operandSentencePart(
 }
 
 /**
- * Formats the builder's current rows as one readable sentence, e.g.
- * `Remaining = Budget minus Total of Paylists → Salary`.
+ * Formats the builder's formula expression starting with `= ` using
+ * left-to-right `then` wording for steps after the first, e.g.
+ * `= Total plus Units ordered, then times 2`.
  */
-export function builderSentenceParts(
-  fieldName: string,
+export function builderExpressionSentenceParts(
   draft: BuilderFormula | BuilderDraft,
   catalog: BuilderCatalog,
 ): SentencePart[] {
-  const trimmedName = fieldName.trim();
-  const left = trimmedName ? named(trimmedName) : missing("This field");
   if (draft.kind === "lookup") {
     const link = catalog.lookupLinks.find(
       (item) => item.linkId.toLowerCase() === draft.linkId.toLowerCase(),
@@ -1018,8 +1016,7 @@ export function builderSentenceParts(
       (item) => item.id.toLowerCase() === draft.fieldId.toLowerCase(),
     );
     return [
-      left,
-      plain(" = "),
+      plain("= "),
       link && field
         ? named(`${link.linkLabel} → ${field.name}`)
         : missing("a linked field"),
@@ -1027,13 +1024,27 @@ export function builderSentenceParts(
   }
 
   const parts: SentencePart[] = [
-    left,
-    plain(" = "),
+    plain("= "),
     operandSentencePart(draft.first, catalog),
   ];
-  for (const step of draft.steps) {
-    parts.push(plain(` ${BUILDER_OPERATOR_WORDS[step.operator]} `));
+  draft.steps.forEach((step, index) => {
+    const opWord = BUILDER_OPERATOR_WORDS[step.operator];
+    parts.push(plain(index === 0 ? ` ${opWord} ` : `, then ${opWord} `));
     parts.push(operandSentencePart(step.operand, catalog));
-  }
+  });
   return parts;
+}
+
+/**
+ * Formats the builder's current rows as one readable sentence, e.g.
+ * `Remaining = Budget minus Total of Paylist → Salary`.
+ */
+export function builderSentenceParts(
+  fieldName: string,
+  draft: BuilderFormula | BuilderDraft,
+  catalog: BuilderCatalog,
+): SentencePart[] {
+  const trimmedName = fieldName.trim();
+  const left = trimmedName ? named(trimmedName) : missing("This field");
+  return [left, plain(" "), ...builderExpressionSentenceParts(draft, catalog)];
 }

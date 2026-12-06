@@ -15,6 +15,11 @@ import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import type { ModuleGuard } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
+  buildBuilderCatalog,
+  builderExpressionSentenceParts,
+  parseStoredFormula,
+} from "../domain/calculated-builder";
+import {
   calculatedEditorExpression,
   type CalculatedLinkContext,
 } from "../domain/calculated-expression";
@@ -122,6 +127,54 @@ function editorFormulaFor(
     : "";
 }
 
+function formulaSentenceFor(
+  field: OpenViewDataSourceField,
+  allFields: readonly OpenViewDataSourceField[],
+  linkContext?: CalculatedLinkContext,
+): string | null {
+  const stored =
+    typeof field.config.expression === "string" ? field.config.expression : "";
+  if (!stored) return null;
+  const catalog = buildBuilderCatalog({
+    moduleId: linkContext?.moduleId ?? field.moduleId,
+    fields: allFields,
+    selfId: field.id,
+    links: linkContext?.links,
+    modules: linkContext?.modules,
+    fieldsByModule: linkContext?.fieldsByModule,
+  });
+  const parsed = parseStoredFormula(stored, catalog);
+  if (!parsed.ok) return null;
+  return builderExpressionSentenceParts(parsed.formula, catalog)
+    .map((part) => part.text)
+    .join("");
+}
+
+/** Named counts for the Automations page subtitle, omitting zero parts. */
+export function automationsSummaryText({
+  calculatedCount,
+  linkCount,
+  guardCount,
+}: {
+  calculatedCount: number;
+  linkCount: number;
+  guardCount: number;
+}): string {
+  const parts: string[] = [];
+  if (calculatedCount > 0) {
+    parts.push(
+      `${calculatedCount} ${calculatedCount === 1 ? "calculated field" : "calculated fields"}`,
+    );
+  }
+  if (linkCount > 0) {
+    parts.push(`${linkCount} ${linkCount === 1 ? "link" : "links"}`);
+  }
+  if (guardCount > 0) {
+    parts.push(`${guardCount} ${guardCount === 1 ? "guard" : "guards"}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : "nothing set up yet";
+}
+
 function isInRepair(field: OpenViewDataSourceField): boolean {
   return (
     field.config.repair !== null &&
@@ -219,7 +272,7 @@ export function ModuleAutomations({
             </Button>
           </div>
           <p className="text-muted-foreground text-xs">
-            Values that work themselves out
+            Worked out from other fields
           </p>
         </div>
 
@@ -265,6 +318,11 @@ export function ModuleAutomations({
                     allFields,
                     linkContext,
                   );
+                  const sentence = formulaSentenceFor(
+                    field,
+                    allFields,
+                    linkContext,
+                  );
                   const formulaId = `${id}-formula-${field.id}`;
                   const needsRepair = isInRepair(field);
                   return (
@@ -292,9 +350,13 @@ export function ModuleAutomations({
                           <p
                             id={formulaId}
                             title={formula}
-                            className="text-muted-foreground truncate font-mono text-xs"
+                            className={
+                              sentence
+                                ? "text-muted-foreground text-xs leading-relaxed wrap-anywhere"
+                                : "text-muted-foreground truncate font-mono text-xs"
+                            }
                           >
-                            {formula}
+                            {sentence ?? formula}
                           </p>
                         ) : null}
                       </div>
@@ -542,7 +604,9 @@ export function ModuleAutomations({
                     className="divide-border flex min-w-0 flex-col divide-y"
                   >
                     {sortedGuards.map((guard) => {
-                      const summary = guardSentence(guard, allFields);
+                      const summary = guardSentence(guard, allFields, {
+                        omitRefuseLead: true,
+                      });
                       const summaryId = `${id}-guard-summary-${guard.id}`;
                       const needsRepair = guard.repair !== null;
                       return (

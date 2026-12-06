@@ -23,18 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DialogFrameFooter,
-  DialogFrameHeader,
-  dialogFrameContentClass,
-} from "@/components/ui/dialog-frame";
+import { SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -60,6 +49,7 @@ import {
 } from "../adapters/views-schemas";
 import {
   buildBuilderCatalog,
+  builderSentenceParts,
   createEmptyBuilderDraft,
   draftFromFormula,
   emitBuilderEditorExpression,
@@ -83,13 +73,11 @@ import {
   type ExpressionCheck,
   type ExpressionColumn,
 } from "../domain/sheet-expression";
+import { AutomationSheet, AutomationSheetFrame } from "./automation-sheet";
 import { CalculatedBuilder } from "./calculated-builder";
 import { ExpressionEditor } from "./expression-editor";
+import { SentencePartsText } from "./guard-message-preview";
 import { formatOpenViewFieldValue } from "./live-record-cards";
-import { useNarrowScreen } from "./live-record-results";
-
-export const NARROW_PANEL_CLASS =
-  "-m-4 flex max-h-[88dvh] w-[calc(100%+2rem)] max-w-none flex-col gap-0 self-end rounded-b-none p-0";
 
 const LIVE_CHECK_DEBOUNCE_MS = 400;
 const CHECKING_INDICATOR_DELAY_MS = 400;
@@ -353,13 +341,13 @@ export type CalculatedFieldEditorBodyProps = {
   reloading?: boolean;
   onReloadField: () => void;
   saving: boolean;
-  narrow: boolean;
   onCancel: () => void;
   onSubmit: () => void;
   titleAsPlainHeading?: boolean;
   editorView?: "build" | "write";
   onEditorViewChange?: (next: "build" | "write") => void;
   buildUnavailableReason?: string | null;
+  buildChecking?: boolean;
   builderDraft?: BuilderDraft;
   onBuilderDraftChange?: (next: BuilderDraft) => void;
   builderCatalog?: BuilderCatalog;
@@ -368,7 +356,7 @@ export type CalculatedFieldEditorBodyProps = {
   builderFirstControlRef?: Ref<HTMLSelectElement>;
 };
 
-/** Presentational form body shared between the desktop dialog and narrow bottom panel. */
+/** Presentational form body inside the right-side calculated-field panel. */
 export function CalculatedFieldEditorBody({
   mode,
   moduleName,
@@ -397,13 +385,13 @@ export function CalculatedFieldEditorBody({
   reloading = false,
   onReloadField,
   saving,
-  narrow,
   onCancel,
   onSubmit,
   titleAsPlainHeading = false,
   editorView = "write",
   onEditorViewChange,
   buildUnavailableReason = null,
+  buildChecking = false,
   builderDraft,
   onBuilderDraftChange,
   builderCatalog,
@@ -415,21 +403,49 @@ export function CalculatedFieldEditorBody({
   const nameId = `${id}-name`;
   const nameErrorId = `${id}-name-error`;
   const buildNoteId = `${id}-build-note`;
+  const sentenceId = `${id}-sentence`;
 
-  const titleNode = titleAsPlainHeading ? (
-    <h2 className="text-base font-semibold">{titleText}</h2>
-  ) : (
-    <DialogTitle className={narrow ? "truncate" : undefined}>
-      {titleText}
-    </DialogTitle>
-  );
+  const sentenceParts =
+    editorView === "build" && builderDraft && builderCatalog
+      ? builderSentenceParts(name, builderDraft, builderCatalog)
+      : null;
+  const sentenceNode = sentenceParts ? (
+    <SentencePartsText
+      id={sentenceId}
+      parts={sentenceParts}
+      className="text-sm leading-relaxed max-sm:text-xs"
+    />
+  ) : null;
   const descriptionNode = titleAsPlainHeading ? (
-    <p className="text-muted-foreground text-sm">{descriptionText}</p>
-  ) : (
-    <DialogDescription className={narrow ? "text-xs" : undefined}>
+    <p
+      className={cn(
+        "text-muted-foreground",
+        sentenceNode ? "text-xs" : "text-sm max-sm:text-xs",
+      )}
+    >
       {descriptionText}
-    </DialogDescription>
+    </p>
+  ) : (
+    <SheetDescription
+      className={sentenceNode ? "text-xs" : "text-sm max-sm:text-xs"}
+    >
+      {descriptionText}
+    </SheetDescription>
   );
+  const headerDescription = sentenceNode ? (
+    <>
+      {sentenceNode}
+      {descriptionNode}
+    </>
+  ) : (
+    descriptionNode
+  );
+  const buildNote =
+    editorView === "write"
+      ? buildChecking
+        ? "Checking…"
+        : buildUnavailableReason
+      : null;
 
   const insertablesFallback = fieldsLoading ? (
     <div aria-label="Loading fields" className="flex flex-wrap gap-1">
@@ -522,14 +538,10 @@ export function CalculatedFieldEditorBody({
               )}
               title={
                 editorView === "write" && buildUnavailableReason
-                  ? "Not available for this formula"
+                  ? "Build can't show this formula."
                   : undefined
               }
-              aria-describedby={
-                editorView === "write" && buildUnavailableReason
-                  ? buildNoteId
-                  : undefined
-              }
+              aria-describedby={buildNote ? buildNoteId : undefined}
               className="flex-none px-4"
             >
               Build
@@ -538,9 +550,9 @@ export function CalculatedFieldEditorBody({
               Write
             </ToggleGroupItem>
           </ToggleGroup>
-          {editorView === "write" && buildUnavailableReason ? (
+          {buildNote ? (
             <p id={buildNoteId} className="text-muted-foreground text-xs">
-              {buildUnavailableReason}
+              {buildNote}
             </p>
           ) : null}
         </div>
@@ -552,7 +564,6 @@ export function CalculatedFieldEditorBody({
       builderCatalog ? (
         <CalculatedBuilder
           moduleName={moduleName}
-          fieldName={name}
           draft={builderDraft}
           onChange={onBuilderDraftChange}
           catalog={builderCatalog}
@@ -634,108 +645,26 @@ export function CalculatedFieldEditorBody({
 
   const primaryLabel = mode === "create" ? "Add field" : "Save changes";
 
-  if (narrow) {
-    return (
-      <>
-        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            {titleNode}
-            {descriptionNode}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-mr-2 size-11 shrink-0"
-            aria-label="Close"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            <span aria-hidden="true" className="text-lg leading-none">
-              ×
-            </span>
-          </Button>
-        </header>
-        <form
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
-            {formFields}
-          </div>
-          <div className="bg-card sticky bottom-0 flex items-center justify-end gap-2 border-t px-4 py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={saving}
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="min-h-11 flex-1"
-              pending={saving}
-              pendingLabel="Saving…"
-            >
-              {primaryLabel}
-            </Button>
-          </div>
-        </form>
-      </>
-    );
-  }
-
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
+    <AutomationSheetFrame
+      titleText={titleText}
+      description={headerDescription}
+      closeDisabled={saving}
+      saving={saving}
+      primaryLabel={primaryLabel}
+      pendingLabel="Saving…"
+      onCancel={onCancel}
+      onSubmit={onSubmit}
+      titleAsPlainHeading={titleAsPlainHeading}
     >
-      <DialogFrameHeader
-        title={titleNode}
-        description={descriptionNode}
-        closeLabel="Close"
-        closeDisabled={saving}
-        onClose={onCancel}
-      />
       {formFields}
-      <DialogFrameFooter>
-        <DialogFooter className="mt-0">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-9"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            className="min-h-11 xl:min-h-9"
-            pending={saving}
-            pendingLabel="Saving…"
-          >
-            {primaryLabel}
-          </Button>
-        </DialogFooter>
-      </DialogFrameFooter>
-    </form>
+    </AutomationSheetFrame>
   );
 }
 
 /**
- * Create/edit modal for module-wide calculated fields. Renders a centered dialog
- * from 768px and a bottom panel below it, running live debounced checks on the server.
+ * Create/edit right-side panel for module-wide calculated fields (full screen
+ * below 640px), running live debounced checks on the server.
  */
 export function CalculatedFieldEditor({
   moduleId,
@@ -758,7 +687,6 @@ export function CalculatedFieldEditor({
   onReloadField,
   returnFocus,
 }: CalculatedFieldEditorProps) {
-  const narrow = useNarrowScreen();
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const expressionAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const builderFirstControlRef = useRef<HTMLSelectElement | null>(null);
@@ -1067,23 +995,29 @@ export function CalculatedFieldEditor({
           draft: draftFromFormula(editCatalogParse.formula),
         };
       }
+      const reason =
+        editCatalogParse && !editCatalogParse.ok
+          ? editCatalogParse.reason
+          : null;
       return {
         available: false,
         reason:
-          "Not available for this formula. The builder cannot show this formula.",
+          !reason || reason === "The builder cannot show this formula."
+            ? "Build can't show this formula."
+            : `Build can't show this formula: ${reason}`,
       };
     }
     if (localProblem || activeMarks) {
       return {
         available: false,
-        reason: "Not available for this formula: Fix the formula errors first.",
+        reason: "Build can't show this formula: Fix the formula errors first.",
       };
     }
     if (checkFailedUnexpectedly) {
       return {
         available: false,
         reason:
-          "Not available for this formula: Check the formula before switching to Build.",
+          "Build can't show this formula: Check the formula before switching to Build.",
       };
     }
     if (checkEnabled && checkQuery.data && !checkQuery.isFetching) {
@@ -1096,7 +1030,10 @@ export function CalculatedFieldEditor({
       }
       return {
         available: false,
-        reason: `Not available for this formula: ${parsed.reason}`,
+        reason:
+          parsed.reason === "The builder cannot show this formula."
+            ? "Build can't show this formula."
+            : `Build can't show this formula: ${parsed.reason}`,
       };
     }
     return { available: "pending" };
@@ -1394,83 +1331,75 @@ export function CalculatedFieldEditor({
 
   return (
     <>
-      <Dialog
+      <AutomationSheet
         open
         dismissible={!saving && !confirmDiscardOpen}
         onOpenChange={(open) => {
           if (!open) requestClose();
         }}
+        initialFocus={initialFocus}
+        finalFocus={returnFocus}
       >
-        <DialogContent
-          className={
-            narrow
-              ? cn("slim-ui", NARROW_PANEL_CLASS)
-              : cn(dialogFrameContentClass, "sm:max-w-lg")
+        <CalculatedFieldEditorBody
+          mode={mode}
+          moduleName={moduleName}
+          titleText={titleText}
+          descriptionText={descriptionText}
+          name={name}
+          onNameChange={(next) => {
+            setTypedName(next);
+            if (nameError) setNameError(null);
+          }}
+          nameError={nameError}
+          nameContainerRef={nameContainerRef}
+          expression={expression}
+          onExpressionChange={(next) => {
+            setTypedExpression(next);
+            setPendingSwitchToBuild(false);
+            if (submitExpressionError) setSubmitExpressionError(null);
+            if (formError) setFormError(null);
+          }}
+          onExpressionKeyDown={handleExpressionKeyDown}
+          onExpressionTextareaMount={(node) => {
+            expressionAreaRef.current = node;
+          }}
+          markedNames={
+            localProblem ? localProblem.names : (activeMarks?.names ?? [])
           }
-          initialFocus={initialFocus}
-          finalFocus={returnFocus}
-        >
-          <CalculatedFieldEditorBody
-            mode={mode}
-            moduleName={moduleName}
-            titleText={titleText}
-            descriptionText={descriptionText}
-            name={name}
-            onNameChange={(next) => {
-              setTypedName(next);
-              if (nameError) setNameError(null);
-            }}
-            nameError={nameError}
-            nameContainerRef={nameContainerRef}
-            expression={expression}
-            onExpressionChange={(next) => {
-              setTypedExpression(next);
-              setPendingSwitchToBuild(false);
-              if (submitExpressionError) setSubmitExpressionError(null);
-              if (formError) setFormError(null);
-            }}
-            onExpressionKeyDown={handleExpressionKeyDown}
-            onExpressionTextareaMount={(node) => {
-              expressionAreaRef.current = node;
-            }}
-            markedNames={
-              localProblem ? localProblem.names : (activeMarks?.names ?? [])
-            }
-            operandFields={operandFields}
-            linkedInsertables={linkedChips}
-            fieldsLoading={fieldsLoading}
-            fieldsError={fieldsError}
-            onRetryFields={onRetryFields}
-            resultLine={resultLine}
-            warnings={checkEnabled ? (checkQuery.data?.warnings ?? []) : []}
-            expressionRefusal={
-              localProblem ? null : (activeMarks?.message ?? null)
-            }
-            expressionInvalid={Boolean(localProblem || activeMarks)}
-            formError={formError}
-            staleConflict={staleConflict}
-            reloading={reloading}
-            onReloadField={() => void handleReloadField()}
-            saving={saving}
-            narrow={narrow}
-            onCancel={requestClose}
-            onSubmit={() => void submit()}
-            editorView={editorView}
-            onEditorViewChange={handleEditorViewChange}
-            buildUnavailableReason={
-              editorView === "write" && buildAvailability.available === false
-                ? buildAvailability.reason
-                : null
-            }
-            builderDraft={activeBuilderDraft}
-            onBuilderDraftChange={handleBuilderDraftChange}
-            builderCatalog={builderCatalog}
-            builderResultType={builderResultType}
-            builderRefusal={builderValidationError}
-            builderFirstControlRef={builderFirstControlRef}
-          />
-        </DialogContent>
-      </Dialog>
+          operandFields={operandFields}
+          linkedInsertables={linkedChips}
+          fieldsLoading={fieldsLoading}
+          fieldsError={fieldsError}
+          onRetryFields={onRetryFields}
+          resultLine={resultLine}
+          warnings={checkEnabled ? (checkQuery.data?.warnings ?? []) : []}
+          expressionRefusal={
+            localProblem ? null : (activeMarks?.message ?? null)
+          }
+          expressionInvalid={Boolean(localProblem || activeMarks)}
+          formError={formError}
+          staleConflict={staleConflict}
+          reloading={reloading}
+          onReloadField={() => void handleReloadField()}
+          saving={saving}
+          onCancel={requestClose}
+          onSubmit={() => void submit()}
+          editorView={editorView}
+          onEditorViewChange={handleEditorViewChange}
+          buildUnavailableReason={
+            editorView === "write" && buildAvailability.available === false
+              ? buildAvailability.reason
+              : null
+          }
+          buildChecking={editorView === "write" && pendingSwitchToBuild}
+          builderDraft={activeBuilderDraft}
+          onBuilderDraftChange={handleBuilderDraftChange}
+          builderCatalog={builderCatalog}
+          builderResultType={builderResultType}
+          builderRefusal={builderValidationError}
+          builderFirstControlRef={builderFirstControlRef}
+        />
+      </AutomationSheet>
 
       <AlertDialog
         open={confirmDiscardOpen}

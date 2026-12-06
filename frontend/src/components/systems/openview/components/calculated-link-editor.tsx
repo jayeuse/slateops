@@ -4,35 +4,22 @@ import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import { AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DialogFrameFooter,
-  DialogFrameHeader,
-  dialogFrameContentClass,
-} from "@/components/ui/dialog-frame";
+import { SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { cn } from "@/lib/utils";
 import {
   createDepartmentLink,
   getDepartmentLinkRefusal,
   type DepartmentLinkField,
   type DepartmentModuleSummary,
 } from "../adapters/calculated-links-api";
-import { linkWhereItShowsParts, pluralModuleName } from "../domain/link-words";
-import { NARROW_PANEL_CLASS } from "./calculated-field-editor";
+import { linkWhereItShowsParts } from "../domain/link-words";
+import { AutomationSheet, AutomationSheetFrame } from "./automation-sheet";
 import { SentencePartsText } from "./guard-message-preview";
-import { useNarrowScreen } from "./live-record-results";
 
 export type CalculatedLinkEditorProps = {
   moduleId: string;
@@ -65,13 +52,12 @@ export type CalculatedLinkEditorBodyProps = {
   onMultipleSourcesChange: (next: boolean) => void;
   formError: string | null;
   saving: boolean;
-  narrow: boolean;
   onCancel: () => void;
   onSubmit: () => void;
   titleAsPlainHeading?: boolean;
 };
 
-/** Presentational form body shared between desktop dialog and 390px bottom panel. */
+/** Presentational form body inside the right-side link panel. */
 export function CalculatedLinkEditorBody({
   moduleName,
   departmentName,
@@ -90,7 +76,6 @@ export function CalculatedLinkEditorBody({
   onMultipleSourcesChange,
   formError,
   saving,
-  narrow,
   onCancel,
   onSubmit,
   titleAsPlainHeading = false,
@@ -105,27 +90,20 @@ export function CalculatedLinkEditorBody({
     (mod) => mod.id === targetModuleId,
   )?.name;
   const targetSingular = selectedTargetName || "target module";
-  const targetPlural = pluralModuleName(targetSingular);
-  const sourcePlural = pluralModuleName(moduleName);
-  const firstHalfLegend = `Each ${moduleName} picks`;
-  const secondHalfLegend = `A ${targetSingular} can have`;
+  const firstHalfLegend = `Each ${moduleName} record picks`;
+  const secondHalfLegend = `A ${targetSingular} record can have`;
 
   const titleText = `New link on ${moduleName}`;
   const descriptionText = `Connects ${moduleName} to another module in ${departmentName || "this department"}.`;
 
-  const titleNode = titleAsPlainHeading ? (
-    <h2 className="text-base font-semibold">{titleText}</h2>
-  ) : (
-    <DialogTitle className={narrow ? "truncate" : undefined}>
-      {titleText}
-    </DialogTitle>
-  );
   const descriptionNode = titleAsPlainHeading ? (
-    <p className="text-muted-foreground text-sm">{descriptionText}</p>
-  ) : (
-    <DialogDescription className={narrow ? "text-xs" : undefined}>
+    <p className="text-muted-foreground text-sm max-sm:text-xs">
       {descriptionText}
-    </DialogDescription>
+    </p>
+  ) : (
+    <SheetDescription className="text-sm max-sm:text-xs">
+      {descriptionText}
+    </SheetDescription>
   );
 
   const formFields = (
@@ -214,7 +192,6 @@ export function CalculatedLinkEditorBody({
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="text-xs font-medium">{firstHalfLegend}</legend>
           <RadioGroup
-            aria-label={firstHalfLegend}
             value={multipleTargets ? "many" : "one"}
             disabled={saving}
             className="gap-1"
@@ -223,13 +200,13 @@ export function CalculatedLinkEditorBody({
             <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="one" />
               <span className="min-w-0 wrap-anywhere">
-                one {targetSingular}
+                one {targetSingular} record
               </span>
             </label>
             <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="many" />
               <span className="min-w-0 wrap-anywhere">
-                several {targetPlural}
+                several {targetSingular} records
               </span>
             </label>
           </RadioGroup>
@@ -238,7 +215,6 @@ export function CalculatedLinkEditorBody({
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="text-xs font-medium">{secondHalfLegend}</legend>
           <RadioGroup
-            aria-label={secondHalfLegend}
             value={multipleSources ? "many" : "one"}
             disabled={saving}
             className="gap-1"
@@ -246,11 +222,15 @@ export function CalculatedLinkEditorBody({
           >
             <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="one" />
-              <span className="min-w-0 wrap-anywhere">one {moduleName}</span>
+              <span className="min-w-0 wrap-anywhere">
+                one {moduleName} record
+              </span>
             </label>
             <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="many" />
-              <span className="min-w-0 wrap-anywhere">many {sourcePlural}</span>
+              <span className="min-w-0 wrap-anywhere">
+                many {moduleName} records
+              </span>
             </label>
           </RadioGroup>
         </fieldset>
@@ -271,108 +251,26 @@ export function CalculatedLinkEditorBody({
     </>
   );
 
-  if (narrow) {
-    return (
-      <>
-        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            {titleNode}
-            {descriptionNode}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-mr-2 size-11 shrink-0"
-            aria-label="Close"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            <span aria-hidden="true" className="text-lg leading-none">
-              ×
-            </span>
-          </Button>
-        </header>
-        <form
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
-            {formFields}
-          </div>
-          <div className="bg-card sticky bottom-0 flex items-center justify-end gap-2 border-t px-4 py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={saving}
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="min-h-11 flex-1"
-              pending={saving}
-              pendingLabel="Adding…"
-            >
-              Add link
-            </Button>
-          </div>
-        </form>
-      </>
-    );
-  }
-
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
+    <AutomationSheetFrame
+      titleText={titleText}
+      description={descriptionNode}
+      closeDisabled={saving}
+      saving={saving}
+      primaryLabel="Add link"
+      pendingLabel="Adding…"
+      onCancel={onCancel}
+      onSubmit={onSubmit}
+      titleAsPlainHeading={titleAsPlainHeading}
     >
-      <DialogFrameHeader
-        title={titleNode}
-        description={descriptionNode}
-        closeLabel="Close"
-        closeDisabled={saving}
-        onClose={onCancel}
-      />
       {formFields}
-      <DialogFrameFooter>
-        <DialogFooter className="mt-0">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-9"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            className="min-h-11 xl:min-h-9"
-            pending={saving}
-            pendingLabel="Adding…"
-          >
-            Add link
-          </Button>
-        </DialogFooter>
-      </DialogFrameFooter>
-    </form>
+    </AutomationSheetFrame>
   );
 }
 
 /**
- * Dialog for creating an in-department link field from OpenView (D4, AC-5).
- * Opens centered on desktop and as a bottom panel at 390px.
+ * Right-side panel for creating an in-department link field from OpenView
+ * (D4, AC-5); full screen below 640px.
  */
 export function CalculatedLinkEditor({
   moduleId,
@@ -386,7 +284,6 @@ export function CalculatedLinkEditor({
   onClose,
   returnFocus,
 }: CalculatedLinkEditorProps) {
-  const narrow = useNarrowScreen();
   const submitLock = useRef(false);
 
   const availableTargets = useMemo(
@@ -449,52 +346,43 @@ export function CalculatedLinkEditor({
   };
 
   return (
-    <Dialog
+    <AutomationSheet
       open
       dismissible={!saving}
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
+      finalFocus={returnFocus}
     >
-      <DialogContent
-        className={
-          narrow
-            ? cn("slim-ui", NARROW_PANEL_CLASS)
-            : cn(dialogFrameContentClass, "sm:max-w-md")
-        }
-        finalFocus={returnFocus}
-      >
-        <CalculatedLinkEditorBody
-          moduleName={moduleName}
-          departmentName={departmentName}
-          name={name}
-          onNameChange={(next) => {
-            setName(next);
-            if (nameError) setNameError(null);
-          }}
-          nameError={nameError}
-          targetModuleId={effectiveTargetId}
-          onTargetModuleChange={(next) => {
-            setSelectedTargetId(next);
-            if (formError) setFormError(null);
-          }}
-          targetModules={availableTargets}
-          modulesLoading={modulesLoading}
-          modulesError={modulesError}
-          onRetryModules={onRetryModules}
-          multipleTargets={multipleTargets}
-          onMultipleTargetsChange={setMultipleTargets}
-          multipleSources={multipleSources}
-          onMultipleSourcesChange={setMultipleSources}
-          formError={formError}
-          saving={saving}
-          narrow={narrow}
-          onCancel={() => {
-            if (!saving) onClose();
-          }}
-          onSubmit={() => void submit()}
-        />
-      </DialogContent>
-    </Dialog>
+      <CalculatedLinkEditorBody
+        moduleName={moduleName}
+        departmentName={departmentName}
+        name={name}
+        onNameChange={(next) => {
+          setName(next);
+          if (nameError) setNameError(null);
+        }}
+        nameError={nameError}
+        targetModuleId={effectiveTargetId}
+        onTargetModuleChange={(next) => {
+          setSelectedTargetId(next);
+          if (formError) setFormError(null);
+        }}
+        targetModules={availableTargets}
+        modulesLoading={modulesLoading}
+        modulesError={modulesError}
+        onRetryModules={onRetryModules}
+        multipleTargets={multipleTargets}
+        onMultipleTargetsChange={setMultipleTargets}
+        multipleSources={multipleSources}
+        onMultipleSourcesChange={setMultipleSources}
+        formError={formError}
+        saving={saving}
+        onCancel={() => {
+          if (!saving) onClose();
+        }}
+        onSubmit={() => void submit()}
+      />
+    </AutomationSheet>
   );
 }

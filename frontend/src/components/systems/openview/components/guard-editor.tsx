@@ -14,25 +14,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DialogFrameFooter,
-  DialogFrameHeader,
-  dialogFrameContentClass,
-} from "@/components/ui/dialog-frame";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { cn } from "@/lib/utils";
+import { SheetDescription } from "@/components/ui/sheet";
 import { Toggle } from "../../shared/components/ui";
 import {
   createModuleGuard,
@@ -63,12 +51,15 @@ import {
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
-import { NARROW_PANEL_CLASS } from "./calculated-field-editor";
+import {
+  AUTOMATION_DELETE_DIALOG_CLASS,
+  AutomationSheet,
+  AutomationSheetFrame,
+} from "./automation-sheet";
 import {
   GuardMessagePreview,
   SentencePartsText,
 } from "./guard-message-preview";
-import { useNarrowScreen } from "./live-record-results";
 
 export type GuardEditorProps = {
   moduleId: string;
@@ -117,7 +108,6 @@ export type GuardEditorBodyProps = {
   reloading: boolean;
   onReloadGuard: () => void;
   saving: boolean;
-  narrow: boolean;
   onCancel: () => void;
   onSubmit: () => void;
   nameContainerRef?: RefObject<HTMLDivElement | null>;
@@ -250,7 +240,7 @@ function ConditionValueInput({
   );
 }
 
-/** Presentational guard editor form shared by desktop dialog and 390px bottom panel. */
+/** Presentational guard editor form inside the right-side guard panel. */
 export function GuardEditorBody({
   mode,
   titleText,
@@ -285,7 +275,6 @@ export function GuardEditorBody({
   reloading,
   onReloadGuard,
   saving,
-  narrow,
   onCancel,
   onSubmit,
   nameContainerRef,
@@ -314,24 +303,17 @@ export function GuardEditorBody({
     allFields,
   );
 
-  const titleNode = titleAsPlainHeading ? (
-    <h2 className="text-base font-semibold">{titleText}</h2>
-  ) : (
-    <DialogTitle className={narrow ? "truncate" : undefined}>
-      {titleText}
-    </DialogTitle>
-  );
   const sentenceNode = (
     <SentencePartsText
       id={sentenceId}
       parts={sentenceParts}
-      className={narrow ? "text-xs leading-relaxed" : "text-sm leading-relaxed"}
+      className="text-sm leading-relaxed max-sm:text-xs"
     />
   );
   const descriptionNode = titleAsPlainHeading ? (
     <p className="text-muted-foreground text-xs">{descriptionText}</p>
   ) : (
-    <DialogDescription className="text-xs">{descriptionText}</DialogDescription>
+    <SheetDescription className="text-xs">{descriptionText}</SheetDescription>
   );
   const headerDescription = (
     <>
@@ -406,42 +388,10 @@ export function GuardEditorBody({
         ) : null}
       </div>
 
-      <div ref={messageContainerRef} className="flex flex-col gap-1.5">
-        <label htmlFor={messageId} className="text-xs font-medium">
-          Message
-        </label>
-        <Input
-          id={messageId}
-          type="text"
-          required
-          maxLength={200}
-          value={message}
-          disabled={saving}
-          placeholder="Shown when a save is refused or warned"
-          onChange={(event) => onMessageChange(event.target.value)}
-          aria-invalid={messageError ? true : undefined}
-          aria-describedby={messageError ? messageErrorId : undefined}
-        />
-        {messageError ? (
-          <FieldInlineAlert id={messageErrorId} message={messageError} />
-        ) : null}
-      </div>
-
-      <div aria-labelledby={previewLabelId} className="flex flex-col gap-1.5">
-        <p
-          id={previewLabelId}
-          className="text-muted-foreground text-xs font-medium"
-        >
-          What people will see
-        </p>
-        <GuardMessagePreview severity={severity} message={message} />
-      </div>
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-xs font-medium">Severity</legend>
+          <legend className="text-xs font-medium">What happens</legend>
           <RadioGroup
-            aria-label="Severity"
             value={severity}
             disabled={saving}
             className="gap-1"
@@ -459,9 +409,8 @@ export function GuardEditorBody({
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-xs font-medium">Kind</legend>
+          <legend className="text-xs font-medium">Rule</legend>
           <RadioGroup
-            aria-label="Kind"
             value={kind}
             disabled={saving}
             className="gap-1"
@@ -469,11 +418,11 @@ export function GuardEditorBody({
           >
             <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="condition" />
-              <span>When a condition holds</span>
+              <span>Check a condition</span>
             </label>
             <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="required_when" />
-              <span>A field is required when</span>
+              <span>Require a field</span>
             </label>
           </RadioGroup>
         </fieldset>
@@ -769,6 +718,37 @@ export function GuardEditorBody({
         ) : null}
       </fieldset>
 
+      <div ref={messageContainerRef} className="flex flex-col gap-1.5">
+        <label htmlFor={messageId} className="text-xs font-medium">
+          Message
+        </label>
+        <Input
+          id={messageId}
+          type="text"
+          required
+          maxLength={200}
+          value={message}
+          disabled={saving}
+          placeholder="Shown when a save is refused or warned"
+          onChange={(event) => onMessageChange(event.target.value)}
+          aria-invalid={messageError ? true : undefined}
+          aria-describedby={messageError ? messageErrorId : undefined}
+        />
+        {messageError ? (
+          <FieldInlineAlert id={messageErrorId} message={messageError} />
+        ) : null}
+      </div>
+
+      <div aria-labelledby={previewLabelId} className="flex flex-col gap-1.5">
+        <p
+          id={previewLabelId}
+          className="text-muted-foreground text-xs font-medium"
+        >
+          What people will see
+        </p>
+        <GuardMessagePreview severity={severity} message={message} />
+      </div>
+
       <Toggle
         id={enabledId}
         control="switch"
@@ -806,108 +786,24 @@ export function GuardEditorBody({
 
   const primaryLabel = mode === "create" ? "Add guard" : "Save changes";
 
-  if (narrow) {
-    return (
-      <>
-        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {titleNode}
-            {headerDescription}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-mr-2 size-11 shrink-0"
-            aria-label="Close"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            <span aria-hidden="true" className="text-lg leading-none">
-              ×
-            </span>
-          </Button>
-        </header>
-        <form
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
-            {formFields}
-          </div>
-          <div className="bg-card sticky bottom-0 flex items-center justify-end gap-2 border-t px-4 py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={saving}
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="min-h-11 flex-1"
-              pending={saving}
-              pendingLabel="Saving…"
-            >
-              {primaryLabel}
-            </Button>
-          </div>
-        </form>
-      </>
-    );
-  }
-
   return (
-    <form
-      noValidate
-      className="flex min-h-0 flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
+    <AutomationSheetFrame
+      titleText={titleText}
+      description={headerDescription}
+      closeDisabled={saving}
+      saving={saving}
+      primaryLabel={primaryLabel}
+      pendingLabel="Saving…"
+      onCancel={onCancel}
+      onSubmit={onSubmit}
+      titleAsPlainHeading={titleAsPlainHeading}
     >
-      <DialogFrameHeader
-        title={titleNode}
-        description={headerDescription}
-        closeLabel="Close"
-        closeDisabled={saving}
-        onClose={onCancel}
-      />
-      <div className="flex max-h-[65dvh] flex-col gap-4 overflow-y-auto pr-1">
-        {formFields}
-      </div>
-      <DialogFrameFooter>
-        <DialogFooter className="mt-0">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-9"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            className="min-h-11 xl:min-h-9"
-            pending={saving}
-            pendingLabel="Saving…"
-          >
-            {primaryLabel}
-          </Button>
-        </DialogFooter>
-      </DialogFrameFooter>
-    </form>
+      {formFields}
+    </AutomationSheetFrame>
   );
 }
 
-/** Create/edit modal for synchronous module guards; centered on desktop, bottom panel at 390px. */
+/** Create/edit right-side panel for synchronous module guards; full screen below 640px. */
 export function GuardEditor({
   moduleId,
   moduleName,
@@ -919,7 +815,6 @@ export function GuardEditor({
   onReloadGuard,
   returnFocus,
 }: GuardEditorProps) {
-  const narrow = useNarrowScreen();
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const messageContainerRef = useRef<HTMLDivElement | null>(null);
   const focusNameInput = () =>
@@ -1180,107 +1075,98 @@ export function GuardEditor({
 
   return (
     <>
-      <Dialog
+      <AutomationSheet
         open
         dismissible={!saving && !confirmDiscardOpen}
         onOpenChange={(open) => {
           if (!open) requestClose();
         }}
+        initialFocus={initialFocus}
+        finalFocus={returnFocus}
       >
-        <DialogContent
-          className={
-            narrow
-              ? cn("slim-ui", NARROW_PANEL_CLASS)
-              : cn(dialogFrameContentClass, "sm:max-w-xl")
-          }
-          initialFocus={initialFocus}
-          finalFocus={returnFocus}
-        >
-          <GuardEditorBody
-            mode={mode}
-            moduleName={moduleName}
-            titleText={titleText}
-            descriptionText={descriptionText}
-            name={name}
-            onNameChange={(next) => {
-              setName(next);
-              if (nameError) setNameError(null);
-            }}
-            nameError={nameError}
-            message={message}
-            onMessageChange={(next) => {
-              setMessage(next);
-              if (messageError) setMessageError(null);
-            }}
-            messageError={messageError}
-            severity={severity}
-            onSeverityChange={setSeverity}
-            kind={kind}
-            onKindChange={(next) => {
-              setKind(next);
-              if (next === "condition" && requiredFieldError) {
-                setRequiredFieldError(null);
-              }
-            }}
-            requiredFieldId={requiredFieldId}
-            onRequiredFieldChange={(next) => {
-              setRequiredFieldId(next);
-              if (requiredFieldError) setRequiredFieldError(null);
-            }}
-            requiredFieldError={requiredFieldError}
-            match={match}
-            onMatchChange={setMatch}
-            conditions={conditions}
-            onConditionChange={(index, nextCond) => {
-              setConditions((prev) =>
-                prev.map((item, idx) => (idx === index ? nextCond : item)),
-              );
-              if (conditionsError) setConditionsError(null);
-            }}
-            onAddCondition={() => {
-              const firstField = conditionFields[0];
-              const id = `added-${nextCondId.current++}`;
-              setConditions((prev) => [
-                ...prev,
-                {
-                  id,
-                  leftFieldId: firstField?.id ?? "",
-                  operator:
-                    firstField &&
-                    openViewEffectiveFieldType(firstField) === "select"
-                      ? "="
-                      : "<",
-                  rightMode: "literal",
-                  rightLiteral: defaultLiteralForField(firstField),
-                  rightFieldId: "",
-                },
-              ]);
-            }}
-            onRemoveCondition={(index) => {
-              setConditions((prev) => prev.filter((_, idx) => idx !== index));
-              if (conditionsError) setConditionsError(null);
-            }}
-            conditionsError={conditionsError}
-            enabled={enabled}
-            onEnabledChange={setEnabled}
-            inRepair={Boolean(activeGuard?.repair)}
-            allFields={allFields}
-            assignableUsers={usersQuery.data?.items}
-            formError={formError}
-            staleConflict={staleConflict}
-            reloading={reloading}
-            onReloadGuard={() => void handleReloadGuard()}
-            saving={saving}
-            narrow={narrow}
-            onCancel={requestClose}
-            onSubmit={() => void submit()}
-            nameContainerRef={nameContainerRef}
-            messageContainerRef={messageContainerRef}
-            requiredFieldRef={requiredFieldRef}
-            firstConditionFieldRef={firstConditionFieldRef}
-          />
-        </DialogContent>
-      </Dialog>
+        <GuardEditorBody
+          mode={mode}
+          moduleName={moduleName}
+          titleText={titleText}
+          descriptionText={descriptionText}
+          name={name}
+          onNameChange={(next) => {
+            setName(next);
+            if (nameError) setNameError(null);
+          }}
+          nameError={nameError}
+          message={message}
+          onMessageChange={(next) => {
+            setMessage(next);
+            if (messageError) setMessageError(null);
+          }}
+          messageError={messageError}
+          severity={severity}
+          onSeverityChange={setSeverity}
+          kind={kind}
+          onKindChange={(next) => {
+            setKind(next);
+            if (next === "condition" && requiredFieldError) {
+              setRequiredFieldError(null);
+            }
+          }}
+          requiredFieldId={requiredFieldId}
+          onRequiredFieldChange={(next) => {
+            setRequiredFieldId(next);
+            if (requiredFieldError) setRequiredFieldError(null);
+          }}
+          requiredFieldError={requiredFieldError}
+          match={match}
+          onMatchChange={setMatch}
+          conditions={conditions}
+          onConditionChange={(index, nextCond) => {
+            setConditions((prev) =>
+              prev.map((item, idx) => (idx === index ? nextCond : item)),
+            );
+            if (conditionsError) setConditionsError(null);
+          }}
+          onAddCondition={() => {
+            const firstField = conditionFields[0];
+            const id = `added-${nextCondId.current++}`;
+            setConditions((prev) => [
+              ...prev,
+              {
+                id,
+                leftFieldId: firstField?.id ?? "",
+                operator:
+                  firstField &&
+                  openViewEffectiveFieldType(firstField) === "select"
+                    ? "="
+                    : "<",
+                rightMode: "literal",
+                rightLiteral: defaultLiteralForField(firstField),
+                rightFieldId: "",
+              },
+            ]);
+          }}
+          onRemoveCondition={(index) => {
+            setConditions((prev) => prev.filter((_, idx) => idx !== index));
+            if (conditionsError) setConditionsError(null);
+          }}
+          conditionsError={conditionsError}
+          enabled={enabled}
+          onEnabledChange={setEnabled}
+          inRepair={Boolean(activeGuard?.repair)}
+          allFields={allFields}
+          assignableUsers={usersQuery.data?.items}
+          formError={formError}
+          staleConflict={staleConflict}
+          reloading={reloading}
+          onReloadGuard={() => void handleReloadGuard()}
+          saving={saving}
+          onCancel={requestClose}
+          onSubmit={() => void submit()}
+          nameContainerRef={nameContainerRef}
+          messageContainerRef={messageContainerRef}
+          requiredFieldRef={requiredFieldRef}
+          firstConditionFieldRef={firstConditionFieldRef}
+        />
+      </AutomationSheet>
 
       <AlertDialog
         open={confirmDiscardOpen}
@@ -1295,7 +1181,7 @@ export function GuardEditor({
               Your unsaved changes will be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="mt-auto pt-4">
             <Button
               type="button"
               variant="outline"
@@ -1374,7 +1260,7 @@ export function GuardDeleteContent({
         </p>
       ) : null}
 
-      <AlertDialogFooter>
+      <AlertDialogFooter className="mt-auto pt-4">
         <Button
           type="button"
           variant="outline"
@@ -1457,7 +1343,10 @@ export function GuardDeleteDialog({
           if (!open && !deleting) onClose();
         }}
       >
-        <AlertDialogContent className="slim-ui" finalFocus={returnFocus}>
+        <AlertDialogContent
+          className={AUTOMATION_DELETE_DIALOG_CLASS}
+          finalFocus={returnFocus}
+        >
           {guard ? (
             <GuardDeleteContent
               guardName={guard.name}

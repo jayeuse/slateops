@@ -201,7 +201,10 @@ import {
 import { useCreatedRecord } from "../hooks/use-created-record";
 import { RecordCreateDialog } from "./record-create-dialog";
 import { ModulePageSwitch } from "./module-page-switch";
-import { ModuleAutomations } from "./module-automations";
+import {
+  automationsSummaryText,
+  ModuleAutomations,
+} from "./module-automations";
 import {
   CalculatedFieldEditor,
   type CalculatedFieldEditorField,
@@ -2860,10 +2863,12 @@ export default function ServerBackedViewsWorkspace({
   const guardsEditionRequired =
     !hasAutomations ||
     (guardsQuery.isError && isEditionRefusal(guardsQuery.error));
+  const visibleGuardsCount = guardsEditionRequired ? 0 : moduleGuards.length;
   const automationsCount =
     canManageCalculated && allFieldsQuery.data && !exportAccessDenied
       ? calculatedFields.length +
-        (guardsEditionRequired ? 0 : moduleGuards.length)
+        moduleOutgoingLinks.length +
+        visibleGuardsCount
       : null;
   const [calculatedEditor, setCalculatedEditor] = useState<{
     moduleId: string;
@@ -3358,9 +3363,11 @@ export default function ServerBackedViewsWorkspace({
         : automationsActive
           ? automationsCount === null
             ? null
-            : automationsCount === 0
-              ? "nothing set up yet"
-              : `${automationsCount} ${automationsCount === 1 ? "item" : "items"}`
+            : automationsSummaryText({
+                calculatedCount: calculatedFields.length,
+                linkCount: moduleOutgoingLinks.length,
+                guardCount: visibleGuardsCount,
+              })
           : recordTotal === null
             ? null
             : `${recordTotal} ${recordTotal === 1 ? "record" : "records"}`,

@@ -388,6 +388,11 @@ function draftConditionSentenceParts(
   return [leftPart, plain(` ${opWord} `), rightPart];
 }
 
+export type GuardSentenceOptions = {
+  /** Omit "Refuse the save" when a condition guard already has a Refuse badge. */
+  omitRefuseLead?: boolean;
+};
+
 function buildGuardSentenceParts(
   guard: {
     kind: GuardKind;
@@ -397,6 +402,7 @@ function buildGuardSentenceParts(
   },
   conditionGroups: SentencePart[][],
   fields: GuardFieldLookup,
+  options?: GuardSentenceOptions,
 ): SentencePart[] {
   const joinWord = guard.match === "any" ? " or " : " and ";
   const joinedConditions = joinedSentenceParts(conditionGroups, joinWord);
@@ -420,6 +426,14 @@ function buildGuardSentenceParts(
     return [plain("Require "), requiredPart, ...whenSuffix];
   }
 
+  if (
+    options?.omitRefuseLead &&
+    guard.severity === "refuse" &&
+    joinedConditions.length > 0
+  ) {
+    return [plain("When "), ...joinedConditions];
+  }
+
   const lead = guard.severity === "warn" ? "Warn" : "Refuse the save";
   return [plain(lead), ...whenSuffix];
 }
@@ -431,11 +445,13 @@ export function guardSentenceParts(
     "kind" | "severity" | "match" | "conditions" | "requiredFieldId"
   >,
   fields: GuardFieldLookup,
+  options?: GuardSentenceOptions,
 ): SentencePart[] {
   return buildGuardSentenceParts(
     guard,
     guard.conditions.map((cond) => wireConditionSentenceParts(cond, fields)),
     fields,
+    options,
   );
 }
 
@@ -446,8 +462,9 @@ export function guardSentence(
     "kind" | "severity" | "match" | "conditions" | "requiredFieldId"
   >,
   fields: GuardFieldLookup,
+  options?: GuardSentenceOptions,
 ): string {
-  return guardSentenceParts(guard, fields)
+  return guardSentenceParts(guard, fields, options)
     .map((part) => part.text)
     .join("");
 }

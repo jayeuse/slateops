@@ -11,11 +11,9 @@ import {
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import {
   BUILDER_AGGREGATE_OPTIONS,
   BUILDER_OPERATOR_OPTIONS,
-  builderSentenceParts,
   formatResultTypeLabel,
   isValidBuilderNumber,
   type BuilderAggregateFunction,
@@ -27,7 +25,6 @@ import {
 
 export type CalculatedBuilderProps = {
   moduleName: string;
-  fieldName: string;
   draft: BuilderDraft;
   onChange: (next: BuilderDraft) => void;
   catalog: BuilderCatalog;
@@ -136,7 +133,7 @@ function OperandPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-start">
+      <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-2">
         <NativeSelect
           ref={
             operand.kind === "field" && catalog.localOperands.length === 0
@@ -346,7 +343,6 @@ function OperandPicker({
  */
 export function CalculatedBuilder({
   moduleName,
-  fieldName,
   draft,
   onChange,
   catalog,
@@ -373,7 +369,6 @@ export function CalculatedBuilder({
     stepOperatorRefs.current.get(targetKey)?.focus();
   }, [draft]);
 
-  const sentenceParts = builderSentenceParts(fieldName, draft, catalog);
   const selectedLookupLink =
     draft.kind === "lookup"
       ? catalog.lookupLinks.find((link) => link.linkId === draft.linkId)
@@ -413,28 +408,9 @@ export function CalculatedBuilder({
 
   return (
     <div className="flex flex-col gap-3">
-      <p
-        id={`${id}-sentence`}
-        className="text-muted-foreground bg-muted/30 rounded-[var(--radius)] border px-3 py-2 text-sm leading-relaxed"
-      >
-        {sentenceParts.map((part, index) => (
-          <span
-            key={index}
-            className={cn(
-              part.kind === "name" && "text-foreground font-semibold",
-              part.kind === "missing" &&
-                "text-warn-text underline decoration-dashed underline-offset-4",
-            )}
-          >
-            {part.text}
-          </span>
-        ))}
-      </p>
-
       <fieldset className="flex flex-col gap-1">
         <legend className="text-xs font-medium">Formula type</legend>
         <RadioGroup
-          aria-label="Formula type"
           value={draft.kind}
           disabled={disabled}
           className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-4"
@@ -581,7 +557,7 @@ export function CalculatedBuilder({
               aria-label={`Step ${index + 1}`}
               className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
             >
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${id}-step-${step.key}-op`}

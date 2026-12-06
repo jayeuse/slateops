@@ -5,20 +5,6 @@ const plain = (text: string): SentencePart => ({ text, kind: "plain" });
 const namePart = (text: string): SentencePart => ({ text, kind: "name" });
 const missingPart = (text: string): SentencePart => ({ text, kind: "missing" });
 
-/** Pluralizes a module display name for plain-language link sentences. */
-export function pluralModuleName(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return "";
-  if (/(?:s|x|z|ch|sh)$/i.test(trimmed)) {
-    if (/s$/i.test(trimmed) && !/ss$/i.test(trimmed)) return trimmed;
-    return `${trimmed}es`;
-  }
-  if (/[^aeiou]y$/i.test(trimmed)) {
-    return `${trimmed.slice(0, -1)}ies`;
-  }
-  return `${trimmed}s`;
-}
-
 export type LinkSentenceInput = {
   sourceModuleName: string;
   targetModuleName?: string | null;
@@ -34,31 +20,25 @@ export function linkSentenceParts({
   multipleSources,
 }: LinkSentenceInput): SentencePart[] {
   const sourceTrimmed = sourceModuleName.trim();
-  const sourceSingular = sourceTrimmed
+  const sourceName = sourceTrimmed
     ? namePart(sourceTrimmed)
-    : missingPart("a module");
-  const sourcePlural = sourceTrimmed
-    ? namePart(pluralModuleName(sourceTrimmed))
-    : missingPart("modules");
+    : missingPart("module");
 
   const targetTrimmed = targetModuleName?.trim() ?? "";
-  const targetSingular = targetTrimmed
+  const targetName = targetTrimmed
     ? namePart(targetTrimmed)
     : missingPart("target module");
-  const targetPlural = targetTrimmed
-    ? namePart(pluralModuleName(targetTrimmed))
-    : missingPart("target modules");
 
   return [
     plain("Each "),
-    sourceSingular,
-    plain(multipleTargets ? " picks several " : " picks one "),
-    multipleTargets ? targetPlural : targetSingular,
-    plain(". A "),
-    targetSingular,
-    plain(multipleSources ? " can have many " : " can have one "),
-    multipleSources ? sourcePlural : sourceSingular,
-    plain("."),
+    sourceName,
+    plain(multipleTargets ? " record picks several " : " record picks one "),
+    targetName,
+    plain(multipleTargets ? " records. A " : " record. A "),
+    targetName,
+    plain(multipleSources ? " record can have many " : " record can have one "),
+    sourceName,
+    plain(multipleSources ? " records." : " record."),
   ];
 }
 

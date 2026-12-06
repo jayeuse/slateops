@@ -22,6 +22,7 @@ import {
   getDepartmentLinkRefusal,
 } from "../adapters/calculated-links-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
+import { AUTOMATION_DELETE_DIALOG_CLASS } from "./automation-sheet";
 
 export type CalculatedFieldDeleteTarget = Pick<
   OpenViewDataSourceField,
@@ -137,7 +138,7 @@ export function CalculatedFieldDeleteContent({
         </p>
       ) : null}
 
-      <AlertDialogFooter>
+      <AlertDialogFooter className="mt-auto pt-4">
         <Button
           type="button"
           variant="outline"
@@ -245,7 +246,10 @@ export function CalculatedFieldDeleteDialog({
           if (!open && !deleting) onClose();
         }}
       >
-        <AlertDialogContent className="slim-ui" finalFocus={returnFocus}>
+        <AlertDialogContent
+          className={AUTOMATION_DELETE_DIALOG_CLASS}
+          finalFocus={returnFocus}
+        >
           {field ? (
             <CalculatedFieldDeleteContent
               kind={kind}
