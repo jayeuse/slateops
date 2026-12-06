@@ -68,6 +68,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     from operations.sample.controls.account import plan_account_controls
     from operations.sample.controls.backups import plan_backup_controls
     from operations.sample.controls.boards import plan_board_controls
+    from operations.sample.controls.calculated_fields import plan_calculated_field_controls
     from operations.sample.controls.comms import plan_comms_controls
     from operations.sample.controls.comms_access_grants import plan_access_grant_controls
     from operations.sample.controls.comms_candidates import plan_candidate_controls
@@ -132,6 +133,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         *plan_board_controls(dataset),
         *plan_openview_controls(dataset),
         *plan_worksheet_controls(dataset),
+        *plan_calculated_field_controls(dataset),
         *plan_access_controls(dataset),
         *sandbox[:split],
         *platform[:3],
@@ -363,6 +365,12 @@ def execute_control_action(
     from operations.sample.controls.account import execute_account_control
     from operations.sample.controls.backups import execute_backup_control
     from operations.sample.controls.boards import execute_board_control
+    from operations.sample.controls.calculated_fields import (
+        OPERATION as CALCULATED_FIELD_OPERATION,
+    )
+    from operations.sample.controls.calculated_fields import (
+        execute_calculated_field_control,
+    )
     from operations.sample.controls.comms import execute_comms_control
     from operations.sample.controls.email_change import execute_email_change_control
     from operations.sample.controls.files import FILE_OPERATIONS, execute_file_control
@@ -408,6 +416,8 @@ def execute_control_action(
         return execute_notification_control(action, dataset, context, on_substep=on_substep)
     if operation == WORKSHEET_OPERATION:
         return execute_worksheet_control(action, dataset, context, on_substep=on_substep)
+    if operation == CALCULATED_FIELD_OPERATION:
+        return execute_calculated_field_control(action, dataset, context, on_substep=on_substep)
 
     handlers = {
         "comms_controls": execute_comms_control,
