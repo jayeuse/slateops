@@ -95,6 +95,36 @@ def enqueue_child_field_event(
     return child
 
 
+def enqueue_child_created_event(
+    db: Session,
+    *,
+    record: Record,
+    parent: RecordTriggerEvent,
+    action_budget: int,
+) -> RecordTriggerEvent | None:
+    """Queue one next-depth creation event when an automation creates a record."""
+
+    if parent.depth >= 10 or action_budget <= 0:
+        return None
+    current = dict(record.data)
+    child = RecordTriggerEvent(
+        org_id=record.org_id,
+        record_id=record.id,
+        module_id=record.module_id,
+        event_kind="record-created",
+        changed_field_ids=sorted(current),
+        values=current,
+        previous_values={},
+        root_event_id=parent.root_event_id or parent.id,
+        depth=parent.depth + 1,
+        action_budget=action_budget,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=utc_now(),
+    )
+    db.add(child)
+    return child
+
+
 @dataclass(frozen=True, slots=True)
 class ScheduleDefinition:
     """When one published schedule fires: a local minute, daily or on one weekday."""
