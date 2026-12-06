@@ -23,6 +23,8 @@ from app.systems.sandbox.records.display import (
 )
 from app.systems.sandbox.records.mutation_validation import RecordValidationError
 from app.systems.sandbox.records.router import (
+    _calculated_values,
+    _live_calculated_ids,
     _lock_active_module,
     _lock_record,
     _merge_patch_data,
@@ -139,7 +141,7 @@ def batch_update_records(
             level=AccessLevel.WRITE,
         )
         # Keep module and authority locks outside item savepoints until the final commit.
-        _lock_active_module(db, payload.module_id)
+        module = _lock_active_module(db, payload.module_id)
         fields = _module_fields(db, payload.module_id)
         # One read of the module's readers serves every item's validation, notifications
         # and labels, as the single create and edit routes do.
@@ -149,6 +151,19 @@ def batch_update_records(
             _update_item(db, user, payload, item, fields, resolver, readers)
             for item in payload.items
         ]
+        # One value-table read for the whole batch (spec 3.5): each item's record
+        # carries what its savepoint's settle_records wrote, in this transaction.
+        updated = [result for result in results if isinstance(result, RecordBatchUpdated)]
+        values = _calculated_values(
+            db,
+            module.org_id,
+            [result.record.id for result in updated],
+            _live_calculated_ids(fields),
+        )
+        for result in updated:
+            result.record = result.record.model_copy(
+                update={"calculated": values.get(result.record.id, {})}
+            )
         db.commit()
     except HTTPException:
         db.rollback()

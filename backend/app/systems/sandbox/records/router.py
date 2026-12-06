@@ -224,6 +224,16 @@ def _calculated_values(
     return by_record
 
 
+def _live_calculated_ids(fields: list[Field]) -> list[UUID]:
+    """A write response's ``calculated``: the module's non-deleted calculated fields."""
+
+    return [
+        field.id
+        for field in fields
+        if not field.is_deleted and field.type == FieldType.CALCULATED
+    ]
+
+
 def _validate_data(
     db: Session,
     module_id: UUID,
@@ -351,9 +361,15 @@ def create_record(
     # The resolver keeps what it needs from the fields, so the commit expiring them
     # costs no second read.
     resolver = FieldDisplayResolver(db, payload.module_id, fields, readers=readers)
+    # Read the values settle_records just stored, in its transaction (spec 3.5).
+    calculated = _calculated_values(
+        db, record.org_id, [record.id], _live_calculated_ids(fields)
+    )
     _commit(db, "Unable to create record")
     db.refresh(record)
-    return displayed_record(record, resolver)
+    return displayed_record(record, resolver).model_copy(
+        update={"calculated": calculated.get(record.id, {})}
+    )
 
 
 @router.patch(
@@ -399,8 +415,12 @@ def update_record(
             db, [RecordChange(record=record, previous_data=previous)], cause=record_cause()
         )
     resolver = FieldDisplayResolver(db, record.module_id, fields, readers=readers)
+    # After the settle, so the response shows the recomputed value (AC-3, spec 3.5).
+    calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
     _commit(db, "Unable to update record")
-    return displayed_record(record, resolver)
+    return displayed_record(record, resolver).model_copy(
+        update={"calculated": calculated.get(record.id, {})}
+    )
 
 
 @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -440,11 +460,15 @@ def restore_record(
     # A record keeps values for primitive fields that were closed after it was
     # created.  Restore validates those values against the complete module
     # field set; create and update continue to validate against active fields.
-    _validate_data(db, record.module_id, record.data, _module_fields(db, record.module_id))
+    fields = _module_fields(db, record.module_id)
+    _validate_data(db, record.module_id, record.data, fields)
     record.is_deleted = False
     record.lifecycle_close_operation_id = None
     record.deleted_at = None
+    resolver = FieldDisplayResolver(db, record.module_id, fields)
+    # The stored value rows survive the soft delete; the response carries them (spec 3.5).
+    calculated = _calculated_values(db, record.org_id, [record.id], _live_calculated_ids(fields))
     _commit(db, "Unable to restore record")
-    return displayed_record(
-        record, FieldDisplayResolver(db, record.module_id, _module_fields(db, record.module_id))
+    return displayed_record(record, resolver).model_copy(
+        update={"calculated": calculated.get(record.id, {})}
     )

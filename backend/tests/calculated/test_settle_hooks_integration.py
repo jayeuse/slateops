@@ -190,6 +190,26 @@ def test_edit_recomputes_in_the_same_save(world: _World) -> None:
     assert world.take_home_value(UUID(row["id"])) == _stored(Decimal("17750"))
 
 
+def test_write_responses_carry_the_recomputed_value(world: _World) -> None:
+    """AC-3/spec 3.5: the create and edit bodies show the recomputed Take-home pay.
+
+    The response's ``calculated`` must hold what the write's settle stored; the
+    schema default ``{}`` would blank the cell after an in-place Salary edit.
+    """
+
+    row = world.create(salary=20000, tax=3000)
+    assert row["calculated"] == {str(world.take_home.id): _stored(Decimal("17000"))}
+
+    edited = world.client.patch(
+        f"/api/records/{row['id']}",
+        json={"data": {**row["data"], str(world.salary.id): 25000}},
+        headers={"If-Match": f'"{row["updated_at"]}"'},
+    )
+
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["calculated"] == {str(world.take_home.id): _stored(Decimal("22000"))}
+
+
 def test_batch_item_recomputes_inside_its_savepoint(world: _World) -> None:
     """Spec 4.2: the batch hook runs inside the item savepoint."""
 
