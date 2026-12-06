@@ -17,13 +17,16 @@ export function SentencePartsText({
   id,
   parts,
   className,
+  as = "p",
 }: {
   id?: string;
   parts: readonly SentencePart[];
   className?: string;
+  as?: "p" | "span";
 }) {
+  const Tag = as;
   return (
-    <p
+    <Tag
       id={id}
       className={cn("text-muted-foreground text-sm leading-relaxed", className)}
     >
@@ -41,7 +44,7 @@ export function SentencePartsText({
           {part.text}
         </span>
       ))}
-    </p>
+    </Tag>
   );
 }
 

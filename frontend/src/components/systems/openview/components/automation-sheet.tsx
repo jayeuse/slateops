@@ -129,10 +129,11 @@ export function AutomationSheetFrame({
   description,
   closeDisabled = false,
   saving = false,
-  primaryLabel,
-  pendingLabel,
+  primaryLabel = "Save",
+  pendingLabel = "Saving…",
   onCancel,
   onSubmit,
+  footer,
   titleAsPlainHeading = false,
   children,
 }: {
@@ -140,13 +141,45 @@ export function AutomationSheetFrame({
   description: ReactNode;
   closeDisabled?: boolean;
   saving?: boolean;
-  primaryLabel: string;
-  pendingLabel: string;
+  primaryLabel?: string;
+  pendingLabel?: string;
   onCancel: () => void;
-  onSubmit: () => void;
+  onSubmit?: () => void;
+  footer?: ReactNode;
   titleAsPlainHeading?: boolean;
   children: ReactNode;
 }) {
+  const bodyContent = (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-sm:px-4 max-sm:py-3">
+        {children}
+      </div>
+      <footer className="bg-card flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 max-sm:px-4">
+        {footer ?? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 xl:min-h-9"
+              disabled={saving}
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="min-h-11 max-sm:flex-1 xl:min-h-9"
+              pending={saving}
+              pendingLabel={pendingLabel}
+            >
+              {primaryLabel}
+            </Button>
+          </>
+        )}
+      </footer>
+    </>
+  );
+
   return (
     <>
       <header className="flex shrink-0 items-start justify-between gap-3 border-b p-5 pr-3 max-sm:px-4 max-sm:py-3">
@@ -174,37 +207,20 @@ export function AutomationSheetFrame({
           <X aria-hidden="true" className="size-4" />
         </Button>
       </header>
-      <form
-        noValidate
-        className="flex min-h-0 flex-1 flex-col"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-sm:px-4 max-sm:py-3">
-          {children}
-        </div>
-        <footer className="bg-card flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 max-sm:px-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-9"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            className="min-h-11 max-sm:flex-1 xl:min-h-9"
-            pending={saving}
-            pendingLabel={pendingLabel}
-          >
-            {primaryLabel}
-          </Button>
-        </footer>
-      </form>
+      {footer ? (
+        <div className="flex min-h-0 flex-1 flex-col">{bodyContent}</div>
+      ) : (
+        <form
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit?.();
+          }}
+        >
+          {bodyContent}
+        </form>
+      )}
     </>
   );
 }

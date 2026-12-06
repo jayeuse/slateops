@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type RefObject } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SheetDescription } from "@/components/ui/sheet";
@@ -17,7 +17,7 @@ import {
   type DepartmentLinkField,
   type DepartmentModuleSummary,
 } from "../adapters/calculated-links-api";
-import { linkWhereItShowsParts } from "../domain/link-words";
+import { linkSentenceParts, linkWhereItShowsParts } from "../domain/link-words";
 import {
   AutomationSheet,
   AutomationSheetFrame,
@@ -34,6 +34,8 @@ export type CalculatedLinkEditorProps = {
   modulesError?: boolean;
   onRetryModules?: () => void;
   onSaved: (link: DepartmentLinkField) => void;
+  onAddTotal?: (link: DepartmentLinkField) => void;
+  canAddTotal?: (targetModuleId: string) => boolean;
   onClose: () => void;
   returnFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 };
@@ -64,7 +66,6 @@ export type CalculatedLinkEditorBodyProps = {
 /** Presentational form body inside the right-side link panel. */
 export function CalculatedLinkEditorBody({
   moduleName,
-  departmentName,
   name,
   onNameChange,
   nameError,
@@ -88,6 +89,7 @@ export function CalculatedLinkEditorBody({
   const nameId = `${id}-name`;
   const nameErrorId = `${id}-name-error`;
   const whereItShowsId = `${id}-where-it-shows`;
+  const sentenceId = `${id}-sentence`;
   const targetId = `${id}-target`;
 
   const selectedTargetName = targetModules.find(
@@ -98,15 +100,29 @@ export function CalculatedLinkEditorBody({
   const secondHalfLegend = `A ${targetSingular} record can have`;
 
   const titleText = `New link on ${moduleName}`;
-  const descriptionText = `Connects ${moduleName} to another module in ${departmentName || "this department"}.`;
+  const sentenceParts = linkSentenceParts({
+    sourceModuleName: moduleName,
+    targetModuleName: selectedTargetName,
+    multipleTargets,
+    multipleSources,
+  });
 
   const descriptionNode = titleAsPlainHeading ? (
-    <p className="text-muted-foreground text-sm max-sm:text-xs">
-      {descriptionText}
-    </p>
+    <SentencePartsText
+      id={sentenceId}
+      parts={sentenceParts}
+      className="text-sm leading-relaxed max-sm:text-xs"
+    />
   ) : (
-    <SheetDescription className="text-sm max-sm:text-xs">
-      {descriptionText}
+    <SheetDescription
+      id={sentenceId}
+      className="text-sm leading-relaxed max-sm:text-xs"
+    >
+      <SentencePartsText
+        as="span"
+        parts={sentenceParts}
+        className="text-sm leading-relaxed max-sm:text-xs"
+      />
     </SheetDescription>
   );
 
@@ -272,6 +288,110 @@ export function CalculatedLinkEditorBody({
   );
 }
 
+export type CalculatedLinkAddedBodyProps = {
+  sourceModuleName: string;
+  targetModuleName: string;
+  linkName: string;
+  multipleTargets: boolean;
+  multipleSources: boolean;
+  canAddTotal: boolean;
+  onAddTotal: () => void;
+  onDone: () => void;
+  closing?: boolean;
+  titleAsPlainHeading?: boolean;
+};
+
+/** Success step inside the link panel offering a direct jump to total on the target module. */
+export function CalculatedLinkAddedBody({
+  sourceModuleName,
+  targetModuleName,
+  linkName,
+  multipleTargets,
+  multipleSources,
+  canAddTotal,
+  onAddTotal,
+  onDone,
+  closing = false,
+  titleAsPlainHeading = false,
+}: CalculatedLinkAddedBodyProps) {
+  const id = useId();
+  const sentenceId = `${id}-added-sentence`;
+  const sentenceParts = linkSentenceParts({
+    sourceModuleName,
+    targetModuleName,
+    multipleTargets,
+    multipleSources,
+  });
+
+  const descriptionNode = titleAsPlainHeading ? (
+    <SentencePartsText
+      id={sentenceId}
+      parts={sentenceParts}
+      className="text-sm leading-relaxed max-sm:text-xs"
+    />
+  ) : (
+    <SheetDescription
+      id={sentenceId}
+      className="text-sm leading-relaxed max-sm:text-xs"
+    >
+      <SentencePartsText
+        as="span"
+        parts={sentenceParts}
+        className="text-sm leading-relaxed max-sm:text-xs"
+      />
+    </SheetDescription>
+  );
+
+  const footer = (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 xl:min-h-9"
+        disabled={closing}
+        onClick={onDone}
+      >
+        Done
+      </Button>
+      {canAddTotal ? (
+        <Button
+          type="button"
+          className="min-h-11 max-sm:flex-1 xl:min-h-9"
+          disabled={closing}
+          onClick={onAddTotal}
+        >
+          Add a total on {targetModuleName}
+        </Button>
+      ) : null}
+    </>
+  );
+
+  return (
+    <AutomationSheetFrame
+      titleText="Link added"
+      description={descriptionNode}
+      closeDisabled={closing}
+      onCancel={onDone}
+      footer={footer}
+      titleAsPlainHeading={titleAsPlainHeading}
+    >
+      <div className="bg-muted/30 flex items-start gap-2.5 rounded-[var(--radius)] border p-3.5 text-sm">
+        <CheckCircle2
+          aria-hidden="true"
+          className="text-success-text mt-0.5 size-4 shrink-0"
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="font-medium wrap-anywhere">{linkName}</p>
+          <SentencePartsText
+            parts={linkWhereItShowsParts(linkName, sourceModuleName)}
+            className="text-muted-foreground text-xs leading-relaxed"
+          />
+        </div>
+      </div>
+    </AutomationSheetFrame>
+  );
+}
+
 /**
  * Right-side panel for creating an in-department link field from OpenView
  * (D4, AC-5); full screen below 640px.
@@ -285,16 +405,24 @@ export function CalculatedLinkEditor({
   modulesError = false,
   onRetryModules,
   onSaved,
+  onAddTotal,
+  canAddTotal,
   onClose,
   returnFocus,
 }: CalculatedLinkEditorProps) {
   const submitLock = useRef(false);
+  const postCloseActionRef = useRef<(() => void) | null>(null);
   const {
     open: sheetOpen,
     closing,
     requestClose: closeSheet,
     onOpenChangeComplete,
-  } = useAutomationSheetPresence(onClose);
+  } = useAutomationSheetPresence(() => {
+    const postAction = postCloseActionRef.current;
+    postCloseActionRef.current = null;
+    onClose();
+    postAction?.();
+  });
 
   const availableTargets = useMemo(
     () => targetModules.filter((mod) => mod.id !== moduleId),
@@ -308,13 +436,16 @@ export function CalculatedLinkEditor({
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [createdLink, setCreatedLink] = useState<DepartmentLinkField | null>(
+    null,
+  );
 
   const effectiveTargetId =
     selectedTargetId ||
     (availableTargets.length === 1 ? availableTargets[0]!.id : "");
 
   const submit = async () => {
-    if (submitLock.current || saving || closing) return;
+    if (submitLock.current || saving || closing || createdLink) return;
     setNameError(null);
     setFormError(null);
 
@@ -339,7 +470,7 @@ export function CalculatedLinkEditor({
         multipleSources,
       });
       onSaved(created);
-      closeSheet();
+      setCreatedLink(created);
     } catch (error) {
       const refusal = getDepartmentLinkRefusal(error);
       if (refusal?.kind === "field_name_conflict") {
@@ -355,6 +486,16 @@ export function CalculatedLinkEditor({
     }
   };
 
+  const createdTargetName = createdLink?.targetModuleId
+    ? (availableTargets.find((mod) => mod.id === createdLink.targetModuleId)
+        ?.name ?? "target module")
+    : "target module";
+  const allowAddTotal = Boolean(
+    createdLink?.targetModuleId &&
+    onAddTotal &&
+    (canAddTotal ? canAddTotal(createdLink.targetModuleId) : true),
+  );
+
   return (
     <AutomationSheet
       open={sheetOpen}
@@ -365,35 +506,55 @@ export function CalculatedLinkEditor({
       onOpenChangeComplete={onOpenChangeComplete}
       finalFocus={returnFocus}
     >
-      <CalculatedLinkEditorBody
-        moduleName={moduleName}
-        departmentName={departmentName}
-        name={name}
-        onNameChange={(next) => {
-          setName(next);
-          if (nameError) setNameError(null);
-        }}
-        nameError={nameError}
-        targetModuleId={effectiveTargetId}
-        onTargetModuleChange={(next) => {
-          setSelectedTargetId(next);
-          if (formError) setFormError(null);
-        }}
-        targetModules={availableTargets}
-        modulesLoading={modulesLoading}
-        modulesError={modulesError}
-        onRetryModules={onRetryModules}
-        multipleTargets={multipleTargets}
-        onMultipleTargetsChange={setMultipleTargets}
-        multipleSources={multipleSources}
-        onMultipleSourcesChange={setMultipleSources}
-        formError={formError}
-        saving={saving}
-        onCancel={() => {
-          if (!saving) closeSheet();
-        }}
-        onSubmit={() => void submit()}
-      />
+      {createdLink ? (
+        <CalculatedLinkAddedBody
+          sourceModuleName={moduleName}
+          targetModuleName={createdTargetName}
+          linkName={createdLink.name}
+          multipleTargets={createdLink.multipleTargets}
+          multipleSources={createdLink.multipleSources}
+          canAddTotal={allowAddTotal}
+          closing={closing}
+          onDone={() => {
+            if (!closing) closeSheet();
+          }}
+          onAddTotal={() => {
+            if (!onAddTotal || closing) return;
+            postCloseActionRef.current = () => onAddTotal(createdLink);
+            closeSheet();
+          }}
+        />
+      ) : (
+        <CalculatedLinkEditorBody
+          moduleName={moduleName}
+          departmentName={departmentName}
+          name={name}
+          onNameChange={(next) => {
+            setName(next);
+            if (nameError) setNameError(null);
+          }}
+          nameError={nameError}
+          targetModuleId={effectiveTargetId}
+          onTargetModuleChange={(next) => {
+            setSelectedTargetId(next);
+            if (formError) setFormError(null);
+          }}
+          targetModules={availableTargets}
+          modulesLoading={modulesLoading}
+          modulesError={modulesError}
+          onRetryModules={onRetryModules}
+          multipleTargets={multipleTargets}
+          onMultipleTargetsChange={setMultipleTargets}
+          multipleSources={multipleSources}
+          onMultipleSourcesChange={setMultipleSources}
+          formError={formError}
+          saving={saving}
+          onCancel={() => {
+            if (!saving) closeSheet();
+          }}
+          onSubmit={() => void submit()}
+        />
+      )}
     </AutomationSheet>
   );
 }

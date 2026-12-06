@@ -38,6 +38,12 @@ import { assignableUsersOptions } from "../adapters/openview-queries";
 import type { OpenViewAssignableUser } from "../adapters/views-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
+  applyGuardPreset,
+  defaultGuardLiteralForField,
+  getGuardPresets,
+  type GuardPresetDraft,
+} from "../domain/guard-presets";
+import {
   compatibleCompareFields,
   conditionDraftFromWire,
   conditionWireFromDraft,
@@ -116,6 +122,8 @@ export type GuardEditorBodyProps = {
   requiredFieldRef?: RefObject<HTMLSelectElement | null>;
   firstConditionFieldRef?: RefObject<HTMLSelectElement | null>;
   titleAsPlainHeading?: boolean;
+  showExamples?: boolean;
+  onApplyExample?: (preset: GuardPresetDraft) => void;
 };
 
 function FieldInlineAlert({ id, message }: { id?: string; message: string }) {
@@ -129,18 +137,6 @@ function FieldInlineAlert({ id, message }: { id?: string; message: string }) {
       <span>{message}</span>
     </p>
   );
-}
-
-function defaultLiteralForField(
-  field: OpenViewDataSourceField | undefined,
-): string {
-  if (!field) return "";
-  const effective = openViewEffectiveFieldType(field);
-  if (effective === "boolean") return "true";
-  if (effective === "select") {
-    return selectOptions(field)[0]?.id ?? "";
-  }
-  return "";
 }
 
 function ConditionValueInput({
@@ -283,8 +279,11 @@ export function GuardEditorBody({
   requiredFieldRef,
   firstConditionFieldRef,
   titleAsPlainHeading = false,
+  showExamples = false,
+  onApplyExample,
 }: GuardEditorBodyProps) {
   const id = useId();
+  const examplesLabelId = `${id}-examples`;
   const nameId = `${id}-name`;
   const nameErrorId = `${id}-name-error`;
   const messageId = `${id}-message`;
@@ -348,15 +347,51 @@ export function GuardEditorBody({
       rightLiteral:
         cond.rightMode === "literal"
           ? nextType === "boolean" || nextType === "select"
-            ? defaultLiteralForField(nextField)
+            ? defaultGuardLiteralForField(nextField)
             : cond.rightLiteral
           : "",
       rightFieldId: keepRightField ? cond.rightFieldId : "",
     });
   };
 
+  const examplePresets =
+    mode === "create" && showExamples && onApplyExample
+      ? getGuardPresets(allFields)
+      : [];
+
   const formFields = (
     <>
+      {examplePresets.length > 0 && onApplyExample ? (
+        <div
+          role="group"
+          aria-labelledby={examplesLabelId}
+          className="flex flex-col gap-1.5"
+        >
+          <span
+            id={examplesLabelId}
+            className="text-muted-foreground text-xs font-medium"
+          >
+            Start from an example:
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {examplePresets.map((preset) => (
+              <Button
+                key={preset.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                aria-label={`Start from example: ${preset.label}`}
+                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                onClick={() => onApplyExample(preset.draft)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {inRepair ? (
         <div
           role="status"
@@ -620,7 +655,7 @@ export function GuardEditorBody({
                             rightMode: nextMode,
                             rightLiteral:
                               nextMode === "literal"
-                                ? defaultLiteralForField(leftField)
+                                ? defaultGuardLiteralForField(leftField)
                                 : "",
                             rightFieldId:
                               nextMode === "field"
@@ -874,7 +909,7 @@ export function GuardEditor({
             ? "="
             : "<") as GuardOperator,
           rightMode: "literal" as const,
-          rightLiteral: defaultLiteralForField(firstField),
+          rightLiteral: defaultGuardLiteralForField(firstField),
           rightFieldId: "",
         },
       ],
@@ -908,6 +943,7 @@ export function GuardEditor({
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [presetApplied, setPresetApplied] = useState(false);
 
   const hasUserFieldCondition = conditions.some((cond) => {
     const field = allFields.find((item) => item.id === cond.leftFieldId);
@@ -926,6 +962,46 @@ export function GuardEditor({
     match !== initialDraft.match ||
     enabled !== initialDraft.enabled ||
     JSON.stringify(conditions) !== JSON.stringify(initialDraft.conditions);
+
+  const showExamples =
+    mode === "create" &&
+    !presetApplied &&
+    !isDirty &&
+    name.trim() === "" &&
+    message.trim() === "";
+
+  const handleApplyExample = (presetDraft: GuardPresetDraft) => {
+    const next = applyGuardPreset(
+      { name, message, isDirty: isDirty || presetApplied },
+      presetDraft,
+    );
+    if (!next) return;
+    setPresetApplied(true);
+    setName(next.name);
+    setMessage(next.message);
+    setSeverity(next.severity);
+    setKind(next.kind);
+    setRequiredFieldId(next.requiredFieldId);
+    setMatch(next.match);
+    setConditions(
+      next.conditions.map((cond) => ({
+        ...cond,
+        id: `preset-${nextCondId.current++}`,
+      })),
+    );
+    setNameError(null);
+    setMessageError(null);
+    setRequiredFieldError(null);
+    setConditionsError(null);
+    setFormError(null);
+    requestAnimationFrame(() => {
+      if (next.kind === "required_when") {
+        requiredFieldRef.current?.focus();
+      } else {
+        firstConditionFieldRef.current?.focus();
+      }
+    });
+  };
 
   const requestClose = () => {
     if (saving || confirmDiscardOpen || closing) return;
@@ -1147,7 +1223,7 @@ export function GuardEditor({
                     ? "="
                     : "<",
                 rightMode: "literal",
-                rightLiteral: defaultLiteralForField(firstField),
+                rightLiteral: defaultGuardLiteralForField(firstField),
                 rightFieldId: "",
               },
             ]);
@@ -1173,6 +1249,8 @@ export function GuardEditor({
           messageContainerRef={messageContainerRef}
           requiredFieldRef={requiredFieldRef}
           firstConditionFieldRef={firstConditionFieldRef}
+          showExamples={showExamples}
+          onApplyExample={handleApplyExample}
         />
       </AutomationSheet>
 

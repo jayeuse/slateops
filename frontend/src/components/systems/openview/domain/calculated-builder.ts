@@ -1048,3 +1048,187 @@ export function builderSentenceParts(
   const left = trimmedName ? named(trimmedName) : missing("This field");
   return [left, plain(" "), ...builderExpressionSentenceParts(draft, catalog)];
 }
+
+// ---------------------------------------------------------------------------
+// Example presets & post-link total prefill
+// ---------------------------------------------------------------------------
+
+export type CalculatedPresetId =
+  | "a-minus-b"
+  | "remaining-after-linked-totals"
+  | "linked-total"
+  | "lookup-linked-field";
+
+export type CalculatedBuilderPreset = {
+  id: CalculatedPresetId;
+  label: string;
+  draft: BuilderDraft;
+};
+
+/**
+ * Returns the "Start from an example" chips available for the current
+ * module's builder catalog in create mode.
+ */
+export function getCalculatedBuilderPresets(
+  catalog: BuilderCatalog,
+): CalculatedBuilderPreset[] {
+  const firstFieldId = catalog.localOperands[0]?.id ?? "";
+  const secondFieldId = catalog.localOperands[1]?.id ?? "";
+  const firstRollupLink = catalog.aggregateLinks.find(
+    (link) => link.fields.length > 0,
+  );
+  const firstCountLink = catalog.aggregateLinks.find(
+    (link) => link.allowsCount,
+  );
+  const firstLookupLink = catalog.lookupLinks[0];
+
+  const presets: CalculatedBuilderPreset[] = [
+    {
+      id: "a-minus-b",
+      label: "A minus B",
+      draft: {
+        kind: "chain",
+        first: { kind: "field", fieldId: firstFieldId },
+        steps: [
+          {
+            key: "preset-step-1",
+            operator: "-",
+            operand: { kind: "field", fieldId: secondFieldId },
+          },
+        ],
+      },
+    },
+  ];
+
+  if (firstRollupLink && firstRollupLink.fields[0]) {
+    presets.push({
+      id: "remaining-after-linked-totals",
+      label: "Remaining after linked totals",
+      draft: {
+        kind: "chain",
+        first: { kind: "field", fieldId: firstFieldId },
+        steps: [
+          {
+            key: "preset-step-1",
+            operator: "-",
+            operand: {
+              kind: "aggregate",
+              fn: "SUM",
+              linkId: firstRollupLink.linkId,
+              direction: firstRollupLink.direction,
+              fieldId: firstRollupLink.fields[0].id,
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  if (firstRollupLink && firstRollupLink.fields[0]) {
+    presets.push({
+      id: "linked-total",
+      label: "Total of linked records",
+      draft: {
+        kind: "chain",
+        first: {
+          kind: "aggregate",
+          fn: "SUM",
+          linkId: firstRollupLink.linkId,
+          direction: firstRollupLink.direction,
+          fieldId: firstRollupLink.fields[0].id,
+        },
+        steps: [],
+      },
+    });
+  } else if (firstCountLink) {
+    presets.push({
+      id: "linked-total",
+      label: "Total of linked records",
+      draft: {
+        kind: "chain",
+        first: {
+          kind: "aggregate",
+          fn: "COUNT",
+          linkId: firstCountLink.linkId,
+          direction: "in",
+          fieldId: "",
+        },
+        steps: [],
+      },
+    });
+  }
+
+  if (firstLookupLink) {
+    presets.push({
+      id: "lookup-linked-field",
+      label: "Show a field from a linked record",
+      draft: {
+        kind: "lookup",
+        linkId: firstLookupLink.linkId,
+        fieldId: firstLookupLink.fields[0]?.id ?? "",
+      },
+    });
+  }
+
+  return presets;
+}
+
+/** True only when a builder draft is still in its untouched initial state. */
+export function isBuilderDraftEmpty(draft: BuilderDraft): boolean {
+  return (
+    draft.kind === "chain" &&
+    draft.steps.length === 0 &&
+    draft.first.kind === "field" &&
+    !draft.first.fieldId
+  );
+}
+
+/**
+ * Applies a preset draft only when the builder and expression text are still
+ * empty so an existing formula is never overwritten.
+ */
+export function applyCalculatedBuilderPreset(
+  currentDraft: BuilderDraft,
+  currentExpression: string,
+  presetDraft: BuilderDraft,
+): BuilderDraft | null {
+  if (
+    currentExpression.trim().length > 0 ||
+    !isBuilderDraftEmpty(currentDraft)
+  ) {
+    return null;
+  }
+  return presetDraft;
+}
+
+/**
+ * Builds the prefilled "Total of <Source>" draft on the target module after a
+ * link is created, selecting the source module's first `number`/`decimal`/`int`
+ * field when one exists.
+ */
+export function createPostLinkTotalDraft(
+  linkId: string,
+  sourceFields: readonly (CalculatedFieldLike & { position?: number })[],
+): BuilderDraft {
+  const ordered = [...sourceFields].sort(
+    (a, b) => (a.position ?? 0) - (b.position ?? 0),
+  );
+  const firstNumeric = ordered.find(
+    (field) =>
+      field.isDeleted !== true &&
+      (field.type === "number" ||
+        field.type === "decimal" ||
+        field.type === "int"),
+  );
+  return {
+    kind: "chain",
+    first: {
+      kind: "aggregate",
+      fn: "SUM",
+      linkId,
+      direction: "in",
+      fieldId: firstNumeric?.id ?? "",
+    },
+    steps: [],
+  };
+}

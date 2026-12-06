@@ -48,6 +48,7 @@ import {
   type OpenViewRecord,
 } from "../adapters/views-schemas";
 import {
+  applyCalculatedBuilderPreset,
   buildBuilderCatalog,
   builderSentenceParts,
   createEmptyBuilderDraft,
@@ -105,6 +106,7 @@ export type CalculatedFieldEditorProps = {
   region?: WorkspaceRegion;
   mode: "create" | "edit";
   existingField?: CalculatedFieldEditorField;
+  initialCreateDraft?: { name: string; draft: BuilderDraft };
   fieldsLoading?: boolean;
   fieldsError?: boolean;
   onRetryFields?: () => void;
@@ -358,6 +360,8 @@ export type CalculatedFieldEditorBodyProps = {
   builderResultType?: string | null;
   builderRefusal?: string | null;
   builderFirstControlRef?: Ref<HTMLSelectElement>;
+  showExamples?: boolean;
+  onApplyExample?: (draft: BuilderDraft) => void;
 };
 
 /** Presentational form body inside the right-side calculated-field panel. */
@@ -402,6 +406,8 @@ export function CalculatedFieldEditorBody({
   builderResultType = null,
   builderRefusal = null,
   builderFirstControlRef,
+  showExamples = false,
+  onApplyExample,
 }: CalculatedFieldEditorBodyProps) {
   const id = useId();
   const nameId = `${id}-name`;
@@ -580,6 +586,8 @@ export function CalculatedFieldEditorBody({
           refusal={builderRefusal ?? expressionRefusal}
           disabled={saving}
           firstControlRef={builderFirstControlRef}
+          showExamples={showExamples}
+          onApplyExample={onApplyExample}
         />
       ) : (
         <ExpressionEditor
@@ -683,6 +691,7 @@ export function CalculatedFieldEditor({
   region,
   mode,
   existingField,
+  initialCreateDraft,
   fieldsLoading = false,
   fieldsError = false,
   onRetryFields,
@@ -794,25 +803,6 @@ export function CalculatedFieldEditor({
   const [saving, setSaving] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
-  const storedExpression =
-    mode === "edit" &&
-    activeField &&
-    typeof activeField.config.expression === "string"
-      ? activeField.config.expression
-      : "";
-  const initialExpression = useMemo(
-    () =>
-      mode === "edit" && storedExpression
-        ? calculatedEditorExpression(storedExpression, fields, linkContext)
-        : "",
-    [mode, storedExpression, fields, linkContext],
-  );
-  const initialName = mode === "edit" && activeField ? activeField.name : "";
-
-  const name = typedName ?? initialName;
-  const expression = typedExpression ?? initialExpression;
-  const isDirty = name !== initialName || expression !== initialExpression;
-
   const builderCatalog = useMemo(
     () =>
       buildBuilderCatalog({
@@ -835,6 +825,44 @@ export function CalculatedFieldEditor({
       resolvedFieldsByModule,
     ],
   );
+
+  const storedExpression =
+    mode === "edit" &&
+    activeField &&
+    typeof activeField.config.expression === "string"
+      ? activeField.config.expression
+      : "";
+  const initialExpression = useMemo(() => {
+    if (mode === "edit" && storedExpression) {
+      return calculatedEditorExpression(storedExpression, fields, linkContext);
+    }
+    if (mode === "create" && initialCreateDraft) {
+      const formula = formulaFromDraft(
+        initialCreateDraft.draft,
+        builderCatalog,
+      );
+      return formula
+        ? emitBuilderEditorExpression(formula, builderCatalog)
+        : "";
+    }
+    return "";
+  }, [
+    mode,
+    storedExpression,
+    fields,
+    linkContext,
+    initialCreateDraft,
+    builderCatalog,
+  ]);
+  const initialName =
+    mode === "edit" && activeField
+      ? activeField.name
+      : (initialCreateDraft?.name ?? "");
+
+  const name = typedName ?? initialName;
+  const expression = typedExpression ?? initialExpression;
+  const isDirty = name !== initialName || expression !== initialExpression;
+
   const catalogLoading =
     fieldsLoading || linkedQueries.some((query) => query.isPending);
   const editStructuralParse = useMemo(
@@ -868,10 +896,16 @@ export function CalculatedFieldEditor({
     () =>
       mode === "edit" && editCatalogParse?.ok
         ? draftFromFormula(editCatalogParse.formula)
-        : createEmptyBuilderDraft(),
-    [mode, editCatalogParse],
+        : (initialCreateDraft?.draft ?? createEmptyBuilderDraft()),
+    [mode, editCatalogParse, initialCreateDraft],
   );
   const activeBuilderDraft = editedBuilderDraft ?? initialBuilderDraft;
+  const showExamples =
+    mode === "create" &&
+    editorView === "build" &&
+    !initialCreateDraft &&
+    editedBuilderDraft === null &&
+    expression.trim() === "";
 
   // Edit mode may open from `allFieldsOptions`, whose rows omit `updatedAt`.
   // Fetch the field record once so `PATCH` always has a current `If-Match`.
@@ -1409,6 +1443,19 @@ export function CalculatedFieldEditor({
           builderResultType={builderResultType}
           builderRefusal={builderValidationError}
           builderFirstControlRef={builderFirstControlRef}
+          showExamples={showExamples}
+          onApplyExample={(presetDraft) => {
+            const guarded = applyCalculatedBuilderPreset(
+              activeBuilderDraft,
+              expression,
+              presetDraft,
+            );
+            if (!guarded) return;
+            handleBuilderDraftChange(guarded);
+            requestAnimationFrame(() =>
+              builderFirstControlRef.current?.focus(),
+            );
+          }}
         />
       </AutomationSheet>
 

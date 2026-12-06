@@ -15,6 +15,7 @@ import {
   BUILDER_AGGREGATE_OPTIONS,
   BUILDER_OPERATOR_OPTIONS,
   formatResultTypeLabel,
+  getCalculatedBuilderPresets,
   isValidBuilderNumber,
   type BuilderAggregateFunction,
   type BuilderCatalog,
@@ -37,6 +38,8 @@ export type CalculatedBuilderProps = {
   refusal: string | null;
   disabled?: boolean;
   firstControlRef?: Ref<HTMLSelectElement>;
+  showExamples?: boolean;
+  onApplyExample?: (draft: BuilderDraft) => void;
 };
 
 const SELECT_CLASS = "w-full [&_select]:min-h-11 xl:[&_select]:min-h-9";
@@ -136,9 +139,11 @@ function OperandPicker({
       <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-2">
         <NativeSelect
           ref={
-            operand.kind === "field" && catalog.localOperands.length === 0
-              ? selectRef
-              : undefined
+            operand.kind === "field" && catalog.localOperands.length > 0
+              ? undefined
+              : operand.kind === "number"
+                ? undefined
+                : selectRef
           }
           aria-label={`${labelPrefix} value type`}
           className={SELECT_CLASS}
@@ -355,12 +360,20 @@ export function CalculatedBuilder({
   refusal,
   disabled = false,
   firstControlRef,
+  showExamples = false,
+  onApplyExample,
 }: CalculatedBuilderProps) {
   const id = useId();
+  const examplesLabelId = `${id}-examples`;
   const nextStepKeyRef = useRef(1);
   const pendingFocusStepKeyRef = useRef<string | null>(null);
   const stepOperatorRefs = useRef(new Map<string, HTMLSelectElement>());
   const addStepButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const examplePresets =
+    showExamples && onApplyExample && !fieldsLoading && !fieldsError
+      ? getCalculatedBuilderPresets(catalog)
+      : [];
 
   useEffect(() => {
     const targetKey = pendingFocusStepKeyRef.current;
@@ -408,6 +421,37 @@ export function CalculatedBuilder({
 
   return (
     <div className="flex flex-col gap-3">
+      {examplePresets.length > 0 && onApplyExample ? (
+        <div
+          role="group"
+          aria-labelledby={examplesLabelId}
+          className="flex flex-col gap-1.5"
+        >
+          <span
+            id={examplesLabelId}
+            className="text-muted-foreground text-xs font-medium"
+          >
+            Start from an example:
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {examplePresets.map((preset) => (
+              <Button
+                key={preset.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                aria-label={`Start from example: ${preset.label}`}
+                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                onClick={() => onApplyExample(preset.draft)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <fieldset className="flex flex-col gap-1">
         <legend className="text-xs font-medium">Formula type</legend>
         <RadioGroup

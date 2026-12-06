@@ -131,6 +131,10 @@ import {
   GuardedWorkspaceLink,
   useWorkspaceNavigationGuard,
 } from "@/components/workspace-navigation-guard";
+import {
+  createPostLinkTotalDraft,
+  type BuilderDraft,
+} from "../domain/calculated-builder";
 import { serializeOpenViewUrl } from "../domain/model";
 import { canManageOpenView, openViewLevel } from "../domain/manage-access";
 import {
@@ -2875,6 +2879,13 @@ export default function ServerBackedViewsWorkspace({
     moduleName: string;
     mode: "create" | "edit";
     existingField?: CalculatedFieldEditorField;
+    initialCreateDraft?: { name: string; draft: BuilderDraft };
+  } | null>(null);
+  const [pendingCalculatedDraft, setPendingCalculatedDraft] = useState<{
+    sourceModuleId: string;
+    moduleId: string;
+    name: string;
+    draft: BuilderDraft;
   } | null>(null);
   const [linkEditor, setLinkEditor] = useState<{
     moduleId: string;
@@ -2937,6 +2948,42 @@ export default function ServerBackedViewsWorkspace({
     requestedModule === moduleId &&
     canManageCalculated,
   );
+  useEffect(() => {
+    if (!pendingCalculatedDraft) return;
+    if (
+      moduleId &&
+      moduleId !== pendingCalculatedDraft.sourceModuleId &&
+      moduleId !== pendingCalculatedDraft.moduleId
+    ) {
+      setPendingCalculatedDraft(null);
+      return;
+    }
+    if (
+      pendingCalculatedDraft.moduleId !== moduleId ||
+      !moduleName ||
+      !automationsActive ||
+      !canManageCalculated
+    ) {
+      return;
+    }
+    calculatedEditorOpenerRef.current = null;
+    setCalculatedEditor({
+      moduleId,
+      moduleName,
+      mode: "create",
+      initialCreateDraft: {
+        name: pendingCalculatedDraft.name,
+        draft: pendingCalculatedDraft.draft,
+      },
+    });
+    setPendingCalculatedDraft(null);
+  }, [
+    pendingCalculatedDraft,
+    moduleId,
+    moduleName,
+    automationsActive,
+    canManageCalculated,
+  ]);
   // Reports, Sheets, or Automations: the Records view's list, statuses and actions rest.
   const otherViewActive = reportsActive || sheetsActive || automationsActive;
   const departmentId = source?.departmentId ?? null;
@@ -3882,6 +3929,7 @@ export default function ServerBackedViewsWorkspace({
           region={displayRegion}
           mode={calculatedEditor.mode}
           existingField={calculatedEditor.existingField}
+          initialCreateDraft={calculatedEditor.initialCreateDraft}
           fieldsLoading={allFieldsQuery.isPending}
           fieldsError={allFieldsQuery.isError && !allFieldsQuery.data}
           onRetryFields={() => void allFieldsQuery.refetch()}
@@ -3920,6 +3968,36 @@ export default function ServerBackedViewsWorkspace({
           }
           onRetryModules={() => void departmentModulesQuery.refetch()}
           onSaved={(created) => void handleLinkSaved(created)}
+          canAddTotal={(targetId) => {
+            const targetMod = (
+              departmentModulesQuery.data ??
+              catalog ??
+              []
+            ).find((item) => item.id === targetId);
+            const targetDeptId =
+              targetMod?.departmentId ?? linkEditor.departmentId;
+            return canManageOpenView(identity.data, targetDeptId);
+          }}
+          onAddTotal={(created) => {
+            if (!created.targetModuleId) return;
+            const targetId = created.targetModuleId;
+            setPendingCalculatedDraft({
+              sourceModuleId: created.moduleId,
+              moduleId: targetId,
+              name: `Total of ${linkEditor.moduleName}`,
+              draft: createPostLinkTotalDraft(created.id, allModuleFields),
+            });
+            startNavigation(() =>
+              router.push(
+                serializeOpenViewUrl({
+                  section: "views",
+                  module: targetId,
+                  tab: "automations",
+                }) as Route,
+                { scroll: false },
+              ),
+            );
+          }}
           onClose={() => setLinkEditor(null)}
           returnFocus={linkEditorOpenerRef}
         />
