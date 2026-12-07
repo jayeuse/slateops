@@ -21,8 +21,8 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [automations-calculated-fields](specs/automations-calculated-fields.md) | in progress (S1 to S3 built) | #147 |
 | [automations-calculated-fields-ui](specs/automations-calculated-fields-ui.md) | in progress (S1 built) | #147 |
 | [automations-engine](specs/automations-engine.md) | in progress (S4, S5 built) | #148 |
-| [automations-status-paths](specs/automations-status-paths.md) | in progress (S7 built) | — |
-| [automations-time](specs/automations-time.md) | in progress (S6 built) | — |
+| [automations-status-paths](specs/automations-status-paths.md) | in progress (S7 built) | #149 |
+| [automations-time](specs/automations-time.md) | in progress (S6 built) | #149 |
 | [boards-relayout](specs/boards-relayout.md) | done | #69 |
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
@@ -53,7 +53,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [access-functionality-plan](plans/access-functionality-plan.md) | reference (current contracts) | — |
 | [access-recovery-compatibility](plans/access-recovery-compatibility.md) | reference (current contracts) | — |
 | [api-rate-limits](plans/api-rate-limits.md) | proposed | — |
-| [automations](plans/automations.md) | in progress (S6, S7 built on PR 3; S4, S5 built) | #146, #147, #148 |
+| [automations](plans/automations.md) | in progress (S6, S7 built on PR 3; S4, S5 built) | #146, #147, #148, #149 |
 | [boards-openview-functionality-plan](plans/boards-openview-functionality-plan.md) | reference (current contracts) | — |
 | [ci-speed](plans/ci-speed.md) | done | #92, #93 |
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
