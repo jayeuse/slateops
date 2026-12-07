@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import select
@@ -26,6 +26,7 @@ from app.systems.sandbox.automations.engine import (
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.time_check import run_daily_check
 from app.systems.sandbox.automations.time_plan import plan_scheduled_actions
+from app.systems.sandbox.automations.time_schedule import target_date
 from app.systems.sandbox.calculated import clock, formulas
 from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, settle_records
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -171,9 +172,7 @@ def run_date_reached(db: Session, event: RecordTriggerEvent, root: RecordTrigger
         else None
     )
     current_target = (
-        current_date + timedelta(days=rule.when_offset_days)
-        if current_date is not None
-        else None
+        target_date(current_date, rule.when_offset_days) if current_date is not None else None
     )
     event_target = _parse_event_target(event)
     today = clock.organization_today(db)
