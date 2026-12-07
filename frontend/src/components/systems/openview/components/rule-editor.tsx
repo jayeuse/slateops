@@ -67,6 +67,7 @@ import {
 import {
   buildConditionLinkedOperands,
   formatAutomationRepairMessage,
+  isWhoConditionDraft,
   mapAutomationRefusalTarget,
   ruleDraftFromAutomation,
   ruleDraftSentenceParts,
@@ -821,6 +822,8 @@ export function RuleEditorBody({
         allFields={allFields}
         linkedOperands={linkedOperands}
         people={targets?.people}
+        groups={targets?.groups}
+        allowWho
         disabled={saving}
         minConditions={0}
         emptyLabel="No conditions — runs every time the trigger fires."
@@ -1221,11 +1224,12 @@ export function RuleEditor({
       return { area: "whenField" };
     }
     if (
-      draft.conditions.some(
-        (cond) =>
-          cond.leftFieldId.toLowerCase() === brokenId ||
-          cond.rightFieldId.toLowerCase() === brokenId ||
-          cond.rawLeft?.toLowerCase().includes(brokenId),
+      draft.conditions.some((cond) =>
+        isWhoConditionDraft(cond)
+          ? cond.fieldId.toLowerCase() === brokenId
+          : cond.leftFieldId.toLowerCase() === brokenId ||
+            cond.rightFieldId.toLowerCase() === brokenId ||
+            cond.rawLeft?.toLowerCase().includes(brokenId),
       )
     ) {
       return { area: "conditions" };

@@ -56,12 +56,13 @@ const sampleFields: OpenViewDataSourceField[] = [
   },
 ];
 
-test("AC-N3 getGuardPresets builds Limit a number, Require a field when…, and Warn when a value is low, and applyGuardPreset never overwrites a non-empty form", () => {
+test("AC-N3 getGuardPresets builds Limit a number, Require a field when…, Warn when a value is low, and Approval path, and applyGuardPreset never overwrites a non-empty form", () => {
   const presets = getGuardPresets(sampleFields);
   expect(presets.map((item) => item.label)).toEqual([
     "Limit a number",
     "Require a field when…",
     "Warn when a value is low",
+    "Approval path",
   ]);
 
   expect(presets[0]?.draft).toEqual({
@@ -140,4 +141,65 @@ test("AC-N3 getGuardPresets builds Limit a number, Require a field when…, and 
       presets[0]!.draft,
     ),
   ).toBeNull();
+
+  // Without Draft/Submitted/Approved labels, Approval path fills only the status field picker.
+  expect(presets[3]?.draft).toEqual({
+    name: "",
+    message: "",
+    severity: "refuse",
+    kind: "status_path",
+    requiredFieldId: "",
+    match: "all",
+    conditions: [],
+    statusFieldId: statusId,
+    moves: [],
+  });
+
+  // With Draft/Submitted/Approved options, Approval path pre-fills all three moves.
+  const approvalStatusId = "00000000-0000-4000-8000-000000000f05";
+  const approvalPresets = getGuardPresets([
+    ...sampleFields,
+    {
+      id: approvalStatusId,
+      moduleId,
+      name: "Approval Status",
+      type: "select",
+      required: false,
+      position: 4,
+      config: {
+        options: [
+          { id: "opt-d", label: "Draft" },
+          { id: "opt-s", label: "Submitted" },
+          { id: "opt-a", label: "Approved" },
+        ],
+      },
+    },
+  ]);
+  expect(approvalPresets[3]?.draft).toEqual({
+    name: "",
+    message: "",
+    severity: "refuse",
+    kind: "status_path",
+    requiredFieldId: "",
+    match: "all",
+    conditions: [],
+    statusFieldId: approvalStatusId,
+    moves: [
+      {
+        from: null,
+        to: "opt-d",
+        who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+      },
+      {
+        from: "opt-d",
+        to: "opt-s",
+        who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+      },
+      {
+        from: "opt-s",
+        to: "opt-a",
+        who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+      },
+    ],
+  });
 });

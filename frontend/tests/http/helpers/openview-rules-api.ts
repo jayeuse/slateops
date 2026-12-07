@@ -36,11 +36,15 @@ export type SeededAutomationRule = {
     right?: string | { literal: string | number | boolean | null } | null;
   } | null;
   match: "all" | "any";
-  conditions: Array<{
-    left: string;
-    operator: "<" | "<=" | "=" | "!=" | ">" | ">=" | "empty" | "not_empty";
-    right?: string | { literal: string | number | boolean | null } | null;
-  }>;
+  conditions: Array<
+    | {
+        left: string;
+        operator: "<" | "<=" | "=" | "!=" | ">" | ">=" | "empty" | "not_empty";
+        right?: string | { literal: string | number | boolean | null } | null;
+      }
+    | { who: "in_group" | "not_in_group"; group_id: string }
+    | { who: "is_field" | "is_not_field"; field_id: string }
+  >;
   actions: Array<Record<string, unknown>>;
   repair: { reason: string; field_id: string } | null;
   position: number;

@@ -26,6 +26,8 @@ export const conditionOperatorSchema = z.enum([
   "empty",
   "not_empty",
 ]);
+export const whoGroupOperatorSchema = z.enum(["in_group", "not_in_group"]);
+export const whoFieldOperatorSchema = z.enum(["is_field", "is_not_field"]);
 export const automationRunStateSchema = z.enum([
   "succeeded",
   "failed",
@@ -40,6 +42,8 @@ export type AutomationMatch = z.output<typeof automationMatchSchema>;
 export type AutomationConditionOperator = z.output<
   typeof conditionOperatorSchema
 >;
+export type WhoGroupOperator = z.output<typeof whoGroupOperatorSchema>;
+export type WhoFieldOperator = z.output<typeof whoFieldOperatorSchema>;
 export type AutomationRunState = z.output<typeof automationRunStateSchema>;
 export type AutomationPostState = z.output<typeof automationPostStateSchema>;
 
@@ -67,7 +71,7 @@ const conditionLiteralSchema = z
   })
   .strict();
 
-const automationConditionSchema = z
+const fieldConditionSchema = z
   .object({
     left: z.string().min(1).max(2000),
     operator: conditionOperatorSchema,
@@ -78,7 +82,61 @@ const automationConditionSchema = z
   })
   .strict();
 
-export type AutomationCondition = z.output<typeof automationConditionSchema>;
+const wireWhoGroupConditionSchema = z
+  .object({
+    who: whoGroupOperatorSchema,
+    group_id: uuidSchema,
+  })
+  .strict()
+  .transform(({ who, group_id }) => ({
+    who,
+    groupId: group_id,
+  }));
+
+const wireWhoFieldConditionSchema = z
+  .object({
+    who: whoFieldOperatorSchema,
+    field_id: uuidSchema,
+  })
+  .strict()
+  .transform(({ who, field_id }) => ({
+    who,
+    fieldId: field_id,
+  }));
+
+const wireAutomationConditionSchema = z.union([
+  fieldConditionSchema,
+  wireWhoGroupConditionSchema,
+  wireWhoFieldConditionSchema,
+]);
+
+const whoGroupConditionInputSchema = z
+  .object({
+    who: whoGroupOperatorSchema,
+    groupId: uuidSchema,
+  })
+  .strict();
+
+const whoFieldConditionInputSchema = z
+  .object({
+    who: whoFieldOperatorSchema,
+    fieldId: uuidSchema,
+  })
+  .strict();
+
+const automationConditionInputSchema = z.union([
+  fieldConditionSchema,
+  whoGroupConditionInputSchema,
+  whoFieldConditionInputSchema,
+]);
+
+export type AutomationFieldCondition = z.output<typeof fieldConditionSchema>;
+export type WhoGroupCondition = z.output<typeof wireWhoGroupConditionSchema>;
+export type WhoFieldCondition = z.output<typeof wireWhoFieldConditionSchema>;
+export type WhoCondition = WhoGroupCondition | WhoFieldCondition;
+export type AutomationCondition = z.output<
+  typeof wireAutomationConditionSchema
+>;
 
 const literalValueSpecSchema = z
   .object({
@@ -236,9 +294,9 @@ const automationResponseSchema = z
     enabled_by: uuidSchema.nullable(),
     when_kind: whenKindSchema,
     when_field_id: uuidSchema.nullable(),
-    when_condition: automationConditionSchema.nullable().optional(),
+    when_condition: fieldConditionSchema.nullable().optional(),
     match: automationMatchSchema,
-    conditions: z.array(automationConditionSchema),
+    conditions: z.array(wireAutomationConditionSchema),
     actions: z.array(wireAutomationActionSchema),
     repair: automationRepairSchema.nullable().optional(),
     position: z.number().int().min(0),
@@ -496,9 +554,9 @@ const createAutomationInputSchema = z
     name: z.string().trim().min(1).max(120),
     whenKind: whenKindSchema,
     whenFieldId: uuidSchema.nullable().optional(),
-    whenCondition: automationConditionSchema.nullable().optional(),
+    whenCondition: fieldConditionSchema.nullable().optional(),
     match: automationMatchSchema.default("all"),
-    conditions: z.array(automationConditionSchema).max(10).default([]),
+    conditions: z.array(automationConditionInputSchema).max(10).default([]),
     actions: z.array(actionInputSchema).min(1).max(10),
   })
   .strict();
@@ -511,9 +569,9 @@ const updateAutomationInputSchema = z
     enabled: z.boolean().optional(),
     whenKind: whenKindSchema.optional(),
     whenFieldId: uuidSchema.nullable().optional(),
-    whenCondition: automationConditionSchema.nullable().optional(),
+    whenCondition: fieldConditionSchema.nullable().optional(),
     match: automationMatchSchema.optional(),
-    conditions: z.array(automationConditionSchema).max(10).optional(),
+    conditions: z.array(automationConditionInputSchema).max(10).optional(),
     actions: z.array(actionInputSchema).min(1).max(10).optional(),
     position: z.number().int().min(0).optional(),
   })
@@ -569,12 +627,14 @@ const trialConditionResultSchema = z
     index: z.number().int().min(0),
     met: z.boolean(),
     left_value: jsonValueSchema.optional(),
+    reason: z.literal("no_person").nullable().optional(),
   })
   .passthrough()
-  .transform(({ index, met, left_value }) => ({
+  .transform(({ index, met, left_value, reason }) => ({
     index,
     met,
     leftValue: left_value ?? null,
+    ...(reason !== undefined ? { reason } : {}),
   }));
 
 const trialSetFieldActionSchema = z
@@ -704,6 +764,7 @@ const automationTrialResponseSchema = z
     conditions: z.array(trialConditionResultSchema).default([]),
     actions: z.array(trialPlannedActionSchema).default([]),
     refusals: z.array(trialRefusalSchema).default([]),
+    who_as: z.string().nullable().optional(),
     guards_note: z.string().default("Guards run when the rule runs."),
   })
   .passthrough()
@@ -713,6 +774,7 @@ const automationTrialResponseSchema = z
     conditions: res.conditions,
     actions: res.actions,
     refusals: res.refusals,
+    ...(res.who_as != null ? { whoAs: res.who_as } : {}),
     guardsNote: res.guards_note,
   }));
 
@@ -754,6 +816,17 @@ export type ListAutomationRunsOptions = {
   state?: AutomationRunState;
   signal?: AbortSignal;
 };
+
+function serializeCondition(
+  cond: z.output<typeof automationConditionInputSchema>,
+) {
+  if ("who" in cond) {
+    return "groupId" in cond
+      ? { who: cond.who, group_id: cond.groupId }
+      : { who: cond.who, field_id: cond.fieldId };
+  }
+  return cond;
+}
 
 function serializeAction(action: z.output<typeof actionInputSchema>) {
   switch (action.kind) {
@@ -898,7 +971,7 @@ export async function createModuleAutomation(
         when_field_id: parsed.whenFieldId ?? null,
         when_condition: parsed.whenCondition ?? null,
         match: parsed.match,
-        conditions: parsed.conditions,
+        conditions: parsed.conditions.map(serializeCondition),
         actions: parsed.actions.map(serializeAction),
       }),
     },
@@ -925,7 +998,9 @@ export async function updateModuleAutomation(
     body.when_condition = parsed.whenCondition;
   }
   if (parsed.match !== undefined) body.match = parsed.match;
-  if (parsed.conditions !== undefined) body.conditions = parsed.conditions;
+  if (parsed.conditions !== undefined) {
+    body.conditions = parsed.conditions.map(serializeCondition);
+  }
   if (parsed.actions !== undefined) {
     body.actions = parsed.actions.map(serializeAction);
   }
@@ -1037,7 +1112,7 @@ export async function tryModuleAutomation(
           when_field_id: parsed.automation.whenFieldId ?? null,
           when_condition: parsed.automation.whenCondition ?? null,
           match: parsed.automation.match,
-          conditions: parsed.automation.conditions,
+          conditions: parsed.automation.conditions.map(serializeCondition),
           actions: parsed.automation.actions.map(serializeAction),
         },
       }),
@@ -1059,6 +1134,7 @@ export type AutomationInvalidReason =
   | "group_not_manageable"
   | "template_invalid"
   | "expression_invalid"
+  | "who_not_allowed_in_when"
   | "limit_reached"
   | (string & {});
 

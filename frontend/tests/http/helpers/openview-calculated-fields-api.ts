@@ -110,6 +110,7 @@ export type SeededDepartmentLink = {
 export type CalculatedFieldsApiOptions = {
   viewer?: keyof typeof calculatedFieldViewers;
   calculated?: readonly SeededCalculatedField[];
+  extraFields?: readonly FieldWire[];
   /** Makes DELETE answer `409 field_in_use` with this reader. */
   dependentForDelete?: { id: string; name: string } | null;
   /** S2: include Receivable module alongside Paylist in Payroll department. */
@@ -234,7 +235,12 @@ export async function installCalculatedFieldsApi(
   }));
   const state = {
     /** Every live field the catalog returns; a create appends to it. */
-    fields: [...baseFields, ...receivableFields, ...seeded],
+    fields: [
+      ...baseFields,
+      ...receivableFields,
+      ...(options.extraFields ?? []),
+      ...seeded,
+    ],
     links: seededLinks,
     checks: [] as { name?: string; expression: string }[],
     creates: [] as { name: string; expression: string }[],

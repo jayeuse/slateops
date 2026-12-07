@@ -23,6 +23,12 @@ import {
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
+import {
+  isWhoConditionDraft,
+  WHO_OPERATOR_LABELS,
+  type ConditionRowDraft,
+  type WhoConditionOperator,
+} from "../domain/rule-words";
 
 /** Single-valued outgoing link path available as a condition left operand (CO-2). */
 export type ConditionLinkedOperand = {
@@ -173,8 +179,8 @@ export function ConditionValueInput({
 export type ConditionRowsProps = {
   match: GuardMatch;
   onMatchChange: (next: GuardMatch) => void;
-  conditions: readonly GuardConditionDraft[];
-  onConditionChange: (index: number, next: GuardConditionDraft) => void;
+  conditions: readonly ConditionRowDraft[];
+  onConditionChange: (index: number, next: ConditionRowDraft) => void;
   onAddCondition: () => void;
   onRemoveCondition: (index: number) => void;
   conditionsError: string | null;
@@ -182,6 +188,8 @@ export type ConditionRowsProps = {
   linkedOperands?: readonly ConditionLinkedOperand[];
   assignableUsers?: readonly OpenViewAssignableUser[];
   people?: readonly { id: string; name: string }[];
+  groups?: readonly { id: string; name: string }[];
+  allowWho?: boolean;
   disabled?: boolean;
   minConditions?: number;
   maxConditions?: number;
@@ -190,9 +198,18 @@ export type ConditionRowsProps = {
   firstConditionFieldRef?: RefObject<HTMLSelectElement | null>;
 };
 
+const WHO_OPERAND_VALUE = "__who__";
+const WHO_OPERATORS: readonly WhoConditionOperator[] = [
+  "in_group",
+  "not_in_group",
+  "is_field",
+  "is_not_field",
+];
+
 /**
  * Shared condition builder rows extracted from `GuardEditor` and reused by
- * `RuleEditor` (with optional single-valued outgoing link-path operands, CO-2).
+ * `RuleEditor` (with optional single-valued outgoing link-path operands, CO-2,
+ * and "who made the change" conditions when `allowWho` is true, CO-3).
  */
 export function ConditionRows({
   match,
@@ -206,6 +223,8 @@ export function ConditionRows({
   linkedOperands = [],
   assignableUsers,
   people,
+  groups = [],
+  allowWho = false,
   disabled = false,
   minConditions = 1,
   maxConditions = 10,
@@ -217,6 +236,7 @@ export function ConditionRows({
   const matchId = `${id}-match`;
   const conditionsErrorId = `${id}-conditions-error`;
   const conditionFields = allFields.filter(isGuardConditionField);
+  const userFields = allFields.filter((field) => field.type === "user");
 
   const resolveLeftField = (cond: GuardConditionDraft) => {
     if (cond.leftFieldId) {
@@ -237,9 +257,31 @@ export function ConditionRows({
 
   const handleLeftFieldChange = (
     index: number,
-    cond: GuardConditionDraft,
+    cond: ConditionRowDraft,
     nextValue: string,
   ) => {
+    if (allowWho && nextValue === WHO_OPERAND_VALUE) {
+      onConditionChange(index, {
+        id: cond.id,
+        kind: "who",
+        whoOperator: "in_group",
+        groupId: "",
+        fieldId: "",
+      });
+      return;
+    }
+
+    const baseCond: GuardConditionDraft = isWhoConditionDraft(cond)
+      ? {
+          id: cond.id,
+          leftFieldId: "",
+          operator: "=",
+          rightMode: "literal",
+          rightLiteral: "",
+          rightFieldId: "",
+        }
+      : cond;
+
     const linkedMatch = linkedOperands.find(
       (item) => item.path.toLowerCase() === nextValue.trim().toLowerCase(),
     );
@@ -250,42 +292,51 @@ export function ConditionRows({
       ? openViewEffectiveFieldType(nextField)
       : "decimal";
     const allowedOps = guardOperatorsForType(nextType);
-    const nextOperator = allowedOps.includes(cond.operator)
-      ? cond.operator
+    const nextOperator = allowedOps.includes(baseCond.operator)
+      ? baseCond.operator
       : allowedOps[0]!;
     const compatibleRights = compatibleCompareFields(nextField, allFields);
     const keepRightField = compatibleRights.some(
-      (item) => item.id === cond.rightFieldId,
+      (item) => item.id === baseCond.rightFieldId,
     );
     onConditionChange(index, {
-      ...cond,
+      ...baseCond,
       leftFieldId: linkedMatch ? "" : nextValue,
       rawLeft: linkedMatch ? linkedMatch.path : undefined,
       operator: nextOperator,
       rightLiteral:
-        cond.rightMode === "literal"
+        baseCond.rightMode === "literal"
           ? nextType === "boolean" || nextType === "select"
             ? defaultGuardLiteralForField(nextField)
-            : cond.rightLiteral
+            : baseCond.rightLiteral
           : "",
-      rightFieldId: keepRightField ? cond.rightFieldId : "",
+      rightFieldId: keepRightField ? baseCond.rightFieldId : "",
     });
   };
 
   const renderFieldOptions = (
-    cond: GuardConditionDraft,
+    cond: ConditionRowDraft,
     leftField: OpenViewDataSourceField | undefined,
     leftInAvailable: boolean,
     linkedMatch: ConditionLinkedOperand | undefined,
   ) => {
+    const isWho = isWhoConditionDraft(cond);
+    const rawLeft = isWho ? undefined : cond.rawLeft;
+    const leftFieldId = isWho ? "" : cond.leftFieldId;
+
     if (linkedOperands.length === 0) {
       return (
         <>
           <NativeSelectOption value="">
-            {cond.rawLeft ? "Custom expression" : "Select a field"}
+            {rawLeft ? "Custom expression" : "Select a field"}
           </NativeSelectOption>
-          {cond.leftFieldId && !leftInAvailable ? (
-            <NativeSelectOption value={cond.leftFieldId} disabled>
+          {allowWho ? (
+            <NativeSelectOption value={WHO_OPERAND_VALUE}>
+              Who made the change
+            </NativeSelectOption>
+          ) : null}
+          {leftFieldId && !leftInAvailable ? (
+            <NativeSelectOption value={leftFieldId} disabled>
               {leftField ? `${leftField.name} (repair)` : "Removed field"}
             </NativeSelectOption>
           ) : null}
@@ -301,17 +352,22 @@ export function ConditionRows({
     return (
       <>
         <NativeSelectOption value="">
-          {cond.rawLeft && !linkedMatch
+          {rawLeft && !linkedMatch
             ? "Unavailable field reference"
             : "Select a field"}
         </NativeSelectOption>
-        {cond.leftFieldId && !leftInAvailable ? (
-          <NativeSelectOption value={cond.leftFieldId} disabled>
+        {allowWho ? (
+          <NativeSelectOption value={WHO_OPERAND_VALUE}>
+            Who made the change
+          </NativeSelectOption>
+        ) : null}
+        {leftFieldId && !leftInAvailable ? (
+          <NativeSelectOption value={leftFieldId} disabled>
             {leftField ? `${leftField.name} (repair)` : "Removed field"}
           </NativeSelectOption>
         ) : null}
-        {!cond.leftFieldId && cond.rawLeft && !linkedMatch ? (
-          <NativeSelectOption value={cond.rawLeft} disabled>
+        {!leftFieldId && rawLeft && !linkedMatch ? (
+          <NativeSelectOption value={rawLeft} disabled>
             Removed linked field (repair)
           </NativeSelectOption>
         ) : null}
@@ -369,6 +425,165 @@ export function ConditionRows({
 
       <div className="flex flex-col gap-2.5">
         {conditions.map((cond, index) => {
+          const fieldSelectId = `${id}-cond-${cond.id}-field`;
+          const opSelectId = `${id}-cond-${cond.id}-op`;
+
+          if (isWhoConditionDraft(cond)) {
+            const whoTargetId = `${id}-cond-${cond.id}-who-target`;
+            const isGroupOp =
+              cond.whoOperator === "in_group" ||
+              cond.whoOperator === "not_in_group";
+
+            return (
+              <div
+                key={cond.id}
+                role="group"
+                aria-label={`Condition ${index + 1}`}
+                className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
+              >
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor={fieldSelectId}
+                      className="text-muted-foreground text-xs"
+                    >
+                      Field
+                    </label>
+                    <NativeSelect
+                      ref={index === 0 ? firstConditionFieldRef : undefined}
+                      id={fieldSelectId}
+                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      value={WHO_OPERAND_VALUE}
+                      disabled={disabled}
+                      aria-invalid={conditionsError ? true : undefined}
+                      aria-describedby={
+                        conditionsError ? conditionsErrorId : undefined
+                      }
+                      onChange={(event) =>
+                        handleLeftFieldChange(index, cond, event.target.value)
+                      }
+                    >
+                      {renderFieldOptions(cond, undefined, false, undefined)}
+                    </NativeSelect>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor={opSelectId}
+                      className="text-muted-foreground text-xs"
+                    >
+                      Operator
+                    </label>
+                    <NativeSelect
+                      id={opSelectId}
+                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      value={cond.whoOperator}
+                      disabled={disabled}
+                      onChange={(event) => {
+                        const nextOp = event.target
+                          .value as WhoConditionOperator;
+                        const nextIsGroup =
+                          nextOp === "in_group" || nextOp === "not_in_group";
+                        onConditionChange(index, {
+                          ...cond,
+                          whoOperator: nextOp,
+                          groupId: nextIsGroup ? cond.groupId : "",
+                          fieldId: nextIsGroup ? "" : cond.fieldId,
+                        });
+                      }}
+                    >
+                      {WHO_OPERATORS.map((op) => (
+                        <NativeSelectOption key={op} value={op}>
+                          {WHO_OPERATOR_LABELS[op]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </div>
+
+                  {conditions.length > minConditions ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
+                      aria-label={`Remove condition ${index + 1}`}
+                      disabled={disabled}
+                      onClick={() => onRemoveCondition(index)}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor={whoTargetId}
+                    className="text-muted-foreground text-xs"
+                  >
+                    {isGroupOp ? "Group" : "Person field"}
+                  </label>
+                  {isGroupOp ? (
+                    <NativeSelect
+                      id={whoTargetId}
+                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      value={cond.groupId}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        onConditionChange(index, {
+                          ...cond,
+                          groupId: event.target.value,
+                        })
+                      }
+                    >
+                      <NativeSelectOption value="">
+                        Select a group
+                      </NativeSelectOption>
+                      {cond.groupId &&
+                      !groups.some((g) => g.id === cond.groupId) ? (
+                        <NativeSelectOption value={cond.groupId} disabled>
+                          Removed group
+                        </NativeSelectOption>
+                      ) : null}
+                      {groups.map((group) => (
+                        <NativeSelectOption key={group.id} value={group.id}>
+                          {group.name}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  ) : (
+                    <NativeSelect
+                      id={whoTargetId}
+                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      value={cond.fieldId}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        onConditionChange(index, {
+                          ...cond,
+                          fieldId: event.target.value,
+                        })
+                      }
+                    >
+                      <NativeSelectOption value="">
+                        Select a person field
+                      </NativeSelectOption>
+                      {cond.fieldId &&
+                      !userFields.some((f) => f.id === cond.fieldId) ? (
+                        <NativeSelectOption value={cond.fieldId} disabled>
+                          Removed field
+                        </NativeSelectOption>
+                      ) : null}
+                      {userFields.map((field) => (
+                        <NativeSelectOption key={field.id} value={field.id}>
+                          {field.name}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
           const { leftField, linkedMatch } = resolveLeftField(cond);
           const leftInAvailable = conditionFields.some(
             (field) => field.id === cond.leftFieldId,
@@ -381,8 +596,6 @@ export function ConditionRows({
             cond.operator !== "empty" && cond.operator !== "not_empty";
           const compareFields = compatibleCompareFields(leftField, allFields);
 
-          const fieldSelectId = `${id}-cond-${cond.id}-field`;
-          const opSelectId = `${id}-cond-${cond.id}-op`;
           const modeSelectId = `${id}-cond-${cond.id}-mode`;
           const valueInputId = `${id}-cond-${cond.id}-value`;
           const compareFieldId = `${id}-cond-${cond.id}-compare-field`;

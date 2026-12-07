@@ -112,6 +112,8 @@ const refuseGuard: ModuleGuard = {
     { left: `{f:${remainingId}}`, operator: "<", right: { literal: 0 } },
   ],
   requiredFieldId: null,
+  statusFieldId: null,
+  moves: [],
   message: "Budget exceeded",
   enabled: true,
   position: 0,
@@ -135,6 +137,8 @@ const repairWarnGuard: ModuleGuard = {
     { left: `{f:${statusId}}`, operator: "=", right: { literal: "failed" } },
   ],
   requiredFieldId: reasonId,
+  statusFieldId: null,
+  moves: [],
   message: "Add a corrective action",
   enabled: false,
   position: 3,
@@ -577,4 +581,166 @@ test("AC-N3 GuardEditorBody renders Start from an example chips when create mode
     onApplyExample: () => {},
   });
   expect(dirtyHtml).not.toContain("Start from an example:");
+});
+
+test("status_path guard row and editor hide Shows/severity/message, show repair notice, and disable Rule radio in edit mode", () => {
+  const approverId = "00000000-0000-4000-8000-000000000f06";
+  const requestedById = "00000000-0000-4000-8000-000000000f07";
+  const approverField: OpenViewDataSourceField = {
+    id: approverId,
+    moduleId,
+    name: "Approver",
+    type: "user",
+    required: false,
+    position: 5,
+    config: {},
+  };
+  const requestedByField: OpenViewDataSourceField = {
+    id: requestedById,
+    moduleId,
+    name: "Requested by",
+    type: "user",
+    required: false,
+    position: 6,
+    config: {},
+  };
+  const fieldsWithUsers = [...allFields, approverField, requestedByField];
+  const statusPathGuard: ModuleGuard = {
+    id: guard1Id,
+    moduleId,
+    name: "Approval path",
+    kind: "status_path",
+    severity: "refuse",
+    match: "all",
+    conditions: [],
+    requiredFieldId: null,
+    statusFieldId: statusId,
+    moves: [
+      {
+        from: null,
+        to: "open",
+        who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+      },
+      {
+        from: "open",
+        to: "failed",
+        who: {
+          groupIds: [],
+          userFieldIds: [approverId],
+          exceptUserFieldIds: [requestedById],
+        },
+      },
+    ],
+    message: "Approval path",
+    enabled: false,
+    position: 0,
+    addedByDepartmentId: deptId,
+    repair: { reason: "field_closed", fieldId: approverId },
+    createdAt: "2026-12-07T08:00:00Z",
+    updatedAt: "2026-12-07T08:00:00Z",
+    deletedAt: null,
+    isDeleted: false,
+    performedBy: null,
+  };
+
+  const listHtml = staticMarkup(
+    ModuleAutomations,
+    baseAutomationsProps({
+      allFields: fieldsWithUsers,
+      guards: [statusPathGuard],
+    }),
+  );
+  expect(listHtml).toContain("Approval path");
+  expect(listHtml).toContain(
+    "Status: (empty) → Open by anyone; Open → Failed only by the person in Approver, never the person in Requested by",
+  );
+  expect(listHtml).toContain("Needs repair");
+  expect(listHtml).toContain("Status changes are refused until this is fixed.");
+  expect(listHtml).not.toContain('Shows: "Approval path"');
+
+  const editHtml = staticMarkup(GuardEditorBody, {
+    mode: "edit",
+    moduleName: "Receivable",
+    titleText: "Edit Approval path for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "Approval path",
+    onNameChange: () => {},
+    nameError: null,
+    message: "Approval path",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "refuse",
+    onSeverityChange: () => {},
+    kind: "status_path",
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: null,
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    statusFieldId: statusId,
+    onStatusFieldChange: () => {},
+    moves: [
+      {
+        id: "m1",
+        from: null,
+        to: "open",
+        whoMode: "only",
+        who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+      },
+      {
+        id: "m2",
+        from: "open",
+        to: "failed",
+        whoMode: "only",
+        who: {
+          groupIds: [],
+          userFieldIds: [approverId],
+          exceptUserFieldIds: [requestedById],
+        },
+      },
+    ],
+    groups: [{ id: "00000000-0000-4000-8000-000000000a01", name: "Leads" }],
+    enabled: true,
+    onEnabledChange: () => {},
+    inRepair: false,
+    allFields: fieldsWithUsers,
+    formError: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+  });
+
+  expect(editHtml).toContain("Allow status moves");
+  expect(editHtml).toContain(
+    "Applies to everyone, including admins and department managers. Automations can make only moves open to anyone.",
+  );
+  expect(editHtml).toContain(">Status field</label>");
+  expect(editHtml).toContain('aria-label="Move 1"');
+  expect(editHtml).toContain('aria-label="Move 2"');
+  expect(editHtml).toContain("Leads");
+  expect(editHtml).toContain("the person in Approver");
+  expect(editHtml).toContain("Never the person in Requested by");
+  expect(editHtml).toContain("Add move");
+  expect(editHtml).toContain('aria-label="Remove move 1"');
+  expect(editHtml).not.toContain(">What happens</legend>");
+  expect(editHtml).not.toContain(">Message</label>");
+  expect(editHtml).not.toContain("What people will see");
+
+  // Move 1 has From = (empty), so it must not render User field chips inside Allowed for move 1.
+  const move1Start = editHtml.indexOf('aria-label="Move 1"');
+  const move2Start = editHtml.indexOf('aria-label="Move 2"');
+  const move1Html = editHtml.slice(move1Start, move2Start);
+  expect(move1Html).toContain("Leads");
+  expect(move1Html).not.toContain("the person in Approver");
+  expect(move1Html).not.toContain("Never the person in Requested by");
 });

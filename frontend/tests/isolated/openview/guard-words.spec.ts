@@ -116,6 +116,8 @@ function makeGuard(overrides: Partial<ModuleGuard> = {}): ModuleGuard {
       { left: `{f:${remainingId}}`, operator: "<", right: { literal: 0 } },
     ],
     requiredFieldId: null,
+    statusFieldId: null,
+    moves: [],
     message: "Budget exceeded",
     enabled: true,
     position: 0,

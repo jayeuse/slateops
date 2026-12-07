@@ -514,3 +514,76 @@ test("CO-2 builds linked operands, serializes rule drafts, and maps 422 refusal 
     ),
   ).toContain("Amount");
 });
+
+test("CO-3 who conditions format sentences, round-trip drafts, and preserve skipped no-person run text", () => {
+  const whoRule = makeRule({
+    whenKind: "field-changed",
+    whenFieldId: statusId,
+    match: "all",
+    conditions: [
+      {
+        left: `{f:${statusId}}`,
+        operator: "=",
+        right: { literal: "opt-approved" },
+      },
+      { who: "is_field", fieldId: ownerId },
+      { who: "not_in_group", groupId },
+    ],
+    actions: [
+      {
+        kind: "notify",
+        userIds: [userId],
+        groupIds: [],
+        userFieldIds: [],
+        message: "Approved",
+      },
+    ],
+  });
+  expect(
+    ruleSentence(whoRule, { moduleName: "Paylist", fields, targets }),
+  ).toBe(
+    "When a Paylist's Status changes, if Status equals Approved and the change was made by the person in Owner and the change was not made by someone in Payroll → notify Mara",
+  );
+
+  const draft = ruleDraftFromAutomation(whoRule, { moduleId, fields });
+  expect(draft.conditions[1]).toEqual({
+    id: "init-1",
+    kind: "who",
+    whoOperator: "is_field",
+    groupId: "",
+    fieldId: ownerId,
+  });
+  expect(draft.conditions[2]).toEqual({
+    id: "init-2",
+    kind: "who",
+    whoOperator: "not_in_group",
+    groupId,
+    fieldId: "",
+  });
+
+  const payload = rulePayloadFromDraft(draft, { fields });
+  expect(payload.ok).toBe(true);
+  if (payload.ok) {
+    expect(payload.payload.conditions?.[1]).toEqual({
+      who: "is_field",
+      fieldId: ownerId,
+    });
+    expect(payload.payload.conditions?.[2]).toEqual({
+      who: "not_in_group",
+      groupId,
+    });
+  }
+
+  expect(
+    automationRunReasonText({
+      state: "skipped",
+      message: "Conditions not met: no person made this change",
+    }),
+  ).toBe("Conditions not met: no person made this change");
+  expect(
+    automationRunReasonText({
+      state: "skipped",
+      message: "Conditions not met",
+    }),
+  ).toBe("Skipped: conditions not met");
+});

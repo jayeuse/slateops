@@ -649,3 +649,96 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
   expect(editHtml).toContain("Save changes");
   expect(editHtml).not.toContain("Start from an example:");
 });
+
+test("ConditionRows with allowWho renders Who made the change, operators, target selects, and RuleTryPanelBody shows Tried as you", () => {
+  const whoHtml = staticMarkup(ConditionRows, {
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "w1",
+        kind: "who",
+        whoOperator: "is_field",
+        groupId: "",
+        fieldId: ownerId,
+      },
+      {
+        id: "w2",
+        kind: "who",
+        whoOperator: "in_group",
+        groupId,
+        fieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    allFields,
+    groups: targets.groups,
+    allowWho: true,
+    minConditions: 0,
+  });
+
+  expect(whoHtml).toContain("Who made the change");
+  expect(whoHtml).toContain("is in group");
+  expect(whoHtml).toContain("is not in group");
+  expect(whoHtml).toContain("is the person in");
+  expect(whoHtml).toContain("is not the person in");
+  expect(whoHtml).toContain(">Person field</label>");
+  expect(whoHtml).toContain(">Group</label>");
+  expect(whoHtml).toContain("Approver");
+  expect(whoHtml).toContain("Payroll");
+
+  const guardNoWhoHtml = staticMarkup(ConditionRows, {
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: salaryId,
+        operator: ">",
+        rightMode: "literal",
+        rightLiteral: "100",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    allFields,
+    groups: targets.groups,
+    allowWho: false,
+  });
+  expect(guardNoWhoHtml).not.toContain("Who made the change");
+
+  const tryWhoHtml = staticMarkup(RuleTryPanelBody, {
+    moduleName: "Paylist",
+    records: [sampleRecord],
+    recordsLoading: false,
+    recordsError: false,
+    searchText: "",
+    onSearchChange: () => {},
+    selectedRecordId: recordId,
+    onSelectRecord: () => {},
+    allFields,
+    targets,
+    primaryFieldId: statusId,
+    running: false,
+    result: {
+      when: "not_evaluated",
+      conditionsMet: true,
+      conditions: [{ index: 0, met: true, leftValue: "Mara" }],
+      actions: [],
+      refusals: [],
+      whoAs: "Mara",
+      guardsNote: "Guards run when the rule runs.",
+    },
+    whoConditionIndices: new Set([0]),
+    error: null,
+    onTry: () => {},
+  });
+  expect(tryWhoHtml).toContain("Condition 1: met (Mara)");
+  expect(tryWhoHtml).toContain("Tried as you");
+});

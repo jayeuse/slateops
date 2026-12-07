@@ -676,6 +676,7 @@ export function ModuleAutomations({
                     {sortedGuards.map((guard) => {
                       const summary = guardSentence(guard, allFields, {
                         omitRefuseLead: true,
+                        groups: rulesTargets?.groups,
                       });
                       const summaryId = `${id}-guard-summary-${guard.id}`;
                       const needsRepair = guard.repair !== null;
@@ -725,9 +726,16 @@ export function ModuleAutomations({
                                 {summary}
                               </p>
                             ) : null}
-                            <p className="text-muted-foreground text-xs wrap-anywhere">
-                              Shows: &quot;{guard.message}&quot;
-                            </p>
+                            {guard.kind === "status_path" && needsRepair ? (
+                              <p className="text-warn-text text-xs wrap-anywhere">
+                                Status changes are refused until this is fixed.
+                              </p>
+                            ) : null}
+                            {guard.kind !== "status_path" ? (
+                              <p className="text-muted-foreground text-xs wrap-anywhere">
+                                Shows: &quot;{guard.message}&quot;
+                              </p>
+                            ) : null}
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
                             {onEditGuard ? (

@@ -69,6 +69,7 @@ export type RuleTryPanelBodyProps = {
   region?: WorkspaceRegion;
   running: boolean;
   result: AutomationTrialResult | null;
+  whoConditionIndices?: ReadonlySet<number>;
   error: unknown;
   disabled?: boolean;
   onTry: () => void;
@@ -298,6 +299,7 @@ export function RuleTryPanelBody({
   region,
   running,
   result,
+  whoConditionIndices,
   error,
   disabled = false,
   onTry,
@@ -420,6 +422,12 @@ export function RuleTryPanelBody({
                     {cond.leftValue !== null && cond.leftValue !== undefined
                       ? ` (${String(cond.leftValue)})`
                       : ""}
+                    {whoConditionIndices?.has(cond.index) ? (
+                      <>
+                        {" · "}
+                        <span className="text-foreground">Tried as you</span>
+                      </>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -482,6 +490,9 @@ export function RuleTryPanel({
   const [selectedRecordId, setSelectedRecordId] = useState("");
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<AutomationTrialResult | null>(null);
+  const [resultWhoIndices, setResultWhoIndices] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
   // The record a result belongs to: a result is never shown for another record.
   const [resultRecordId, setResultRecordId] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -542,6 +553,11 @@ export function RuleTryPanel({
       return;
     }
 
+    const whoIndices = new Set(
+      (draftResult.automation.conditions ?? []).flatMap((cond, idx) =>
+        "who" in cond ? [idx] : [],
+      ),
+    );
     const seq = ++requestSeq.current;
     setRunning(true);
     setError(null);
@@ -553,6 +569,7 @@ export function RuleTryPanel({
       });
       if (requestSeq.current !== seq) return;
       setResult(trial);
+      setResultWhoIndices(whoIndices);
       setResultRecordId(effectiveSelectedId);
     } catch (caught) {
       if (requestSeq.current !== seq) return;
@@ -585,6 +602,9 @@ export function RuleTryPanel({
       region={region}
       running={running}
       result={resultRecordId === effectiveSelectedId ? result : null}
+      whoConditionIndices={
+        resultRecordId === effectiveSelectedId ? resultWhoIndices : undefined
+      }
       error={error}
       disabled={disabled}
       onTry={() => void handleTry()}

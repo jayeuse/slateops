@@ -554,3 +554,83 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test("AC-SP13 AC-SP14 editor adds a Who made the change condition, previews Tried as you, and saves the rule", async ({
+  page,
+}) => {
+  const { ruleState } = await installRulesApi(page, {
+    edition: "office",
+    includeStatusPathFields: true,
+    initialRules: [],
+    trialResult: {
+      when: "not_evaluated",
+      conditions_met: true,
+      conditions: [{ index: 0, met: true, left_value: "Manager" }],
+      actions: [
+        {
+          index: 0,
+          kind: "set_field",
+          field_id: ruleIds.tax,
+          from: 5250,
+          to: 100,
+        },
+      ],
+      refusals: [],
+      who_as: "Manager",
+      guards_note: "Guards run when the rule runs.",
+    },
+  });
+
+  await page.goto(paylistAutomationsUrl);
+
+  await page.getByRole("button", { name: "Add rule" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New rule for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel("Name").fill("Approver status change");
+  await dialog.getByRole("radio", { name: "A field changes" }).click();
+  await dialog
+    .getByRole("group", { name: "When" })
+    .getByLabel("Field", { exact: true })
+    .selectOption(ruleIds.status);
+
+  await dialog.getByRole("button", { name: "Add condition" }).click();
+  const cond1 = dialog.getByRole("group", { name: "Condition 1" });
+  await cond1.getByLabel("Field", { exact: true }).selectOption("__who__");
+  await cond1.getByLabel("Operator").selectOption("is_field");
+  await cond1.getByLabel("Person field").selectOption(ruleIds.approver);
+
+  await expect(
+    dialog.getByText(
+      /When a Paylist's Status changes, if the change was made by the person in Approver/,
+    ),
+  ).toBeVisible();
+
+  const setFieldGroup = dialog.getByRole("group", {
+    name: "Action 1: Set a field",
+  });
+  await setFieldGroup.getByLabel("Field to update").selectOption(ruleIds.tax);
+  await setFieldGroup.getByLabel("Value", { exact: true }).fill("100");
+
+  const tryRegion = dialog.getByRole("region", { name: "Try on one record" });
+  await tryRegion.getByRole("button", { name: "Try on this record" }).click();
+  await expect(tryRegion.getByText("Condition 1: met (Manager)")).toBeVisible();
+  await expect(tryRegion.getByText("Tried as you")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await expect(dialog).toBeHidden();
+
+  expect(ruleState.ruleCreates).toHaveLength(1);
+  expect(ruleState.ruleCreates[0]?.conditions).toEqual([
+    { who: "is_field", field_id: ruleIds.approver },
+  ]);
+
+  const rulesList = page.getByRole("list", { name: "Paylist rules" });
+  await expect(
+    rulesList.getByText(
+      "When a Paylist's Status changes, if the change was made by the person in Approver → set Tax to 100",
+    ),
+  ).toBeVisible();
+});

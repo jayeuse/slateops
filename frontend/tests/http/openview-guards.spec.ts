@@ -520,3 +520,117 @@ test("AC-N3 Start from an example chips prefill the guard editor without saving 
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
 });
+
+test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind change on edit, and disables taken status fields", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await installGuardsApi(page, {
+    edition: "office",
+    includeStatusPathFields: true,
+    initialGuards: [],
+  });
+
+  await page.goto(paylistAutomationsUrl);
+
+  await page.getByRole("button", { name: "Add guard" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New guard for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await dialog.getByLabel("Name").fill("Approval path");
+  await dialog.getByRole("radio", { name: "Allow status moves" }).click();
+  await expect(dialog.getByText("What happens")).toHaveCount(0);
+  await expect(dialog.getByLabel("Message")).toHaveCount(0);
+  await expect(
+    dialog.getByText(
+      "Applies to everyone, including admins and department managers. Automations can make only moves open to anyone.",
+    ),
+  ).toBeVisible();
+
+  await dialog.getByLabel("Status field").selectOption(guardIds.status);
+
+  const move1 = dialog.getByRole("group", { name: "Move 1" });
+  await move1.getByLabel("To").selectOption(guardIds.draftOpt);
+  // Moves from (empty) allow groups, never User fields (SP-D6).
+  await move1.getByRole("radio", { name: "Only" }).click();
+  await expect(move1.getByRole("button", { name: "Leads" })).toBeVisible();
+  await expect(
+    move1.getByRole("button", { name: "the person in Approver", exact: true }),
+  ).toHaveCount(0);
+  await move1
+    .getByRole("radio", { name: "Anyone who can edit records" })
+    .click();
+
+  await dialog.getByRole("button", { name: "Add move" }).click();
+  const move2 = dialog.getByRole("group", { name: "Move 2" });
+  await move2.getByLabel("From").selectOption(guardIds.draftOpt);
+  await move2.getByLabel("To").selectOption(guardIds.submittedOpt);
+
+  await dialog.getByRole("button", { name: "Add move" }).click();
+  const move3 = dialog.getByRole("group", { name: "Move 3" });
+  await move3.getByLabel("From").selectOption(guardIds.submittedOpt);
+  await move3.getByLabel("To").selectOption(guardIds.approvedOpt);
+  await move3.getByRole("radio", { name: "Only" }).click();
+  await move3
+    .getByRole("button", { name: "the person in Approver", exact: true })
+    .click();
+  await move3
+    .getByRole("button", { name: "Never the person in Requested by" })
+    .click();
+
+  await expect(
+    dialog.getByText(
+      "Status: (empty) → Draft by anyone; Draft → Submitted by anyone; Submitted → Approved only by the person in Approver, never the person in Requested by",
+    ),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await dialog.getByRole("button", { name: "Add guard" }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.guardCreates).toHaveLength(1);
+  expect(api.state.guardCreates[0]).toMatchObject({
+    name: "Approval path",
+    kind: "status_path",
+    severity: "refuse",
+    status_field_id: guardIds.status,
+  });
+
+  const list = page.getByRole("list", { name: "Paylist guards" });
+  await expect(list.getByText("Approval path")).toBeVisible();
+  await expect(
+    list.getByText(
+      "Status: (empty) → Draft by anyone; Draft → Submitted by anyone; Submitted → Approved only by the person in Approver, never the person in Requested by",
+    ),
+  ).toBeVisible();
+  await expect(list.getByText('Shows: "Approval path"')).toHaveCount(0);
+
+  // Edit mode keeps the Rule radio disabled (kind cannot change for status_path).
+  await list.getByRole("button", { name: "Edit Approval path" }).click();
+  const editDialog = page.getByRole("dialog", {
+    name: "Edit Approval path for everyone on Paylist",
+  });
+  await expect(editDialog).toBeVisible();
+  await expect(
+    editDialog.getByRole("radio", { name: "Allow status moves" }),
+  ).toBeDisabled();
+  await expect(
+    editDialog.getByRole("radio", { name: "Check a condition" }),
+  ).toBeDisabled();
+  await editDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(editDialog).toBeHidden();
+
+  // Adding another status path marks Status as already having one.
+  await page.getByRole("button", { name: "Add guard" }).click();
+  const secondDialog = page.getByRole("dialog", {
+    name: "New guard for everyone on Paylist",
+  });
+  await secondDialog.getByRole("radio", { name: "Allow status moves" }).click();
+  await expect(
+    secondDialog
+      .getByLabel("Status field")
+      .getByRole("option", { name: "Status (has a status path)" }),
+  ).toBeDisabled();
+});

@@ -5,6 +5,7 @@ import type {
   AutomationActionValue,
   AutomationCondition,
   AutomationConditionOperator,
+  AutomationFieldCondition,
   AutomationMatch,
   AutomationRepairInfo,
   AutomationRunState,
@@ -13,6 +14,8 @@ import type {
   AutomationTrialDraft,
   ModuleAutomation,
   WhenKind,
+  WhoFieldOperator,
+  WhoGroupOperator,
 } from "../adapters/rules-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
@@ -24,7 +27,6 @@ import {
   conditionWireFromDraft,
   GUARD_OPERATOR_WORDS,
   isGuardConditionField,
-  type ConditionSerializeResult,
   type GuardConditionDraft,
   type GuardFieldLookup,
   type SentencePart,
@@ -101,13 +103,38 @@ export type RuleThresholdConditionDraft = {
   rightFieldId: string;
 };
 
+export type WhoConditionOperator = WhoGroupOperator | WhoFieldOperator;
+
+export const WHO_OPERATOR_LABELS: Record<WhoConditionOperator, string> = {
+  in_group: "is in group",
+  not_in_group: "is not in group",
+  is_field: "is the person in",
+  is_not_field: "is not the person in",
+};
+
+export type WhoConditionDraft = {
+  id: string;
+  kind: "who";
+  whoOperator: WhoConditionOperator;
+  groupId: string;
+  fieldId: string;
+};
+
+export type ConditionRowDraft = GuardConditionDraft | WhoConditionDraft;
+
+export function isWhoConditionDraft(
+  cond: ConditionRowDraft | RuleThresholdConditionDraft,
+): cond is WhoConditionDraft {
+  return "kind" in cond && cond.kind === "who";
+}
+
 export type AutomationRuleDraft = {
   name: string;
   whenKind: WhenKind;
   whenFieldId: string;
   whenCondition: RuleThresholdConditionDraft | null;
   match: AutomationMatch;
-  conditions: GuardConditionDraft[];
+  conditions: ConditionRowDraft[];
   actions: AutomationActionDraft[];
 };
 
@@ -251,7 +278,7 @@ function resolveWireConditionLeft(
 }
 
 function resolveWireRightPart(
-  right: AutomationCondition["right"],
+  right: AutomationFieldCondition["right"],
   leftField: OpenViewDataSourceField | undefined,
   fields: GuardFieldLookup,
 ): SentencePart {
@@ -305,7 +332,7 @@ function wireWhenParts(
   rule: {
     whenKind: WhenKind;
     whenFieldId: string | null;
-    whenCondition: AutomationCondition | null;
+    whenCondition: AutomationFieldCondition | null;
   },
   context: RuleLookupContext,
 ): SentencePart[] {
@@ -348,10 +375,55 @@ function wireWhenParts(
   return [...lead, ...thresholdPhrase(rule.whenCondition.operator, rightPart)];
 }
 
+function whoConditionParts(
+  input:
+    | { who: WhoGroupOperator; groupId: string }
+    | { who: WhoFieldOperator; fieldId: string },
+  context: RuleLookupContext,
+): SentencePart[] {
+  switch (input.who) {
+    case "in_group":
+    case "not_in_group": {
+      const trimmed = input.groupId.trim();
+      const group = trimmed
+        ? lookupNamed(context.targets?.groups, trimmed)
+        : undefined;
+      const groupPart = !trimmed
+        ? missingPart("a group")
+        : group
+          ? namePart(group.name)
+          : missingPart("Removed group");
+      return [
+        plain(
+          input.who === "in_group"
+            ? "the change was made by someone in "
+            : "the change was not made by someone in ",
+        ),
+        groupPart,
+      ];
+    }
+    case "is_field":
+    case "is_not_field": {
+      const { part } = fieldPart(input.fieldId, context.fields);
+      return [
+        plain(
+          input.who === "is_field"
+            ? "the change was made by the person in "
+            : "the change was not made by the person in ",
+        ),
+        part,
+      ];
+    }
+  }
+}
+
 function wireConditionParts(
   condition: AutomationCondition,
   context: RuleLookupContext,
 ): SentencePart[] {
+  if ("who" in condition) {
+    return whoConditionParts(condition, context);
+  }
   const { part: leftPart, field: leftField } = resolveWireConditionLeft(
     condition.left,
     context,
@@ -497,9 +569,19 @@ function wireActionParts(
 }
 
 function draftConditionParts(
-  cond: GuardConditionDraft,
+  cond: ConditionRowDraft,
   context: RuleLookupContext,
 ): { parts: SentencePart[]; leftField: OpenViewDataSourceField | undefined } {
+  if (isWhoConditionDraft(cond)) {
+    const input =
+      cond.whoOperator === "in_group" || cond.whoOperator === "not_in_group"
+        ? { who: cond.whoOperator, groupId: cond.groupId }
+        : { who: cond.whoOperator, fieldId: cond.fieldId };
+    return {
+      parts: whoConditionParts(input, context),
+      leftField: undefined,
+    };
+  }
   let leftPart: SentencePart;
   let leftField: OpenViewDataSourceField | undefined;
   if (cond.leftFieldId.trim()) {
@@ -765,7 +847,11 @@ export function automationRunReasonText(run: {
   if (run.state === "failed" && trimmed) return trimmed;
   if (run.state === "stopped_loop" && trimmed) return trimmed;
   if (run.state === "refused") return AUTOMATION_RUN_STATE_LABELS.refused;
-  if (run.state === "skipped") return AUTOMATION_RUN_STATE_LABELS.skipped;
+  if (run.state === "skipped") {
+    return trimmed && trimmed !== "Conditions not met"
+      ? trimmed
+      : AUTOMATION_RUN_STATE_LABELS.skipped;
+  }
   return trimmed || AUTOMATION_RUN_STATE_LABELS[run.state];
 }
 
@@ -955,15 +1041,42 @@ export function validateAutomationTemplate(
   return { ok: true, invalidTokens: [] };
 }
 
+export type RuleConditionSerializeResult =
+  { ok: true; condition: AutomationCondition } | { ok: false; error: string };
+
 /**
  * Validates and serializes a rule condition draft, supporting CO-1 own fields,
- * CO-2 single-valued outgoing link paths, and threshold expressions.
+ * CO-2 single-valued outgoing link paths, CO-3 who conditions, and threshold expressions.
  */
 export function ruleConditionWireFromDraft(
-  draft: GuardConditionDraft | RuleThresholdConditionDraft,
+  draft: ConditionRowDraft | RuleThresholdConditionDraft,
   allFields: readonly OpenViewDataSourceField[],
   linkedOperands: readonly ConditionLinkedOperandItem[] = [],
-): ConditionSerializeResult {
+): RuleConditionSerializeResult {
+  if (isWhoConditionDraft(draft)) {
+    if (
+      draft.whoOperator === "in_group" ||
+      draft.whoOperator === "not_in_group"
+    ) {
+      if (!draft.groupId.trim()) {
+        return { ok: false, error: "Choose a group for each condition." };
+      }
+      return {
+        ok: true,
+        condition: { who: draft.whoOperator, groupId: draft.groupId },
+      };
+    }
+    if (!draft.fieldId.trim()) {
+      return {
+        ok: false,
+        error: "Choose a person field for each condition.",
+      };
+    }
+    return {
+      ok: true,
+      condition: { who: draft.whoOperator, fieldId: draft.fieldId },
+    };
+  }
   if (draft.rightMode === "expression") {
     const leftField = draft.leftFieldId
       ? allFields.find((field) => field.id === draft.leftFieldId)
@@ -1061,7 +1174,7 @@ function actionValueDraftFromWire(
   };
 }
 
-function asGuardCondition(cond: AutomationCondition): GuardCondition {
+function asGuardCondition(cond: AutomationFieldCondition): GuardCondition {
   if (
     cond.right !== null &&
     typeof cond.right === "object" &&
@@ -1158,13 +1271,22 @@ export function ruleDraftFromAutomation(
     whenFieldId: rule.whenFieldId ?? "",
     whenCondition,
     match: rule.match,
-    conditions: rule.conditions.map((cond, index) =>
-      conditionDraftFromWire(
+    conditions: rule.conditions.map((cond, index): ConditionRowDraft => {
+      if ("who" in cond) {
+        return {
+          id: `init-${index}`,
+          kind: "who",
+          whoOperator: cond.who,
+          groupId: "groupId" in cond ? cond.groupId : "",
+          fieldId: "fieldId" in cond ? cond.fieldId : "",
+        };
+      }
+      return conditionDraftFromWire(
         asGuardCondition(cond),
         context.fields,
         `init-${index}`,
-      ),
-    ),
+      );
+    }),
     actions: rule.actions.map((action): AutomationActionDraft => {
       switch (action.kind) {
         case "set_field":
@@ -1363,6 +1485,13 @@ export function rulePayloadFromDraft(
       return {
         ok: false,
         error: serialized.error,
+        target: { area: "whenCondition" },
+      };
+    }
+    if (serialized.condition && "who" in serialized.condition) {
+      return {
+        ok: false,
+        error: "Who conditions are not allowed in When.",
         target: { area: "whenCondition" },
       };
     }
