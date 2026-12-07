@@ -258,6 +258,8 @@ def create_module_automation(
             when_kind=validated["when_kind"],
             when_field_id=validated["when_field_id"],
             when_condition=validated["when_condition"],
+            when_offset_days=validated.get("when_offset_days"),
+            schedule=validated.get("schedule"),
             match=payload.match,
             conditions=validated["conditions"],
             actions=validated["actions"],

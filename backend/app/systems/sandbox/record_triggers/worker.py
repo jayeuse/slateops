@@ -18,6 +18,8 @@ from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
 from app.systems.manage.workspace.organizations import active_organization_ids
 from app.systems.platform.scheduling.work_signals import WorkSignals
+from app.systems.sandbox.automations.time_enqueue import enqueue_time_work
+from app.systems.sandbox.automations.time_run import execute_time_claim
 from app.systems.sandbox.record_triggers.execution import (
     MAX_CLAIM_BATCH,
     ClaimedTriggerEvent,
@@ -25,6 +27,7 @@ from app.systems.sandbox.record_triggers.execution import (
     mark_claim_failed,
     release_claim,
 )
+from app.systems.sandbox.record_triggers.models import TIME_EVENT_KINDS
 from app.systems.sandbox.record_triggers.outbox import (
     ScheduleDefinition,
     enqueue_due_schedules,
@@ -292,8 +295,10 @@ class TriggerWorker:
             else:
                 self._definitions = {}
             for org_id in organizations:
-                with worker_organization(org_id), AuditSession(bind=get_engine()) as db:
-                    self._definitions[org_id] = schedule_definitions(db)
+                with worker_organization(org_id):
+                    with AuditSession(bind=get_engine()) as db:
+                        self._definitions[org_id] = schedule_definitions(db)
+                    self._enqueue_org_time_work(org_id)
         except Exception as error:
             log_event(
                 "operational_attention",
@@ -304,6 +309,21 @@ class TriggerWorker:
         if due:
             self._refresh_at = time.monotonic() + _DEFINITIONS_SECONDS
         self._next_minute = self._compute_next_minute(utc_now())
+
+    def _enqueue_org_time_work(self, org_id: UUID) -> None:
+        try:
+            with AuditSession(bind=get_engine()) as db:
+                queued = enqueue_time_work(db, now=utc_now())
+                db.commit()
+            if queued:
+                self.hand(frozenset({org_id}))
+        except Exception as error:
+            log_event(
+                "operational_attention",
+                reason_code="automation_time_enqueue_failed",
+                upstream="sandbox-triggers",
+                cause=failure_cause(error),
+            )
 
     def _enqueue_and_claim(self, lane: int = 0) -> list[ClaimedTriggerEvent]:
         try:
@@ -381,9 +401,10 @@ class TriggerWorker:
                 self._metrics_run_ms += run_ms
 
     def _run_claim(self, claim: ClaimedTriggerEvent) -> None:
+        executor = execute_time_claim if claim.event_kind in TIME_EVENT_KINDS else execute_claim
         try:
             with AuditSession(bind=get_engine()) as db:
-                if execute_claim(db, claim):
+                if executor(db, claim):
                     db.commit()
                 else:
                     db.rollback()

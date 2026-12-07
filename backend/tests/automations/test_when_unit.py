@@ -105,6 +105,16 @@ def _event(
         ("field-changed", "match", "field-changed", ["match"], True),
         ("field-changed", "match", "field-changed", ["other"], False),
         ("field-changed", "match", "schedule", ["match"], False),
+        ("date-reached", "match", "record-created", [], False),
+        ("date-reached", "match", "field-changed", ["match"], False),
+        ("schedule", None, "record-created", [], False),
+        ("schedule", None, "field-changed", ["f1"], False),
+        ("record-created", None, "daily-check", [], False),
+        ("record-created", None, "date-reached", [], False),
+        ("record-created", None, "rule-schedule", [], False),
+        ("field-changed", None, "daily-check", ["f1"], False),
+        ("field-changed", None, "date-reached", ["f1"], False),
+        ("field-changed", None, "rule-schedule", ["f1"], False),
     ],
 )
 def test_when_matches_created_and_field_changed(

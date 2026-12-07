@@ -23,7 +23,7 @@ from app.common.expressions.grammar import (
 from app.systems.access.policy.scope import module_reader_ids as module_reader_ids
 from app.systems.access.users.models import User
 from app.systems.openview.automations import service as calc_service
-from app.systems.sandbox.automations import validate_actions
+from app.systems.sandbox.automations import validate_actions, validate_time
 from app.systems.sandbox.automations.schemas import (
     MAX_ACTIONS,
     MAX_CONDITIONS,
@@ -388,7 +388,7 @@ def validate_automation_definition(
                 path="when_condition",
                 reason="expression_invalid",
             )
-    else:
+    elif payload.when_kind == "threshold-crossed":
         if when_field_id is None:
             raise automation_invalid(
                 "threshold-crossed automations require when_field_id",
@@ -423,6 +423,10 @@ def validate_automation_definition(
                 path="when_condition.left",
                 reason="expression_invalid",
             )
+
+    when_offset_days, normalized_schedule = validate_time.validate_time_rule(
+        payload=payload, own_fields=own_fields, own_fields_by_id=own_fields_by_id
+    )
 
     normalized_conditions = [
         _validate_condition(
@@ -460,6 +464,7 @@ def validate_automation_definition(
             reader_ids_fn=module_reader_ids,
             manageable_groups_fn=_manageable_group_ids,
             active_board_fn=_active_department_board,
+            require_create_link=payload.when_kind != "schedule",
         )
         for idx, action in enumerate(payload.actions)
     ]
@@ -468,6 +473,8 @@ def validate_automation_definition(
         "when_kind": payload.when_kind,
         "when_field_id": when_field_id,
         "when_condition": normalized_when_condition,
+        "when_offset_days": when_offset_days,
+        "schedule": normalized_schedule,
         "conditions": normalized_conditions,
         "actions": normalized_actions,
     }

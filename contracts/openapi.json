@@ -1952,6 +1952,16 @@
             "title": "Name",
             "type": "string"
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "when_condition": {
             "anyOf": [
               {
@@ -1985,10 +1995,23 @@
             "enum": [
               "record-created",
               "field-changed",
-              "threshold-crossed"
+              "threshold-crossed",
+              "date-reached",
+              "schedule"
             ],
             "title": "When Kind",
             "type": "string"
+          },
+          "when_offset_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Offset Days"
           }
         },
         "required": [
@@ -2306,6 +2329,16 @@
               }
             ]
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -2339,10 +2372,23 @@
             "enum": [
               "record-created",
               "field-changed",
-              "threshold-crossed"
+              "threshold-crossed",
+              "date-reached",
+              "schedule"
             ],
             "title": "When Kind",
             "type": "string"
+          },
+          "when_offset_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Offset Days"
           }
         },
         "required": [
@@ -2445,9 +2491,16 @@
             "type": "array"
           },
           "record_id": {
-            "format": "uuid",
-            "title": "Record Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id"
           },
           "record_title": {
             "anyOf": [
@@ -2693,6 +2746,11 @@
             },
             "title": "People",
             "type": "array"
+          },
+          "time_zone": {
+            "default": "UTC",
+            "title": "Time Zone",
+            "type": "string"
           }
         },
         "required": [
@@ -2925,6 +2983,16 @@
             ],
             "title": "Position"
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "when_condition": {
             "anyOf": [
               {
@@ -2960,7 +3028,9 @@
                 "enum": [
                   "record-created",
                   "field-changed",
-                  "threshold-crossed"
+                  "threshold-crossed",
+                  "date-reached",
+                  "schedule"
                 ],
                 "type": "string"
               },
@@ -2969,6 +3039,17 @@
               }
             ],
             "title": "When Kind"
+          },
+          "when_offset_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Offset Days"
           }
         },
         "title": "AutomationUpdateRequest",
@@ -7506,9 +7587,16 @@
             "type": "string"
           },
           "link_field_id": {
-            "format": "uuid",
-            "title": "Link Field Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Field Id"
           },
           "module_id": {
             "format": "uuid",
@@ -7526,8 +7614,7 @@
         },
         "required": [
           "kind",
-          "module_id",
-          "link_field_id"
+          "module_id"
         ],
         "title": "CreateRecordActionInput",
         "type": "object"
@@ -23374,6 +23461,63 @@
           "updated_at"
         ],
         "title": "ScheduleResponse",
+        "type": "object"
+      },
+      "ScheduleSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "month_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "const": "last",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Days"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "required": [
+          "cadence",
+          "time"
+        ],
+        "title": "ScheduleSpec",
         "type": "object"
       },
       "ScheduleTrigger": {

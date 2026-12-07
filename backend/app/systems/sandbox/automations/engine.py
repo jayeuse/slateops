@@ -30,7 +30,7 @@ from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, set
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_triggers.models import TIME_EVENT_KINDS, RecordTriggerEvent
 from app.systems.sandbox.record_triggers.outbox import (
     enqueue_child_created_event,
     enqueue_child_field_event,
@@ -142,7 +142,7 @@ def _record_outer_run(
     *,
     event: RecordTriggerEvent,
     rule: Automation,
-    record_id: UUID,
+    record_id: UUID | None,
     state: str,
     message: str | None,
 ) -> None:
@@ -160,7 +160,7 @@ def _record_outer_run(
     db.flush()
 
 
-def _run_one_rule(
+def run_one_rule(
     db: Session,
     *,
     event: RecordTriggerEvent,
@@ -417,7 +417,11 @@ def run_automations(
     """Run all enabled non-repaired rules for ``event`` after retiring triggers (spec 3.1)."""
 
     org_id = getattr(event, "org_id", None)
-    if org_id is None or event.event_kind == "schedule" or event.record_id is None:
+    if (
+        org_id is None
+        or event.event_kind in ("schedule", *TIME_EVENT_KINDS)
+        or event.record_id is None
+    ):
         return
     if not has_feature(db, Feature.AUTOMATIONS):
         return
@@ -444,7 +448,7 @@ def run_automations(
             continue
         if not when_matches(event, rule, fields_by_id):
             continue
-        _run_one_rule(
+        run_one_rule(
             db,
             event=event,
             root=root,
@@ -460,9 +464,16 @@ def terminalize_automations(db: Session, event: RecordTriggerEvent) -> None:
     """Write ``failed`` runs for matched enabled rules when an event hits max attempts."""
 
     org_id = getattr(event, "org_id", None)
-    if org_id is None or event.event_kind == "schedule" or event.record_id is None:
+    if org_id is None or event.event_kind == "schedule":
         return
     if not has_feature(db, Feature.AUTOMATIONS):
+        return
+    if event.event_kind in TIME_EVENT_KINDS:
+        from app.systems.sandbox.automations.time_run import terminalize_time_event
+
+        terminalize_time_event(db, event)
+        return
+    if event.record_id is None:
         return
     rules = _load_enabled_rules(db, org_id, event.module_id)
     if not rules:

@@ -11,6 +11,7 @@ from pydantic import (
     Field,
     JsonValue,
     SerializerFunctionWrapHandler,
+    StrictInt,
     field_validator,
     model_serializer,
     model_validator,
@@ -33,7 +34,14 @@ def _trim_text(value: Any) -> Any:
     return value.strip() if isinstance(value, str) else value
 
 
-WhenKind = Literal["record-created", "field-changed", "threshold-crossed"]
+WhenKind = Literal[
+    "record-created",
+    "field-changed",
+    "threshold-crossed",
+    "date-reached",
+    "schedule",
+]
+ScheduleCadence = Literal["daily", "weekly", "monthly"]
 AutomationMatch = Literal["all", "any"]
 ConditionOperator = Literal["<", "<=", "=", "!=", ">", ">=", "empty", "not_empty"]
 WhoGroupOperator = Literal["in_group", "not_in_group"]
@@ -121,12 +129,21 @@ class CreateRecordValueInput(BaseModel):
     value: ActionValueSpec
 
 
+class ScheduleSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cadence: ScheduleCadence
+    time: str
+    weekday: StrictInt | None = None
+    month_days: list[StrictInt | Literal["last"]] | None = None
+
+
 class CreateRecordActionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["create_record"]
     module_id: UUID
-    link_field_id: UUID
+    link_field_id: UUID | None = None
     values: list[CreateRecordValueInput] = Field(default_factory=list, max_length=200)
 
 
@@ -195,6 +212,8 @@ class AutomationCreateRequest(BaseModel):
     when_kind: WhenKind
     when_field_id: UUID | None = None
     when_condition: AutomationConditionInput | None = None
+    when_offset_days: StrictInt | None = None
+    schedule: ScheduleSpec | None = None
     match: AutomationMatch = "all"
     conditions: list[AutomationConditionInput] = Field(
         default_factory=list, max_length=MAX_CONDITIONS
@@ -215,6 +234,8 @@ class AutomationUpdateRequest(BaseModel):
     when_kind: WhenKind | None = None
     when_field_id: UUID | None = None
     when_condition: AutomationConditionInput | None = None
+    when_offset_days: StrictInt | None = None
+    schedule: ScheduleSpec | None = None
     match: AutomationMatch | None = None
     conditions: list[AutomationConditionInput] | None = Field(
         default=None, max_length=MAX_CONDITIONS
@@ -258,6 +279,8 @@ class AutomationResponse(BaseModel):
     when_kind: WhenKind
     when_field_id: UUID | None
     when_condition: dict[str, Any] | None = None
+    when_offset_days: int | None = None
+    schedule: ScheduleSpec | None = None
     match: AutomationMatch
     conditions: list[dict[str, Any]]
     actions: list[dict[str, Any]]
@@ -299,7 +322,7 @@ class AutomationRunPostInfo(BaseModel):
 class AutomationRunResponse(BaseModel):
     id: UUID
     created_at: datetime
-    record_id: UUID
+    record_id: UUID | None
     record_title: str | None = None
     state: AutomationRunState
     message: str | None = None
@@ -358,6 +381,7 @@ class AutomationTargetsResponse(BaseModel):
     board: AutomationTargetBoard | None = None
     groups: list[AutomationTargetNamed]
     people: list[AutomationTargetNamed]
+    time_zone: str = "UTC"
 
 
 class AutomationTrialRequest(BaseModel):
