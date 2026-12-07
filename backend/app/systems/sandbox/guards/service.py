@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from math import isfinite
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -40,7 +40,11 @@ from app.systems.sandbox.guards.evaluate import (
     warnings_to_dicts,
 )
 from app.systems.sandbox.guards.models import ModuleGuard
-from app.systems.sandbox.guards.schemas import GuardConditionInput, GuardLiteral
+from app.systems.sandbox.guards.schemas import GuardConditionInput, GuardLiteral, StatusMove
+from app.systems.sandbox.guards.status_paths import validate_status_path_definition
+
+if TYPE_CHECKING:
+    from app.systems.access.users.models import User
 
 CACHE = calc_service.CACHE
 GUARD_LIMIT = 50
@@ -50,10 +54,13 @@ _TEXT_TYPES = frozenset({FieldType.TEXT, FieldType.LONG_TEXT, FieldType.EMAIL, F
 _ORDER_INCOMPATIBLE = frozenset({FieldType.BOOLEAN, FieldType.SELECT, FieldType.USER})
 
 
-def guard_invalid(message: str) -> HTTPException:
+def guard_invalid(message: str, *, reason: str | None = None) -> HTTPException:
+    detail: dict[str, Any] = {"code": "guard_invalid", "message": message}
+    if reason is not None:
+        detail["reason"] = reason
     return HTTPException(
         status_code=422,
-        detail={"code": "guard_invalid", "message": message},
+        detail=detail,
         headers=CACHE,
     )
 
@@ -75,11 +82,27 @@ def guard_name_in_use(
 
 
 def condition_referenced_field_ids(guard: ModuleGuard) -> list[UUID]:
-    """All field UUIDs referenced in a guard's conditions and ``required_field_id``."""
+    """All field UUIDs referenced in a guard's conditions, required field, or status path."""
 
     ids: list[UUID] = []
     if guard.required_field_id is not None:
         ids.append(guard.required_field_id)
+    if guard.status_field_id is not None:
+        ids.append(guard.status_field_id)
+    for move in guard.moves or []:
+        if not isinstance(move, dict):
+            continue
+        who = move.get("who")
+        if not isinstance(who, dict):
+            continue
+        for key in ("user_field_ids", "except_user_field_ids"):
+            for raw_id in who.get(key) or []:
+                if not isinstance(raw_id, str):
+                    continue
+                try:
+                    ids.append(UUID(raw_id))
+                except ValueError:
+                    continue
     for condition in guard.conditions or []:
         if not isinstance(condition, dict):
             continue
@@ -96,7 +119,7 @@ def condition_referenced_field_ids(guard: ModuleGuard) -> list[UUID]:
                         ids.append(UUID(key[2:]))
                     except ValueError:
                         continue
-    return ids
+    return list(dict.fromkeys(ids))
 
 
 def record_warnings_for_query_rows(
@@ -316,9 +339,28 @@ def validate_guard_definition(
     kind: str,
     conditions: Sequence[GuardConditionInput | dict[str, Any]],
     required_field_id: UUID | None,
+    status_field_id: UUID | None = None,
+    moves: Sequence[StatusMove | dict[str, Any]] | None = None,
+    severity: str = "refuse",
+    actor: User | None = None,
     db: Session | None = None,
 ) -> dict[str, Any]:
-    """Validate guard operands, operators, literals, and required_field_id (spec 1.5)."""
+    """Validate guard operands, operators, literals, required_field_id, or status path."""
+
+    if kind == "status_path":
+        return validate_status_path_definition(
+            fields=fields,
+            conditions=conditions,
+            required_field_id=required_field_id,
+            status_field_id=status_field_id,
+            moves=moves,
+            severity=severity,
+            actor=actor,
+            db=db,
+        )
+
+    if status_field_id is not None or moves is not None:
+        raise guard_invalid("status_field_id and moves are only allowed for status_path guards")
 
     live_fields = [f for f in fields if not f.is_deleted]
     fields_by_id = {str(f.id): f for f in live_fields}

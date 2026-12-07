@@ -17,7 +17,11 @@ from app.systems.sandbox.automations.apply import (
     AutomationActionRefused,
     apply_plan,
 )
-from app.systems.sandbox.automations.conditions import evaluate_conditions
+from app.systems.sandbox.automations.conditions import (
+    WhoFacts,
+    evaluate_conditions,
+    evaluate_conditions_with_details,
+)
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.plan import plan_actions
 from app.systems.sandbox.automations.when import when_matches
@@ -190,11 +194,40 @@ def _run_one_rule(
             if own_calc_ids
             else {}
         )
-        if not evaluate_conditions(
-            db, rule, record, fields_by_id, own_calculated=own_calculated, lock_targets=True
-        ):
+        if any(isinstance(cond, Mapping) and "who" in cond for cond in rule.conditions or ()):
+            who = WhoFacts(
+                person=event.performed_by,
+                people=(
+                    (
+                        event.values
+                        if event.event_kind == "record-created"
+                        else event.previous_values
+                    )
+                    or {}
+                ),
+            )
+            conditions_met, cond_details = evaluate_conditions_with_details(
+                db,
+                rule,
+                record,
+                fields_by_id,
+                own_calculated=own_calculated,
+                lock_targets=True,
+                who=who,
+            )
+            no_person_skip = any(item.get("reason") == "no_person" for item in cond_details)
+        else:
+            conditions_met = evaluate_conditions(
+                db, rule, record, fields_by_id, own_calculated=own_calculated, lock_targets=True
+            )
+            no_person_skip = False
+        if not conditions_met:
             run.state = "skipped"
-            run.message = "Conditions not met"
+            run.message = (
+                "Conditions not met: no person made this change"
+                if no_person_skip
+                else "Conditions not met"
+            )
             nested.commit()
             return
 

@@ -36,6 +36,8 @@ def _trim_text(value: Any) -> Any:
 WhenKind = Literal["record-created", "field-changed", "threshold-crossed"]
 AutomationMatch = Literal["all", "any"]
 ConditionOperator = Literal["<", "<=", "=", "!=", ">", ">=", "empty", "not_empty"]
+WhoGroupOperator = Literal["in_group", "not_in_group"]
+WhoFieldOperator = Literal["is_field", "is_not_field"]
 AutomationRunState = Literal["succeeded", "failed", "stopped_loop", "skipped", "refused"]
 AutomationPostState = Literal["pending", "sent", "failed"]
 
@@ -46,7 +48,7 @@ class ConditionLiteral(BaseModel):
     literal: JsonValue
 
 
-class AutomationConditionInput(BaseModel):
+class AutomationFieldConditionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     left: str = Field(min_length=1, max_length=2_000)
@@ -57,6 +59,25 @@ class AutomationConditionInput(BaseModel):
     @classmethod
     def trim_left(cls, value: Any) -> Any:
         return _trim_text(value)
+
+
+class WhoGroupConditionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    who: WhoGroupOperator
+    group_id: UUID
+
+
+class WhoFieldConditionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    who: WhoFieldOperator
+    field_id: UUID
+
+
+AutomationConditionInput = (
+    AutomationFieldConditionInput | WhoGroupConditionInput | WhoFieldConditionInput
+)
 
 
 class LiteralValueSpec(BaseModel):
@@ -350,6 +371,14 @@ class TrialConditionResult(BaseModel):
     index: int = Field(ge=0)
     met: bool
     left_value: JsonValue = None
+    reason: Literal["no_person"] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_null_reason(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = dict(handler(self))
+        if data.get("reason") is None:
+            data.pop("reason", None)
+        return data
 
 
 class TrialSetFieldAction(BaseModel):
@@ -433,4 +462,5 @@ class AutomationTrialResponse(BaseModel):
     conditions: list[TrialConditionResult] = Field(default_factory=list)
     actions: list[TrialPlannedAction] = Field(default_factory=list)
     refusals: list[TrialRefusal] = Field(default_factory=list)
+    who_as: str | None = None
     guards_note: str = "Guards run when the rule runs."

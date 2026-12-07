@@ -37,6 +37,7 @@ from app.systems.sandbox.guards.schemas import (
     GuardResponse,
     GuardSortField,
     GuardUpdateRequest,
+    StatusMove,
 )
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.relationships.errors import RelationshipError
@@ -208,8 +209,20 @@ def create_module_guard(
             kind=payload.kind,
             conditions=payload.conditions,
             required_field_id=payload.required_field_id,
+            status_field_id=payload.status_field_id,
+            moves=payload.moves,
+            severity=payload.severity,
+            actor=actor,
             db=db,
         )
+        if payload.kind == "status_path" and any(
+            g.kind == "status_path" and g.status_field_id == validated.get("status_field_id")
+            for g in guards
+        ):
+            raise calc_service.conflict(
+                "status_path_exists", "This field already has a status path"
+            )
+        message = payload.name if payload.kind == "status_path" else (payload.message or "")
         guard = ModuleGuard(
             org_id=module.org_id,
             module_id=module.id,
@@ -220,7 +233,9 @@ def create_module_guard(
             match=payload.match,
             conditions=validated["conditions"],
             required_field_id=validated["required_field_id"],
-            message=payload.message,
+            status_field_id=validated.get("status_field_id"),
+            moves=validated.get("moves"),
+            message=message,
             enabled=payload.enabled,
             repair=None,
             position=len(guards),
@@ -267,9 +282,20 @@ def update_module_guard(
             )
 
         next_kind = payload.kind if payload.kind is not None else guard.kind
+        if next_kind != guard.kind and "status_path" in (next_kind, guard.kind):
+            raise service.guard_invalid(
+                "Cannot change guard kind to or from status_path; delete and add instead",
+                reason="kind_change_not_allowed",
+            )
         next_severity = payload.severity if payload.severity is not None else guard.severity
+        if next_kind == "status_path" and next_severity != "refuse":
+            raise service.guard_invalid("Status paths must have severity 'refuse'")
         next_match = payload.match if payload.match is not None else guard.match
-        next_message = payload.message if payload.message is not None else guard.message
+        next_message = (
+            next_name
+            if next_kind == "status_path"
+            else (payload.message if payload.message is not None else guard.message)
+        )
         next_enabled = payload.enabled if payload.enabled is not None else guard.enabled
 
         if "required_field_id" in payload.model_fields_set:
@@ -279,11 +305,31 @@ def update_module_guard(
         else:
             next_required_field_id = guard.required_field_id
 
+        if "status_field_id" in payload.model_fields_set:
+            next_status_field_id = payload.status_field_id
+        else:
+            next_status_field_id = guard.status_field_id
+
+        moves_changed = "moves" in payload.model_fields_set
+        next_moves: list[StatusMove | dict[str, Any]] | None = (
+            (list(payload.moves) if payload.moves is not None else None)
+            if moves_changed
+            else (list(guard.moves) if guard.moves is not None else None)
+        )
+        if next_kind != "status_path" and (
+            next_status_field_id is not None or next_moves is not None
+        ):
+            raise service.guard_invalid(
+                "status_field_id and moves are only allowed for status_path guards"
+            )
+
         conditions_changed = payload.conditions is not None
         structure_changed = (
             conditions_changed
             or payload.kind is not None
             or "required_field_id" in payload.model_fields_set
+            or "status_field_id" in payload.model_fields_set
+            or moves_changed
         )
         next_conditions: list[GuardConditionInput | dict[str, Any]] = (
             list(payload.conditions)
@@ -298,10 +344,29 @@ def update_module_guard(
                 kind=next_kind,
                 conditions=next_conditions,
                 required_field_id=next_required_field_id,
+                status_field_id=next_status_field_id,
+                moves=next_moves,
+                severity=next_severity,
+                actor=actor,
                 db=db,
             )
+            if next_kind == "status_path" and any(
+                g.id != guard.id
+                and g.kind == "status_path"
+                and g.status_field_id == validated.get("status_field_id")
+                for g in guards
+            ):
+                raise calc_service.conflict(
+                    "status_path_exists", "This field already has a status path"
+                )
             guard.conditions = validated["conditions"]
             guard.required_field_id = validated["required_field_id"]
+            guard.status_field_id = validated.get("status_field_id")
+            guard.moves = validated.get("moves")
+            # Repair forced the path off, so an echoed "off" is not the manager's
+            # choice: a fixed path is enforced again.
+            if next_kind == "status_path" and guard.repair is not None:
+                next_enabled = True
             guard.repair = None
 
         guard.name = next_name

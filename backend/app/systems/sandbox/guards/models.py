@@ -6,12 +6,15 @@ from uuid import UUID
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
     String,
     UniqueConstraint,
+    and_,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -159,3 +162,17 @@ class ModuleGuard(BaseModel):
         foreign_keys=[module_id],
         back_populates="guards",
     )
+
+
+def enforced_guard_clause() -> ColumnElement[bool]:
+    """A guard that a save must still consult.
+
+    That is a switched-on guard, or a status path in Needs repair: it refuses every
+    change of its field, so no lookup may treat it as switched off.
+    """
+
+    return or_(
+        ModuleGuard.enabled.is_(True),
+        and_(ModuleGuard.kind == "status_path", ModuleGuard.repair.is_not(None)),
+    )
+

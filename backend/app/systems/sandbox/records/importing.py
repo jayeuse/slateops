@@ -7,12 +7,15 @@ from dataclasses import field as dataclass_field
 from decimal import Decimal
 from hashlib import sha256
 from math import isfinite
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.systems.access.policy import service as policy_service
+from app.systems.manage.audit.context import get_audit_context
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import require_records
 from app.systems.sandbox.calculated import rollups, settle, settle_effects
@@ -23,6 +26,11 @@ from app.systems.sandbox.guards.evaluate import (
     _active_module_guards,
     evaluate_guards_for_record,
     has_org_guards,
+)
+from app.systems.sandbox.guards.schemas import GuardError
+from app.systems.sandbox.guards.status_paths import (
+    active_module_status_paths,
+    evaluate_status_paths_for_change,
 )
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
@@ -171,32 +179,66 @@ def evaluate_import_preview_guards(
     org_id = fields[0].org_id
     if not has_org_guards(db, org_id) or not rollups.has_feature(db, Feature.AUTOMATIONS):
         return
-    mod_guards = _active_module_guards(db, org_id, [module_id]).get(module_id)
-    if not mod_guards:
+    mod_guards = _active_module_guards(db, org_id, [module_id]).get(module_id) or []
+    status_paths = active_module_status_paths(db, org_id, [module_id]).get(module_id) or []
+    if not mod_guards and not status_paths:
         return
     fields_by_id = {f.id: f for f in fields if not f.is_deleted}
-    calc_fields = [f for f in fields if not f.is_deleted and f.type == FieldType.CALCULATED]
-    _lookups_by_mod, rollups_by_mod, _in, _out, _m = settle._collect_path_specs(calc_fields)
-    rollup_answers: dict[tuple[str, str, str | None, str], Decimal | None] = {
-        (path.link, path.direction, path.field, fn): (Decimal(0) if fn == "COUNT" else None)
-        for _f, path, fn in rollups_by_mod.get(module_id, ())
-    }
+    calc_fields = (
+        [f for f in fields if not f.is_deleted and f.type == FieldType.CALCULATED]
+        if mod_guards
+        else []
+    )
+    rollup_answers: dict[tuple[str, str, str | None, str], Decimal | None] = {}
+    if calc_fields:
+        _lookups_by_mod, rollups_by_mod, _in, _out, _m = settle._collect_path_specs(calc_fields)
+        rollup_answers = {
+            (path.link, path.direction, path.field, fn): (Decimal(0) if fn == "COUNT" else None)
+            for _f, path, fn in rollups_by_mod.get(module_id, ())
+        }
+    person = get_audit_context(db).performed_by
+    group_cache: dict[UUID, frozenset[UUID]] = {}
+
+    def _get_groups(uid: UUID) -> frozenset[UUID]:
+        if uid not in group_cache:
+            group_cache[uid] = policy_service.live_group_ids(db, uid)
+        return group_cache[uid]
+
     placeholder_id = uuid7()
     for row in rows:
         if row.issues:
             continue
-        if calc_fields:
-            computed = settle._compute_record_calculated(
-                calc_fields,
-                row.data,
-                lookups={},
-                rollup_answers=rollup_answers,
+        errors: list[GuardError] = []
+        if status_paths:
+            preview_record = SimpleNamespace(
+                id=placeholder_id, module_id=module_id, is_deleted=False, data=row.data
             )
-        else:
-            computed = {}
-        errors, _warnings = evaluate_guards_for_record(
-            mod_guards, placeholder_id, row.data, computed, fields_by_id
-        )
+            errors.extend(
+                evaluate_status_paths_for_change(
+                    status_paths,
+                    preview_record,
+                    created=True,
+                    previous_data=None,
+                    fields_by_id=fields_by_id,
+                    person=person,
+                    get_groups=_get_groups,
+                )
+            )
+        if mod_guards:
+            computed = (
+                settle._compute_record_calculated(
+                    calc_fields,
+                    row.data,
+                    lookups={},
+                    rollup_answers=rollup_answers,
+                )
+                if calc_fields
+                else {}
+            )
+            cond_errors, _warnings = evaluate_guards_for_record(
+                mod_guards, placeholder_id, row.data, computed, fields_by_id
+            )
+            errors.extend(cond_errors)
         for err in errors:
             if len(row.issues) < 20:
                 row.issues.append(

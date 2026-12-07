@@ -19,6 +19,8 @@ RULES_ENGINE = re.compile(
     r"^((uq|ix|ck|fk)_)?automation(s|_runs|_posts|_date_marks)(_|$)"
     r"|^(automation_runs|automation_date_marks|record_trigger_events)\.automation_id$"
     r"|^(uq|ck)_in_app_notifications_(automation_recipient|reference)$"
+    # Time events name the rule they belong to.
+    r"|^ck_record_trigger_events_subject$"
 )
 
 

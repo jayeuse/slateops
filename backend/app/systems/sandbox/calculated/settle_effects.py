@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import session_organization
+from app.systems.manage.audit.context import get_audit_context
 from app.systems.manage.audit.listeners import REALTIME_INVALIDATION_KEY
 from app.systems.manage.licensing.editions import Feature
 from app.systems.platform.events.models import event_for_entity
@@ -157,6 +158,8 @@ def emit_dependent_effects(
         depth = 0
         budget = 100
 
+    actor_id = get_audit_context(db).performed_by if isinstance(info, dict) else None
+
     # Link writes enqueue root events for own source lookup changes too (Q3).
     for rec, changed_ids, new_vals, old_vals in own_link_changed:
         db.add(
@@ -168,6 +171,7 @@ def emit_dependent_effects(
                 changed_field_ids=sorted(changed_ids),
                 values={**rec.data, **new_vals},
                 previous_values={**rec.data, **old_vals},
+                performed_by=actor_id,
                 root_event_id=None,
                 depth=0,
                 action_budget=100,
@@ -190,6 +194,7 @@ def emit_dependent_effects(
                 changed_field_ids=sorted(changed_ids),
                 values={**rec.data, **new_vals},
                 previous_values={**rec.data, **old_vals},
+                performed_by=actor_id,
                 root_event_id=root_id,
                 depth=depth,
                 action_budget=budget,
@@ -206,13 +211,13 @@ def module_fields_with_calculated_cache(db: Session, module_id: UUID) -> list[Fi
     if org_id is None or not issubclass(type(db), Session):
         return list(db.scalars(select(Field).where(Field.module_id == module_id)).all())
     from app.systems.sandbox.guards.evaluate import remember_org_has_guards
-    from app.systems.sandbox.guards.models import ModuleGuard
+    from app.systems.sandbox.guards.models import ModuleGuard, enforced_guard_clause
 
     has_guards_col = exists(
         select(1).where(
             ModuleGuard.org_id == org_id,
             ModuleGuard.is_deleted.is_(False),
-            ModuleGuard.enabled.is_(True),
+            enforced_guard_clause(),
         )
     ).label("has_guards")
     result_rows = list(

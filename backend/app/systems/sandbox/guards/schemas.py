@@ -83,10 +83,26 @@ def _trim_text(value: Any) -> Any:
     return value.strip() if isinstance(value, str) else value
 
 
-GuardKind = Literal["condition", "required_when"]
+GuardKind = Literal["condition", "required_when", "status_path"]
 GuardSeverity = Literal["refuse", "warn"]
 GuardMatch = Literal["all", "any"]
 GuardOperator = Literal["<", "<=", "=", "!=", ">", ">=", "empty", "not_empty"]
+
+
+class StatusMoveWho(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    group_ids: list[UUID] = Field(default_factory=list)
+    user_field_ids: list[UUID] = Field(default_factory=list)
+    except_user_field_ids: list[UUID] = Field(default_factory=list)
+
+
+class StatusMove(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    from_option: UUID | None = Field(alias="from")
+    to: UUID | None
+    who: StatusMoveWho = Field(default_factory=StatusMoveWho)
 
 
 class GuardLiteral(BaseModel):
@@ -119,17 +135,37 @@ class GuardCreateRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=120)
     kind: GuardKind
-    severity: GuardSeverity
+    severity: GuardSeverity = "refuse"
     match: GuardMatch = "all"
-    conditions: list[GuardConditionInput] = Field(min_length=1, max_length=10)
+    conditions: list[GuardConditionInput] = Field(default_factory=list, max_length=10)
     required_field_id: UUID | None = None
-    message: str = Field(min_length=1, max_length=200)
+    status_field_id: UUID | None = None
+    moves: list[StatusMove] | None = Field(default=None, max_length=50)
+    message: str | None = Field(default=None, min_length=1, max_length=200)
     enabled: bool = True
 
     @field_validator("name", "message", mode="before")
     @classmethod
     def trim_strings(cls, value: Any) -> Any:
         return _trim_text(value)
+
+    @model_validator(mode="after")
+    def validate_kind_fields(self) -> "GuardCreateRequest":
+        if self.kind == "status_path":
+            if self.severity != "refuse":
+                raise ValueError("Status paths must have severity 'refuse'")
+            if self.conditions:
+                raise ValueError("Status paths cannot define conditions")
+            if self.required_field_id is not None:
+                raise ValueError("Status paths cannot define required_field_id")
+        else:
+            if self.message is None:
+                raise ValueError("message is required for this guard kind")
+            if self.status_field_id is not None or self.moves is not None:
+                raise ValueError(
+                    "status_field_id and moves are only allowed for status_path guards"
+                )
+        return self
 
 
 class GuardUpdateRequest(BaseModel):
@@ -139,8 +175,10 @@ class GuardUpdateRequest(BaseModel):
     kind: GuardKind | None = None
     severity: GuardSeverity | None = None
     match: GuardMatch | None = None
-    conditions: list[GuardConditionInput] | None = Field(default=None, min_length=1, max_length=10)
+    conditions: list[GuardConditionInput] | None = Field(default=None, max_length=10)
     required_field_id: UUID | None = None
+    status_field_id: UUID | None = None
+    moves: list[StatusMove] | None = Field(default=None, max_length=50)
     message: str | None = Field(default=None, min_length=1, max_length=200)
     enabled: bool | None = None
 
@@ -172,6 +210,8 @@ class GuardResponse(BaseModel):
     match: GuardMatch
     conditions: list[GuardConditionOutput]
     required_field_id: UUID | None
+    status_field_id: UUID | None = None
+    moves: list[StatusMove] | None = None
     message: str
     enabled: bool
     position: int

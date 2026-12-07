@@ -11,7 +11,9 @@ from pydantic import JsonValue
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.systems.sandbox.automations.conditions import evaluate_conditions_with_details
+from app.systems.access.users.models import User
+from app.systems.manage.audit.context import get_audit_context
+from app.systems.sandbox.automations.conditions import WhoFacts, evaluate_conditions_with_details
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.automations.plan import plan_actions
 from app.systems.sandbox.automations.plan_types import ActionPlan, PlannedAction
@@ -137,6 +139,25 @@ def _map_refusals(plan: ActionPlan) -> list[TrialRefusal]:
     return refusals
 
 
+def _who_trial_context(
+    db: Session,
+    conditions: list[dict[str, Any]],
+    actor: User | None,
+) -> tuple[UUID | None, str | None]:
+    has_who = any(isinstance(cond, Mapping) and "who" in cond for cond in conditions)
+    if actor is not None:
+        return actor.id, (actor.display_name or actor.username) if has_who else None
+    person = (
+        get_audit_context(db).performed_by
+        if isinstance(getattr(db, "info", None), dict)
+        else None
+    )
+    if not has_who or person is None:
+        return person, None
+    user = db.get(User, person)
+    return person, (user.display_name or user.username) if user is not None else None
+
+
 def run_automation_trial(
     db: Session,
     *,
@@ -144,6 +165,7 @@ def run_automation_trial(
     record: Record,
     draft: AutomationCreateRequest,
     validated: Mapping[str, Any],
+    actor: User | None = None,
 ) -> AutomationTrialResponse:
     """Evaluate conditions and read-only action plan for an unsaved automation draft."""
 
@@ -176,6 +198,7 @@ def run_automation_trial(
         if own_calc_ids
         else {}
     )
+    person, who_as = _who_trial_context(db, rule.conditions, actor)
     conditions_met, cond_details = evaluate_conditions_with_details(
         db,
         rule,
@@ -183,12 +206,14 @@ def run_automation_trial(
         fields_by_id,
         own_calculated=own_calculated,
         lock_targets=False,
+        who=WhoFacts(person=person, people=record.data),
     )
     conditions = [
         TrialConditionResult(
             index=item["index"],
             met=item["met"],
             left_value=_json_safe(item.get("left_value")),
+            reason=item.get("reason"),
         )
         for item in cond_details
     ]
@@ -199,6 +224,7 @@ def run_automation_trial(
             conditions=conditions,
             actions=[],
             refusals=[],
+            who_as=who_as,
         )
 
     plan = plan_actions(
@@ -216,4 +242,5 @@ def run_automation_trial(
         conditions=conditions,
         actions=[_map_planned_action(item) for item in plan.actions],
         refusals=_map_refusals(plan),
+        who_as=who_as,
     )

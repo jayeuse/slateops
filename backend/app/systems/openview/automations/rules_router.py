@@ -417,7 +417,12 @@ def try_module_automation(
             db=db, module=module, actor=actor, payload=payload.automation
         )
         result = trials.run_automation_trial(
-            db, module=module, record=record, draft=payload.automation, validated=validated
+            db,
+            module=module,
+            record=record,
+            draft=payload.automation,
+            validated=validated,
+            actor=actor,
         )
         db.rollback()
         return result

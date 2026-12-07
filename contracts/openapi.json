@@ -1881,7 +1881,125 @@
         "title": "AuthenticatedSessionResponse",
         "type": "object"
       },
-      "AutomationConditionInput": {
+      "AutomationCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "board_card": "#/components/schemas/BoardCardActionInput",
+                  "create_record": "#/components/schemas/CreateRecordActionInput",
+                  "notify": "#/components/schemas/NotifyActionInput",
+                  "post": "#/components/schemas/PostActionInput",
+                  "set_field": "#/components/schemas/SetFieldActionInput"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetFieldActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/CreateRecordActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/NotifyActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/PostActionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/BoardCardActionInput"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AutomationFieldConditionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/WhoGroupConditionInput"
+                },
+                {
+                  "$ref": "#/components/schemas/WhoFieldConditionInput"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "match": {
+            "default": "all",
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "when_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationFieldConditionInput"
+              },
+              {
+                "$ref": "#/components/schemas/WhoGroupConditionInput"
+              },
+              {
+                "$ref": "#/components/schemas/WhoFieldConditionInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Condition"
+          },
+          "when_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Field Id"
+          },
+          "when_kind": {
+            "enum": [
+              "record-created",
+              "field-changed",
+              "threshold-crossed"
+            ],
+            "title": "When Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "when_kind",
+          "actions"
+        ],
+        "title": "AutomationCreateRequest",
+        "type": "object"
+      },
+      "AutomationFieldConditionInput": {
         "additionalProperties": false,
         "properties": {
           "left": {
@@ -1927,108 +2045,7 @@
           "left",
           "operator"
         ],
-        "title": "AutomationConditionInput",
-        "type": "object"
-      },
-      "AutomationCreateRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "actions": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "board_card": "#/components/schemas/BoardCardActionInput",
-                  "create_record": "#/components/schemas/CreateRecordActionInput",
-                  "notify": "#/components/schemas/NotifyActionInput",
-                  "post": "#/components/schemas/PostActionInput",
-                  "set_field": "#/components/schemas/SetFieldActionInput"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/SetFieldActionInput"
-                },
-                {
-                  "$ref": "#/components/schemas/CreateRecordActionInput"
-                },
-                {
-                  "$ref": "#/components/schemas/NotifyActionInput"
-                },
-                {
-                  "$ref": "#/components/schemas/PostActionInput"
-                },
-                {
-                  "$ref": "#/components/schemas/BoardCardActionInput"
-                }
-              ]
-            },
-            "maxItems": 10,
-            "minItems": 1,
-            "title": "Actions",
-            "type": "array"
-          },
-          "conditions": {
-            "items": {
-              "$ref": "#/components/schemas/AutomationConditionInput"
-            },
-            "maxItems": 10,
-            "title": "Conditions",
-            "type": "array"
-          },
-          "match": {
-            "default": "all",
-            "enum": [
-              "all",
-              "any"
-            ],
-            "title": "Match",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "when_condition": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AutomationConditionInput"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "when_field_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "When Field Id"
-          },
-          "when_kind": {
-            "enum": [
-              "record-created",
-              "field-changed",
-              "threshold-crossed"
-            ],
-            "title": "When Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "when_kind",
-          "actions"
-        ],
-        "title": "AutomationCreateRequest",
+        "title": "AutomationFieldConditionInput",
         "type": "object"
       },
       "AutomationLastRunInfo": {
@@ -2768,6 +2785,17 @@
             "default": "not_evaluated",
             "title": "When",
             "type": "string"
+          },
+          "who_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who As"
           }
         },
         "required": [
@@ -2825,7 +2853,17 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/AutomationConditionInput"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AutomationFieldConditionInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WhoGroupConditionInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WhoFieldConditionInput"
+                    }
+                  ]
                 },
                 "maxItems": 10,
                 "type": "array"
@@ -2890,12 +2928,19 @@
           "when_condition": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AutomationConditionInput"
+                "$ref": "#/components/schemas/AutomationFieldConditionInput"
+              },
+              {
+                "$ref": "#/components/schemas/WhoGroupConditionInput"
+              },
+              {
+                "$ref": "#/components/schemas/WhoFieldConditionInput"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "When Condition"
           },
           "when_field_id": {
             "anyOf": [
@@ -12309,7 +12354,6 @@
               "$ref": "#/components/schemas/GuardConditionInput"
             },
             "maxItems": 10,
-            "minItems": 1,
             "title": "Conditions",
             "type": "array"
           },
@@ -12321,7 +12365,8 @@
           "kind": {
             "enum": [
               "condition",
-              "required_when"
+              "required_when",
+              "status_path"
             ],
             "title": "Kind",
             "type": "string"
@@ -12336,10 +12381,32 @@
             "type": "string"
           },
           "message": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Message",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "moves": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StatusMove"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moves"
           },
           "name": {
             "maxLength": 120,
@@ -12360,20 +12427,30 @@
             "title": "Required Field Id"
           },
           "severity": {
+            "default": "refuse",
             "enum": [
               "refuse",
               "warn"
             ],
             "title": "Severity",
             "type": "string"
+          },
+          "status_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Field Id"
           }
         },
         "required": [
           "name",
-          "kind",
-          "severity",
-          "conditions",
-          "message"
+          "kind"
         ],
         "title": "GuardCreateRequest",
         "type": "object"
@@ -12483,7 +12560,8 @@
           "kind": {
             "enum": [
               "condition",
-              "required_when"
+              "required_when",
+              "status_path"
             ],
             "title": "Kind",
             "type": "string"
@@ -12504,6 +12582,20 @@
             "format": "uuid",
             "title": "Module Id",
             "type": "string"
+          },
+          "moves": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StatusMove"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moves"
           },
           "name": {
             "title": "Name",
@@ -12555,6 +12647,18 @@
             "title": "Severity",
             "type": "string"
           },
+          "status_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Field Id"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -12601,7 +12705,6 @@
                   "$ref": "#/components/schemas/GuardConditionInput"
                 },
                 "maxItems": 10,
-                "minItems": 1,
                 "type": "array"
               },
               {
@@ -12626,7 +12729,8 @@
               {
                 "enum": [
                   "condition",
-                  "required_when"
+                  "required_when",
+                  "status_path"
                 ],
                 "type": "string"
               },
@@ -12663,6 +12767,21 @@
               }
             ],
             "title": "Message"
+          },
+          "moves": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StatusMove"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moves"
           },
           "name": {
             "anyOf": [
@@ -12703,6 +12822,18 @@
               }
             ],
             "title": "Severity"
+          },
+          "status_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Field Id"
           }
         },
         "title": "GuardUpdateRequest",
@@ -27738,6 +27869,75 @@
         "title": "StandardListResponse[WorksheetSummary]",
         "type": "object"
       },
+      "StatusMove": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "who": {
+            "$ref": "#/components/schemas/StatusMoveWho"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "StatusMove",
+        "type": "object"
+      },
+      "StatusMoveWho": {
+        "additionalProperties": false,
+        "properties": {
+          "except_user_field_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Except User Field Ids",
+            "type": "array"
+          },
+          "group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "user_field_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "User Field Ids",
+            "type": "array"
+          }
+        },
+        "title": "StatusMoveWho",
+        "type": "object"
+      },
       "StorageInUse": {
         "properties": {
           "used_bytes": {
@@ -28705,25 +28905,7 @@
         "type": "object"
       },
       "TrialConditionResult": {
-        "properties": {
-          "index": {
-            "minimum": 0.0,
-            "title": "Index",
-            "type": "integer"
-          },
-          "left_value": {
-            "$ref": "#/components/schemas/JsonValue"
-          },
-          "met": {
-            "title": "Met",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "index",
-          "met"
-        ],
-        "title": "TrialConditionResult",
+        "additionalProperties": true,
         "type": "object"
       },
       "TrialCreateRecordAction": {
@@ -30741,6 +30923,54 @@
           "revision"
         ],
         "title": "ViewUpdate",
+        "type": "object"
+      },
+      "WhoFieldConditionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "is_field",
+              "is_not_field"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "field_id"
+        ],
+        "title": "WhoFieldConditionInput",
+        "type": "object"
+      },
+      "WhoGroupConditionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "in_group",
+              "not_in_group"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "group_id"
+        ],
+        "title": "WhoGroupConditionInput",
         "type": "object"
       },
       "WindowRecordQuery": {
