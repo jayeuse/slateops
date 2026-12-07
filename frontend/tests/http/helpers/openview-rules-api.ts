@@ -28,12 +28,24 @@ export type SeededAutomationRule = {
   name: string;
   enabled: boolean;
   enabled_by: string | null;
-  when_kind: "record-created" | "field-changed" | "threshold-crossed";
+  when_kind:
+    | "record-created"
+    | "field-changed"
+    | "threshold-crossed"
+    | "date-reached"
+    | "schedule";
   when_field_id: string | null;
   when_condition: {
     left: string;
     operator: "<" | "<=" | "=" | "!=" | ">" | ">=" | "empty" | "not_empty";
     right?: string | { literal: string | number | boolean | null } | null;
+  } | null;
+  when_offset_days?: number | null;
+  schedule?: {
+    cadence: "daily" | "weekly" | "monthly";
+    time: string;
+    weekday?: number | null;
+    month_days?: Array<number | "last"> | null;
   } | null;
   match: "all" | "any";
   conditions: Array<
@@ -60,7 +72,7 @@ export type SeededAutomationRule = {
 export type SeededAutomationRun = {
   id: string;
   created_at: string;
-  record_id: string;
+  record_id: string | null;
   record_title: string | null;
   state: "succeeded" | "failed" | "stopped_loop" | "skipped" | "refused";
   message: string | null;
@@ -75,7 +87,11 @@ export type InstallRulesApiOptions = Omit<InstallGuardsApiOptions, "viewer"> & {
   viewer?: InstallGuardsApiOptions["viewer"] | "reader";
   initialRules?: readonly SeededAutomationRule[];
   initialRunsByRule?: Readonly<Record<string, readonly SeededAutomationRun[]>>;
-  trialResult?: Record<string, unknown>;
+  trialResult?:
+    | Record<string, unknown>
+    | ((body: Record<string, unknown>) => Record<string, unknown>);
+  timeZone?: string;
+  createRefusal?: { status: number; detail: Record<string, unknown> } | null;
   needsRepairOnEnableRuleIds?: readonly string[];
 };
 
@@ -111,6 +127,8 @@ export function makeSeededRule(
     when_kind: "record-created",
     when_field_id: null,
     when_condition: null,
+    when_offset_days: null,
+    schedule: null,
     match: "all",
     conditions: [],
     actions: [
@@ -204,6 +222,12 @@ export async function installRulesApi(
     if (request.method() === "POST") {
       const body = request.postDataJSON() as Record<string, unknown>;
       ruleState.ruleCreates.push(body);
+      if (options.createRefusal) {
+        return route.fulfill({
+          status: options.createRefusal.status,
+          json: { detail: options.createRefusal.detail },
+        });
+      }
       const created = makeSeededRule({
         id: ruleIds.createdRule,
         module_id: moduleId,
@@ -214,6 +238,9 @@ export async function installRulesApi(
         when_condition:
           (body.when_condition as SeededAutomationRule["when_condition"]) ??
           null,
+        when_offset_days:
+          (body.when_offset_days as number | null | undefined) ?? null,
+        schedule: (body.schedule as SeededAutomationRule["schedule"]) ?? null,
         match: (body.match as SeededAutomationRule["match"]) ?? "all",
         conditions:
           (body.conditions as SeededAutomationRule["conditions"]) ?? [],
@@ -277,6 +304,7 @@ export async function installRulesApi(
           },
           groups: [{ id: ruleIds.group, name: "Payroll" }],
           people: [{ id: ruleIds.user, name: "Manager" }],
+          time_zone: options.timeZone ?? "UTC",
         },
       });
     },
@@ -289,15 +317,19 @@ export async function installRulesApi(
       if (request.method() !== "POST") return route.fallback();
       const body = request.postDataJSON() as Record<string, unknown>;
       ruleState.trialRequests.push(body);
+      const trialJson =
+        typeof options.trialResult === "function"
+          ? options.trialResult(body)
+          : (options.trialResult ?? {
+              when: "not_evaluated",
+              conditions_met: true,
+              conditions: [],
+              actions: [],
+              refusals: [],
+              guards_note: "Guards run when the rule runs.",
+            });
       return route.fulfill({
-        json: options.trialResult ?? {
-          when: "not_evaluated",
-          conditions_met: true,
-          conditions: [],
-          actions: [],
-          refusals: [],
-          guards_note: "Guards run when the rule runs.",
-        },
+        json: trialJson,
       });
     },
   );
@@ -385,6 +417,8 @@ export async function installRulesApi(
         body.when_kind !== undefined ||
         body.when_field_id !== undefined ||
         body.when_condition !== undefined ||
+        body.when_offset_days !== undefined ||
+        body.schedule !== undefined ||
         body.match !== undefined ||
         body.conditions !== undefined ||
         body.actions !== undefined;
@@ -404,6 +438,14 @@ export async function installRulesApi(
           body.when_condition !== undefined
             ? (body.when_condition as SeededAutomationRule["when_condition"])
             : current.when_condition,
+        when_offset_days:
+          body.when_offset_days !== undefined
+            ? (body.when_offset_days as number | null)
+            : (current.when_offset_days ?? null),
+        schedule:
+          body.schedule !== undefined
+            ? (body.schedule as SeededAutomationRule["schedule"])
+            : (current.schedule ?? null),
         match: (body.match as SeededAutomationRule["match"]) ?? current.match,
         conditions:
           (body.conditions as SeededAutomationRule["conditions"]) ??

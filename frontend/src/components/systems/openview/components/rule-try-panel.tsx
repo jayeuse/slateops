@@ -12,22 +12,25 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { recordTitle } from "@/components/systems/shared/components/record-sheet";
-import type { WorkspaceRegion } from "@/lib/date-time";
+import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { ApiError } from "@/lib/api";
 import { searchOpenViewLinkTargets } from "../adapters/records-api";
 import {
   isAutomationTrialUnavailableError,
   tryModuleAutomation,
   type AutomationTargets,
+  type AutomationTrialDateInfo,
   type AutomationTrialDraft,
   type AutomationTrialPlannedAction,
   type AutomationTrialResult,
+  type WhenKind,
 } from "../adapters/rules-api";
 import type {
   OpenViewDataSourceField,
   OpenViewRecord,
 } from "../adapters/views-schemas";
 import { openViewEffectiveFieldType } from "../domain/record-display";
+import { selectOptions } from "../domain/record-form";
 import { FieldInlineAlert } from "./condition-rows";
 import { formatOpenViewFieldValue } from "./live-record-cards";
 
@@ -43,6 +46,7 @@ const SEARCH_DELAY_MS = 250;
 export type RuleTryPanelProps = {
   moduleId: string;
   moduleName: string;
+  whenKind?: WhenKind;
   allFields: readonly OpenViewDataSourceField[];
   targets?: AutomationTargets;
   primaryFieldId?: string | null;
@@ -55,6 +59,7 @@ export type RuleTryPanelProps = {
 
 export type RuleTryPanelBodyProps = {
   moduleName: string;
+  whenKind?: WhenKind;
   records: readonly OpenViewRecord[];
   recordsLoading: boolean;
   recordsError: boolean;
@@ -75,13 +80,27 @@ export type RuleTryPanelBodyProps = {
   onTry: () => void;
 };
 
+/** Select and User values are stored as IDs: the name to show instead. */
+function storedIdName(
+  value: unknown,
+  options: readonly { id?: unknown; label?: unknown }[],
+  people: AutomationTargets["people"],
+): string | undefined {
+  const label = options.find((option) => option.id === value)?.label;
+  if (typeof label === "string") return label;
+  return people.find((person) => person.id === value)?.name;
+}
+
 function formatTrialValue(
   value: unknown,
   field: OpenViewDataSourceField | undefined,
   region: WorkspaceRegion | undefined,
+  people: AutomationTargets["people"] = [],
 ): string {
   if (value === null || value === undefined || value === "") return "empty";
   if (field) {
+    const named = storedIdName(value, selectOptions(field), people);
+    if (named) return named;
     return formatOpenViewFieldValue(
       value,
       openViewEffectiveFieldType(field),
@@ -132,7 +151,7 @@ function PlannedActionItem({
             />
             <span className="min-w-0 wrap-anywhere">
               {fieldName} unchanged (
-              {formatTrialValue(action.to, field, region)}).
+              {formatTrialValue(action.to, field, region, targets?.people)}).
             </span>
           </li>
         );
@@ -146,10 +165,11 @@ function PlannedActionItem({
           <span className="min-w-0 wrap-anywhere">
             Would set <span className="font-semibold">{fieldName}</span>{" "}
             <span className="text-muted-foreground">
-              {formatTrialValue(action.from, field, region)} →{" "}
+              {formatTrialValue(action.from, field, region, targets?.people)}{" "}
+              →{" "}
             </span>
             <span className="font-semibold">
-              {formatTrialValue(action.to, field, region)}
+              {formatTrialValue(action.to, field, region, targets?.people)}
             </span>
           </span>
         </li>
@@ -187,9 +207,14 @@ function PlannedActionItem({
                     <li key={fid}>
                       {tf?.name ?? fid}:{" "}
                       <span className="text-foreground font-medium">
-                        {typeof val === "string" || typeof val === "number"
-                          ? String(val)
-                          : JSON.stringify(val)}
+                        {storedIdName(
+                          val,
+                          tf?.options ?? [],
+                          targets?.people ?? [],
+                        ) ??
+                          (typeof val === "string" || typeof val === "number"
+                            ? String(val)
+                            : JSON.stringify(val))}
                       </span>
                     </li>
                   );
@@ -282,9 +307,43 @@ function formatTrialError(error: unknown): string {
   return "Trial could not run. Try again.";
 }
 
+function dateStatusDisplay(status: AutomationTrialDateInfo["status"]): {
+  label: string;
+  variant: "outline" | "warning" | "secondary";
+} | null {
+  switch (status) {
+    case "waiting":
+      return { label: "Waiting", variant: "outline" };
+    case "due":
+      return { label: "Due: runs at the next daily check", variant: "warning" };
+    case "ran":
+      return { label: "Already ran for this date", variant: "secondary" };
+    default:
+      return null;
+  }
+}
+
+function formatScheduleRunTime(
+  iso: string,
+  timeZone: string,
+  region?: WorkspaceRegion,
+): string {
+  return formatWorkspaceDateTime(
+    iso,
+    {
+      timezone: timeZone,
+      locale: region?.locale ?? "en-US",
+      dateFormat: region?.dateFormat,
+      timeFormat: region?.timeFormat,
+    },
+    { dateStyle: "medium", timeStyle: "short" },
+  );
+}
+
 /** Presentational "Try on one record" section inside the rule editor. */
 export function RuleTryPanelBody({
   moduleName,
+  whenKind,
   records,
   recordsLoading,
   recordsError,
@@ -309,6 +368,8 @@ export function RuleTryPanelBody({
   const searchId = `${id}-search`;
   const selectId = `${id}-record`;
   const unavailable404 = isAutomationTrialUnavailableError(error);
+  const isSchedule = whenKind === "schedule";
+  const orgTimeZone = targets?.timeZone ?? region?.timezone ?? "UTC";
 
   return (
     <section
@@ -317,84 +378,86 @@ export function RuleTryPanelBody({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={headingId} className="text-xs font-semibold">
-          Try on one record
+          {isSchedule ? "Try this schedule" : "Try on one record"}
         </h3>
         <Badge variant="outline">Test only · nothing written</Badge>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={searchId} className="text-muted-foreground text-xs">
-            Search {moduleName}
-          </label>
-          <Input
-            id={searchId}
-            type="search"
-            value={searchText}
-            disabled={disabled || running}
-            placeholder={`Search ${moduleName} records`}
-            onChange={(event) => onSearchChange(event.target.value)}
-          />
-        </div>
+      {!isSchedule ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={searchId} className="text-muted-foreground text-xs">
+              Search {moduleName}
+            </label>
+            <Input
+              id={searchId}
+              type="search"
+              value={searchText}
+              disabled={disabled || running}
+              placeholder={`Search ${moduleName} records`}
+              onChange={(event) => onSearchChange(event.target.value)}
+            />
+          </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={selectId} className="text-muted-foreground text-xs">
-            Record to try
-          </label>
-          {recordsError ? (
-            <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
-              <span>Records could not load.</span>
-              {onRetryRecords ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11 xl:min-h-7"
-                  onClick={onRetryRecords}
-                >
-                  Try again
-                </Button>
-              ) : null}
-            </div>
-          ) : recordsLoading ? (
-            <p className="text-muted-foreground flex min-h-11 items-center text-xs xl:min-h-9">
-              Loading records…
-            </p>
-          ) : (
-            <NativeSelect
-              id={selectId}
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-              value={selectedRecordId}
-              disabled={disabled || running || records.length === 0}
-              onChange={(event) => onSelectRecord(event.target.value)}
-            >
-              <NativeSelectOption value="">
-                {records.length === 0
-                  ? "No matching records"
-                  : "Choose a record"}
-              </NativeSelectOption>
-              {records.map((record) => (
-                <NativeSelectOption key={record.id} value={record.id}>
-                  {pickerLabel(record, allFields, primaryFieldId ?? null)}
+          <div className="flex flex-col gap-1">
+            <label htmlFor={selectId} className="text-muted-foreground text-xs">
+              Record to try
+            </label>
+            {recordsError ? (
+              <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
+                <span>Records could not load.</span>
+                {onRetryRecords ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 xl:min-h-7"
+                    onClick={onRetryRecords}
+                  >
+                    Try again
+                  </Button>
+                ) : null}
+              </div>
+            ) : recordsLoading ? (
+              <p className="text-muted-foreground flex min-h-11 items-center text-xs xl:min-h-9">
+                Loading records…
+              </p>
+            ) : (
+              <NativeSelect
+                id={selectId}
+                className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                value={selectedRecordId}
+                disabled={disabled || running || records.length === 0}
+                onChange={(event) => onSelectRecord(event.target.value)}
+              >
+                <NativeSelectOption value="">
+                  {records.length === 0
+                    ? "No matching records"
+                    : "Choose a record"}
                 </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
+                {records.map((record) => (
+                  <NativeSelectOption key={record.id} value={record.id}>
+                    {pickerLabel(record, allFields, primaryFieldId ?? null)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            )}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div className="flex items-center justify-end">
         <Button
           type="button"
           variant="outline"
           className="min-h-11 max-sm:w-full xl:min-h-9"
-          disabled={disabled || !selectedRecordId}
+          disabled={disabled || (!isSchedule && !selectedRecordId)}
           pending={running}
           pendingLabel="Trying…"
           onClick={onTry}
         >
           <Play aria-hidden="true" />
-          Try on this record
+          {isSchedule ? "Try this schedule" : "Try on this record"}
         </Button>
       </div>
 
@@ -408,6 +471,53 @@ export function RuleTryPanelBody({
 
       {result ? (
         <div className="border-border flex flex-col gap-2.5 border-t pt-3">
+          {result.date
+            ? (() => {
+                const dateFieldName =
+                  allFields.find((f) => f.id === result.date!.fieldId)?.name ??
+                  "Date";
+                if (result.date.value === null) {
+                  return (
+                    <p className="text-muted-foreground text-xs">
+                      {dateFieldName} is empty — this rule will not run for this
+                      record.
+                    </p>
+                  );
+                }
+                const statusMeta = dateStatusDisplay(result.date.status);
+                return (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium wrap-anywhere">
+                      {dateFieldName} {result.date.value} → runs on{" "}
+                      {result.date.target}
+                    </span>
+                    {statusMeta ? (
+                      <Badge variant={statusMeta.variant}>
+                        {statusMeta.label}
+                      </Badge>
+                    ) : null}
+                  </div>
+                );
+              })()
+            : null}
+
+          {isSchedule && result.nextRuns ? (
+            <div className="flex flex-col gap-1 text-xs">
+              <p className="font-medium">Next runs ({orgTimeZone})</p>
+              {result.nextRuns.length > 0 ? (
+                <ul className="text-muted-foreground flex flex-col gap-0.5 tabular-nums">
+                  {result.nextRuns.map((iso) => (
+                    <li key={iso}>
+                      {formatScheduleRunTime(iso, orgTimeZone, region)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground">No upcoming runs.</p>
+              )}
+            </div>
+          ) : null}
+
           {result.conditions.length > 0 ? (
             <div className="flex flex-col gap-1 text-xs">
               <p className="font-medium">
@@ -478,6 +588,7 @@ export function RuleTryPanelBody({
 export function RuleTryPanel({
   moduleId,
   moduleName,
+  whenKind,
   allFields,
   targets,
   primaryFieldId,
@@ -485,6 +596,7 @@ export function RuleTryPanel({
   buildDraftPayload,
   disabled = false,
 }: RuleTryPanelProps) {
+  const isSchedule = whenKind === "schedule";
   const [typedSearch, setTypedSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedRecordId, setSelectedRecordId] = useState("");
@@ -493,8 +605,8 @@ export function RuleTryPanel({
   const [resultWhoIndices, setResultWhoIndices] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
-  // The record a result belongs to: a result is never shown for another record.
-  const [resultRecordId, setResultRecordId] = useState("");
+  // The record (or schedule) a result belongs to: a result is never shown for another target.
+  const [resultScope, setResultScope] = useState("");
   const [error, setError] = useState<unknown>(null);
   const requestSeq = useRef(0);
 
@@ -516,7 +628,7 @@ export function RuleTryPanel({
       moduleId,
       debouncedSearch,
     ] as const,
-    enabled: Boolean(moduleId),
+    enabled: Boolean(moduleId) && !isSchedule,
     queryFn: () =>
       searchOpenViewLinkTargets({
         moduleId,
@@ -543,9 +655,10 @@ export function RuleTryPanel({
     selectedRecordId && records.some((r) => r.id === selectedRecordId)
       ? selectedRecordId
       : (records[0]?.id ?? "");
+  const currentScope = isSchedule ? "schedule" : effectiveSelectedId;
 
   const handleTry = async () => {
-    if (running || disabled || !effectiveSelectedId) return;
+    if (running || disabled || (!isSchedule && !effectiveSelectedId)) return;
     const draftResult = buildDraftPayload();
     if (!draftResult.ok) {
       setError(draftResult.error);
@@ -564,13 +677,13 @@ export function RuleTryPanel({
     try {
       const trial = await tryModuleAutomation({
         moduleId,
-        recordId: effectiveSelectedId,
+        recordId: isSchedule ? null : effectiveSelectedId,
         automation: draftResult.automation,
       });
       if (requestSeq.current !== seq) return;
       setResult(trial);
       setResultWhoIndices(whoIndices);
-      setResultRecordId(effectiveSelectedId);
+      setResultScope(currentScope);
     } catch (caught) {
       if (requestSeq.current !== seq) return;
       setResult(null);
@@ -585,6 +698,7 @@ export function RuleTryPanel({
   return (
     <RuleTryPanelBody
       moduleName={moduleName}
+      whenKind={whenKind}
       records={records}
       recordsLoading={recordsQuery.isPending}
       recordsError={recordsQuery.isError && !recordsQuery.data}
@@ -601,9 +715,9 @@ export function RuleTryPanel({
       primaryFieldId={primaryFieldId}
       region={region}
       running={running}
-      result={resultRecordId === effectiveSelectedId ? result : null}
+      result={resultScope === currentScope ? result : null}
       whoConditionIndices={
-        resultRecordId === effectiveSelectedId ? resultWhoIndices : undefined
+        resultScope === currentScope ? resultWhoIndices : undefined
       }
       error={error}
       disabled={disabled}

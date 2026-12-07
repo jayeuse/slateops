@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -6,10 +6,7 @@ import { cn } from "@/lib/utils";
  * 16px text below 768px, as the textarea has, so iOS Safari does not zoom
  * the page when a field takes focus (PD56); 14px from 768px.
  */
-export function Input({
-  className,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: ComponentProps<"input">) {
   return (
     <input
       data-slot="input"

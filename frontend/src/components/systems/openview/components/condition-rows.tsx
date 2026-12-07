@@ -190,6 +190,7 @@ export type ConditionRowsProps = {
   people?: readonly { id: string; name: string }[];
   groups?: readonly { id: string; name: string }[];
   allowWho?: boolean;
+  recordless?: boolean;
   disabled?: boolean;
   minConditions?: number;
   maxConditions?: number;
@@ -225,6 +226,7 @@ export function ConditionRows({
   people,
   groups = [],
   allowWho = false,
+  recordless = false,
   disabled = false,
   minConditions = 1,
   maxConditions = 10,
@@ -580,6 +582,9 @@ export function ConditionRows({
                     </NativeSelect>
                   )}
                 </div>
+                {recordless ? (
+                  <FieldInlineAlert message="Not available on a schedule" />
+                ) : null}
               </div>
             );
           }
@@ -787,12 +792,15 @@ export function ConditionRows({
                   )}
                 </div>
               ) : null}
+              {recordless ? (
+                <FieldInlineAlert message="Not available on a schedule" />
+              ) : null}
             </div>
           );
         })}
       </div>
 
-      {conditions.length < maxConditions ? (
+      {!recordless && conditions.length < maxConditions ? (
         <Button
           type="button"
           variant="outline"
