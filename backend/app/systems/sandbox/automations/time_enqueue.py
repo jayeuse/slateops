@@ -32,14 +32,18 @@ def _resolve_org_id(db: Session) -> UUID | None:
     return db.scalar(select(bound_organization_column()))
 
 
+def _key_is_queued(db: Session, key: str) -> bool:
+    return (
+        db.scalar(
+            select(RecordTriggerEvent.id).where(RecordTriggerEvent.schedule_key == key).limit(1)
+        )
+        is not None
+    )
+
+
 def _enqueue_event_with_key(db: Session, event: RecordTriggerEvent) -> bool:
     assert event.schedule_key is not None
-    existing_id = db.scalar(
-        select(RecordTriggerEvent.id)
-        .where(RecordTriggerEvent.schedule_key == event.schedule_key)
-        .limit(1)
-    )
-    if existing_id is not None:
+    if _key_is_queued(db, event.schedule_key):
         return False
     nested = db.begin_nested()
     db.add(event)
@@ -95,6 +99,9 @@ def _enqueue_daily_checks(
     for module_id in sorted(date_stamps):
         stamp = date_stamps[module_id]
         key = f"daily:{module_id}:{today:%Y-%m-%d}:{stamp}"
+        # Checked before the record scan: this runs on every worker refresh.
+        if _key_is_queued(db, key):
+            continue
         upper_record_id = db.scalar(
             select(Record.id)
             .where(
