@@ -1,8 +1,9 @@
-"""Runtime condition evaluation (CO-1 and CO-2) reusing guard comparison (spec 2.4, 3.3, Q9)."""
+"""Runtime condition evaluation (CO-1, CO-2, and CO-3) (spec 2.4, 3.3, S7 5.2)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -11,6 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import ExpressionError, PathRef, parse_stored
+from app.systems.access.policy import service as policy_service
+from app.systems.access.policy.models import Group
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.automations.reach import keep_same_department
 from app.systems.sandbox.calculated import settle_effects
@@ -88,6 +91,79 @@ def _load_fields_by_id(db: Session, field_ids: Iterable[UUID]) -> dict[UUID, Fie
     }
 
 
+@dataclass(frozen=True, slots=True)
+class WhoFacts:
+    """Actor and stored User-field values used to evaluate CO-3 conditions (spec S7 5.2)."""
+
+    person: UUID | None
+    people: Mapping[str, Any]
+
+
+def _parse_uuid(raw: Any) -> UUID | None:
+    if isinstance(raw, UUID):
+        return raw
+    if not isinstance(raw, str):
+        return None
+    try:
+        return UUID(raw)
+    except ValueError:
+        return None
+
+
+def _live_group_ids_in_org(
+    db: Session, org_id: UUID, group_ids: Iterable[UUID]
+) -> set[UUID]:
+    unique = sorted(set(group_ids))
+    if not unique:
+        return set()
+    return set(
+        db.scalars(
+            select(Group.id).where(
+                Group.org_id == org_id,
+                Group.id.in_(unique),
+                Group.is_deleted.is_(False),
+            )
+        ).all()
+    )
+
+
+def _evaluate_who_condition(
+    cond: Mapping[str, Any],
+    *,
+    person: UUID | None,
+    people: Mapping[str, Any],
+    fields_by_id: Mapping[UUID, Field],
+    person_group_ids: set[UUID] | None,
+    live_groups: set[UUID] | None,
+) -> tuple[bool, str | None]:
+    who_op = cond.get("who")
+    if person is None:
+        return False, "no_person"
+    if who_op in {"in_group", "not_in_group"}:
+        gid = _parse_uuid(cond.get("group_id"))
+        if gid is None:
+            return False, None
+        if who_op == "in_group":
+            return gid in (person_group_ids or set()), None
+        return (
+            gid in (live_groups or set()) and gid not in (person_group_ids or set())
+        ), None
+    if who_op in {"is_field", "is_not_field"}:
+        fid = _parse_uuid(cond.get("field_id"))
+        if fid is None:
+            return False, None
+        field = fields_by_id.get(fid)
+        if field is None or field.is_deleted or field.type != FieldType.USER:
+            return False, None
+        raw_val = people.get(str(fid))
+        if not isinstance(raw_val, str) or raw_val == "":
+            return False, None
+        if who_op == "is_field":
+            return raw_val == str(person), None
+        return raw_val != str(person), None
+    return False, None
+
+
 def _json_condition_value(value: Any) -> Any:
     if isinstance(value, Decimal):
         return int(value) if value == value.to_integral_value() else float(value)
@@ -102,6 +178,7 @@ def evaluate_conditions_with_details(
     *,
     own_calculated: Mapping[str, Any] | None = None,
     lock_targets: bool = True,
+    who: WhoFacts | None = None,
 ) -> tuple[bool, list[dict[str, Any]]]:
     """Evaluate ``rule.conditions`` and return ``(overall_met, per_condition_details)``."""
 
@@ -109,9 +186,12 @@ def evaluate_conditions_with_details(
     if not conditions:
         return True, []
 
+    has_field_conditions = any("who" not in cond for cond in conditions)
     calc_values: Mapping[str, Any]
     if own_calculated is not None:
         calc_values = own_calculated
+    elif not has_field_conditions:
+        calc_values = {}
     else:
         own_calc_ids = [
             f.id
@@ -127,6 +207,27 @@ def evaluate_conditions_with_details(
             if own_calc_ids
             else {}
         )
+
+    person = who.person if who is not None else None
+    people = who.people if who is not None else {}
+    group_cond_ids = [
+        gid
+        for cond in conditions
+        if cond.get("who") in {"in_group", "not_in_group"}
+        and (gid := _parse_uuid(cond.get("group_id"))) is not None
+    ]
+    not_in_group_ids = [
+        gid
+        for cond in conditions
+        if cond.get("who") == "not_in_group"
+        and (gid := _parse_uuid(cond.get("group_id"))) is not None
+    ]
+    person_group_ids: set[UUID] | None = None
+    live_groups: set[UUID] | None = None
+    if person is not None and group_cond_ids:
+        person_group_ids = set(policy_service.live_group_ids(db, person))
+        if not_in_group_ids:
+            live_groups = _live_group_ids_in_org(db, record.org_id, not_in_group_ids)
 
     path_refs = _outgoing_path_refs(conditions)
     path_resolver = None
@@ -209,6 +310,18 @@ def evaluate_conditions_with_details(
     details: list[dict[str, Any]] = []
     outcomes: list[bool] = []
     for idx, cond in enumerate(conditions):
+        if "who" in cond:
+            met, reason = _evaluate_who_condition(
+                cond,
+                person=person,
+                people=people,
+                fields_by_id=fields_by_id,
+                person_group_ids=person_group_ids,
+                live_groups=live_groups,
+            )
+            outcomes.append(met)
+            details.append({"index": idx, "met": met, "left_value": None, "reason": reason})
+            continue
         left_expr = cond.get("left")
         left_val = None
         if isinstance(left_expr, str):
@@ -219,7 +332,14 @@ def evaluate_conditions_with_details(
             cond, record.data, calc_values, fields_by_id, path_resolver=path_resolver
         )
         outcomes.append(met)
-        details.append({"index": idx, "met": met, "left_value": _json_condition_value(left_val)})
+        details.append(
+            {
+                "index": idx,
+                "met": met,
+                "left_value": _json_condition_value(left_val),
+                "reason": None,
+            }
+        )
     overall = all(outcomes) if rule.match == "all" else any(outcomes)
     return overall, details
 
@@ -232,8 +352,9 @@ def evaluate_conditions(
     *,
     own_calculated: Mapping[str, Any] | None = None,
     lock_targets: bool = True,
+    who: WhoFacts | None = None,
 ) -> bool:
-    """Evaluate ``rule.conditions`` against ``record`` and any CO-2 outgoing linked records."""
+    """Evaluate ``rule.conditions`` against ``record`` and any CO-2/CO-3 inputs."""
 
     overall, _details = evaluate_conditions_with_details(
         db,
@@ -242,5 +363,6 @@ def evaluate_conditions(
         fields_by_id,
         own_calculated=own_calculated,
         lock_targets=lock_targets,
+        who=who,
     )
     return overall

@@ -35,17 +35,17 @@ MAX_CHAIN = 10
 MAX_EXPANDED_NODES = 2_000
 MAX_ARGUMENTS = 50
 
-Function = Literal["SUM", "AVERAGE", "MIN", "MAX", "ROUND", "COUNT"]
+Function = Literal["SUM", "AVERAGE", "MIN", "MAX", "ROUND", "COUNT", "DAYS", "TODAY"]
 Operator = Literal["+", "-", "*", "/"]
-SHEET_FUNCTIONS: frozenset[Function] = frozenset(
-    {"SUM", "AVERAGE", "MIN", "MAX", "ROUND"})
+SHEET_FUNCTIONS: frozenset[Function] = frozenset({"SUM", "AVERAGE", "MIN", "MAX", "ROUND"})
 FIELD_FUNCTIONS: frozenset[Function] = SHEET_FUNCTIONS | {"COUNT"}
+TIME_FUNCTIONS: frozenset[Function] = frozenset({"DAYS", "TODAY"})
+FORMULA_FUNCTIONS: frozenset[Function] = FIELD_FUNCTIONS | TIME_FUNCTIONS
 _OPERATORS: dict[str, Operator] = {"+": "+", "-": "-", "*": "*", "/": "/"}
-_ALL_FUNCTIONS: dict[str, Function] = {
-    "SUM": "SUM", "AVERAGE": "AVERAGE", "MIN": "MIN", "MAX": "MAX", "ROUND": "ROUND",
-    "COUNT": "COUNT",
-}
-_LISTED_FUNCTIONS: tuple[str, ...] = ("SUM", "AVERAGE", "MIN", "MAX", "ROUND", "COUNT")
+_LISTED_FUNCTIONS: tuple[Function, ...] = (
+    "SUM", "AVERAGE", "MIN", "MAX", "ROUND", "COUNT", "DAYS", "TODAY"
+)
+_ALL_FUNCTIONS: dict[str, Function] = {name: name for name in _LISTED_FUNCTIONS}
 _UUID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 _STORED_FIELD = re.compile(r"f:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 
@@ -224,6 +224,7 @@ class _Parser:
         node = self.expression()
         if self.peek().kind != "end":
             raise _Refused("syntax", f"unexpected {self.peek().text or 'end'}")
+        _reject_today_outside_days(node)
         return Parsed(node, self.nodes)
 
     def expression(self) -> Node:
@@ -312,9 +313,37 @@ class _Parser:
             if len(arguments) != 1:
                 raise _Refused("arguments",
                                "COUNT takes one link, such as COUNT({Paylists})")
+        elif name == "TODAY":
+            if arguments:
+                raise _Refused("arguments", "TODAY takes no arguments")
+        elif name == "DAYS":
+            if len(arguments) != 2:
+                raise _Refused("arguments", "DAYS takes two dates")
+            if not all(_is_days_arg(arg) for arg in arguments):
+                raise _Refused("days_needs_dates",
+                               "DAYS takes date fields of this record or TODAY()")
         elif not 1 <= len(arguments) <= MAX_ARGUMENTS:
             raise _Refused("arguments", f"{name} takes 1 to {MAX_ARGUMENTS} values")
         return Call(name, tuple(arguments))
+
+
+def _is_days_arg(node: Node) -> bool:
+    return (isinstance(node, Ref) and not isinstance(node, PathRef)) or (
+        isinstance(node, Call) and node.function == "TODAY"
+    )
+
+
+def _reject_today_outside_days(node: Node) -> None:
+    if isinstance(node, Negate):
+        _reject_today_outside_days(node.operand)
+    elif isinstance(node, Binary):
+        _reject_today_outside_days(node.left)
+        _reject_today_outside_days(node.right)
+    elif isinstance(node, Call) and node.function != "DAYS":
+        if node.function == "TODAY":
+            raise _Refused("today_outside_days", "TODAY() works only inside DAYS()")
+        for argument in node.arguments:
+            _reject_today_outside_days(argument)
 
 
 _CELL_REFERENCE = re.compile(r"[A-Za-z]{1,3}[0-9]+")
@@ -361,7 +390,7 @@ def _stored_reference(text: str) -> Ref:
                           f"the stored form names no field or link {{{text}}}")
 
 
-def parse_stored(text: str, *, functions: Collection[str] = FIELD_FUNCTIONS) -> Parsed:
+def parse_stored(text: str, *, functions: Collection[str] = FORMULA_FUNCTIONS) -> Parsed:
     """A stored field expression, read back for a request: ids only, canonical
     separators, no field catalogue (the structure that holds it was checked on save)."""
 

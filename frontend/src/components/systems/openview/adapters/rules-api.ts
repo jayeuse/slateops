@@ -14,6 +14,13 @@ export const whenKindSchema = z.enum([
   "record-created",
   "field-changed",
   "threshold-crossed",
+  "date-reached",
+  "schedule",
+]);
+export const scheduleCadenceSchema = z.enum(["daily", "weekly", "monthly"]);
+export const scheduleMonthDaySchema = z.union([
+  z.number().int().min(1).max(28),
+  z.literal("last"),
 ]);
 export const automationMatchSchema = z.enum(["all", "any"]);
 export const conditionOperatorSchema = z.enum([
@@ -26,6 +33,8 @@ export const conditionOperatorSchema = z.enum([
   "empty",
   "not_empty",
 ]);
+export const whoGroupOperatorSchema = z.enum(["in_group", "not_in_group"]);
+export const whoFieldOperatorSchema = z.enum(["is_field", "is_not_field"]);
 export const automationRunStateSchema = z.enum([
   "succeeded",
   "failed",
@@ -36,10 +45,14 @@ export const automationRunStateSchema = z.enum([
 export const automationPostStateSchema = z.enum(["pending", "sent", "failed"]);
 
 export type WhenKind = z.output<typeof whenKindSchema>;
+export type ScheduleCadence = z.output<typeof scheduleCadenceSchema>;
+export type ScheduleMonthDay = z.output<typeof scheduleMonthDaySchema>;
 export type AutomationMatch = z.output<typeof automationMatchSchema>;
 export type AutomationConditionOperator = z.output<
   typeof conditionOperatorSchema
 >;
+export type WhoGroupOperator = z.output<typeof whoGroupOperatorSchema>;
+export type WhoFieldOperator = z.output<typeof whoFieldOperatorSchema>;
 export type AutomationRunState = z.output<typeof automationRunStateSchema>;
 export type AutomationPostState = z.output<typeof automationPostStateSchema>;
 
@@ -67,7 +80,7 @@ const conditionLiteralSchema = z
   })
   .strict();
 
-const automationConditionSchema = z
+const fieldConditionSchema = z
   .object({
     left: z.string().min(1).max(2000),
     operator: conditionOperatorSchema,
@@ -78,7 +91,61 @@ const automationConditionSchema = z
   })
   .strict();
 
-export type AutomationCondition = z.output<typeof automationConditionSchema>;
+const wireWhoGroupConditionSchema = z
+  .object({
+    who: whoGroupOperatorSchema,
+    group_id: uuidSchema,
+  })
+  .strict()
+  .transform(({ who, group_id }) => ({
+    who,
+    groupId: group_id,
+  }));
+
+const wireWhoFieldConditionSchema = z
+  .object({
+    who: whoFieldOperatorSchema,
+    field_id: uuidSchema,
+  })
+  .strict()
+  .transform(({ who, field_id }) => ({
+    who,
+    fieldId: field_id,
+  }));
+
+const wireAutomationConditionSchema = z.union([
+  fieldConditionSchema,
+  wireWhoGroupConditionSchema,
+  wireWhoFieldConditionSchema,
+]);
+
+const whoGroupConditionInputSchema = z
+  .object({
+    who: whoGroupOperatorSchema,
+    groupId: uuidSchema,
+  })
+  .strict();
+
+const whoFieldConditionInputSchema = z
+  .object({
+    who: whoFieldOperatorSchema,
+    fieldId: uuidSchema,
+  })
+  .strict();
+
+const automationConditionInputSchema = z.union([
+  fieldConditionSchema,
+  whoGroupConditionInputSchema,
+  whoFieldConditionInputSchema,
+]);
+
+export type AutomationFieldCondition = z.output<typeof fieldConditionSchema>;
+export type WhoGroupCondition = z.output<typeof wireWhoGroupConditionSchema>;
+export type WhoFieldCondition = z.output<typeof wireWhoFieldConditionSchema>;
+export type WhoCondition = WhoGroupCondition | WhoFieldCondition;
+export type AutomationCondition = z.output<
+  typeof wireAutomationConditionSchema
+>;
 
 const literalValueSpecSchema = z
   .object({
@@ -134,14 +201,14 @@ const wireCreateRecordActionSchema = z
   .object({
     kind: z.literal("create_record"),
     module_id: uuidSchema,
-    link_field_id: uuidSchema,
+    link_field_id: uuidSchema.nullable().optional(),
     values: z.array(wireCreateRecordValueSchema).max(200).default([]),
   })
   .strict()
   .transform(({ kind, module_id, link_field_id, values }) => ({
     kind,
     moduleId: module_id,
-    linkFieldId: link_field_id,
+    linkFieldId: link_field_id ?? null,
     values,
   }));
 
@@ -226,6 +293,32 @@ const automationLastRunSchema = z
 
 export type AutomationLastRunInfo = z.output<typeof automationLastRunSchema>;
 
+const wireScheduleSpecSchema = z
+  .object({
+    cadence: scheduleCadenceSchema,
+    time: z.string(),
+    weekday: z.number().int().min(1).max(7).nullable().optional(),
+    month_days: z.array(scheduleMonthDaySchema).nullable().optional(),
+  })
+  .strict()
+  .transform(({ cadence, time, weekday, month_days }) => ({
+    cadence,
+    time,
+    weekday: weekday ?? null,
+    monthDays: month_days ?? null,
+  }));
+
+const scheduleSpecInputSchema = z
+  .object({
+    cadence: scheduleCadenceSchema,
+    time: z.string(),
+    weekday: z.number().int().min(1).max(7).nullable().optional(),
+    monthDays: z.array(scheduleMonthDaySchema).nullable().optional(),
+  })
+  .strict();
+
+export type ScheduleSpec = z.output<typeof wireScheduleSpecSchema>;
+
 const automationResponseSchema = z
   .object({
     id: uuidSchema,
@@ -236,9 +329,11 @@ const automationResponseSchema = z
     enabled_by: uuidSchema.nullable(),
     when_kind: whenKindSchema,
     when_field_id: uuidSchema.nullable(),
-    when_condition: automationConditionSchema.nullable().optional(),
+    when_condition: fieldConditionSchema.nullable().optional(),
+    when_offset_days: z.number().int().min(-365).max(365).nullable().optional(),
+    schedule: wireScheduleSpecSchema.nullable().optional(),
     match: automationMatchSchema,
-    conditions: z.array(automationConditionSchema),
+    conditions: z.array(wireAutomationConditionSchema),
     actions: z.array(wireAutomationActionSchema),
     repair: automationRepairSchema.nullable().optional(),
     position: z.number().int().min(0),
@@ -258,6 +353,8 @@ const automationResponseSchema = z
     whenKind: rule.when_kind,
     whenFieldId: rule.when_field_id,
     whenCondition: rule.when_condition ?? null,
+    whenOffsetDays: rule.when_offset_days ?? null,
+    schedule: rule.schedule ?? null,
     match: rule.match,
     conditions: rule.conditions,
     actions: rule.actions,
@@ -310,7 +407,7 @@ const automationRunSchema = z
   .object({
     id: uuidSchema,
     created_at: timestampSchema,
-    record_id: uuidSchema,
+    record_id: uuidSchema.nullable(),
     record_title: z.string().nullable().optional(),
     state: automationRunStateSchema,
     message: z.string().nullable().optional(),
@@ -399,6 +496,7 @@ const automationTargetsResponseSchema = z
     board: automationTargetBoardSchema.nullable().optional(),
     groups: z.array(automationTargetNamedSchema),
     people: z.array(automationTargetNamedSchema),
+    time_zone: z.string().nullable().optional(),
   })
   .strict()
   .transform((targets) => ({
@@ -407,6 +505,7 @@ const automationTargetsResponseSchema = z
     board: targets.board ?? null,
     groups: targets.groups,
     people: targets.people,
+    ...(targets.time_zone ? { timeZone: targets.time_zone } : {}),
   }));
 
 export type AutomationTargetField = z.output<
@@ -438,7 +537,7 @@ const actionInputSchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("create_record"),
       moduleId: uuidSchema,
-      linkFieldId: uuidSchema,
+      linkFieldId: uuidSchema.nullable().optional(),
       values: z
         .array(
           z
@@ -496,9 +595,11 @@ const createAutomationInputSchema = z
     name: z.string().trim().min(1).max(120),
     whenKind: whenKindSchema,
     whenFieldId: uuidSchema.nullable().optional(),
-    whenCondition: automationConditionSchema.nullable().optional(),
+    whenCondition: fieldConditionSchema.nullable().optional(),
+    whenOffsetDays: z.number().int().min(-365).max(365).nullable().optional(),
+    schedule: scheduleSpecInputSchema.nullable().optional(),
     match: automationMatchSchema.default("all"),
-    conditions: z.array(automationConditionSchema).max(10).default([]),
+    conditions: z.array(automationConditionInputSchema).max(10).default([]),
     actions: z.array(actionInputSchema).min(1).max(10),
   })
   .strict();
@@ -511,9 +612,11 @@ const updateAutomationInputSchema = z
     enabled: z.boolean().optional(),
     whenKind: whenKindSchema.optional(),
     whenFieldId: uuidSchema.nullable().optional(),
-    whenCondition: automationConditionSchema.nullable().optional(),
+    whenCondition: fieldConditionSchema.nullable().optional(),
+    whenOffsetDays: z.number().int().min(-365).max(365).nullable().optional(),
+    schedule: scheduleSpecInputSchema.nullable().optional(),
     match: automationMatchSchema.optional(),
-    conditions: z.array(automationConditionSchema).max(10).optional(),
+    conditions: z.array(automationConditionInputSchema).max(10).optional(),
     actions: z.array(actionInputSchema).min(1).max(10).optional(),
     position: z.number().int().min(0).optional(),
   })
@@ -525,6 +628,8 @@ const updateAutomationInputSchema = z
       input.whenKind === undefined &&
       input.whenFieldId === undefined &&
       input.whenCondition === undefined &&
+      input.whenOffsetDays === undefined &&
+      input.schedule === undefined &&
       input.match === undefined &&
       input.conditions === undefined &&
       input.actions === undefined &&
@@ -555,7 +660,7 @@ export type AutomationTrialDraft = z.input<
 const automationTrialInputSchema = z
   .object({
     moduleId: uuidSchema,
-    recordId: uuidSchema,
+    recordId: uuidSchema.nullable().optional(),
     automation: automationTrialDefinitionSchema,
   })
   .strict();
@@ -569,12 +674,14 @@ const trialConditionResultSchema = z
     index: z.number().int().min(0),
     met: z.boolean(),
     left_value: jsonValueSchema.optional(),
+    reason: z.literal("no_person").nullable().optional(),
   })
   .passthrough()
-  .transform(({ index, met, left_value }) => ({
+  .transform(({ index, met, left_value, reason }) => ({
     index,
     met,
     leftValue: left_value ?? null,
+    ...(reason !== undefined ? { reason } : {}),
   }));
 
 const trialSetFieldActionSchema = z
@@ -603,7 +710,7 @@ const trialCreateRecordActionSchema = z
     index: z.number().int().min(0),
     kind: z.literal("create_record"),
     module_id: uuidSchema,
-    link_field_id: uuidSchema,
+    link_field_id: uuidSchema.nullable().optional(),
     values: z.record(z.string(), jsonValueSchema).default({}),
     outcome: z.string().optional(),
   })
@@ -612,7 +719,7 @@ const trialCreateRecordActionSchema = z
     index,
     kind,
     moduleId: module_id,
-    linkFieldId: link_field_id,
+    linkFieldId: link_field_id ?? null,
     values,
     ...(outcome !== undefined ? { outcome } : {}),
   }));
@@ -697,6 +804,26 @@ const trialRefusalSchema = z
   })
   .passthrough();
 
+export const trialDateStatusSchema = z.enum(["waiting", "due", "ran"]);
+export type TrialDateStatus = z.output<typeof trialDateStatusSchema>;
+
+const trialDateInfoSchema = z
+  .object({
+    field_id: uuidSchema,
+    value: z.string().nullable().optional(),
+    target: z.string().nullable().optional(),
+    status: trialDateStatusSchema.nullable().optional(),
+  })
+  .passthrough()
+  .transform(({ field_id, value, target, status }) => ({
+    fieldId: field_id,
+    value: value ?? null,
+    target: target ?? null,
+    status: status ?? null,
+  }));
+
+export type AutomationTrialDateInfo = z.output<typeof trialDateInfoSchema>;
+
 const automationTrialResponseSchema = z
   .object({
     when: z.string().default("not_evaluated"),
@@ -704,6 +831,9 @@ const automationTrialResponseSchema = z
     conditions: z.array(trialConditionResultSchema).default([]),
     actions: z.array(trialPlannedActionSchema).default([]),
     refusals: z.array(trialRefusalSchema).default([]),
+    who_as: z.string().nullable().optional(),
+    date: trialDateInfoSchema.nullable().optional(),
+    next_runs: z.array(timestampSchema).nullable().optional(),
     guards_note: z.string().default("Guards run when the rule runs."),
   })
   .passthrough()
@@ -713,6 +843,9 @@ const automationTrialResponseSchema = z
     conditions: res.conditions,
     actions: res.actions,
     refusals: res.refusals,
+    ...(res.who_as != null ? { whoAs: res.who_as } : {}),
+    ...(res.date !== undefined ? { date: res.date } : {}),
+    ...(res.next_runs !== undefined ? { nextRuns: res.next_runs } : {}),
     guardsNote: res.guards_note,
   }));
 
@@ -755,6 +888,17 @@ export type ListAutomationRunsOptions = {
   signal?: AbortSignal;
 };
 
+function serializeCondition(
+  cond: z.output<typeof automationConditionInputSchema>,
+) {
+  if ("who" in cond) {
+    return "groupId" in cond
+      ? { who: cond.who, group_id: cond.groupId }
+      : { who: cond.who, field_id: cond.fieldId };
+  }
+  return cond;
+}
+
 function serializeAction(action: z.output<typeof actionInputSchema>) {
   switch (action.kind) {
     case "set_field":
@@ -767,7 +911,7 @@ function serializeAction(action: z.output<typeof actionInputSchema>) {
       return {
         kind: "create_record",
         module_id: action.moduleId,
-        link_field_id: action.linkFieldId,
+        link_field_id: action.linkFieldId ?? null,
         values: action.values.map((entry) => ({
           field_id: entry.fieldId,
           value: entry.value,
@@ -881,6 +1025,24 @@ export async function getModuleAutomation(
   return rule;
 }
 
+function serializeSchedule(schedule: z.output<typeof scheduleSpecInputSchema>) {
+  if (schedule.cadence === "daily") {
+    return { cadence: "daily" as const, time: schedule.time };
+  }
+  if (schedule.cadence === "weekly") {
+    return {
+      cadence: "weekly" as const,
+      time: schedule.time,
+      weekday: schedule.weekday ?? null,
+    };
+  }
+  return {
+    cadence: "monthly" as const,
+    time: schedule.time,
+    month_days: schedule.monthDays ?? null,
+  };
+}
+
 /** Creates an automation on a module (always starts off, D12). */
 export async function createModuleAutomation(
   input: CreateModuleAutomationInput,
@@ -897,8 +1059,10 @@ export async function createModuleAutomation(
         when_kind: parsed.whenKind,
         when_field_id: parsed.whenFieldId ?? null,
         when_condition: parsed.whenCondition ?? null,
+        when_offset_days: parsed.whenOffsetDays ?? null,
+        schedule: parsed.schedule ? serializeSchedule(parsed.schedule) : null,
         match: parsed.match,
-        conditions: parsed.conditions,
+        conditions: parsed.conditions.map(serializeCondition),
         actions: parsed.actions.map(serializeAction),
       }),
     },
@@ -924,8 +1088,16 @@ export async function updateModuleAutomation(
   if (parsed.whenCondition !== undefined) {
     body.when_condition = parsed.whenCondition;
   }
+  if (parsed.whenOffsetDays !== undefined) {
+    body.when_offset_days = parsed.whenOffsetDays;
+  }
+  if (parsed.schedule !== undefined) {
+    body.schedule = parsed.schedule ? serializeSchedule(parsed.schedule) : null;
+  }
   if (parsed.match !== undefined) body.match = parsed.match;
-  if (parsed.conditions !== undefined) body.conditions = parsed.conditions;
+  if (parsed.conditions !== undefined) {
+    body.conditions = parsed.conditions.map(serializeCondition);
+  }
   if (parsed.actions !== undefined) {
     body.actions = parsed.actions.map(serializeAction);
   }
@@ -1030,14 +1202,18 @@ export async function tryModuleAutomation(
       cache: "no-store",
       signal,
       body: JSON.stringify({
-        record_id: parsed.recordId,
+        record_id: parsed.recordId ?? null,
         automation: {
           name: parsed.automation.name,
           when_kind: parsed.automation.whenKind,
           when_field_id: parsed.automation.whenFieldId ?? null,
           when_condition: parsed.automation.whenCondition ?? null,
+          when_offset_days: parsed.automation.whenOffsetDays ?? null,
+          schedule: parsed.automation.schedule
+            ? serializeSchedule(parsed.automation.schedule)
+            : null,
           match: parsed.automation.match,
-          conditions: parsed.automation.conditions,
+          conditions: parsed.automation.conditions.map(serializeCondition),
           actions: parsed.automation.actions.map(serializeAction),
         },
       }),
@@ -1059,6 +1235,13 @@ export type AutomationInvalidReason =
   | "group_not_manageable"
   | "template_invalid"
   | "expression_invalid"
+  | "who_not_allowed_in_when"
+  | "not_a_date"
+  | "offset_out_of_range"
+  | "schedule_invalid"
+  | "needs_record"
+  | "when_time_based"
+  | "record_required"
   | "limit_reached"
   | (string & {});
 

@@ -20,6 +20,7 @@ import {
   ruleSentenceParts,
   templateInsertables,
   templateToEditorText,
+  timeBasedFieldIds,
   validateAutomationTemplate,
 } from "../../../src/components/systems/openview/domain/rule-words";
 
@@ -120,6 +121,8 @@ function makeRule(overrides: Partial<ModuleAutomation> = {}): ModuleAutomation {
     whenKind: "record-created",
     whenFieldId: null,
     whenCondition: null,
+    whenOffsetDays: null,
+    schedule: null,
     match: "all",
     conditions: [],
     actions: [],
@@ -247,6 +250,8 @@ test("ruleSentenceParts and ruleDraftSentenceParts render missing parts as their
       whenKind: "record-created",
       whenFieldId: "",
       whenCondition: null,
+      whenOffsetDays: 0,
+      schedule: null,
       match: "all",
       conditions: [],
       actions: [
@@ -513,4 +518,368 @@ test("CO-2 builds linked operands, serializes rule drafts, and maps 422 refusal 
       fields,
     ),
   ).toContain("Amount");
+});
+
+test("CO-3 who conditions format sentences, round-trip drafts, and preserve skipped no-person run text", () => {
+  const whoRule = makeRule({
+    whenKind: "field-changed",
+    whenFieldId: statusId,
+    match: "all",
+    conditions: [
+      {
+        left: `{f:${statusId}}`,
+        operator: "=",
+        right: { literal: "opt-approved" },
+      },
+      { who: "is_field", fieldId: ownerId },
+      { who: "not_in_group", groupId },
+    ],
+    actions: [
+      {
+        kind: "notify",
+        userIds: [userId],
+        groupIds: [],
+        userFieldIds: [],
+        message: "Approved",
+      },
+    ],
+  });
+  expect(
+    ruleSentence(whoRule, { moduleName: "Paylist", fields, targets }),
+  ).toBe(
+    "When a Paylist's Status changes, if Status equals Approved and the change was made by the person in Owner and the change was not made by someone in Payroll → notify Mara",
+  );
+
+  const draft = ruleDraftFromAutomation(whoRule, { moduleId, fields });
+  expect(draft.conditions[1]).toEqual({
+    id: "init-1",
+    kind: "who",
+    whoOperator: "is_field",
+    groupId: "",
+    fieldId: ownerId,
+  });
+  expect(draft.conditions[2]).toEqual({
+    id: "init-2",
+    kind: "who",
+    whoOperator: "not_in_group",
+    groupId,
+    fieldId: "",
+  });
+
+  const payload = rulePayloadFromDraft(draft, { fields });
+  expect(payload.ok).toBe(true);
+  if (payload.ok) {
+    expect(payload.payload.conditions?.[1]).toEqual({
+      who: "is_field",
+      fieldId: ownerId,
+    });
+    expect(payload.payload.conditions?.[2]).toEqual({
+      who: "not_in_group",
+      groupId,
+    });
+  }
+
+  expect(
+    automationRunReasonText({
+      state: "skipped",
+      message: "Conditions not met: no person made this change",
+    }),
+  ).toBe("Conditions not met: no person made this change");
+  expect(
+    automationRunReasonText({
+      state: "skipped",
+      message: "Conditions not met",
+    }),
+  ).toBe("Skipped: conditions not met");
+});
+
+test("AC-T1..AC-T14 formats date-reached and schedule sentences, round-trips drafts, detects time-based formulas, and maps refusal paths", () => {
+  const expiryId = "00000000-0000-4000-8000-000000000f08";
+  const daysPastId = "00000000-0000-4000-8000-000000000f09";
+  const doubledPastId = "00000000-0000-4000-8000-000000000f10";
+  const spanDaysId = "00000000-0000-4000-8000-000000000f11";
+  const endDateId = "00000000-0000-4000-8000-000000000f12";
+
+  const timeFields: OpenViewDataSourceField[] = [
+    ...fields,
+    {
+      id: expiryId,
+      moduleId,
+      name: "Expiry",
+      type: "date",
+      required: false,
+      position: 4,
+      config: {},
+    },
+    {
+      id: endDateId,
+      moduleId,
+      name: "End",
+      type: "date",
+      required: false,
+      position: 5,
+      config: {},
+    },
+    {
+      id: daysPastId,
+      moduleId,
+      name: "Days past due",
+      type: "calculated",
+      required: false,
+      position: 6,
+      config: {
+        kind: "formula",
+        expression: `DAYS({f:${expiryId}}, TODAY())`,
+        result_type: "number",
+        repair: null,
+      },
+    },
+    {
+      id: doubledPastId,
+      moduleId,
+      name: "Doubled past",
+      type: "calculated",
+      required: false,
+      position: 7,
+      config: {
+        kind: "formula",
+        expression: `{f:${daysPastId}} * 2`,
+        result_type: "number",
+        repair: null,
+      },
+    },
+    {
+      id: spanDaysId,
+      moduleId,
+      name: "Span days",
+      type: "calculated",
+      required: false,
+      position: 8,
+      config: {
+        kind: "formula",
+        expression: `DAYS({f:${expiryId}}, {f:${endDateId}})`,
+        result_type: "number",
+        repair: null,
+      },
+    },
+  ];
+
+  expect(timeBasedFieldIds(timeFields)).toEqual(
+    new Set([daysPastId, doubledPastId]),
+  );
+
+  const nearExpiryRule = makeRule({
+    moduleName: "Product",
+    whenKind: "date-reached",
+    whenFieldId: expiryId,
+    whenOffsetDays: -30,
+    actions: [
+      {
+        kind: "set_field",
+        fieldId: statusId,
+        value: { literal: "opt-approved" },
+      },
+    ],
+  });
+  expect(
+    ruleSentence(nearExpiryRule, {
+      moduleName: "Product",
+      fields: timeFields,
+      targets,
+    }),
+  ).toBe("When a Product's Expiry is 30 days away → set Status to Approved");
+
+  expect(
+    ruleSentence(
+      makeRule({
+        moduleName: "Product",
+        whenKind: "date-reached",
+        whenFieldId: expiryId,
+        whenOffsetDays: 0,
+        actions: [],
+      }),
+      { moduleName: "Product", fields: timeFields, targets },
+    ),
+  ).toBe("When a Product's Expiry is reached → no action yet");
+
+  expect(
+    ruleSentence(
+      makeRule({
+        moduleName: "Product",
+        whenKind: "date-reached",
+        whenFieldId: expiryId,
+        whenOffsetDays: 1,
+        actions: [],
+      }),
+      { moduleName: "Product", fields: timeFields, targets },
+    ),
+  ).toBe("When a Product's Expiry is 1 day past → no action yet");
+
+  expect(
+    ruleSentence(
+      makeRule({
+        whenKind: "schedule",
+        schedule: {
+          cadence: "daily",
+          time: "08:00",
+          weekday: null,
+          monthDays: null,
+        },
+        actions: [
+          {
+            kind: "create_record",
+            moduleId: disbursementId,
+            linkFieldId: null,
+            values: [],
+          },
+        ],
+      }),
+      { moduleName: "Product", fields: timeFields, targets },
+    ),
+  ).toBe("Every day at 08:00 → create a Disbursement");
+
+  expect(
+    ruleSentence(
+      makeRule({
+        whenKind: "schedule",
+        schedule: {
+          cadence: "weekly",
+          time: "08:00",
+          weekday: 1,
+          monthDays: null,
+        },
+        actions: [{ kind: "post", conversationId: channelId, message: "Hi" }],
+      }),
+      { moduleName: "Product", fields: timeFields, targets },
+    ),
+  ).toBe("Every Monday at 08:00 → post in #payroll");
+
+  const monthlyRule = makeRule({
+    whenKind: "schedule",
+    schedule: {
+      cadence: "monthly",
+      time: "08:00",
+      weekday: null,
+      monthDays: [15, "last"],
+    },
+    actions: [
+      { kind: "post", conversationId: channelId, message: "Release payroll" },
+    ],
+  });
+  expect(
+    ruleSentence(monthlyRule, {
+      moduleName: "Product",
+      fields: timeFields,
+      targets,
+    }),
+  ).toBe(
+    "On the 15th and the last day of each month at 08:00 → post in #payroll",
+  );
+
+  const dateDraft = ruleDraftFromAutomation(nearExpiryRule, {
+    moduleId,
+    fields: timeFields,
+  });
+  expect(dateDraft.whenOffsetDays).toBe(-30);
+  const datePayload = rulePayloadFromDraft(dateDraft, {
+    fields: timeFields,
+    targets,
+  });
+  expect(datePayload).toMatchObject({
+    ok: true,
+    payload: {
+      whenKind: "date-reached",
+      whenFieldId: expiryId,
+      whenOffsetDays: -30,
+      schedule: null,
+    },
+  });
+
+  const monthlyDraft = ruleDraftFromAutomation(monthlyRule, {
+    moduleId,
+    fields: timeFields,
+  });
+  expect(monthlyDraft.schedule).toEqual({
+    cadence: "monthly",
+    time: "08:00",
+    weekday: 1,
+    monthDays: [15, "last"],
+  });
+  const monthlyPayload = rulePayloadFromDraft(monthlyDraft, {
+    fields: timeFields,
+    targets,
+  });
+  expect(monthlyPayload).toMatchObject({
+    ok: true,
+    payload: {
+      whenKind: "schedule",
+      whenFieldId: null,
+      whenOffsetDays: null,
+      schedule: {
+        cadence: "monthly",
+        time: "08:00",
+        weekday: null,
+        monthDays: [15, "last"],
+      },
+    },
+  });
+
+  // Schedule blocks leftover conditions and set_field actions.
+  expect(
+    rulePayloadFromDraft(
+      {
+        ...monthlyDraft,
+        conditions: [
+          {
+            id: "c1",
+            leftFieldId: statusId,
+            operator: "=",
+            rightMode: "literal",
+            rightLiteral: "opt-approved",
+            rightFieldId: "",
+          },
+        ],
+      },
+      { fields: timeFields, targets },
+    ),
+  ).toEqual({
+    ok: false,
+    error: "Not available on a schedule.",
+    target: { area: "conditions", index: 0 },
+  });
+
+  expect(
+    rulePayloadFromDraft(
+      {
+        ...monthlyDraft,
+        actions: [
+          {
+            kind: "set_field",
+            fieldId: statusId,
+            valueMode: "literal",
+            literal: "opt-approved",
+            copyFieldId: "",
+            expression: "",
+          },
+        ],
+      },
+      { fields: timeFields, targets },
+    ),
+  ).toEqual({
+    ok: false,
+    error: "Not available on a schedule.",
+    target: { area: "action", index: 0, field: "form" },
+  });
+
+  expect(mapAutomationRefusalTarget("when_offset_days")).toEqual({
+    area: "whenOffset",
+  });
+  expect(mapAutomationRefusalTarget("schedule.month_days")).toEqual({
+    area: "whenSchedule",
+    field: "monthDays",
+  });
+  expect(mapAutomationRefusalTarget("schedule.time")).toEqual({
+    area: "whenSchedule",
+    field: "time",
+  });
 });

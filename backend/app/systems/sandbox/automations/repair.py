@@ -115,11 +115,20 @@ def _extract_template_ids(raw: Any, out: list[UUID]) -> None:
     out.extend(field_ids)
 
 
-def _extract_condition_ids(cond: Any, out: list[UUID]) -> None:
+def _extract_condition_ids(
+    cond: Any, out_fields: list[UUID], out_groups: list[UUID] | None = None
+) -> None:
     if not isinstance(cond, dict):
         return
-    _extract_expr_field_ids(cond.get("left"), out)
-    _extract_expr_field_ids(cond.get("right"), out)
+    field_id = _parse_uuid(cond.get("field_id"))
+    if field_id is not None:
+        out_fields.append(field_id)
+    if out_groups is not None:
+        group_id = _parse_uuid(cond.get("group_id"))
+        if group_id is not None:
+            out_groups.append(group_id)
+    _extract_expr_field_ids(cond.get("left"), out_fields)
+    _extract_expr_field_ids(cond.get("right"), out_fields)
 
 
 def extract_rule_dependencies(rule: Automation) -> RuleDependencies:
@@ -136,7 +145,7 @@ def extract_rule_dependencies(rule: Automation) -> RuleDependencies:
     if rule.when_condition is not None:
         _extract_condition_ids(rule.when_condition, field_ids)
     for cond in rule.conditions or ():
-        _extract_condition_ids(cond, field_ids)
+        _extract_condition_ids(cond, field_ids, group_ids)
 
     for action in rule.actions or ():
         if not isinstance(action, dict):

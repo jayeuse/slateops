@@ -365,7 +365,7 @@ def create_record(
         event = enqueue_record_event(db, record, previous=None)
         notify_record_assignments(db, record, previous=None, fields=fields, readers=readers)
         settled = settle_or_409(
-            db, [RecordChange(record=record, previous_data=None, event=event)], fields
+            db, [RecordChange(record=record, event=event, created=True)], fields
         )
         return _finish_write_response(
             db, record, fields, "Unable to create record",

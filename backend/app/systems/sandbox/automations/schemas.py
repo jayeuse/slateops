@@ -10,9 +10,8 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
-    SerializerFunctionWrapHandler,
+    StrictInt,
     field_validator,
-    model_serializer,
     model_validator,
 )
 
@@ -33,9 +32,18 @@ def _trim_text(value: Any) -> Any:
     return value.strip() if isinstance(value, str) else value
 
 
-WhenKind = Literal["record-created", "field-changed", "threshold-crossed"]
+WhenKind = Literal[
+    "record-created",
+    "field-changed",
+    "threshold-crossed",
+    "date-reached",
+    "schedule",
+]
+ScheduleCadence = Literal["daily", "weekly", "monthly"]
 AutomationMatch = Literal["all", "any"]
 ConditionOperator = Literal["<", "<=", "=", "!=", ">", ">=", "empty", "not_empty"]
+WhoGroupOperator = Literal["in_group", "not_in_group"]
+WhoFieldOperator = Literal["is_field", "is_not_field"]
 AutomationRunState = Literal["succeeded", "failed", "stopped_loop", "skipped", "refused"]
 AutomationPostState = Literal["pending", "sent", "failed"]
 
@@ -46,7 +54,7 @@ class ConditionLiteral(BaseModel):
     literal: JsonValue
 
 
-class AutomationConditionInput(BaseModel):
+class AutomationFieldConditionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     left: str = Field(min_length=1, max_length=2_000)
@@ -57,6 +65,25 @@ class AutomationConditionInput(BaseModel):
     @classmethod
     def trim_left(cls, value: Any) -> Any:
         return _trim_text(value)
+
+
+class WhoGroupConditionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    who: WhoGroupOperator
+    group_id: UUID
+
+
+class WhoFieldConditionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    who: WhoFieldOperator
+    field_id: UUID
+
+
+AutomationConditionInput = (
+    AutomationFieldConditionInput | WhoGroupConditionInput | WhoFieldConditionInput
+)
 
 
 class LiteralValueSpec(BaseModel):
@@ -100,12 +127,21 @@ class CreateRecordValueInput(BaseModel):
     value: ActionValueSpec
 
 
+class ScheduleSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cadence: ScheduleCadence
+    time: str
+    weekday: StrictInt | None = None
+    month_days: list[StrictInt | Literal["last"]] | None = None
+
+
 class CreateRecordActionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["create_record"]
     module_id: UUID
-    link_field_id: UUID
+    link_field_id: UUID | None = None
     values: list[CreateRecordValueInput] = Field(default_factory=list, max_length=200)
 
 
@@ -174,6 +210,8 @@ class AutomationCreateRequest(BaseModel):
     when_kind: WhenKind
     when_field_id: UUID | None = None
     when_condition: AutomationConditionInput | None = None
+    when_offset_days: StrictInt | None = None
+    schedule: ScheduleSpec | None = None
     match: AutomationMatch = "all"
     conditions: list[AutomationConditionInput] = Field(
         default_factory=list, max_length=MAX_CONDITIONS
@@ -194,6 +232,8 @@ class AutomationUpdateRequest(BaseModel):
     when_kind: WhenKind | None = None
     when_field_id: UUID | None = None
     when_condition: AutomationConditionInput | None = None
+    when_offset_days: StrictInt | None = None
+    schedule: ScheduleSpec | None = None
     match: AutomationMatch | None = None
     conditions: list[AutomationConditionInput] | None = Field(
         default=None, max_length=MAX_CONDITIONS
@@ -237,6 +277,8 @@ class AutomationResponse(BaseModel):
     when_kind: WhenKind
     when_field_id: UUID | None
     when_condition: dict[str, Any] | None = None
+    when_offset_days: int | None = None
+    schedule: ScheduleSpec | None = None
     match: AutomationMatch
     conditions: list[dict[str, Any]]
     actions: list[dict[str, Any]]
@@ -278,7 +320,7 @@ class AutomationRunPostInfo(BaseModel):
 class AutomationRunResponse(BaseModel):
     id: UUID
     created_at: datetime
-    record_id: UUID
+    record_id: UUID | None
     record_title: str | None = None
     state: AutomationRunState
     message: str | None = None
@@ -337,100 +379,26 @@ class AutomationTargetsResponse(BaseModel):
     board: AutomationTargetBoard | None = None
     groups: list[AutomationTargetNamed]
     people: list[AutomationTargetNamed]
+    time_zone: str = "UTC"
 
 
-class AutomationTrialRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+def __getattr__(name: str) -> Any:
+    if name in {
+        "AutomationTrialRequest",
+        "AutomationTrialResponse",
+        "TrialBoardCardAction",
+        "TrialConditionResult",
+        "TrialCreateRecordAction",
+        "TrialDateInfo",
+        "TrialDateStatus",
+        "TrialNotifyAction",
+        "TrialNotifyRecipient",
+        "TrialPlannedAction",
+        "TrialPostAction",
+        "TrialRefusal",
+        "TrialSetFieldAction",
+    }:
+        from app.systems.sandbox.automations import trial_schemas
 
-    record_id: UUID
-    automation: AutomationCreateRequest
-
-
-class TrialConditionResult(BaseModel):
-    index: int = Field(ge=0)
-    met: bool
-    left_value: JsonValue = None
-
-
-class TrialSetFieldAction(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    index: int = Field(ge=0)
-    kind: Literal["set_field"] = "set_field"
-    field_id: UUID
-    from_value: JsonValue = Field(default=None, alias="from")
-    to: JsonValue = None
-    outcome: str
-    reason: str | None = None
-
-    @model_serializer(mode="wrap")
-    def _omit_null_reason(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data = dict(handler(self))
-        if data.get("reason") is None:
-            data.pop("reason", None)
-        return data
-
-
-class TrialCreateRecordAction(BaseModel):
-    index: int = Field(ge=0)
-    kind: Literal["create_record"] = "create_record"
-    module_id: UUID
-    link_field_id: UUID
-    values: dict[str, JsonValue] = Field(default_factory=dict)
-    outcome: str
-
-
-class TrialNotifyRecipient(BaseModel):
-    id: UUID
-    name: str
-
-
-class TrialNotifyAction(BaseModel):
-    index: int = Field(ge=0)
-    kind: Literal["notify"] = "notify"
-    recipient_count: int = Field(ge=0)
-    recipients: list[TrialNotifyRecipient] = Field(default_factory=list)
-    message: str
-    outcome: str
-
-
-class TrialPostAction(BaseModel):
-    index: int = Field(ge=0)
-    kind: Literal["post"] = "post"
-    channel_name: str
-    message: str
-    outcome: str
-
-
-class TrialBoardCardAction(BaseModel):
-    index: int = Field(ge=0)
-    kind: Literal["board_card"] = "board_card"
-    stage_name: str | None = None
-    title: str
-    description: str | None = None
-    outcome: str
-
-
-TrialPlannedAction = Annotated[
-    TrialSetFieldAction
-    | TrialCreateRecordAction
-    | TrialNotifyAction
-    | TrialPostAction
-    | TrialBoardCardAction,
-    Field(discriminator="kind"),
-]
-
-
-class TrialRefusal(BaseModel):
-    index: int = Field(ge=0)
-    code: str
-    message: str
-
-
-class AutomationTrialResponse(BaseModel):
-    when: str = "not_evaluated"
-    conditions_met: bool
-    conditions: list[TrialConditionResult] = Field(default_factory=list)
-    actions: list[TrialPlannedAction] = Field(default_factory=list)
-    refusals: list[TrialRefusal] = Field(default_factory=list)
-    guards_note: str = "Guards run when the rule runs."
+        return getattr(trial_schemas, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { wireField } from "../../helpers/wire";
 import { deskLicense, mockLicense, officeLicense } from "./license";
 import {
   calculatedFieldIds,
@@ -12,7 +13,24 @@ export const guardIds = {
   guard2: "00000000-0000-4000-8000-000000000d02",
   createdGuard: "00000000-0000-4000-8000-000000000d03",
   createdRecord: "00000000-0000-4000-8000-000000000d10",
+  status: "00000000-0000-4000-8000-000000000c31",
+  approver: "00000000-0000-4000-8000-000000000c32",
+  requestedBy: "00000000-0000-4000-8000-000000000c33",
+  draftOpt: "00000000-0000-4000-8000-000000000c41",
+  submittedOpt: "00000000-0000-4000-8000-000000000c42",
+  approvedOpt: "00000000-0000-4000-8000-000000000c43",
+  leadsGroup: "00000000-0000-4000-8000-000000000e24",
 } as const;
+
+export type SeededStatusMove = {
+  from: string | null;
+  to: string | null;
+  who: {
+    group_ids: string[];
+    user_field_ids: string[];
+    except_user_field_ids: string[];
+  };
+};
 
 export type SeededGuardCondition = {
   left: string;
@@ -24,11 +42,13 @@ export type SeededGuard = {
   id: string;
   module_id: string;
   name: string;
-  kind: "condition" | "required_when";
+  kind: "condition" | "required_when" | "status_path";
   severity: "refuse" | "warn";
   match: "all" | "any";
   conditions: SeededGuardCondition[];
   required_field_id: string | null;
+  status_field_id?: string | null;
+  moves?: SeededStatusMove[] | null;
   message: string;
   enabled: boolean;
   position: number;
@@ -54,6 +74,8 @@ export type InstallGuardsApiOptions = CalculatedFieldsApiOptions & {
   staleOnPatch?: boolean;
   guardListError?: boolean;
   guardRefusal?: { status: number; detail: unknown };
+  includeStatusPathFields?: boolean;
+  groups?: readonly { id: string; name: string }[];
 };
 
 const TIMESTAMP = "2026-04-01T12:00:00Z";
@@ -239,7 +261,65 @@ export async function installGuardsApi(
   page: Page,
   options: InstallGuardsApiOptions = {},
 ) {
-  await installCalculatedFieldsApi(page, options);
+  const statusExtraFields = options.includeStatusPathFields
+    ? [
+        wireField({
+          id: guardIds.status,
+          module_id: guardIds.module,
+          name: "Status",
+          type: "select",
+          position: 3,
+          config: {
+            options: [
+              { id: guardIds.draftOpt, label: "Draft" },
+              { id: guardIds.submittedOpt, label: "Submitted" },
+              { id: guardIds.approvedOpt, label: "Approved" },
+            ],
+          },
+        }),
+        wireField({
+          id: guardIds.approver,
+          module_id: guardIds.module,
+          name: "Approver",
+          type: "user",
+          position: 4,
+        }),
+        wireField({
+          id: guardIds.requestedBy,
+          module_id: guardIds.module,
+          name: "Requested by",
+          type: "user",
+          position: 5,
+        }),
+      ]
+    : [];
+
+  await installCalculatedFieldsApi(page, {
+    ...options,
+    extraFields: [...(options.extraFields ?? []), ...statusExtraFields],
+  });
+
+  if (options.groups !== undefined || options.includeStatusPathFields) {
+    await page.route(
+      "**/api/modules/*/automation-targets*",
+      async (route: Route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        return route.fulfill({
+          json: {
+            modules: [],
+            channels: [],
+            board: null,
+            groups: [
+              ...(options.groups ?? [
+                { id: guardIds.leadsGroup, name: "Leads" },
+              ]),
+            ],
+            people: [],
+          },
+        });
+      },
+    );
+  }
 
   const guards: SeededGuard[] = [...(options.initialGuards ?? [])];
   const initialRecord: {
@@ -344,7 +424,12 @@ export async function installGuardsApi(
         match: (body.match as SeededGuard["match"]) ?? "all",
         conditions: (body.conditions as SeededGuardCondition[]) ?? [],
         required_field_id: (body.required_field_id as string | null) ?? null,
-        message: String(body.message ?? ""),
+        status_field_id: (body.status_field_id as string | null) ?? null,
+        moves: (body.moves as SeededStatusMove[] | null) ?? null,
+        message:
+          body.kind === "status_path"
+            ? String(body.name ?? "Status path")
+            : String(body.message ?? ""),
         enabled: body.enabled === undefined ? true : Boolean(body.enabled),
         position: guardState.guards.length,
         added_by_department_id: guardIds.department,
@@ -431,10 +516,21 @@ export async function installGuardsApi(
           body.required_field_id !== undefined
             ? (body.required_field_id as string | null)
             : guardState.guards[index]!.required_field_id,
+        status_field_id:
+          body.status_field_id !== undefined
+            ? (body.status_field_id as string | null)
+            : (guardState.guards[index]!.status_field_id ?? null),
+        moves:
+          body.moves !== undefined
+            ? (body.moves as SeededStatusMove[] | null)
+            : (guardState.guards[index]!.moves ?? null),
         message:
           body.message !== undefined
             ? String(body.message)
-            : guardState.guards[index]!.message,
+            : guardState.guards[index]!.kind === "status_path" &&
+                body.name !== undefined
+              ? String(body.name)
+              : guardState.guards[index]!.message,
         enabled:
           body.enabled !== undefined
             ? Boolean(body.enabled)

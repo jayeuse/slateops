@@ -40,7 +40,11 @@ function listSchema<Item extends z.ZodType>(item: Item) {
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
-export const guardKindSchema = z.enum(["condition", "required_when"]);
+export const guardKindSchema = z.enum([
+  "condition",
+  "required_when",
+  "status_path",
+]);
 export const guardSeveritySchema = z.enum(["refuse", "warn"]);
 export const guardMatchSchema = z.enum(["all", "any"]);
 export const guardOperatorSchema = z.enum([
@@ -58,6 +62,64 @@ export type GuardKind = z.output<typeof guardKindSchema>;
 export type GuardSeverity = z.output<typeof guardSeveritySchema>;
 export type GuardMatch = z.output<typeof guardMatchSchema>;
 export type GuardOperator = z.output<typeof guardOperatorSchema>;
+
+const statusMoveWhoWireSchema = z
+  .object({
+    group_ids: z.array(uuidSchema).default([]),
+    user_field_ids: z.array(uuidSchema).default([]),
+    except_user_field_ids: z.array(uuidSchema).default([]),
+  })
+  .strict()
+  .transform(({ group_ids, user_field_ids, except_user_field_ids }) => ({
+    groupIds: group_ids,
+    userFieldIds: user_field_ids,
+    exceptUserFieldIds: except_user_field_ids,
+  }));
+
+const statusMoveWireSchema = z
+  .object({
+    from: uuidSchema.nullable(),
+    to: uuidSchema.nullable(),
+    who: statusMoveWhoWireSchema.optional(),
+  })
+  .strict()
+  .transform(({ from, to, who }) => ({
+    from,
+    to,
+    who: who ?? {
+      groupIds: [],
+      userFieldIds: [],
+      exceptUserFieldIds: [],
+    },
+  }));
+
+export type StatusMoveWho = z.output<typeof statusMoveWhoWireSchema>;
+export type StatusMove = z.output<typeof statusMoveWireSchema>;
+
+const statusMoveWhoInputSchema = z
+  .object({
+    groupIds: z.array(uuidSchema).default([]),
+    userFieldIds: z.array(uuidSchema).default([]),
+    exceptUserFieldIds: z.array(uuidSchema).default([]),
+  })
+  .strict();
+
+const statusMoveInputSchema = z
+  .object({
+    from: uuidSchema.nullable(),
+    to: uuidSchema.nullable(),
+    who: statusMoveWhoInputSchema.optional(),
+  })
+  .strict()
+  .transform(({ from, to, who }) => ({
+    from,
+    to,
+    who: who ?? {
+      groupIds: [],
+      userFieldIds: [],
+      exceptUserFieldIds: [],
+    },
+  }));
 
 const guardLiteralSchema = z
   .object({
@@ -103,6 +165,8 @@ const guardResponseSchema = z
     match: guardMatchSchema,
     conditions: z.array(guardConditionSchema),
     required_field_id: uuidSchema.nullable(),
+    status_field_id: uuidSchema.nullable().optional(),
+    moves: z.array(statusMoveWireSchema).nullable().optional(),
     message: z.string().min(1).max(200),
     enabled: z.boolean(),
     position: z.number().int().min(0),
@@ -124,6 +188,8 @@ const guardResponseSchema = z
     match: guard.match,
     conditions: guard.conditions,
     requiredFieldId: guard.required_field_id,
+    statusFieldId: guard.status_field_id ?? null,
+    moves: guard.moves ?? null,
     message: guard.message,
     enabled: guard.enabled,
     position: guard.position,
@@ -143,14 +209,71 @@ const createGuardInputSchema = z
     moduleId: uuidSchema,
     name: z.string().trim().min(1).max(120),
     kind: guardKindSchema,
-    severity: guardSeveritySchema,
-    match: guardMatchSchema,
-    conditions: z.array(guardConditionSchema).min(1).max(10),
-    requiredFieldId: uuidSchema.nullable(),
-    message: z.string().trim().min(1).max(200),
-    enabled: z.boolean(),
+    severity: guardSeveritySchema.default("refuse"),
+    match: guardMatchSchema.default("all"),
+    conditions: z.array(guardConditionSchema).max(10).default([]),
+    requiredFieldId: uuidSchema.nullable().optional(),
+    statusFieldId: uuidSchema.nullable().optional(),
+    moves: z.array(statusMoveInputSchema).max(50).nullable().optional(),
+    message: z.string().trim().min(1).max(200).nullable().optional(),
+    enabled: z.boolean().default(true),
   })
-  .strict();
+  .strict()
+  .superRefine((input, context) => {
+    if (input.kind === "status_path") {
+      if (input.severity !== "refuse") {
+        context.addIssue({
+          code: "custom",
+          message: "Status paths must have severity 'refuse'",
+        });
+      }
+      if (input.conditions.length > 0) {
+        context.addIssue({
+          code: "custom",
+          message: "Status paths cannot define conditions",
+        });
+      }
+      if (input.requiredFieldId) {
+        context.addIssue({
+          code: "custom",
+          message: "Status paths cannot define requiredFieldId",
+        });
+      }
+      if (!input.statusFieldId) {
+        context.addIssue({
+          code: "custom",
+          message: "statusFieldId is required for status_path guards",
+        });
+      }
+      if (!input.moves || input.moves.length === 0) {
+        context.addIssue({
+          code: "custom",
+          message: "At least one move is required for status_path guards",
+        });
+      }
+      return;
+    }
+
+    if (input.conditions.length === 0) {
+      context.addIssue({
+        code: "custom",
+        message: "At least one condition is required",
+      });
+    }
+    if (!input.message) {
+      context.addIssue({
+        code: "custom",
+        message: "message is required for this guard kind",
+      });
+    }
+    if (input.statusFieldId != null || input.moves != null) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "statusFieldId and moves are only allowed for status_path guards",
+      });
+    }
+  });
 
 const updateGuardInputSchema = z
   .object({
@@ -160,8 +283,10 @@ const updateGuardInputSchema = z
     kind: guardKindSchema.optional(),
     severity: guardSeveritySchema.optional(),
     match: guardMatchSchema.optional(),
-    conditions: z.array(guardConditionSchema).min(1).max(10).optional(),
+    conditions: z.array(guardConditionSchema).max(10).optional(),
     requiredFieldId: uuidSchema.nullable().optional(),
+    statusFieldId: uuidSchema.nullable().optional(),
+    moves: z.array(statusMoveInputSchema).min(1).max(50).nullable().optional(),
     message: z.string().trim().min(1).max(200).optional(),
     enabled: z.boolean().optional(),
   })
@@ -174,6 +299,8 @@ const updateGuardInputSchema = z
       input.match === undefined &&
       input.conditions === undefined &&
       input.requiredFieldId === undefined &&
+      input.statusFieldId === undefined &&
+      input.moves === undefined &&
       input.message === undefined &&
       input.enabled === undefined
     ) {
@@ -221,27 +348,54 @@ export async function listModuleGuards(
   return items;
 }
 
+function serializeStatusMove(move: StatusMove) {
+  return {
+    from: move.from,
+    to: move.to,
+    who: {
+      group_ids: move.who.groupIds,
+      user_field_ids: move.who.userFieldIds,
+      except_user_field_ids: move.who.exceptUserFieldIds,
+    },
+  };
+}
+
 /** Creates a synchronous guard on a module (spec 3.4). */
 export async function createModuleGuard(
   input: CreateModuleGuardInput,
 ): Promise<ModuleGuard> {
   const parsed = createGuardInputSchema.parse(input);
+  const body =
+    parsed.kind === "status_path"
+      ? {
+          name: parsed.name,
+          kind: parsed.kind,
+          severity: parsed.severity,
+          match: parsed.match,
+          conditions: [],
+          required_field_id: null,
+          status_field_id: parsed.statusFieldId ?? null,
+          moves: (parsed.moves ?? []).map(serializeStatusMove),
+          ...(parsed.message ? { message: parsed.message } : {}),
+          enabled: parsed.enabled,
+        }
+      : {
+          name: parsed.name,
+          kind: parsed.kind,
+          severity: parsed.severity,
+          match: parsed.match,
+          conditions: parsed.conditions,
+          required_field_id: parsed.requiredFieldId ?? null,
+          message: parsed.message,
+          enabled: parsed.enabled,
+        };
   const created = await apiFetch(
     moduleGuardsPath(parsed.moduleId),
     guardResponseSchema,
     {
       method: "POST",
       cache: "no-store",
-      body: JSON.stringify({
-        name: parsed.name,
-        kind: parsed.kind,
-        severity: parsed.severity,
-        match: parsed.match,
-        conditions: parsed.conditions,
-        required_field_id: parsed.requiredFieldId,
-        message: parsed.message,
-        enabled: parsed.enabled,
-      }),
+      body: JSON.stringify(body),
     },
   );
   if (created.moduleId !== parsed.moduleId || created.isDeleted) {
@@ -263,6 +417,13 @@ export async function updateModuleGuard(
   if (parsed.conditions !== undefined) body.conditions = parsed.conditions;
   if (parsed.requiredFieldId !== undefined) {
     body.required_field_id = parsed.requiredFieldId;
+  }
+  if (parsed.statusFieldId !== undefined) {
+    body.status_field_id = parsed.statusFieldId;
+  }
+  if (parsed.moves !== undefined) {
+    body.moves =
+      parsed.moves === null ? null : parsed.moves.map(serializeStatusMove);
   }
   if (parsed.message !== undefined) body.message = parsed.message;
   if (parsed.enabled !== undefined) body.enabled = parsed.enabled;
@@ -410,9 +571,23 @@ export function referenceableSaveError(error: unknown): unknown {
   return getGuardRefusal(error) ? undefined : error;
 }
 
+export type GuardInvalidReason =
+  | "status_field_invalid"
+  | "move_invalid"
+  | "user_field_invalid"
+  | "group_not_manageable"
+  | "start_person_field"
+  | "default_not_allowed"
+  | "kind_change_not_allowed"
+  | (string & {});
+
 const moduleGuardConflictSchema = z
   .object({
-    code: z.enum(["guard_name_conflict", "limit_reached"]),
+    code: z.enum([
+      "guard_name_conflict",
+      "limit_reached",
+      "status_path_exists",
+    ]),
     message: z.string(),
   })
   .passthrough();
@@ -421,6 +596,7 @@ const moduleGuardInvalidSchema = z
   .object({
     code: z.literal("guard_invalid"),
     message: z.string(),
+    reason: z.string().min(1).optional(),
   })
   .passthrough();
 
@@ -429,11 +605,16 @@ export type ModuleGuardRefusal =
   | { kind: "stale_guard"; status: 412; message: string }
   | { kind: "missing_precondition"; status: 428; message: string }
   | {
-      kind: "guard_name_conflict" | "limit_reached";
-      code: "guard_name_conflict" | "limit_reached";
+      kind: "guard_name_conflict" | "limit_reached" | "status_path_exists";
+      code: "guard_name_conflict" | "limit_reached" | "status_path_exists";
       message: string;
     }
-  | { kind: "guard_invalid"; code: "guard_invalid"; message: string };
+  | {
+      kind: "guard_invalid";
+      code: "guard_invalid";
+      message: string;
+      reason?: GuardInvalidReason;
+    };
 
 /** Classifies refusals from the module guard management routes (spec 3.4). */
 export function getModuleGuardRefusal(
@@ -470,6 +651,9 @@ export function getModuleGuardRefusal(
         kind: "guard_invalid",
         code: "guard_invalid",
         message: invalid.data.message,
+        ...(invalid.data.reason !== undefined
+          ? { reason: invalid.data.reason }
+          : {}),
       };
     }
   }

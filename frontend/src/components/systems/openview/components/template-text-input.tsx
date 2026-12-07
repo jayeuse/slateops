@@ -19,6 +19,7 @@ export type TemplateTextInputProps = {
   rows?: number;
   placeholder?: string;
   disabled?: boolean;
+  recordless?: boolean;
   validation?: TemplateValidationResult;
   error?: string | null;
   textareaRef?: (node: HTMLTextAreaElement | null) => void;
@@ -73,6 +74,7 @@ export function TemplateTextInput({
   rows = 3,
   placeholder,
   disabled = false,
+  recordless = false,
   validation,
   error,
   textareaRef,
@@ -151,7 +153,7 @@ export function TemplateTextInput({
       {displayError ? (
         <FieldInlineAlert id={errorId} message={displayError} />
       ) : null}
-      {ownChips.length > 0 ? (
+      {!recordless && ownChips.length > 0 ? (
         <div
           role="group"
           aria-label="Insert a field"
@@ -170,7 +172,7 @@ export function TemplateTextInput({
           ))}
         </div>
       ) : null}
-      {linkedChips.length > 0 ? (
+      {!recordless && linkedChips.length > 0 ? (
         <div
           role="group"
           aria-label="Linked record fields"

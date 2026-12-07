@@ -228,13 +228,13 @@ def load_field_with_calculated_cache(db: Session, field_id: UUID) -> Field | Non
         return db.get(Field, field_id)
     from app.systems.sandbox.calculated import rollups
     from app.systems.sandbox.guards.evaluate import remember_org_has_guards
-    from app.systems.sandbox.guards.models import ModuleGuard
+    from app.systems.sandbox.guards.models import ModuleGuard, enforced_guard_clause
 
     has_guards_col = exists(
         select(1).where(
             ModuleGuard.org_id == org_id,
             ModuleGuard.is_deleted.is_(False),
-            ModuleGuard.enabled.is_(True),
+            enforced_guard_clause(),
         )
     ).label("has_guards")
     result_rows = list(

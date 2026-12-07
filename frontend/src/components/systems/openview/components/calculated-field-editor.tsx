@@ -60,20 +60,17 @@ import {
   type BuilderDraft,
 } from "../domain/calculated-builder";
 import {
-  CALCULATED_FIELD_FUNCTIONS,
+  CALCULATED_FORMULA_FUNCTIONS,
   calculatedEditorExpression,
+  checkCalculatedExpression,
   formatD9Warning,
   linkInsertables,
-  operandOptions,
   refusalMarks,
+  writeOperandOptions,
+  type CalculatedExpressionCheck,
   type CalculatedLinkContext,
   type LinkInsertable,
 } from "../domain/calculated-expression";
-import {
-  checkExpression,
-  type ExpressionCheck,
-  type ExpressionColumn,
-} from "../domain/sheet-expression";
 import {
   AutomationSheet,
   AutomationSheetFrame,
@@ -128,123 +125,15 @@ async function fetchFieldWithRevision(
   return readCalculatedFieldRevision(moduleId, fieldId, signal);
 }
 
-function normalizeCountCalls(
-  text: string,
-): { ok: true; rewritten: string } | { ok: false; check: ExpressionCheck } {
-  let out = "";
-  let index = 0;
-  while (index < text.length) {
-    const char = text[index]!;
-    if (char === "{") {
-      const end = text.indexOf("}", index);
-      if (end < 0) return { ok: true, rewritten: out + text.slice(index) };
-      out += text.slice(index, end + 1);
-      index = end + 1;
-      continue;
-    }
-    if (/[a-zA-Z_]/.test(char)) {
-      let end = index;
-      while (end < text.length && /[a-zA-Z0-9_]/.test(text[end]!)) end += 1;
-      const word = text.slice(index, end);
-      let ws = end;
-      while (ws < text.length && /\s/.test(text[ws]!)) ws += 1;
-      if (word.toUpperCase() === "COUNT" && text[ws] === "(") {
-        let depth = 1;
-        let cursor = ws + 1;
-        let commas = 0;
-        let hasContent = false;
-        while (cursor < text.length && depth > 0) {
-          const ch = text[cursor]!;
-          if (ch === "{") {
-            hasContent = true;
-            const closeBrace = text.indexOf("}", cursor);
-            if (closeBrace < 0) break;
-            cursor = closeBrace + 1;
-            continue;
-          }
-          if (ch === "(") depth += 1;
-          else if (ch === ")") depth -= 1;
-          else if (depth === 1 && (ch === "," || ch === ";")) commas += 1;
-          else if (!/\s/.test(ch)) hasContent = true;
-          cursor += 1;
-        }
-        if (depth > 0) {
-          return {
-            ok: false,
-            check: {
-              ok: false,
-              reason: "syntax",
-              words: "COUNT( is missing its ).",
-              names: [],
-            },
-          };
-        }
-        if (!hasContent || commas > 0) {
-          return {
-            ok: false,
-            check: {
-              ok: false,
-              reason: "arguments",
-              words: "COUNT takes one link, such as COUNT({Paylists}).",
-              names: [],
-            },
-          };
-        }
-        out += "SUM";
-        index = end;
-        continue;
-      }
-      out += word;
-      index = end;
-      continue;
-    }
-    out += char;
-    index += 1;
-  }
-  return { ok: true, rewritten: out };
-}
-
 /**
- * Reuses `checkExpression` with field ids as keys and `"."` as the decimal
- * mark to catch syntax errors locally while leaving field/type/graph authority
- * to the server. Supports `COUNT` in addition to sheet functions.
+ * Checks calculated-field syntax locally with `"."` as the decimal mark while
+ * leaving field-type, link, and graph authority to the server.
  */
 export function localCalculatedSyntaxCheck(
   text: string,
   fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[],
-): ExpressionCheck {
-  if (/\{\s*\}/.test(text)) {
-    return {
-      ok: false,
-      reason: "syntax",
-      words: "Enter a field name inside {}.",
-      names: [],
-    };
-  }
-  const normalized = normalizeCountCalls(text);
-  if (!normalized.ok) return normalized.check;
-
-  const knownNames = new Set(
-    fields.map((field) => field.name.trim().toLowerCase()),
-  );
-  const columns: ExpressionColumn[] = fields.map((field) => ({
-    key: field.id,
-    name: field.name,
-    numeric: true,
-  }));
-  // Keep unknown `{Name}` and link path placeholders out of `unknown_column`
-  // so the parser still catches syntax errors immediately and the server owns
-  // missing names.
-  for (const match of text.matchAll(/\{([^}]*)\}/g)) {
-    const raw = match[1].trim();
-    if (!raw) continue;
-    const folded = raw.toLowerCase();
-    if (!knownNames.has(folded)) {
-      knownNames.add(folded);
-      columns.push({ key: "__unknown__", name: raw, numeric: true });
-    }
-  }
-  return checkExpression(normalized.rewritten, columns, ".");
+): CalculatedExpressionCheck {
+  return checkCalculatedExpression(text, fields);
 }
 
 /** Formats the preview line using the loaded row title when present. */
@@ -600,7 +489,7 @@ export function CalculatedFieldEditorBody({
             snippet: `{${field.name}}`,
           }))}
           linkedInsertables={linkedInsertables}
-          functions={CALCULATED_FIELD_FUNCTIONS}
+          functions={CALCULATED_FORMULA_FUNCTIONS}
           result={resultLine}
           warnings={warningsSlot}
           refusal={expressionRefusal}
@@ -1209,7 +1098,11 @@ export function CalculatedFieldEditor({
   }
 
   const operandFields = useMemo(
-    () => operandOptions(fields, mode === "edit" ? activeField?.id : undefined),
+    () =>
+      writeOperandOptions(
+        fields,
+        mode === "edit" ? activeField?.id : undefined,
+      ),
     [fields, mode, activeField?.id],
   );
 

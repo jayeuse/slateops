@@ -181,6 +181,7 @@ function ValueSpecEditor({
   numericSourceFields,
   people,
   disabled,
+  recordless = false,
   error,
   onChange,
 }: {
@@ -194,6 +195,7 @@ function ValueSpecEditor({
   numericSourceFields: readonly OpenViewDataSourceField[];
   people?: readonly { id: string; name: string }[];
   disabled: boolean;
+  recordless?: boolean;
   error?: string;
   onChange: (next: {
     valueMode: "literal" | "copy" | "expression";
@@ -209,50 +211,68 @@ function ValueSpecEditor({
   const effective = targetField
     ? openViewEffectiveFieldType(targetField)
     : "text";
-  const allowExpression = NUMERIC_TYPES.has(effective);
+  const allowExpression = !recordless && NUMERIC_TYPES.has(effective);
   const copyCandidates = compatibleCompareFields(targetField, allFields);
+  const fixedOnly = recordless && valueMode === "literal";
+  const effectiveError =
+    error ??
+    (recordless && valueMode !== "literal"
+      ? "Not available on a schedule"
+      : undefined);
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-end">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={modeId} className="text-muted-foreground text-xs">
-            Value source
-          </label>
-          <NativeSelect
-            id={modeId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-            value={valueMode}
-            disabled={disabled}
-            onChange={(event) => {
-              const nextMode = event.target.value as
-                "literal" | "copy" | "expression";
-              onChange({
-                valueMode: nextMode,
-                literal:
-                  nextMode === "literal"
-                    ? defaultGuardLiteralForField(targetField)
-                    : "",
-                copyFieldId:
-                  nextMode === "copy" ? (copyCandidates[0]?.id ?? "") : "",
-                expression: nextMode === "expression" ? expression : "",
-              });
-            }}
-          >
-            <NativeSelectOption value="literal">Fixed value</NativeSelectOption>
-            <NativeSelectOption
-              value="copy"
-              disabled={copyCandidates.length === 0}
+      <div
+        className={
+          fixedOnly
+            ? "flex flex-col gap-1"
+            : "grid grid-cols-1 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-end"
+        }
+      >
+        {!fixedOnly ? (
+          <div className="flex flex-col gap-1">
+            <label htmlFor={modeId} className="text-muted-foreground text-xs">
+              Value source
+            </label>
+            <NativeSelect
+              id={modeId}
+              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              value={valueMode}
+              disabled={disabled}
+              onChange={(event) => {
+                const nextMode = event.target.value as
+                  "literal" | "copy" | "expression";
+                onChange({
+                  valueMode: nextMode,
+                  literal:
+                    nextMode === "literal"
+                      ? defaultGuardLiteralForField(targetField)
+                      : "",
+                  copyFieldId:
+                    nextMode === "copy" ? (copyCandidates[0]?.id ?? "") : "",
+                  expression: nextMode === "expression" ? expression : "",
+                });
+              }}
             >
-              Copy a field
-            </NativeSelectOption>
-            {allowExpression ? (
-              <NativeSelectOption value="expression">
-                Expression
+              <NativeSelectOption value="literal">
+                Fixed value
               </NativeSelectOption>
-            ) : null}
-          </NativeSelect>
-        </div>
+              {!recordless || valueMode === "copy" ? (
+                <NativeSelectOption
+                  value="copy"
+                  disabled={recordless || copyCandidates.length === 0}
+                >
+                  Copy a field
+                </NativeSelectOption>
+              ) : null}
+              {allowExpression || valueMode === "expression" ? (
+                <NativeSelectOption value="expression" disabled={recordless}>
+                  Expression
+                </NativeSelectOption>
+              ) : null}
+            </NativeSelect>
+          </div>
+        ) : null}
 
         {valueMode === "copy" ? (
           <div className="flex flex-col gap-1">
@@ -312,7 +332,7 @@ function ValueSpecEditor({
           value={expression}
           numericFields={numericSourceFields}
           disabled={disabled}
-          error={error}
+          error={effectiveError}
           onChange={(nextExpr) =>
             onChange({
               valueMode: "expression",
@@ -322,8 +342,8 @@ function ValueSpecEditor({
             })
           }
         />
-      ) : error ? (
-        <FieldInlineAlert message={error} />
+      ) : effectiveError ? (
+        <FieldInlineAlert message={effectiveError} />
       ) : null}
     </div>
   );
@@ -348,6 +368,7 @@ export type RuleActionEditorsProps = {
   validateTemplate: (text: string) => TemplateValidationResult;
   actionErrors?: Readonly<Record<number, ActionFieldErrors>>;
   disabled?: boolean;
+  recordless?: boolean;
   onChangeAction: (index: number, next: AutomationActionDraft) => void;
   onMoveAction: (index: number, direction: "up" | "down") => void;
   onRemoveAction: (index: number) => void;
@@ -371,6 +392,7 @@ export function RuleActionEditors({
   validateTemplate,
   actionErrors = {},
   disabled = false,
+  recordless = false,
   onChangeAction,
   onMoveAction,
   onRemoveAction,
@@ -510,6 +532,7 @@ export function RuleActionEditors({
                   numericSourceFields={numericSourceFields}
                   people={targets?.people}
                   disabled={disabled}
+                  recordless={recordless}
                   error={errors.value}
                   onChange={(nextVal) =>
                     onChangeAction(index, {
@@ -552,6 +575,7 @@ export function RuleActionEditors({
                   people={targets?.people}
                   errors={errors}
                   disabled={disabled}
+                  recordless={recordless}
                   firstSelectRef={index === 0 ? firstActionRef : undefined}
                   onChange={(next) => onChangeAction(index, next)}
                 />
@@ -636,7 +660,8 @@ export function RuleActionEditors({
                       </fieldset>
                     ) : null}
 
-                    {userFields.length > 0 ? (
+                    {userFields.length > 0 &&
+                    (!recordless || action.userFieldIds.length > 0) ? (
                       <fieldset className="flex flex-col gap-1.5">
                         <legend className="text-muted-foreground text-xs font-medium">
                           Person fields on this record
@@ -666,6 +691,9 @@ export function RuleActionEditors({
                             </label>
                           ))}
                         </div>
+                        {recordless && action.userFieldIds.length > 0 ? (
+                          <FieldInlineAlert message="Not available on a schedule" />
+                        ) : null}
                       </fieldset>
                     ) : null}
                   </div>
@@ -678,6 +706,7 @@ export function RuleActionEditors({
                   value={action.message}
                   maxLength={300}
                   disabled={disabled}
+                  recordless={recordless}
                   ownChips={ownTemplateChips}
                   linkedChips={linkedTemplateChips}
                   validation={validateTemplate(action.message)}
@@ -742,6 +771,7 @@ export function RuleActionEditors({
                   value={action.message}
                   maxLength={1000}
                   disabled={disabled}
+                  recordless={recordless}
                   ownChips={ownTemplateChips}
                   linkedChips={linkedTemplateChips}
                   validation={validateTemplate(action.message)}
@@ -806,6 +836,7 @@ export function RuleActionEditors({
                   maxLength={200}
                   rows={2}
                   disabled={disabled}
+                  recordless={recordless}
                   ownChips={ownTemplateChips}
                   linkedChips={linkedTemplateChips}
                   validation={validateTemplate(action.title)}
@@ -821,6 +852,7 @@ export function RuleActionEditors({
                   maxLength={5000}
                   rows={2}
                   disabled={disabled}
+                  recordless={recordless}
                   ownChips={ownTemplateChips}
                   linkedChips={linkedTemplateChips}
                   validation={validateTemplate(action.description)}
@@ -832,7 +864,13 @@ export function RuleActionEditors({
               </div>
             ) : null}
 
-            {errors.form ? <FieldInlineAlert message={errors.form} /> : null}
+            {recordless && action.kind === "set_field" ? (
+              <FieldInlineAlert
+                message={errors.form ?? "Not available on a schedule"}
+              />
+            ) : errors.form ? (
+              <FieldInlineAlert message={errors.form} />
+            ) : null}
           </div>
         );
       })}
@@ -850,6 +888,7 @@ function CreateRecordActionBody({
   people,
   errors,
   disabled,
+  recordless = false,
   firstSelectRef,
   onChange,
 }: {
@@ -862,6 +901,7 @@ function CreateRecordActionBody({
   people?: readonly { id: string; name: string }[];
   errors: ActionFieldErrors;
   disabled: boolean;
+  recordless?: boolean;
   firstSelectRef?: (node: HTMLElement | null) => void;
   onChange: (
     next: Extract<AutomationActionDraft, { kind: "create_record" }>,
@@ -876,7 +916,13 @@ function CreateRecordActionBody({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div
+        className={
+          recordless
+            ? "flex flex-col gap-1"
+            : "grid grid-cols-1 gap-2 sm:grid-cols-2"
+        }
+      >
         <div className="flex flex-col gap-1">
           <label
             htmlFor={`${actionPrefix}-mod`}
@@ -897,7 +943,9 @@ function CreateRecordActionBody({
               onChange({
                 kind: "create_record",
                 moduleId: nextModId,
-                linkFieldId: nextMod?.linksToThis[0]?.id ?? "",
+                linkFieldId: recordless
+                  ? ""
+                  : (nextMod?.linksToThis[0]?.id ?? ""),
                 values: [],
               });
             }}
@@ -914,39 +962,41 @@ function CreateRecordActionBody({
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor={`${actionPrefix}-link`}
-            className="text-muted-foreground text-xs"
-          >
-            Link back to {moduleName}
-          </label>
-          <NativeSelect
-            id={`${actionPrefix}-link`}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-            value={action.linkFieldId}
-            disabled={disabled || !selectedModule}
-            aria-invalid={errors.linkFieldId ? true : undefined}
-            onChange={(event) =>
-              onChange({ ...action, linkFieldId: event.target.value })
-            }
-          >
-            <NativeSelectOption value="">Select a link</NativeSelectOption>
-            {availableLinks.map((link) => (
-              <NativeSelectOption key={link.id} value={link.id}>
-                {link.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {selectedModule && availableLinks.length === 0 ? (
-            <p className="text-warn-text text-xs">
-              Add a link from {selectedModule.name} to {moduleName} first.
-            </p>
-          ) : null}
-          {errors.linkFieldId ? (
-            <FieldInlineAlert message={errors.linkFieldId} />
-          ) : null}
-        </div>
+        {!recordless ? (
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor={`${actionPrefix}-link`}
+              className="text-muted-foreground text-xs"
+            >
+              Link back to {moduleName}
+            </label>
+            <NativeSelect
+              id={`${actionPrefix}-link`}
+              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              value={action.linkFieldId}
+              disabled={disabled || !selectedModule}
+              aria-invalid={errors.linkFieldId ? true : undefined}
+              onChange={(event) =>
+                onChange({ ...action, linkFieldId: event.target.value })
+              }
+            >
+              <NativeSelectOption value="">Select a link</NativeSelectOption>
+              {availableLinks.map((link) => (
+                <NativeSelectOption key={link.id} value={link.id}>
+                  {link.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            {selectedModule && availableLinks.length === 0 ? (
+              <p className="text-warn-text text-xs">
+                Add a link from {selectedModule.name} to {moduleName} first.
+              </p>
+            ) : null}
+            {errors.linkFieldId ? (
+              <FieldInlineAlert message={errors.linkFieldId} />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {selectedModule && writableTargetFields.length > 0 ? (
@@ -1068,6 +1118,7 @@ function CreateRecordActionBody({
                   numericSourceFields={numericSourceFields}
                   people={people}
                   disabled={disabled}
+                  recordless={recordless}
                   onChange={(nextVal) =>
                     onChange({
                       ...action,

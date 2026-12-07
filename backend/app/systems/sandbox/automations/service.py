@@ -42,6 +42,8 @@ from app.systems.sandbox.automations.schemas import (
     AutomationTargetsResponse,
     AutomationUpdateRequest,
 )
+from app.systems.sandbox.automations.validate_time import merge_when_update
+from app.systems.sandbox.calculated.clock import organization_zone
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import record_title
@@ -143,6 +145,8 @@ def apply_automation_update(
         "when_kind",
         "when_field_id",
         "when_condition",
+        "when_offset_days",
+        "schedule",
         "match",
         "conditions",
         "actions",
@@ -156,23 +160,7 @@ def apply_automation_update(
             "Repair this automation before enabling it",
         )
 
-    next_when_kind = payload.when_kind if payload.when_kind is not None else rule.when_kind
-    if "when_field_id" in payload.model_fields_set:
-        next_when_field_id = payload.when_field_id
-    elif payload.when_kind == "record-created":
-        next_when_field_id = None
-    else:
-        next_when_field_id = rule.when_field_id
-
-    if "when_condition" in payload.model_fields_set:
-        next_when_condition: AutomationConditionInput | dict[str, Any] | None = (
-            payload.when_condition
-        )
-    elif payload.when_kind in {"record-created", "field-changed"}:
-        next_when_condition = None
-    else:
-        next_when_condition = rule.when_condition
-
+    when_inputs = merge_when_update(payload, rule)
     next_match = payload.match if payload.match is not None else rule.match
     next_conditions: list[AutomationConditionInput | dict[str, Any]] = (
         list(payload.conditions) if payload.conditions is not None else list(rule.conditions)
@@ -183,9 +171,7 @@ def apply_automation_update(
 
     candidate = AutomationCreateRequest.model_validate({
         "name": next_name,
-        "when_kind": next_when_kind,
-        "when_field_id": next_when_field_id,
-        "when_condition": next_when_condition,
+        **when_inputs,
         "match": next_match,
         "conditions": next_conditions,
         "actions": next_actions,
@@ -204,6 +190,8 @@ def apply_automation_update(
     rule.when_kind = validated["when_kind"]
     rule.when_field_id = validated["when_field_id"]
     rule.when_condition = validated["when_condition"]
+    rule.when_offset_days = validated.get("when_offset_days")
+    rule.schedule = validated.get("schedule")
     rule.match = next_match
     rule.conditions = validated["conditions"]
     rule.actions = new_actions
@@ -266,6 +254,8 @@ def automation_response(
             "when_kind": rule.when_kind,
             "when_field_id": rule.when_field_id,
             "when_condition": rule.when_condition,
+            "when_offset_days": rule.when_offset_days,
+            "schedule": rule.schedule,
             "match": rule.match,
             "conditions": list(rule.conditions),
             "actions": list(rule.actions),
@@ -329,7 +319,8 @@ def build_run_responses(
 
     titles: dict[UUID, str] = {}
     if can_read_module(db, actor, module.id):
-        record_ids = sorted({run.record_id for run in runs})
+        # A scheduled run has no record.
+        record_ids = sorted({run.record_id for run in runs if run.record_id is not None})
         records = db.scalars(
             select(Record).where(
                 Record.id.in_(record_ids),
@@ -346,7 +337,7 @@ def build_run_responses(
                 "id": run.id,
                 "created_at": run.created_at,
                 "record_id": run.record_id,
-                "record_title": titles.get(run.record_id),
+                "record_title": titles.get(run.record_id) if run.record_id else None,
                 "state": run.state,
                 "message": run.message,
                 "summary": list(run.summary),
@@ -488,4 +479,5 @@ def build_targets_response(db: Session, module: Module, actor: User) -> Automati
         board=board,
         groups=groups,
         people=people,
+        time_zone=str(organization_zone(db)),
     )

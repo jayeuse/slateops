@@ -2982,7 +2982,7 @@ export default function ServerBackedViewsWorkspace({
       Boolean(
         moduleId &&
         canManageCalculated &&
-        (automationsTab || ruleEditor !== null) &&
+        (automationsTab || ruleEditor !== null || guardEditor !== null) &&
         automationsReady &&
         hasAutomations,
       ),
@@ -4298,6 +4298,11 @@ export default function ServerBackedViewsWorkspace({
           allFields={allModuleFields}
           mode={guardEditor.mode}
           existingGuard={guardEditor.existingGuard}
+          existingGuards={moduleGuards}
+          targets={ruleTargetsQuery.data}
+          targetsLoading={ruleTargetsQuery.isPending}
+          targetsError={ruleTargetsQuery.isError && !ruleTargetsQuery.data}
+          onRetryTargets={() => void ruleTargetsQuery.refetch()}
           onSaved={(saved) => void handleGuardSaved(saved, guardEditor.mode)}
           onClose={() => setGuardEditor(null)}
           onReloadGuard={async () => {

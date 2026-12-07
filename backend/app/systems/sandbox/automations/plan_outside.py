@@ -124,7 +124,7 @@ def plan_notify(
     db: Session,
     action: Mapping[str, Any],
     *,
-    record: Record,
+    record: Record | None,
     fields_by_id: Mapping[UUID, Field],
     working_data: Mapping[str, Any],
     working_calc: Mapping[str, Any],
@@ -132,14 +132,24 @@ def plan_notify(
     linked_templates: Mapping[UUID, LinkedTemplateEntry],
     already_notified: set[UUID],
     cached_readers: frozenset[UUID] | None = None,
+    org_id: UUID | None = None,
+    module_id: UUID | None = None,
 ) -> tuple[str, dict[str, Any], PlannedNotify, frozenset[UUID]]:
     """Plan an AX-NT notify action (read-only)."""
 
+    resolved_org_id = record.org_id if record is not None else org_id
+    resolved_module_id = record.module_id if record is not None else module_id
+    if resolved_org_id is None or resolved_module_id is None:
+        raise OutsidePlanError("Notify requires a module context")
+
     candidates: set[UUID] = set(_parse_uuid_list(action.get("user_ids"), label="user"))
     group_ids = _parse_uuid_list(action.get("group_ids"), label="group")
-    candidates |= _group_member_ids(db, record.org_id, group_ids)
+    candidates |= _group_member_ids(db, resolved_org_id, group_ids)
 
-    for fid in _parse_uuid_list(action.get("user_field_ids"), label="user field"):
+    user_field_ids = _parse_uuid_list(action.get("user_field_ids"), label="user field")
+    if record is None and user_field_ids:
+        raise OutsidePlanError("Notify on a schedule cannot use a user field")
+    for fid in user_field_ids:
         u_field = fields_by_id.get(fid)
         if (
             u_field is None
@@ -163,7 +173,7 @@ def plan_notify(
     readers = (
         cached_readers
         if cached_readers is not None
-        else module_reader_ids(db, record.module_id)
+        else module_reader_ids(db, resolved_module_id)
     )
     eligible = sorted(candidates & readers)
     total_candidates = len(eligible)
@@ -215,7 +225,7 @@ def plan_post(
     action: Mapping[str, Any],
     *,
     rule: Automation,
-    record: Record,
+    record: Record | None,
     owner_department_id: UUID,
     fields_by_id: Mapping[UUID, Field],
     working_data: Mapping[str, Any],
@@ -230,6 +240,7 @@ def plan_post(
     except (KeyError, ValueError) as error:
         raise OutsidePlanError("Target channel is invalid") from error
 
+    org_id = record.org_id if record is not None else rule.org_id
     conv = db.get(CommsConversation, conv_id)
     if (
         conv is None
@@ -239,7 +250,7 @@ def plan_post(
     ):
         raise OutsidePlanError("Channel is closed or archived")
     if (
-        conv.org_id != record.org_id
+        conv.org_id != org_id
         or conv.kind != "channel"
         or conv.scope != "department"
         or conv.department_id != owner_department_id
@@ -277,17 +288,21 @@ def plan_board_card(
     db: Session,
     action: Mapping[str, Any],
     *,
-    record: Record,
+    record: Record | None,
     owner_department_id: UUID,
     fields_by_id: Mapping[UUID, Field],
     working_data: Mapping[str, Any],
     working_calc: Mapping[str, Any],
     own_display: FieldDisplayResolver | None,
     linked_templates: Mapping[UUID, LinkedTemplateEntry],
+    org_id: UUID | None = None,
 ) -> tuple[tuple[dict[str, Any], PlannedBoardCard] | None, OutsideRefusal | None]:
     """Plan an AX-BC objective Board card action (read-only)."""
 
-    board = _department_board(db, record.org_id, owner_department_id)
+    resolved_org_id = record.org_id if record is not None else org_id
+    if resolved_org_id is None:
+        raise OutsidePlanError("Board card requires an organization context")
+    board = _department_board(db, resolved_org_id, owner_department_id)
     if board is None or board.status != BoardStatus.ACTIVE:
         return None, OutsideRefusal(
             code="outside_department", message="Department Board is unavailable"
@@ -302,7 +317,7 @@ def plan_board_card(
         stage = db.get(BoardStage, stage_id)
         if (
             stage is None
-            or stage.org_id != record.org_id
+            or stage.org_id != resolved_org_id
             or stage.is_deleted
             or stage.archived_at is not None
         ):
@@ -312,7 +327,7 @@ def plan_board_card(
                 code="outside_department", message="Outside the department"
             )
     else:
-        stage = _first_active_stage(db, record.org_id, board.id)
+        stage = _first_active_stage(db, resolved_org_id, board.id)
         if stage is None:
             raise OutsidePlanError("Department Board has no active stages")
 
@@ -385,7 +400,7 @@ class OutsidePlanner:
         action: Mapping[str, Any],
         *,
         rule: Automation,
-        record: Record,
+        record: Record | None,
         owner_department_id: UUID,
         fields_by_id: Mapping[UUID, Field],
         working_data: Mapping[str, Any],
@@ -410,6 +425,8 @@ class OutsidePlanner:
                 linked_templates=self.linked_templates,
                 already_notified=self.already_notified,
                 cached_readers=self.cached_readers,
+                org_id=rule.org_id,
+                module_id=rule.module_id,
             )
             return outcome, detail, planned_notify, None, None, None
         if kind == "post":
@@ -439,6 +456,7 @@ class OutsidePlanner:
             working_calc=working_calc,
             own_display=self.own_display,
             linked_templates=self.linked_templates,
+            org_id=rule.org_id,
         )
         if refusal is not None:
             return "refused", {}, None, None, None, refusal

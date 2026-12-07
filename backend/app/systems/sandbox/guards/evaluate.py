@@ -25,7 +25,7 @@ from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.designs.date_values import parse_datetime
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.guards.models import ModuleGuard
+from app.systems.sandbox.guards.models import ModuleGuard, enforced_guard_clause
 from app.systems.sandbox.guards.schemas import (
     GuardError as GuardError,
 )
@@ -113,7 +113,7 @@ def has_org_guards(db: Session, org_id: UUID) -> bool:
                 exists().where(
                     ModuleGuard.org_id == org_id,
                     ModuleGuard.is_deleted.is_(False),
-                    ModuleGuard.enabled.is_(True),
+                    enforced_guard_clause(),
                 )
             )
         )
@@ -326,6 +326,7 @@ def _active_module_guards(
             ModuleGuard.is_deleted.is_(False),
             ModuleGuard.enabled.is_(True),
             ModuleGuard.repair.is_(None),
+            ModuleGuard.kind != "status_path",
         )
         .order_by(ModuleGuard.position, ModuleGuard.id)
     )
@@ -453,6 +454,9 @@ def evaluate_settle_step(
 ) -> list[dict[str, Any]]:
     """Evaluate step 7 guards for ``settle_records`` and serialize warnings."""
 
+    from app.systems.sandbox.guards.status_paths import evaluate_status_paths
+
+    status_errors = evaluate_status_paths(db, org_id, changes, loaded_fields)
     targets: list[tuple[UUID, UUID, Mapping[str, Any], Mapping[str, Any]]] = [
         (c.record.id, c.record.module_id, c.record.data, computed_by_record.get(c.record.id, {}))
         for c in changes
@@ -462,6 +466,14 @@ def evaluate_settle_step(
         (rec.id, rec.module_id, rec.data, new_vals)
         for rec, _changed_ids, new_vals, _old_vals in changed_dependents
     )
+    if status_errors:
+        try:
+            warnings = evaluate_settled_guards(db, org_id, targets, loaded_fields=loaded_fields)
+        except GuardRefused as error:
+            raise GuardRefused(
+                [*status_errors, *error.errors], error.warnings, truncated=error.truncated
+            ) from None
+        raise GuardRefused(status_errors, warnings)
     warnings = evaluate_settled_guards(db, org_id, targets, loaded_fields=loaded_fields)
     return warnings_to_dicts(warnings)
 

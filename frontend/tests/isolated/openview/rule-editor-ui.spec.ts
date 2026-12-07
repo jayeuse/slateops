@@ -10,6 +10,7 @@ import { ConditionRows } from "../../../src/components/systems/openview/componen
 import { RuleActionEditors } from "../../../src/components/systems/openview/components/rule-action-editors";
 import { RuleEditorBody } from "../../../src/components/systems/openview/components/rule-editor";
 import { RuleTryPanelBody } from "../../../src/components/systems/openview/components/rule-try-panel";
+import { RuleWhenTime } from "../../../src/components/systems/openview/components/rule-when-time";
 import { TemplateTextInput } from "../../../src/components/systems/openview/components/template-text-input";
 import { staticMarkup } from "../sandbox/static-markup";
 
@@ -532,6 +533,8 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
         rightLiteral: "{Salary} * 0.1",
         rightFieldId: "",
       },
+      whenOffsetDays: 0,
+      schedule: null,
       match: "all",
       conditions: [],
       actions: [
@@ -594,6 +597,8 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
       whenKind: "record-created",
       whenFieldId: "",
       whenCondition: null,
+      whenOffsetDays: 0,
+      schedule: null,
       match: "all",
       conditions: [],
       actions: [
@@ -648,4 +653,362 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
   expect(editHtml).toContain("Reload rule");
   expect(editHtml).toContain("Save changes");
   expect(editHtml).not.toContain("Start from an example:");
+});
+
+test("ConditionRows with allowWho renders Who made the change, operators, target selects, and RuleTryPanelBody shows Tried as you", () => {
+  const whoHtml = staticMarkup(ConditionRows, {
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "w1",
+        kind: "who",
+        whoOperator: "is_field",
+        groupId: "",
+        fieldId: ownerId,
+      },
+      {
+        id: "w2",
+        kind: "who",
+        whoOperator: "in_group",
+        groupId,
+        fieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    allFields,
+    groups: targets.groups,
+    allowWho: true,
+    minConditions: 0,
+  });
+
+  expect(whoHtml).toContain("Who made the change");
+  expect(whoHtml).toContain("is in group");
+  expect(whoHtml).toContain("is not in group");
+  expect(whoHtml).toContain("is the person in");
+  expect(whoHtml).toContain("is not the person in");
+  expect(whoHtml).toContain(">Person field</label>");
+  expect(whoHtml).toContain(">Group</label>");
+  expect(whoHtml).toContain("Approver");
+  expect(whoHtml).toContain("Payroll");
+
+  const guardNoWhoHtml = staticMarkup(ConditionRows, {
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: salaryId,
+        operator: ">",
+        rightMode: "literal",
+        rightLiteral: "100",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    allFields,
+    groups: targets.groups,
+    allowWho: false,
+  });
+  expect(guardNoWhoHtml).not.toContain("Who made the change");
+
+  const tryWhoHtml = staticMarkup(RuleTryPanelBody, {
+    moduleName: "Paylist",
+    records: [sampleRecord],
+    recordsLoading: false,
+    recordsError: false,
+    searchText: "",
+    onSearchChange: () => {},
+    selectedRecordId: recordId,
+    onSelectRecord: () => {},
+    allFields,
+    targets,
+    primaryFieldId: statusId,
+    running: false,
+    result: {
+      when: "not_evaluated",
+      conditionsMet: true,
+      conditions: [{ index: 0, met: true, leftValue: "Mara" }],
+      actions: [],
+      refusals: [],
+      whoAs: "Mara",
+      guardsNote: "Guards run when the rule runs.",
+    },
+    whoConditionIndices: new Set([0]),
+    error: null,
+    onTry: () => {},
+  });
+  expect(tryWhoHtml).toContain("Condition 1: met (Mara)");
+  expect(tryWhoHtml).toContain("Tried as you");
+});
+
+test("AC-T11 AC-T14 RuleWhenTime, recordless actions/templates, time-based exclusion, and Try panel date/schedule results render as specified", () => {
+  const expiryId = "00000000-0000-4000-8000-000000000f10";
+  const daysPastId = "00000000-0000-4000-8000-000000000f11";
+  const expiryField: OpenViewDataSourceField = {
+    id: expiryId,
+    moduleId,
+    name: "Expiry",
+    type: "date",
+    required: false,
+    position: 5,
+    config: {},
+  };
+  const daysPastField: OpenViewDataSourceField = {
+    id: daysPastId,
+    moduleId,
+    name: "Days past due",
+    type: "calculated",
+    required: false,
+    position: 6,
+    config: {
+      kind: "formula",
+      expression: `DAYS({f:${expiryId}}, TODAY())`,
+      result_type: "number",
+      repair: null,
+    },
+  };
+  const timeFields = [...allFields, expiryField, daysPastField];
+
+  const dateWhenHtml = staticMarkup(RuleWhenTime, {
+    draft: {
+      name: "Near expiry",
+      whenKind: "date-reached",
+      whenFieldId: expiryId,
+      whenCondition: null,
+      whenOffsetDays: -30,
+      schedule: null,
+      match: "all",
+      conditions: [],
+      actions: [],
+    },
+    onDraftChange: () => {},
+    allFields: timeFields,
+    timeZone: "Asia/Manila",
+  });
+  expect(dateWhenHtml).toContain(">Date field</label>");
+  expect(dateWhenHtml).toContain("Expiry");
+  expect(dateWhenHtml).not.toContain("Days past due");
+  expect(dateWhenHtml).toContain('value="30"');
+  expect(dateWhenHtml).toContain("days before");
+  expect(dateWhenHtml).toContain(
+    "Runs once per record, at the first daily check on or after that day.",
+  );
+
+  const scheduleWhenHtml = staticMarkup(RuleWhenTime, {
+    draft: {
+      name: "Release payroll",
+      whenKind: "schedule",
+      whenFieldId: "",
+      whenCondition: null,
+      whenOffsetDays: 0,
+      schedule: {
+        cadence: "monthly",
+        time: "08:00",
+        weekday: 1,
+        monthDays: [15, "last"],
+      },
+      match: "all",
+      conditions: [],
+      actions: [],
+    },
+    onDraftChange: () => {},
+    allFields: timeFields,
+    timeZone: "Asia/Manila",
+  });
+  expect(scheduleWhenHtml).toContain("Every day");
+  expect(scheduleWhenHtml).toContain("Every week");
+  expect(scheduleWhenHtml).toContain("Every month");
+  expect(scheduleWhenHtml).toContain("Last day");
+  expect(scheduleWhenHtml).toContain("Times are in Asia/Manila.");
+
+  const recordlessActionHtml = staticMarkup(RuleActionEditors, {
+    moduleName: "Paylist",
+    recordless: true,
+    actions: [
+      {
+        kind: "set_field",
+        fieldId: salaryId,
+        valueMode: "literal",
+        literal: "100",
+        copyFieldId: "",
+        expression: "",
+      },
+      {
+        kind: "create_record",
+        moduleId: disbModuleId,
+        linkFieldId: "",
+        values: [
+          {
+            fieldId: disbAmountId,
+            valueMode: "literal",
+            literal: "100",
+            copyFieldId: "",
+            expression: "",
+          },
+        ],
+      },
+      {
+        kind: "notify",
+        userIds: [userId],
+        groupIds: [],
+        userFieldIds: [],
+        message: "Payroll run",
+      },
+    ],
+    allFields: timeFields,
+    targets,
+    ownTemplateChips: [{ id: statusId, label: "Status", snippet: "{Status}" }],
+    linkedTemplateChips: [],
+    validateTemplate: () => ({ ok: true, invalidTokens: [] }),
+    onChangeAction: () => {},
+    onMoveAction: () => {},
+    onRemoveAction: () => {},
+  });
+  expect(recordlessActionHtml).toContain("Not available on a schedule");
+  expect(recordlessActionHtml).not.toContain("Link back to Paylist");
+  expect(recordlessActionHtml).not.toContain("Value source");
+  expect(recordlessActionHtml).not.toContain("the person in Approver");
+  expect(recordlessActionHtml).not.toContain('aria-label="Insert a field"');
+
+  const fieldChangedHtml = staticMarkup(RuleEditorBody, {
+    mode: "create",
+    moduleId,
+    moduleName: "Paylist",
+    titleText: "New rule for everyone on Paylist",
+    descriptionText: "Rules run in the background when Paylist records change.",
+    draft: {
+      name: "",
+      whenKind: "field-changed",
+      whenFieldId: "",
+      whenCondition: null,
+      whenOffsetDays: 0,
+      schedule: null,
+      match: "all",
+      conditions: [],
+      actions: [
+        {
+          kind: "post",
+          conversationId: channelId,
+          message: "Changed",
+        },
+      ],
+    },
+    onDraftChange: () => {},
+    enabled: false,
+    onEnabledChange: () => {},
+    allFields: timeFields,
+    linkedOperands: [],
+    targets,
+    targetsLoading: false,
+    targetsError: false,
+    ownTemplateChips: [],
+    linkedTemplateChips: [],
+    validateTemplate: () => ({ ok: true, invalidTokens: [] }),
+    nameError: null,
+    whenFieldError: null,
+    whenConditionError: null,
+    conditionsError: null,
+    actionErrors: {},
+    formError: null,
+    repairMessage: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadRule: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    tryPanel: "Try placeholder",
+    titleAsPlainHeading: true,
+  });
+  expect(fieldChangedHtml).toContain("A date is reached");
+  expect(fieldChangedHtml).toContain("On a schedule");
+  expect(fieldChangedHtml).not.toContain(`value="${daysPastId}"`);
+
+  const tryDateHtml = staticMarkup(RuleTryPanelBody, {
+    moduleName: "Paylist",
+    whenKind: "date-reached",
+    records: [sampleRecord],
+    recordsLoading: false,
+    recordsError: false,
+    searchText: "",
+    onSearchChange: () => {},
+    selectedRecordId: recordId,
+    onSelectRecord: () => {},
+    allFields: timeFields,
+    targets,
+    primaryFieldId: statusId,
+    running: false,
+    result: {
+      when: "not_evaluated",
+      conditionsMet: true,
+      conditions: [],
+      actions: [],
+      refusals: [],
+      date: {
+        fieldId: expiryId,
+        value: "2026-03-31",
+        target: "2026-03-01",
+        status: "due",
+      },
+      nextRuns: null,
+      guardsNote: "Guards run when the rule runs.",
+    },
+    error: null,
+    onTry: () => {},
+  });
+  expect(tryDateHtml.replace(/<[^>]+>/g, "")).toContain(
+    "Expiry 2026-03-31 → runs on 2026-03-01",
+  );
+  expect(tryDateHtml).toContain("Due: runs at the next daily check");
+
+  const tryScheduleHtml = staticMarkup(RuleTryPanelBody, {
+    moduleName: "Paylist",
+    whenKind: "schedule",
+    records: [],
+    recordsLoading: false,
+    recordsError: false,
+    searchText: "",
+    onSearchChange: () => {},
+    selectedRecordId: "",
+    onSelectRecord: () => {},
+    allFields: timeFields,
+    targets: { ...targets, timeZone: "Asia/Manila" },
+    primaryFieldId: statusId,
+    running: false,
+    result: {
+      when: "not_evaluated",
+      conditionsMet: true,
+      conditions: [],
+      actions: [
+        {
+          index: 0,
+          kind: "post",
+          channelName: "payroll",
+          message: "Release payroll",
+        },
+      ],
+      refusals: [],
+      date: null,
+      nextRuns: [
+        "2027-02-15T00:00:00Z",
+        "2027-02-28T00:00:00Z",
+        "2027-03-15T00:00:00Z",
+      ],
+      guardsNote: "Guards run when the rule runs.",
+    },
+    error: null,
+    onTry: () => {},
+  });
+  expect(tryScheduleHtml).toContain("Try this schedule");
+  expect(tryScheduleHtml).not.toContain("Record to try");
+  expect(tryScheduleHtml).toContain("Next runs (Asia/Manila)");
+  expect(tryScheduleHtml).toContain("Feb 15, 2027");
+  expect(tryScheduleHtml).toContain("8:00 AM");
 });

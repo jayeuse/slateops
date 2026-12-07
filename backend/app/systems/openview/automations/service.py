@@ -7,11 +7,11 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.common.expressions import paths
 from app.common.expressions.grammar import (
-    FIELD_FUNCTIONS,
+    FORMULA_FUNCTIONS,
     ExpressionError,
     Node,
     Parsed,
@@ -24,6 +24,8 @@ from app.common.expressions.grammar import (
     stored_text,
 )
 from app.core.base_model import utc_now
+from app.systems.manage.licensing.editions import Feature
+from app.systems.openview.automations import operand_types
 from app.systems.openview.automations.calculated_ops import (
     d9_warnings as d9_warnings,
 )
@@ -42,7 +44,8 @@ CACHE = {"Cache-Control": "private, no-store"}
 # O4: one module holds at most 50 live calculated fields (spec 3.2 ``limit_reached``).
 CALCULATED_FIELD_LIMIT = 50
 POSITION_STAGE = 10_000_000
-_NUMERIC_OPERANDS = frozenset({FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER})
+_NUMERIC_OPERANDS = operand_types.NUMERIC_OPERANDS
+_require_numeric_operands = operand_types.require_numeric_operands
 _LOOKUP_RESULT_MAP: dict[FieldType, str] = {
     FieldType.TEXT: "text",
     FieldType.LONG_TEXT: "text",
@@ -319,28 +322,6 @@ def _validate_link_paths(
     return "rollup", "decimal", None
 
 
-def _require_numeric_operands(fields: Sequence[Field], node: Node) -> None:
-    """Operands are number, decimal and int fields, or live calculated fields."""
-
-    by_id = {str(item.id): item for item in fields}
-    for key in references(node):
-        if not key.startswith("f:"):
-            continue
-        item = by_id.get(key[2:])
-        if item is None:
-            raise ExpressionError(
-                key, "unknown_column", f"the module has no field {{{key[2:]}}}"
-            )
-        if item.type == FieldType.CALCULATED and item.config.get("repair") is not None:
-            raise ExpressionError(
-                key,
-                "unknown_column",
-                f"{{{item.name}}} needs repair before other fields can use it",
-            )
-        if effective_type(item) not in _NUMERIC_OPERANDS:
-            raise ExpressionError(key, "not_numeric", f"{{{item.name}}} is not a number")
-
-
 def _graph(
     fields: Sequence[Field], *, excluding: UUID | None
 ) -> tuple[dict[str, Parsed], dict[str, str]]:
@@ -377,7 +358,7 @@ def linked_module_ids_for_expression(
         module_id, fields, links=links, linked_fields=linked_fields, modules=modules
     )
     try:
-        parsed = parse(expression, adapter, functions=FIELD_FUNCTIONS)
+        parsed = parse(expression, adapter, functions=FORMULA_FUNCTIONS)
     except ExpressionError:
         return []
     links_by_id = {str(link.id): link for link in links}
@@ -392,6 +373,16 @@ def linked_module_ids_for_expression(
     return sorted(found)
 
 
+def _session_from(
+    modules: Mapping[UUID, Module] | None, fields: Sequence[Field]
+) -> Session | None:
+    for item in (*(modules or {}).values(), *fields):
+        session = object_session(item)
+        if session is not None:
+            return session
+    return None
+
+
 def calculated_config(
     module_id: UUID,
     fields: list[Field],
@@ -402,6 +393,8 @@ def calculated_config(
     links: Sequence[Field] = (),
     linked_fields: Sequence[Field] = (),
     modules: Mapping[UUID, Module] | None = None,
+    db: Session | None = None,
+    allow_today: bool | None = None,
 ) -> dict[str, Any]:
     """Parse the editor form and return the stored config (spec 1.1)."""
 
@@ -409,13 +402,22 @@ def calculated_config(
         module_id, fields, links=links, linked_fields=linked_fields, modules=modules
     )
     all_fields_by_id = {str(item.id): item for item in (*fields, *linked_fields)}
+    if allow_today is None:
+        session = db or _session_from(modules, fields)
+        allow_today = True if session is None else rollups.has_feature(session, Feature.AUTOMATIONS)
     try:
-        parsed = parse(expression, adapter, functions=FIELD_FUNCTIONS)
+        parsed = parse(expression, adapter, functions=FORMULA_FUNCTIONS)
         paths.validate_paths(parsed.node, adapter.resolver)
         kind, result_type, source_field_id = _validate_link_paths(
             module_id, parsed.node, links=links, all_fields_by_id=all_fields_by_id, modules=modules
         )
         _require_numeric_operands(fields, parsed.node)
+        operand_types.validate_time_rules(
+            parsed.node,
+            all_fields_by_id=all_fields_by_id,
+            link_refs=rollups.parse_path_refs(parsed.node),
+            allow_today=allow_today,
+        )
         graph, names = _graph(fields, excluding=replacing.id if replacing is not None else None)
         key = f"f:{replacing.id}" if replacing is not None else "new"
         names[key] = name

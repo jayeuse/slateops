@@ -313,7 +313,12 @@ def _load_scope(
         module_guards = _sorted_scalars(
             db,
             select(ModuleGuard)
-            .where(ModuleGuard.required_field_id == fields[0].id)
+            .where(
+                or_(
+                    ModuleGuard.required_field_id == fields[0].id,
+                    ModuleGuard.status_field_id == fields[0].id,
+                )
+            )
             .order_by(ModuleGuard.id),
         )
         automations = _sorted_scalars(

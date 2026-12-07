@@ -1,12 +1,13 @@
 """Persistent automation definitions, runs, and post outbox (spec section 2)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, ClassVar
 from uuid import UUID
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -61,16 +62,34 @@ class Automation(BaseModel):
             name="ck_automations_name",
         ),
         CheckConstraint(
-            "when_kind IN ('record-created', 'field-changed', 'threshold-crossed')",
+            "when_kind IN ('record-created', 'field-changed', 'threshold-crossed', "
+            "'date-reached', 'schedule')",
             name="ck_automations_when_kind",
         ),
         CheckConstraint(
             "(when_kind = 'record-created' AND when_field_id IS NULL "
-            "AND when_condition IS NULL) OR "
-            "(when_kind = 'field-changed' AND when_condition IS NULL) OR "
+            "AND when_condition IS NULL AND when_offset_days IS NULL "
+            "AND schedule IS NULL) OR "
+            "(when_kind = 'field-changed' AND when_condition IS NULL "
+            "AND when_offset_days IS NULL AND schedule IS NULL) OR "
             "(when_kind = 'threshold-crossed' AND when_field_id IS NOT NULL "
-            "AND jsonb_typeof(when_condition) = 'object')",
+            "AND when_condition IS NOT NULL AND jsonb_typeof(when_condition) = 'object' "
+            "AND when_offset_days IS NULL AND schedule IS NULL) OR "
+            "(when_kind = 'date-reached' AND when_field_id IS NOT NULL "
+            "AND when_offset_days IS NOT NULL AND when_condition IS NULL "
+            "AND schedule IS NULL) OR "
+            "(when_kind = 'schedule' AND when_field_id IS NULL AND when_condition IS NULL "
+            "AND when_offset_days IS NULL AND schedule IS NOT NULL "
+            "AND jsonb_typeof(schedule) = 'object')",
             name="ck_automations_when_shape",
+        ),
+        CheckConstraint(
+            "when_offset_days BETWEEN -365 AND 365",
+            name="ck_automations_when_offset",
+        ),
+        CheckConstraint(
+            "when_kind <> 'schedule' OR jsonb_array_length(conditions) = 0",
+            name="ck_automations_schedule_conditions",
         ),
         CheckConstraint(
             "match IN ('all', 'any')",
@@ -129,6 +148,10 @@ class Automation(BaseModel):
     when_kind: Mapped[str] = mapped_column(String(24), nullable=False)
     when_field_id: Mapped[UUID | None] = mapped_column(nullable=True)
     when_condition: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    when_offset_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    schedule: Mapped[dict[str, Any] | None] = mapped_column(
         JSONB(none_as_null=True), nullable=True
     )
     match: Mapped[str] = mapped_column(
@@ -195,13 +218,49 @@ class AutomationRun(Base):
     )
     event_id: Mapped[UUID] = mapped_column(nullable=False)
     automation_id: Mapped[UUID] = mapped_column(nullable=False)
-    record_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
+    record_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True))
     state: Mapped[str] = mapped_column(String(16), nullable=False)
     message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     summary: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, server_default=text("now()")
+    )
+
+
+class AutomationDateMark(Base):
+    """The last target date a date-reached rule was queued for on one record.
+
+    Unaudited and without retention: runs are trimmed, and a record still past its
+    date must not run again. Both references cascade.
+    """
+
+    __tablename__ = "automation_date_marks"
+    __audit_enabled__: ClassVar[bool] = False
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "automation_id"],
+            ["automations.org_id", "automations.id"],
+            name="fk_automation_date_marks_automation_id_automations",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["org_id", "record_id"],
+            ["records.org_id", "records.id"],
+            name="fk_automation_date_marks_record_id_records",
+            ondelete="CASCADE",
+        ),
+        Index("ix_automation_date_marks_record", "org_id", "record_id"),
+    )
+
+    org_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), primary_key=True
+    )
+    automation_id: Mapped[UUID] = mapped_column(primary_key=True)
+    record_id: Mapped[UUID] = mapped_column(primary_key=True)
+    target_on: Mapped[date] = mapped_column(Date, nullable=False)
+    marked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, server_default=text("now()")
     )
 

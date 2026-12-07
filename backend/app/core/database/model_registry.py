@@ -96,6 +96,7 @@ from app.systems.platform.files.models import File  # noqa: F401
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork  # noqa: F401
 from app.systems.sandbox.automations.models import (  # noqa: F401
     Automation,
+    AutomationDateMark,
     AutomationPost,
     AutomationRun,
 )

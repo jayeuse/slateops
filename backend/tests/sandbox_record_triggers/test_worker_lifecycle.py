@@ -262,3 +262,63 @@ def test_an_idle_lane_polls_again_as_soon_as_another_lane_ran_events(monkeypatch
         assert polled_again.wait(10), "the idle lane slept through the other lane's work"
     finally:
         assert worker.stop()
+
+
+def test_worker_dispatches_time_events_and_isolates_time_enqueue_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.systems.sandbox.record_triggers import worker as trigger_worker
+
+    org_fail = uuid7()
+    org_ok = uuid7()
+    session = Mock()
+    db = Mock()
+    session.__enter__ = Mock(return_value=db)
+    session.__exit__ = Mock(return_value=False)
+    monkeypatch.setattr(trigger_worker, "get_engine", Mock())
+    monkeypatch.setattr(trigger_worker, "AuditSession", Mock(return_value=session))
+    monkeypatch.setattr(trigger_worker, "active_organization_ids", lambda _e: [org_fail, org_ok])
+    monkeypatch.setattr(trigger_worker, "schedule_definitions", lambda _db: [])
+
+    logged: list[dict[str, object]] = []
+    monkeypatch.setattr(trigger_worker, "log_event", lambda *a, **k: logged.append({"a": a, **k}))
+
+    def _enqueue(_db: object, *, now: object) -> int:
+        from app.core.database.organization_scope import current_worker_organization
+
+        if current_worker_organization() == org_fail:
+            raise RuntimeError("boom")
+        return 1
+
+    monkeypatch.setattr(trigger_worker, "enqueue_time_work", _enqueue)
+    handed: list[object] = []
+    worker = TriggerWorker(SimpleNamespace(environment="development", trigger_workers=1))
+    monkeypatch.setattr(worker, "hand", lambda orgs: handed.append(orgs))
+
+    worker._refresh_definitions()
+
+    assert handed == [frozenset({org_ok})]
+    assert set(worker._definitions) == {org_fail, org_ok}
+    assert any(entry.get("reason_code") == "automation_time_enqueue_failed" for entry in logged)
+
+    time_calls: list[object] = []
+    legacy_calls: list[object] = []
+    monkeypatch.setattr(
+        trigger_worker,
+        "execute_time_claim",
+        lambda _db, c: time_calls.append(c.id) or True,
+    )
+    monkeypatch.setattr(
+        trigger_worker,
+        "execute_claim",
+        lambda _db, c: legacy_calls.append(c.id) or True,
+    )
+    c_daily = ClaimedTriggerEvent(uuid7(), uuid7(), event_kind="daily-check")
+    c_date = ClaimedTriggerEvent(uuid7(), uuid7(), event_kind="date-reached")
+    c_sched = ClaimedTriggerEvent(uuid7(), uuid7(), event_kind="rule-schedule")
+    c_rec = ClaimedTriggerEvent(uuid7(), uuid7(), event_kind="field-changed")
+    for c in (c_daily, c_date, c_sched, c_rec):
+        worker._run_claim(c)
+
+    assert time_calls == [c_daily.id, c_date.id, c_sched.id]
+    assert legacy_calls == [c_rec.id]

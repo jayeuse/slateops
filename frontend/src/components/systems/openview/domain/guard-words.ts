@@ -5,6 +5,7 @@ import type {
   GuardOperator,
   GuardSeverity,
   ModuleGuard,
+  StatusMove,
 } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import { openViewEffectiveFieldType } from "./record-display";
@@ -123,6 +124,20 @@ export function guardOperatorsForType(
     : ALL_GUARD_OPERATORS;
 }
 
+/**
+ * The operator a new condition starts with: "is less than" for numbers and
+ * dates, "equals" for everything else, where "less than" reads as a mistake.
+ */
+export function defaultGuardOperator(
+  fieldType: OpenViewDataSourceField["type"],
+): GuardOperator {
+  return NUMERIC_TYPES.has(fieldType) ||
+    fieldType === "date" ||
+    fieldType === "datetime"
+    ? "<"
+    : "=";
+}
+
 /** Whether two effective field types can be compared to each other in a guard condition. */
 export function areGuardTypesCompatible(
   leftType: OpenViewDataSourceField["type"],
@@ -219,9 +234,26 @@ function formatSingleCondition(
 
 /** One-line plain-language summary of a guard's rule for the Automations list. */
 export function guardConditionSummary(
-  guard: Pick<ModuleGuard, "kind" | "match" | "conditions" | "requiredFieldId">,
+  guard: Pick<
+    ModuleGuard,
+    "kind" | "match" | "conditions" | "requiredFieldId"
+  > &
+    Partial<Pick<ModuleGuard, "statusFieldId" | "moves">>,
   allFields: readonly OpenViewDataSourceField[],
+  groups?: readonly { id: string; name: string }[],
 ): string {
+  if (guard.kind === "status_path") {
+    return statusPathSentenceParts(
+      {
+        statusFieldId: guard.statusFieldId ?? null,
+        moves: guard.moves ?? null,
+      },
+      allFields,
+      groups,
+    )
+      .map((part) => part.text)
+      .join("");
+  }
   const joiner = guard.match === "any" ? " or " : " and ";
   const conditionsText = guard.conditions
     .map((condition) => formatSingleCondition(condition, allFields))
@@ -391,7 +423,101 @@ function draftConditionSentenceParts(
 export type GuardSentenceOptions = {
   /** Omit "Refuse the save" when a condition guard already has a Refuse badge. */
   omitRefuseLead?: boolean;
+  /** Group catalog used to label group IDs on status-path guards. */
+  groups?: readonly { id: string; name: string }[];
 };
+
+function statusOptionPart(
+  optionId: string | null,
+  statusField: OpenViewDataSourceField | undefined,
+): SentencePart {
+  if (optionId === null || optionId === "") {
+    return namePart("(empty)");
+  }
+  if (statusField && openViewEffectiveFieldType(statusField) === "select") {
+    const match = selectOptions(statusField).find((opt) => opt.id === optionId);
+    if (match) return namePart(match.label);
+  }
+  return missingPart("(removed option)");
+}
+
+function statusMoveWhoParts(
+  move: StatusMove,
+  fields: GuardFieldLookup,
+  groups?: readonly { id: string; name: string }[],
+): SentencePart[] {
+  const { groupIds, userFieldIds, exceptUserFieldIds } = move.who;
+  if (
+    groupIds.length === 0 &&
+    userFieldIds.length === 0 &&
+    exceptUserFieldIds.length === 0
+  ) {
+    return [plain(" by anyone")];
+  }
+
+  const positive: SentencePart[][] = [];
+  for (const gid of groupIds) {
+    if (groups) {
+      const lowered = gid.toLowerCase();
+      const group = groups.find((item) => item.id.toLowerCase() === lowered);
+      positive.push([
+        group ? namePart(group.name) : missingPart("Removed group"),
+      ]);
+    } else {
+      positive.push([plain("a permitted group")]);
+    }
+  }
+  for (const fid of userFieldIds) {
+    positive.push([
+      plain("the person in "),
+      fieldSentencePart(fid, fields).part,
+    ]);
+  }
+
+  const except: SentencePart[][] = exceptUserFieldIds.map((fid) => [
+    plain("the person in "),
+    fieldSentencePart(fid, fields).part,
+  ]);
+
+  if (positive.length > 0 && except.length > 0) {
+    return [
+      plain(" only by "),
+      ...joinedSentenceParts(positive, " or "),
+      plain(", never "),
+      ...joinedSentenceParts(except, " or "),
+    ];
+  }
+  if (positive.length > 0) {
+    return [plain(" only by "), ...joinedSentenceParts(positive, " or ")];
+  }
+  return [plain(" by anyone, never "), ...joinedSentenceParts(except, " or ")];
+}
+
+/** Plain-language sentence parts for a `status_path` guard (spec 8.3). */
+export function statusPathSentenceParts(
+  guard: {
+    statusFieldId?: string | null;
+    moves?: readonly StatusMove[] | null;
+  },
+  fields: GuardFieldLookup,
+  groups?: readonly { id: string; name: string }[],
+): SentencePart[] {
+  const { part: statusPart, field: statusField } = fieldSentencePart(
+    guard.statusFieldId,
+    fields,
+  );
+  const moves = guard.moves ?? [];
+  if (moves.length === 0) {
+    return [statusPart, plain(": "), missingPart("no moves")];
+  }
+  const moveGroups = moves.map((move) => [
+    statusOptionPart(move.from, statusField),
+    plain(" → "),
+    statusOptionPart(move.to, statusField),
+    ...statusMoveWhoParts(move, fields, groups),
+  ]);
+  return [statusPart, plain(": "), ...joinedSentenceParts(moveGroups, "; ")];
+}
 
 function buildGuardSentenceParts(
   guard: {
@@ -399,11 +525,16 @@ function buildGuardSentenceParts(
     severity: GuardSeverity;
     match: GuardMatch;
     requiredFieldId: string | null;
+    statusFieldId?: string | null;
+    moves?: readonly StatusMove[] | null;
   },
   conditionGroups: SentencePart[][],
   fields: GuardFieldLookup,
   options?: GuardSentenceOptions,
 ): SentencePart[] {
+  if (guard.kind === "status_path") {
+    return statusPathSentenceParts(guard, fields, options?.groups);
+  }
   const joinWord = guard.match === "any" ? " or " : " and ";
   const joinedConditions = joinedSentenceParts(conditionGroups, joinWord);
   const whenSuffix = joinedConditions.length
@@ -443,7 +574,8 @@ export function guardSentenceParts(
   guard: Pick<
     ModuleGuard,
     "kind" | "severity" | "match" | "conditions" | "requiredFieldId"
-  >,
+  > &
+    Partial<Pick<ModuleGuard, "statusFieldId" | "moves">>,
   fields: GuardFieldLookup,
   options?: GuardSentenceOptions,
 ): SentencePart[] {
@@ -460,7 +592,8 @@ export function guardSentence(
   guard: Pick<
     ModuleGuard,
     "kind" | "severity" | "match" | "conditions" | "requiredFieldId"
-  >,
+  > &
+    Partial<Pick<ModuleGuard, "statusFieldId" | "moves">>,
   fields: GuardFieldLookup,
   options?: GuardSentenceOptions,
 ): string {
@@ -477,8 +610,11 @@ export function guardDraftSentenceParts(
     match: GuardMatch;
     requiredFieldId: string;
     conditions: readonly GuardConditionDraft[];
+    statusFieldId?: string;
+    moves?: readonly StatusMove[];
   },
   fields: GuardFieldLookup,
+  options?: GuardSentenceOptions,
 ): SentencePart[] {
   return buildGuardSentenceParts(
     {
@@ -486,9 +622,12 @@ export function guardDraftSentenceParts(
       severity: draft.severity,
       match: draft.match,
       requiredFieldId: draft.requiredFieldId || null,
+      statusFieldId: draft.statusFieldId || null,
+      moves: draft.moves ?? null,
     },
     draft.conditions.map((cond) => draftConditionSentenceParts(cond, fields)),
     fields,
+    options,
   );
 }
 
@@ -715,4 +854,44 @@ export function guardDraftErrorTarget(
     return "conditions";
   }
   return "form";
+}
+
+export type StatusPathErrorTarget =
+  "statusField" | "defaultMoveFrom" | "startPersonField" | "moves" | "form";
+
+/** Maps a server 422 `guard_invalid` reason on a status path to the control that owns it. */
+export function statusPathErrorTarget(
+  reason: string | undefined,
+  message: string,
+): StatusPathErrorTarget {
+  switch (reason) {
+    case "status_field_invalid":
+      return "statusField";
+    case "default_not_allowed":
+      return "defaultMoveFrom";
+    case "start_person_field":
+      return "startPersonField";
+    case "move_invalid":
+    case "user_field_invalid":
+    case "group_not_manageable":
+      return "moves";
+    default: {
+      const lower = message.toLowerCase();
+      if (lower.includes("status_field_id") || lower.includes("status field")) {
+        return "statusField";
+      }
+      if (lower.includes("default")) return "defaultMoveFrom";
+      if (lower.includes("empty") && lower.includes("user field")) {
+        return "startPersonField";
+      }
+      if (
+        lower.includes("move") ||
+        lower.includes("group") ||
+        lower.includes("user field")
+      ) {
+        return "moves";
+      }
+      return "form";
+    }
+  }
 }

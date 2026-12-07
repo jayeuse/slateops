@@ -65,6 +65,7 @@ ORGANIZATION_TABLES = (
         "automations",
         "automation_runs",
         "automation_posts",
+        "automation_date_marks",
     }
 )
 MIXED_TABLES = frozenset(
@@ -83,6 +84,7 @@ WITHOUT_ID_KEY = frozenset(
         "report_run_eligible_users",
         "server_errors",
         "calculated_values",
+        "automation_date_marks",
     }
 )
 

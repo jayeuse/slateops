@@ -271,6 +271,7 @@ def validate_action(
     active_board_fn: Callable[
         [Session, UUID, UUID], Board | None
     ] = _active_department_board_default,
+    require_create_link: bool = True,
 ) -> dict[str, Any]:
     prefix = f"actions[{index}]"
     if isinstance(action, SetFieldActionInput):
@@ -301,18 +302,21 @@ def validate_action(
             )
         target_fields = live_fields_fn(db, target_mod.id)
         target_by_id = {str(f.id): f for f in target_fields}
-        link_field = target_by_id.get(str(action.link_field_id))
-        if (
-            link_field is None
-            or link_field.is_deleted
-            or link_field.type != FieldType.RELATIONSHIP
-            or link_field.relationship_target_module_id != module.id
-        ):
-            raise automation_invalid(
-                "Link field must belong to the target module and point to this module",
-                path=f"{prefix}.link_field_id",
-                reason="link_not_to_this_module",
-            )
+        stored_link_id: str | None = None
+        if require_create_link or action.link_field_id is not None:
+            link_field = target_by_id.get(str(action.link_field_id))
+            if (
+                link_field is None
+                or link_field.is_deleted
+                or link_field.type != FieldType.RELATIONSHIP
+                or link_field.relationship_target_module_id != module.id
+            ):
+                raise automation_invalid(
+                    "Link field must belong to the target module and point to this module",
+                    path=f"{prefix}.link_field_id",
+                    reason="link_not_to_this_module",
+                )
+            stored_link_id = str(link_field.id)
         seen: set[UUID] = set()
         stored_values: list[dict[str, Any]] = []
         for val_idx, entry in enumerate(action.values):
@@ -337,7 +341,7 @@ def validate_action(
         return {
             "kind": "create_record",
             "module_id": str(target_mod.id),
-            "link_field_id": str(link_field.id),
+            "link_field_id": stored_link_id,
             "values": stored_values,
         }
 

@@ -54,6 +54,7 @@ import { defaultGuardLiteralForField } from "../domain/guard-presets";
 import {
   compatibleCompareFields,
   GUARD_OPERATOR_LABELS,
+  defaultGuardOperator,
   guardOperatorsForType,
   isGuardConditionField,
   isGuardRequiredTargetField,
@@ -66,12 +67,15 @@ import {
 } from "../domain/rule-presets";
 import {
   buildConditionLinkedOperands,
+  defaultScheduleDraft,
   formatAutomationRepairMessage,
+  isWhoConditionDraft,
   mapAutomationRefusalTarget,
   ruleDraftFromAutomation,
   ruleDraftSentenceParts,
   rulePayloadFromDraft,
   templateInsertables,
+  timeBasedFieldIds,
   validateAutomationTemplate,
   type AutomationActionDraft,
   type AutomationRuleDraft,
@@ -97,6 +101,7 @@ import {
   type ActionFieldErrors,
 } from "./rule-action-editors";
 import { RuleTryPanel } from "./rule-try-panel";
+import { RuleWhenTime } from "./rule-when-time";
 
 const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
   "number",
@@ -166,6 +171,8 @@ export type RuleEditorBodyProps = {
   nameError: string | null;
   whenFieldError: string | null;
   whenConditionError: string | null;
+  whenOffsetError?: string | null;
+  whenScheduleError?: string | null;
   conditionsError: string | null;
   actionErrors: Readonly<Record<number, ActionFieldErrors>>;
   formError: string | null;
@@ -179,10 +186,13 @@ export type RuleEditorBodyProps = {
   onSubmit: () => void;
   showExamples?: boolean;
   onApplyExample?: (preset: RulePresetDraft) => void;
+  region?: WorkspaceRegion;
   tryPanel: ReactNode;
   nameContainerRef?: RefObject<HTMLDivElement | null>;
   whenFieldRef?: RefObject<HTMLSelectElement | null>;
   whenConditionRef?: RefObject<HTMLSelectElement | null>;
+  whenOffsetRef?: RefObject<HTMLInputElement | null>;
+  whenScheduleRef?: RefObject<HTMLInputElement | null>;
   firstConditionFieldRef?: RefObject<HTMLSelectElement | null>;
   firstActionRef?: (node: HTMLElement | null) => void;
   titleAsPlainHeading?: boolean;
@@ -263,6 +273,8 @@ export function RuleEditorBody({
   nameError,
   whenFieldError,
   whenConditionError,
+  whenOffsetError = null,
+  whenScheduleError = null,
   conditionsError,
   actionErrors,
   formError,
@@ -276,10 +288,13 @@ export function RuleEditorBody({
   onSubmit,
   showExamples = false,
   onApplyExample,
+  region,
   tryPanel,
   nameContainerRef,
   whenFieldRef,
   whenConditionRef,
+  whenOffsetRef,
+  whenScheduleRef,
   firstConditionFieldRef,
   firstActionRef,
   titleAsPlainHeading = false,
@@ -301,7 +316,18 @@ export function RuleEditorBody({
 
   const nextCondId = useRef(1);
   const whenSelectableFields = allFields.filter(isGuardConditionField);
+  const timeBasedIds = timeBasedFieldIds(allFields);
+  const whenTriggerFields = whenSelectableFields.filter(
+    (field) => !timeBasedIds.has(field.id),
+  );
+  const whenDateFields = whenSelectableFields.filter(
+    (field) => field.type === "date" || field.type === "datetime",
+  );
   const numericSourceFields = operandOptions(allFields);
+  const isSchedule = draft.whenKind === "schedule";
+  const availableActionMenuItems = isSchedule
+    ? ACTION_MENU_ITEMS.filter((item) => item.kind !== "set_field")
+    : ACTION_MENU_ITEMS;
 
   const sentenceParts = ruleDraftSentenceParts(draft, {
     moduleName,
@@ -371,6 +397,8 @@ export function RuleEditorBody({
         whenKind: "record-created",
         whenFieldId: "",
         whenCondition: null,
+        whenOffsetDays: 0,
+        schedule: null,
       });
       return;
     }
@@ -378,28 +406,82 @@ export function RuleEditorBody({
       onDraftChange({
         ...draft,
         whenKind: "field-changed",
+        whenFieldId: timeBasedIds.has(draft.whenFieldId)
+          ? ""
+          : draft.whenFieldId,
         whenCondition: null,
+        whenOffsetDays: 0,
+        schedule: null,
       });
       return;
     }
+    if (nextKind === "date-reached") {
+      const currentIsDate = whenDateFields.some(
+        (field) => field.id === draft.whenFieldId,
+      );
+      onDraftChange({
+        ...draft,
+        whenKind: "date-reached",
+        whenFieldId: currentIsDate
+          ? draft.whenFieldId
+          : (whenDateFields[0]?.id ?? ""),
+        whenCondition: null,
+        whenOffsetDays:
+          draft.whenKind === "date-reached" ? draft.whenOffsetDays : 0,
+        schedule: null,
+      });
+      return;
+    }
+    if (nextKind === "schedule") {
+      const untouchedDefaultSetField =
+        mode === "create" &&
+        draft.conditions.length === 0 &&
+        draft.actions.length === 1 &&
+        draft.actions[0]?.kind === "set_field" &&
+        JSON.stringify(draft.actions[0]) ===
+          JSON.stringify(defaultActionForKind("set_field", allFields, targets));
+      onDraftChange({
+        ...draft,
+        whenKind: "schedule",
+        whenFieldId: "",
+        whenCondition: null,
+        whenOffsetDays: 0,
+        schedule: draft.schedule ?? defaultScheduleDraft(),
+        actions: untouchedDefaultSetField
+          ? [
+              defaultActionForKind(
+                targets?.channels.length ? "post" : "notify",
+                allFields,
+                targets,
+              ),
+            ]
+          : draft.actions,
+      });
+      return;
+    }
+    const candidateWhenField =
+      selectedWhenField && !timeBasedIds.has(selectedWhenField.id)
+        ? selectedWhenField
+        : undefined;
     const targetField =
-      selectedWhenField ??
-      whenSelectableFields.find((f) =>
+      candidateWhenField ??
+      whenTriggerFields.find((f) =>
         NUMERIC_TYPES.has(openViewEffectiveFieldType(f)),
       ) ??
-      whenSelectableFields[0];
+      whenTriggerFields[0];
     const targetEffective = targetField
       ? openViewEffectiveFieldType(targetField)
       : "decimal";
-    const ops = guardOperatorsForType(targetEffective);
     onDraftChange({
       ...draft,
       whenKind: "threshold-crossed",
       whenFieldId: targetField?.id ?? "",
+      whenOffsetDays: 0,
+      schedule: null,
       whenCondition: {
         id: "when-cond",
         leftFieldId: targetField?.id ?? "",
-        operator: ops.includes("<") ? "<" : ops[0]!,
+        operator: defaultGuardOperator(targetEffective),
         rightMode: "literal",
         rightLiteral: defaultGuardLiteralForField(targetField),
         rightFieldId: "",
@@ -507,7 +589,31 @@ export function RuleEditorBody({
             <RadioGroupItem value="threshold-crossed" />
             <span>A field crosses a limit</span>
           </label>
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+            <RadioGroupItem value="date-reached" />
+            <span>A date is reached</span>
+          </label>
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+            <RadioGroupItem value="schedule" />
+            <span>On a schedule</span>
+          </label>
         </RadioGroup>
+
+        {draft.whenKind === "date-reached" || draft.whenKind === "schedule" ? (
+          <RuleWhenTime
+            draft={draft}
+            onDraftChange={onDraftChange}
+            allFields={allFields}
+            timeZone={targets?.timeZone ?? region?.timezone ?? "UTC"}
+            disabled={saving}
+            whenFieldError={whenFieldError}
+            whenOffsetError={whenOffsetError}
+            whenScheduleError={whenScheduleError}
+            whenFieldRef={whenFieldRef}
+            whenOffsetRef={whenOffsetRef}
+            whenScheduleRef={whenScheduleRef}
+          />
+        ) : null}
 
         {draft.whenKind === "field-changed" ||
         draft.whenKind === "threshold-crossed" ? (
@@ -573,7 +679,14 @@ export function RuleEditorBody({
                     ? "Any field"
                     : "Select a field"}
                 </NativeSelectOption>
-                {whenSelectableFields.map((field) => (
+                {draft.whenFieldId && timeBasedIds.has(draft.whenFieldId) ? (
+                  <NativeSelectOption value={draft.whenFieldId} disabled>
+                    {selectedWhenField
+                      ? `${selectedWhenField.name} (time-based)`
+                      : "Time-based field"}
+                  </NativeSelectOption>
+                ) : null}
+                {whenTriggerFields.map((field) => (
                   <NativeSelectOption key={field.id} value={field.id}>
                     {field.name}
                   </NativeSelectOption>
@@ -774,58 +887,75 @@ export function RuleEditorBody({
         ) : null}
       </fieldset>
 
-      <ConditionRows
-        legend="If"
-        match={draft.match}
-        onMatchChange={(nextMatch) =>
-          onDraftChange({ ...draft, match: nextMatch })
-        }
-        conditions={draft.conditions}
-        onConditionChange={(index, nextCond) =>
-          onDraftChange({
-            ...draft,
-            conditions: draft.conditions.map((item, idx) =>
-              idx === index ? nextCond : item,
-            ),
-          })
-        }
-        onAddCondition={() => {
-          const firstField = whenSelectableFields[0];
-          const condId = `added-${nextCondId.current++}`;
-          onDraftChange({
-            ...draft,
-            conditions: [
-              ...draft.conditions,
-              {
-                id: condId,
-                leftFieldId: firstField?.id ?? "",
-                operator:
-                  firstField &&
-                  openViewEffectiveFieldType(firstField) === "select"
-                    ? "="
+      {isSchedule && draft.conditions.length === 0 ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-xs font-medium">If</legend>
+          <p className="text-muted-foreground text-xs">
+            A scheduled rule runs once, not for a record, so it has no
+            conditions.
+          </p>
+        </fieldset>
+      ) : (
+        <ConditionRows
+          legend="If"
+          match={draft.match}
+          onMatchChange={(nextMatch) =>
+            onDraftChange({ ...draft, match: nextMatch })
+          }
+          conditions={draft.conditions}
+          onConditionChange={(index, nextCond) =>
+            onDraftChange({
+              ...draft,
+              conditions: draft.conditions.map((item, idx) =>
+                idx === index ? nextCond : item,
+              ),
+            })
+          }
+          onAddCondition={() => {
+            const firstField = whenSelectableFields[0];
+            const condId = `added-${nextCondId.current++}`;
+            onDraftChange({
+              ...draft,
+              conditions: [
+                ...draft.conditions,
+                {
+                  id: condId,
+                  leftFieldId: firstField?.id ?? "",
+                  operator: firstField
+                    ? defaultGuardOperator(
+                        openViewEffectiveFieldType(firstField),
+                      )
                     : "<",
-                rightMode: "literal",
-                rightLiteral: defaultGuardLiteralForField(firstField),
-                rightFieldId: "",
-              },
-            ],
-          });
-        }}
-        onRemoveCondition={(index) =>
-          onDraftChange({
-            ...draft,
-            conditions: draft.conditions.filter((_, idx) => idx !== index),
-          })
-        }
-        conditionsError={conditionsError}
-        allFields={allFields}
-        linkedOperands={linkedOperands}
-        people={targets?.people}
-        disabled={saving}
-        minConditions={0}
-        emptyLabel="No conditions — runs every time the trigger fires."
-        firstConditionFieldRef={firstConditionFieldRef}
-      />
+                  rightMode: "literal",
+                  rightLiteral: defaultGuardLiteralForField(firstField),
+                  rightFieldId: "",
+                },
+              ],
+            });
+          }}
+          onRemoveCondition={(index) =>
+            onDraftChange({
+              ...draft,
+              conditions: draft.conditions.filter((_, idx) => idx !== index),
+            })
+          }
+          conditionsError={conditionsError}
+          allFields={allFields}
+          linkedOperands={linkedOperands}
+          people={targets?.people}
+          groups={targets?.groups}
+          allowWho
+          recordless={isSchedule}
+          disabled={saving}
+          minConditions={0}
+          emptyLabel={
+            isSchedule
+              ? "A scheduled rule runs once, not for a record, so it has no conditions."
+              : "No conditions — runs every time the trigger fires."
+          }
+          firstConditionFieldRef={firstConditionFieldRef}
+        />
+      )}
 
       <fieldset className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -851,7 +981,7 @@ export function RuleEditorBody({
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="slim-ui min-w-52">
-                {ACTION_MENU_ITEMS.map((item) => (
+                {availableActionMenuItems.map((item) => (
                   <DropdownMenuItem
                     key={item.kind}
                     className="min-h-11 xl:min-h-8"
@@ -886,6 +1016,7 @@ export function RuleEditorBody({
           validateTemplate={validateTemplate}
           actionErrors={actionErrors}
           disabled={saving}
+          recordless={isSchedule}
           firstActionRef={firstActionRef}
           onChangeAction={(index, nextAction) =>
             onDraftChange({
@@ -1009,6 +1140,8 @@ export function RuleEditor({
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const whenFieldRef = useRef<HTMLSelectElement | null>(null);
   const whenConditionRef = useRef<HTMLSelectElement | null>(null);
+  const whenOffsetRef = useRef<HTMLInputElement | null>(null);
+  const whenScheduleRef = useRef<HTMLInputElement | null>(null);
   const firstConditionFieldRef = useRef<HTMLSelectElement | null>(null);
   const firstActionElRef = useRef<HTMLElement | null>(null);
   const submitLock = useRef(false);
@@ -1086,6 +1219,8 @@ export function RuleEditor({
         whenKind: "record-created" as WhenKind,
         whenFieldId: "",
         whenCondition: null,
+        whenOffsetDays: 0,
+        schedule: null,
         match: "all" as const,
         conditions: [],
         actions: [defaultActionForKind("set_field", allFields, targets)],
@@ -1114,6 +1249,10 @@ export function RuleEditor({
   const [whenConditionError, setWhenConditionError] = useState<string | null>(
     null,
   );
+  const [whenOffsetError, setWhenOffsetError] = useState<string | null>(null);
+  const [whenScheduleError, setWhenScheduleError] = useState<string | null>(
+    null,
+  );
   const [conditionsError, setConditionsError] = useState<string | null>(null);
   const [actionErrors, setActionErrors] = useState<
     Record<number, ActionFieldErrors>
@@ -1128,6 +1267,8 @@ export function RuleEditor({
     setNameError(null);
     setWhenFieldError(null);
     setWhenConditionError(null);
+    setWhenOffsetError(null);
+    setWhenScheduleError(null);
     setConditionsError(null);
     setActionErrors({});
     setFormError(null);
@@ -1173,6 +1314,12 @@ export function RuleEditor({
         case "whenCondition":
           whenConditionRef.current?.focus();
           break;
+        case "whenOffset":
+          whenOffsetRef.current?.focus();
+          break;
+        case "whenSchedule":
+          whenScheduleRef.current?.focus();
+          break;
         case "conditions":
           firstConditionFieldRef.current?.focus();
           break;
@@ -1199,6 +1346,12 @@ export function RuleEditor({
       case "whenCondition":
         setWhenConditionError(message);
         break;
+      case "whenOffset":
+        setWhenOffsetError(message);
+        break;
+      case "whenSchedule":
+        setWhenScheduleError(message);
+        break;
       case "conditions":
         setConditionsError(message);
         break;
@@ -1221,11 +1374,12 @@ export function RuleEditor({
       return { area: "whenField" };
     }
     if (
-      draft.conditions.some(
-        (cond) =>
-          cond.leftFieldId.toLowerCase() === brokenId ||
-          cond.rightFieldId.toLowerCase() === brokenId ||
-          cond.rawLeft?.toLowerCase().includes(brokenId),
+      draft.conditions.some((cond) =>
+        isWhoConditionDraft(cond)
+          ? cond.fieldId.toLowerCase() === brokenId
+          : cond.leftFieldId.toLowerCase() === brokenId ||
+            cond.rightFieldId.toLowerCase() === brokenId ||
+            cond.rawLeft?.toLowerCase().includes(brokenId),
       )
     ) {
       return { area: "conditions" };
@@ -1304,6 +1458,8 @@ export function RuleEditor({
         whenKind: built.payload.whenKind,
         whenFieldId: built.payload.whenFieldId,
         whenCondition: built.payload.whenCondition,
+        whenOffsetDays: built.payload.whenOffsetDays ?? null,
+        schedule: built.payload.schedule ?? null,
         match: built.payload.match,
         conditions: built.payload.conditions,
         actions: built.payload.actions,
@@ -1346,7 +1502,12 @@ export function RuleEditor({
     mode === "create"
       ? `New rule for everyone on ${moduleName}`
       : `Edit ${activeRule?.name ?? ""} for everyone on ${moduleName}`;
-  const descriptionText = `Rules run in the background when ${moduleName} records change.`;
+  const descriptionText =
+    draft.whenKind === "schedule"
+      ? "Rules run in the background at the times you set."
+      : draft.whenKind === "date-reached"
+        ? `Rules run in the background as dates on ${moduleName} records arrive.`
+        : `Rules run in the background when ${moduleName} records change.`;
 
   const initialFocus = () => {
     if (mode === "edit" && repairTarget) {
@@ -1370,6 +1531,7 @@ export function RuleEditor({
     <RuleTryPanel
       moduleId={moduleId}
       moduleName={moduleName}
+      whenKind={draft.whenKind}
       allFields={allFields}
       targets={targets}
       primaryFieldId={primaryFieldId}
@@ -1429,6 +1591,8 @@ export function RuleEditor({
           nameError={nameError}
           whenFieldError={whenFieldError}
           whenConditionError={whenConditionError}
+          whenOffsetError={whenOffsetError}
+          whenScheduleError={whenScheduleError}
           conditionsError={conditionsError}
           actionErrors={actionErrors}
           formError={formError}
@@ -1444,10 +1608,13 @@ export function RuleEditor({
           onSubmit={() => void submit()}
           showExamples={showExamples}
           onApplyExample={handleApplyExample}
+          region={region}
           tryPanel={tryPanel}
           nameContainerRef={nameContainerRef}
           whenFieldRef={whenFieldRef}
           whenConditionRef={whenConditionRef}
+          whenOffsetRef={whenOffsetRef}
+          whenScheduleRef={whenScheduleRef}
           firstConditionFieldRef={firstConditionFieldRef}
           firstActionRef={(node) => {
             firstActionElRef.current = node;

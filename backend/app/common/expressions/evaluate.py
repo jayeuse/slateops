@@ -9,6 +9,7 @@ whole expression) copies its source value instead of computing.
 """
 
 from collections.abc import Callable
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.common.expressions.grammar import (
@@ -23,24 +24,39 @@ from app.common.expressions.grammar import (
 
 _Values = Callable[[str], Decimal | None]
 _Rollup = Callable[[PathRef, str], Decimal | None]
+_Dates = Callable[[str], date | None]
 
 
-def evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
+def evaluate(
+    node: Node,
+    values: _Values,
+    rollup: _Rollup,
+    *,
+    dates: _Dates | None = None,
+    today: date | None = None,
+) -> Decimal | None:
     """The value of one tree, or ``None`` when an operand is missing.
 
     ``values`` answers a field reference (``None`` when the record holds nothing);
     ``rollup`` answers an aggregate over a link path, with the function name, and
-    ``None`` when the link holds no records. Arithmetic failures (such as overflow
-    or invalid ``ROUND`` precision) return ``None`` rather than failing a save.
+    ``None`` when the link holds no records. ``dates`` answers a date reference for
+    ``DAYS(a, b)``, and ``today`` supplies ``TODAY()``. Arithmetic failures (such as
+    overflow or invalid ``ROUND`` precision) return ``None`` rather than failing a save.
     """
 
     try:
-        return _evaluate(node, values, rollup)
+        return _evaluate(node, values, rollup, dates, today)
     except ArithmeticError:
         return None
 
 
-def _evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
+def _evaluate(
+    node: Node,
+    values: _Values,
+    rollup: _Rollup,
+    dates: _Dates | None,
+    today: date | None,
+) -> Decimal | None:
     if isinstance(node, Number):
         return node.value
     if isinstance(node, PathRef):
@@ -48,11 +64,11 @@ def _evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
     if isinstance(node, Ref):
         return values(node.key)
     if isinstance(node, Negate):
-        value = _evaluate(node.operand, values, rollup)
+        value = _evaluate(node.operand, values, rollup, dates, today)
         return None if value is None else -value
     if isinstance(node, Binary):
-        left = _evaluate(node.left, values, rollup)
-        right = _evaluate(node.right, values, rollup)
+        left = _evaluate(node.left, values, rollup, dates, today)
+        right = _evaluate(node.right, values, rollup, dates, today)
         if left is None or right is None:
             return None
         if node.operator == "+":
@@ -64,16 +80,40 @@ def _evaluate(node: Node, values: _Values, rollup: _Rollup) -> Decimal | None:
         if right == 0:  # a division by zero gives None, never an error
             return None
         return left / right
-    return _call(node, values, rollup)
+    return _call(node, values, rollup, dates, today)
 
 
-def _call(node: Call, values: _Values, rollup: _Rollup) -> Decimal | None:
+def _resolve_date(arg: Node, dates: _Dates | None, today: date | None) -> date | None:
+    if isinstance(arg, Call) and arg.function == "TODAY":
+        return today
+    if isinstance(arg, Ref) and not isinstance(arg, PathRef):
+        return None if dates is None else dates(arg.key)
+    return None
+
+
+def _call(
+    node: Call,
+    values: _Values,
+    rollup: _Rollup,
+    dates: _Dates | None,
+    today: date | None,
+) -> Decimal | None:
+    if node.function == "DAYS":
+        if len(node.arguments) != 2:
+            return None
+        start = _resolve_date(node.arguments[0], dates, today)
+        end = _resolve_date(node.arguments[1], dates, today)
+        if start is None or end is None:
+            return None
+        return Decimal((end - start).days)
+    if node.function == "TODAY":
+        return None
     amounts: list[Decimal] = []
     for argument in node.arguments:
         if isinstance(argument, PathRef):
             amount = rollup(argument, node.function)
         else:
-            amount = evaluate(argument, values, rollup)
+            amount = evaluate(argument, values, rollup, dates=dates, today=today)
         if amount is None:
             return None
         amounts.append(amount)

@@ -35,6 +35,8 @@ import {
   type ModuleGuard,
 } from "../adapters/guards-api";
 import { assignableUsersOptions } from "../adapters/openview-queries";
+import type { AutomationTargets } from "../adapters/rules-api";
+import { ruleTargetsOptions } from "../adapters/rules-queries";
 import type { OpenViewAssignableUser } from "../adapters/views-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
@@ -44,15 +46,19 @@ import {
   type GuardPresetDraft,
 } from "../domain/guard-presets";
 import {
+  defaultGuardOperator,
   conditionDraftFromWire,
   conditionWireFromDraft,
   guardDraftErrorTarget,
   guardDraftSentenceParts,
   isGuardConditionField,
   isGuardRequiredTargetField,
+  statusPathErrorTarget,
   type GuardConditionDraft,
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
+import { selectOptions } from "../domain/record-form";
+import { isWhoConditionDraft } from "../domain/rule-words";
 import {
   AUTOMATION_DELETE_DIALOG_CLASS,
   AutomationSheet,
@@ -64,6 +70,13 @@ import {
   GuardMessagePreview,
   SentencePartsText,
 } from "./guard-message-preview";
+import {
+  emptyStatusMoveWho,
+  statusMoveDraftFromWire,
+  statusMovesFromDrafts,
+  StatusPathMoves,
+  type StatusMoveDraft,
+} from "./status-path-moves";
 
 export type GuardEditorProps = {
   moduleId: string;
@@ -71,6 +84,11 @@ export type GuardEditorProps = {
   allFields: readonly OpenViewDataSourceField[];
   mode: "create" | "edit";
   existingGuard?: ModuleGuard;
+  existingGuards?: readonly ModuleGuard[];
+  targets?: AutomationTargets;
+  targetsLoading?: boolean;
+  targetsError?: boolean;
+  onRetryTargets?: () => void;
   onSaved: (guard: ModuleGuard) => void;
   onClose: () => void;
   onReloadGuard?: () => Promise<ModuleGuard | void> | ModuleGuard | void;
@@ -102,6 +120,20 @@ export type GuardEditorBodyProps = {
   onAddCondition: () => void;
   onRemoveCondition: (index: number) => void;
   conditionsError: string | null;
+  statusFieldId?: string;
+  onStatusFieldChange?: (next: string) => void;
+  statusFieldError?: string | null;
+  takenStatusFieldIds?: ReadonlySet<string>;
+  moves?: readonly StatusMoveDraft[];
+  onMoveChange?: (index: number, next: StatusMoveDraft) => void;
+  onAddMove?: () => void;
+  onRemoveMove?: (index: number) => void;
+  movesError?: string | null;
+  moveRowError?: { index: number; message: string } | null;
+  groups?: readonly { id: string; name: string }[];
+  targetsLoading?: boolean;
+  targetsError?: boolean;
+  onRetryTargets?: () => void;
   enabled: boolean;
   onEnabledChange: (next: boolean) => void;
   inRepair: boolean;
@@ -118,6 +150,8 @@ export type GuardEditorBodyProps = {
   messageContainerRef?: RefObject<HTMLDivElement | null>;
   requiredFieldRef?: RefObject<HTMLSelectElement | null>;
   firstConditionFieldRef?: RefObject<HTMLSelectElement | null>;
+  statusFieldRef?: RefObject<HTMLSelectElement | null>;
+  moveRowFromRef?: RefObject<HTMLSelectElement | null>;
   titleAsPlainHeading?: boolean;
   showExamples?: boolean;
   onApplyExample?: (preset: GuardPresetDraft) => void;
@@ -148,6 +182,20 @@ export function GuardEditorBody({
   onAddCondition,
   onRemoveCondition,
   conditionsError,
+  statusFieldId = "",
+  onStatusFieldChange,
+  statusFieldError = null,
+  takenStatusFieldIds,
+  moves = [],
+  onMoveChange,
+  onAddMove,
+  onRemoveMove,
+  movesError = null,
+  moveRowError = null,
+  groups,
+  targetsLoading = false,
+  targetsError = false,
+  onRetryTargets,
   enabled,
   onEnabledChange,
   inRepair,
@@ -164,6 +212,8 @@ export function GuardEditorBody({
   messageContainerRef,
   requiredFieldRef,
   firstConditionFieldRef,
+  statusFieldRef,
+  moveRowFromRef,
   titleAsPlainHeading = false,
   showExamples = false,
   onApplyExample,
@@ -180,10 +230,12 @@ export function GuardEditorBody({
   const sentenceId = `${id}-sentence`;
   const previewLabelId = `${id}-preview-label`;
 
+  const isStatusPath = kind === "status_path";
   const requiredTargetFields = allFields.filter(isGuardRequiredTargetField);
   const sentenceParts = guardDraftSentenceParts(
     { kind, severity, match, requiredFieldId, conditions },
     allFields,
+    { groups },
   );
 
   const sentenceNode = (
@@ -198,7 +250,9 @@ export function GuardEditorBody({
   ) : (
     <SheetDescription className="text-xs">{descriptionText}</SheetDescription>
   );
-  const headerDescription = (
+  const headerDescription = isStatusPath ? (
+    descriptionNode
+  ) : (
     <>
       {sentenceNode}
       {descriptionNode}
@@ -275,31 +329,41 @@ export function GuardEditorBody({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-xs font-medium">What happens</legend>
-          <RadioGroup
-            value={severity}
-            disabled={saving}
-            className="gap-1"
-            onValueChange={(value) => onSeverityChange(value as GuardSeverity)}
-          >
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-              <RadioGroupItem value="refuse" />
-              <span>Refuse the save</span>
-            </label>
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-              <RadioGroupItem value="warn" />
-              <span>Warn only</span>
-            </label>
-          </RadioGroup>
-        </fieldset>
+      <div
+        className={
+          isStatusPath
+            ? "grid grid-cols-1 gap-4"
+            : "grid grid-cols-1 gap-4 sm:grid-cols-2"
+        }
+      >
+        {!isStatusPath ? (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-xs font-medium">What happens</legend>
+            <RadioGroup
+              value={severity}
+              disabled={saving}
+              className="gap-1"
+              onValueChange={(value) =>
+                onSeverityChange(value as GuardSeverity)
+              }
+            >
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                <RadioGroupItem value="refuse" />
+                <span>Refuse the save</span>
+              </label>
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                <RadioGroupItem value="warn" />
+                <span>Warn only</span>
+              </label>
+            </RadioGroup>
+          </fieldset>
+        ) : null}
 
         <fieldset className="flex flex-col gap-2">
           <legend className="text-xs font-medium">Rule</legend>
           <RadioGroup
             value={kind}
-            disabled={saving}
+            disabled={saving || (mode === "edit" && isStatusPath)}
             className="gap-1"
             onValueChange={(value) => onKindChange(value as GuardKind)}
           >
@@ -311,85 +375,126 @@ export function GuardEditorBody({
               <RadioGroupItem value="required_when" />
               <span>Require a field</span>
             </label>
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <RadioGroupItem
+                value="status_path"
+                disabled={saving || mode === "edit"}
+              />
+              <span>Allow status moves</span>
+            </label>
           </RadioGroup>
         </fieldset>
       </div>
 
-      {kind === "required_when" ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={requiredSelectId} className="text-xs font-medium">
-            Required field
-          </label>
-          <NativeSelect
-            ref={requiredFieldRef}
-            id={requiredSelectId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-            value={requiredFieldId}
-            disabled={saving}
-            aria-invalid={requiredFieldError ? true : undefined}
-            aria-describedby={requiredFieldError ? requiredErrorId : undefined}
-            onChange={(event) => onRequiredFieldChange(event.target.value)}
-          >
-            <NativeSelectOption value="">Select a field</NativeSelectOption>
-            {requiredTargetFields.map((field) => (
-              <NativeSelectOption key={field.id} value={field.id}>
-                {field.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {requiredFieldError ? (
-            <FieldInlineAlert
-              id={requiredErrorId}
-              message={requiredFieldError}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
-      <ConditionRows
-        match={match}
-        onMatchChange={onMatchChange}
-        conditions={conditions}
-        onConditionChange={onConditionChange}
-        onAddCondition={onAddCondition}
-        onRemoveCondition={onRemoveCondition}
-        conditionsError={conditionsError}
-        allFields={allFields}
-        assignableUsers={assignableUsers}
-        disabled={saving}
-        firstConditionFieldRef={firstConditionFieldRef}
-      />
-
-      <div ref={messageContainerRef} className="flex flex-col gap-1.5">
-        <label htmlFor={messageId} className="text-xs font-medium">
-          Message
-        </label>
-        <Input
-          id={messageId}
-          type="text"
-          required
-          maxLength={200}
-          value={message}
+      {isStatusPath ? (
+        <StatusPathMoves
+          statusFieldId={statusFieldId}
+          onStatusFieldChange={onStatusFieldChange ?? (() => {})}
+          statusFieldError={statusFieldError}
+          takenStatusFieldIds={takenStatusFieldIds}
+          moves={moves}
+          onMoveChange={onMoveChange ?? (() => {})}
+          onAddMove={onAddMove ?? (() => {})}
+          onRemoveMove={onRemoveMove ?? (() => {})}
+          movesError={movesError}
+          rowError={moveRowError}
+          allFields={allFields}
+          groups={groups}
+          targetsLoading={targetsLoading}
+          targetsError={targetsError}
+          onRetryTargets={onRetryTargets}
           disabled={saving}
-          placeholder="Shown when a save is refused or warned"
-          onChange={(event) => onMessageChange(event.target.value)}
-          aria-invalid={messageError ? true : undefined}
-          aria-describedby={messageError ? messageErrorId : undefined}
+          statusFieldRef={statusFieldRef}
+          rowFromRef={moveRowFromRef}
         />
-        {messageError ? (
-          <FieldInlineAlert id={messageErrorId} message={messageError} />
-        ) : null}
-      </div>
+      ) : (
+        <>
+          {kind === "required_when" ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={requiredSelectId} className="text-xs font-medium">
+                Required field
+              </label>
+              <NativeSelect
+                ref={requiredFieldRef}
+                id={requiredSelectId}
+                className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                value={requiredFieldId}
+                disabled={saving}
+                aria-invalid={requiredFieldError ? true : undefined}
+                aria-describedby={
+                  requiredFieldError ? requiredErrorId : undefined
+                }
+                onChange={(event) => onRequiredFieldChange(event.target.value)}
+              >
+                <NativeSelectOption value="">Select a field</NativeSelectOption>
+                {requiredTargetFields.map((field) => (
+                  <NativeSelectOption key={field.id} value={field.id}>
+                    {field.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              {requiredFieldError ? (
+                <FieldInlineAlert
+                  id={requiredErrorId}
+                  message={requiredFieldError}
+                />
+              ) : null}
+            </div>
+          ) : null}
 
-      <div aria-labelledby={previewLabelId} className="flex flex-col gap-1.5">
-        <p
-          id={previewLabelId}
-          className="text-muted-foreground text-xs font-medium"
-        >
-          What people will see
-        </p>
-        <GuardMessagePreview severity={severity} message={message} />
-      </div>
+          <ConditionRows
+            match={match}
+            onMatchChange={onMatchChange}
+            conditions={conditions}
+            onConditionChange={(index, nextCond) => {
+              if (!isWhoConditionDraft(nextCond)) {
+                onConditionChange(index, nextCond);
+              }
+            }}
+            onAddCondition={onAddCondition}
+            onRemoveCondition={onRemoveCondition}
+            conditionsError={conditionsError}
+            allFields={allFields}
+            assignableUsers={assignableUsers}
+            disabled={saving}
+            firstConditionFieldRef={firstConditionFieldRef}
+          />
+
+          <div ref={messageContainerRef} className="flex flex-col gap-1.5">
+            <label htmlFor={messageId} className="text-xs font-medium">
+              Message
+            </label>
+            <Input
+              id={messageId}
+              type="text"
+              required
+              maxLength={200}
+              value={message}
+              disabled={saving}
+              placeholder="Shown when a save is refused or warned"
+              onChange={(event) => onMessageChange(event.target.value)}
+              aria-invalid={messageError ? true : undefined}
+              aria-describedby={messageError ? messageErrorId : undefined}
+            />
+            {messageError ? (
+              <FieldInlineAlert id={messageErrorId} message={messageError} />
+            ) : null}
+          </div>
+
+          <div
+            aria-labelledby={previewLabelId}
+            className="flex flex-col gap-1.5"
+          >
+            <p
+              id={previewLabelId}
+              className="text-muted-foreground text-xs font-medium"
+            >
+              What people will see
+            </p>
+            <GuardMessagePreview severity={severity} message={message} />
+          </div>
+        </>
+      )}
 
       <Toggle
         id={enabledId}
@@ -452,6 +557,11 @@ export function GuardEditor({
   allFields,
   mode,
   existingGuard,
+  existingGuards,
+  targets: targetsProp,
+  targetsLoading: targetsLoadingProp = false,
+  targetsError: targetsErrorProp = false,
+  onRetryTargets: onRetryTargetsProp,
   onSaved,
   onClose,
   onReloadGuard,
@@ -466,8 +576,11 @@ export function GuardEditor({
     null;
   const requiredFieldRef = useRef<HTMLSelectElement | null>(null);
   const firstConditionFieldRef = useRef<HTMLSelectElement | null>(null);
+  const statusFieldRef = useRef<HTMLSelectElement | null>(null);
+  const moveRowFromRef = useRef<HTMLSelectElement | null>(null);
   const submitLock = useRef(false);
   const nextCondId = useRef(1);
+  const nextMoveId = useRef(1);
   const {
     open: sheetOpen,
     closing,
@@ -495,6 +608,10 @@ export function GuardEditor({
         conditions: activeGuard.conditions.map((cond, index) =>
           conditionDraftFromWire(cond, allFields, `init-${index}`),
         ),
+        statusFieldId: activeGuard.statusFieldId ?? "",
+        moves: (activeGuard.moves ?? []).map((move, index) =>
+          statusMoveDraftFromWire(move, `init-move-${index}`),
+        ),
         enabled: activeGuard.enabled,
       };
     }
@@ -510,15 +627,16 @@ export function GuardEditor({
         {
           id: "init-0",
           leftFieldId: firstField?.id ?? "",
-          operator: (firstField &&
-          openViewEffectiveFieldType(firstField) === "select"
-            ? "="
+          operator: (firstField
+            ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
             : "<") as GuardOperator,
           rightMode: "literal" as const,
           rightLiteral: defaultGuardLiteralForField(firstField),
           rightFieldId: "",
         },
       ],
+      statusFieldId: "",
+      moves: [] as StatusMoveDraft[],
       enabled: true,
     };
   }, [mode, activeGuard, allFields, conditionFields]);
@@ -536,6 +654,10 @@ export function GuardEditor({
   const [conditions, setConditions] = useState<GuardConditionDraft[]>(
     initialDraft.conditions,
   );
+  const [statusFieldId, setStatusFieldId] = useState(
+    initialDraft.statusFieldId,
+  );
+  const [moves, setMoves] = useState<StatusMoveDraft[]>(initialDraft.moves);
   const [enabled, setEnabled] = useState(initialDraft.enabled);
 
   const [nameError, setNameError] = useState<string | null>(null);
@@ -544,12 +666,49 @@ export function GuardEditor({
     null,
   );
   const [conditionsError, setConditionsError] = useState<string | null>(null);
+  const [statusFieldError, setStatusFieldError] = useState<string | null>(null);
+  const [movesError, setMovesError] = useState<string | null>(null);
+  const [moveRowError, setMoveRowError] = useState<{
+    index: number;
+    message: string;
+  } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [presetApplied, setPresetApplied] = useState(false);
+
+  const targetsQuery = useQuery(
+    ruleTargetsOptions(
+      moduleId,
+      targetsProp === undefined && kind === "status_path",
+    ),
+  );
+  const targets = targetsProp ?? targetsQuery.data;
+  const targetsLoading =
+    targetsProp !== undefined ? targetsLoadingProp : targetsQuery.isPending;
+  const targetsError =
+    targetsProp !== undefined
+      ? targetsErrorProp
+      : targetsQuery.isError && !targetsQuery.data;
+  const retryTargets =
+    onRetryTargetsProp ?? (() => void targetsQuery.refetch());
+
+  const takenStatusFieldIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const guard of existingGuards ?? []) {
+      if (
+        !guard.isDeleted &&
+        guard.kind === "status_path" &&
+        guard.statusFieldId &&
+        guard.id !== activeGuard?.id
+      ) {
+        set.add(guard.statusFieldId);
+      }
+    }
+    return set;
+  }, [existingGuards, activeGuard?.id]);
 
   const hasUserFieldCondition = conditions.some((cond) => {
     const field = allFields.find((item) => item.id === cond.leftFieldId);
@@ -566,8 +725,10 @@ export function GuardEditor({
     kind !== initialDraft.kind ||
     requiredFieldId !== initialDraft.requiredFieldId ||
     match !== initialDraft.match ||
+    statusFieldId !== initialDraft.statusFieldId ||
     enabled !== initialDraft.enabled ||
-    JSON.stringify(conditions) !== JSON.stringify(initialDraft.conditions);
+    JSON.stringify(conditions) !== JSON.stringify(initialDraft.conditions) ||
+    JSON.stringify(moves) !== JSON.stringify(initialDraft.moves);
 
   const showExamples =
     mode === "create" &&
@@ -595,13 +756,24 @@ export function GuardEditor({
         id: `preset-${nextCondId.current++}`,
       })),
     );
+    setStatusFieldId(next.statusFieldId ?? "");
+    setMoves(
+      (next.moves ?? []).map((move) =>
+        statusMoveDraftFromWire(move, `preset-move-${nextMoveId.current++}`),
+      ),
+    );
     setNameError(null);
     setMessageError(null);
     setRequiredFieldError(null);
     setConditionsError(null);
+    setStatusFieldError(null);
+    setMovesError(null);
+    setMoveRowError(null);
     setFormError(null);
     requestAnimationFrame(() => {
-      if (next.kind === "required_when") {
+      if (next.kind === "status_path") {
+        statusFieldRef.current?.focus();
+      } else if (next.kind === "required_when") {
         requiredFieldRef.current?.focus();
       } else {
         firstConditionFieldRef.current?.focus();
@@ -637,6 +809,12 @@ export function GuardEditor({
             conditionDraftFromWire(cond, allFields, `reload-${index}`),
           ),
         );
+        setStatusFieldId(fresh.statusFieldId ?? "");
+        setMoves(
+          (fresh.moves ?? []).map((move, index) =>
+            statusMoveDraftFromWire(move, `reload-move-${index}`),
+          ),
+        );
         setEnabled(fresh.enabled);
       }
       setStaleConflict(false);
@@ -653,6 +831,9 @@ export function GuardEditor({
     setMessageError(null);
     setRequiredFieldError(null);
     setConditionsError(null);
+    setStatusFieldError(null);
+    setMovesError(null);
+    setMoveRowError(null);
     setFormError(null);
     setStaleConflict(false);
 
@@ -662,6 +843,156 @@ export function GuardEditor({
       focusNameInput()?.focus();
       return;
     }
+
+    if (kind === "status_path") {
+      if (!statusFieldId) {
+        setStatusFieldError("Choose a status field.");
+        statusFieldRef.current?.focus();
+        return;
+      }
+      if (moves.length === 0) {
+        setMovesError("Add at least one move.");
+        return;
+      }
+      const seenPairs = new Set<string>();
+      for (let i = 0; i < moves.length; i += 1) {
+        const move = moves[i]!;
+        if (move.from === move.to) {
+          setMoveRowError({
+            index: i,
+            message: "From and To must be different.",
+          });
+          return;
+        }
+        const pairKey = `${move.from ?? ""}->${move.to ?? ""}`;
+        if (seenPairs.has(pairKey)) {
+          setMoveRowError({ index: i, message: "Duplicate move." });
+          return;
+        }
+        seenPairs.add(pairKey);
+        if (
+          move.from === null &&
+          move.whoMode === "only" &&
+          (move.who.userFieldIds.length > 0 ||
+            move.who.exceptUserFieldIds.length > 0)
+        ) {
+          setMoveRowError({
+            index: i,
+            message: "Moves from (empty) cannot restrict by User fields.",
+          });
+          return;
+        }
+      }
+
+      const wireMoves = statusMovesFromDrafts(moves);
+      submitLock.current = true;
+      setSaving(true);
+      try {
+        if (mode === "create") {
+          const created = await createModuleGuard({
+            moduleId,
+            name: trimmedName,
+            kind: "status_path",
+            severity: "refuse",
+            match: "all",
+            conditions: [],
+            requiredFieldId: null,
+            statusFieldId,
+            moves: wireMoves,
+            enabled,
+          });
+          onSaved(created);
+          closeSheet();
+          return;
+        }
+        if (!activeGuard) return;
+        const updated = await updateModuleGuard({
+          guardId: activeGuard.id,
+          updatedAt: activeGuard.updatedAt,
+          name: trimmedName,
+          statusFieldId,
+          moves: wireMoves,
+          enabled,
+        });
+        onSaved(updated);
+        closeSheet();
+        return;
+      } catch (error) {
+        const refusal = getModuleGuardRefusal(error);
+        if (refusal?.kind === "guard_name_conflict") {
+          setNameError(refusal.message);
+          focusNameInput()?.focus();
+        } else if (refusal?.kind === "status_path_exists") {
+          setStatusFieldError(refusal.message);
+          statusFieldRef.current?.focus();
+        } else if (refusal?.kind === "guard_invalid") {
+          const target = statusPathErrorTarget(refusal.reason, refusal.message);
+          if (target === "statusField") {
+            setStatusFieldError(refusal.message);
+            statusFieldRef.current?.focus();
+          } else if (target === "defaultMoveFrom") {
+            const statusField = allFields.find((f) => f.id === statusFieldId);
+            const defaultVal =
+              typeof statusField?.config.defaultValue === "string"
+                ? statusField.config.defaultValue
+                : null;
+            const defaultRowIdx = moves.findIndex(
+              (m) =>
+                defaultVal !== null && m.to === defaultVal && m.from !== null,
+            );
+            const fallbackIdx =
+              defaultRowIdx >= 0
+                ? defaultRowIdx
+                : moves.findIndex((m) => m.from === null);
+            const rowIdx = fallbackIdx >= 0 ? fallbackIdx : 0;
+            if (moves.length > 0) {
+              setMoveRowError({ index: rowIdx, message: refusal.message });
+              requestAnimationFrame(() => moveRowFromRef.current?.focus());
+            } else {
+              setMovesError(refusal.message);
+            }
+          } else if (target === "startPersonField") {
+            const badIdx = moves.findIndex(
+              (m) =>
+                m.from === null &&
+                (m.who.userFieldIds.length > 0 ||
+                  m.who.exceptUserFieldIds.length > 0),
+            );
+            const rowIdx =
+              badIdx >= 0
+                ? badIdx
+                : Math.max(
+                    0,
+                    moves.findIndex((m) => m.from === null),
+                  );
+            if (moves.length > 0) {
+              setMoveRowError({ index: rowIdx, message: refusal.message });
+              requestAnimationFrame(() => moveRowFromRef.current?.focus());
+            } else {
+              setMovesError(refusal.message);
+            }
+          } else if (target === "moves") {
+            setMovesError(refusal.message);
+          } else {
+            setFormError(refusal.message);
+          }
+        } else if (refusal?.kind === "stale_guard") {
+          setStaleConflict(true);
+        } else if (
+          refusal?.kind === "edition_required" ||
+          refusal?.kind === "limit_reached"
+        ) {
+          setFormError(refusal.message);
+        } else {
+          setFormError("Changes could not be saved. Try again.");
+        }
+        return;
+      } finally {
+        submitLock.current = false;
+        setSaving(false);
+      }
+    }
+
     const trimmedMessage = message.trim();
     if (!trimmedMessage) {
       setMessageError("Enter a message.");
@@ -760,7 +1091,10 @@ export function GuardEditor({
   const initialFocus = () =>
     mode === "create"
       ? focusNameInput()
-      : (firstConditionFieldRef.current ?? focusMessageInput());
+      : (firstConditionFieldRef.current ??
+        statusFieldRef.current ??
+        focusMessageInput() ??
+        focusNameInput());
 
   return (
     <>
@@ -796,8 +1130,27 @@ export function GuardEditor({
           kind={kind}
           onKindChange={(next) => {
             setKind(next);
+            if (next === "status_path") {
+              setSeverity("refuse");
+              if (moves.length === 0) {
+                setMoves([
+                  {
+                    id: `move-${nextMoveId.current++}`,
+                    from: null,
+                    to: null,
+                    whoMode: "anyone",
+                    who: emptyStatusMoveWho(),
+                  },
+                ]);
+              }
+            }
             if (next === "condition" && requiredFieldError) {
               setRequiredFieldError(null);
+            }
+            if (next !== "status_path") {
+              setStatusFieldError(null);
+              setMovesError(null);
+              setMoveRowError(null);
             }
           }}
           requiredFieldId={requiredFieldId}
@@ -823,11 +1176,9 @@ export function GuardEditor({
               {
                 id,
                 leftFieldId: firstField?.id ?? "",
-                operator:
-                  firstField &&
-                  openViewEffectiveFieldType(firstField) === "select"
-                    ? "="
-                    : "<",
+                operator: firstField
+                  ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
+                  : "<",
                 rightMode: "literal",
                 rightLiteral: defaultGuardLiteralForField(firstField),
                 rightFieldId: "",
@@ -839,6 +1190,59 @@ export function GuardEditor({
             if (conditionsError) setConditionsError(null);
           }}
           conditionsError={conditionsError}
+          statusFieldId={statusFieldId}
+          onStatusFieldChange={(nextFieldId) => {
+            setStatusFieldId(nextFieldId);
+            if (statusFieldError) setStatusFieldError(null);
+            if (movesError) setMovesError(null);
+            if (moveRowError) setMoveRowError(null);
+            const nextField = allFields.find((f) => f.id === nextFieldId);
+            const validOptIds = new Set(
+              nextField ? selectOptions(nextField).map((opt) => opt.id) : [],
+            );
+            setMoves((prev) =>
+              prev.map((move) => ({
+                ...move,
+                from:
+                  move.from && validOptIds.has(move.from) ? move.from : null,
+                to: move.to && validOptIds.has(move.to) ? move.to : null,
+              })),
+            );
+          }}
+          statusFieldError={statusFieldError}
+          takenStatusFieldIds={takenStatusFieldIds}
+          moves={moves}
+          onMoveChange={(index, nextMove) => {
+            setMoves((prev) =>
+              prev.map((item, idx) => (idx === index ? nextMove : item)),
+            );
+            if (movesError) setMovesError(null);
+            if (moveRowError) setMoveRowError(null);
+          }}
+          onAddMove={() => {
+            setMoves((prev) => [
+              ...prev,
+              {
+                id: `move-${nextMoveId.current++}`,
+                from: null,
+                to: null,
+                whoMode: "anyone",
+                who: emptyStatusMoveWho(),
+              },
+            ]);
+            if (movesError) setMovesError(null);
+          }}
+          onRemoveMove={(index) => {
+            setMoves((prev) => prev.filter((_, idx) => idx !== index));
+            if (movesError) setMovesError(null);
+            if (moveRowError) setMoveRowError(null);
+          }}
+          movesError={movesError}
+          moveRowError={moveRowError}
+          groups={targets?.groups}
+          targetsLoading={targetsLoading}
+          targetsError={targetsError}
+          onRetryTargets={retryTargets}
           enabled={enabled}
           onEnabledChange={setEnabled}
           inRepair={Boolean(activeGuard?.repair)}
@@ -855,6 +1259,8 @@ export function GuardEditor({
           messageContainerRef={messageContainerRef}
           requiredFieldRef={requiredFieldRef}
           firstConditionFieldRef={firstConditionFieldRef}
+          statusFieldRef={statusFieldRef}
+          moveRowFromRef={moveRowFromRef}
           showExamples={showExamples}
           onApplyExample={handleApplyExample}
         />

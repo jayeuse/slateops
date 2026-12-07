@@ -41,6 +41,7 @@ from tests.sandbox_record_triggers.support import (
     event_count,
     option_id,
     publish_trigger,
+    schedule_trigger,
 )
 
 pytestmark = pytest.mark.integration
@@ -100,7 +101,8 @@ def test_record_mutations_enqueue_once_and_execute_with_audit_and_dedupe(
             )
         )
     )
-    assert claimed_events and all(event.performed_by is None for event in claimed_events)
+    # The person who saved is kept on the queued event, for "who made the change".
+    assert [event.performed_by for event in claimed_events] == [actor.id, actor.id]
 
     record_row = integration_owner_db.get(Record, record.id)
     assert record_row is not None
@@ -127,6 +129,7 @@ def test_record_mutations_enqueue_once_and_execute_with_audit_and_dedupe(
         select(RecordTriggerEvent).where(RecordTriggerEvent.depth == 1)
     )
     assert child is not None and child.root_event_id == root.id
+    assert child.performed_by is None
     trigger_audit = integration_owner_db.scalar(
         select(AuditLog)
         .where(
@@ -488,3 +491,43 @@ def test_runtime_role_can_write_and_read_execution_rows(integration_db: Session)
     integration_db.commit()
 
     assert integration_db.get(RecordTriggerEvent, event.id) is not None
+
+
+def test_schedule_event_terminalizes_against_its_scheduled_trigger(
+    integration_owner_db: Session,
+) -> None:
+    """The fifth failed schedule event writes one failed run for that schedule trigger."""
+
+    db = integration_owner_db
+    _actor, module, _fields, definition = publish_trigger(db, record_trigger=schedule_trigger())
+    event = RecordTriggerEvent(
+        org_id=module.org_id,
+        module_id=module.id,
+        record_id=None,
+        scheduled_trigger_id=definition.id,
+        event_kind="schedule",
+        changed_field_ids=[],
+        values={},
+        previous_values={},
+        depth=0,
+        action_budget=100,
+        attempt_count=4,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=utc_now() - timedelta(seconds=1),
+    )
+    db.add(event)
+    db.commit()
+
+    claim = claim_due_events(db)[0]
+    db.commit()
+    assert mark_claim_failed(db, claim) is True
+    db.commit()
+    run = db.scalar(
+        select(RecordTriggerRun).where(
+            RecordTriggerRun.event_id == event.id,
+            RecordTriggerRun.trigger_id == definition.id,
+        )
+    )
+    assert run is not None
+    assert run.state == "failed"
+    assert run.details == {"reason": "execution_failed", "attempts": 5}

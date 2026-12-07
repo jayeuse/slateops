@@ -5,6 +5,7 @@ import type {
   AutomationActionValue,
   AutomationCondition,
   AutomationConditionOperator,
+  AutomationFieldCondition,
   AutomationMatch,
   AutomationRepairInfo,
   AutomationRunState,
@@ -12,7 +13,12 @@ import type {
   AutomationTargets,
   AutomationTrialDraft,
   ModuleAutomation,
+  ScheduleCadence,
+  ScheduleMonthDay,
+  ScheduleSpec,
   WhenKind,
+  WhoFieldOperator,
+  WhoGroupOperator,
 } from "../adapters/rules-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
@@ -24,13 +30,13 @@ import {
   conditionWireFromDraft,
   GUARD_OPERATOR_WORDS,
   isGuardConditionField,
-  type ConditionSerializeResult,
   type GuardConditionDraft,
   type GuardFieldLookup,
   type SentencePart,
 } from "./guard-words";
 import { openViewEffectiveFieldType } from "./record-display";
 import { selectOptions } from "./record-form";
+import { ordinal } from "./report-words";
 
 export type { SentencePart };
 
@@ -50,7 +56,34 @@ export type RuleLookupContext = {
   linkedFieldsByModule?: Readonly<
     Record<string, readonly OpenViewDataSourceField[]>
   >;
+  recordless?: boolean;
 };
+
+export const ISO_WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+export type ScheduleDraft = {
+  cadence: ScheduleCadence;
+  time: string;
+  weekday: number;
+  monthDays: ScheduleMonthDay[];
+};
+
+export function defaultScheduleDraft(): ScheduleDraft {
+  return {
+    cadence: "daily",
+    time: "08:00",
+    weekday: 1,
+    monthDays: [1],
+  };
+}
 
 export type AutomationActionDraft =
   | {
@@ -101,13 +134,40 @@ export type RuleThresholdConditionDraft = {
   rightFieldId: string;
 };
 
+export type WhoConditionOperator = WhoGroupOperator | WhoFieldOperator;
+
+export const WHO_OPERATOR_LABELS: Record<WhoConditionOperator, string> = {
+  in_group: "is in group",
+  not_in_group: "is not in group",
+  is_field: "is the person in",
+  is_not_field: "is not the person in",
+};
+
+export type WhoConditionDraft = {
+  id: string;
+  kind: "who";
+  whoOperator: WhoConditionOperator;
+  groupId: string;
+  fieldId: string;
+};
+
+export type ConditionRowDraft = GuardConditionDraft | WhoConditionDraft;
+
+export function isWhoConditionDraft(
+  cond: ConditionRowDraft | RuleThresholdConditionDraft,
+): cond is WhoConditionDraft {
+  return "kind" in cond && cond.kind === "who";
+}
+
 export type AutomationRuleDraft = {
   name: string;
   whenKind: WhenKind;
   whenFieldId: string;
   whenCondition: RuleThresholdConditionDraft | null;
+  whenOffsetDays: number;
+  schedule: ScheduleDraft | null;
   match: AutomationMatch;
-  conditions: GuardConditionDraft[];
+  conditions: ConditionRowDraft[];
   actions: AutomationActionDraft[];
 };
 
@@ -118,6 +178,57 @@ const missingPart = (text: string): SentencePart => ({ text, kind: "missing" });
 const FIELD_REF_RE = /^\{f:([0-9a-f-]{36})\}$/i;
 const ANY_FIELD_REF_RE = /\{f:([0-9a-f-]{36})\}/gi;
 const LINK_OUT_RE = /^\{l:([0-9a-f-]{36}):out:([0-9a-f-]{36})\}$/i;
+const TODAY_CALL_RE = /\bTODAY\s*\(\s*\)/i;
+const SCHEDULE_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/**
+ * Ids of live unrepaired formula fields that call `TODAY()` or transitively
+ * reference a time-based formula field on the same record (spec 3.2).
+ */
+export function timeBasedFieldIds(
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "type" | "config">[],
+): Set<string> {
+  const formulaExpressions = new Map<string, string>();
+  const timeBasedLower = new Set<string>();
+  const timeBased = new Set<string>();
+  for (const field of fields) {
+    if (
+      field.type !== "calculated" ||
+      field.config.kind !== "formula" ||
+      (field.config.repair !== null &&
+        field.config.repair !== undefined &&
+        field.config.repair !== false)
+    ) {
+      continue;
+    }
+    const expr =
+      typeof field.config.expression === "string"
+        ? field.config.expression
+        : "";
+    formulaExpressions.set(field.id, expr);
+    if (TODAY_CALL_RE.test(expr.replace(/\{[^}]*\}/g, " "))) {
+      timeBased.add(field.id);
+      timeBasedLower.add(field.id.toLowerCase());
+    }
+  }
+  if (timeBased.size === 0) return timeBased;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [id, expr] of formulaExpressions) {
+      if (timeBased.has(id)) continue;
+      for (const match of expr.matchAll(ANY_FIELD_REF_RE)) {
+        if (timeBasedLower.has(match[1]!.toLowerCase())) {
+          timeBased.add(id);
+          timeBasedLower.add(id.toLowerCase());
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  return timeBased;
+}
 
 function normalizeFields(
   fields: GuardFieldLookup,
@@ -251,7 +362,7 @@ function resolveWireConditionLeft(
 }
 
 function resolveWireRightPart(
-  right: AutomationCondition["right"],
+  right: AutomationFieldCondition["right"],
   leftField: OpenViewDataSourceField | undefined,
   fields: GuardFieldLookup,
 ): SentencePart {
@@ -301,11 +412,111 @@ function thresholdPhrase(
   }
 }
 
+function sortMonthDays(days: readonly ScheduleMonthDay[]): ScheduleMonthDay[] {
+  const unique: ScheduleMonthDay[] = [];
+  const seen = new Set<string>();
+  for (const day of days) {
+    const key = String(day);
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(day);
+    }
+  }
+  return unique.sort((a, b) => {
+    if (a === "last") return 1;
+    if (b === "last") return -1;
+    return a - b;
+  });
+}
+
+function monthDaysPhrase(days: readonly ScheduleMonthDay[]): SentencePart[] {
+  const sorted = sortMonthDays(days);
+  if (sorted.length === 0) return [missingPart("selected days")];
+  const labels = sorted.map((d) =>
+    d === "last" ? namePart("the last day") : namePart(ordinal(d)),
+  );
+  if (labels.length === 1) return [labels[0]!];
+  if (labels.length === 2) return [labels[0]!, plain(" and "), labels[1]!];
+  const out: SentencePart[] = [];
+  for (let i = 0; i < labels.length; i += 1) {
+    if (i > 0) {
+      out.push(plain(i === labels.length - 1 ? ", and " : ", "));
+    }
+    out.push(labels[i]!);
+  }
+  return out;
+}
+
+function dateReachedParts(
+  whenFieldId: string | null | undefined,
+  whenOffsetDays: number | null | undefined,
+  context: RuleLookupContext,
+): SentencePart[] {
+  const mod = context.moduleName?.trim() ?? "";
+  const { part } = fieldPart(whenFieldId, context.fields);
+  const lead = mod
+    ? [plain("When a "), namePart(mod), plain("'s "), part, plain(" ")]
+    : [plain("When "), part, plain(" ")];
+  if (
+    whenOffsetDays === null ||
+    whenOffsetDays === undefined ||
+    !Number.isFinite(whenOffsetDays)
+  ) {
+    return [...lead, plain("is "), missingPart("a date offset")];
+  }
+  const offset = Math.trunc(whenOffsetDays);
+  if (offset === 0) {
+    return [...lead, plain("is reached")];
+  }
+  const abs = Math.abs(offset);
+  const unit = abs === 1 ? "day" : "days";
+  return offset < 0
+    ? [...lead, plain("is "), namePart(`${abs} ${unit}`), plain(" away")]
+    : [...lead, plain("is "), namePart(`${abs} ${unit}`), plain(" past")];
+}
+
+function scheduleWhenParts(
+  schedule:
+    | {
+        cadence: ScheduleCadence;
+        time: string;
+        weekday: number | null;
+        monthDays: readonly ScheduleMonthDay[] | null;
+      }
+    | null
+    | undefined,
+): SentencePart[] {
+  if (!schedule) return [plain("On "), missingPart("a schedule")];
+  const timeText = schedule.time.trim();
+  const timePart = timeText ? namePart(timeText) : missingPart("a time");
+  if (schedule.cadence === "daily") {
+    return [plain("Every day at "), timePart];
+  }
+  if (schedule.cadence === "weekly") {
+    const dayName =
+      schedule.weekday !== null &&
+      schedule.weekday >= 1 &&
+      schedule.weekday <= 7
+        ? ISO_WEEKDAYS[schedule.weekday - 1]!
+        : null;
+    const dayPart = dayName ? namePart(dayName) : missingPart("a weekday");
+    return [plain("Every "), dayPart, plain(" at "), timePart];
+  }
+  return [
+    plain("On the "),
+    ...monthDaysPhrase(schedule.monthDays ?? []),
+    plain(" of each month at "),
+    timePart,
+  ];
+}
+
 function wireWhenParts(
   rule: {
     whenKind: WhenKind;
     whenFieldId: string | null;
-    whenCondition: AutomationCondition | null;
+    whenCondition: AutomationFieldCondition | null;
+    whenOffsetDays?: number | null;
+    schedule?: ScheduleSpec | null;
   },
   context: RuleLookupContext,
 ): SentencePart[] {
@@ -325,6 +536,12 @@ function wireWhenParts(
     return mod
       ? [plain("When a "), namePart(mod), plain("'s "), part, plain(" changes")]
       : [plain("When "), part, plain(" changes")];
+  }
+  if (rule.whenKind === "date-reached") {
+    return dateReachedParts(rule.whenFieldId, rule.whenOffsetDays, context);
+  }
+  if (rule.whenKind === "schedule") {
+    return scheduleWhenParts(rule.schedule);
   }
   const { part: whenFieldPart, field: whenField } = fieldPart(
     rule.whenFieldId,
@@ -348,10 +565,55 @@ function wireWhenParts(
   return [...lead, ...thresholdPhrase(rule.whenCondition.operator, rightPart)];
 }
 
+function whoConditionParts(
+  input:
+    | { who: WhoGroupOperator; groupId: string }
+    | { who: WhoFieldOperator; fieldId: string },
+  context: RuleLookupContext,
+): SentencePart[] {
+  switch (input.who) {
+    case "in_group":
+    case "not_in_group": {
+      const trimmed = input.groupId.trim();
+      const group = trimmed
+        ? lookupNamed(context.targets?.groups, trimmed)
+        : undefined;
+      const groupPart = !trimmed
+        ? missingPart("a group")
+        : group
+          ? namePart(group.name)
+          : missingPart("Removed group");
+      return [
+        plain(
+          input.who === "in_group"
+            ? "the change was made by someone in "
+            : "the change was not made by someone in ",
+        ),
+        groupPart,
+      ];
+    }
+    case "is_field":
+    case "is_not_field": {
+      const { part } = fieldPart(input.fieldId, context.fields);
+      return [
+        plain(
+          input.who === "is_field"
+            ? "the change was made by the person in "
+            : "the change was not made by the person in ",
+        ),
+        part,
+      ];
+    }
+  }
+}
+
 function wireConditionParts(
   condition: AutomationCondition,
   context: RuleLookupContext,
 ): SentencePart[] {
+  if ("who" in condition) {
+    return whoConditionParts(condition, context);
+  }
   const { part: leftPart, field: leftField } = resolveWireConditionLeft(
     condition.left,
     context,
@@ -463,7 +725,10 @@ function wireActionParts(
         : mod
           ? namePart(mod.name)
           : missingPart("Removed module");
-      return action.linkFieldId.trim()
+      if (context.recordless && !action.linkFieldId?.trim()) {
+        return [plain("create a "), modPart];
+      }
+      return action.linkFieldId?.trim()
         ? [plain("create a "), modPart, plain(" linked to it")]
         : [
             plain("create a "),
@@ -497,9 +762,19 @@ function wireActionParts(
 }
 
 function draftConditionParts(
-  cond: GuardConditionDraft,
+  cond: ConditionRowDraft,
   context: RuleLookupContext,
 ): { parts: SentencePart[]; leftField: OpenViewDataSourceField | undefined } {
+  if (isWhoConditionDraft(cond)) {
+    const input =
+      cond.whoOperator === "in_group" || cond.whoOperator === "not_in_group"
+        ? { who: cond.whoOperator, groupId: cond.groupId }
+        : { who: cond.whoOperator, fieldId: cond.fieldId };
+    return {
+      parts: whoConditionParts(input, context),
+      leftField: undefined,
+    };
+  }
   let leftPart: SentencePart;
   let leftField: OpenViewDataSourceField | undefined;
   if (cond.leftFieldId.trim()) {
@@ -560,6 +835,12 @@ function draftWhenParts(
     return mod
       ? [plain("When a "), namePart(mod), plain("'s "), part, plain(" changes")]
       : [plain("When "), part, plain(" changes")];
+  }
+  if (draft.whenKind === "date-reached") {
+    return dateReachedParts(draft.whenFieldId, draft.whenOffsetDays, context);
+  }
+  if (draft.whenKind === "schedule") {
+    return scheduleWhenParts(draft.schedule);
   }
   const { part: whenFieldPart, field: whenField } = fieldPart(
     draft.whenFieldId,
@@ -632,7 +913,10 @@ function draftActionParts(
         : mod
           ? namePart(mod.name)
           : missingPart("Removed module");
-      return action.linkFieldId.trim()
+      if (context.recordless && !action.linkFieldId?.trim()) {
+        return [plain("create a "), modPart];
+      }
+      return action.linkFieldId?.trim()
         ? [plain("create a "), modPart, plain(" linked to it")]
         : [
             plain("create a "),
@@ -675,12 +959,17 @@ export function ruleSentenceParts(
     | "match"
     | "conditions"
     | "actions"
-  > & { moduleName?: string | null },
+  > & {
+    moduleName?: string | null;
+    whenOffsetDays?: number | null;
+    schedule?: ScheduleSpec | null;
+  },
   context: RuleLookupContext,
 ): SentencePart[] {
   const effectiveContext: RuleLookupContext = {
     ...context,
     moduleName: context.moduleName ?? rule.moduleName,
+    recordless: rule.whenKind === "schedule",
   };
   const when = wireWhenParts(rule, effectiveContext);
   const joinWord = rule.match === "any" ? " or " : " and ";
@@ -709,7 +998,11 @@ export function ruleSentence(
     | "match"
     | "conditions"
     | "actions"
-  > & { moduleName?: string | null },
+  > & {
+    moduleName?: string | null;
+    whenOffsetDays?: number | null;
+    schedule?: ScheduleSpec | null;
+  },
   context: RuleLookupContext,
 ): string {
   return ruleSentenceParts(rule, context)
@@ -722,16 +1015,20 @@ export function ruleDraftSentenceParts(
   draft: AutomationRuleDraft,
   context: RuleLookupContext,
 ): SentencePart[] {
-  const when = draftWhenParts(draft, context);
+  const effectiveContext: RuleLookupContext = {
+    ...context,
+    recordless: draft.whenKind === "schedule",
+  };
+  const when = draftWhenParts(draft, effectiveContext);
   const joinWord = draft.match === "any" ? " or " : " and ";
   const condGroups = draft.conditions.map(
-    (cond) => draftConditionParts(cond, context).parts,
+    (cond) => draftConditionParts(cond, effectiveContext).parts,
   );
   const condClause = condGroups.length
     ? [plain(", if "), ...joinedParts(condGroups, joinWord)]
     : [];
   const actionGroups = draft.actions.map((action) =>
-    draftActionParts(action, context),
+    draftActionParts(action, effectiveContext),
   );
   const thenClause = actionGroups.length
     ? joinedParts(actionGroups, " and ")
@@ -765,7 +1062,11 @@ export function automationRunReasonText(run: {
   if (run.state === "failed" && trimmed) return trimmed;
   if (run.state === "stopped_loop" && trimmed) return trimmed;
   if (run.state === "refused") return AUTOMATION_RUN_STATE_LABELS.refused;
-  if (run.state === "skipped") return AUTOMATION_RUN_STATE_LABELS.skipped;
+  if (run.state === "skipped") {
+    return trimmed && trimmed !== "Conditions not met"
+      ? trimmed
+      : AUTOMATION_RUN_STATE_LABELS.skipped;
+  }
   return trimmed || AUTOMATION_RUN_STATE_LABELS[run.state];
 }
 
@@ -955,15 +1256,42 @@ export function validateAutomationTemplate(
   return { ok: true, invalidTokens: [] };
 }
 
+export type RuleConditionSerializeResult =
+  { ok: true; condition: AutomationCondition } | { ok: false; error: string };
+
 /**
  * Validates and serializes a rule condition draft, supporting CO-1 own fields,
- * CO-2 single-valued outgoing link paths, and threshold expressions.
+ * CO-2 single-valued outgoing link paths, CO-3 who conditions, and threshold expressions.
  */
 export function ruleConditionWireFromDraft(
-  draft: GuardConditionDraft | RuleThresholdConditionDraft,
+  draft: ConditionRowDraft | RuleThresholdConditionDraft,
   allFields: readonly OpenViewDataSourceField[],
   linkedOperands: readonly ConditionLinkedOperandItem[] = [],
-): ConditionSerializeResult {
+): RuleConditionSerializeResult {
+  if (isWhoConditionDraft(draft)) {
+    if (
+      draft.whoOperator === "in_group" ||
+      draft.whoOperator === "not_in_group"
+    ) {
+      if (!draft.groupId.trim()) {
+        return { ok: false, error: "Choose a group for each condition." };
+      }
+      return {
+        ok: true,
+        condition: { who: draft.whoOperator, groupId: draft.groupId },
+      };
+    }
+    if (!draft.fieldId.trim()) {
+      return {
+        ok: false,
+        error: "Choose a person field for each condition.",
+      };
+    }
+    return {
+      ok: true,
+      condition: { who: draft.whoOperator, fieldId: draft.fieldId },
+    };
+  }
   if (draft.rightMode === "expression") {
     const leftField = draft.leftFieldId
       ? allFields.find((field) => field.id === draft.leftFieldId)
@@ -1061,7 +1389,7 @@ function actionValueDraftFromWire(
   };
 }
 
-function asGuardCondition(cond: AutomationCondition): GuardCondition {
+function asGuardCondition(cond: AutomationFieldCondition): GuardCondition {
   if (
     cond.right !== null &&
     typeof cond.right === "object" &&
@@ -1157,14 +1485,34 @@ export function ruleDraftFromAutomation(
     whenKind: rule.whenKind,
     whenFieldId: rule.whenFieldId ?? "",
     whenCondition,
+    whenOffsetDays: rule.whenOffsetDays ?? 0,
+    schedule: rule.schedule
+      ? {
+          cadence: rule.schedule.cadence,
+          time: rule.schedule.time,
+          weekday: rule.schedule.weekday ?? 1,
+          monthDays: rule.schedule.monthDays
+            ? [...rule.schedule.monthDays]
+            : [1],
+        }
+      : null,
     match: rule.match,
-    conditions: rule.conditions.map((cond, index) =>
-      conditionDraftFromWire(
+    conditions: rule.conditions.map((cond, index): ConditionRowDraft => {
+      if ("who" in cond) {
+        return {
+          id: `init-${index}`,
+          kind: "who",
+          whoOperator: cond.who,
+          groupId: "groupId" in cond ? cond.groupId : "",
+          fieldId: "fieldId" in cond ? cond.fieldId : "",
+        };
+      }
+      return conditionDraftFromWire(
         asGuardCondition(cond),
         context.fields,
         `init-${index}`,
-      ),
-    ),
+      );
+    }),
     actions: rule.actions.map((action): AutomationActionDraft => {
       switch (action.kind) {
         case "set_field":
@@ -1177,7 +1525,7 @@ export function ruleDraftFromAutomation(
           return {
             kind: "create_record",
             moduleId: action.moduleId,
-            linkFieldId: action.linkFieldId,
+            linkFieldId: action.linkFieldId ?? "",
             values: action.values.map((entry) => ({
               fieldId: entry.fieldId,
               ...actionValueDraftFromWire(entry.value, context.fields),
@@ -1231,6 +1579,8 @@ export type RuleDraftValidationTarget =
   | { area: "name" }
   | { area: "whenField" }
   | { area: "whenCondition" }
+  | { area: "whenOffset" }
+  | { area: "whenSchedule"; field?: "time" | "weekday" | "monthDays" }
   | { area: "conditions"; index?: number }
   | { area: "action"; index: number; field?: string }
   | { area: "form" };
@@ -1335,9 +1685,73 @@ export function rulePayloadFromDraft(
 
   let whenFieldId: string | null = null;
   let whenCondition: AutomationCondition | null = null;
+  let whenOffsetDays: number | null = null;
+  let schedule: ScheduleSpec | null = null;
 
   if (draft.whenKind === "field-changed") {
     whenFieldId = draft.whenFieldId.trim() ? draft.whenFieldId : null;
+  } else if (draft.whenKind === "date-reached") {
+    if (!draft.whenFieldId.trim()) {
+      return {
+        ok: false,
+        error: "Choose a date field.",
+        target: { area: "whenField" },
+      };
+    }
+    if (
+      !Number.isInteger(draft.whenOffsetDays) ||
+      draft.whenOffsetDays < -365 ||
+      draft.whenOffsetDays > 365
+    ) {
+      return {
+        ok: false,
+        error: "Enter whole days from -365 to 365.",
+        target: { area: "whenOffset" },
+      };
+    }
+    whenFieldId = draft.whenFieldId;
+    whenOffsetDays = draft.whenOffsetDays;
+  } else if (draft.whenKind === "schedule") {
+    const sched = draft.schedule;
+    if (!sched || !SCHEDULE_TIME_RE.test(sched.time.trim())) {
+      return {
+        ok: false,
+        error: "Choose a time of day.",
+        target: { area: "whenSchedule", field: "time" },
+      };
+    }
+    const time = sched.time.trim();
+    if (sched.cadence === "daily") {
+      schedule = { cadence: "daily", time, weekday: null, monthDays: null };
+    } else if (sched.cadence === "weekly") {
+      if (
+        !Number.isInteger(sched.weekday) ||
+        sched.weekday < 1 ||
+        sched.weekday > 7
+      ) {
+        return {
+          ok: false,
+          error: "Choose a day of the week.",
+          target: { area: "whenSchedule", field: "weekday" },
+        };
+      }
+      schedule = {
+        cadence: "weekly",
+        time,
+        weekday: sched.weekday,
+        monthDays: null,
+      };
+    } else {
+      const days = sortMonthDays(sched.monthDays);
+      if (days.length === 0) {
+        return {
+          ok: false,
+          error: "Choose at least one day of the month.",
+          target: { area: "whenSchedule", field: "monthDays" },
+        };
+      }
+      schedule = { cadence: "monthly", time, weekday: null, monthDays: days };
+    }
   } else if (draft.whenKind === "threshold-crossed") {
     if (!draft.whenFieldId.trim()) {
       return {
@@ -1366,7 +1780,23 @@ export function rulePayloadFromDraft(
         target: { area: "whenCondition" },
       };
     }
+    if (serialized.condition && "who" in serialized.condition) {
+      return {
+        ok: false,
+        error: "Who conditions are not allowed in When.",
+        target: { area: "whenCondition" },
+      };
+    }
     whenCondition = serialized.condition;
+  }
+
+  const isSchedule = draft.whenKind === "schedule";
+  if (isSchedule && draft.conditions.length > 0) {
+    return {
+      ok: false,
+      error: "Not available on a schedule.",
+      target: { area: "conditions", index: 0 },
+    };
   }
 
   const wireConditions: AutomationCondition[] = [];
@@ -1399,6 +1829,13 @@ export function rulePayloadFromDraft(
     const action = draft.actions[idx]!;
     switch (action.kind) {
       case "set_field": {
+        if (isSchedule) {
+          return {
+            ok: false,
+            error: "Not available on a schedule.",
+            target: { area: "action", index: idx, field: "form" },
+          };
+        }
         const targetField = context.fields.find(
           (item) => item.id === action.fieldId,
         );
@@ -1436,7 +1873,7 @@ export function rulePayloadFromDraft(
             target: { area: "action", index: idx, field: "moduleId" },
           };
         }
-        if (!action.linkFieldId.trim()) {
+        if (!isSchedule && !action.linkFieldId.trim()) {
           return {
             ok: false,
             error: "Choose the link back to this module.",
@@ -1478,7 +1915,7 @@ export function rulePayloadFromDraft(
         wireActions.push({
           kind: "create_record",
           moduleId: action.moduleId,
-          linkFieldId: action.linkFieldId,
+          linkFieldId: isSchedule ? null : action.linkFieldId,
           values: serializedValues,
         });
         break;
@@ -1561,6 +1998,8 @@ export function rulePayloadFromDraft(
       whenKind: draft.whenKind,
       whenFieldId,
       whenCondition,
+      whenOffsetDays,
+      schedule,
       match: draft.match,
       conditions: wireConditions,
       actions: wireActions,
@@ -1574,6 +2013,17 @@ export function mapAutomationRefusalTarget(
 ): RuleDraftValidationTarget {
   const trimmed = path.trim();
   if (trimmed === "when_field_id") return { area: "whenField" };
+  if (trimmed === "when_offset_days") return { area: "whenOffset" };
+  if (trimmed === "schedule") return { area: "whenSchedule" };
+  if (trimmed === "schedule.time") {
+    return { area: "whenSchedule", field: "time" };
+  }
+  if (trimmed === "schedule.weekday") {
+    return { area: "whenSchedule", field: "weekday" };
+  }
+  if (trimmed === "schedule.month_days") {
+    return { area: "whenSchedule", field: "monthDays" };
+  }
   if (trimmed.startsWith("when_condition")) return { area: "whenCondition" };
   const condMatch = /^conditions\[(\d+)\]/.exec(trimmed);
   if (condMatch) {

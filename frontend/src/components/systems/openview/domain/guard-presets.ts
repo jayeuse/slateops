@@ -2,6 +2,7 @@ import type {
   GuardKind,
   GuardMatch,
   GuardSeverity,
+  StatusMove,
 } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
@@ -13,7 +14,7 @@ import { openViewEffectiveFieldType } from "./record-display";
 import { selectOptions } from "./record-form";
 
 export type GuardPresetId =
-  "limit-number" | "require-field-when" | "warn-low-value";
+  "limit-number" | "require-field-when" | "warn-low-value" | "approval-path";
 
 export type GuardPresetDraft = {
   name: string;
@@ -23,6 +24,8 @@ export type GuardPresetDraft = {
   requiredFieldId: string;
   match: GuardMatch;
   conditions: GuardConditionDraft[];
+  statusFieldId?: string;
+  moves?: StatusMove[];
 };
 
 export type GuardPreset = {
@@ -66,6 +69,39 @@ export function getGuardPresets(
       guardOperatorsForType(openViewEffectiveFieldType(field)).includes("<"),
     );
   const firstConditionField = conditionFields[0];
+  const selectFields = allFields.filter((field) => field.type === "select");
+
+  let approvalFieldId = selectFields[0]?.id ?? "";
+  let approvalMoves: StatusMove[] = [];
+  for (const field of selectFields) {
+    const opts = selectOptions(field);
+    const findLabel = (target: string) =>
+      opts.find((opt) => opt.label.trim().toLowerCase() === target);
+    const draftOpt = findLabel("draft");
+    const submittedOpt = findLabel("submitted");
+    const approvedOpt = findLabel("approved");
+    if (draftOpt && submittedOpt && approvedOpt) {
+      approvalFieldId = field.id;
+      approvalMoves = [
+        {
+          from: null,
+          to: draftOpt.id,
+          who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+        },
+        {
+          from: draftOpt.id,
+          to: submittedOpt.id,
+          who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+        },
+        {
+          from: submittedOpt.id,
+          to: approvedOpt.id,
+          who: { groupIds: [], userFieldIds: [], exceptUserFieldIds: [] },
+        },
+      ];
+      break;
+    }
+  }
 
   return [
     {
@@ -132,6 +168,21 @@ export function getGuardPresets(
             rightFieldId: "",
           },
         ],
+      },
+    },
+    {
+      id: "approval-path",
+      label: "Approval path",
+      draft: {
+        name: "",
+        message: "",
+        severity: "refuse",
+        kind: "status_path",
+        requiredFieldId: "",
+        match: "all",
+        conditions: [],
+        statusFieldId: approvalFieldId,
+        moves: approvalMoves,
       },
     },
   ];

@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,13 +23,16 @@ from app.common.expressions.grammar import (
 from app.systems.access.policy.scope import module_reader_ids as module_reader_ids
 from app.systems.access.users.models import User
 from app.systems.openview.automations import service as calc_service
-from app.systems.sandbox.automations import validate_actions
+from app.systems.sandbox.automations import validate_actions, validate_time
 from app.systems.sandbox.automations.schemas import (
     MAX_ACTIONS,
     MAX_CONDITIONS,
     AutomationConditionInput,
     AutomationCreateRequest,
+    AutomationFieldConditionInput,
     ConditionLiteral,
+    WhoFieldConditionInput,
+    WhoGroupConditionInput,
 )
 from app.systems.sandbox.automations.validate_actions import (
     NUMERIC_TYPES,
@@ -45,6 +48,7 @@ from app.systems.sandbox.modules.models import Module
 
 _manageable_group_ids = validate_actions._manageable_group_ids_default
 _active_department_board = validate_actions._active_department_board_default
+_CONDITION_ADAPTER: TypeAdapter[AutomationConditionInput] = TypeAdapter(AutomationConditionInput)
 
 
 def _live_module_fields(db: Session, module_id: UUID) -> list[Field]:
@@ -94,9 +98,46 @@ def _all_live_non_rel_fields(
     ]
 
 
+def _validate_who_condition(
+    db: Session,
+    org_id: UUID,
+    actor: User,
+    cond: WhoGroupConditionInput | WhoFieldConditionInput,
+    *,
+    path: str,
+    own_fields_by_id: dict[str, Field],
+    allow_who: bool,
+) -> dict[str, Any]:
+    if not allow_who:
+        raise automation_invalid(
+            "Who conditions are not allowed in When",
+            path=path,
+            reason="who_not_allowed_in_when",
+        )
+    if isinstance(cond, WhoGroupConditionInput):
+        allowed = set(_manageable_group_ids(db, org_id, actor, [cond.group_id]))
+        if cond.group_id not in allowed:
+            raise automation_invalid(
+                "Group must fall inside departments you manage",
+                path=f"{path}.group_id",
+                reason="group_not_manageable",
+            )
+        return {"who": cond.who, "group_id": str(cond.group_id)}
+    field = available_field(own_fields_by_id, cond.field_id, path=f"{path}.field_id")
+    if field.type != FieldType.USER:
+        raise automation_invalid(
+            f"{field.name} is not a stored User field",
+            path=f"{path}.field_id",
+            reason="field_unavailable",
+        )
+    return {"who": cond.who, "field_id": str(field.id)}
+
+
 def _validate_condition(
     db: Session,
+    org_id: UUID,
     module_id: UUID,
+    actor: User,
     raw_cond: AutomationConditionInput | dict[str, Any],
     *,
     path: str,
@@ -106,12 +147,26 @@ def _validate_condition(
     links_by_id: Mapping[str, Field],
     adapter: calc_service._StoredOrNamed,
     allow_paths: bool = True,
+    allow_who: bool = True,
 ) -> dict[str, Any]:
     cond = (
         raw_cond
-        if isinstance(raw_cond, AutomationConditionInput)
-        else AutomationConditionInput.model_validate(raw_cond)
+        if isinstance(
+            raw_cond,
+            (AutomationFieldConditionInput, WhoGroupConditionInput, WhoFieldConditionInput),
+        )
+        else _CONDITION_ADAPTER.validate_python(raw_cond)
     )
+    if isinstance(cond, (WhoGroupConditionInput, WhoFieldConditionInput)):
+        return _validate_who_condition(
+            db,
+            org_id,
+            actor,
+            cond,
+            path=path,
+            own_fields_by_id=own_fields_by_id,
+            allow_who=allow_who,
+        )
     try:
         parsed_left = parse(cond.left, adapter, functions=FIELD_FUNCTIONS)
     except ExpressionError as error:
@@ -305,6 +360,12 @@ def validate_automation_definition(
 
     when_field_id = payload.when_field_id
     normalized_when_condition: dict[str, Any] | None = None
+    if isinstance(payload.when_condition, (WhoGroupConditionInput, WhoFieldConditionInput)):
+        raise automation_invalid(
+            "Who conditions are not allowed in When",
+            path="when_condition",
+            reason="who_not_allowed_in_when",
+        )
     if payload.when_kind == "record-created":
         if when_field_id is not None:
             raise automation_invalid(
@@ -327,7 +388,7 @@ def validate_automation_definition(
                 path="when_condition",
                 reason="expression_invalid",
             )
-    else:
+    elif payload.when_kind == "threshold-crossed":
         if when_field_id is None:
             raise automation_invalid(
                 "threshold-crossed automations require when_field_id",
@@ -343,7 +404,9 @@ def validate_automation_definition(
             )
         normalized_when_condition = _validate_condition(
             db,
+            module.org_id,
             module.id,
+            actor,
             payload.when_condition,
             path="when_condition",
             own_fields=own_fields,
@@ -352,6 +415,7 @@ def validate_automation_definition(
             links_by_id=links_by_id,
             adapter=adapter,
             allow_paths=False,
+            allow_who=False,
         )
         if normalized_when_condition["left"] != f"{{f:{when_field_id}}}":
             raise automation_invalid(
@@ -360,10 +424,16 @@ def validate_automation_definition(
                 reason="expression_invalid",
             )
 
+    when_offset_days, normalized_schedule = validate_time.validate_time_rule(
+        payload=payload, own_fields=own_fields, own_fields_by_id=own_fields_by_id
+    )
+
     normalized_conditions = [
         _validate_condition(
             db,
+            module.org_id,
             module.id,
+            actor,
             cond,
             path=f"conditions[{idx}]",
             own_fields=own_fields,
@@ -372,6 +442,7 @@ def validate_automation_definition(
             links_by_id=links_by_id,
             adapter=adapter,
             allow_paths=True,
+            allow_who=True,
         )
         for idx, cond in enumerate(payload.conditions)
     ]
@@ -393,6 +464,7 @@ def validate_automation_definition(
             reader_ids_fn=module_reader_ids,
             manageable_groups_fn=_manageable_group_ids,
             active_board_fn=_active_department_board,
+            require_create_link=payload.when_kind != "schedule",
         )
         for idx, action in enumerate(payload.actions)
     ]
@@ -401,6 +473,8 @@ def validate_automation_definition(
         "when_kind": payload.when_kind,
         "when_field_id": when_field_id,
         "when_condition": normalized_when_condition,
+        "when_offset_days": when_offset_days,
+        "schedule": normalized_schedule,
         "conditions": normalized_conditions,
         "actions": normalized_actions,
     }

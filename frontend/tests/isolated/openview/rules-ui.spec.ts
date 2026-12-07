@@ -84,6 +84,8 @@ function makeRule(overrides: Partial<ModuleAutomation> = {}): ModuleAutomation {
       operator: "=",
       right: { literal: "opt-approved" },
     },
+    whenOffsetDays: null,
+    schedule: null,
     match: "all",
     conditions: [],
     actions: [
@@ -322,6 +324,53 @@ test("AC-17 RuleRunsPanelBody renders Stopped: loop, Refused by guard <name>, re
   expect(html).toContain("Succeeded");
   expect(html).toContain("Post sent");
   expect(html).toContain("Load more runs");
+});
+
+test("AC-T15 RuleRunsPanelBody renders Scheduled run when recordId is null and date-reached skip message", () => {
+  const runs: AutomationRun[] = [
+    {
+      id: "00000000-0000-4000-8000-000000000u04",
+      createdAt: "2026-12-06T08:00:00Z",
+      recordId: null,
+      recordTitle: null,
+      state: "succeeded",
+      message: null,
+      summary: [],
+      posts: [],
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000u05",
+      createdAt: "2026-12-06T08:05:00Z",
+      recordId: record1Id,
+      recordTitle: "Product A",
+      state: "skipped",
+      message: "The date changed before the rule ran",
+      summary: [],
+      posts: [],
+    },
+  ];
+
+  const html = staticMarkup(RuleRunsPanelBody, {
+    ruleName: "Release payroll",
+    moduleName: "Paylist",
+    runs,
+    loading: false,
+    refreshing: false,
+    loadingMore: false,
+    hasMore: false,
+    error: null,
+    stateFilter: "",
+    region,
+    titleAsPlainHeading: true,
+    onStateFilterChange: () => {},
+    onRefresh: () => {},
+    onLoadMore: () => {},
+    onClose: () => {},
+  });
+
+  expect(html).toContain("Scheduled run");
+  expect(html).toContain("Product A");
+  expect(html).toContain("The date changed before the rule ran");
 });
 
 test("AC-E12 DepartmentAutomationsBody groups rules by module and links each row to its module Automations tab", () => {

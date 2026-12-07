@@ -253,10 +253,18 @@ export function RuleRunsPanelBody({
                   const reasonText = automationRunReasonText(run);
                   const showReason =
                     reasonText.trim().length > 0 && reasonText !== stateLabel;
+                  const badgeLabel =
+                    run.state === "skipped" &&
+                    showReason &&
+                    !reasonText.startsWith("Conditions not met")
+                      ? "Skipped"
+                      : stateLabel;
                   const timeText = formatAutomationTimestamp(
                     run.createdAt,
                     region,
                   );
+                  const subjectTitle =
+                    run.recordId === null ? "Scheduled run" : run.recordTitle;
                   return (
                     <li
                       key={run.id}
@@ -264,7 +272,7 @@ export function RuleRunsPanelBody({
                     >
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <Badge variant={automationRunBadgeVariant(run.state)}>
-                          {stateLabel}
+                          {badgeLabel}
                         </Badge>
                         {timeText ? (
                           <span className="text-muted-foreground text-xs tabular-nums">
@@ -272,9 +280,9 @@ export function RuleRunsPanelBody({
                           </span>
                         ) : null}
                       </div>
-                      {run.recordTitle ? (
+                      {subjectTitle ? (
                         <p className="text-sm font-medium wrap-anywhere">
-                          {run.recordTitle}
+                          {subjectTitle}
                         </p>
                       ) : null}
                       {showReason ? (

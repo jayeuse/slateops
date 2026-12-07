@@ -6,12 +6,15 @@ from uuid import UUID
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
     String,
     UniqueConstraint,
+    and_,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -47,6 +50,12 @@ class ModuleGuard(BaseModel):
             name="fk_module_guards_required_field_id_fields",
             ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["org_id", "status_field_id"],
+            ["fields.org_id", "fields.id"],
+            name="fk_module_guards_status_field_id_fields",
+            ondelete="RESTRICT",
+        ),
         CheckConstraint(
             "(is_deleted AND deleted_at IS NOT NULL) OR (NOT is_deleted AND deleted_at IS NULL)",
             name="ck_module_guards_deletion_state",
@@ -56,7 +65,7 @@ class ModuleGuard(BaseModel):
             name="ck_module_guards_name",
         ),
         CheckConstraint(
-            "kind IN ('condition', 'required_when')",
+            "kind IN ('condition', 'required_when', 'status_path')",
             name="ck_module_guards_kind",
         ),
         CheckConstraint(
@@ -68,14 +77,22 @@ class ModuleGuard(BaseModel):
             name="ck_module_guards_match",
         ),
         CheckConstraint(
-            "jsonb_typeof(conditions) = 'array' "
-            "AND jsonb_array_length(conditions) BETWEEN 1 AND 10",
+            "jsonb_typeof(conditions) = 'array' AND "
+            "((kind = 'status_path' AND jsonb_array_length(conditions) = 0) OR "
+            "(kind <> 'status_path' AND jsonb_array_length(conditions) BETWEEN 1 AND 10))",
             name="ck_module_guards_conditions",
         ),
         CheckConstraint(
             "(kind = 'required_when' AND required_field_id IS NOT NULL) "
-            "OR (kind = 'condition' AND required_field_id IS NULL)",
+            "OR (kind <> 'required_when' AND required_field_id IS NULL)",
             name="ck_module_guards_required_field",
+        ),
+        CheckConstraint(
+            "(kind = 'status_path') = (status_field_id IS NOT NULL AND moves IS NOT NULL) "
+            "AND (kind <> 'status_path' OR (severity = 'refuse' "
+            "AND jsonb_typeof(moves) = 'array' "
+            "AND jsonb_array_length(moves) BETWEEN 1 AND 50))",
+            name="ck_module_guards_status_path",
         ),
         CheckConstraint(
             "length(btrim(message)) > 0 AND char_length(message) <= 200",
@@ -92,6 +109,13 @@ class ModuleGuard(BaseModel):
             "name",
             unique=True,
             postgresql_where=text("is_deleted IS FALSE"),
+        ),
+        Index(
+            "uq_module_guards_status_path_field_active",
+            "module_id",
+            "status_field_id",
+            unique=True,
+            postgresql_where=text("is_deleted IS FALSE AND kind = 'status_path'"),
         ),
         Index(
             "ix_module_guards_module_active",
@@ -120,6 +144,10 @@ class ModuleGuard(BaseModel):
     )
     conditions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     required_field_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    status_field_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    moves: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
     message: Mapped[str] = mapped_column(String(200), nullable=False)
     enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
@@ -134,3 +162,17 @@ class ModuleGuard(BaseModel):
         foreign_keys=[module_id],
         back_populates="guards",
     )
+
+
+def enforced_guard_clause() -> ColumnElement[bool]:
+    """A guard that a save must still consult.
+
+    That is a switched-on guard, or a status path in Needs repair: it refuses every
+    change of its field, so no lookup may treat it as switched off.
+    """
+
+    return or_(
+        ModuleGuard.enabled.is_(True),
+        and_(ModuleGuard.kind == "status_path", ModuleGuard.repair.is_not(None)),
+    )
+

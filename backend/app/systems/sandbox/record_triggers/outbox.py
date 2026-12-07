@@ -13,7 +13,7 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext, get_audit_context
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
 from app.systems.sandbox.record_triggers.models import (
@@ -44,6 +44,11 @@ def enqueue_record_event(
             return None
         kind = "field-changed"
         before = dict(previous)
+    actor_id = (
+        get_audit_context(db).performed_by
+        if isinstance(getattr(db, "info", None), dict)
+        else None
+    )
     event = RecordTriggerEvent(
         org_id=record.org_id,
         record_id=record.id,
@@ -52,6 +57,7 @@ def enqueue_record_event(
         changed_field_ids=changed,
         values=current,
         previous_values=before,
+        performed_by=actor_id,
         depth=0,
         action_budget=100,
         state=TriggerEventState.PENDING,
@@ -85,6 +91,7 @@ def enqueue_child_field_event(
         changed_field_ids=changed,
         values=current,
         previous_values=dict(previous),
+        performed_by=None,
         root_event_id=parent.root_event_id or parent.id,
         depth=parent.depth + 1,
         action_budget=action_budget,
@@ -115,6 +122,7 @@ def enqueue_child_created_event(
         changed_field_ids=sorted(current),
         values=current,
         previous_values={},
+        performed_by=None,
         root_event_id=parent.root_event_id or parent.id,
         depth=parent.depth + 1,
         action_budget=action_budget,
@@ -232,6 +240,7 @@ def enqueue_due_schedules(db: Session, *, now: datetime | None = None) -> int:
             changed_field_ids=[],
             values={},
             previous_values={},
+            performed_by=None,
             depth=0,
             action_budget=100,
             schedule_upper_record_id=upper_record_id,

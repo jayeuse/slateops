@@ -125,3 +125,38 @@ test("getRulePresets builds the three starter examples as pure draft constructor
     applyRulePreset({ name: "", isDirty: true }, presets[0]!.draft),
   ).toBeNull();
 });
+
+test("getRulePresets includes the date-reached example when the module has a date field", () => {
+  const expiryId = "00000000-0000-4000-8000-000000000f09";
+  const presets = getRulePresets({
+    fields: [
+      ...fields,
+      {
+        id: expiryId,
+        moduleId,
+        name: "Expiry date",
+        type: "date",
+        required: false,
+        position: 2,
+        config: {},
+      },
+    ],
+    targets,
+  });
+
+  expect(presets.map((preset) => preset.label)).toEqual([
+    "Notify a person when a record is created",
+    "Set a field when a status changes",
+    "Create a linked record when approved",
+    "Set a field 30 days before a date",
+  ]);
+  expect(presets[3]?.draft).toMatchObject({
+    name: "",
+    whenKind: "date-reached",
+    whenFieldId: expiryId,
+    whenCondition: null,
+    whenOffsetDays: -30,
+    schedule: null,
+    actions: [{ kind: "set_field", fieldId: statusId }],
+  });
+});

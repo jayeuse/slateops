@@ -281,6 +281,176 @@ test("classifies guard management refusals (403 edition_required, 409, 412, 422,
     status: 412,
     message: "Guard changed",
   });
+
+  expect(
+    getModuleGuardRefusal(
+      new ApiError(
+        409,
+        "This field already has a status path",
+        {
+          code: "status_path_exists",
+          message: "This field already has a status path",
+        },
+        "status_path_exists",
+      ),
+    ),
+  ).toEqual({
+    kind: "status_path_exists",
+    code: "status_path_exists",
+    message: "This field already has a status path",
+  });
+
+  expect(
+    getModuleGuardRefusal(
+      new ApiError(
+        422,
+        "Moves from (empty) cannot restrict by User fields",
+        {
+          code: "guard_invalid",
+          message: "Moves from (empty) cannot restrict by User fields",
+          reason: "start_person_field",
+        },
+        "guard_invalid",
+      ),
+    ),
+  ).toEqual({
+    kind: "guard_invalid",
+    code: "guard_invalid",
+    message: "Moves from (empty) cannot restrict by User fields",
+    reason: "start_person_field",
+  });
+});
+
+test("createModuleGuard and listModuleGuards map status_path wire contracts", async () => {
+  const statusFieldId = "00000000-0000-4000-8000-000000000f10";
+  const draftId = "00000000-0000-4000-8000-000000000101";
+  const submittedId = "00000000-0000-4000-8000-000000000102";
+  const approverId = "00000000-0000-4000-8000-000000000f11";
+  const leadsId = "00000000-0000-4000-8000-000000000a01";
+  const bodies: string[] = [];
+
+  const statusWire = wireGuard({
+    name: "Approval path",
+    kind: "status_path",
+    severity: "refuse",
+    conditions: [],
+    required_field_id: null,
+    status_field_id: statusFieldId,
+    moves: [
+      {
+        from: null,
+        to: draftId,
+        who: {
+          group_ids: [leadsId],
+          user_field_ids: [],
+          except_user_field_ids: [],
+        },
+      },
+      {
+        from: draftId,
+        to: submittedId,
+        who: {
+          group_ids: [],
+          user_field_ids: [approverId],
+          except_user_field_ids: [],
+        },
+      },
+    ],
+    message: "Approval path",
+  });
+
+  let call = 0;
+  const mock = installFetch((_input, init) => {
+    call += 1;
+    if (typeof init?.body === "string") bodies.push(init.body);
+    if (call === 1) {
+      return Response.json(statusWire, { status: 201 });
+    }
+    return Response.json({
+      items: [statusWire],
+      pagination: {
+        limit: 100,
+        offset: 0,
+        count: 1,
+        total: 1,
+        has_more: false,
+        total_is_capped: false,
+      },
+    });
+  });
+
+  try {
+    const created = await createModuleGuard({
+      moduleId,
+      name: "Approval path",
+      kind: "status_path",
+      severity: "refuse",
+      match: "all",
+      conditions: [],
+      requiredFieldId: null,
+      statusFieldId,
+      moves: [
+        {
+          from: null,
+          to: draftId,
+          who: {
+            groupIds: [leadsId],
+            userFieldIds: [],
+            exceptUserFieldIds: [],
+          },
+        },
+        {
+          from: draftId,
+          to: submittedId,
+          who: {
+            groupIds: [],
+            userFieldIds: [approverId],
+            exceptUserFieldIds: [],
+          },
+        },
+      ],
+      enabled: true,
+    });
+    expect(JSON.parse(bodies[0]!)).toEqual({
+      name: "Approval path",
+      kind: "status_path",
+      severity: "refuse",
+      match: "all",
+      conditions: [],
+      required_field_id: null,
+      status_field_id: statusFieldId,
+      moves: [
+        {
+          from: null,
+          to: draftId,
+          who: {
+            group_ids: [leadsId],
+            user_field_ids: [],
+            except_user_field_ids: [],
+          },
+        },
+        {
+          from: draftId,
+          to: submittedId,
+          who: {
+            group_ids: [],
+            user_field_ids: [approverId],
+            except_user_field_ids: [],
+          },
+        },
+      ],
+      enabled: true,
+    });
+    expect(created.statusFieldId).toBe(statusFieldId);
+    expect(created.moves).toHaveLength(2);
+    expect(created.moves?.[1]?.who.userFieldIds).toEqual([approverId]);
+
+    const listed = await listModuleGuards(moduleId);
+    expect(listed[0]?.kind).toBe("status_path");
+    expect(listed[0]?.moves?.[0]?.who.groupIds).toEqual([leadsId]);
+  } finally {
+    mock.restore();
+  }
 });
 
 test("AC-U12-4 normalizes guardWarnings from both camelCase and wire snake_case shapes", () => {

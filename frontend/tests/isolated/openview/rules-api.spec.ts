@@ -557,3 +557,337 @@ test("AC-12 tryModuleAutomation posts draft and recordId and parses planned effe
     mock.restore();
   }
 });
+
+test("maps CO-3 who conditions, trial who_as, and trial no_person reason across wire contracts", async () => {
+  const requests: Array<{ url: string; body: string | null }> = [];
+  let step = 0;
+  const mock = installFetch((input, init) => {
+    step += 1;
+    requests.push({
+      url: typeof input === "string" ? input : input.toString(),
+      body: typeof init?.body === "string" ? init.body : null,
+    });
+    if (step === 1) {
+      return Response.json(
+        wireAutomation({
+          conditions: [
+            { who: "in_group", group_id: groupId },
+            { who: "is_field", field_id: fieldId },
+          ],
+        }),
+        { status: 201 },
+      );
+    }
+    return Response.json({
+      when: "not_evaluated",
+      conditions_met: true,
+      conditions: [
+        { index: 0, met: true, left_value: "Mara" },
+        { index: 1, met: false, left_value: null, reason: "no_person" },
+      ],
+      actions: [],
+      refusals: [],
+      who_as: "Mara",
+      guards_note: "Guards run when the rule runs.",
+    });
+  });
+
+  try {
+    const created = await createModuleAutomation({
+      moduleId,
+      name: "Who check",
+      whenKind: "field-changed",
+      whenFieldId: fieldId,
+      whenCondition: null,
+      match: "all",
+      conditions: [
+        { who: "in_group", groupId },
+        { who: "is_field", fieldId },
+      ],
+      actions: [
+        {
+          kind: "notify",
+          userIds: [userId],
+          groupIds: [],
+          userFieldIds: [],
+          message: "Changed",
+        },
+      ],
+    });
+    expect(JSON.parse(requests[0]!.body!).conditions).toEqual([
+      { who: "in_group", group_id: groupId },
+      { who: "is_field", field_id: fieldId },
+    ]);
+    expect(created.conditions).toEqual([
+      { who: "in_group", groupId },
+      { who: "is_field", fieldId },
+    ]);
+
+    const trial = await tryModuleAutomation({
+      moduleId,
+      recordId,
+      automation: {
+        name: "Who check",
+        whenKind: "field-changed",
+        whenFieldId: fieldId,
+        whenCondition: null,
+        match: "all",
+        conditions: [{ who: "is_not_field", fieldId }],
+        actions: [
+          {
+            kind: "notify",
+            userIds: [userId],
+            groupIds: [],
+            userFieldIds: [],
+            message: "Changed",
+          },
+        ],
+      },
+    });
+    expect(JSON.parse(requests[1]!.body!).automation.conditions).toEqual([
+      { who: "is_not_field", field_id: fieldId },
+    ]);
+    expect(trial.whoAs).toBe("Mara");
+    expect(trial.conditions).toEqual([
+      { index: 0, met: true, leftValue: "Mara" },
+      { index: 1, met: false, leftValue: null, reason: "no_person" },
+    ]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("maps date-reached and schedule rules, nullable run record_id, targets time_zone, and time trial responses", async () => {
+  const requests: Array<{ url: string; method: string; body: string | null }> =
+    [];
+  let step = 0;
+  const mock = installFetch((input, init) => {
+    step += 1;
+    requests.push({
+      url: typeof input === "string" ? input : input.toString(),
+      method: (init?.method ?? "GET").toUpperCase(),
+      body: typeof init?.body === "string" ? init.body : null,
+    });
+    if (step === 1) {
+      return Response.json(
+        wireAutomation({
+          when_kind: "date-reached",
+          when_field_id: fieldId,
+          when_condition: null,
+          when_offset_days: -30,
+          schedule: null,
+        }),
+        { status: 201 },
+      );
+    }
+    if (step === 2) {
+      return Response.json(
+        wireAutomation({
+          when_kind: "schedule",
+          when_field_id: null,
+          when_condition: null,
+          when_offset_days: null,
+          schedule: {
+            cadence: "monthly",
+            time: "08:00",
+            weekday: null,
+            month_days: [15, "last"],
+          },
+          actions: [
+            {
+              kind: "create_record",
+              module_id: targetModuleId,
+              link_field_id: null,
+              values: [],
+            },
+          ],
+        }),
+      );
+    }
+    if (step === 3) {
+      return Response.json({
+        items: [
+          {
+            id: runId,
+            created_at: timestamp,
+            record_id: null,
+            record_title: null,
+            state: "succeeded",
+            message: null,
+            summary: [],
+            posts: [],
+          },
+        ],
+        pagination: wirePagination(1),
+      });
+    }
+    if (step === 4) {
+      return Response.json({
+        modules: [],
+        channels: [],
+        board: null,
+        groups: [],
+        people: [],
+        time_zone: "Asia/Manila",
+      });
+    }
+    if (step === 5) {
+      return Response.json({
+        when: "not_evaluated",
+        conditions_met: true,
+        conditions: [],
+        actions: [],
+        refusals: [],
+        date: {
+          field_id: fieldId,
+          value: "2026-03-31",
+          target: "2026-03-01",
+          status: "waiting",
+        },
+        next_runs: null,
+        guards_note: "Guards run when the rule runs.",
+      });
+    }
+    return Response.json({
+      when: "not_evaluated",
+      conditions_met: true,
+      conditions: [],
+      actions: [],
+      refusals: [],
+      date: null,
+      next_runs: [
+        "2027-02-15T00:00:00Z",
+        "2027-02-28T00:00:00Z",
+        "2027-03-15T00:00:00Z",
+      ],
+      guards_note: "Guards run when the rule runs.",
+    });
+  });
+
+  try {
+    const dateCreated = await createModuleAutomation({
+      moduleId,
+      name: "Near expiry",
+      whenKind: "date-reached",
+      whenFieldId: fieldId,
+      whenCondition: null,
+      whenOffsetDays: -30,
+      schedule: null,
+      match: "all",
+      conditions: [],
+      actions: [{ kind: "set_field", fieldId, value: { literal: "Near" } }],
+    });
+    expect(JSON.parse(requests[0]!.body!)).toMatchObject({
+      when_kind: "date-reached",
+      when_offset_days: -30,
+      schedule: null,
+    });
+    expect(dateCreated.whenKind).toBe("date-reached");
+    expect(dateCreated.whenOffsetDays).toBe(-30);
+    expect(dateCreated.schedule).toBeNull();
+
+    const schedUpdated = await updateModuleAutomation({
+      automationId,
+      updatedAt: timestamp,
+      whenKind: "schedule",
+      whenFieldId: null,
+      whenCondition: null,
+      whenOffsetDays: null,
+      schedule: {
+        cadence: "monthly",
+        time: "08:00",
+        weekday: null,
+        monthDays: [15, "last"],
+      },
+      conditions: [],
+      actions: [
+        {
+          kind: "create_record",
+          moduleId: targetModuleId,
+          linkFieldId: null,
+          values: [],
+        },
+      ],
+    });
+    expect(JSON.parse(requests[1]!.body!)).toMatchObject({
+      when_kind: "schedule",
+      schedule: { cadence: "monthly", time: "08:00", month_days: [15, "last"] },
+    });
+    expect(schedUpdated.schedule).toEqual({
+      cadence: "monthly",
+      time: "08:00",
+      weekday: null,
+      monthDays: [15, "last"],
+    });
+    expect(schedUpdated.actions[0]).toEqual({
+      kind: "create_record",
+      moduleId: targetModuleId,
+      linkFieldId: null,
+      values: [],
+    });
+
+    const runs = await listAutomationRuns(automationId);
+    expect(runs.items[0]?.recordId).toBeNull();
+
+    const targets = await listAutomationTargets(moduleId);
+    expect(targets.timeZone).toBe("Asia/Manila");
+
+    const dateTrial = await tryModuleAutomation({
+      moduleId,
+      recordId,
+      automation: {
+        name: "Near expiry",
+        whenKind: "date-reached",
+        whenFieldId: fieldId,
+        whenCondition: null,
+        whenOffsetDays: -30,
+        schedule: null,
+        match: "all",
+        conditions: [],
+        actions: [{ kind: "set_field", fieldId, value: { literal: "Near" } }],
+      },
+    });
+    expect(dateTrial.date).toEqual({
+      fieldId,
+      value: "2026-03-31",
+      target: "2026-03-01",
+      status: "waiting",
+    });
+    expect(dateTrial.nextRuns).toBeNull();
+
+    const schedTrial = await tryModuleAutomation({
+      moduleId,
+      recordId: null,
+      automation: {
+        name: "Monthly release",
+        whenKind: "schedule",
+        whenFieldId: null,
+        whenCondition: null,
+        whenOffsetDays: null,
+        schedule: {
+          cadence: "monthly",
+          time: "08:00",
+          monthDays: [15, "last"],
+        },
+        match: "all",
+        conditions: [],
+        actions: [
+          {
+            kind: "post",
+            conversationId: channelId,
+            message: "Release payroll",
+          },
+        ],
+      },
+    });
+    expect(JSON.parse(requests[5]!.body!).record_id).toBeNull();
+    expect(schedTrial.date).toBeNull();
+    expect(schedTrial.nextRuns).toEqual([
+      "2027-02-15T00:00:00Z",
+      "2027-02-28T00:00:00Z",
+      "2027-03-15T00:00:00Z",
+    ]);
+  } finally {
+    mock.restore();
+  }
+});

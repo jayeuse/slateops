@@ -116,6 +116,10 @@ class TriggerEventState(StrEnum):
     FAILED = "failed"
 
 
+# Events the rules engine owns; retiring triggers never see them.
+TIME_EVENT_KINDS = ("daily-check", "date-reached", "rule-schedule")
+
+
 class RecordTriggerEvent(BaseModel):
     __tablename__ = "record_trigger_events"
     __table_args__ = (
@@ -149,7 +153,8 @@ class RecordTriggerEvent(BaseModel):
             name="ck_record_trigger_events_attempt_count",
         ),
         CheckConstraint(
-            "event_kind IN ('record-created', 'field-changed', 'schedule')",
+            "event_kind IN ('record-created', 'field-changed', 'schedule', "
+            "'daily-check', 'date-reached', 'rule-schedule')",
             name="ck_record_trigger_events_kind",
         ),
         CheckConstraint(
@@ -161,9 +166,17 @@ class RecordTriggerEvent(BaseModel):
             name="ck_record_trigger_events_root_depth",
         ),
         CheckConstraint(
-            "(event_kind = 'schedule' AND scheduled_trigger_id IS NOT NULL) OR "
+            "(event_kind = 'schedule' AND scheduled_trigger_id IS NOT NULL "
+            "AND automation_id IS NULL) OR "
             "(event_kind IN ('record-created', 'field-changed') "
-            "AND scheduled_trigger_id IS NULL AND record_id IS NOT NULL)",
+            "AND scheduled_trigger_id IS NULL AND automation_id IS NULL "
+            "AND record_id IS NOT NULL) OR "
+            "(event_kind = 'date-reached' AND scheduled_trigger_id IS NULL "
+            "AND automation_id IS NOT NULL AND record_id IS NOT NULL) OR "
+            "(event_kind = 'rule-schedule' AND scheduled_trigger_id IS NULL "
+            "AND automation_id IS NOT NULL AND record_id IS NULL) OR "
+            "(event_kind = 'daily-check' AND scheduled_trigger_id IS NULL "
+            "AND automation_id IS NULL AND record_id IS NULL)",
             name="ck_record_trigger_events_subject",
         ),
         CheckConstraint(
@@ -173,7 +186,7 @@ class RecordTriggerEvent(BaseModel):
             name="ck_record_trigger_events_lease",
         ),
         CheckConstraint(
-            "(event_kind = 'schedule') OR (schedule_upper_record_id IS NULL "
+            "event_kind IN ('schedule', 'daily-check') OR (schedule_upper_record_id IS NULL "
             "AND schedule_cursor_record_id IS NULL AND schedule_matched_count = 0 "
             "AND schedule_action_count = 0)",
             name="ck_record_trigger_events_schedule_progress",
@@ -188,6 +201,8 @@ class RecordTriggerEvent(BaseModel):
     record_id: Mapped[UUID | None] = mapped_column(index=True)
     module_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
     scheduled_trigger_id: Mapped[UUID | None] = mapped_column(index=True)
+    # The rule of a time event. No FK: events are purged by module, not by rule.
+    automation_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True))
     event_kind: Mapped[str] = mapped_column(String(24), nullable=False)
     changed_field_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     values: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)

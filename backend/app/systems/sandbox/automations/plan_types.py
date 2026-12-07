@@ -20,7 +20,7 @@ class PlannedFieldChange:
 @dataclass(frozen=True, slots=True)
 class PlannedRecordCreate:
     module_id: UUID
-    link_field_id: UUID
+    link_field_id: UUID | None
     data: dict[str, Any]
     target_fields: tuple[Field, ...]
     target_module_name: str

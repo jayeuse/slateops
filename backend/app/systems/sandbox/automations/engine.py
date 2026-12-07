@@ -17,7 +17,11 @@ from app.systems.sandbox.automations.apply import (
     AutomationActionRefused,
     apply_plan,
 )
-from app.systems.sandbox.automations.conditions import evaluate_conditions
+from app.systems.sandbox.automations.conditions import (
+    WhoFacts,
+    evaluate_conditions,
+    evaluate_conditions_with_details,
+)
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.plan import plan_actions
 from app.systems.sandbox.automations.when import when_matches
@@ -26,7 +30,7 @@ from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, set
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_triggers.models import TIME_EVENT_KINDS, RecordTriggerEvent
 from app.systems.sandbox.record_triggers.outbox import (
     enqueue_child_created_event,
     enqueue_child_field_event,
@@ -138,7 +142,7 @@ def _record_outer_run(
     *,
     event: RecordTriggerEvent,
     rule: Automation,
-    record_id: UUID,
+    record_id: UUID | None,
     state: str,
     message: str | None,
 ) -> None:
@@ -156,7 +160,7 @@ def _record_outer_run(
     db.flush()
 
 
-def _run_one_rule(
+def run_one_rule(
     db: Session,
     *,
     event: RecordTriggerEvent,
@@ -190,11 +194,40 @@ def _run_one_rule(
             if own_calc_ids
             else {}
         )
-        if not evaluate_conditions(
-            db, rule, record, fields_by_id, own_calculated=own_calculated, lock_targets=True
-        ):
+        if any(isinstance(cond, Mapping) and "who" in cond for cond in rule.conditions or ()):
+            who = WhoFacts(
+                person=event.performed_by,
+                people=(
+                    (
+                        event.values
+                        if event.event_kind == "record-created"
+                        else event.previous_values
+                    )
+                    or {}
+                ),
+            )
+            conditions_met, cond_details = evaluate_conditions_with_details(
+                db,
+                rule,
+                record,
+                fields_by_id,
+                own_calculated=own_calculated,
+                lock_targets=True,
+                who=who,
+            )
+            no_person_skip = any(item.get("reason") == "no_person" for item in cond_details)
+        else:
+            conditions_met = evaluate_conditions(
+                db, rule, record, fields_by_id, own_calculated=own_calculated, lock_targets=True
+            )
+            no_person_skip = False
+        if not conditions_met:
             run.state = "skipped"
-            run.message = "Conditions not met"
+            run.message = (
+                "Conditions not met: no person made this change"
+                if no_person_skip
+                else "Conditions not met"
+            )
             nested.commit()
             return
 
@@ -284,7 +317,7 @@ def _run_one_rule(
                 db, record=created, parent=event, action_budget=root.action_budget
             )
             changes.append(
-                RecordChange(record=created, previous_data=None, event=created_child)
+                RecordChange(record=created, event=created_child, created=True)
             )
             if created_child is None:
                 changes_without_event.add(created.id)
@@ -384,7 +417,11 @@ def run_automations(
     """Run all enabled non-repaired rules for ``event`` after retiring triggers (spec 3.1)."""
 
     org_id = getattr(event, "org_id", None)
-    if org_id is None or event.event_kind == "schedule" or event.record_id is None:
+    if (
+        org_id is None
+        or event.event_kind in ("schedule", *TIME_EVENT_KINDS)
+        or event.record_id is None
+    ):
         return
     if not has_feature(db, Feature.AUTOMATIONS):
         return
@@ -411,7 +448,7 @@ def run_automations(
             continue
         if not when_matches(event, rule, fields_by_id):
             continue
-        _run_one_rule(
+        run_one_rule(
             db,
             event=event,
             root=root,
@@ -427,9 +464,16 @@ def terminalize_automations(db: Session, event: RecordTriggerEvent) -> None:
     """Write ``failed`` runs for matched enabled rules when an event hits max attempts."""
 
     org_id = getattr(event, "org_id", None)
-    if org_id is None or event.event_kind == "schedule" or event.record_id is None:
+    if org_id is None or event.event_kind == "schedule":
         return
     if not has_feature(db, Feature.AUTOMATIONS):
+        return
+    if event.event_kind in TIME_EVENT_KINDS:
+        from app.systems.sandbox.automations.time_run import terminalize_time_event
+
+        terminalize_time_event(db, event)
+        return
+    if event.record_id is None:
         return
     rules = _load_enabled_rules(db, org_id, event.module_id)
     if not rules:
