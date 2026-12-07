@@ -12,7 +12,7 @@ from app.systems.sandbox.numeric import numeric_matches_step
 
 FieldValidator = Callable[[Any, Field], Any]
 
-_DECIMAL_PATTERN = re.compile(r"-?(0|[1-9][0-9]*)(?:\.([0-9]+))?\Z")
+_DECIMAL_PATTERN = re.compile(r"\A-?(0|[1-9][0-9]*)(?:\.([0-9]+))?\Z")
 _DECIMAL_MAX_LENGTH = 58
 _DECIMAL_MAX_INTEGER_DIGITS = 38
 _DECIMAL_MAX_FRACTIONAL_DIGITS = 18
