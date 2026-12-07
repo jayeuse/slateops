@@ -70,6 +70,11 @@ def select_status_path_target(
             (field for field in select_fields if field.key == "status"),
             select_fields[0],
         )
+        try:
+            control_name(dataset, module, {})
+        except ValueError:
+            # A finite catalog (a distributor's products) has no spare record name.
+            continue
         return module, chosen
     return None
 
