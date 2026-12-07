@@ -285,7 +285,7 @@ def _calculated_fields(db: Session, module_id: UUID) -> list[Field]:
 def backfill_field(db: Session, target: Field) -> int:
     """Store a value row for every live record of the field's module (spec 3.2, AC-3)."""
 
-    from app.systems.sandbox.calculated import settle
+    from app.systems.sandbox.calculated import clock, formulas, settle
 
     if target.config.get("repair") is not None:
         return 0
@@ -293,6 +293,13 @@ def backfill_field(db: Session, target: Field) -> int:
     key = str(target.id)
     if not any(str(f.id) == key and f.config.get("repair") is None for f in fields):
         return 0
+    has_time = bool(formulas.time_based_ids(fields))
+    today = clock.organization_today(db) if has_time else None
+    zone = (
+        clock.organization_zone(db)
+        if has_time or formulas.has_days_call(fields)
+        else None
+    )
     lookups_by_mod, rollups_by_mod, _in, _out, _m = settle._collect_path_specs(fields)
     need_links = bool(lookups_by_mod or rollups_by_mod)
     fields_by_id: dict[UUID, Field] = {f.id: f for f in fields}
@@ -328,7 +335,7 @@ def backfill_field(db: Session, target: Field) -> int:
         cursor = records[-1].id
         if not need_links:
             for record in records:
-                values = settle.compute_formulas(fields, record.data, {})
+                values = settle.compute_formulas(fields, record.data, {}, today=today, zone=zone)
                 if key not in values:
                     return written
                 for field_id, amount in values.items():
@@ -353,6 +360,8 @@ def backfill_field(db: Session, target: Field) -> int:
                     record.data,
                     lookups=chunk_lookups.get(record.id, {}),
                     rollup_answers=rec_rollups,
+                    today=today,
+                    zone=zone,
                 )
                 for field_id, raw_val in computed.items():
                     write_raw_value(db, record, UUID(field_id), raw_val)

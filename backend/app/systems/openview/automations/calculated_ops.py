@@ -16,7 +16,7 @@ from app.systems.openview.automations.schemas import (
     CalculatedFieldPreview,
     CalculatedFieldWarning,
 )
-from app.systems.sandbox.calculated import rollups, settle
+from app.systems.sandbox.calculated import clock, formulas, rollups, settle
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
@@ -121,13 +121,20 @@ def preview_value(
         config=config,
     )
     live = [item for item in fields if item.type == FieldType.CALCULATED]
+    all_fields = [*live, candidate]
+    has_time = bool(formulas.time_based_ids(all_fields))
+    today = clock.organization_today(db) if has_time else None
+    zone = (
+        clock.organization_zone(db)
+        if has_time or formulas.has_days_call(all_fields)
+        else None
+    )
     kind = config.get("kind")
     if kind == "formula" and not any(
         item.config.get("kind") in {"rollup", "lookup"} for item in live
     ):
-        values = settle.compute_formulas([*live, candidate], record.data, {})
+        values = settle.compute_formulas(all_fields, record.data, {}, today=today, zone=zone)
         return CalculatedFieldPreview(record_id=record.id, value=values.get(str(candidate.id)))
-    all_fields = [*live, candidate]
     fields_by_id = {item.id: item for item in (*fields, *linked_fields, candidate)}
     lookups_by_mod, rollups_by_mod, _i, _o, _m = settle._collect_path_specs(all_fields)
     rec_lookups = rollups.compute_lookups(
@@ -146,5 +153,7 @@ def preview_value(
         record.data,
         lookups=rec_lookups.get(record.id, {}),
         rollup_answers={k[1:]: v for k, v in rec_rollups.items() if k[0] == record.id},
+        today=today,
+        zone=zone,
     )
     return CalculatedFieldPreview(record_id=record.id, value=computed.get(str(candidate.id)))

@@ -14,27 +14,38 @@ live and never typed (D7).
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from datetime import date
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.common.expressions.evaluate import evaluate
 from app.common.expressions.grammar import (
     ExpressionError,
-    Node,
     PathRef,
     parse_stored,
-    references,
 )
-from app.systems.sandbox.calculated import rollups, settle_effects
+from app.systems.sandbox.calculated import clock, rollups, settle_effects
+from app.systems.sandbox.calculated.formulas import (
+    _compute_record_calculated as _compute_record_calculated,
+)
+from app.systems.sandbox.calculated.formulas import (
+    _topological_order as _topological_order,
+)
+from app.systems.sandbox.calculated.formulas import (
+    compute_formulas as compute_formulas,
+)
+from app.systems.sandbox.calculated.formulas import (
+    has_days_call,
+    time_based_ids,
+)
 from app.systems.sandbox.calculated.settle_effects import BACKFILL_CHUNK as BACKFILL_CHUNK
 from app.systems.sandbox.calculated.settle_effects import backfill_field as backfill_field
-from app.systems.sandbox.calculated.settle_effects import operand_decimal as _operand
 from app.systems.sandbox.calculated.settle_effects import stored_decimal as _stored_decimal
 from app.systems.sandbox.calculated.settle_effects import write_raw_value as _write_raw_value
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
 from app.systems.sandbox.records.models import Record
@@ -74,127 +85,29 @@ def record_cause() -> SettleCause:
     return SettleCause(root_id=None, depth=0, budget=100)
 
 
-def compute_formulas(
-    fields: Sequence[Field], data: Mapping[str, Any], calculated: Mapping[str, Any]
-) -> dict[str, Decimal | None]:
-    """Every live formula of one record, in dependency order (pure)."""
-
-    result: dict[str, Decimal | None] = {}
-    parsed: dict[str, Node] = {}
-    for item in fields:
-        config = item.config
-        if config.get("kind") != "formula" or config.get("repair") is not None:
-            continue
-        result[str(item.id)] = None
-        expression = config.get("expression")
-        if not isinstance(expression, str):
-            continue
-        try:
-            parsed[f"f:{item.id}"] = parse_stored(expression).node
-        except ExpressionError:
-            continue
-
-    order = _topological_order(parsed)
-
-    def operand(key: str) -> Decimal | None:
-        field_id = key.removeprefix("f:")
-        if field_id in result:
-            return result[field_id]
-        if field_id in data:
-            return _operand(data[field_id])
-        return _operand(calculated[field_id]) if field_id in calculated else None
-
-    def no_rollup(_path: PathRef, _function: str) -> Decimal | None:
-        raise ValueError("a formula never reads through a link (spec 2, Q13)")
-
-    for key in order:
-        try:
-            result[key.removeprefix("f:")] = evaluate(parsed[key], operand, no_rollup)
-        except (ValueError, ArithmeticError):
-            pass
-    return result
-
-
-def _topological_order(parsed: Mapping[str, Node]) -> list[str]:
-    order: list[str] = []
-    done: set[str] = set()
-
-    def visit(key: str, visiting: set[str]) -> None:
-        if key in done or key in visiting:
-            return
-        visiting.add(key)
-        for reference in references(parsed[key]):
-            if reference in parsed:
-                visit(reference, visiting)
-        visiting.remove(key)
-        done.add(key)
-        order.append(key)
-
-    for key in parsed:
-        visit(key, set())
-    return order
-
-
-def _compute_record_calculated(
+def _time_context(
+    db: Session,
     fields: Sequence[Field],
-    data: Mapping[str, Any],
     *,
-    lookups: Mapping[str, Any],
-    rollup_answers: Mapping[tuple[str, str, str | None, str], Decimal | None],
-) -> dict[str, Any]:
-    """Compute every live calculated field (lookup, formula, rollup) of one record."""
+    known_fields: Sequence[Field] = (),
+) -> tuple[date | None, ZoneInfo | None]:
+    """Read the organization's today and time zone only when a module's formulas need them."""
 
-    stored_values: dict[str, Any] = {}
-    numeric_computed: dict[str, Decimal | None] = {}
-    parsed: dict[str, Node] = {}
-    fields_by_key: dict[str, Field] = {}
-    for item in fields:
-        if item.is_deleted or item.type != FieldType.CALCULATED:
-            continue
-        config = item.config
-        if config.get("repair") is not None:
-            continue
-        kind = config.get("kind")
-        fid = str(item.id)
-        if kind == "lookup":
-            stored_values[fid] = lookups.get(fid)
-            continue
-        if kind not in {"formula", "rollup"}:
-            continue
-        stored_values[fid] = None
-        numeric_computed[fid] = None
-        expression = config.get("expression")
-        if not isinstance(expression, str):
-            continue
-        try:
-            key = f"f:{fid}"
-            parsed[key] = parse_stored(expression).node
-            fields_by_key[key] = item
-        except ExpressionError:
-            continue
-
-    order = _topological_order(parsed)
-
-    def operand(key: str) -> Decimal | None:
-        field_id = key.removeprefix("f:")
-        if field_id in numeric_computed:
-            return numeric_computed[field_id]
-        if field_id in data:
-            return _operand(data[field_id])
-        return _operand(stored_values[field_id]) if field_id in stored_values else None
-
-    def rollup_fn(path: PathRef, function: str) -> Decimal | None:
-        return rollup_answers.get((path.link, path.direction, path.field, function))
-
-    for key in order:
-        fid = key.removeprefix("f:")
-        try:
-            amount = evaluate(parsed[key], operand, rollup_fn)
-        except (ValueError, ArithmeticError):
-            amount = None
-        numeric_computed[fid] = amount
-        stored_values[fid] = _stored_decimal(amount)
-    return stored_values
+    if time_based_ids(fields):
+        return clock.organization_today(db), clock.organization_zone(db)
+    if has_days_call(fields):
+        module_ids = {item.module_id for item in fields}
+        known_non_calc = [
+            item
+            for item in known_fields
+            if item.module_id in module_ids and item.type != FieldType.CALCULATED
+        ]
+        if known_non_calc and not any(
+            effective_type(item) == FieldType.DATETIME for item in [*fields, *known_non_calc]
+        ):
+            return None, None
+        return None, clock.organization_zone(db)
+    return None, None
 
 
 def _collect_path_specs(
@@ -282,7 +195,9 @@ def settle_records(
             fields_by_module[item.module_id].append(item)
 
     if not rollups.has_rollup_or_lookup(all_calc):
-        computed_by_record = _settle_formulas_only(db, changes, fields_by_module)
+        computed_by_record = _settle_formulas_only(
+            db, changes, fields_by_module, loaded_fields=loaded_fields
+        )
         from app.systems.sandbox.guards.evaluate import evaluate_settle_step
 
         return Settled(
@@ -307,10 +222,13 @@ def _settle_formulas_only(
     db: Session,
     changes: Sequence[RecordChange],
     fields_by_module: Mapping[UUID, list[Field]],
+    *,
+    loaded_fields: Sequence[Field] = (),
 ) -> dict[UUID, dict[str, Any]]:
     """Fast path when the organization has no live rollups or lookups (0 extra queries)."""
 
     computed_by_record: dict[UUID, dict[str, Any]] = {}
+    time_cache: dict[UUID, tuple[date | None, ZoneInfo | None]] = {}
     for change in changes:
         record = change.record
         if record.is_deleted:
@@ -318,6 +236,20 @@ def _settle_formulas_only(
         mod_fields = fields_by_module.get(record.module_id, [])
         if not mod_fields:
             continue
+        mod_loaded = [
+            item
+            for item in loaded_fields
+            if item.module_id == record.module_id and not item.is_deleted
+        ]
+        if record.module_id not in time_cache:
+            time_cache[record.module_id] = _time_context(
+                db, mod_fields, known_fields=mod_loaded
+            )
+        today, zone = time_cache[record.module_id]
+        formula_fields = [
+            *mod_fields,
+            *(item for item in mod_loaded if item.type != FieldType.CALCULATED),
+        ]
         old_vals: dict[str, Any] = {}
         if change.event is not None and change.previous_data is not None:
             old_vals = {
@@ -326,7 +258,7 @@ def _settle_formulas_only(
                     db, record.org_id, [record.id], [f.id for f in mod_fields]
                 ).items()
             }
-        computed = compute_formulas(mod_fields, record.data, {})
+        computed = compute_formulas(formula_fields, record.data, {}, today=today, zone=zone)
         changed_ids: list[str] = []
         new_vals: dict[str, Any] = {}
         for field_id, amount in computed.items():
@@ -411,11 +343,16 @@ def _settle_with_links(
     )
     own_link_changed: list[tuple[Record, list[str], dict[str, Any], dict[str, Any]]] = []
     computed_by_record: dict[UUID, dict[str, Any]] = {}
+    known_fields = [*fields_by_id.values(), *loaded_fields]
+    time_cache: dict[UUID, tuple[date | None, ZoneInfo | None]] = {}
     for change in live_changes:
         rec = change.record
         mod_calc = fields_by_module.get(rec.module_id, [])
         if not mod_calc:
             continue
+        if rec.module_id not in time_cache:
+            time_cache[rec.module_id] = _time_context(db, mod_calc, known_fields=known_fields)
+        today, zone = time_cache[rec.module_id]
         rec_rollups = {
             k[1:]: v for k, v in own_rollups.items() if k[0] == rec.id
         }
@@ -424,6 +361,8 @@ def _settle_with_links(
             rec.data,
             lookups=own_lookups.get(rec.id, {}),
             rollup_answers=rec_rollups,
+            today=today,
+            zone=zone,
         )
         computed_by_record[rec.id] = computed
         old_map = {str(f.id): own_old.get((rec.id, f.id)) for f in mod_calc}
@@ -473,12 +412,19 @@ def _settle_with_links(
             mod_calc = fields_by_module.get(rec.module_id, [])
             if not mod_calc:
                 continue
+            if rec.module_id not in time_cache:
+                time_cache[rec.module_id] = _time_context(
+                    db, mod_calc, known_fields=known_fields
+                )
+            today, zone = time_cache[rec.module_id]
             rec_rollups = {k[1:]: v for k, v in dep_rollups.items() if k[0] == rec.id}
             computed = _compute_record_calculated(
                 mod_calc,
                 rec.data,
                 lookups=dep_lookups.get(rec.id, {}),
                 rollup_answers=rec_rollups,
+                today=today,
+                zone=zone,
             )
             old_map = {str(f.id): dep_old.get((rec.id, f.id)) for f in mod_calc}
             changed_ids = [fid for fid, val in computed.items() if old_map.get(fid) != val]
