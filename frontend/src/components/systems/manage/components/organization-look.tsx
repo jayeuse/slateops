@@ -29,9 +29,10 @@ const LOOKS: Record<OrganizationTheme, { name: string; description: string }> =
  * A small piece of the Sandbox canvas drawn with the theme's own tokens: a
  * department head with its identity mark, and a table card with a header and
  * two field rows. The canvas is where the looks differ most, so the preview
- * shows it. data-theme-preview scopes the theme's tokens to this element.
+ * pane shows it for the chosen look. data-theme-preview scopes the theme's
+ * tokens to this element.
  */
-function LookSwatch({ theme }: { theme: OrganizationTheme }) {
+export function LookSwatch({ theme }: { theme: OrganizationTheme }) {
   return (
     <div
       aria-hidden="true"
@@ -65,9 +66,45 @@ function LookSwatch({ theme }: { theme: OrganizationTheme }) {
 }
 
 /**
- * The organization look picker (MD4): four compact tiles, two across below
- * 1440px and four from 1440px, where each swatch fits whole. Choosing a tile previews the look at once;
- * Save settings keeps it. The group around it names it and says what stays.
+ * The look at chip size, for the picker rows: a table card on the look's
+ * canvas, with the department band and "Aa" in the look's own type. Large
+ * enough to tell the four looks apart; the preview pane shows the full swatch.
+ */
+function LookChip({ theme }: { theme: OrganizationTheme }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-theme-preview={theme}
+      className="h-10 w-11 shrink-0 overflow-hidden rounded-[var(--radius)] border border-[var(--rule)] bg-[var(--canvas-background)] p-1 font-[family-name:var(--font-ui)]"
+    >
+      <div className="flex h-full flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--canvas-module-frame)] bg-[var(--canvas-module-fill)] text-[var(--canvas-module-ink)]">
+        <div className="flex h-2.5 shrink-0 items-center bg-[var(--dept-1-band)] px-1">
+          <span className="size-1.5 rounded-[1px] bg-[var(--dept-1)]" />
+        </div>
+        <span className="flex flex-1 items-center px-1 text-[11px] leading-none font-semibold">
+          Aa
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** The look's name in its own span, so it reads as the name alone. */
+function LookName({ theme }: { theme: OrganizationTheme }) {
+  return (
+    <span className="min-w-0 truncate text-sm font-medium">
+      {LOOKS[theme].name}
+    </span>
+  );
+}
+
+/**
+ * The organization look picker (MD4): four compact rows, a chip and the name,
+ * one across on a phone and two from a 30rem settings panel (container `org`;
+ * the two-column settings give it the right column).
+ * Choosing one previews the look at once, and the preview pane draws it on
+ * the canvas; Save settings keeps it. The group around it names it and says
+ * what stays.
  */
 export function OrganizationLook({
   theme,
@@ -82,14 +119,14 @@ export function OrganizationLook({
     <div
       role="radiogroup"
       aria-label="Organization look"
-      className="grid grid-cols-2 gap-2 min-[90rem]:grid-cols-4"
+      className="grid grid-cols-1 gap-2 @min-[30rem]/org:grid-cols-2"
     >
       {ORGANIZATION_THEMES.map((id) => (
         <label
           key={id}
           className={cn(
-            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring grid min-w-0 gap-2 rounded-[var(--radius)] border p-2 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
-            disabled ? "cursor-default" : "cursor-pointer",
+            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring flex min-w-0 items-center gap-2 rounded-[var(--radius)] border p-1.5 pr-2 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
+            disabled ? "cursor-default" : "hover:bg-tint-hover cursor-pointer",
           )}
         >
           <input
@@ -101,10 +138,10 @@ export function OrganizationLook({
             disabled={disabled}
             className="sr-only"
           />
-          <LookSwatch theme={id} />
-          <span className="flex items-center justify-between gap-2 px-1">
-            <span className="text-sm font-medium">{LOOKS[id].name}</span>
-            {/* The swatch shows the look; its words stay for screen readers. */}
+          <LookChip theme={id} />
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+            <LookName theme={id} />
+            {/* The chip shows the look; its words stay for screen readers. */}
             <span className="sr-only">{LOOKS[id].description}</span>
             <Check
               size={15}
@@ -122,14 +159,14 @@ export function OrganizationLook({
 }
 
 /**
- * The saved look for a reader (MD5): one tile with its swatch and name, not
- * four disabled choices (The Read-Only Is Text Rule).
+ * The saved look for a reader (MD5): its chip and name as text, not four
+ * disabled choices (The Read-Only Is Text Rule).
  */
 export function OrganizationLookTile({ theme }: { theme: OrganizationTheme }) {
   return (
-    <div className="border-border grid w-full max-w-48 gap-2 rounded-[var(--radius)] border p-2">
-      <LookSwatch theme={theme} />
-      <span className="px-1 text-sm font-medium">{LOOKS[theme].name}</span>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <LookChip theme={theme} />
+      <LookName theme={theme} />
     </div>
   );
 }
