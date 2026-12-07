@@ -15,7 +15,7 @@ import {
   LiveRecordInspector,
   RecordGuardWarnings,
 } from "../../../src/components/systems/shared/components/record-sheet";
-import { staticMarkup } from "../sandbox/static-markup";
+import { staticMarkup, markupText } from "../sandbox/static-markup";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
 const deptId = "00000000-0000-4000-8000-000000000d01";
@@ -340,7 +340,7 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(previewIdx).toBeGreaterThan(messageIdx);
   expect(enabledIdx).toBeGreaterThan(previewIdx);
   // Live sentence under title follows the draft state and highlights missing parts.
-  const plainText = html.replace(/<[^>]+>/g, "");
+  const plainText = markupText(html);
   expect(plainText).toContain("Require a field when Remaining is less than 0");
   expect(html).toContain("decoration-dashed");
   // "What people will see" preview box renders the refusal treatment with typed message.
@@ -398,7 +398,7 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
     onSubmit: () => {},
     titleAsPlainHeading: true,
   });
-  expect(warnBlankHtml.replace(/<[^>]+>/g, "")).toContain(
+  expect(markupText(warnBlankHtml)).toContain(
     "Warn when Budget is greater than 100",
   );
   expect(warnBlankHtml).toContain("bg-warn-tint");

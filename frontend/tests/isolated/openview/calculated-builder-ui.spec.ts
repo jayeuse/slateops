@@ -9,7 +9,7 @@ import {
   createEmptyBuilderDraft,
   type BuilderDraft,
 } from "../../../src/components/systems/openview/domain/calculated-builder";
-import { staticMarkup } from "../sandbox/static-markup";
+import { staticMarkup, markupText } from "../sandbox/static-markup";
 
 const deptId = "00000000-0000-4000-8000-000000000d01";
 const receivableId = "00000000-0000-4000-8000-000000000a01";
@@ -246,10 +246,8 @@ test("AC-B3 CalculatedFieldEditorBody renders live sentence in Build header, Che
   });
   const headerPart = buildHtml.slice(0, buildHtml.indexOf("<form"));
   const bodyPart = buildHtml.slice(buildHtml.indexOf("<form"));
-  expect(headerPart.replace(/<[^>]+>/g, "")).toContain(
-    "Take-home pay = Salary minus Tax",
-  );
-  expect(bodyPart.replace(/<[^>]+>/g, "")).not.toContain(
+  expect(markupText(headerPart)).toContain("Take-home pay = Salary minus Tax");
+  expect(markupText(bodyPart)).not.toContain(
     "Take-home pay = Salary minus Tax",
   );
 

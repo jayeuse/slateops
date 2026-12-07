@@ -18,7 +18,7 @@ import {
   OpenViewManagedFields,
   OpenViewManagedLinks,
 } from "../../../src/components/systems/sandbox/components/designer-properties";
-import { staticMarkup } from "../sandbox/static-markup";
+import { staticMarkup, markupText } from "../sandbox/static-markup";
 
 const deptId = "00000000-0000-4000-8000-000000000d01";
 const receivableId = "00000000-0000-4000-8000-000000000a01";
@@ -434,7 +434,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   expect(linkEditorHtml).not.toContain(
     "Connects Paylist to another module in Payroll.",
   );
-  expect(linkEditorHtml.replace(/<[^>]+>/g, "")).toContain(
+  expect(markupText(linkEditorHtml)).toContain(
     "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
   );
   expect(linkEditorHtml).toContain("A field named Receivable already exists");
@@ -454,7 +454,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   expect(linkEditorHtml).not.toContain(
     'aria-label="A Receivable record can have"',
   );
-  expect(linkEditorHtml.replace(/<[^>]+>/g, "")).toContain(
+  expect(markupText(linkEditorHtml)).toContain(
     "Where it shows: a Receivable picker on every Paylist record",
   );
   expect(linkEditorHtml).not.toContain("Targets per Paylist");
@@ -485,7 +485,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     titleAsPlainHeading: true,
   });
   expect(missingTargetLinkHtml).toContain("decoration-dashed");
-  expect(missingTargetLinkHtml.replace(/<[^>]+>/g, "")).toContain(
+  expect(markupText(missingTargetLinkHtml)).toContain(
     "Each Paylist record picks one target module record. A target module record can have many Paylist records.",
   );
 
@@ -501,7 +501,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     titleAsPlainHeading: true,
   });
   expect(linkAddedHtml).toContain("Link added");
-  expect(linkAddedHtml.replace(/<[^>]+>/g, "")).toContain(
+  expect(markupText(linkAddedHtml)).toContain(
     "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
   );
   expect(linkAddedHtml).toContain(">Add a total on Receivable</button>");

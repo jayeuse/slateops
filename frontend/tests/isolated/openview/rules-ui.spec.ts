@@ -10,7 +10,7 @@ import type { OpenViewDataSourceField } from "../../../src/components/systems/op
 import { DepartmentAutomationsBody } from "../../../src/components/systems/openview/components/department-automations";
 import { ModuleRulesSection } from "../../../src/components/systems/openview/components/module-rules-section";
 import { RuleRunsPanelBody } from "../../../src/components/systems/openview/components/rule-runs-panel";
-import { staticMarkup } from "../sandbox/static-markup";
+import { staticMarkup, markupText } from "../sandbox/static-markup";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
 const disbModuleId = "00000000-0000-4000-8000-000000000a02";
@@ -165,7 +165,7 @@ test("AC-20 ModuleRulesSection renders sorted rules, sentences, state badges, sw
   expect(firstIdx).toBeGreaterThan(-1);
   expect(secondIdx).toBeGreaterThan(firstIdx);
 
-  expect(html.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'")).toContain(
+  expect(markupText(html).replaceAll("&#x27;", "'")).toContain(
     "When a Paylist's Status changes to Approved → create a Disbursement linked to it",
   );
   expect(html).toContain(">On<");

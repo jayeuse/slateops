@@ -12,7 +12,7 @@ import { RuleEditorBody } from "../../../src/components/systems/openview/compone
 import { RuleTryPanelBody } from "../../../src/components/systems/openview/components/rule-try-panel";
 import { RuleWhenTime } from "../../../src/components/systems/openview/components/rule-when-time";
 import { TemplateTextInput } from "../../../src/components/systems/openview/components/template-text-input";
-import { staticMarkup } from "../sandbox/static-markup";
+import { staticMarkup, markupText } from "../sandbox/static-markup";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
 const disbModuleId = "00000000-0000-4000-8000-000000000a02";
@@ -498,7 +498,7 @@ test("AC-12 RuleTryPanelBody renders idle, loading, 404 Not available yet, error
     error: null,
     onTry: () => {},
   });
-  const resultText = resultHtml.replace(/<[^>]+>/g, "");
+  const resultText = markupText(resultHtml);
   expect(resultText).toContain("Would set Salary 1200 → 180");
   expect(resultText).toContain(
     "Would create a Disbursement record linked via Paylist",
@@ -963,7 +963,7 @@ test("AC-T11 AC-T14 RuleWhenTime, recordless actions/templates, time-based exclu
     error: null,
     onTry: () => {},
   });
-  expect(tryDateHtml.replace(/<[^>]+>/g, "")).toContain(
+  expect(markupText(tryDateHtml)).toContain(
     "Expiry 2026-03-31 → runs on 2026-03-01",
   );
   expect(tryDateHtml).toContain("Due: runs at the next daily check");
