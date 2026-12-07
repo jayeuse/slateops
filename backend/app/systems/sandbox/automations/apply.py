@@ -51,9 +51,11 @@ class AppliedPlan:
 def _apply_set_field(
     item: PlannedAction,
     *,
-    record: Record,
+    record: Record | None,
     applied: AppliedPlan,
 ) -> dict[str, Any]:
+    if record is None:
+        raise AutomationActionFailed("Set field requires a source record")
     change = item.field_change
     assert change is not None
     if applied.source_previous is None:
@@ -73,28 +75,34 @@ def _apply_create_record(
     item: PlannedAction,
     *,
     rule: Automation,
-    record: Record,
+    record: Record | None,
     source_module: Module,
     applied: AppliedPlan,
 ) -> dict[str, Any]:
     spec = item.record_create
     assert spec is not None
-    link_field = next((f for f in spec.target_fields if f.id == spec.link_field_id), None)
-    if link_field is None or link_field.is_deleted:
-        raise RelationshipConflict("Link field is unavailable")
+    link_field: Field | None = None
+    if spec.link_field_id is not None:
+        if record is None:
+            raise AutomationActionFailed("Link field requires a source record")
+        link_field = next((f for f in spec.target_fields if f.id == spec.link_field_id), None)
+        if link_field is None or link_field.is_deleted:
+            raise RelationshipConflict("Link field is unavailable")
 
     new_record = Record(org_id=rule.org_id, module_id=spec.module_id, data=dict(spec.data))
     db.add(new_record)
     db.flush()
-    try:
-        stage_edge(db, link_field, source=new_record, target=record)
-    except RelationshipConflict as error:
-        if str(error.detail) == "Target already has a relationship source":
-            title = record_title(db, record, source_module)
-            raise RelationshipConflict(
-                f"{title} already has a linked {spec.target_module_name}"
-            ) from error
-        raise
+    if link_field is not None:
+        assert record is not None
+        try:
+            stage_edge(db, link_field, source=new_record, target=record)
+        except RelationshipConflict as error:
+            if str(error.detail) == "Target already has a relationship source":
+                title = record_title(db, record, source_module)
+                raise RelationshipConflict(
+                    f"{title} already has a linked {spec.target_module_name}"
+                ) from error
+            raise
 
     notify_record_assignments(db, new_record, previous=None, fields=spec.target_fields)
     applied.created_records.append((new_record, spec.target_fields))
@@ -239,7 +247,7 @@ def apply_plan(
     plan: ActionPlan,
     *,
     rule: Automation,
-    record: Record,
+    record: Record | None,
     source_module: Module,
     source_fields: Sequence[Field],
     run_id: UUID | None = None,
