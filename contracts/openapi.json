@@ -2768,14 +2768,32 @@
           "automation": {
             "$ref": "#/components/schemas/AutomationCreateRequest"
           },
+          "automation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Automation Id"
+          },
           "record_id": {
-            "format": "uuid",
-            "title": "Record Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id"
           }
         },
         "required": [
-          "record_id",
           "automation"
         ],
         "title": "AutomationTrialRequest",
@@ -2827,10 +2845,35 @@
             "title": "Conditions Met",
             "type": "boolean"
           },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialDateInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "guards_note": {
             "default": "Guards run when the rule runs.",
             "title": "Guards Note",
             "type": "string"
+          },
+          "next_runs": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Runs"
           },
           "refusals": {
             "items": {
@@ -29066,9 +29109,16 @@
             "type": "string"
           },
           "link_field_id": {
-            "format": "uuid",
-            "title": "Link Field Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Field Id"
           },
           "module_id": {
             "format": "uuid",
@@ -29090,10 +29140,61 @@
         "required": [
           "index",
           "module_id",
-          "link_field_id",
           "outcome"
         ],
         "title": "TrialCreateRecordAction",
+        "type": "object"
+      },
+      "TrialDateInfo": {
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting",
+                  "due",
+                  "ran"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id"
+        ],
+        "title": "TrialDateInfo",
         "type": "object"
       },
       "TrialNotifyAction": {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -28,7 +29,13 @@ from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.automations.rules_router import router as automation_rules_router
 from app.systems.platform.scheduling.models import InAppNotification
-from app.systems.sandbox.automations.models import Automation, AutomationPost, AutomationRun
+from app.systems.sandbox.automations.models import (
+    Automation,
+    AutomationDateMark,
+    AutomationPost,
+    AutomationRun,
+)
+from app.systems.sandbox.calculated import clock
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
@@ -38,7 +45,13 @@ from app.systems.sandbox.records.router import create_record
 from app.systems.sandbox.records.schemas import RecordCreate
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
-from tests.rbac.support import add_department, add_module, add_user, make_group_access
+from tests.rbac.support import (
+    add_department,
+    add_module,
+    add_user,
+    make_group_access,
+    organization,
+)
 from tests.sandbox_record_triggers.support import option_id
 
 pytestmark = pytest.mark.integration
@@ -297,6 +310,8 @@ def _table_counts(db: Session) -> dict[str, int]:
         "record_trigger_events": db.scalar(select(func.count()).select_from(RecordTriggerEvent))
         or 0,
         "automations": db.scalar(select(func.count()).select_from(Automation)) or 0,
+        "automation_date_marks": db.scalar(select(func.count()).select_from(AutomationDateMark))
+        or 0,
         "automation_runs": db.scalar(select(func.count()).select_from(AutomationRun)) or 0,
         "in_app_notifications": db.scalar(select(func.count()).select_from(InAppNotification)) or 0,
         "automation_posts": db.scalar(select(func.count()).select_from(AutomationPost)) or 0,
@@ -494,3 +509,247 @@ def test_trial_access_validation_hidden_record_and_desk_gate(trial_world: _Trial
         desk_res = mgr.post(f"/api/modules/{w.paylist.id}/automation-trials", json=payload)
         assert desk_res.status_code == 403
         assert desk_res.json()["detail"]["code"] == "edition_required"
+
+
+def test_trial_date_reached_and_schedule_ac_t14(
+    trial_world: _TrialWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-T14: date-reached status (waiting/due/ran/null), schedule next_runs, record_required."""
+
+    w = trial_world
+    org = organization(w.db)
+    org.timezone = "Asia/Manila"
+    expiry = Field(
+        org_id=org.id,
+        module_id=w.paylist.id,
+        name="Expiry",
+        type=FieldType.DATE,
+        required=False,
+        position=3,
+        config={},
+    )
+    w.db.add(expiry)
+    w.db.flush()
+
+    dated_rec = create_record(
+        RecordCreate(
+            module_id=w.paylist.id,
+            data={
+                str(w.status.id): option_id(w.status, "Ready"),
+                str(expiry.id): "2026-03-31",
+            },
+        ),
+        w.dept_manager,
+        w.db,
+    )
+    undated_rec = create_record(
+        RecordCreate(
+            module_id=w.paylist.id,
+            data={str(w.status.id): option_id(w.status, "Ready")},
+        ),
+        w.dept_manager,
+        w.db,
+    )
+    rule_a = Automation(
+        org_id=org.id,
+        module_id=w.paylist.id,
+        added_by_department_id=w.dept.id,
+        name="Near expiry",
+        enabled=True,
+        enabled_by=w.dept_manager.id,
+        when_kind="date-reached",
+        when_field_id=expiry.id,
+        when_offset_days=-30,
+        match="all",
+        conditions=[],
+        actions=[
+            {
+                "kind": "set_field",
+                "field_id": str(w.status.id),
+                "value": {"literal": option_id(w.status, "Paid")},
+            }
+        ],
+        position=0,
+    )
+    w.db.add(rule_a)
+    w.db.commit()
+
+    date_draft = {
+        "name": "Near expiry",
+        "when_kind": "date-reached",
+        "when_field_id": str(expiry.id),
+        "when_offset_days": -30,
+        "match": "all",
+        "conditions": [],
+        "actions": [
+            {
+                "kind": "set_field",
+                "field_id": str(w.status.id),
+                "value": {"literal": option_id(w.status, "Paid")},
+            }
+        ],
+    }
+
+    before_counts = _table_counts(w.db)
+    with w.client(w.dept_manager) as mgr:
+        # Missing record_id on non-schedule -> 422 record_required
+        missing_rec = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={"record_id": None, "automation": date_draft},
+        )
+        assert missing_rec.status_code == 422, missing_rec.text
+        assert missing_rec.json()["detail"]["code"] == "record_required"
+
+        # 2026-02-20 in Manila -> target 2026-03-01 -> waiting
+        monkeypatch.setattr(clock, "utc_now", lambda: datetime(2026, 2, 20, 4, 0, tzinfo=UTC))
+        waiting_res = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={
+                "record_id": str(dated_rec.id),
+                "automation_id": str(rule_a.id),
+                "automation": date_draft,
+            },
+        )
+        assert waiting_res.status_code == 200, waiting_res.text
+        w_body = waiting_res.json()
+        assert w_body["when"] == "not_evaluated"
+        assert w_body["next_runs"] is None
+        assert w_body["date"] == {
+            "field_id": str(expiry.id),
+            "value": "2026-03-31",
+            "target": "2026-03-01",
+            "status": "waiting",
+        }
+        assert w_body["actions"][0]["to"] == option_id(w.status, "Paid")
+
+        # 2026-03-02 before mark -> due
+        monkeypatch.setattr(clock, "utc_now", lambda: datetime(2026, 3, 2, 4, 0, tzinfo=UTC))
+        due_res = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={
+                "record_id": str(dated_rec.id),
+                "automation_id": str(rule_a.id),
+                "automation": date_draft,
+            },
+        )
+        assert due_res.status_code == 200, due_res.text
+        assert due_res.json()["date"] == {
+            "field_id": str(expiry.id),
+            "value": "2026-03-31",
+            "target": "2026-03-01",
+            "status": "due",
+        }
+
+        # Record without a date -> value None, target None, status None
+        undated_res = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={"record_id": str(undated_rec.id), "automation": date_draft},
+        )
+        assert undated_res.status_code == 200, undated_res.text
+        assert undated_res.json()["date"] == {
+            "field_id": str(expiry.id),
+            "value": None,
+            "target": None,
+            "status": None,
+        }
+
+        # Schedule trial without record_id -> plans recordless actions + 3 UTC next_runs
+        monkeypatch.setattr(clock, "utc_now", lambda: datetime(2027, 2, 1, 0, 0, tzinfo=UTC))
+        sched_res = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={
+                "automation": {
+                    "name": "Release payroll",
+                    "when_kind": "schedule",
+                    "schedule": {
+                        "cadence": "monthly",
+                        "time": "08:00",
+                        "month_days": [15, "last"],
+                    },
+                    "conditions": [],
+                    "actions": [
+                        {
+                            "kind": "create_record",
+                            "module_id": str(w.disbursement.id),
+                            "link_field_id": None,
+                            "values": [
+                                {"field_id": str(w.disb_note.id), "value": {"literal": "Run"}}
+                            ],
+                        },
+                        {
+                            "kind": "notify",
+                            "user_ids": [],
+                            "group_ids": [str(w.reader_group.id)],
+                            "user_field_ids": [],
+                            "message": "Payroll ready",
+                        },
+                        {
+                            "kind": "post",
+                            "conversation_id": str(w.channel.id),
+                            "message": "Posted in payroll",
+                        },
+                        {
+                            "kind": "board_card",
+                            "title": "Release payroll",
+                            "description": "Monthly",
+                            "stage_id": str(w.stage.id),
+                        },
+                    ],
+                }
+            },
+        )
+        assert sched_res.status_code == 200, sched_res.text
+        s_body = sched_res.json()
+        assert s_body["when"] == "not_evaluated"
+        assert s_body["conditions_met"] is True
+        assert s_body["conditions"] == []
+        assert s_body["date"] is None
+        assert s_body["next_runs"] == [
+            "2027-02-15T00:00:00Z",
+            "2027-02-28T00:00:00Z",
+            "2027-03-15T00:00:00Z",
+        ]
+        assert s_body["actions"][0] == {
+            "index": 0,
+            "kind": "create_record",
+            "module_id": str(w.disbursement.id),
+            "link_field_id": None,
+            "values": {str(w.disb_note.id): "Run"},
+            "outcome": "applied",
+        }
+        assert len(s_body["actions"]) == 4
+        assert s_body["refusals"] == []
+
+    w.db.expire_all()
+    assert _table_counts(w.db) == before_counts
+
+    # After a mark is recorded for rule_a and dated_rec -> status is "ran"
+    w.db.add(
+        AutomationDateMark(
+            org_id=org.id,
+            automation_id=rule_a.id,
+            record_id=dated_rec.id,
+            target_on=date(2026, 3, 1),
+        )
+    )
+    w.db.commit()
+    after_mark_counts = _table_counts(w.db)
+    monkeypatch.setattr(clock, "utc_now", lambda: datetime(2026, 3, 2, 4, 0, tzinfo=UTC))
+    with w.client(w.dept_manager) as mgr:
+        ran_res = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={
+                "record_id": str(dated_rec.id),
+                "automation_id": str(rule_a.id),
+                "automation": date_draft,
+            },
+        )
+        assert ran_res.status_code == 200, ran_res.text
+        assert ran_res.json()["date"] == {
+            "field_id": str(expiry.id),
+            "value": "2026-03-31",
+            "target": "2026-03-01",
+            "status": "ran",
+        }
+    w.db.expire_all()
+    assert _table_counts(w.db) == after_mark_counts

@@ -1,28 +1,36 @@
-"""Read-only automation draft trial orchestration and response mapping (spec 5, AC-12, AC-E7)."""
+"""Read-only automation draft trial orchestration and response mapping (spec 5, 7, AC-12)."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
+from fastapi import HTTPException
 from pydantic import JsonValue
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.base_model import utc_now
 from app.systems.access.users.models import User
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.sandbox.automations.conditions import WhoFacts, evaluate_conditions_with_details
-from app.systems.sandbox.automations.models import Automation
+from app.systems.sandbox.automations.models import Automation, AutomationDateMark
 from app.systems.sandbox.automations.plan import plan_actions
 from app.systems.sandbox.automations.plan_types import ActionPlan, PlannedAction
-from app.systems.sandbox.automations.schemas import (
-    AutomationCreateRequest,
+from app.systems.sandbox.automations.schemas import AutomationCreateRequest
+from app.systems.sandbox.automations.time_plan import plan_scheduled_actions
+from app.systems.sandbox.automations.time_schedule import next_occurrences
+from app.systems.sandbox.automations.trial_schemas import (
+    AutomationTrialRequest,
     AutomationTrialResponse,
     TrialBoardCardAction,
     TrialConditionResult,
     TrialCreateRecordAction,
+    TrialDateInfo,
+    TrialDateStatus,
     TrialNotifyAction,
     TrialNotifyRecipient,
     TrialPlannedAction,
@@ -30,7 +38,7 @@ from app.systems.sandbox.automations.schemas import (
     TrialRefusal,
     TrialSetFieldAction,
 )
-from app.systems.sandbox.calculated import settle_effects
+from app.systems.sandbox.calculated import clock, formulas, settle_effects
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
@@ -48,6 +56,38 @@ def _json_safe(value: Any) -> JsonValue:
     if isinstance(value, (list, tuple)):
         return [_json_safe(item) for item in value]
     return str(value)
+
+
+def resolve_trial_record(
+    db: Session,
+    module: Module,
+    payload: AutomationTrialRequest,
+    *,
+    headers: Mapping[str, str],
+) -> Record | None:
+    """Load the target record for a trial, or enforce 422 record_required unless scheduled."""
+
+    if payload.record_id is not None:
+        record = db.get(Record, payload.record_id)
+        if (
+            record is None
+            or record.org_id != module.org_id
+            or record.module_id != module.id
+            or record.is_deleted
+            or record.deleted_at is not None
+        ):
+            raise HTTPException(404, detail="Record not found", headers=dict(headers))
+        return record
+    if payload.automation.when_kind != "schedule":
+        raise HTTPException(
+            422,
+            detail={
+                "code": "record_required",
+                "message": "Select a record to try this automation",
+            },
+            headers=dict(headers),
+        )
+    return None
 
 
 def _map_planned_action(item: PlannedAction) -> TrialPlannedAction:
@@ -78,10 +118,11 @@ def _map_planned_action(item: PlannedAction) -> TrialPlannedAction:
             if isinstance(raw_values, Mapping)
             else {}
         )
+        raw_link = detail.get("link_field_id")
         return TrialCreateRecordAction(
             index=item.index,
             module_id=UUID(str(detail["module_id"])),
-            link_field_id=UUID(str(detail["link_field_id"])),
+            link_field_id=UUID(str(raw_link)) if raw_link is not None else None,
             values=values,
             outcome=item.outcome,
         )
@@ -158,14 +199,74 @@ def _who_trial_context(
     return person, (user.display_name or user.username) if user is not None else None
 
 
+def _date_trial_info(
+    db: Session,
+    *,
+    module: Module,
+    rule: Automation,
+    record: Record,
+    fields_by_id: Mapping[UUID, Field],
+    automation_id: UUID | None,
+) -> TrialDateInfo | None:
+    if (
+        rule.when_kind != "date-reached"
+        or rule.when_field_id is None
+        or rule.when_offset_days is None
+    ):
+        return None
+    when_field = fields_by_id.get(rule.when_field_id)
+    zone = clock.organization_zone(db)
+    date_val = (
+        formulas.operand_date(
+            record.data.get(str(rule.when_field_id)),
+            when_field.type,
+            zone,
+        )
+        if when_field is not None
+        and not when_field.is_deleted
+        and when_field.type in {FieldType.DATE, FieldType.DATETIME}
+        else None
+    )
+    if date_val is None:
+        return TrialDateInfo(field_id=rule.when_field_id, value=None, target=None, status=None)
+    target_date = date_val + timedelta(days=rule.when_offset_days)
+    today = clock.organization_today(db)
+    status: TrialDateStatus
+    mark: AutomationDateMark | None = None
+    if automation_id is not None:
+        saved = db.scalar(
+            select(Automation.id).where(
+                Automation.id == automation_id,
+                Automation.org_id == module.org_id,
+                Automation.module_id == module.id,
+                Automation.is_deleted.is_(False),
+            )
+        )
+        if saved is not None:
+            mark = db.get(AutomationDateMark, (module.org_id, automation_id, record.id))
+    if mark is not None and mark.target_on == target_date:
+        status = "ran"
+    elif target_date > today:
+        status = "waiting"
+    else:
+        status = "due"
+    return TrialDateInfo(
+        field_id=rule.when_field_id,
+        value=date_val.isoformat(),
+        target=target_date.isoformat(),
+        status=status,
+    )
+
+
 def run_automation_trial(
     db: Session,
     *,
     module: Module,
-    record: Record,
+    record: Record | None,
     draft: AutomationCreateRequest,
     validated: Mapping[str, Any],
     actor: User | None = None,
+    automation_id: UUID | None = None,
 ) -> AutomationTrialResponse:
     """Evaluate conditions and read-only action plan for an unsaved automation draft."""
 
@@ -176,14 +277,41 @@ def run_automation_trial(
         when_kind=validated["when_kind"],
         when_field_id=validated["when_field_id"],
         when_condition=validated["when_condition"],
+        when_offset_days=validated.get("when_offset_days"),
+        schedule=validated.get("schedule"),
         match=draft.match,
         conditions=list(validated["conditions"]),
         actions=list(validated["actions"]),
     )
+    if rule.when_kind == "schedule":
+        zone = clock.organization_zone(db)
+        now = cast(datetime, getattr(clock, "utc_now", utc_now)())
+        next_runs = next_occurrences(rule.schedule or {}, zone, now, count=3)
+        plan = plan_scheduled_actions(db, rule, owner_department_id=module.department_id)
+        return AutomationTrialResponse(
+            when="not_evaluated",
+            conditions_met=True,
+            conditions=[],
+            actions=[_map_planned_action(item) for item in plan.actions],
+            refusals=_map_refusals(plan),
+            who_as=None,
+            date=None,
+            next_runs=next_runs,
+        )
+
+    assert record is not None
     fields_by_id = {
         field.id: field
         for field in db.scalars(select(Field).where(Field.module_id == module.id)).all()
     }
+    date_info = _date_trial_info(
+        db,
+        module=module,
+        rule=rule,
+        record=record,
+        fields_by_id=fields_by_id,
+        automation_id=automation_id,
+    )
     own_calc_ids = [
         f.id
         for f in fields_by_id.values()
@@ -225,6 +353,8 @@ def run_automation_trial(
             actions=[],
             refusals=[],
             who_as=who_as,
+            date=date_info,
+            next_runs=None,
         )
 
     plan = plan_actions(
@@ -243,4 +373,6 @@ def run_automation_trial(
         actions=[_map_planned_action(item) for item in plan.actions],
         refusals=_map_refusals(plan),
         who_as=who_as,
+        date=date_info,
+        next_runs=None,
     )

@@ -40,15 +40,16 @@ from app.systems.sandbox.automations.schemas import (
     AutomationRunSortField,
     AutomationSortField,
     AutomationTargetsResponse,
-    AutomationTrialRequest,
-    AutomationTrialResponse,
     AutomationUpdateRequest,
     DepartmentAutomationListRequest,
     DepartmentAutomationSortField,
 )
+from app.systems.sandbox.automations.trial_schemas import (
+    AutomationTrialRequest,
+    AutomationTrialResponse,
+)
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.errors import RelationshipError
 from app.systems.sandbox.relationships.locking import (
     lock_modules,
@@ -406,15 +407,7 @@ def try_module_automation(
     with _database_errors(db):
         module, actor = _managed_module(db, identity, module_id)
         require_department_manage(db, actor, module.department_id)
-        record = db.get(Record, payload.record_id)
-        if (
-            record is None
-            or record.org_id != module.org_id
-            or record.module_id != module.id
-            or record.is_deleted
-            or record.deleted_at is not None
-        ):
-            raise HTTPException(404, detail="Record not found", headers=service.CACHE)
+        record = trials.resolve_trial_record(db, module, payload, headers=service.CACHE)
         validated = validate.validate_automation_definition(
             db=db, module=module, actor=actor, payload=payload.automation
         )
@@ -425,6 +418,7 @@ def try_module_automation(
             draft=payload.automation,
             validated=validated,
             actor=actor,
+            automation_id=payload.automation_id,
         )
         db.rollback()
         return result
