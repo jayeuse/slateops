@@ -14,6 +14,11 @@ from operations.sample.controls.calculated_fields import (
 from operations.sample.controls.calculated_fields import (
     _select_target as _select_calculated_field_target,
 )
+from operations.sample.controls.guards_status_paths import (
+    exercise_status_path,
+    select_status_path_target,
+    status_path_plan_values,
+)
 from operations.sample.packs.phase_types import PhaseAction, PhaseJsonValue
 from operations.sample.packs.types import FieldSpec, ModuleSpec
 from operations.sample.phases.actions import (
@@ -77,6 +82,7 @@ def plan_guard_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     if selected is None:
         return ()
     module, field, actor_key = selected
+    status_target = select_status_path_target(dataset, module, actor_key)
     values: dict[str, PhaseJsonValue] = {
         "operation": OPERATION,
         "department_key": module.department,
@@ -86,6 +92,8 @@ def plan_guard_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         "message": "Value cannot be negative",
         "edited_message": "Value should not be negative",
     }
+    if status_target is not None:
+        values.update(status_path_plan_values(dataset, *status_target))
     return (
         PhaseAction(
             key="control:openview:guard-routes",
@@ -99,6 +107,8 @@ def plan_guard_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
             expected_end_state={
                 "guard_routes": len(GUARD_ROUTES),
                 "guard_deleted": True,
+                "status_path_verified": status_target is not None,
+                "status_path_deleted": status_target is not None,
             },
         ),
     )
@@ -122,6 +132,7 @@ def execute_guard_control(
     message = str(values["message"])
     edited_message = str(values["edited_message"])
     evidence: list[dict[str, object]] = []
+    mappings: list[dict[str, str]] = []
     routes: set[tuple[str, str]] = set()
 
     def call(
@@ -242,6 +253,13 @@ def execute_guard_control(
         primary_action="delete",
         expected_audit_rows=1,
     )
+    has_status_path = isinstance(values.get("status_module_key"), str) and bool(
+        values.get("status_module_key")
+    )
+    if has_status_path:
+        exercise_status_path(
+            action, dataset, context, evidence, mappings, call, on_substep=on_substep
+        )
     if routes != GUARD_ROUTES:
         raise SamplePhaseActionError(
             "The guard control missed a declared route", step=action.key
@@ -250,6 +268,11 @@ def execute_guard_control(
         action,
         context,
         evidence,
-        [],
-        extra={"guard_routes": len(routes), "guard_deleted": True},
+        mappings,
+        extra={
+            "guard_routes": len(routes),
+            "guard_deleted": True,
+            "status_path_verified": has_status_path,
+            "status_path_deleted": has_status_path,
+        },
     )

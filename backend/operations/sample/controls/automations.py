@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from operations.sample.blueprint import SampleDataset
@@ -83,6 +83,10 @@ def _select_target(dataset: SampleDataset) -> tuple[ModuleSpec, FieldSpec, str, 
     return module, numeric, record_key, "admin"
 
 
+def _select_date_field(module: ModuleSpec) -> FieldSpec | None:
+    return next((field for field in module.fields if field.type in {"Date", "Date/Time"}), None)
+
+
 def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     """Plan one reversible module-automation lifecycle across all 9 rules routes."""
 
@@ -92,6 +96,7 @@ def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     if selected is None:
         return ()
     module, field, record_key, actor_key = selected
+    date_field = _select_date_field(module)
     values: dict[str, PhaseJsonValue] = {
         "operation": OPERATION,
         "department_key": module.department,
@@ -100,7 +105,11 @@ def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         "record_key": record_key,
         "rule_name": "New record notice",
         "edited_name": "New record alert",
+        "schedule_rule_name": "Monthly review notice",
     }
+    if date_field is not None:
+        values["date_field_key"] = f"{module.key}:{date_field.key}"
+        values["date_rule_name"] = "Upcoming date notice"
     return (
         PhaseAction(
             key="control:openview:automation-routes",
@@ -114,8 +123,72 @@ def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
             expected_end_state={
                 "automation_routes": len(AUTOMATION_ROUTES),
                 "automation_deleted": True,
+                "date_automation_deleted": date_field is not None,
+                "scheduled_automation_deleted": True,
             },
         ),
+    )
+
+
+def _run_time_rule(
+    call: Callable[..., Any],
+    evidence: list[dict[str, object]],
+    *,
+    module_id: str,
+    prefix: str,
+    trial_body: Mapping[str, object],
+    automation: Mapping[str, object],
+    validate_trial: Callable[[Mapping[str, Any], str], None],
+    validate_created: Callable[[Mapping[str, Any], str], None],
+) -> None:
+    trial_step = f"try_{prefix}_automation"
+    trial_res = call(
+        trial_step,
+        "POST",
+        f"/api/modules/{module_id}/automation-trials",
+        _AUTOMATION_TRIALS_TEMPLATE,
+        200,
+        json_body=trial_body,
+        expected_audit_rows=0,
+    )
+    parsed_trial = _read_json(trial_res, step=trial_step, request_id=_request_id(trial_res))
+    validate_trial(parsed_trial, trial_step)
+
+    create_step = f"create_{prefix}_automation"
+    created_res = call(
+        create_step,
+        "POST",
+        f"/api/modules/{module_id}/automations",
+        _MODULE_AUTOMATIONS_TEMPLATE,
+        201,
+        json_body=automation,
+        primary_entity_type="automations",
+        primary_action="create",
+        expected_audit_rows=1,
+    )
+    created = _read_json(created_res, step=create_step, request_id=_request_id(created_res))
+    created_id = _id(created, "id", label="automation", step=create_step)
+    if (
+        created.get("module_id") != module_id
+        or created.get("name") != automation["name"]
+        or created.get("when_kind") != automation["when_kind"]
+        or created.get("enabled") is not False
+    ):
+        raise SamplePhaseActionError(
+            "Created time automation response did not match its plan", step=create_step
+        )
+    validate_created(created, create_step)
+    evidence[-1]["primary_entity_id"] = created_id
+    call(
+        f"close_{prefix}_automation",
+        "DELETE",
+        f"/api/automations/{created_id}",
+        _AUTOMATION_TEMPLATE,
+        204,
+        primary_entity_type="automations",
+        primary_entity_id=created_id,
+        primary_action="delete",
+        expected_audit_rows=1,
     )
 
 
@@ -315,6 +388,94 @@ def execute_automation_control(
         primary_action="delete",
         expected_audit_rows=1,
     )
+
+    date_field_key = values.get("date_field_key")
+    has_date = isinstance(date_field_key, str) and bool(date_field_key)
+    if has_date:
+        date_field_id = _mapped_id(context, "fields", str(date_field_key), step=action.key)
+        date_automation: dict[str, object] = {
+            "name": str(values["date_rule_name"]),
+            "when_kind": "date-reached",
+            "when_field_id": date_field_id,
+            "when_offset_days": 0,
+            "match": "all",
+            "conditions": [],
+            "actions": draft_actions,
+        }
+
+        def _check_date_trial(body: Mapping[str, Any], step: str) -> None:
+            date_info = body.get("date")
+            if (
+                body.get("when") != "not_evaluated"
+                or body.get("conditions_met") is not True
+                or not isinstance(date_info, Mapping)
+                or date_info.get("field_id") != date_field_id
+                or body.get("next_runs") is not None
+            ):
+                raise SamplePhaseActionError(
+                    "Date-reached automation trial response is invalid", step=step
+                )
+
+        def _check_date_created(body: Mapping[str, Any], step: str) -> None:
+            if body.get("when_field_id") != date_field_id or body.get("when_offset_days") != 0:
+                raise SamplePhaseActionError(
+                    "Created date-reached automation response did not match its plan", step=step
+                )
+
+        _run_time_rule(
+            call,
+            evidence,
+            module_id=module_id,
+            prefix="date_reached",
+            trial_body={"record_id": record_id, "automation": date_automation},
+            automation=date_automation,
+            validate_trial=_check_date_trial,
+            validate_created=_check_date_created,
+        )
+
+    actor_id = _id(context.user_ids, action.actor_key, label="user", step=action.key)
+    schedule_automation: dict[str, object] = {
+        "name": str(values["schedule_rule_name"]),
+        "when_kind": "schedule",
+        "schedule": {"cadence": "monthly", "time": "08:00", "month_days": [15, "last"]},
+        "match": "all",
+        "conditions": [],
+        "actions": [
+            {"kind": "notify", "user_ids": [actor_id], "message": "Monthly automation check"}
+        ],
+    }
+
+    def _check_schedule_trial(body: Mapping[str, Any], step: str) -> None:
+        next_runs = body.get("next_runs")
+        if (
+            body.get("when") != "not_evaluated"
+            or body.get("conditions_met") is not True
+            or body.get("date") is not None
+            or not isinstance(next_runs, list)
+            or len(next_runs) != 3
+            or any(not isinstance(item, str) or not item for item in next_runs)
+        ):
+            raise SamplePhaseActionError(
+                "Scheduled automation trial response is invalid", step=step
+            )
+
+    def _check_schedule_created(body: Mapping[str, Any], step: str) -> None:
+        if not isinstance(body.get("schedule"), Mapping):
+            raise SamplePhaseActionError(
+                "Created scheduled automation response did not match its plan", step=step
+            )
+
+    _run_time_rule(
+        call,
+        evidence,
+        module_id=module_id,
+        prefix="scheduled",
+        trial_body={"automation": schedule_automation},
+        automation=schedule_automation,
+        validate_trial=_check_schedule_trial,
+        validate_created=_check_schedule_created,
+    )
+
     if routes != AUTOMATION_ROUTES:
         raise SamplePhaseActionError(
             "The automation control missed a declared route", step=action.key
@@ -324,5 +485,10 @@ def execute_automation_control(
         context,
         evidence,
         [],
-        extra={"automation_routes": len(routes), "automation_deleted": True},
+        extra={
+            "automation_routes": len(routes),
+            "automation_deleted": True,
+            "date_automation_deleted": has_date,
+            "scheduled_automation_deleted": True,
+        },
     )

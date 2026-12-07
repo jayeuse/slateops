@@ -74,6 +74,47 @@ def test_automation_control_plans_a_numeric_module_and_record_for_every_pack(
     assert action in plan_controls(dataset)
 
 
+def test_automation_control_plans_date_and_schedule_and_skips_missing_date_field() -> None:
+    harbor = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    [harbor_action] = plan_automation_controls(harbor)
+    assert "date_field_key" in harbor_action.values
+    assert harbor_action.values["date_rule_name"] == "Upcoming date notice"
+    assert harbor_action.values["schedule_rule_name"] == "Monthly review notice"
+    assert harbor_action.expected_end_state["date_automation_deleted"] is True
+    assert harbor_action.expected_end_state["scheduled_automation_deleted"] is True
+
+    stripped_modules = tuple(
+        replace(
+            module,
+            fields=tuple(
+                field
+                for field in module.fields
+                if module.key != harbor_action.values["module_key"]
+                or field.type not in {"Date", "Date/Time"}
+            ),
+        )
+        for module in harbor.organization.catalog.modules
+    )
+    no_dates = replace(
+        harbor,
+        organization=replace(
+            harbor.organization,
+            catalog=replace(harbor.organization.catalog, modules=stripped_modules),
+        ),
+    )
+    [no_date_action] = plan_automation_controls(no_dates)
+    assert "date_field_key" not in no_date_action.values
+    assert no_date_action.values["schedule_rule_name"] == "Monthly review notice"
+    assert no_date_action.expected_end_state["date_automation_deleted"] is False
+    assert no_date_action.expected_end_state["scheduled_automation_deleted"] is True
+
+    manufacturer = build_dataset("small", 42, ANCHOR, organization=get_pack("manufacturer"))
+    [mfg_action] = plan_automation_controls(manufacturer)
+    assert "date_field_key" not in mfg_action.values
+    assert mfg_action.expected_end_state["date_automation_deleted"] is False
+    assert mfg_action.expected_end_state["scheduled_automation_deleted"] is True
+
+
 def test_automation_control_guards_missing_phases_numbers_records_and_manager(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -179,7 +220,67 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
             )
         if method == "POST" and path == f"/api/modules/{module_id}/automation-trials":
             trial_req = AutomationTrialRequest.model_validate(body)
-            assert str(trial_req.record_id) == record_id
+            when_kind = trial_req.automation.when_kind
+            if when_kind == "record-created":
+                assert str(trial_req.record_id) == record_id
+                return httpx.Response(
+                    200,
+                    headers=headers,
+                    json={
+                        "when": "not_evaluated",
+                        "conditions_met": True,
+                        "conditions": [],
+                        "actions": [
+                            {
+                                "index": 0,
+                                "kind": "set_field",
+                                "field_id": field_id,
+                                "from": None,
+                                "to": 1,
+                                "outcome": "applied",
+                            }
+                        ],
+                        "refusals": [],
+                        "guards_note": "Guards run when the rule runs.",
+                    },
+                )
+            if when_kind == "date-reached":
+                date_field_key = str(action.values["date_field_key"])
+                date_field_id = _uuid(f"field:{date_field_key}")
+                assert str(trial_req.record_id) == record_id
+                assert str(trial_req.automation.when_field_id) == date_field_id
+                assert trial_req.automation.when_offset_days == 0
+                return httpx.Response(
+                    200,
+                    headers=headers,
+                    json={
+                        "when": "not_evaluated",
+                        "conditions_met": True,
+                        "conditions": [],
+                        "actions": [
+                            {
+                                "index": 0,
+                                "kind": "set_field",
+                                "field_id": field_id,
+                                "from": None,
+                                "to": 1,
+                                "outcome": "applied",
+                            }
+                        ],
+                        "refusals": [],
+                        "date": {
+                            "field_id": date_field_id,
+                            "value": "2026-09-30",
+                            "target": "2026-09-30",
+                            "status": "due",
+                        },
+                        "next_runs": None,
+                        "guards_note": "Guards run when the rule runs.",
+                    },
+                )
+            assert when_kind == "schedule"
+            assert trial_req.record_id is None
+            assert trial_req.automation.schedule is not None
             return httpx.Response(
                 200,
                 headers=headers,
@@ -190,44 +291,62 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
                     "actions": [
                         {
                             "index": 0,
-                            "kind": "set_field",
-                            "field_id": field_id,
-                            "from": None,
-                            "to": 1,
+                            "kind": "notify",
+                            "recipient_count": 1,
+                            "recipients": [
+                                {"id": _uuid(f"user:{action.actor_key}"), "name": "Manager"}
+                            ],
+                            "message": "Monthly automation check",
                             "outcome": "applied",
                         }
                     ],
                     "refusals": [],
+                    "date": None,
+                    "next_runs": [
+                        "2026-10-15T00:00:00Z",
+                        "2026-10-31T00:00:00Z",
+                        "2026-11-15T00:00:00Z",
+                    ],
                     "guards_note": "Guards run when the rule runs.",
                 },
             )
         if method == "POST" and path == f"/api/modules/{module_id}/automations":
             payload = AutomationCreateRequest.model_validate(body)
-            assert payload.name == action.values["rule_name"]
+            created_rule_id = _uuid(f"automation:{module_key}:{payload.when_kind}")
+            if payload.when_kind == "record-created":
+                created_rule_id = rule_id
+                assert payload.name == action.values["rule_name"]
+            elif payload.when_kind == "date-reached":
+                assert payload.name == action.values["date_rule_name"]
+            else:
+                assert payload.when_kind == "schedule"
+                assert payload.name == action.values["schedule_rule_name"]
             rule_record: dict[str, object] = {
-                "id": rule_id,
+                "id": created_rule_id,
                 "module_id": module_id,
                 "module_name": "Target Module",
                 "name": payload.name,
                 "enabled": False,
                 "enabled_by": None,
                 "when_kind": payload.when_kind,
-                "when_field_id": None,
+                "when_field_id": str(payload.when_field_id) if payload.when_field_id else None,
                 "when_condition": None,
+                "when_offset_days": payload.when_offset_days,
+                "schedule": payload.schedule.model_dump(mode="json") if payload.schedule else None,
                 "match": payload.match,
                 "conditions": [],
-                "actions": [{"kind": "set_field", "field_id": field_id, "value": {"literal": 1}}],
+                "actions": [item.model_dump(mode="json") for item in payload.actions],
                 "repair": None,
-                "position": 0,
+                "position": len(live_rules),
                 "last_run": None,
                 "created_at": created_at,
                 "updated_at": updated_at,
                 "performed_by": _uuid(f"user:{action.actor_key}"),
             }
-            live_rules[rule_id] = rule_record
+            live_rules[created_rule_id] = rule_record
             return httpx.Response(
                 201,
-                headers={**headers, "Location": f"/api/automations/{rule_id}"},
+                headers={**headers, "Location": f"/api/automations/{created_rule_id}"},
                 json=rule_record,
             )
         if method == "GET" and path in {
@@ -275,15 +394,20 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
                     },
                 },
             )
-        if method == "DELETE" and path == f"/api/automations/{rule_id}":
-            assert rule_id in live_rules
-            live_rules.pop(rule_id)
+        if method == "DELETE" and path.startswith("/api/automations/"):
+            deleted_id = path.rsplit("/", 1)[1]
+            assert deleted_id in live_rules
+            live_rules.pop(deleted_id)
             return httpx.Response(204, headers=headers)
         raise AssertionError(f"Unexpected request: {method} {path}")
 
     journal = tmp_path / "manager.jsonl"
     actor_id = _uuid(f"user:{action.actor_key}")
     admin_id = _uuid("user:admin")
+    date_field_key = action.values.get("date_field_key")
+    field_mapping = {field_key: field_id}
+    if isinstance(date_field_key, str):
+        field_mapping[date_field_key] = _uuid(f"field:{date_field_key}")
     with SampleClient(
         "https://api.example.test",
         "https://workspace.example.test",
@@ -297,18 +421,20 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
             group_ids={},
             department_ids={department_key: department_id},
             module_ids={module_key: module_id},
-            field_ids={field_key: field_id},
+            field_ids=field_mapping,
             mappings={
                 "departments": {department_key: department_id},
                 "modules": {module_key: module_id},
-                "fields": {field_key: field_id},
+                "fields": field_mapping,
                 "records": {record_key: record_id},
             },
             admin_password="fixture-only",
         )
         result = execute_control_action(action, dataset, context)
 
-    assert calls == [
+    date_rule_id = _uuid(f"automation:{module_key}:date-reached")
+    schedule_rule_id = _uuid(f"automation:{module_key}:schedule")
+    expected_calls: list[tuple[str, str, str | None]] = [
         ("GET", f"/api/modules/{module_id}/automation-targets", None),
         ("POST", f"/api/modules/{module_id}/automation-trials", None),
         ("POST", f"/api/modules/{module_id}/automations", None),
@@ -319,10 +445,28 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
         ("GET", f"/api/automations/{rule_id}/runs", None),
         ("DELETE", f"/api/automations/{rule_id}", None),
     ]
+    if isinstance(date_field_key, str):
+        expected_calls.extend(
+            [
+                ("POST", f"/api/modules/{module_id}/automation-trials", None),
+                ("POST", f"/api/modules/{module_id}/automations", None),
+                ("DELETE", f"/api/automations/{date_rule_id}", None),
+            ]
+        )
+    expected_calls.extend(
+        [
+            ("POST", f"/api/modules/{module_id}/automation-trials", None),
+            ("POST", f"/api/modules/{module_id}/automations", None),
+            ("DELETE", f"/api/automations/{schedule_rule_id}", None),
+        ]
+    )
+    assert calls == expected_calls
     assert live_rules == {}
     assert result["outcome"] == "completed"
     assert result["automation_routes"] == len(AUTOMATION_ROUTES)
     assert result["automation_deleted"] is True
+    assert result["date_automation_deleted"] is isinstance(date_field_key, str)
+    assert result["scheduled_automation_deleted"] is True
 
     covered = {(row["method"], row["path"]) for row in read_route_evidence(journal)["covered"]}
     assert covered - {("POST", "/api/auth/login")} == AUTOMATION_ROUTES
@@ -341,7 +485,7 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
         issues,
     )
     assert issues == []
-    assert observed["control_requests_verified"] == 4
+    assert observed["control_requests_verified"] == (10 if isinstance(date_field_key, str) else 7)
 
 
 def test_automation_control_refuses_missing_updated_at_missing_list_item_and_unplanned_action(
