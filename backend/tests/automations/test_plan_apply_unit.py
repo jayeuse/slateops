@@ -933,3 +933,145 @@ def test_plan_actions_error_cases(
     )
     assert res.failure is not None
     assert expected_fragment.lower() in res.failure.message.lower()
+
+
+def test_outside_planners_require_their_context() -> None:
+    """A recordless notify needs a module, and a recordless card needs an organization."""
+
+    with pytest.raises(outside_mod.OutsidePlanError, match="Notify requires a module context"):
+        outside_mod.plan_notify(
+            None,
+            {},
+            record=None,
+            fields_by_id={},
+            working_data={},
+            working_calc={},
+            own_display=None,
+            linked_templates={},
+            already_notified=set(),
+            org_id=None,
+            module_id=None,
+        )
+    with pytest.raises(
+        outside_mod.OutsidePlanError, match="Board card requires an organization context"
+    ):
+        outside_mod.plan_board_card(
+            None,
+            {},
+            record=None,
+            owner_department_id=uuid7(),
+            fields_by_id={},
+            working_data={},
+            working_calc={},
+            own_display=None,
+            linked_templates={},
+            org_id=None,
+        )
+
+
+def test_apply_plan_refuses_record_only_actions_without_a_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Set field and link need a source record; a missing link field or edge is refused."""
+
+    rule = _rule([])
+    module = _module(PAYLIST_ID, "Paylist")
+    set_plan = plan_mod.ActionPlan(
+        actions=(
+            plan_mod.PlannedAction(
+                index=0,
+                kind="set_field",
+                outcome="applied",
+                detail={},
+                field_change=plan_mod.PlannedFieldChange(
+                    field_id=uuid7(), field_name="Tax", old_value=None, new_value=1
+                ),
+            ),
+        )
+    )
+    with pytest.raises(
+        apply_mod.AutomationActionFailed, match="Set field requires a source record"
+    ):
+        apply_mod.apply_plan(
+            None, set_plan, rule=rule, record=None, source_module=module, source_fields=()
+        )
+
+    missing_link = plan_mod.ActionPlan(
+        actions=(
+            plan_mod.PlannedAction(
+                index=0,
+                kind="create_record",
+                outcome="applied",
+                detail={},
+                record_create=plan_mod.PlannedRecordCreate(
+                    module_id=DISB_ID,
+                    link_field_id=uuid7(),
+                    data={},
+                    target_fields=(),
+                    target_module_name="Disbursement",
+                ),
+            ),
+        )
+    )
+    with pytest.raises(
+        apply_mod.AutomationActionFailed, match="Link field requires a source record"
+    ):
+        apply_mod.apply_plan(
+            None,
+            missing_link,
+            rule=rule,
+            record=None,
+            source_module=module,
+            source_fields=(),
+        )
+
+    source = Record(id=uuid7(), org_id=ORG_ID, module_id=PAYLIST_ID, data={})
+    with pytest.raises(RelationshipConflict, match="Link field is unavailable"):
+        apply_mod.apply_plan(
+            Mock(spec=Session),
+            missing_link,
+            rule=rule,
+            record=source,
+            source_module=module,
+            source_fields=(),
+        )
+
+    link_field = _field(
+        uuid7(),
+        DISB_ID,
+        "Paylist",
+        FieldType.RELATIONSHIP,
+        target_module_id=PAYLIST_ID,
+        multiple_targets=False,
+    )
+    link_plan = plan_mod.ActionPlan(
+        actions=(
+            plan_mod.PlannedAction(
+                index=0,
+                kind="create_record",
+                outcome="applied",
+                detail={},
+                record_create=plan_mod.PlannedRecordCreate(
+                    module_id=DISB_ID,
+                    link_field_id=link_field.id,
+                    data={},
+                    target_fields=(link_field,),
+                    target_module_name="Disbursement",
+                ),
+            ),
+        )
+    )
+
+    def _stage_edge(*_args: Any, **_kwargs: Any) -> None:
+        raise RelationshipConflict("another link owns the target")
+
+    monkeypatch.setattr(apply_mod, "stage_edge", _stage_edge)
+    with pytest.raises(RelationshipConflict, match="another link owns the target"):
+        apply_mod.apply_plan(
+            Mock(spec=Session),
+            link_plan,
+            rule=rule,
+            record=source,
+            source_module=module,
+            source_fields=(),
+        )

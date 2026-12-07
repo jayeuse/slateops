@@ -26,13 +26,19 @@ from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
+from app.systems.sandbox.automations import time_run
+from app.systems.sandbox.automations.apply import AutomationActionFailed, AutomationActionRefused
+from app.systems.sandbox.automations.engine import MAX_AUTOMATION_DEPTH
 from app.systems.sandbox.automations.models import Automation, AutomationPost, AutomationRun
 from app.systems.sandbox.automations.time_enqueue import enqueue_time_work
+from app.systems.sandbox.automations.time_plan import plan_scheduled_actions
 from app.systems.sandbox.automations.time_run import execute_time_claim
 from app.systems.sandbox.calculated import clock
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.guards.models import ModuleGuard
+from app.systems.sandbox.guards.schemas import GuardError, GuardRefused
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers import execution as trigger_execution
 from app.systems.sandbox.record_triggers.execution import claim_due_events, mark_claim_failed
@@ -44,6 +50,11 @@ from app.systems.sandbox.record_triggers.models import (
 )
 from app.systems.sandbox.record_triggers.runner import execute_claim
 from app.systems.sandbox.records.models import Record
+from app.systems.sandbox.records.mutation_validation import (
+    RecordValidationError,
+    RecordValidationIssue,
+)
+from app.systems.sandbox.relationships.errors import RelationshipConflict, RelationshipInvalid
 from tests.licensing.support import development_public_key, install, license_text
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 
@@ -553,3 +564,451 @@ def test_schedule_runtime_reach_disabled_terminal_failure_and_desk_gate(
     w.db.commit()
     forget_cached_state()
     assert enqueue_time_work(w.db, now=_manila_utc(2027, 2, 16, 9, 0)) == 0
+
+
+def _plan_rule(w: _ScheduleWorld, actions: list[dict[str, Any]]) -> Automation:
+    return Automation(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        added_by_department_id=w.dept.id,
+        name="Planned rule",
+        enabled=True,
+        when_kind="schedule",
+        schedule={"cadence": "daily", "time": "08:00"},
+        match="all",
+        conditions=[],
+        actions=actions,
+        position=0,
+    )
+
+
+def test_scheduled_plan_refuses_each_invalid_action_part(
+    schedule_world: _ScheduleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every read-only plan failure maps to a message, and an outside target to a refusal."""
+
+    w = schedule_world
+    owner = w.dept.id
+    closed = add_module(w.db, w.dept, f"Closed {uuid7().hex[-8:]}")
+    no_fields = add_module(w.db, w.dept, f"Fields {uuid7().hex[-8:]}")
+    w.db.flush()
+    closed.is_deleted = True
+    closed.deleted_at = datetime.now(UTC)
+    closed_field = Field(
+        org_id=w.org.id,
+        module_id=w.tasks.id,
+        name="Closed field",
+        type=FieldType.TEXT,
+        required=False,
+        position=3,
+        config={},
+    )
+    w.db.add(closed_field)
+    w.db.flush()
+    closed_field.is_deleted = True
+    closed_field.deleted_at = datetime.now(UTC)
+    w.db.flush()
+
+    def _failed(actions: list[dict[str, Any]]) -> str:
+        plan = plan_scheduled_actions(w.db, _plan_rule(w, actions), owner_department_id=owner)
+        assert plan.failure is not None, plan
+        return plan.failure.message
+
+    post = {"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}
+    assert "closing '}'" in _failed([{**post, "message": "{"}])
+    assert (
+        _failed([{**post, "message": "Task {Expiry}"}])
+        == "Templates on a schedule cannot reference fields"
+    )
+    assert (
+        _failed(
+            [
+                {
+                    "kind": "create_record",
+                    "module_id": "not-a-uuid",
+                    "link_field_id": None,
+                    "values": [],
+                }
+            ]
+        )
+        == "Target module is invalid"
+    )
+    assert "cannot link to a source record" in _failed(
+        [
+            {
+                "kind": "create_record",
+                "module_id": str(w.tasks.id),
+                "link_field_id": str(uuid7()),
+                "values": [],
+            }
+        ]
+    )
+    assert _failed(
+        [{"kind": "create_record", "module_id": str(closed.id), "values": []}]
+    ) == "Target module is closed or unavailable"
+    assert _failed(
+        [{"kind": "create_record", "module_id": str(no_fields.id), "values": []}]
+    ) == "Target module has no active fields"
+    assert _failed(
+        [{"kind": "create_record", "module_id": str(w.tasks.id), "values": [123]}]
+    ) == "Create record value entry is invalid"
+    assert _failed(
+        [
+            {
+                "kind": "create_record",
+                "module_id": str(w.tasks.id),
+                "values": [{"field_id": "bad", "value": {"literal": 1}}],
+            }
+        ]
+    ) == "Create record target field is invalid"
+    assert _failed(
+        [
+            {
+                "kind": "create_record",
+                "module_id": str(w.tasks.id),
+                "values": [{"field_id": str(closed_field.id), "value": {"literal": "x"}}],
+            }
+        ]
+    ) == "Target field is closed or unavailable"
+    assert "not a writable field" in _failed(
+        [
+            {
+                "kind": "create_record",
+                "module_id": str(w.tasks.id),
+                "values": [{"field_id": str(w.task_double.id), "value": {"literal": 1}}],
+            }
+        ]
+    )
+    assert _failed(
+        [
+            {
+                "kind": "create_record",
+                "module_id": str(w.tasks.id),
+                "values": [{"field_id": str(w.task_title.id), "value": {"copy": "x"}}],
+            }
+        ]
+    ) == "Create record on a schedule supports fixed values only"
+    assert "Field is required" in _failed(
+        [{"kind": "create_record", "module_id": str(w.tasks.id), "values": []}]
+    )
+    assert _failed(
+        [{"kind": "set_field", "field_id": str(w.task_title.id), "value": {"literal": "x"}}]
+    ) == "Set field is not available on a schedule"
+    assert _failed([{"kind": "delete_record"}]) == "Unsupported action kind: delete_record"
+    assert _failed(
+        [
+            {
+                "kind": "notify",
+                "user_ids": [],
+                "group_ids": [],
+                "user_field_ids": [str(uuid7())],
+                "message": "Hi",
+            }
+        ]
+    ) == "Notify on a schedule cannot use a user field"
+
+    outside = plan_scheduled_actions(
+        w.db,
+        _plan_rule(
+            w,
+            [
+                {
+                    "kind": "create_record",
+                    "module_id": str(w.other_mod.id),
+                    "values": [],
+                }
+            ],
+        ),
+        owner_department_id=owner,
+    )
+    assert outside.refusal is not None
+    assert outside.refusal.code == "outside_department"
+
+    from fastapi import HTTPException
+
+    from app.systems.sandbox.automations import time_plan
+
+    def _limit(*_args: Any, **_kwargs: Any) -> None:
+        raise HTTPException(403, detail={"message": "Record limit reached"})
+
+    monkeypatch.setattr(time_plan, "require_records", _limit)
+    assert _failed(
+        [{"kind": "create_record", "module_id": str(w.tasks.id), "values": []}]
+    ) == "Record limit reached"
+
+
+def test_scheduled_rule_stops_at_depth_or_action_budget(
+    schedule_world: _ScheduleWorld,
+) -> None:
+    """A scheduled run never applies past depth 10 or the event's remaining budget."""
+
+    w = schedule_world
+    rule = _add_schedule_rule(
+        w,
+        name="Bounded",
+        schedule={"cadence": "daily", "time": "08:00"},
+        updated_at=datetime(2027, 2, 1, tzinfo=UTC),
+        actions=[{"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}],
+    )
+    w.db.commit()
+
+    at = datetime.now(UTC) - timedelta(seconds=1)
+    root = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        record_id=None,
+        event_kind="daily-check",
+        values={},
+        schedule_upper_record_id=None,
+        schedule_key=f"depth-root-{uuid7().hex}",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.SUCCEEDED,
+        next_attempt_at=at,
+    )
+    w.db.add(root)
+    w.db.flush()
+    deep = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        record_id=None,
+        automation_id=rule.id,
+        event_kind="rule-schedule",
+        depth=MAX_AUTOMATION_DEPTH,
+        root_event_id=root.id,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=at,
+    )
+    broke = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        record_id=None,
+        automation_id=rule.id,
+        event_kind="rule-schedule",
+        depth=0,
+        action_budget=0,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=at,
+    )
+    w.db.add_all([deep, broke])
+    w.db.commit()
+
+    for expected_message in ("Stopped: loop (10 steps)", "Stopped: loop (action limit)"):
+        claim = claim_due_events(w.db, limit=1)[0]
+        w.db.commit()
+        assert execute_time_claim(w.db, claim)
+        w.db.commit()
+        run = w.db.scalar(
+            select(AutomationRun).where(AutomationRun.event_id == claim.id)
+        )
+        assert run is not None
+        assert run.state == "stopped_loop"
+        assert run.message == expected_message
+
+
+def test_scheduled_rule_maps_each_apply_failure_to_a_run_state(
+    schedule_world: _ScheduleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Guard, validation, relationship, refused, and failed actions map to run outcomes."""
+
+    w = schedule_world
+    amount = Field(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        name="Amount",
+        type=FieldType.INTEGER,
+        required=False,
+        position=0,
+        config={},
+    )
+    w.db.add(amount)
+    w.db.flush()
+    guard = ModuleGuard(
+        id=uuid7(),
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        added_by_department_id=w.dept.id,
+        name="Blocked",
+        kind="condition",
+        severity="refuse",
+        match="all",
+        conditions=[
+            {"left": f"{{f:{amount.id}}}", "operator": ">", "right": {"literal": 0}}
+        ],
+        required_field_id=None,
+        status_field_id=None,
+        moves=None,
+        message="Blocked",
+        enabled=True,
+        repair=None,
+        position=0,
+        is_deleted=False,
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
+    w.db.add(guard)
+    rule = _add_schedule_rule(
+        w,
+        name="Mapped",
+        schedule={"cadence": "daily", "time": "08:00"},
+        updated_at=datetime(2027, 2, 1, tzinfo=UTC),
+        actions=[{"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}],
+    )
+    w.db.commit()
+
+    cases: list[tuple[Exception, str, str]] = [
+        (
+            GuardRefused([GuardError(guard.id, uuid7(), "blocked")]),
+            "failed",
+            "Refused by guard Blocked",
+        ),
+        (
+            RecordValidationError(
+                [RecordValidationIssue("required", None, "Title is required")], False
+            ),
+            "failed",
+            "Title is required",
+        ),
+        (RelationshipConflict("already linked"), "failed", "already linked"),
+        (RelationshipInvalid("bad link"), "failed", "bad link"),
+        (AutomationActionRefused("Outside the department"), "refused", "Outside the department"),
+        (AutomationActionFailed("Target is stale"), "failed", "Target is stale"),
+    ]
+    at = datetime.now(UTC) - timedelta(minutes=1)
+    for index, (error, expected_state, expected_message) in enumerate(cases):
+        event = RecordTriggerEvent(
+            org_id=w.org.id,
+            module_id=w.payroll.id,
+            record_id=None,
+            automation_id=rule.id,
+            event_kind="rule-schedule",
+            depth=0,
+            action_budget=100,
+            state=TriggerEventState.PENDING,
+            next_attempt_at=at + timedelta(seconds=index),
+        )
+        w.db.add(event)
+        w.db.commit()
+        claim = claim_due_events(w.db, limit=1)[0]
+
+        def _raise(*_args: Any, _error: Exception = error, **_kwargs: Any) -> None:
+            raise _error
+
+        with monkeypatch.context() as patched:
+            patched.setattr(time_run, "apply_plan", _raise)
+            assert execute_time_claim(w.db, claim)
+        w.db.commit()
+        run = w.db.scalar(select(AutomationRun).where(AutomationRun.event_id == event.id))
+        assert run is not None, error
+        assert run.state == expected_state
+        assert run.message == expected_message
+        w.db.refresh(event)
+        assert event.action_budget == 100
+
+    crashed = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        record_id=None,
+        automation_id=rule.id,
+        event_kind="rule-schedule",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=at + timedelta(seconds=30),
+    )
+    w.db.add(crashed)
+    w.db.commit()
+    crash_claim = claim_due_events(w.db, limit=1)[0]
+    before = len(w.db.scalars(select(AutomationRun)).all())
+
+    def _explode(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("boom")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(time_run, "apply_plan", _explode)
+        with pytest.raises(RuntimeError, match="boom"):
+            execute_time_claim(w.db, crash_claim)
+    w.db.refresh(crashed)
+    assert crashed.action_budget == 100
+    assert len(w.db.scalars(select(AutomationRun)).all()) == before
+
+
+def test_scheduled_rule_finishes_for_a_deleted_module(schedule_world: _ScheduleWorld) -> None:
+    """A module deleted between enqueue and claim ends the event without a run."""
+
+    w = schedule_world
+    rule = _add_schedule_rule(
+        w,
+        name="Deleted module",
+        schedule={"cadence": "daily", "time": "08:00"},
+        updated_at=datetime(2027, 2, 1, tzinfo=UTC),
+        actions=[{"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}],
+    )
+    event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        record_id=None,
+        automation_id=rule.id,
+        event_kind="rule-schedule",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+    w.db.add(event)
+    w.db.flush()
+    w.payroll.is_deleted = True
+    w.payroll.deleted_at = datetime.now(UTC)
+    w.db.commit()
+
+    claim = claim_due_events(w.db, limit=1)[0]
+    assert execute_time_claim(w.db, claim)
+    w.db.commit()
+    w.db.refresh(event)
+    assert event.state == TriggerEventState.SUCCEEDED
+    assert w.db.scalar(select(AutomationRun).where(AutomationRun.event_id == event.id)) is None
+
+
+def test_scheduled_run_records_a_plan_failure_and_finishes(
+    schedule_world: _ScheduleWorld,
+) -> None:
+    """A rule changed after queueing to a record-only action fails its one run."""
+
+    w = schedule_world
+    rule = _add_schedule_rule(
+        w,
+        name="Changed after queue",
+        schedule={"cadence": "daily", "time": "08:00"},
+        updated_at=datetime(2027, 2, 1, tzinfo=UTC),
+        actions=[
+            {
+                "kind": "set_field",
+                "field_id": str(w.task_title.id),
+                "value": {"literal": "x"},
+            }
+        ],
+    )
+    event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.payroll.id,
+        record_id=None,
+        automation_id=rule.id,
+        event_kind="rule-schedule",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+    w.db.add(event)
+    w.db.commit()
+
+    claim = claim_due_events(w.db, limit=1)[0]
+    assert execute_time_claim(w.db, claim)
+    w.db.commit()
+    run = w.db.scalar(select(AutomationRun).where(AutomationRun.event_id == event.id))
+    assert run is not None
+    assert run.state == "failed"
+    assert run.message == "Set field is not available on a schedule"
+    w.db.refresh(event)
+    assert event.state == TriggerEventState.SUCCEEDED

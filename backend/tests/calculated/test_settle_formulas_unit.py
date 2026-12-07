@@ -17,13 +17,14 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.sandbox.calculated.models import CalculatedValue
-from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import _canonical_decimal
 from app.systems.sandbox.records.models import Record
 
@@ -438,3 +439,66 @@ def test_backfill_field_recomputes_every_transitive_reader_when_expression_chang
     assert existing[(ORG_ID, record_id, b_id)].value == "2200"
     assert existing[(ORG_ID, record_id, c_id)].value == "2201"
     assert db.add.call_count == 0
+
+
+def test_time_context_reads_a_zone_only_for_datetimes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A DAYS formula between plain dates needs no zone; a datetime field does."""
+
+    settle = _settle_module()
+    first = Field(
+        id=uuid7(),
+        org_id=ORG_ID,
+        module_id=MODULE_ID,
+        name="Start",
+        type=FieldType.DATE,
+        required=False,
+        position=0,
+        config={},
+    )
+    second = Field(
+        id=uuid7(),
+        org_id=ORG_ID,
+        module_id=MODULE_ID,
+        name="End",
+        type=FieldType.DATE,
+        required=False,
+        position=1,
+        config={},
+    )
+    at = Field(
+        id=uuid7(),
+        org_id=ORG_ID,
+        module_id=MODULE_ID,
+        name="At",
+        type=FieldType.DATETIME,
+        required=False,
+        position=2,
+        config={},
+    )
+    span = _formula(
+        uuid7(),
+        "Span",
+        f"DAYS({_ref(first.id)}, {_ref(second.id)})",
+        3,
+    )
+    plain = _formula(uuid7(), "Plain", f"{_ref(first.id)} * 1", 4)
+    zone_calls = 0
+
+    def _zone(_db: Any) -> ZoneInfo:
+        nonlocal zone_calls
+        zone_calls += 1
+        return ZoneInfo("Asia/Manila")
+
+    monkeypatch.setattr(settle.clock, "organization_zone", _zone)
+    db = SimpleNamespace(info={})
+
+    assert settle._time_context(db, [span], known_fields=[first, second]) == (None, None)
+    assert zone_calls == 0
+    assert settle._time_context(db, [span], known_fields=[first, at]) == (
+        None,
+        ZoneInfo("Asia/Manila"),
+    )
+    assert zone_calls == 1
+    assert settle._time_context(db, [span]) == (None, ZoneInfo("Asia/Manila"))
+    assert settle._time_context(db, [plain], known_fields=[first, second]) == (None, None)
+    assert zone_calls == 2

@@ -17,6 +17,7 @@ from uuid6 import uuid7
 
 from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
+from app.core.database.organization_scope import ORGANIZATION_SCOPE_KEY
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
 from app.systems.manage.audit.context import set_audit_actor
@@ -28,9 +29,16 @@ from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.automations.router import router as calc_router
 from app.systems.openview.automations.rules_router import router as rules_router
+from app.systems.sandbox.automations import time_enqueue
+from app.systems.sandbox.automations.engine import terminalize_automations
 from app.systems.sandbox.automations.models import Automation, AutomationDateMark, AutomationRun
+from app.systems.sandbox.automations.time_check import run_daily_check
 from app.systems.sandbox.automations.time_enqueue import enqueue_time_work
-from app.systems.sandbox.automations.time_run import execute_time_claim
+from app.systems.sandbox.automations.time_run import (
+    execute_time_claim,
+    run_date_reached,
+    terminalize_time_event,
+)
 from app.systems.sandbox.calculated import clock
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.calculated.repair import apply_repairs, clear_repairs, repair_impacts
@@ -759,3 +767,663 @@ def test_repair_desk_switch_off_and_terminal_failure_ac_t13_t16_t17(
     w.db.commit()
     forget_cached_state()
     assert enqueue_time_work(w.db, now=_manila_utc(2026, 3, 3)) == 0
+
+
+def test_date_reached_skips_unparseable_targets_and_an_existing_run(
+    daily_world: _DailyWorld,
+) -> None:
+    """A malformed event target and an event that already wrote a run both finish quietly."""
+
+    w = daily_world
+    rule = _add_date_rule(w.db, w, name="Check expiry", offset=0, status_option="expired")
+    rec = _add_product(w.db, w, expiry="2026-03-01", status="active")
+    w.db.flush()
+
+    for bad_target in ("not-a-date", 5, None):
+        event = RecordTriggerEvent(
+            org_id=w.org.id,
+            module_id=w.products.id,
+            record_id=rec.id,
+            automation_id=rule.id,
+            event_kind="date-reached",
+            values={"date": "2026-03-01", "target": bad_target},
+            depth=0,
+            action_budget=100,
+            state=TriggerEventState.PENDING,
+            next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+        )
+        w.db.add(event)
+        w.db.flush()
+        run_date_reached(w.db, event, event)
+        w.db.flush()
+        skipped = w.db.scalar(
+            select(AutomationRun).where(AutomationRun.event_id == event.id)
+        )
+        assert skipped is not None
+        assert skipped.state == "skipped"
+        assert skipped.message == "The date changed before the rule ran"
+        assert event.state == TriggerEventState.SUCCEEDED
+        assert event.values == {}
+
+    duplicate = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=rec.id,
+        automation_id=rule.id,
+        event_kind="date-reached",
+        values={"date": "2026-03-01", "target": "2026-03-01"},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(duplicate)
+    w.db.flush()
+    w.db.add(
+        AutomationRun(
+            org_id=w.org.id,
+            event_id=duplicate.id,
+            automation_id=rule.id,
+            record_id=rec.id,
+            state="succeeded",
+            summary=[],
+        )
+    )
+    w.db.flush()
+    run_date_reached(w.db, duplicate, duplicate)
+    w.db.flush()
+    runs_for_duplicate = w.db.scalars(
+        select(AutomationRun).where(AutomationRun.event_id == duplicate.id)
+    ).all()
+    assert len(runs_for_duplicate) == 1
+    assert duplicate.state == TriggerEventState.SUCCEEDED
+
+
+def test_date_reached_finishes_for_a_deleted_module_and_skips_a_closed_field(
+    daily_world: _DailyWorld,
+) -> None:
+    """A deleted source module ends the event; a closed date field skips it with a reason."""
+
+    w = daily_world
+    suffix = uuid7().hex[-8:]
+    second = add_module(w.db, w.dept, f"Second {suffix}")
+    second_date = Field(
+        org_id=w.org.id,
+        module_id=second.id,
+        name="Expiry",
+        type=FieldType.DATE,
+        required=False,
+        position=0,
+        config={},
+    )
+    w.db.add(second_date)
+    w.db.flush()
+    second_rule = _add_date_rule(w.db, w, name="Second rule", offset=0, status_option="expired")
+    second_rule.module_id = second.id
+    second_rule.when_field_id = second_date.id
+    second_rec = Record(
+        org_id=w.org.id,
+        module_id=second.id,
+        data={str(second_date.id): "2026-03-01"},
+    )
+    w.db.add(second_rec)
+    w.db.flush()
+
+    closed_event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=second.id,
+        record_id=second_rec.id,
+        automation_id=second_rule.id,
+        event_kind="date-reached",
+        values={"date": "2026-03-01", "target": "2026-03-01"},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(closed_event)
+    w.db.flush()
+    second_date.is_deleted = True
+    second_date.deleted_at = datetime.now(UTC)
+    w.db.flush()
+
+    run_date_reached(w.db, closed_event, closed_event)
+    w.db.flush()
+    closed_run = w.db.scalar(
+        select(AutomationRun).where(AutomationRun.event_id == closed_event.id)
+    )
+    assert closed_run is not None
+    assert closed_run.state == "skipped"
+    assert closed_event.state == TriggerEventState.SUCCEEDED
+
+    loophole = _add_date_rule(w.db, w, name="Loophole", offset=0, status_option="expired")
+    leak_rec = _add_product(w.db, w, expiry="2026-03-01")
+    w.db.flush()
+    leak_event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=leak_rec.id,
+        automation_id=loophole.id,
+        event_kind="date-reached",
+        values={"date": "2026-03-01", "target": "2026-03-01"},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(leak_event)
+    w.db.flush()
+    w.products.is_deleted = True
+    w.products.deleted_at = datetime.now(UTC)
+    w.db.flush()
+
+    run_date_reached(w.db, leak_event, leak_event)
+    w.db.flush()
+    assert w.db.scalar(select(AutomationRun).where(AutomationRun.event_id == leak_event.id)) is None
+    assert leak_event.state == TriggerEventState.SUCCEEDED
+
+
+def test_daily_check_module_without_time_formulas_still_runs_date_rules(
+    daily_world: _DailyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A module with a date rule but no time formula needs no calculated values."""
+
+    w = daily_world
+    suffix = uuid7().hex[-8:]
+    plain = add_module(w.db, w.dept, f"Plain {suffix}")
+    plain_date = Field(
+        org_id=w.org.id,
+        module_id=plain.id,
+        name="Due",
+        type=FieldType.DATE,
+        required=False,
+        position=0,
+        config={},
+    )
+    w.db.add(plain_date)
+    w.db.flush()
+    plain_status = Field(
+        org_id=w.org.id,
+        module_id=plain.id,
+        name="Status",
+        type=FieldType.SELECT,
+        required=False,
+        position=1,
+        config={"options": [{"id": "open", "label": "Open"}, {"id": "done", "label": "Done"}]},
+    )
+    w.db.add(plain_status)
+    w.db.flush()
+    plain_rule = _add_date_rule(w.db, w, name="Plain rule", offset=0, status_option="expired")
+    plain_rule.module_id = plain.id
+    plain_rule.when_field_id = plain_date.id
+    plain_rule.actions = [
+        {
+            "kind": "set_field",
+            "field_id": str(plain_status.id),
+            "value": {"literal": "done"},
+        }
+    ]
+    plain_rec = Record(
+        org_id=w.org.id,
+        module_id=plain.id,
+        data={str(plain_date.id): "2026-03-01", str(plain_status.id): "open"},
+    )
+    w.db.add(plain_rec)
+    w.db.commit()
+
+    _run_daily_cycle(w.db, at=_manila_utc(2026, 3, 1), monkeypatch=monkeypatch)
+    w.db.expire_all()
+    run = w.db.scalar(
+        select(AutomationRun).where(AutomationRun.automation_id == plain_rule.id)
+    )
+    assert run is not None
+    assert run.state == "succeeded"
+    assert w.db.scalars(
+        select(CalculatedValue).where(CalculatedValue.record_id == plain_rec.id)
+    ).all() == []
+
+
+def test_daily_check_completes_on_a_missing_module_or_an_empty_chunk(
+    daily_world: _DailyWorld,
+) -> None:
+    """A deleted module and a chunk with no live records both finish the check."""
+
+    w = daily_world
+    suffix = uuid7().hex[-8:]
+    empty = add_module(w.db, w.dept, f"Empty {suffix}")
+    w.db.flush()
+
+    empty_event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=empty.id,
+        record_id=None,
+        event_kind="daily-check",
+        values={"today": "2026-03-01"},
+        schedule_upper_record_id=uuid7(),
+        schedule_key=f"manual-empty-{suffix}",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(empty_event)
+    w.db.flush()
+    run_daily_check(w.db, empty_event, empty_event)
+    w.db.flush()
+    assert empty_event.state == TriggerEventState.SUCCEEDED
+
+    deleted = add_module(w.db, w.dept, f"Deleted {suffix}")
+    w.db.flush()
+    deleted.is_deleted = True
+    deleted.deleted_at = datetime.now(UTC)
+    w.db.flush()
+    deleted_event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=deleted.id,
+        record_id=None,
+        event_kind="daily-check",
+        values={"today": "2026-03-01"},
+        schedule_upper_record_id=uuid7(),
+        schedule_key=f"manual-deleted-{suffix}",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(deleted_event)
+    w.db.flush()
+    run_daily_check(w.db, deleted_event, deleted_event)
+    w.db.flush()
+    assert deleted_event.state == TriggerEventState.SUCCEEDED
+
+
+def test_daily_check_skips_a_closed_date_field_without_repair(
+    daily_world: _DailyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rule whose date field closed between enqueue and run queues nothing."""
+
+    w = daily_world
+    _add_date_rule(w.db, w, name="Closed field rule", offset=0, status_option="expired")
+    _add_product(w.db, w, expiry="2026-03-01")
+    w.db.commit()
+
+    w.expiry.is_deleted = True
+    w.expiry.deleted_at = datetime.now(UTC)
+    w.db.commit()
+
+    _run_daily_cycle(w.db, at=_manila_utc(2026, 3, 1), monkeypatch=monkeypatch)
+    assert (
+        w.db.scalars(
+            select(RecordTriggerEvent).where(RecordTriggerEvent.event_kind == "date-reached")
+        ).all()
+        == []
+    )
+    assert w.db.scalars(select(AutomationRun)).all() == []
+
+
+def test_daily_check_survives_an_existing_date_reached_key(
+    daily_world: _DailyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A retried chunk whose date-reached keys exist queues no duplicate event."""
+
+    w = daily_world
+    _add_date_rule(w.db, w, name="Retry rule", offset=0, status_option="expired")
+    _add_product(w.db, w, expiry="2026-03-01")
+    w.db.commit()
+
+    _run_daily_cycle(w.db, at=_manila_utc(2026, 3, 1), monkeypatch=monkeypatch)
+    queued = list(
+        w.db.scalars(
+            select(RecordTriggerEvent).where(RecordTriggerEvent.event_kind == "date-reached")
+        ).all()
+    )
+    assert len(queued) == 1
+
+    for mark in w.db.scalars(select(AutomationDateMark)).all():
+        w.db.delete(mark)
+    w.db.flush()
+
+    upper = w.db.scalar(
+        select(Record.id).where(Record.module_id == w.products.id).order_by(Record.id.desc())
+    )
+    retry_event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        event_kind="daily-check",
+        values={"today": "2026-03-01"},
+        schedule_upper_record_id=upper,
+        schedule_key=f"manual-retry-{uuid7().hex}",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(retry_event)
+    w.db.flush()
+    run_daily_check(w.db, retry_event, retry_event)
+    w.db.flush()
+
+    assert retry_event.state == TriggerEventState.SUCCEEDED
+    assert (
+        len(
+            w.db.scalars(
+                select(RecordTriggerEvent).where(
+                    RecordTriggerEvent.event_kind == "date-reached"
+                )
+            ).all()
+        )
+        == len(queued)
+    )
+    assert w.db.scalars(select(AutomationDateMark)).all() != []
+
+
+def test_enqueue_time_work_is_idempotent_for_a_day_and_accepts_a_naive_clock(
+    daily_world: _DailyWorld,
+) -> None:
+    """A second refresh queues nothing, and a naive clock is read as UTC (spec 4.2)."""
+
+    w = daily_world
+    _add_date_rule(w.db, w, name="Daily rule", offset=0, status_option="expired")
+    w.db.commit()
+
+    at = datetime(2026, 3, 1, 0, 0)
+    assert enqueue_time_work(w.db, now=at) == 1
+    w.db.flush()
+    assert enqueue_time_work(w.db, now=at) == 0
+    events = list(
+        w.db.scalars(
+            select(RecordTriggerEvent).where(
+                RecordTriggerEvent.event_kind == "daily-check",
+                RecordTriggerEvent.module_id == w.products.id,
+            )
+        ).all()
+    )
+    assert len(events) == 1
+    assert events[0].schedule_key is not None
+    assert "2026-03-01" in events[0].schedule_key
+
+
+def test_enqueue_event_with_a_losing_key_returns_false(
+    daily_world: _DailyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A concurrent insert of the same schedule key loses to the unique index."""
+
+    w = daily_world
+    key = f"race-{uuid7().hex}"
+    first = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        event_kind="daily-check",
+        schedule_upper_record_id=None,
+        schedule_key=key,
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(first)
+    w.db.flush()
+
+    second = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        event_kind="daily-check",
+        schedule_upper_record_id=None,
+        schedule_key=key,
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    monkeypatch.setattr(time_enqueue, "_key_is_queued", lambda *_args: False)
+    assert time_enqueue._enqueue_event_with_key(w.db, second) is False
+    assert (
+        len(
+            w.db.scalars(
+                select(RecordTriggerEvent).where(RecordTriggerEvent.schedule_key == key)
+            ).all()
+        )
+        == 1
+    )
+
+
+def test_resolve_org_id_falls_back_to_the_bound_transaction(daily_world: _DailyWorld) -> None:
+    """Without a session scope, the bound transaction still names the organization."""
+
+    w = daily_world
+    original = w.db.info.pop(ORGANIZATION_SCOPE_KEY)
+    try:
+        assert time_enqueue._resolve_org_id(w.db) == w.org.id
+    finally:
+        w.db.info[ORGANIZATION_SCOPE_KEY] = original
+
+
+def test_execute_time_claim_returns_false_for_a_missing_event_or_other_kind(
+    daily_world: _DailyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A vanished claim and a non-time kind are refused, not reported as handled."""
+
+    w = daily_world
+    rule = _add_date_rule(w.db, w, name="Rule", offset=0, status_option="expired")
+    rec = _add_product(w.db, w, expiry="2026-03-01")
+    w.db.flush()
+
+    event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=rec.id,
+        automation_id=rule.id,
+        event_kind="date-reached",
+        values={"date": "2026-03-01", "target": "2026-03-01"},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(event)
+    w.db.commit()
+    claim = claim_due_events(w.db, limit=1)[0]
+    w.db.delete(w.db.get(RecordTriggerEvent, event.id))
+    w.db.flush()
+    assert execute_time_claim(w.db, claim) is False
+    w.db.commit()
+
+    monkeypatch.setattr(clock, "utc_now", lambda: datetime(2026, 3, 1, tzinfo=UTC))
+    other = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=rec.id,
+        event_kind="record-created",
+        values={},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(other)
+    w.db.commit()
+    other_claim = claim_due_events(w.db, limit=1)[0]
+    assert execute_time_claim(w.db, other_claim) is False
+
+
+def test_execute_time_claim_finishes_an_event_when_the_edition_is_desk(
+    daily_world: _DailyWorld,
+) -> None:
+    """Desk has no automation queue: the claimed time event ends without a run (AC-T16)."""
+
+    w = daily_world
+    for row in w.db.scalars(select(InstallationLicense)).all():
+        w.db.delete(row)
+    w.db.flush()
+    install(w.db, license_text(Edition.DESK))
+    w.db.commit()
+    forget_cached_state()
+
+    event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        event_kind="daily-check",
+        values={"today": "2026-03-01"},
+        schedule_upper_record_id=None,
+        schedule_key=f"desk-{uuid7().hex}",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(event)
+    w.db.commit()
+    claim = claim_due_events(w.db, limit=1)[0]
+    assert execute_time_claim(w.db, claim) is True
+    w.db.commit()
+    w.db.refresh(event)
+    assert event.state == TriggerEventState.SUCCEEDED
+    assert w.db.scalars(select(AutomationRun)).all() == []
+
+
+def test_terminalize_time_event_ignores_kinds_rules_and_existing_runs(
+    daily_world: _DailyWorld,
+) -> None:
+    """Terminal failure writes one run only for a live rule that never wrote one."""
+
+    w = daily_world
+    rule = _add_date_rule(w.db, w, name="Terminal rule", offset=0, status_option="expired")
+    rec = _add_product(w.db, w, expiry="2026-03-01")
+    w.db.flush()
+
+    daily = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        event_kind="daily-check",
+        values={},
+        schedule_upper_record_id=None,
+        schedule_key=f"term-daily-{uuid7().hex}",
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(daily)
+    w.db.flush()
+    terminalize_time_event(w.db, daily)
+
+    ignored = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=rec.id,
+        event_kind="field-changed",
+        values={},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    terminalize_time_event(w.db, ignored)
+
+    no_record = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        automation_id=rule.id,
+        event_kind="date-reached",
+        values={},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    terminalize_time_event(w.db, no_record)
+
+    existing_event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=rec.id,
+        automation_id=rule.id,
+        event_kind="date-reached",
+        values={},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(existing_event)
+    w.db.flush()
+    w.db.add(
+        AutomationRun(
+            org_id=w.org.id,
+            event_id=existing_event.id,
+            automation_id=rule.id,
+            record_id=rec.id,
+            state="failed",
+            summary=[],
+        )
+    )
+    w.db.flush()
+    terminalize_time_event(w.db, existing_event)
+
+    schedule_rule = Automation(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        added_by_department_id=w.dept.id,
+        name="Schedule rule",
+        enabled=True,
+        when_kind="schedule",
+        schedule={"cadence": "daily", "time": "08:00"},
+        match="all",
+        conditions=[],
+        actions=[
+            {
+                "kind": "set_field",
+                "field_id": str(w.status.id),
+                "value": {"literal": "expired"},
+            }
+        ],
+        position=0,
+    )
+    w.db.add(schedule_rule)
+    w.db.flush()
+    mismatch = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=rec.id,
+        automation_id=schedule_rule.id,
+        event_kind="date-reached",
+        values={},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    w.db.add(mismatch)
+    w.db.flush()
+    terminalize_time_event(w.db, mismatch)
+
+    runs = list(w.db.scalars(select(AutomationRun)).all())
+    assert len(runs) == 1
+    assert runs[0].event_id == existing_event.id
+
+
+def test_terminalize_automations_ignores_a_recordless_non_time_event(
+    daily_world: _DailyWorld,
+) -> None:
+    """The engine terminalizer writes nothing for a non-time event without a record."""
+
+    w = daily_world
+    event = RecordTriggerEvent(
+        org_id=w.org.id,
+        module_id=w.products.id,
+        record_id=None,
+        event_kind="field-changed",
+        values={},
+        depth=0,
+        action_budget=100,
+        state=TriggerEventState.PENDING,
+        next_attempt_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    terminalize_automations(w.db, event)
+    assert w.db.scalars(select(AutomationRun)).all() == []

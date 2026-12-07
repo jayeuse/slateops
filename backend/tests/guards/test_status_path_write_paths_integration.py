@@ -23,7 +23,7 @@ from app.core.integrations.supabase_auth import (
     ProviderUser,
 )
 from app.systems.access.identity.models import IdentitySession
-from app.systems.access.policy.models import AccessLevel
+from app.systems.access.policy.models import AccessLevel, Group, GroupMember
 from app.systems.access.users.models import User, UserRole
 from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.licensing import license_file
@@ -687,3 +687,58 @@ def test_bearer_session_is_judged_as_its_user(
     )
     assert allowed.status_code == 200
     assert allowed.json()["data"][sk] == w.opt_approved
+
+
+def test_import_preview_reads_group_membership_for_a_group_move(
+    write_paths_world: _WritePathsWorld,
+) -> None:
+    """A start move limited to a group is judged by the importer's live groups."""
+
+    w = write_paths_world
+    suffix = uuid7().hex[-8:]
+    group = Group(org_id=w.requests.org_id, name=f"Importers {suffix}", description="")
+    w.db.add(group)
+    w.db.flush()
+    w.db.add(
+        GroupMember(
+            org_id=w.requests.org_id,
+            group_id=group.id,
+            user_id=w.admin.id,
+        )
+    )
+    guard = w.db.scalar(
+        select(ModuleGuard).where(
+            ModuleGuard.module_id == w.requests.id,
+            ModuleGuard.status_field_id == w.status.id,
+            ModuleGuard.kind == "status_path",
+            ModuleGuard.is_deleted.is_(False),
+        )
+    )
+    assert guard is not None
+    guard.moves = [
+        {
+            "from": None,
+            "to": w.opt_draft,
+            "who": {
+                "group_ids": [str(group.id)],
+                "user_field_ids": [],
+                "except_user_field_ids": [],
+            },
+        }
+    ]
+    w.db.commit()
+
+    with w.client(w.admin) as admin_client:
+        preview = admin_client.post(
+            "/api/records/import",
+            json={
+                "mode": "preview",
+                "module_id": str(w.requests.id),
+                "headers": ["Status"],
+                "mapping": [{"column_index": 0, "field_id": str(w.status.id)}],
+                "rows": [{"row_number": 2, "cells": ["Draft"]}],
+                "defaults": {},
+            },
+        )
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["rows"][0]["status"] == "valid"

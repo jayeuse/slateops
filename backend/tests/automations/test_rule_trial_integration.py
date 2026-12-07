@@ -550,6 +550,17 @@ def test_trial_date_reached_and_schedule_ac_t14(
         w.dept_manager,
         w.db,
     )
+    overflow_rec = create_record(
+        RecordCreate(
+            module_id=w.paylist.id,
+            data={
+                str(w.status.id): option_id(w.status, "Ready"),
+                str(expiry.id): "9999-12-31",
+            },
+        ),
+        w.dept_manager,
+        w.db,
+    )
     rule_a = Automation(
         org_id=org.id,
         module_id=w.paylist.id,
@@ -649,6 +660,20 @@ def test_trial_date_reached_and_schedule_ac_t14(
         assert undated_res.json()["date"] == {
             "field_id": str(expiry.id),
             "value": None,
+            "target": None,
+            "status": None,
+        }
+
+        # A target outside the calendar (9999-12-31 + 1 day) is not due and not a date
+        overflow_draft = {**date_draft, "when_offset_days": 1}
+        overflow_res = mgr.post(
+            f"/api/modules/{w.paylist.id}/automation-trials",
+            json={"record_id": str(overflow_rec.id), "automation": overflow_draft},
+        )
+        assert overflow_res.status_code == 200, overflow_res.text
+        assert overflow_res.json()["date"] == {
+            "field_id": str(expiry.id),
+            "value": "9999-12-31",
             "target": None,
             "status": None,
         }

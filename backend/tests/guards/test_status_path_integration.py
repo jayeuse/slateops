@@ -661,3 +661,87 @@ def test_ac_sp12_renamed_and_removed_option_labels(status_world: _StatusWorld) -
             headers={"If-Match": f'"{guard["updated_at"]}"'},
         )
         assert good_save.status_code == 200
+
+
+def test_guard_patch_refuses_severity_mixed_fields_and_a_duplicate_path(
+    status_world: _StatusWorld,
+) -> None:
+    """PATCH keeps status fields on status paths only and one path per status field."""
+
+    w = status_world
+    priority_opt = w.opt_draft
+    priority = Field(
+        org_id=w.requests.org_id,
+        module_id=w.requests.id,
+        name="Priority",
+        type=FieldType.SELECT,
+        required=False,
+        position=3,
+        config={"options": [{"id": priority_opt, "label": "Normal"}]},
+    )
+    w.db.add(priority)
+    w.db.commit()
+
+    with w.client(w.manager) as mgr:
+        first = _create_ac23_path(mgr, w)
+        warn = mgr.patch(
+            f"/api/guards/{first['id']}",
+            json={"severity": "warn"},
+            headers={"If-Match": f'"{first["updated_at"]}"'},
+        )
+        assert warn.status_code == 422, warn.text
+        assert warn.json()["detail"]["message"] == "Status paths must have severity 'refuse'"
+
+        second = mgr.post(
+            f"/api/modules/{w.requests.id}/guards",
+            json={
+                "name": "Priority path",
+                "kind": "status_path",
+                "status_field_id": str(priority.id),
+                "moves": [{"from": None, "to": priority_opt, "who": {}}],
+            },
+        )
+        assert second.status_code == 201, second.text
+        second_body = second.json()
+
+        echoed = mgr.patch(
+            f"/api/guards/{second_body['id']}",
+            json={"status_field_id": str(priority.id)},
+            headers={"If-Match": f'"{second_body["updated_at"]}"'},
+        )
+        assert echoed.status_code == 200, echoed.text
+        assert echoed.json()["status_field_id"] == str(priority.id)
+
+        duplicate = mgr.patch(
+            f"/api/guards/{second_body['id']}",
+            json={"status_field_id": str(w.status.id)},
+            headers={"If-Match": f'"{echoed.json()["updated_at"]}"'},
+        )
+        assert duplicate.status_code == 409, duplicate.text
+        assert duplicate.json()["detail"]["code"] == "status_path_exists"
+
+        condition = mgr.post(
+            f"/api/modules/{w.requests.id}/guards",
+            json={
+                "name": "Approver required",
+                "kind": "condition",
+                "severity": "refuse",
+                "conditions": [
+                    {
+                        "left": f"{{f:{w.approver.id}}}",
+                        "operator": "empty",
+                        "right": None,
+                    }
+                ],
+                "message": "Approver required",
+            },
+        )
+        assert condition.status_code == 201, condition.text
+        condition_body = condition.json()
+        mixed = mgr.patch(
+            f"/api/guards/{condition_body['id']}",
+            json={"status_field_id": str(w.status.id)},
+            headers={"If-Match": f'"{condition_body["updated_at"]}"'},
+        )
+        assert mixed.status_code == 422, mixed.text
+        assert "only allowed for status_path" in mixed.json()["detail"]["message"]
