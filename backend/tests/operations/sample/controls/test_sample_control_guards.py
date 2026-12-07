@@ -457,7 +457,14 @@ def test_guard_control_calls_four_routes_in_order_and_deletes_guard(
     assert result["status_path_deleted"] is True
 
     covered = {(row["method"], row["path"]) for row in read_route_evidence(journal)["covered"]}
-    assert GUARD_ROUTES <= covered - {("POST", "/api/auth/login")}
+    status_path_record_routes = {
+        ("POST", "/api/records"),
+        ("PATCH", "/api/records/{record_id}"),
+        ("DELETE", "/api/records/{record_id}"),
+        ("POST", "/api/records/{record_id}/purge/preview"),
+        ("POST", "/api/records/{record_id}/purge"),
+    }
+    assert covered - {("POST", "/api/auth/login")} == GUARD_ROUTES | status_path_record_routes
 
     observed = {"control_requests_verified": 0}
     issues: list[str] = []
