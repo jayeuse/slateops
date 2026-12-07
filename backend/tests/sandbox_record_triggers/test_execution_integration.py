@@ -100,7 +100,8 @@ def test_record_mutations_enqueue_once_and_execute_with_audit_and_dedupe(
             )
         )
     )
-    assert claimed_events and all(event.performed_by is None for event in claimed_events)
+    # The person who saved is kept on the queued event, for "who made the change".
+    assert [event.performed_by for event in claimed_events] == [actor.id, actor.id]
 
     record_row = integration_owner_db.get(Record, record.id)
     assert record_row is not None
@@ -127,6 +128,7 @@ def test_record_mutations_enqueue_once_and_execute_with_audit_and_dedupe(
         select(RecordTriggerEvent).where(RecordTriggerEvent.depth == 1)
     )
     assert child is not None and child.root_event_id == root.id
+    assert child.performed_by is None
     trigger_audit = integration_owner_db.scalar(
         select(AuditLog)
         .where(
