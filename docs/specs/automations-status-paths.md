@@ -1,6 +1,6 @@
 # Automations: status paths and "who made the change" (S7)
 
-> **Status: proposed (2026-12-07).**
+> **Status: in progress (2026-12-07).**
 
 Technical contract for slice S7 of the [automations plan](../plans/automations.md) (PR 3, with S6 in [automations-time](automations-time.md)). It delivers GD-3 and CO-3 and covers AC-23, plus the slice criteria AC-SP1 to AC-SP14 below. The plan's decisions D1 to D18 are fixed; this spec builds on the guard contract in [automations-calculated-fields](automations-calculated-fields.md) and the rules contract in [automations-engine](automations-engine.md). Labels: **[O]** observed in code on `feat/automations-pr3` (base `abc3f132`), **[P]** proposed here. IDs in this spec use the prefix SP (criteria AC-SP, units SP-U, questions SQ) so they do not collide with the engine (AC-E, E-U, Q) or time spec.
 

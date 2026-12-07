@@ -329,7 +329,8 @@ def build_run_responses(
 
     titles: dict[UUID, str] = {}
     if can_read_module(db, actor, module.id):
-        record_ids = sorted({run.record_id for run in runs})
+        # A scheduled run has no record.
+        record_ids = sorted({run.record_id for run in runs if run.record_id is not None})
         records = db.scalars(
             select(Record).where(
                 Record.id.in_(record_ids),
@@ -346,7 +347,7 @@ def build_run_responses(
                 "id": run.id,
                 "created_at": run.created_at,
                 "record_id": run.record_id,
-                "record_title": titles.get(run.record_id),
+                "record_title": titles.get(run.record_id) if run.record_id else None,
                 "state": run.state,
                 "message": run.message,
                 "summary": list(run.summary),

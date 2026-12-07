@@ -16,8 +16,8 @@ from sqlalchemy.orm import Session
 OLD_NAME = "%automation%"
 # The rules engine's own tables and the objects that name them (spec automations-engine 2).
 RULES_ENGINE = re.compile(
-    r"^((uq|ix|ck|fk)_)?automation(s|_runs|_posts)(_|$)"
-    r"|^automation_runs\.automation_id$"
+    r"^((uq|ix|ck|fk)_)?automation(s|_runs|_posts|_date_marks)(_|$)"
+    r"|^(automation_runs|automation_date_marks|record_trigger_events)\.automation_id$"
     r"|^(uq|ck)_in_app_notifications_(automation_recipient|reference)$"
 )
 
