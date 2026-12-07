@@ -129,14 +129,6 @@ class Automation(BaseModel):
             "enabled",
             postgresql_where=text("is_deleted IS FALSE"),
         ),
-        Index(
-            "ix_automations_time_active",
-            "org_id",
-            "module_id",
-            postgresql_where=text(
-                "is_deleted IS FALSE AND enabled AND when_kind IN ('date-reached', 'schedule')"
-            ),
-        ),
     )
 
     org_id: Mapped[UUID] = mapped_column(

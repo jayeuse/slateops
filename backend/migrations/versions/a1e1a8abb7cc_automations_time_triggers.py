@@ -139,15 +139,6 @@ def upgrade() -> None:
             "schedule", postgresql.JSONB(none_as_null=True, astext_type=sa.Text()), nullable=True
         ),
     )
-    op.create_index(
-        "ix_automations_time_active",
-        "automations",
-        ["org_id", "module_id"],
-        unique=False,
-        postgresql_where=sa.text(
-            "is_deleted IS FALSE AND enabled AND when_kind IN ('date-reached', 'schedule')"
-        ),
-    )
     op.add_column("record_trigger_events", sa.Column("automation_id", sa.UUID(), nullable=True))
     for (table, name), (old, new) in _CHECKS.items():
         if old is not None:
@@ -164,13 +155,6 @@ def downgrade() -> None:
         if old is not None:
             op.create_check_constraint(name, table, old)
     op.drop_column("record_trigger_events", "automation_id")
-    op.drop_index(
-        "ix_automations_time_active",
-        table_name="automations",
-        postgresql_where=sa.text(
-            "is_deleted IS FALSE AND enabled AND when_kind IN ('date-reached', 'schedule')"
-        ),
-    )
     op.drop_column("automations", "schedule")
     op.drop_column("automations", "when_offset_days")
     op.alter_column("automation_runs", "record_id", existing_type=sa.UUID(), nullable=False)

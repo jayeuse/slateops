@@ -265,7 +265,6 @@ A scheduled rule runs **once per occurrence**. It has no source record. It copie
 | New `schedule` | `JSONB`, nullable |
 | `ck_automations_when_shape` (rewrite) | record-created: field, condition, offset, schedule all null. field-changed: condition, offset, schedule null. threshold-crossed: field not null, condition object, offset and schedule null. date-reached: field not null, offset not null, condition and schedule null. schedule: field, condition, offset null, `jsonb_typeof(schedule) = 'object'` |
 | New `ck_automations_schedule_conditions` | `when_kind <> 'schedule' OR jsonb_array_length(conditions) = 0` |
-| New partial index `ix_automations_time_active` | `(org_id, module_id) WHERE is_deleted IS FALSE AND enabled AND when_kind IN ('date-reached', 'schedule')` |
 
 ### 8.2 `record_trigger_events`
 
