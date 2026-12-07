@@ -661,7 +661,7 @@ def test_status_path_message_caps_at_300_chars_and_caches_group_lookup(
             return SimpleNamespace(all=lambda: [])
 
     db = _StatusDB()
-    set_audit_actor(db, PERSON_B)  # type: ignore[arg-type]
+    set_audit_actor(db, PERSON_B)
     rec1 = Record(
         id=uuid7(), org_id=ORG_ID, module_id=MODULE_ID, is_deleted=False,
         data={str(status.id): many_options[1]["id"]},
@@ -718,7 +718,7 @@ def test_settle_and_import_preview_run_when_only_guard_is_status_path(
     monkeypatch.setattr(sp.policy_service, "live_group_ids", lambda _db, _uid: frozenset())
 
     db = _OnlyStatusDB()
-    set_audit_actor(db, PERSON_A)  # type: ignore[arg-type]
+    set_audit_actor(db, PERSON_A)
 
     # Settle step raises GuardRefused even with no condition guards
     rec = Record(
@@ -727,7 +727,7 @@ def test_settle_and_import_preview_run_when_only_guard_is_status_path(
     )
     with pytest.raises(evaluate.GuardRefused) as refused:
         evaluate.evaluate_settle_step(
-            db,  # type: ignore[arg-type]
+            db,
             ORG_ID,
             [SimpleNamespace(record=rec, created=True, previous_data=None)],
             {},
@@ -742,7 +742,7 @@ def test_settle_and_import_preview_run_when_only_guard_is_status_path(
         PreparedImportRow(2, {str(status.id): OPT_DRAFT}),
         PreparedImportRow(3, {str(status.id): OPT_SUBMITTED}),
     ]
-    evaluate_import_preview_guards(db, MODULE_ID, [status], rows)  # type: ignore[arg-type]
+    evaluate_import_preview_guards(db, MODULE_ID, [status], rows)
     assert rows[0].issues == []
     assert len(rows[1].issues) == 1
     assert rows[1].issues[0].code == "guard_refused"
@@ -932,10 +932,10 @@ def test_status_path_labels_combinations_and_combined_guard_refused(
     monkeypatch.setattr(sp.policy_service, "live_group_ids", lambda _db, _uid: frozenset())
 
     db = _MixedDB()
-    set_audit_actor(db, PERSON_C)  # type: ignore[arg-type]
+    set_audit_actor(db, PERSON_C)
     with pytest.raises(evaluate.GuardRefused) as refused:
         evaluate.evaluate_settle_step(
-            db,  # type: ignore[arg-type]
+            db,
             ORG_ID,
             [
                 SimpleNamespace(

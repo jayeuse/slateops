@@ -214,7 +214,9 @@ def test_evaluate_days_computes_day_difference_and_handles_missing() -> None:
     due_key = f"f:{DUE_DATE}"
     start_key = f"f:{START_DATE}"
     node = Call("DAYS", (Ref(due_key), Call("TODAY", ())))
-    no_rollup = lambda _p, _f: None  # noqa: E731
+    def no_rollup(_p: object, _f: object) -> None:
+        return None
+
 
     assert (
         expr_evaluate.evaluate(
