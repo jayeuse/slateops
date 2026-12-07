@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -14,6 +14,7 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.sandbox.automations.models import Automation, AutomationDateMark
+from app.systems.sandbox.automations.time_schedule import target_date
 from app.systems.sandbox.calculated import clock, formulas, settle_effects
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
@@ -169,8 +170,8 @@ def run_daily_check(db: Session, event: RecordTriggerEvent, _root: RecordTrigger
             d = formulas.operand_date(record.data.get(str(field.id)), field.type, zone)
             if d is None:
                 continue
-            target = d + timedelta(days=rule.when_offset_days)
-            if target > today:
+            target = target_date(d, rule.when_offset_days)
+            if target is None or target > today:
                 continue
             mark = marks.get((rule.id, record.id))
             if mark is not None and mark.target_on == target:

@@ -489,7 +489,7 @@ export function RuleTryPanelBody({
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-medium wrap-anywhere">
                       {dateFieldName} {result.date.value} → runs on{" "}
-                      {result.date.target}
+                      {result.date.target ?? "no day in the calendar"}
                     </span>
                     {statusMeta ? (
                       <Badge variant={statusMeta.variant}>

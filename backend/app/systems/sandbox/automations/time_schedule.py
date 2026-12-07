@@ -160,3 +160,11 @@ def next_occurrences(
                 break
     hits.sort()
     return hits[:count]
+
+
+def target_date(day: date, offset_days: int) -> date | None:
+    """The day a date rule is due, or None when that day is outside the calendar."""
+    try:
+        return day + timedelta(days=offset_days)
+    except OverflowError:
+        return None

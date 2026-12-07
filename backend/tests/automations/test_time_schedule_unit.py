@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -11,6 +11,7 @@ from app.systems.sandbox.automations.time_schedule import (
     latest_occurrence,
     next_occurrences,
     occurrences,
+    target_date,
 )
 
 MANILA = ZoneInfo("Asia/Manila")
@@ -136,3 +137,10 @@ def test_latest_occurrence_returns_none_beyond_32_days_and_next_occurrences_coun
         )
         == []
     )
+
+
+def test_target_date_outside_the_calendar_is_never_due_ac_t1() -> None:
+    assert target_date(date(2026, 3, 31), -30) == date(2026, 3, 1)
+    # "9999-12-31" is a common "never expires" value; it must not stop the daily check.
+    assert target_date(date(9999, 12, 31), 1) is None
+    assert target_date(date(1, 1, 1), -1) is None

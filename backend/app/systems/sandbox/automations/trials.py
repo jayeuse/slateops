@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID
@@ -22,7 +22,7 @@ from app.systems.sandbox.automations.plan import plan_actions
 from app.systems.sandbox.automations.plan_types import ActionPlan, PlannedAction
 from app.systems.sandbox.automations.schemas import AutomationCreateRequest
 from app.systems.sandbox.automations.time_plan import plan_scheduled_actions
-from app.systems.sandbox.automations.time_schedule import next_occurrences
+from app.systems.sandbox.automations.time_schedule import next_occurrences, target_date
 from app.systems.sandbox.automations.trial_schemas import (
     AutomationTrialRequest,
     AutomationTrialResponse,
@@ -229,7 +229,11 @@ def _date_trial_info(
     )
     if date_val is None:
         return TrialDateInfo(field_id=rule.when_field_id, value=None, target=None, status=None)
-    target_date = date_val + timedelta(days=rule.when_offset_days)
+    due_on = target_date(date_val, rule.when_offset_days)
+    if due_on is None:
+        return TrialDateInfo(
+            field_id=rule.when_field_id, value=date_val.isoformat(), target=None, status=None
+        )
     today = clock.organization_today(db)
     status: TrialDateStatus
     mark: AutomationDateMark | None = None
@@ -244,16 +248,16 @@ def _date_trial_info(
         )
         if saved is not None:
             mark = db.get(AutomationDateMark, (module.org_id, automation_id, record.id))
-    if mark is not None and mark.target_on == target_date:
+    if mark is not None and mark.target_on == due_on:
         status = "ran"
-    elif target_date > today:
+    elif due_on > today:
         status = "waiting"
     else:
         status = "due"
     return TrialDateInfo(
         field_id=rule.when_field_id,
         value=date_val.isoformat(),
-        target=target_date.isoformat(),
+        target=due_on.isoformat(),
         status=status,
     )
 
