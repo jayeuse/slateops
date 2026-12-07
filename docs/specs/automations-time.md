@@ -136,6 +136,7 @@ Each chunk is one transaction under one lease (`LEASE_SECONDS = 120`). A retry r
 New table `automation_date_marks` (5.6). There is one row per rule and record. `target_on` holds the last target date the rule was queued for.
 
 - **Refinement, with reason**: the decision keys "once" on rule + record + date value. The row stores the **target** (`date value + offset`) instead. While the rule is unchanged, these are the same thing, because the offset is fixed. A changed date still re-arms the rule. In addition, an edit to the rule's offset or field re-arms it, with no bulk delete of marks (`AuditSession` rejects bulk ORM deletes [O: `backend/AGENTS.md`]).
+- Known limit: moving a date back to a value the rule already ran for does not run it again while that run's event is still kept (30 or 90 days), because the event key is rule + record + target.
 - The ledger has no retention. Runs and events are trimmed after 30 or 90 days [O: `retention.py:39`, `52-53`]. If "already ran" lived there, a record still past its date would run again after the trim. The table holds at most rules × records rows. Purge removes the rows by cascade.
 - The mark is written when the run is queued, not when it runs. A run that fails five times stays failed and is not queued again for that target; the run list shows the failure. A rule switched off between queuing and running loses that target (5.3 step 2). Conditions are judged once, when the run executes, not again on later days.
 
