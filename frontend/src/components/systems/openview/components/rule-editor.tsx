@@ -54,6 +54,7 @@ import { defaultGuardLiteralForField } from "../domain/guard-presets";
 import {
   compatibleCompareFields,
   GUARD_OPERATOR_LABELS,
+  defaultGuardOperator,
   guardOperatorsForType,
   isGuardConditionField,
   isGuardRequiredTargetField,
@@ -471,7 +472,6 @@ export function RuleEditorBody({
     const targetEffective = targetField
       ? openViewEffectiveFieldType(targetField)
       : "decimal";
-    const ops = guardOperatorsForType(targetEffective);
     onDraftChange({
       ...draft,
       whenKind: "threshold-crossed",
@@ -481,7 +481,7 @@ export function RuleEditorBody({
       whenCondition: {
         id: "when-cond",
         leftFieldId: targetField?.id ?? "",
-        operator: ops.includes("<") ? "<" : ops[0]!,
+        operator: defaultGuardOperator(targetEffective),
         rightMode: "literal",
         rightLiteral: defaultGuardLiteralForField(targetField),
         rightFieldId: "",
@@ -921,11 +921,11 @@ export function RuleEditorBody({
                 {
                   id: condId,
                   leftFieldId: firstField?.id ?? "",
-                  operator:
-                    firstField &&
-                    openViewEffectiveFieldType(firstField) === "select"
-                      ? "="
-                      : "<",
+                  operator: firstField
+                    ? defaultGuardOperator(
+                        openViewEffectiveFieldType(firstField),
+                      )
+                    : "<",
                   rightMode: "literal",
                   rightLiteral: defaultGuardLiteralForField(firstField),
                   rightFieldId: "",
@@ -1502,7 +1502,12 @@ export function RuleEditor({
     mode === "create"
       ? `New rule for everyone on ${moduleName}`
       : `Edit ${activeRule?.name ?? ""} for everyone on ${moduleName}`;
-  const descriptionText = `Rules run in the background when ${moduleName} records change.`;
+  const descriptionText =
+    draft.whenKind === "schedule"
+      ? "Rules run in the background at the times you set."
+      : draft.whenKind === "date-reached"
+        ? `Rules run in the background as dates on ${moduleName} records arrive.`
+        : `Rules run in the background when ${moduleName} records change.`;
 
   const initialFocus = () => {
     if (mode === "edit" && repairTarget) {

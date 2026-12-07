@@ -6,6 +6,7 @@ import {
   compatibleCompareFields,
   conditionDraftFromWire,
   conditionWireFromDraft,
+  defaultGuardOperator,
   GUARD_OPERATOR_WORDS,
   guardConditionSummary,
   guardDraftErrorTarget,
@@ -439,4 +440,11 @@ test("AC-L1 guardSentenceParts and guardDraftSentenceParts render missing parts 
     { text: "Budget", kind: "name" },
     { text: "Budget", kind: "name" },
   ]);
+});
+
+test("a new condition starts with equals for text and choices, less than for numbers and dates", () => {
+  for (const type of ["text", "long_text", "email", "select", "user"] as const)
+    expect(defaultGuardOperator(type)).toBe("=");
+  for (const type of ["int", "number", "decimal", "date", "datetime"] as const)
+    expect(defaultGuardOperator(type)).toBe("<");
 });

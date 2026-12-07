@@ -46,6 +46,7 @@ import {
   type GuardPresetDraft,
 } from "../domain/guard-presets";
 import {
+  defaultGuardOperator,
   conditionDraftFromWire,
   conditionWireFromDraft,
   guardDraftErrorTarget,
@@ -626,9 +627,8 @@ export function GuardEditor({
         {
           id: "init-0",
           leftFieldId: firstField?.id ?? "",
-          operator: (firstField &&
-          openViewEffectiveFieldType(firstField) === "select"
-            ? "="
+          operator: (firstField
+            ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
             : "<") as GuardOperator,
           rightMode: "literal" as const,
           rightLiteral: defaultGuardLiteralForField(firstField),
@@ -1176,11 +1176,9 @@ export function GuardEditor({
               {
                 id,
                 leftFieldId: firstField?.id ?? "",
-                operator:
-                  firstField &&
-                  openViewEffectiveFieldType(firstField) === "select"
-                    ? "="
-                    : "<",
+                operator: firstField
+                  ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
+                  : "<",
                 rightMode: "literal",
                 rightLiteral: defaultGuardLiteralForField(firstField),
                 rightFieldId: "",

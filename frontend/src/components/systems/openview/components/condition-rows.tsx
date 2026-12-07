@@ -17,6 +17,7 @@ import { defaultGuardLiteralForField } from "../domain/guard-presets";
 import {
   compatibleCompareFields,
   GUARD_OPERATOR_LABELS,
+  defaultGuardOperator,
   guardOperatorsForType,
   isGuardConditionField,
   type GuardConditionDraft,
@@ -294,9 +295,12 @@ export function ConditionRows({
       ? openViewEffectiveFieldType(nextField)
       : "decimal";
     const allowedOps = guardOperatorsForType(nextType);
-    const nextOperator = allowedOps.includes(baseCond.operator)
-      ? baseCond.operator
-      : allowedOps[0]!;
+    const ordering = ["<", "<=", ">", ">="].includes(baseCond.operator);
+    const nextOperator =
+      allowedOps.includes(baseCond.operator) &&
+      !(ordering && defaultGuardOperator(nextType) === "=")
+        ? baseCond.operator
+        : defaultGuardOperator(nextType);
     const compatibleRights = compatibleCompareFields(nextField, allFields);
     const keepRightField = compatibleRights.some(
       (item) => item.id === baseCond.rightFieldId,

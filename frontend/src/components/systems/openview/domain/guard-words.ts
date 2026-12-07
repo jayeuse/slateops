@@ -124,6 +124,20 @@ export function guardOperatorsForType(
     : ALL_GUARD_OPERATORS;
 }
 
+/**
+ * The operator a new condition starts with: "is less than" for numbers and
+ * dates, "equals" for everything else, where "less than" reads as a mistake.
+ */
+export function defaultGuardOperator(
+  fieldType: OpenViewDataSourceField["type"],
+): GuardOperator {
+  return NUMERIC_TYPES.has(fieldType) ||
+    fieldType === "date" ||
+    fieldType === "datetime"
+    ? "<"
+    : "=";
+}
+
 /** Whether two effective field types can be compared to each other in a guard condition. */
 export function areGuardTypesCompatible(
   leftType: OpenViewDataSourceField["type"],
