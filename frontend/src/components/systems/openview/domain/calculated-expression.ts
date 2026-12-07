@@ -21,8 +21,48 @@ export const CALCULATED_FIELD_FUNCTIONS = [
   "COUNT",
 ] as const;
 
+export const TIME_FUNCTIONS = ["DAYS", "TODAY"] as const;
+
+export const CALCULATED_FORMULA_FUNCTIONS = [
+  ...CALCULATED_FIELD_FUNCTIONS,
+  ...TIME_FUNCTIONS,
+] as const;
+
+export type CalculatedFormulaFunction =
+  (typeof CALCULATED_FORMULA_FUNCTIONS)[number];
+
+export type CalculatedExpressionNode =
+  | { kind: "number"; value: number }
+  | { kind: "ref"; text: string; isPath: boolean }
+  | { kind: "negate"; operand: CalculatedExpressionNode }
+  | {
+      kind: "binary";
+      operator: "+" | "-" | "*" | "/";
+      left: CalculatedExpressionNode;
+      right: CalculatedExpressionNode;
+    }
+  | {
+      kind: "call";
+      name: CalculatedFormulaFunction;
+      args: CalculatedExpressionNode[];
+    };
+
+export type CalculatedExpressionCheck =
+  | { ok: true; node: CalculatedExpressionNode }
+  | { ok: false; reason: string; words: string; names: string[] };
+
+const MAX_CHARACTERS = 1000;
+const MAX_NODES = 100;
+const MAX_DEPTH = 20;
+const MAX_ARGUMENTS = 50;
+const MAX_LITERAL_DIGITS = 38;
+const CELL_REFERENCE = /^[A-Za-z]{1,3}[0-9]+$/;
+
 const NUMERIC_OPERAND_TYPES: ReadonlySet<OpenViewDataSourceField["type"]> =
   new Set(["number", "decimal", "int"]);
+
+const DATE_OPERAND_TYPES: ReadonlySet<OpenViewDataSourceField["type"]> =
+  new Set(["date", "datetime"]);
 
 const LOOKUP_OPERAND_TYPES: ReadonlySet<OpenViewDataSourceField["type"]> =
   new Set([
@@ -197,6 +237,23 @@ export function operandOptions<F extends CalculatedFieldLike>(
     if (field.isDeleted === true) return false;
     if (selfId !== undefined && field.id === selfId) return false;
     if (NUMERIC_OPERAND_TYPES.has(field.type)) return true;
+    return isLiveFormula(field);
+  });
+}
+
+/**
+ * Returns live fields insertable in calculated-field Write mode: numeric,
+ * date/date-time, and live unrepaired formula fields, excluding `selfId`.
+ */
+export function writeOperandOptions<F extends CalculatedFieldLike>(
+  fields: readonly F[],
+  selfId?: string,
+): F[] {
+  return fields.filter((field) => {
+    if (field.isDeleted === true) return false;
+    if (selfId !== undefined && field.id === selfId) return false;
+    if (NUMERIC_OPERAND_TYPES.has(field.type)) return true;
+    if (DATE_OPERAND_TYPES.has(field.type)) return true;
     return isLiveFormula(field);
   });
 }
@@ -428,6 +485,8 @@ export function refusalMarks(
   const { reason, reference, message } = detail;
   if (
     reason === "not_numeric" ||
+    reason === "days_needs_dates" ||
+    reason === "time_based_source" ||
     reason === "unknown_column" ||
     reason === "unsupported_type"
   ) {
@@ -460,4 +519,388 @@ export function refusalMarks(
   }
 
   return { names: [], message };
+}
+
+// ---------------------------------------------------------------------------
+// Calculated-field syntax parser (mirrors backend common/expressions/grammar.py)
+// ---------------------------------------------------------------------------
+
+class CalculatedRefused extends Error {
+  constructor(
+    readonly reason: string,
+    readonly words: string,
+    readonly names: string[] = [],
+  ) {
+    super(words);
+  }
+}
+
+type CalculatedToken =
+  | { kind: "number"; text: string }
+  | { kind: "ref"; text: string; isPath: boolean }
+  | { kind: "word"; text: string }
+  | { kind: "op"; text: "+" | "-" | "*" | "/" }
+  | { kind: "open" | "close" | "separator" | "end"; text: string };
+
+const isAsciiDigit = (char: string | undefined): boolean =>
+  char !== undefined && char >= "0" && char <= "9";
+const isWordStart = (char: string): boolean => /\p{L}|_/u.test(char);
+const isWordPart = (char: string | undefined): boolean =>
+  char !== undefined && /[\p{L}\p{N}_]/u.test(char);
+
+function tokenizeCalculated(
+  text: string,
+  ownFieldNames: ReadonlySet<string>,
+): CalculatedToken[] {
+  const found: CalculatedToken[] = [];
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index]!;
+    if (/\s/.test(char)) {
+      index += 1;
+    } else if (isAsciiDigit(char)) {
+      let end = index;
+      while (isAsciiDigit(text[end])) end += 1;
+      if (text[end] === "." && isAsciiDigit(text[end + 1])) {
+        end += 1;
+        while (isAsciiDigit(text[end])) end += 1;
+      }
+      found.push({ kind: "number", text: text.slice(index, end) });
+      index = end;
+    } else if (char === "{") {
+      const end = text.indexOf("}", index);
+      if (end < 0) {
+        throw new CalculatedRefused(
+          "syntax",
+          "A field name is missing its closing }.",
+        );
+      }
+      const raw = text.slice(index + 1, end);
+      const trimmed = raw.trim();
+      const isOwnField = ownFieldNames.has(trimmed.toLowerCase());
+      const isPath =
+        !isOwnField && (raw.includes(" → ") || trimmed.startsWith("l:"));
+      found.push({ kind: "ref", text: raw, isPath });
+      index = end + 1;
+    } else if (isWordStart(char)) {
+      let end = index;
+      while (isWordPart(text[end])) end += 1;
+      found.push({ kind: "word", text: text.slice(index, end) });
+      index = end;
+    } else if (char === "+" || char === "-" || char === "*" || char === "/") {
+      found.push({ kind: "op", text: char });
+      index += 1;
+    } else if (char === "(" || char === ")") {
+      found.push({ kind: char === "(" ? "open" : "close", text: char });
+      index += 1;
+    } else if (char === "," || char === ";") {
+      found.push({ kind: "separator", text: char });
+      index += 1;
+    } else {
+      throw new CalculatedRefused("syntax", `${char} cannot be used here.`);
+    }
+  }
+  found.push({ kind: "end", text: "" });
+  return found;
+}
+
+function isDaysArg(node: CalculatedExpressionNode): boolean {
+  return (
+    (node.kind === "ref" && !node.isPath) ||
+    (node.kind === "call" && node.name === "TODAY")
+  );
+}
+
+function rejectTodayOutsideDays(node: CalculatedExpressionNode): void {
+  if (node.kind === "negate") {
+    rejectTodayOutsideDays(node.operand);
+  } else if (node.kind === "binary") {
+    rejectTodayOutsideDays(node.left);
+    rejectTodayOutsideDays(node.right);
+  } else if (node.kind === "call" && node.name !== "DAYS") {
+    if (node.name === "TODAY") {
+      throw new CalculatedRefused(
+        "today_outside_days",
+        "TODAY() works only inside DAYS()",
+      );
+    }
+    for (const argument of node.args) {
+      rejectTodayOutsideDays(argument);
+    }
+  }
+}
+
+function listedFormulaFunctions(): string {
+  const names = CALCULATED_FORMULA_FUNCTIONS;
+  return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+}
+
+class CalculatedParser {
+  private position = 0;
+  private depth = 0;
+  private nodes = 0;
+
+  constructor(private readonly tokens: CalculatedToken[]) {}
+
+  private peek(): CalculatedToken {
+    return this.tokens[this.position] ?? { kind: "end", text: "" };
+  }
+
+  private take(): CalculatedToken {
+    const token = this.peek();
+    this.position += 1;
+    return token;
+  }
+
+  private counted<N extends CalculatedExpressionNode>(node: N): N {
+    this.nodes += 1;
+    if (this.nodes > MAX_NODES) {
+      throw new CalculatedRefused(
+        "too_many_nodes",
+        `Use at most ${MAX_NODES} numbers, fields and operations.`,
+      );
+    }
+    return node;
+  }
+
+  private nested(): void {
+    this.depth += 1;
+    if (this.depth > MAX_DEPTH) {
+      throw new CalculatedRefused(
+        "too_deep",
+        `Nest at most ${MAX_DEPTH} levels.`,
+      );
+    }
+  }
+
+  private unexpected(token: CalculatedToken): CalculatedRefused {
+    return new CalculatedRefused(
+      "syntax",
+      token.kind === "end"
+        ? "The expression ends too early."
+        : `${token.text} is not expected here.`,
+    );
+  }
+
+  private expect(kind: CalculatedToken["kind"], words: string): void {
+    if (this.take().kind !== kind) {
+      throw new CalculatedRefused("syntax", words);
+    }
+  }
+
+  parse(): CalculatedExpressionNode {
+    const node = this.expression();
+    if (this.peek().kind !== "end") {
+      throw this.unexpected(this.peek());
+    }
+    rejectTodayOutsideDays(node);
+    return node;
+  }
+
+  private expression(): CalculatedExpressionNode {
+    let node = this.term();
+    for (;;) {
+      const token = this.peek();
+      if (token.kind !== "op" || (token.text !== "+" && token.text !== "-")) {
+        return node;
+      }
+      this.take();
+      node = this.counted({
+        kind: "binary",
+        operator: token.text,
+        left: node,
+        right: this.term(),
+      });
+    }
+  }
+
+  private term(): CalculatedExpressionNode {
+    let node = this.unary();
+    for (;;) {
+      const token = this.peek();
+      if (token.kind !== "op" || (token.text !== "*" && token.text !== "/")) {
+        return node;
+      }
+      this.take();
+      node = this.counted({
+        kind: "binary",
+        operator: token.text,
+        left: node,
+        right: this.unary(),
+      });
+    }
+  }
+
+  private unary(): CalculatedExpressionNode {
+    const token = this.peek();
+    if (token.kind === "op" && token.text === "-") {
+      this.take();
+      this.nested();
+      const node = this.counted<CalculatedExpressionNode>({
+        kind: "negate",
+        operand: this.unary(),
+      });
+      this.depth -= 1;
+      return node;
+    }
+    return this.primary();
+  }
+
+  private primary(): CalculatedExpressionNode {
+    const token = this.take();
+    if (token.kind === "number") {
+      const [whole, fraction = ""] = token.text.split(".");
+      if (Math.max(whole.length, fraction.length) > MAX_LITERAL_DIGITS) {
+        throw new CalculatedRefused(
+          "number_too_large",
+          `Use at most ${MAX_LITERAL_DIGITS} digits before and after the point.`,
+        );
+      }
+      return this.counted({ kind: "number", value: Number(token.text) });
+    }
+    if (token.kind === "ref") {
+      return this.counted({
+        kind: "ref",
+        text: token.text,
+        isPath: token.isPath,
+      });
+    }
+    if (token.kind === "open") {
+      this.nested();
+      const node = this.expression();
+      this.expect("close", "A ( is missing its ).");
+      this.depth -= 1;
+      return node;
+    }
+    if (token.kind === "word") {
+      if (this.peek().kind === "open") {
+        return this.call(token.text);
+      }
+      if (CELL_REFERENCE.test(token.text)) {
+        throw new CalculatedRefused(
+          "cell_reference",
+          `Cell references such as ${token.text} are not supported. Name a field in braces, such as {Salary}.`,
+        );
+      }
+      throw new CalculatedRefused(
+        "bare_name",
+        "Put field names in braces, such as {Salary}.",
+      );
+    }
+    throw this.unexpected(token);
+  }
+
+  private call(word: string): CalculatedExpressionNode {
+    const name = CALCULATED_FORMULA_FUNCTIONS.find(
+      (item) => item === word.toUpperCase(),
+    );
+    if (!name) {
+      throw new CalculatedRefused(
+        "unknown_function",
+        `${word} is not supported. Use ${listedFormulaFunctions()}.`,
+      );
+    }
+    this.take();
+    this.nested();
+    this.counted({ kind: "call", name, args: [] });
+    const args: CalculatedExpressionNode[] = [];
+    if (this.peek().kind !== "close") {
+      args.push(this.expression());
+      while (this.peek().kind === "separator") {
+        this.take();
+        args.push(this.expression());
+      }
+    }
+    this.expect("close", `${name}( is missing its ).`);
+    this.depth -= 1;
+    if (name === "ROUND") {
+      if (args.length !== 2) {
+        throw new CalculatedRefused(
+          "arguments",
+          "ROUND takes a value and a number of places.",
+        );
+      }
+      const places = args[1]!;
+      if (
+        places.kind !== "number" ||
+        !Number.isInteger(places.value) ||
+        places.value > 10
+      ) {
+        throw new CalculatedRefused(
+          "round_places",
+          "ROUND needs a whole number of places from 0 to 10.",
+        );
+      }
+    } else if (name === "COUNT") {
+      if (args.length !== 1) {
+        throw new CalculatedRefused(
+          "arguments",
+          "COUNT takes one link, such as COUNT({Paylists}).",
+        );
+      }
+    } else if (name === "TODAY") {
+      if (args.length !== 0) {
+        throw new CalculatedRefused("arguments", "TODAY takes no arguments");
+      }
+    } else if (name === "DAYS") {
+      if (args.length !== 2) {
+        throw new CalculatedRefused("arguments", "DAYS takes two dates");
+      }
+      if (!args.every(isDaysArg)) {
+        throw new CalculatedRefused(
+          "days_needs_dates",
+          "DAYS takes date fields of this record or TODAY()",
+        );
+      }
+    } else if (args.length < 1 || args.length > MAX_ARGUMENTS) {
+      throw new CalculatedRefused(
+        "arguments",
+        `${name} takes 1 to ${MAX_ARGUMENTS} values.`,
+      );
+    }
+    return { kind: "call", name, args };
+  }
+}
+
+/**
+ * Checks calculated-field syntax and function rules (`FORMULA_FUNCTIONS`:
+ * `SUM`, `AVERAGE`, `MIN`, `MAX`, `ROUND`, `COUNT`, `DAYS`, `TODAY`) with `.`
+ * as the decimal mark while leaving field-type, link, and graph checks to the
+ * server.
+ */
+export function checkCalculatedExpression(
+  text: string,
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "name">[],
+): CalculatedExpressionCheck {
+  try {
+    if (text.length > MAX_CHARACTERS) {
+      throw new CalculatedRefused(
+        "too_long",
+        `Use at most ${MAX_CHARACTERS.toLocaleString("en-US")} characters.`,
+      );
+    }
+    if (!text.trim()) {
+      throw new CalculatedRefused("syntax", "Enter an expression.");
+    }
+    if (/\{\s*\}/.test(text)) {
+      throw new CalculatedRefused("syntax", "Enter a field name inside {}.");
+    }
+    const ownFieldNames = new Set(
+      fields.map((field) => field.name.trim().toLowerCase()),
+    );
+    const node = new CalculatedParser(
+      tokenizeCalculated(text, ownFieldNames),
+    ).parse();
+    return { ok: true, node };
+  } catch (error) {
+    if (error instanceof CalculatedRefused) {
+      return {
+        ok: false,
+        reason: error.reason,
+        words: error.words,
+        names: error.names,
+      };
+    }
+    throw error;
+  }
 }

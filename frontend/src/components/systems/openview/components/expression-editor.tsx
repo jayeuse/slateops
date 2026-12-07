@@ -62,6 +62,40 @@ function marked(text: string, names: readonly string[]): ReactNode[] {
   return parts;
 }
 
+const ZERO_ARG_FUNCTIONS: ReadonlySet<string> = new Set(["TODAY"]);
+
+/**
+ * Computes the next expression text and caret position when inserting a field,
+ * link chip, or function chip (`TODAY` inserts `TODAY()` with the caret after
+ * `)` so tapping it inside `DAYS()` never traps arguments inside `TODAY()`).
+ */
+export function insertExpressionChip(
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  snippet: string,
+  options: { call: boolean; replace?: boolean },
+): { text: string; caret: number } {
+  if (options.replace && !options.call) {
+    return { text: snippet, caret: snippet.length };
+  }
+  const start = Math.max(0, Math.min(selectionStart, text.length));
+  const end = Math.max(start, Math.min(selectionEnd, text.length));
+  const chosen = text.slice(start, end);
+  const zeroArg = options.call && ZERO_ARG_FUNCTIONS.has(snippet.toUpperCase());
+  const piece = options.call
+    ? zeroArg
+      ? `${snippet}()`
+      : `${snippet}(${chosen})`
+    : snippet;
+  const next = text.slice(0, start) + piece + text.slice(end);
+  const caret =
+    options.call && !zeroArg
+      ? start + snippet.length + 1 + chosen.length
+      : start + piece.length;
+  return { text: next, caret };
+}
+
 /**
  * Shared expression textarea with synchronized mark highlights, live result/refusal
  * slots, and touch-sized insert chips for operands and functions.
@@ -94,25 +128,17 @@ export function ExpressionEditor({
   };
 
   const insert = (snippet: string, call: boolean, replace = false) => {
-    if (replace && !call) {
-      onChange(snippet);
-      requestAnimationFrame(() => {
-        area.current?.focus();
-        area.current?.setSelectionRange(snippet.length, snippet.length);
-      });
-      return;
-    }
     const field = area.current;
     const start = field?.selectionStart ?? text.length;
     const end = field?.selectionEnd ?? text.length;
-    const chosen = text.slice(start, end);
-    const piece = call ? `${snippet}(${chosen})` : snippet;
-    const next = text.slice(0, start) + piece + text.slice(end);
+    const { text: next, caret } = insertExpressionChip(
+      text,
+      start,
+      end,
+      snippet,
+      { call, replace },
+    );
     onChange(next);
-    // Inside a function's brackets, or after an inserted operand.
-    const caret = call
-      ? start + snippet.length + 1 + chosen.length
-      : start + piece.length;
     requestAnimationFrame(() => {
       area.current?.focus();
       area.current?.setSelectionRange(caret, caret);
