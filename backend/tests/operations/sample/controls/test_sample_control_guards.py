@@ -6,13 +6,15 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import NAMESPACE_URL, uuid5
+from types import SimpleNamespace
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import httpx
 import pytest
 
 from app.systems.sandbox.guards.schemas import GuardCreateRequest, GuardLiteral, GuardUpdateRequest
 from operations.sample.client import SampleClient
+from operations.sample.controls import guards_status_paths
 from operations.sample.controls.actions import execute_control_action, plan_controls
 from operations.sample.controls.calculated_fields import plan_calculated_field_controls
 from operations.sample.controls.guards import (
@@ -653,3 +655,59 @@ def test_guard_control_skips_status_path_execution_when_select_fields_are_absent
     ]
     assert result["status_path_verified"] is False
     assert result["status_path_deleted"] is False
+
+
+def test_status_path_control_removes_its_guard_when_a_later_step_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    guard_id = str(uuid4())
+    module_id = str(uuid4())
+    field_id = str(uuid4())
+    deleted: list[tuple[str, str]] = []
+
+    class _Client:
+        def request(self, method: str, path: str) -> httpx.Response:
+            deleted.append((method, path))
+            return httpx.Response(204)
+
+    guard = {
+        "id": guard_id,
+        "module_id": module_id,
+        "kind": "status_path",
+        "status_field_id": field_id,
+        "enabled": True,
+        "is_deleted": False,
+    }
+    monkeypatch.setattr(
+        guards_status_paths,
+        "_mapped_id",
+        lambda context, group, key, *, step: module_id if group == "modules" else field_id,
+    )
+    monkeypatch.setattr(
+        guards_status_paths, "_client", lambda context, actor_key, *, step: _Client()
+    )
+    action = SimpleNamespace(
+        key="control",
+        actor_key="manager",
+        values={
+            "status_module_key": "orders",
+            "status_field_key": "orders:status",
+            "status_start_option_id": str(uuid4()),
+            "status_allowed_option_id": str(uuid4()),
+            "status_disallowed_option_id": str(uuid4()),
+            "status_guard_name": "Sample status path",
+        },
+    )
+
+    with pytest.raises(SamplePhaseActionError, match="record source is unavailable"):
+        guards_status_paths.exercise_status_path(
+            action,
+            SimpleNamespace(records=[], field_ids={}),
+            SimpleNamespace(),
+            [{}],
+            [],
+            lambda *args, **kwargs: httpx.Response(201, json=guard),
+            on_substep=None,
+        )
+
+    assert deleted == [("DELETE", f"/api/guards/{guard_id}")]
