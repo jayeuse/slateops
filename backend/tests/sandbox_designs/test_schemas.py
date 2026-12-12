@@ -59,106 +59,76 @@ def test_datetime_configuration_uses_instant_comparisons_for_designer_values() -
 
 def test_document_typed_values_reject_non_finite_json_numbers() -> None:
     payload = sample_document().model_dump(by_alias=True, mode="json")
-    payload["scenarios"] = [
+    payload["design"]["modules"][0]["fields"].append(
         {
-            "id": "non-finite-scenario",
-            "name": "Non-finite scenario",
-            "records": [
-                {
-                    "id": "record-1",
-                    "moduleId": "sample-requests",
-                    "values": {"sample-field-requests-priority": "NON_FINITE"},
-                }
-            ],
-            "links": [],
+            "id": "budget-field",
+            "name": "Budget",
+            "type": "Number",
+            "required": False,
+            "closed": False,
+            "config": {"kind": "number", "defaultValue": "NON_FINITE", "step": 1},
         }
-    ]
+    )
     raw = json.dumps(payload).replace('"NON_FINITE"', "1e400")
 
     with pytest.raises(
         ValidationError,
-        match=r"sample-field-requests-priority\.float\n  Input should be a finite number",
+        match=r"design\.modules\.0\.fields\.4\.config\.number\.defaultValue\n"
+        r"  Input should be a finite number",
     ):
         SandboxDocument.model_validate_json(raw)
 
 
-def test_v4_frontend_fixture_preserves_exact_trigger_and_scenario_shapes() -> None:
+def test_v5_document_has_no_triggers_or_scenarios() -> None:
     document = SandboxDocument.model_validate(
         {
             "kind": "slateops-sandbox",
-            "schemaVersion": 4,
+            "schemaVersion": 5,
             "design": {
                 "departments": [{"id": "department-1", "name": "Operations", "closed": False}],
-                "modules": [
-                    {
-                        "id": "module-1",
-                        "departmentId": "department-1",
-                        "name": "Requests",
-                        "closed": False,
-                        "fields": [
-                            {
-                                "id": "field-1",
-                                "name": "Priority",
-                                "type": "Integer",
-                                "required": False,
-                                "closed": False,
-                                "config": {"kind": "integer", "defaultValue": 1, "step": 1},
-                            }
-                        ],
-                    }
-                ],
+                "modules": [],
                 "relationships": [],
-                "layout": {"module-1": {"x": 12, "y": 24, "width": 320, "height": 180}},
+                "layout": {},
             },
-            "triggers": [
-                {
-                    "id": "trigger-1",
-                    "name": "Escalate",
-                    "enabled": True,
-                    "priority": 1,
-                    "trigger": {
-                        "kind": "threshold-crossed",
-                        "moduleId": "module-1",
-                        "fieldId": "field-1",
-                        "operator": ">=",
-                        "value": {"kind": "literal", "value": 1},
-                    },
-                    "conditionGroup": {
-                        "operator": "all",
-                        "conditions": [
-                            {
-                                "id": "condition-1",
-                                "field": {"moduleId": "module-1", "fieldId": "field-1"},
-                                "operator": "=",
-                                "value": {"kind": "literal", "value": 1},
-                            }
-                        ],
-                    },
-                    "actions": [
-                        {
-                            "id": "action-1",
-                            "kind": "set-field",
-                            "target": {"moduleId": "module-1", "fieldId": "field-1"},
-                            "value": {"kind": "literal", "value": 2},
-                        }
-                    ],
-                }
-            ],
-            "scenarios": [
-                {
-                    "id": "scenario-1",
-                    "name": "Urgent request",
-                    "records": [
-                        {"id": "record-1", "moduleId": "module-1", "values": {"field-1": 1}}
-                    ],
-                    "links": [],
-                }
-            ],
         }
     )
 
     payload = document.model_dump(by_alias=True, mode="json")
 
-    assert payload["triggers"][0]["trigger"]["kind"] == "threshold-crossed"
-    assert payload["scenarios"][0]["records"][0]["values"]["field-1"] == 1
-    assert payload["design"]["layout"]["module-1"]["x"] == 12.0
+    assert payload["schemaVersion"] == 5
+    assert "triggers" not in payload
+    assert "scenarios" not in payload
+
+
+def test_v4_file_is_refused_with_the_older_format_message() -> None:
+    with pytest.raises(ValidationError, match="older format"):
+        SandboxDocument.model_validate(
+            {
+                "kind": "slateops-sandbox",
+                "schemaVersion": 4,
+                "design": {
+                    "departments": [],
+                    "modules": [],
+                    "relationships": [],
+                    "layout": {},
+                },
+            }
+        )
+
+
+def test_v5_document_rejects_trigger_and_scenario_keys() -> None:
+    with pytest.raises(ValidationError):
+        SandboxDocument.model_validate(
+            {
+                "kind": "slateops-sandbox",
+                "schemaVersion": 5,
+                "design": {
+                    "departments": [],
+                    "modules": [],
+                    "relationships": [],
+                    "layout": {},
+                },
+                "triggers": [],
+                "scenarios": [],
+            }
+        )

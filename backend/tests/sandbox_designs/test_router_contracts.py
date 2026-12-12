@@ -39,7 +39,7 @@ def test_document_read_is_administrator_only(monkeypatch) -> None:
     response = _client(application, reader, database).get("/api/sandbox/document")
 
     assert response.status_code == 200
-    assert response.json()["document"]["schemaVersion"] == 4
+    assert response.json()["document"]["schemaVersion"] == 5
     # BE-SD5: a department without ``setup`` keeps its wire form (the frontend parser's keys).
     assert response.json()["document"]["design"]["departments"][0] == {
         "id": "sample-operations", "name": "Operations", "closed": False,
@@ -87,8 +87,6 @@ def test_document_write_refuses_an_older_format_with_a_clear_422(monkeypatch) ->
         "kind": "slateops-sandbox",
         "schemaVersion": 2,
         "design": {"departments": [], "modules": [], "relationships": [], "layout": {}},
-        "automations": [],
-        "scenarios": [],
     }
 
     response = _client(application, writer, database).put(

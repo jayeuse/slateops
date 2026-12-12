@@ -6,15 +6,11 @@ from __future__ import annotations
 def sandbox_document_payload(
     *,
     design: dict[str, object],
-    triggers: list[dict[str, object]],
-    scenarios: list[dict[str, object]],
 ) -> dict[str, object]:
     return {
         "kind": "slateops-sandbox",
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "design": design,
-        "triggers": triggers,
-        "scenarios": scenarios,
     }
 
 
@@ -38,6 +34,7 @@ def trigger_payload(
     condition_group: dict[str, object],
     actions: list[dict[str, object]],
 ) -> dict[str, object]:
+    """Version 4 trigger shape, kept only for the T2 runtime slice to delete."""
     return {
         "id": trigger_id,
         "name": name,
