@@ -825,7 +825,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
     w.db.refresh(rec)
     assert rec.data[str(w.notes.id)] == "auto"
 
-    # AC-E4: moved AX-CR target module gives state='refused', 'Outside the department'.
+    # A6: a moved AX-CR target module without approval is refused and waits for approval.
     rule = w.db.get(Automation, rule_id)
     assert rule is not None
     rule.actions = [
@@ -849,7 +849,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
     )
     assert refused_run is not None
     assert refused_run.state == "refused"
-    assert refused_run.message == "Outside the department"
+    assert refused_run.message == f"Waiting for {w.other_dept.department_name} approval"
 
     # AC-E8: Desk skips rule execution even if a queued event exists.
     for row in w.db.scalars(select(InstallationLicense)).all():

@@ -19,6 +19,7 @@ from app.systems.sandbox.automations import apply as apply_mod
 from app.systems.sandbox.automations import conditions as cond_mod
 from app.systems.sandbox.automations import plan as plan_mod
 from app.systems.sandbox.automations import plan_outside as outside_mod
+from app.systems.sandbox.automations import plan_values
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import _compare_condition, guard_refusal_message
@@ -372,8 +373,8 @@ def test_plan_actions_refuses_moved_module_and_fails_on_stale_or_limit(
         db, _rule([create_action]), record, {}, owner_department_id=DEPT_ID
     )
     assert res_moved.refusal is not None
-    assert res_moved.refusal.code == "outside_department"
-    assert res_moved.refusal.message == "Outside the department"
+    assert res_moved.refusal.code == "approval_required"
+    assert res_moved.refusal.message == "Waiting for another department approval"
 
     # Edition record limit -> failed.
     db.get.return_value = live_mod
@@ -663,11 +664,11 @@ def test_plan_value_coercion_user_validation_and_error_branches(
     user_field = _field(user_id, PAYLIST_ID, "Owner", FieldType.USER)
     own_fields = {num_id: num_field, int_id: int_field, dec_id: dec_field, user_id: user_field}
 
-    assert plan_mod._coerce_numeric_for_target(dec_field, 12.5) == "12.5"
-    assert plan_mod._coerce_numeric_for_target(num_field, Decimal("5")) == 5
-    assert plan_mod._coerce_numeric_for_target(num_field, Decimal("5.5")) == 5.5
-    assert plan_mod._coerce_numeric_for_target(int_field, Decimal("5")) == 5
-    assert plan_mod._coerce_numeric_for_target(int_field, "7") == 7
+    assert plan_values.coerce_numeric_for_target(dec_field, 12.5) == "12.5"
+    assert plan_values.coerce_numeric_for_target(num_field, Decimal("5")) == 5
+    assert plan_values.coerce_numeric_for_target(num_field, Decimal("5.5")) == 5.5
+    assert plan_values.coerce_numeric_for_target(int_field, Decimal("5")) == 5
+    assert plan_values.coerce_numeric_for_target(int_field, "7") == 7
 
     record = Record(id=uuid7(), org_id=ORG_ID, module_id=PAYLIST_ID, data={str(num_id): 10})
     db = Mock(spec=Session)

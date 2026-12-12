@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import ExitStack
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -170,6 +171,18 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
     field_id = _uuid(f"field:{field_key}")
     record_id = _uuid(f"record:{record_key}")
     rule_id = _uuid(f"automation:{module_key}")
+    cross_module_key = str(action.values["cross_module_key"])
+    cross_target_module_key = str(action.values["cross_target_module_key"])
+    cross_link_key = str(action.values["cross_link_key"])
+    cross_department_key = str(action.values["cross_department_key"])
+    cross_actor_key = str(action.values["cross_actor_key"])
+    cross_approver_key = str(action.values["cross_approver_key"])
+    cross_module_id = _uuid(f"module:{cross_module_key}")
+    cross_target_module_id = _uuid(f"module:{cross_target_module_key}")
+    cross_link_field_id = _uuid(f"relationship:{cross_link_key}")
+    cross_department_id = _uuid(f"department:{cross_department_key}")
+    cross_rule_id = _uuid(f"automation:cross:{cross_module_key}")
+    cross_fingerprint = "a" * 64
     created_at = "2026-10-01T00:00:00Z"
     updated_at = "2026-10-01T00:00:01Z"
     patched_at = "2026-10-01T00:00:02Z"
@@ -310,6 +323,93 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
                     "guards_note": "Guards run when the rule runs.",
                 },
             )
+        if method == "POST" and path == f"/api/modules/{cross_module_id}/automations":
+            cross_payload = AutomationCreateRequest.model_validate(body)
+            assert cross_payload.name == action.values["cross_rule_name"]
+            rule_record: dict[str, object] = {
+                "id": cross_rule_id,
+                "module_id": cross_module_id,
+                "module_name": "Source Module",
+                "name": cross_payload.name,
+                "enabled": False,
+                "enabled_by": None,
+                "when_kind": cross_payload.when_kind,
+                "when_field_id": None,
+                "when_condition": None,
+                "when_offset_days": None,
+                "schedule": None,
+                "match": cross_payload.match,
+                "conditions": [],
+                "actions": [item.model_dump(mode="json") for item in cross_payload.actions],
+                "repair": None,
+                "position": 0,
+                "approvals": [
+                    {
+                        "department_id": cross_department_id,
+                        "department_name": "Finance",
+                        "state": "waiting",
+                    }
+                ],
+                "last_run": None,
+                "created_at": created_at,
+                "updated_at": updated_at,
+                "performed_by": _uuid(f"user:{cross_actor_key}"),
+            }
+            live_rules[cross_rule_id] = rule_record
+            return httpx.Response(
+                201,
+                headers={**headers, "Location": f"/api/automations/{cross_rule_id}"},
+                json=rule_record,
+            )
+        if (
+            method == "GET"
+            and path == f"/api/departments/{cross_department_id}/automation-approvals"
+        ):
+            return httpx.Response(
+                200,
+                headers=headers,
+                json={
+                    "items": [
+                        {
+                            "automation_id": cross_rule_id,
+                            "automation_name": action.values["cross_rule_name"],
+                            "source_department_id": _uuid(
+                                f"department:{cross_module_key.split(':')[0]}"
+                            ),
+                            "source_department_name": "Source",
+                            "source_module_name": "Source Module",
+                            "state": "waiting",
+                            "fingerprint": cross_fingerprint,
+                            "actions": [],
+                            "approved_by_name": None,
+                            "approved_at": None,
+                        }
+                    ]
+                },
+            )
+        if (
+            method == "POST"
+            and path
+            == f"/api/departments/{cross_department_id}/automation-approvals/"
+            f"{cross_rule_id}/approve"
+        ):
+            assert body == {"fingerprint": cross_fingerprint}
+            return httpx.Response(
+                200,
+                headers=headers,
+                json={
+                    "automation_id": cross_rule_id,
+                    "state": "approved",
+                    "approved_by_name": cross_approver_key,
+                    "approved_at": "2026-10-01T00:00:03Z",
+                },
+            )
+        if (
+            method == "DELETE"
+            and path
+            == f"/api/departments/{cross_department_id}/automation-approvals/{cross_rule_id}"
+        ):
+            return httpx.Response(204, headers=headers)
         if method == "POST" and path == f"/api/modules/{module_id}/automations":
             payload = AutomationCreateRequest.model_validate(body)
             created_rule_id = _uuid(f"automation:{module_key}:{payload.when_kind}")
@@ -402,32 +502,51 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
         raise AssertionError(f"Unexpected request: {method} {path}")
 
     journal = tmp_path / "manager.jsonl"
-    actor_id = _uuid(f"user:{action.actor_key}")
     admin_id = _uuid("user:admin")
+    actor_keys = list(
+        dict.fromkeys((action.actor_key, cross_actor_key, cross_approver_key))
+    )
+    user_ids = {key: _uuid(f"user:{key}") for key in actor_keys}
+    user_ids["admin"] = admin_id
     date_field_key = action.values.get("date_field_key")
     field_mapping = {field_key: field_id}
     if isinstance(date_field_key, str):
         field_mapping[date_field_key] = _uuid(f"field:{date_field_key}")
-    with SampleClient(
-        "https://api.example.test",
-        "https://workspace.example.test",
-        journal,
-        transport=httpx.MockTransport(handler),
-    ) as client:
-        assert client.login(f"{action.actor_key}@example.test", "fixture-only").status_code == 200
+    departments = {department_key: department_id, cross_department_key: cross_department_id}
+    modules = {
+        module_key: module_id,
+        cross_module_key: cross_module_id,
+        cross_target_module_key: cross_target_module_id,
+    }
+    mappings = {
+        "departments": departments,
+        "modules": modules,
+        "fields": field_mapping,
+        "records": {record_key: record_id},
+        "relationships": {cross_link_key: cross_link_field_id},
+    }
+    with ExitStack() as stack:
+        clients = {
+            key: stack.enter_context(
+                SampleClient(
+                    "https://api.example.test",
+                    "https://workspace.example.test",
+                    journal,
+                    transport=httpx.MockTransport(handler),
+                )
+            )
+            for key in actor_keys
+        }
+        for key, client in clients.items():
+            assert client.login(f"{key}@example.test", "fixture-only").status_code == 200
         context = PhaseExecutionContext(
-            clients={action.actor_key: client},
-            user_ids={action.actor_key: actor_id, "admin": admin_id},
+            clients=clients,
+            user_ids=user_ids,
             group_ids={},
-            department_ids={department_key: department_id},
-            module_ids={module_key: module_id},
+            department_ids=departments,
+            module_ids=modules,
             field_ids=field_mapping,
-            mappings={
-                "departments": {department_key: department_id},
-                "modules": {module_key: module_id},
-                "fields": field_mapping,
-                "records": {record_key: record_id},
-            },
+            mappings=mappings,
             admin_password="fixture-only",
         )
         result = execute_control_action(action, dataset, context)
@@ -444,6 +563,20 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
         ("PATCH", f"/api/automations/{rule_id}", updated_at),
         ("GET", f"/api/automations/{rule_id}/runs", None),
         ("DELETE", f"/api/automations/{rule_id}", None),
+        ("POST", f"/api/modules/{cross_module_id}/automations", None),
+        ("GET", f"/api/departments/{cross_department_id}/automation-approvals", None),
+        (
+            "POST",
+            f"/api/departments/{cross_department_id}/automation-approvals/"
+            f"{cross_rule_id}/approve",
+            None,
+        ),
+        (
+            "DELETE",
+            f"/api/departments/{cross_department_id}/automation-approvals/{cross_rule_id}",
+            None,
+        ),
+        ("DELETE", f"/api/automations/{cross_rule_id}", None),
     ]
     if isinstance(date_field_key, str):
         expected_calls.extend(
@@ -467,6 +600,7 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
     assert result["automation_deleted"] is True
     assert result["date_automation_deleted"] is isinstance(date_field_key, str)
     assert result["scheduled_automation_deleted"] is True
+    assert result["cross_approval_deleted"] is True
 
     covered = {(row["method"], row["path"]) for row in read_route_evidence(journal)["covered"]}
     assert covered - {("POST", "/api/auth/login")} == AUTOMATION_ROUTES
@@ -478,14 +612,16 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
         {"operator_id": admin_id},
         action,
         result,
-        {action.actor_key: actor_id},
+        user_ids,
         admin_id,
         set(),
         observed,
         issues,
     )
     assert issues == []
-    assert observed["control_requests_verified"] == (10 if isinstance(date_field_key, str) else 7)
+    assert observed["control_requests_verified"] == (
+        14 if isinstance(date_field_key, str) else 11
+    )
 
 
 def test_automation_control_refuses_missing_updated_at_missing_list_item_and_unplanned_action(

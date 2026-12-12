@@ -255,6 +255,15 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
         multiple_sources=True,
     )
     other_field_f = _field(uuid7(), "Secret", FieldType.TEXT, module_id=OTHER_MOD_ID)
+    other_link_f = _field(
+        uuid7(),
+        "Paylist",
+        FieldType.RELATIONSHIP,
+        module_id=OTHER_MOD_ID,
+        target_module_id=PAYLIST_ID,
+        multiple_targets=False,
+        multiple_sources=True,
+    )
 
     dept_channel = CommsConversation(
         id=uuid7(),
@@ -345,7 +354,7 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
                 many_link_f,
             ],
             DISB_ID: [disb_amount_f, disb_note_f, disb_calc_f, disb_link_f, wrong_link_f],
-            OTHER_MOD_ID: [other_field_f],
+            OTHER_MOD_ID: [other_field_f, other_link_f],
         },
         conversations={
             dept_channel.id: dept_channel,
@@ -371,6 +380,8 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
         "disb_calc": disb_calc_f,
         "disb_link": disb_link_f,
         "wrong_link": wrong_link_f,
+        "other_link": other_link_f,
+        "other_field": other_field_f,
     }
     ids = {
         "dept_channel_id": dept_channel.id,
@@ -561,6 +572,42 @@ def test_validate_automation_normalizes_valid_rule_with_all_action_kinds(
     )
 
 
+def test_validate_automation_allows_other_department_create_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A1, A10: create-record may target another department's module and is marked cross."""
+
+    module, f, ids, db = _world()
+    _patch_validation_queries(monkeypatch, db)
+    payload = schemas.AutomationCreateRequest.model_validate(
+        {
+            "name": "Cross-department disbursement",
+            "when_kind": "record-created",
+            "actions": [
+                {
+                    "kind": "create_record",
+                    "module_id": OTHER_MOD_ID,
+                    "link_field_id": f["other_link"].id,
+                    "values": [
+                        {"field_id": f["other_field"].id, "value": {"literal": "note"}}
+                    ],
+                }
+            ],
+        }
+    )
+
+    out = validate.validate_automation_definition(
+        db=cast(Session, db),
+        module=module,
+        actor=_actor(),
+        payload=payload,
+    )
+
+    assert out["actions"][0]["module_id"] == str(OTHER_MOD_ID)
+    # The stored action stays round-trippable; AutomationResponse adds the marker.
+    assert "cross_department" not in out["actions"][0]
+
+
 def _invalid_case(
     db: _StubDB,
     module: Module,
@@ -650,22 +697,6 @@ def test_validate_automation_refuses_invalid_targets_reach_and_references(
             },
             "expression_invalid",
             "actions[0].value",
-        ),
-        (
-            {
-                "name": "Create record outside dept",
-                "when_kind": "record-created",
-                "actions": [
-                    {
-                        "kind": "create_record",
-                        "module_id": OTHER_MOD_ID,
-                        "link_field_id": f["disb_link"].id,
-                        "values": [],
-                    }
-                ],
-            },
-            "outside_department",
-            "actions[0].module_id",
         ),
         (
             {

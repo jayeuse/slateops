@@ -21,6 +21,7 @@ from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import edition_required
 from app.systems.openview.automations import rules_router as router_mod
 from app.systems.sandbox.automations import service as rule_service
+from app.systems.sandbox.automations import targets as targets_module
 from app.systems.sandbox.automations import validate as rule_validate
 from app.systems.sandbox.automations.models import Automation, AutomationPost, AutomationRun
 from app.systems.sandbox.departments.models import Department
@@ -128,7 +129,9 @@ class _FakeDB:
     def scalar(self, *_a: Any, **_kw: Any) -> Any:
         return self.department
 
-    def scalars(self, *_a: Any, **_kw: Any) -> Any:
+    def scalars(self, stmt: Any = None, *_a: Any, **_kw: Any) -> Any:
+        if stmt is not None and "FROM automation_approvals" in str(stmt):
+            return SimpleNamespace(all=lambda: [])
         return SimpleNamespace(all=lambda: list(self.scalars_result))
 
     def add(self, obj: Any) -> None:
@@ -765,9 +768,9 @@ def test_build_targets_response_and_enrichment_unit(monkeypatch: pytest.MonkeyPa
         def execute(self, _stmt: Any) -> Any:
             return SimpleNamespace(all=lambda: [(mod.id, mod.module_name)])
 
-    monkeypatch.setattr(rule_service, "effective_levels", lambda *_a, **_kw: set())
-    monkeypatch.setattr(rule_service, "manageable_group_clause", lambda *_a, **_kw: True)
-    monkeypatch.setattr(rule_service, "module_reader_ids", lambda *_a, **_kw: {person.id})
+    monkeypatch.setattr(targets_module, "effective_levels", lambda *_a, **_kw: set())
+    monkeypatch.setattr(targets_module, "manageable_group_clause", lambda *_a, **_kw: True)
+    monkeypatch.setattr(targets_module, "module_reader_ids", lambda *_a, **_kw: {person.id})
 
     db = cast(Session, _TargetsDB())
     targets = rule_service.build_targets_response(db, mod, person)

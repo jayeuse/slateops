@@ -53,3 +53,121 @@ Starter automations are plain automations created off. Choose the smallest route
 ## Security review
 
 S8 changes who can switch on a write across departments and handles approver input. A `webapp-security-review` pass covers A5 to A8, the audit entries, the org isolation (AP-7) and the fingerprint check.
+
+## Built API shapes
+
+Built on the existing automations routers; the OpenAPI paths below are the source of truth. "openview" in the table above is the same router under `/api`.
+
+`AutomationResponse` gains `approvals` (empty when the automation has no cross-department create actions):
+
+```json
+{
+  "id": "0190a000-0000-7000-8000-000000000001",
+  "name": "Create disbursement",
+  "enabled": false,
+  "approvals": [
+    {
+      "department_id": "0190a000-0000-7000-8000-000000000002",
+      "department_name": "Finance",
+      "state": "waiting"
+    }
+  ]
+}
+```
+
+Each create-record action in `AutomationResponse.actions` carries `"cross_department": true` when its target module is in another department. A `PATCH` body accepts the same key and ignores it.
+
+`GET /api/departments/{department_id}/automation-approvals` (200; 403 without target-department `manage`; 404 for another organization):
+
+```json
+{
+  "items": [
+    {
+      "automation_id": "0190a000-0000-7000-8000-000000000001",
+      "automation_name": "Create disbursement",
+      "source_department_id": "0190a000-0000-7000-8000-000000000003",
+      "source_department_name": "Payroll",
+      "source_module_name": "Paylists",
+      "state": "waiting",
+      "fingerprint": "d2f3…64 hex…9a1c",
+      "actions": [
+        {
+          "index": 0,
+          "module_id": "0190a000-0000-7000-8000-000000000004",
+          "module_name": "Disbursements",
+          "link_field_id": "0190a000-0000-7000-8000-000000000005",
+          "link_field_name": "Paylist",
+          "values": [
+            {
+              "field_id": "0190a000-0000-7000-8000-000000000006",
+              "field_name": "Amount",
+              "value": {"copy": "0190a000-0000-7000-8000-000000000007"},
+              "source_field_id": "0190a000-0000-7000-8000-000000000007",
+              "source_field_name": "Take-home"
+            },
+            {
+              "field_id": "0190a000-0000-7000-8000-000000000008",
+              "field_name": "Note",
+              "value": {"literal": "From Payroll"},
+              "source_field_id": null,
+              "source_field_name": null
+            }
+          ]
+        }
+      ],
+      "approved_by_name": null,
+      "approved_at": null
+    }
+  ]
+}
+```
+
+`value` is the stored value spec: `{"literal": …}`, `{"copy": "<source field id>"}` or `{"expression": "<stored expression>"}`. `actions` lists only the create-record actions that target this department, in stored order (A9).
+
+`POST /api/departments/{department_id}/automation-approvals/{automation_id}/approve`:
+
+```json
+{"fingerprint": "d2f3…64 hex…9a1c"}
+```
+
+- 200: the same item with `"state": "approved"`, the approver's display name or username in `approved_by_name`, and `approved_at` set.
+- 409 `approval_stale`: `{"detail":{"code":"approval_stale","message":"The automation changed after you reviewed it"}}`.
+- 404 when the automation does not target that department or belongs to another organization; 403 without target-department `manage`.
+
+`DELETE /api/departments/{department_id}/automation-approvals/{automation_id}`: 204. Deletes the approval row and switches the automation off.
+
+Errors from the automation routes that drive the approval UI:
+
+```json
+{
+  "detail": {
+    "code": "approval_required",
+    "message": "Waiting for Finance approval",
+    "departments": [{"id": "0190a000-0000-7000-8000-000000000002", "name": "Finance"}]
+  }
+}
+```
+
+`GET /api/modules/{module_id}/automation-targets` gains `department_id` and `department_name` on every module and lists live modules of every department in the organization, so the editor can offer a cross-department target:
+
+```json
+{
+  "modules": [
+    {
+      "id": "0190a000-0000-7000-8000-000000000004",
+      "name": "Disbursements",
+      "department_id": "0190a000-0000-7000-8000-000000000002",
+      "department_name": "Finance",
+      "fields": [{"id": "…", "name": "Amount", "type": "decimal", "required": true, "options": null}],
+      "links_to_this": [{"id": "…", "name": "Paylist", "multiple_targets": false, "multiple_sources": false}]
+    }
+  ],
+  "channels": [],
+  "board": null,
+  "groups": [],
+  "people": [],
+  "time_zone": "Asia/Manila"
+}
+```
+
+Only `modules` crosses the department boundary; `channels`, `board`, `groups` and `people` stay the source department's (AP-8). A cross-department `notify`, `post` or `board_card` action stays 422 `automation_invalid` with `reason: "outside_department"`.
