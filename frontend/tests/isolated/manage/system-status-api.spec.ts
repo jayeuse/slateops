@@ -226,7 +226,7 @@ const ownerInstallation = {
   database_measured_at: "2026-11-02T10:41:00Z",
   workers: [
     {
-      key: "record_triggers",
+      key: "automations",
       state: "running",
       last_seen_at: "2026-11-02T10:41:30Z",
     },

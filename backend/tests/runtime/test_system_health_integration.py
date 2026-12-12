@@ -304,7 +304,7 @@ def test_s5_c6_i10_only_the_installation_owner_reads_workers_and_the_database_si
         "database_bytes": 123456,
         "database_measured_at": _z(now.replace(second=0, microsecond=0) - timedelta(minutes=5)),
         "workers": [
-            {"key": "record_triggers", "state": "running",
+            {"key": "automations", "state": "running",
              "last_seen_at": _z(seen["record_triggers"])},
             {"key": "report_scheduling", "state": "not_seen",
              "last_seen_at": _z(seen["report_scheduling"])},

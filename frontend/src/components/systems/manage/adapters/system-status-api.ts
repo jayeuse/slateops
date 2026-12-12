@@ -65,7 +65,7 @@ const installationStatusSchema = z
       z
         .object({
           key: z.enum([
-            "record_triggers",
+            "automations",
             "report_scheduling",
             "comms_jobs",
             "provider_signout",
@@ -159,7 +159,7 @@ const systemUsageSchema = z
           z
             .object({
               key: z.enum([
-                "record_triggers",
+                "automations",
                 "report_scheduling",
                 "comms_jobs",
                 "provider_signout",

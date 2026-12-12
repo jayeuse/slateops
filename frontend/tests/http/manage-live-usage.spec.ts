@@ -60,7 +60,7 @@ const usageBody = () => ({
   jobs: {
     workers: [
       {
-        key: "record_triggers",
+        key: "automations",
         state: "running",
         last_seen_at: "2026-11-02T10:44:30Z",
       },

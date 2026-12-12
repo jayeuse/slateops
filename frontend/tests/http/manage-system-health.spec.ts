@@ -326,7 +326,7 @@ const ownerInstallation = {
   database_measured_at: "2026-11-02T10:41:00Z",
   workers: [
     {
-      key: "record_triggers",
+      key: "automations",
       state: "running",
       last_seen_at: "2026-11-02T10:41:30Z",
     },
@@ -375,7 +375,7 @@ test("S5-C6, S6-C2: the installation owner reads Installation and downloads the 
   const block = page.getByRole("region", { name: "Installation", exact: true });
   await expect(block.getByRole("term")).toHaveText([
     "Database size",
-    "Record triggers",
+    "Automations",
     "Scheduled reports",
     "OpenComms jobs",
     "Sign-out cleanup",
@@ -503,7 +503,7 @@ const oneWorkerNotSeen = {
   ...ownerInstallation,
   workers: [
     {
-      key: "record_triggers",
+      key: "automations",
       state: "running",
       last_seen_at: "2026-11-02T10:41:30Z",
     },
