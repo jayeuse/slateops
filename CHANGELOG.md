@@ -16,6 +16,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - Confirmations for new calculated fields, links, checks and rules appear as a notice that fades, not as a card in the page. (#146)
 - Adding a check starts from plain choices and a sample record you point at, with an Advanced switch for the full form. (#150)
+- Adding a workflow starts from plain choices and a sample record, with the same Advanced switch for the full form. (#151)
 - Notices show a bar that counts down how long they stay, and an optional tinted, colored look; Automations confirmations use it. (#146)
 - Office: department managers can add rules to a module (when a record is created, edited or changes a field, check conditions, then set a field, create a record, notify people, post in a channel or add a Board card), try them on one record, and see each run. (#148)
 - System health gains owner-only Graphs and Logs & details views showing live CPU and memory, running processes, database connections, active jobs, slowest API routes, and recent API requests. (#135)

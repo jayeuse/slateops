@@ -15,7 +15,7 @@ const KIND: Record<
   when: {
     label: "When",
     Icon: Zap,
-    tone: "border-[color:var(--action-rule,var(--border))]",
+    tone: "border-[color:color-mix(in_srgb,var(--action-text)_40%,transparent)]",
     chip: "bg-action-tint text-action-text",
   },
   if: {
@@ -27,7 +27,7 @@ const KIND: Record<
   then: {
     label: "Then",
     Icon: Play,
-    tone: "border-[color:var(--flow-rule,var(--border))]",
+    tone: "border-[color:var(--flow-rule)]",
     chip: "bg-flow-tint text-flow-text",
   },
 };
@@ -56,9 +56,9 @@ export function BuilderBlock({
       data-state={state}
       className={cn(
         "bg-card flex flex-col gap-2 rounded-[var(--radius)] border p-3",
+        tone,
         state === "empty" && "border-dashed",
         state === "dimmed" && "opacity-60",
-        state !== "empty" && tone,
       )}
     >
       <div className="flex items-center gap-2">

@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Plus } from "lucide-react";
 
 import {
   AlertDialog,
@@ -21,12 +20,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -57,13 +50,13 @@ import {
   defaultGuardOperator,
   guardOperatorsForType,
   isGuardConditionField,
-  isGuardRequiredTargetField,
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import {
   applyRulePreset,
   getRulePresets,
   type RulePresetDraft,
+  type RulePresetId,
 } from "../domain/rule-presets";
 import {
   buildConditionLinkedOperands,
@@ -96,10 +89,21 @@ import {
 } from "./condition-rows";
 import { SentencePartsText } from "./guard-message-preview";
 import {
-  RuleActionEditors,
   RuleExpressionInput,
   type ActionFieldErrors,
 } from "./rule-action-editors";
+import {
+  autoRuleName,
+  blankRuleDraft,
+  draftWithWhenField,
+  ruleFitsSimple,
+  simpleRuleComplete,
+} from "../domain/rule-simple";
+import { useBuilderAdvanced } from "./use-builder-advanced";
+import { useSampleRecord } from "./use-sample-record";
+import { AdvancedSwitch } from "./guard-simple-body";
+import { RuleSimpleBody, type RuleSimpleOptions } from "./rule-simple-body";
+import { RuleActionsBlock, defaultActionForKind } from "./rule-actions-block";
 import { RuleTryPanel } from "./rule-try-panel";
 import { RuleWhenTime } from "./rule-when-time";
 
@@ -108,17 +112,6 @@ const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
   "decimal",
   "int",
 ]);
-
-const ACTION_MENU_ITEMS: readonly {
-  kind: AutomationActionDraft["kind"];
-  label: string;
-}[] = [
-  { kind: "set_field", label: "Set a field" },
-  { kind: "create_record", label: "Create a linked record" },
-  { kind: "notify", label: "Notify people" },
-  { kind: "post", label: "Post in a channel" },
-  { kind: "board_card", label: "Add a Board card" },
-];
 
 export type RuleEditorProps = {
   moduleId: string;
@@ -196,109 +189,65 @@ export type RuleEditorBodyProps = {
   firstConditionFieldRef?: RefObject<HTMLSelectElement | null>;
   firstActionRef?: (node: HTMLElement | null) => void;
   titleAsPlainHeading?: boolean;
+  /** The plain builder's options; without them the full form always shows. */
+  simple?: RuleSimpleOptions;
+  /** True while the plain builder shows instead of the full form. */
+  simpleView?: boolean;
 };
 
-function defaultActionForKind(
-  kind: AutomationActionDraft["kind"],
-  allFields: readonly OpenViewDataSourceField[],
-  targets?: AutomationTargets,
-): AutomationActionDraft {
-  const firstWritable = allFields.filter(isGuardRequiredTargetField)[0];
-  switch (kind) {
-    case "set_field":
-      return {
-        kind: "set_field",
-        fieldId: firstWritable?.id ?? "",
-        valueMode: "literal",
-        literal: defaultGuardLiteralForField(firstWritable),
-        copyFieldId: "",
-        expression: "",
-      };
-    case "create_record": {
-      const firstMod = targets?.modules.find(
-        (mod) => mod.linksToThis.length > 0,
-      );
-      return {
-        kind: "create_record",
-        moduleId: firstMod?.id ?? "",
-        linkFieldId: firstMod?.linksToThis[0]?.id ?? "",
-        values: [],
-      };
-    }
-    case "notify":
-      return {
-        kind: "notify",
-        userIds: [],
-        groupIds: [],
-        userFieldIds: [],
-        message: "",
-      };
-    case "post":
-      return {
-        kind: "post",
-        conversationId: targets?.channels[0]?.id ?? "",
-        message: "",
-      };
-    case "board_card":
-      return {
-        kind: "board_card",
-        title: "",
-        description: "",
-        stageId: targets?.board?.stages[0]?.id ?? "",
-      };
-  }
-}
-
 /** Presentational rule editor form inside the right-side automation panel. */
-export function RuleEditorBody({
-  mode,
-  moduleName,
-  titleText,
-  descriptionText,
-  draft,
-  onDraftChange,
-  enabled,
-  onEnabledChange,
-  allFields,
-  linkedOperands,
-  targets,
-  targetsLoading,
-  targetsError,
-  onRetryTargets,
-  ownTemplateChips,
-  linkedTemplateChips,
-  validateTemplate,
-  links,
-  linkedFieldsByModule,
-  nameError,
-  whenFieldError,
-  whenConditionError,
-  whenOffsetError = null,
-  whenScheduleError = null,
-  conditionsError,
-  actionErrors,
-  formError,
-  repairMessage,
-  onFocusBrokenPart,
-  staleConflict,
-  reloading,
-  onReloadRule,
-  saving,
-  onCancel,
-  onSubmit,
-  showExamples = false,
-  onApplyExample,
-  region,
-  tryPanel,
-  nameContainerRef,
-  whenFieldRef,
-  whenConditionRef,
-  whenOffsetRef,
-  whenScheduleRef,
-  firstConditionFieldRef,
-  firstActionRef,
-  titleAsPlainHeading = false,
-}: RuleEditorBodyProps) {
+export function RuleEditorBody(props: RuleEditorBodyProps) {
+  const {
+    mode,
+    moduleName,
+    titleText,
+    descriptionText,
+    draft,
+    onDraftChange,
+    enabled,
+    onEnabledChange,
+    allFields,
+    linkedOperands,
+    targets,
+    targetsLoading,
+    targetsError,
+    onRetryTargets,
+    ownTemplateChips,
+    linkedTemplateChips,
+    validateTemplate,
+    links,
+    linkedFieldsByModule,
+    nameError,
+    whenFieldError,
+    whenConditionError,
+    whenOffsetError = null,
+    whenScheduleError = null,
+    conditionsError,
+    actionErrors,
+    formError,
+    repairMessage,
+    onFocusBrokenPart,
+    staleConflict,
+    reloading,
+    onReloadRule,
+    saving,
+    onCancel,
+    onSubmit,
+    showExamples = false,
+    onApplyExample,
+    region,
+    tryPanel,
+    nameContainerRef,
+    whenFieldRef,
+    whenConditionRef,
+    whenOffsetRef,
+    whenScheduleRef,
+    firstConditionFieldRef,
+    firstActionRef,
+    titleAsPlainHeading = false,
+    simple,
+    simpleView = false,
+  } = props;
   const id = useId();
   const examplesLabelId = `${id}-examples`;
   const nameId = `${id}-name`;
@@ -325,9 +274,6 @@ export function RuleEditorBody({
   );
   const numericSourceFields = operandOptions(allFields);
   const isSchedule = draft.whenKind === "schedule";
-  const availableActionMenuItems = isSchedule
-    ? ACTION_MENU_ITEMS.filter((item) => item.kind !== "set_field")
-    : ACTION_MENU_ITEMS;
 
   const sentenceParts = ruleDraftSentenceParts(draft, {
     moduleName,
@@ -489,8 +435,37 @@ export function RuleEditorBody({
     });
   };
 
+  const addCondition = () => {
+    const firstField = whenSelectableFields[0];
+    const condId = `added-${nextCondId.current++}`;
+    onDraftChange({
+      ...draft,
+      conditions: [
+        ...draft.conditions,
+        {
+          id: condId,
+          leftFieldId: firstField?.id ?? "",
+          operator: firstField
+            ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
+            : "<",
+          rightMode: "literal",
+          rightLiteral: defaultGuardLiteralForField(firstField),
+          rightFieldId: "",
+        },
+      ],
+    });
+  };
+
   const formFields = (
     <>
+      {simple ? (
+        <>
+          <AdvancedSwitch checked onChange={simple.onAdvancedChange} />
+          {simple.note ? (
+            <p className="text-muted-foreground text-xs">{simple.note}</p>
+          ) : null}
+        </>
+      ) : null}
       {examplePresets.length > 0 && onApplyExample ? (
         <div
           role="group"
@@ -633,46 +608,15 @@ export function RuleEditorBody({
                 disabled={saving}
                 aria-invalid={whenFieldError ? true : undefined}
                 aria-describedby={whenFieldError ? whenFieldErrorId : undefined}
-                onChange={(event) => {
-                  const nextFieldId = event.target.value;
-                  const nextField = whenSelectableFields.find(
-                    (item) => item.id === nextFieldId,
-                  );
-                  const nextEffective = nextField
-                    ? openViewEffectiveFieldType(nextField)
-                    : "decimal";
-                  const ops = guardOperatorsForType(nextEffective);
-                  if (draft.whenKind === "field-changed") {
-                    onDraftChange({ ...draft, whenFieldId: nextFieldId });
-                    return;
-                  }
-                  const curCond = draft.whenCondition ?? {
-                    id: "when-cond",
-                    leftFieldId: nextFieldId,
-                    operator: ops[0]!,
-                    rightMode: "literal" as const,
-                    rightLiteral: defaultGuardLiteralForField(nextField),
-                    rightFieldId: "",
-                  };
-                  onDraftChange({
-                    ...draft,
-                    whenFieldId: nextFieldId,
-                    whenCondition: {
-                      ...curCond,
-                      leftFieldId: nextFieldId,
-                      operator: ops.includes(curCond.operator)
-                        ? curCond.operator
-                        : ops[0]!,
-                      rightLiteral:
-                        curCond.rightMode === "literal"
-                          ? nextEffective === "boolean" ||
-                            nextEffective === "select"
-                            ? defaultGuardLiteralForField(nextField)
-                            : curCond.rightLiteral
-                          : curCond.rightLiteral,
-                    },
-                  });
-                }}
+                onChange={(event) =>
+                  onDraftChange(
+                    draftWithWhenField(
+                      draft,
+                      event.target.value,
+                      whenSelectableFields,
+                    ),
+                  )
+                }
               >
                 <NativeSelectOption value="">
                   {draft.whenKind === "field-changed"
@@ -911,28 +855,7 @@ export function RuleEditorBody({
               ),
             })
           }
-          onAddCondition={() => {
-            const firstField = whenSelectableFields[0];
-            const condId = `added-${nextCondId.current++}`;
-            onDraftChange({
-              ...draft,
-              conditions: [
-                ...draft.conditions,
-                {
-                  id: condId,
-                  leftFieldId: firstField?.id ?? "",
-                  operator: firstField
-                    ? defaultGuardOperator(
-                        openViewEffectiveFieldType(firstField),
-                      )
-                    : "<",
-                  rightMode: "literal",
-                  rightLiteral: defaultGuardLiteralForField(firstField),
-                  rightFieldId: "",
-                },
-              ],
-            });
-          }}
+          onAddCondition={addCondition}
           onRemoveCondition={(index) =>
             onDraftChange({
               ...draft,
@@ -957,92 +880,23 @@ export function RuleEditorBody({
         />
       )}
 
-      <fieldset className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <legend className="text-xs font-medium">Then</legend>
-          {draft.actions.length < 10 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={saving}
-                render={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 xl:min-h-8"
-                  />
-                }
-              >
-                <Plus aria-hidden="true" />
-                Add action
-                <ChevronDown
-                  aria-hidden="true"
-                  className="text-muted-foreground"
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="slim-ui min-w-52">
-                {availableActionMenuItems.map((item) => (
-                  <DropdownMenuItem
-                    key={item.kind}
-                    className="min-h-11 xl:min-h-8"
-                    onClick={() =>
-                      onDraftChange({
-                        ...draft,
-                        actions: [
-                          ...draft.actions,
-                          defaultActionForKind(item.kind, allFields, targets),
-                        ],
-                      })
-                    }
-                  >
-                    {item.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
-
-        <RuleActionEditors
-          moduleName={moduleName}
-          actions={draft.actions}
-          allFields={allFields}
-          targets={targets}
-          targetsLoading={targetsLoading}
-          targetsError={targetsError}
-          onRetryTargets={onRetryTargets}
-          ownTemplateChips={ownTemplateChips}
-          linkedTemplateChips={linkedTemplateChips}
-          validateTemplate={validateTemplate}
-          actionErrors={actionErrors}
-          disabled={saving}
-          recordless={isSchedule}
-          firstActionRef={firstActionRef}
-          onChangeAction={(index, nextAction) =>
-            onDraftChange({
-              ...draft,
-              actions: draft.actions.map((item, idx) =>
-                idx === index ? nextAction : item,
-              ),
-            })
-          }
-          onMoveAction={(index, direction) => {
-            const targetIdx = direction === "up" ? index - 1 : index + 1;
-            if (targetIdx < 0 || targetIdx >= draft.actions.length) return;
-            const nextActions = [...draft.actions];
-            const [moved] = nextActions.splice(index, 1);
-            nextActions.splice(targetIdx, 0, moved!);
-            onDraftChange({ ...draft, actions: nextActions });
-          }}
-          onRemoveAction={(index) => {
-            if (draft.actions.length <= 1) return;
-            onDraftChange({
-              ...draft,
-              actions: draft.actions.filter((_, idx) => idx !== index),
-            });
-          }}
-        />
-      </fieldset>
+      <RuleActionsBlock
+        moduleName={moduleName}
+        draft={draft}
+        onDraftChange={onDraftChange}
+        allFields={allFields}
+        targets={targets}
+        targetsLoading={targetsLoading}
+        targetsError={targetsError}
+        onRetryTargets={onRetryTargets}
+        ownTemplateChips={ownTemplateChips}
+        linkedTemplateChips={linkedTemplateChips}
+        validateTemplate={validateTemplate}
+        actionErrors={actionErrors}
+        disabled={saving}
+        isSchedule={isSchedule}
+        firstActionRef={firstActionRef}
+      />
 
       {tryPanel}
 
@@ -1094,6 +948,38 @@ export function RuleEditorBody({
   );
 
   const primaryLabel = mode === "create" ? "Add rule" : "Save changes";
+
+  if (simple && simpleView) {
+    const complete = simpleRuleComplete(draft, {
+      fields: allFields,
+      linkedOperands,
+      targets,
+    });
+    return (
+      <AutomationSheetFrame
+        titleText={titleText}
+        description={simple.started ? headerDescription : descriptionNode}
+        closeDisabled={saving}
+        saving={saving}
+        primaryLabel={primaryLabel}
+        primaryDisabled={!complete}
+        hideFooter={!simple.started}
+        pendingLabel="Saving…"
+        onCancel={onCancel}
+        onSubmit={onSubmit}
+        titleAsPlainHeading={titleAsPlainHeading}
+      >
+        <RuleSimpleBody
+          {...props}
+          simple={{
+            ...simple,
+            onWhenKindChange: updateWhenKind,
+            onAddCondition: addCondition,
+          }}
+        />
+      </AutomationSheetFrame>
+    );
+  }
 
   return (
     <AutomationSheetFrame
@@ -1243,6 +1129,10 @@ export function RuleEditor({
   const [draft, setDraft] = useState<AutomationRuleDraft>(initialState.draft);
   const [enabled, setEnabled] = useState<boolean>(initialState.enabled);
   const [presetApplied, setPresetApplied] = useState(false);
+  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
+  const [startedByCard, setStarted] = useState(mode === "edit");
+  const fitsSimple = ruleFitsSimple(draft);
+  const simpleView = !advancedPref && fitsSimple;
 
   const [nameError, setNameError] = useState<string | null>(null);
   const [whenFieldError, setWhenFieldError] = useState<string | null>(null);
@@ -1281,6 +1171,11 @@ export function RuleEditor({
   const showExamples =
     mode === "create" && !presetApplied && !isDirty && draft.name.trim() === "";
 
+  // Typing in the full form counts as started, so going back to the plain
+  // builder never hides a draft behind the choose-first cards.
+  const started = startedByCard || isDirty;
+  const sample = useSampleRecord(moduleId, allFields, simpleView && started);
+
   const handleApplyExample = (presetDraft: RulePresetDraft) => {
     const next = applyRulePreset(
       { name: draft.name, isDirty: isDirty || presetApplied },
@@ -1291,6 +1186,21 @@ export function RuleEditor({
     setDraft(next);
     clearErrors();
     requestAnimationFrame(() => focusNameInput()?.focus());
+  };
+
+  const startFromCard = (id: RulePresetId | "blank") => {
+    setStarted(true);
+    if (id === "blank") {
+      setDraft(
+        blankRuleDraft(defaultActionForKind("notify", allFields, targets)),
+      );
+      clearErrors();
+      return;
+    }
+    const preset = getRulePresets({ fields: allFields, targets }).find(
+      (item) => item.id === id,
+    );
+    if (preset) handleApplyExample(preset.draft);
   };
 
   const requestClose = () => {
@@ -1427,11 +1337,25 @@ export function RuleEditor({
     clearErrors();
     setStaleConflict(false);
 
-    const built = rulePayloadFromDraft(draft, {
-      fields: allFields,
-      linkedOperands,
-      targets,
-    });
+    const built = rulePayloadFromDraft(
+      simpleView && !draft.name.trim()
+        ? {
+            ...draft,
+            name: autoRuleName(draft, {
+              moduleName,
+              fields: allFields,
+              targets,
+              links,
+              linkedFieldsByModule,
+            }),
+          }
+        : draft,
+      {
+        fields: allFields,
+        linkedOperands,
+        targets,
+      },
+    );
     if (!built.ok) {
       applyValidationFailure(built.target, built.error);
       return;
@@ -1524,7 +1448,8 @@ export function RuleEditor({
         return firstActionElRef.current;
       }
     }
-    return mode === "create" ? focusNameInput() : focusNameInput();
+    if (simpleView) return undefined;
+    return focusNameInput();
   };
 
   const tryPanel = (
@@ -1556,6 +1481,7 @@ export function RuleEditor({
     <>
       <AutomationSheet
         open={sheetOpen}
+        wide={simpleView}
         dismissible={!saving && !confirmDiscardOpen && !closing}
         onOpenChange={(open) => {
           if (!open) requestClose();
@@ -1565,6 +1491,19 @@ export function RuleEditor({
         finalFocus={returnFocus}
       >
         <RuleEditorBody
+          simpleView={simpleView}
+          simple={{
+            started,
+            onStart: startFromCard,
+            advancedOn: advancedPref,
+            onAdvancedChange: setAdvancedPref,
+            sampleRows: sample.rows,
+            sampleLive: sample.live,
+            note:
+              !simpleView && !advancedPref && !fitsSimple
+                ? "This workflow uses options the plain view cannot show."
+                : undefined,
+          }}
           mode={mode}
           moduleId={moduleId}
           moduleName={moduleName}
