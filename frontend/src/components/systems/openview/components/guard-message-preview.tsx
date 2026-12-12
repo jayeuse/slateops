@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
@@ -85,9 +85,13 @@ export function GuardMessagePreview({
     <Alert
       role={undefined}
       variant="destructive"
-      className="px-3 py-2.5 text-sm wrap-anywhere"
+      className="flex items-start gap-2 px-3 py-2.5 text-sm wrap-anywhere"
     >
-      <span className={isPlaceholder ? "opacity-75" : undefined}>
+      <AlertCircle
+        aria-hidden="true"
+        className="text-danger-text mt-0.5 size-4 shrink-0"
+      />
+      <span className={cn("min-w-0", isPlaceholder ? "opacity-75" : undefined)}>
         {displayText}
       </span>
     </Alert>
