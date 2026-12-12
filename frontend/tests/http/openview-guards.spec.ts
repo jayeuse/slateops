@@ -1,3 +1,8 @@
+import {
+  fillLimitCheck,
+  openMoreOptions,
+  switchToWrite,
+} from "./helpers/openview-builders";
 import { expect, expectNoHorizontalScroll, test } from "./helpers/test";
 import {
   guardIds,
@@ -33,7 +38,7 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   });
   await expect(calcPanel).toBeVisible();
   const calcBox = await calcPanel.boundingBox();
-  await calcPanel.getByRole("button", { name: "Cancel" }).click();
+  await calcPanel.getByRole("button", { name: "Close" }).click();
   await expect(calcPanel).toBeHidden();
 
   await page.getByRole("button", { name: "Add connection" }).click();
@@ -64,19 +69,13 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
     Math.round(guardBox?.height ?? -1),
   );
 
-  await dialog.getByLabel("Name").fill("High tax cap");
-  await dialog.getByLabel("Message").fill("Tax cannot exceed 6,000");
-
-  const firstCondition = dialog.getByRole("group", { name: "Condition 1" });
-  await firstCondition.getByLabel("Field").selectOption(guardIds.tax);
-  await firstCondition.getByLabel("Operator").selectOption(">");
-  await firstCondition.getByLabel("Value", { exact: true }).fill("6000");
-
-  await expect(
-    dialog.getByText("Refuse the save when Tax is greater than 6000"),
-  ).toBeVisible();
-  await expect(dialog.getByText("What people will see")).toBeVisible();
-  await expect(dialog.getByText("Tax cannot exceed 6,000")).toBeVisible();
+  await fillLimitCheck(dialog, {
+    field: /^Tax,/,
+    operator: ">",
+    value: "6000",
+    message: "Tax cannot exceed 6,000",
+    name: "High tax cap",
+  });
 
   await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
@@ -96,14 +95,8 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   });
   await expect(editDialog).toBeVisible();
 
-  await editDialog.getByRole("radio", { name: "Warn only" }).click();
-  await editDialog.getByLabel("Message").fill("Tax is above target");
-  await expect(
-    editDialog.getByText("Warn when Tax is greater than 6000"),
-  ).toBeVisible();
-  await expect(
-    editDialog.getByText("Warning: Tax is above target"),
-  ).toBeVisible();
+  await editDialog.getByRole("radio", { name: "Just warn" }).click();
+  await editDialog.getByLabel("Message people see").fill("Tax is above target");
   await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(editDialog).toBeHidden();
   expect(api.state.guardPatches).toHaveLength(1);
@@ -250,17 +243,20 @@ test("AC-U12-2 390px phone panel creates a required_when guard without horizonta
   await expect(dialog).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await dialog.getByLabel("Name").fill("Require tax above 20k");
-  await dialog
-    .getByLabel("Message")
-    .fill("Tax is required for salaries above 20,000");
+  await dialog.getByRole("button", { name: "Start blank" }).click();
+  await openMoreOptions(dialog);
   await dialog.getByRole("radio", { name: "Require a field" }).click();
-  await dialog.getByLabel("Required field").selectOption(guardIds.tax);
-
-  const firstCondition = dialog.getByRole("group", { name: "Condition 1" });
-  await firstCondition.getByLabel("Field").selectOption(guardIds.salary);
-  await firstCondition.getByLabel("Operator").selectOption(">");
-  await firstCondition.getByLabel("Value", { exact: true }).fill("20000");
+  await dialog
+    .getByLabel("Name", { exact: true })
+    .fill("Require tax above 20k");
+  const record = dialog.getByRole("region", { name: "Sample record" });
+  await record.getByRole("button", { name: /^Salary,/ }).click();
+  await dialog.getByLabel("Comparison").selectOption(">");
+  await dialog.getByRole("spinbutton", { name: "Value" }).fill("20000");
+  await record.getByRole("button", { name: /^Tax,/ }).click();
+  await dialog
+    .getByLabel("Message people see")
+    .fill("Tax is required for salaries above 20,000");
 
   await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
@@ -343,7 +339,7 @@ test("automation panels slide in and out like the record panel, preserve discard
     await expect(dialog).toBeVisible();
     await expect
       .poll(async () => Math.round((await dialog.boundingBox())?.x ?? -1))
-      .toBe(800);
+      .toBe(dialogName === "Record details" ? 800 : 352);
 
     const enterSamples = await page.evaluate(
       () =>
@@ -403,7 +399,7 @@ test("automation panels slide in and out like the record panel, preserve discard
   );
   expect(Math.max(...calc.enterSamples)).toBeGreaterThan(800);
   await samplePanelExit(() =>
-    calc.dialog.getByRole("button", { name: "Cancel" }).click(),
+    calc.dialog.getByRole("button", { name: "Close" }).click(),
   );
   await expect(calc.dialog).toBeHidden();
   const calcExitSamples = await page.evaluate(
@@ -421,6 +417,7 @@ test("automation panels slide in and out like the record panel, preserve discard
   // Dirty calculated field asks "Discard changes?" on Escape, slides out on Discard, and returns focus.
   await addCalcButton.click();
   await expect(calc.dialog).toBeVisible();
+  await switchToWrite(calc.dialog);
   await calc.dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Unsaved field");
@@ -462,8 +459,8 @@ test("automation panels slide in and out like the record panel, preserve discard
   await expect(guard.dialog).toBeVisible();
   await expect
     .poll(async () => Math.round((await guard.dialog.boundingBox())?.x ?? -1))
-    .toBe(800);
-  await guard.dialog.getByRole("button", { name: "Cancel" }).click();
+    .toBe(352);
+  await guard.dialog.getByRole("button", { name: "Close" }).click();
   await expect(guard.dialog).toBeHidden();
   await expect(addGuardButton).toBeFocused();
 });
@@ -483,41 +480,32 @@ test("AC-N3 Start from an example chips prefill the guard editor without saving 
   });
   await expect(dialog).toBeVisible();
 
-  const limitChip = dialog.getByRole("button", {
-    name: "Start from example: Limit a number",
-  });
-  await expect(limitChip).toBeVisible();
   await expect(
-    dialog.getByRole("button", {
-      name: "Start from example: Require a field when…",
-    }),
+    dialog.getByRole("button", { name: /Warn about a low value/ }),
   ).toBeVisible();
   await expect(
-    dialog.getByRole("button", {
-      name: "Start from example: Warn when a value is low",
-    }),
+    dialog.getByRole("button", { name: /^Require a field/ }),
   ).toBeVisible();
+  await dialog.getByRole("button", { name: /Limit a number/ }).click();
 
-  await limitChip.click();
-  await expect(dialog.getByText("Start from an example:")).toHaveCount(0);
-
-  const firstCondition = dialog.getByRole("group", { name: "Condition 1" });
-  await expect(firstCondition.getByLabel("Field")).toHaveValue(guardIds.salary);
-  await expect(firstCondition.getByLabel("Operator")).toHaveValue(">");
-  await expect(firstCondition.getByLabel("Value", { exact: true })).toHaveValue(
+  await expect(
+    dialog.getByRole("button", { name: "Change field: Salary" }),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Comparison")).toHaveValue(">");
+  await expect(dialog.getByRole("spinbutton", { name: "Value" })).toHaveValue(
     "",
   );
-  await expect(dialog.getByLabel("Message")).toHaveValue("Salary is too high");
+  await expect(dialog.getByLabel("Message people see")).toHaveValue(
+    "Salary is too high",
+  );
   await expect(
-    dialog.getByRole("radio", { name: "Refuse the save" }),
+    dialog.getByRole("radio", { name: "Don't allow saving" }),
   ).toBeChecked();
   expect(api.state.guardCreates).toHaveLength(0);
 
-  await dialog.getByLabel("Name").fill("Max salary");
-  await firstCondition.getByLabel("Value", { exact: true }).fill("25000");
-  await expect(
-    dialog.getByText("Refuse the save when Salary is greater than 25000"),
-  ).toBeVisible();
+  await openMoreOptions(dialog);
+  await dialog.getByLabel("Name", { exact: true }).fill("Max salary");
+  await dialog.getByRole("spinbutton", { name: "Value" }).fill("25000");
   await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
@@ -542,10 +530,12 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
   await expect(dialog).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await dialog.getByLabel("Name").fill("Approval path");
+  await dialog.getByRole("button", { name: "Start blank" }).click();
+  await openMoreOptions(dialog);
   await dialog.getByRole("radio", { name: "Allow status moves" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Approval path");
   await expect(dialog.getByText("What happens")).toHaveCount(0);
-  await expect(dialog.getByLabel("Message")).toHaveCount(0);
+  await expect(dialog.getByLabel("Message people see")).toHaveCount(0);
   await expect(
     dialog.getByText(
       "Applies to everyone, including admins and department managers. Automations can make only moves open to anyone.",
@@ -615,6 +605,7 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
     name: "Edit Approval path for everyone on Paylist",
   });
   await expect(editDialog).toBeVisible();
+  await openMoreOptions(editDialog);
   await expect(
     editDialog.getByRole("radio", { name: "Allow status moves" }),
   ).toBeDisabled();
@@ -629,6 +620,8 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
   const secondDialog = page.getByRole("dialog", {
     name: "New check for everyone on Paylist",
   });
+  await secondDialog.getByRole("button", { name: "Start blank" }).click();
+  await openMoreOptions(secondDialog);
   await secondDialog.getByRole("radio", { name: "Allow status moves" }).click();
   await expect(
     secondDialog

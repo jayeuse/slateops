@@ -410,6 +410,7 @@ export function CalculatedLinkEditor({
   return (
     <AutomationSheet
       open={sheetOpen}
+      wide
       dismissible={!saving && !closing}
       onOpenChange={(open) => {
         if (!open && !saving) closeSheet();

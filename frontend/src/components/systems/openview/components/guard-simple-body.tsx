@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ArrowLeft, MousePointerClick } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import {
 } from "../domain/builder-sample";
 import { evaluateGuardPreview } from "../domain/guard-preview";
 import { getGuardPresets, type GuardPresetId } from "../domain/guard-presets";
-import { conditionForField } from "../domain/guard-simple";
+import { conditionForField, guardFitsSimple } from "../domain/guard-simple";
 import { selectOptions } from "../domain/record-form";
 import {
   GUARD_OPERATOR_WORDS,
@@ -30,7 +30,7 @@ import {
   isGuardRequiredTargetField,
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
-import { BuilderBlock } from "./builder-blocks";
+import { BuilderBlock, MoreOptions, StartOverButton } from "./builder-blocks";
 import { ConditionValueInput, FieldInlineAlert } from "./condition-rows";
 import type { GuardEditorBodyProps } from "./guard-editor";
 import { GuardMessagePreview } from "./guard-message-preview";
@@ -43,12 +43,15 @@ export type GuardSimpleOptions = {
   onStart: (id: GuardPresetId | "blank") => void;
   /** Back to the start cards; only a new check has them. */
   onStartOver?: () => void;
-  advancedOn: boolean;
-  onAdvancedChange: (next: boolean) => void;
   sampleRows: readonly SampleRow[];
   sampleLive: boolean;
-  /** Why the plain view cannot show this check, when it opened the full form. */
-  note?: string;
+  /** True when "More options" asked for field-to-field or several conditions. */
+  detailed: boolean;
+  onDetailedChange: (next: boolean) => void;
+  /** The condition editor that replaces the pointing row in detail mode. */
+  conditionRows: ReactNode;
+  /** The status-moves editor of an "Allow status moves" check. */
+  statusPath: ReactNode;
 };
 
 const CARDS: readonly {
@@ -197,6 +200,7 @@ export function GuardSimpleBody(
     onEnabledChange,
     onMessageChange,
     onNameChange,
+    onKindChange,
     onReloadGuard,
     onRequiredFieldChange,
     onSeverityChange,
@@ -205,24 +209,19 @@ export function GuardSimpleBody(
     requiredFieldId,
     saving,
     staleConflict,
+    mode,
   } = props;
+  const isStatusPath = kind === "status_path";
+  const fitsOne = guardFitsSimple({ kind, conditions });
+  const detailMode = !isStatusPath && (simple.detailed || !fitsOne);
   const id = useId();
   const [pointing, setPointing] = useState<"condition" | "required" | null>(
     null,
   );
   const [want, setWant] = useState<"fires" | "passes" | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
 
   if (!simple.started) {
-    return (
-      <>
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-        />
-        <StartCards allFields={allFields} simple={simple} />
-      </>
-    );
+    return <StartCards allFields={allFields} simple={simple} />;
   }
 
   const condition = conditions[0];
@@ -399,161 +398,206 @@ export function GuardSimpleBody(
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <div className="order-2 flex min-w-0 flex-col gap-3 xl:order-1">
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-          onStartOver={simple.onStartOver}
-          disabled={saving}
-        />
-        <BuilderBlock
-          kind="if"
-          state={
-            conditionDone ? "done" : target === "condition" ? "active" : "empty"
-          }
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {chip(leftField?.name ?? "", !!leftField, "condition")}
-            {otherFields("condition")}
-            {leftField && condition ? (
-              <>
-                <NativeSelect
-                  aria-label="Comparison"
-                  className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                  value={condition.operator}
-                  disabled={saving}
-                  onChange={(event) =>
-                    onConditionChange(0, {
-                      ...condition,
-                      operator: event.target.value as typeof condition.operator,
-                    })
-                  }
-                >
-                  {operators.map((op) => (
-                    <NativeSelectOption key={op} value={op}>
-                      {GUARD_OPERATOR_WORDS[op]}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                {unary ? null : (
-                  <div className="w-40 max-w-full">
-                    <ConditionValueInput
-                      id={`${id}-value`}
-                      ariaLabel="Value"
-                      leftField={leftField}
-                      value={condition.rightLiteral}
+        {simple.onStartOver ? (
+          <StartOverButton onClick={simple.onStartOver} disabled={saving} />
+        ) : null}
+        {isStatusPath ? (
+          <BuilderBlock kind="then" label="Status moves" state="active">
+            {simple.statusPath}
+          </BuilderBlock>
+        ) : null}
+        {isStatusPath ? null : (
+          <BuilderBlock
+            kind="if"
+            state={
+              conditionDone
+                ? "done"
+                : target === "condition"
+                  ? "active"
+                  : "empty"
+            }
+          >
+            {detailMode ? (
+              simple.conditionRows
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                {chip(leftField?.name ?? "", !!leftField, "condition")}
+                {otherFields("condition")}
+                {leftField && condition ? (
+                  <>
+                    <NativeSelect
+                      aria-label="Comparison"
+                      className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      value={condition.operator}
                       disabled={saving}
-                      assignableUsers={assignableUsers}
-                      onChange={(next) =>
+                      onChange={(event) =>
                         onConditionChange(0, {
                           ...condition,
-                          rightLiteral: next,
+                          operator: event.target
+                            .value as typeof condition.operator,
                         })
                       }
-                    />
-                  </div>
+                    >
+                      {operators.map((op) => (
+                        <NativeSelectOption key={op} value={op}>
+                          {GUARD_OPERATOR_WORDS[op]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    {unary ? null : (
+                      <div className="w-40 max-w-full">
+                        <ConditionValueInput
+                          id={`${id}-value`}
+                          ariaLabel="Value"
+                          leftField={leftField}
+                          value={condition.rightLiteral}
+                          disabled={saving}
+                          assignableUsers={assignableUsers}
+                          onChange={(next) =>
+                            onConditionChange(0, {
+                              ...condition,
+                              rightLiteral: next,
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground text-xs">
+                    Point at a field on the sample record.
+                  </span>
                 )}
-              </>
-            ) : (
-              <span className="text-muted-foreground text-xs">
-                Point at a field on the sample record.
-              </span>
+              </div>
             )}
-          </div>
-          {conditionsError ? (
-            <FieldInlineAlert message={conditionsError} />
-          ) : null}
-        </BuilderBlock>
+            {conditionsError && !detailMode ? (
+              <FieldInlineAlert message={conditionsError} />
+            ) : null}
+          </BuilderBlock>
+        )}
 
-        <BuilderBlock kind="then" state={conditionDone ? "active" : "dimmed"}>
-          {isRequire ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm">Require</span>
-              {chip(requiredField?.name ?? "", !!requiredField, "required")}
-              {otherFields("required")}
+        {isStatusPath ? null : (
+          <BuilderBlock
+            kind="then"
+            state={conditionDone || detailMode ? "active" : "dimmed"}
+          >
+            {isRequire ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">Require</span>
+                {chip(requiredField?.name ?? "", !!requiredField, "required")}
+                {otherFields("required")}
+              </div>
+            ) : null}
+            {requiredFieldError ? (
+              <FieldInlineAlert message={requiredFieldError} />
+            ) : null}
+            <fieldset className="flex flex-col gap-1">
+              <legend className="sr-only">What happens</legend>
+              <RadioGroup
+                value={severity}
+                disabled={saving}
+                className="gap-1"
+                onValueChange={(value) =>
+                  onSeverityChange(value as typeof severity)
+                }
+              >
+                <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                  <RadioGroupItem value="refuse" />
+                  <span>Don&apos;t allow saving</span>
+                </label>
+                <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                  <RadioGroupItem value="warn" />
+                  <span>Just warn</span>
+                </label>
+              </RadioGroup>
+            </fieldset>
+            <div ref={messageContainerRef} className="flex flex-col gap-1.5">
+              <label htmlFor={`${id}-message`} className="text-xs font-medium">
+                Message people see
+              </label>
+              <Input
+                id={`${id}-message`}
+                type="text"
+                maxLength={200}
+                value={message}
+                disabled={saving}
+                placeholder="For example: Amount is too high"
+                onChange={(event) => onMessageChange(event.target.value)}
+                aria-invalid={messageError ? true : undefined}
+              />
+              {messageError ? (
+                <FieldInlineAlert message={messageError} />
+              ) : null}
             </div>
-          ) : null}
-          {requiredFieldError ? (
-            <FieldInlineAlert message={requiredFieldError} />
-          ) : null}
-          <fieldset className="flex flex-col gap-1">
-            <legend className="sr-only">What happens</legend>
-            <RadioGroup
-              value={severity}
+          </BuilderBlock>
+        )}
+
+        <MoreOptions forceOpen={!!nameError}>
+          <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-name`} className="text-xs font-medium">
+              Name
+            </label>
+            <Input
+              id={`${id}-name`}
+              type="text"
+              maxLength={120}
+              value={name}
               disabled={saving}
+              placeholder="Named after what it checks"
+              onChange={(event) => onNameChange(event.target.value)}
+              aria-invalid={nameError ? true : undefined}
+            />
+            {nameError ? <FieldInlineAlert message={nameError} /> : null}
+          </div>
+          <label className="flex min-h-11 items-center gap-2.5 text-sm xl:min-h-8">
+            <Switch
+              size="sm"
+              checked={enabled}
+              disabled={saving}
+              onCheckedChange={onEnabledChange}
+            />
+            <span>On</span>
+          </label>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-xs font-medium">Kind of check</legend>
+            <RadioGroup
+              value={kind}
+              disabled={saving || (mode === "edit" && isStatusPath)}
               className="gap-1"
-              onValueChange={(value) =>
-                onSeverityChange(value as typeof severity)
-              }
+              onValueChange={(value) => onKindChange(value as typeof kind)}
             >
               <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-                <RadioGroupItem value="refuse" />
-                <span>Don&apos;t allow saving</span>
+                <RadioGroupItem value="condition" />
+                <span>Check a condition</span>
               </label>
               <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-                <RadioGroupItem value="warn" />
-                <span>Just warn</span>
+                <RadioGroupItem value="required_when" />
+                <span>Require a field</span>
+              </label>
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                <RadioGroupItem
+                  value="status_path"
+                  disabled={saving || mode === "edit"}
+                />
+                <span>Allow status moves</span>
               </label>
             </RadioGroup>
           </fieldset>
-          <div ref={messageContainerRef} className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-message`} className="text-xs font-medium">
-              Message people see
-            </label>
-            <Input
-              id={`${id}-message`}
-              type="text"
-              maxLength={200}
-              value={message}
+          {!isStatusPath && fitsOne ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 self-start text-xs xl:min-h-8"
               disabled={saving}
-              placeholder="For example: Amount is too high"
-              onChange={(event) => onMessageChange(event.target.value)}
-              aria-invalid={messageError ? true : undefined}
-            />
-            {messageError ? <FieldInlineAlert message={messageError} /> : null}
-          </div>
-        </BuilderBlock>
-
-        <div className="flex flex-col gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-11 self-start text-xs xl:min-h-8"
-            aria-expanded={moreOpen || !!nameError}
-            onClick={() => setMoreOpen(!moreOpen)}
-          >
-            More options
-          </Button>
-          {moreOpen || nameError ? (
-            <div className="flex flex-col gap-3">
-              <div ref={nameContainerRef} className="flex flex-col gap-1.5">
-                <label htmlFor={`${id}-name`} className="text-xs font-medium">
-                  Name
-                </label>
-                <Input
-                  id={`${id}-name`}
-                  type="text"
-                  maxLength={120}
-                  value={name}
-                  disabled={saving}
-                  placeholder="Named after what it checks"
-                  onChange={(event) => onNameChange(event.target.value)}
-                  aria-invalid={nameError ? true : undefined}
-                />
-                {nameError ? <FieldInlineAlert message={nameError} /> : null}
-              </div>
-              <label className="flex min-h-11 items-center gap-2.5 text-sm xl:min-h-8">
-                <Switch
-                  size="sm"
-                  checked={enabled}
-                  disabled={saving}
-                  onCheckedChange={onEnabledChange}
-                />
-                <span>On</span>
-              </label>
-            </div>
+              onClick={() => simple.onDetailedChange(!simple.detailed)}
+            >
+              {simple.detailed
+                ? "Back to one simple condition"
+                : "Compare two fields or add conditions"}
+            </Button>
           ) : null}
-        </div>
+        </MoreOptions>
 
         {staleConflict ? (
           <div
@@ -579,24 +623,26 @@ export function GuardSimpleBody(
         {formError ? <FieldInlineAlert message={formError} /> : null}
       </div>
 
-      <div className="order-1 min-w-0 max-xl:max-h-72 max-xl:overflow-y-auto xl:sticky xl:top-0 xl:order-2 xl:self-start">
-        <SampleRecord
-          rows={shownRows}
-          live={simple.sampleLive}
-          banner={banner}
-          invalidFieldIds={invalid}
-          onPick={target ? pick : undefined}
-          pickLabel={
-            target === "required"
-              ? "Choose the field to require."
-              : "Choose the field to check."
-          }
-          selectedFieldIds={[
-            ...(leftField ? [leftField.id] : []),
-            ...(requiredField ? [requiredField.id] : []),
-          ]}
-        />
-      </div>
+      {detailMode || isStatusPath ? null : (
+        <div className="order-1 min-w-0 max-xl:max-h-72 max-xl:overflow-y-auto xl:sticky xl:top-0 xl:order-2 xl:self-start">
+          <SampleRecord
+            rows={shownRows}
+            live={simple.sampleLive}
+            banner={banner}
+            invalidFieldIds={invalid}
+            onPick={target ? pick : undefined}
+            pickLabel={
+              target === "required"
+                ? "Choose the field to require."
+                : "Choose the field to check."
+            }
+            selectedFieldIds={[
+              ...(leftField ? [leftField.id] : []),
+              ...(requiredField ? [requiredField.id] : []),
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }
