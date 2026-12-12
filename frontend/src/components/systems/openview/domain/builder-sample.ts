@@ -110,6 +110,7 @@ export function sampleForVerdict(
   values: Readonly<Record<string, unknown>>,
   condition: GuardConditionDraft | undefined,
   want: "fires" | "passes",
+  field?: OpenViewDataSourceField,
 ): Record<string, unknown> {
   const next = { ...values };
   if (!condition || condition.rightMode !== "literal" || !condition.leftFieldId)
@@ -117,7 +118,7 @@ export function sampleForVerdict(
   const limit = Number(condition.rightLiteral);
   const numeric =
     condition.rightLiteral.trim() !== "" && Number.isFinite(limit);
-  const field = condition.leftFieldId;
+  const fieldId = condition.leftFieldId;
   const fires = want === "fires";
   if (numeric) {
     const step = Math.max(1, Math.abs(limit) * 0.2);
@@ -132,19 +133,24 @@ export function sampleForVerdict(
       "!=": fires ? above : limit,
     };
     const picked = table[condition.operator];
-    if (picked !== undefined) next[field] = Math.round(picked);
+    if (picked !== undefined) next[fieldId] = Math.round(picked);
     return next;
   }
   if (condition.operator === "=" || condition.operator === "!=") {
     const equal = (condition.operator === "=") === fires;
-    next[field] = equal
+    const other = field
+      ? selectOptions(field).find(
+          (option) => option.id !== condition.rightLiteral,
+        )?.id
+      : undefined;
+    next[fieldId] = equal
       ? condition.rightLiteral
-      : `${condition.rightLiteral} (other)`;
+      : (other ?? `${condition.rightLiteral} (other)`);
     return next;
   }
   if (condition.operator === "empty" || condition.operator === "not_empty") {
     const empty = (condition.operator === "empty") === fires;
-    next[field] = empty ? null : "Filled";
+    next[fieldId] = empty ? null : "Filled";
   }
   return next;
 }

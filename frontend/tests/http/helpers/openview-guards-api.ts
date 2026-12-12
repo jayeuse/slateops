@@ -297,9 +297,9 @@ export async function installGuardsApi(
     : [];
 
   if (!options.plainBuilder) {
-    await page.addInitScript(() => {
-      window.localStorage.setItem("slateops-builder-advanced", "on");
-    });
+    await page.addInitScript((key) => {
+      window.localStorage.setItem(key, "on");
+    }, `slateops-builder-advanced:${guardIds.user}`);
   }
   await installCalculatedFieldsApi(page, {
     ...options,

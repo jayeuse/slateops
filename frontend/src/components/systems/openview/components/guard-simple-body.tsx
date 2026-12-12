@@ -22,6 +22,7 @@ import {
 import { evaluateGuardPreview } from "../domain/guard-preview";
 import { getGuardPresets, type GuardPresetId } from "../domain/guard-presets";
 import { conditionForField } from "../domain/guard-simple";
+import { selectOptions } from "../domain/record-form";
 import {
   GUARD_OPERATOR_WORDS,
   guardOperatorsForType,
@@ -219,17 +220,23 @@ export function GuardSimpleBody(
 
   const baseValues = sampleValues(simple.sampleRows);
   const values = want
-    ? sampleForVerdict(baseValues, condition, want)
+    ? sampleForVerdict(baseValues, condition, want, leftField)
     : baseValues;
-  const shownRows = simple.sampleRows.map((row) =>
-    values[row.fieldId] === row.value
-      ? row
-      : {
-          ...row,
-          value: values[row.fieldId],
-          text: sampleText(values[row.fieldId]),
-        },
-  );
+  const shownRows = simple.sampleRows.map((row) => {
+    if (values[row.fieldId] === row.value) return row;
+    const rowField = allFields.find((f) => f.id === row.fieldId);
+    const label =
+      rowField && row.type === "select"
+        ? selectOptions(rowField).find(
+            (option) => option.id === values[row.fieldId],
+          )?.label
+        : undefined;
+    return {
+      ...row,
+      value: values[row.fieldId],
+      text: label ?? sampleText(values[row.fieldId]),
+    };
+  });
   const verdict = evaluateGuardPreview({
     kind,
     match: "all",
@@ -258,6 +265,32 @@ export function GuardSimpleBody(
       .map((row) => row.fieldId),
   );
 
+  const rowIds = new Set(simple.sampleRows.map((row) => row.fieldId));
+  const withoutRow = (which: "condition" | "required") =>
+    allFields.filter(
+      (field) =>
+        !rowIds.has(field.id) &&
+        (which === "required"
+          ? isGuardRequiredTargetField(field)
+          : isGuardConditionField(field)),
+    );
+  const otherFields = (which: "condition" | "required") =>
+    target === which && withoutRow(which).length > 0 ? (
+      <NativeSelect
+        aria-label="Or choose another field"
+        className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+        value=""
+        onChange={(event) => pick(event.target.value)}
+      >
+        <NativeSelectOption value="">Other fields…</NativeSelectOption>
+        {withoutRow(which).map((field) => (
+          <NativeSelectOption key={field.id} value={field.id}>
+            {field.name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    ) : null;
+
   const banner = (
     <div className="flex flex-col gap-1.5">
       {verdict === "fires" ? (
@@ -275,10 +308,14 @@ export function GuardSimpleBody(
         </p>
       ) : (
         <p className="text-muted-foreground bg-muted rounded-[var(--radius)] px-3 py-2 text-xs">
-          Finish the check to see what it does to this record.
+          {!conditionDone
+            ? "Finish the check to see what it does to this record."
+            : want
+              ? "This preview can't tell for this kind of value."
+              : "Choose a record below to see what the check does."}
         </p>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div className={cn("flex flex-wrap gap-1.5", !conditionDone && "hidden")}>
         {(
           [
             [
@@ -350,6 +387,7 @@ export function GuardSimpleBody(
         >
           <div className="flex flex-wrap items-center gap-2">
             {chip(leftField?.name ?? "", !!leftField, "condition")}
+            {otherFields("condition")}
             {leftField && condition ? (
               <>
                 <NativeSelect
@@ -405,6 +443,7 @@ export function GuardSimpleBody(
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm">Require</span>
               {chip(requiredField?.name ?? "", !!requiredField, "required")}
+              {otherFields("required")}
             </div>
           ) : null}
           {requiredFieldError ? (

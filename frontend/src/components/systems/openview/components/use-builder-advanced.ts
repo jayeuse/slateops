@@ -2,15 +2,14 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-const KEY = "slateops-builder-advanced";
+import { useAdmittedWorkspaceScope } from "../../shared/runtime/workspace-identity";
+
+const KEY_PREFIX = "slateops-builder-advanced";
 const listeners = new Set<() => void>();
 
-function read(): boolean {
-  try {
-    return window.localStorage.getItem(KEY) === "on";
-  } catch {
-    return false;
-  }
+/** One key for each signed-in person, so a shared browser keeps each choice. */
+export function builderAdvancedKey(userId: string | null | undefined): string {
+  return `${KEY_PREFIX}:${userId ?? "anonymous"}`;
 }
 
 function subscribe(listener: () => void) {
@@ -21,19 +20,33 @@ function subscribe(listener: () => void) {
 }
 
 /**
- * Whether this browser shows the builders in their full, technical form. Off
- * by default; stored on the device (the same place as the appearance choices).
+ * Whether this person sees the builders in their full, technical form. Off by
+ * default; stored in the browser under the person's own key.
  */
 export function useBuilderAdvanced(): [boolean, (next: boolean) => void] {
-  const advanced = useSyncExternalStore(subscribe, read, () => false);
-  const setAdvanced = useCallback((next: boolean) => {
-    try {
-      if (next) window.localStorage.setItem(KEY, "on");
-      else window.localStorage.removeItem(KEY);
-    } catch {
-      /* storage blocked: the choice lasts until the page closes */
-    }
-    for (const listener of listeners) listener();
-  }, []);
+  const key = builderAdvancedKey(useAdmittedWorkspaceScope()?.user_id);
+  const advanced = useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return window.localStorage.getItem(key) === "on";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const setAdvanced = useCallback(
+    (next: boolean) => {
+      try {
+        if (next) window.localStorage.setItem(key, "on");
+        else window.localStorage.removeItem(key);
+      } catch {
+        /* storage blocked: the choice lasts until the page closes */
+      }
+      for (const listener of listeners) listener();
+    },
+    [key],
+  );
   return [advanced, setAdvanced];
 }

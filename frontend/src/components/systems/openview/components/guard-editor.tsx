@@ -773,10 +773,9 @@ export function GuardEditor({
   const [presetApplied, setPresetApplied] = useState(false);
   const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
   const [escalated, setEscalated] = useState(false);
-  const [started, setStarted] = useState(mode === "edit");
+  const [startedByCard, setStarted] = useState(mode === "edit");
   const fitsSimple = guardFitsSimple({ kind, conditions });
   const simpleView = !advancedPref && !escalated && fitsSimple;
-  const sample = useSampleRecord(moduleId, allFields, simpleView && started);
 
   const targetsQuery = useQuery(
     ruleTargetsOptions(
@@ -828,6 +827,11 @@ export function GuardEditor({
     enabled !== initialDraft.enabled ||
     JSON.stringify(conditions) !== JSON.stringify(initialDraft.conditions) ||
     JSON.stringify(moves) !== JSON.stringify(initialDraft.moves);
+
+  // Typing in the full form counts as started, so going back to the plain
+  // builder never hides a draft behind the choose-first cards.
+  const started = startedByCard || isDirty;
+  const sample = useSampleRecord(moduleId, allFields, simpleView && started);
 
   const showExamples =
     mode === "create" &&

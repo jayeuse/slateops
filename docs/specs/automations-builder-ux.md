@@ -1,6 +1,6 @@
 # Automations: builders for non-technical users (UX)
 
-> **Status: proposed (2026-12-12).**
+> **Status: in progress (2026-12-12). Slice UX1 (Check builder) built, awaiting owner review.**
 
 Presentation redesign of the four Automations builders (calculated field, link, guard, rule) so a person with weak tech skills finishes a common setup alone. The engine, payloads, `rule-words.ts`, `guard-words.ts` and the Build to Write round trip (AC-B2, AC-B3 of [automations-calculated-fields-ui](automations-calculated-fields-ui.md)) do not change.
 
