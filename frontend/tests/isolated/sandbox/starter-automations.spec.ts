@@ -94,14 +94,20 @@ test("AP-10: every organization template has 1-3 starters that name only its own
     );
     const moduleOf = (key: string) => {
       const moduleDefinition = modules.get(key);
-      expect(moduleDefinition, `${template.name}: module ${key}`).toBeDefined();
+      expect(
+        moduleDefinition,
+        `${template.name}: module ${key}`,
+      ).not.toBeUndefined();
       return moduleDefinition!;
     };
     const fieldOf = (moduleKey: string, fieldKey: string) => {
       const field = moduleOf(moduleKey).fields.find(
         (item) => item.id === templateFieldId(moduleKey, fieldKey),
       );
-      expect(field, `${template.name}: ${moduleKey}.${fieldKey}`).toBeDefined();
+      expect(
+        field,
+        `${template.name}: ${moduleKey}.${fieldKey}`,
+      ).not.toBeUndefined();
       return field!;
     };
     const names = new Set<string>();
