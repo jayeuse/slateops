@@ -12,7 +12,11 @@ import {
 import { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { recordSaveErrorMessage } from "../adapters/guards-api";
-import type { OpenViewDataSource, OpenViewRecord } from "../adapters/views-api";
+import type {
+  OpenViewDataSource,
+  OpenViewDataSourceField,
+  OpenViewRecord,
+} from "../adapters/views-api";
 import {
   assignOpenViewRecordLink,
   getOpenViewRecord,
@@ -32,9 +36,29 @@ import {
   recordPageDenial,
   fieldsFirstPageOptions,
 } from "../adapters/openview-queries";
-import { openViewRecordTitle } from "../domain/record-display";
+import {
+  openViewRecordFieldValue,
+  openViewRecordTitle,
+} from "../domain/record-display";
+import {
+  LINK_BATCH_LIMIT,
+  linkCellText,
+  linkDoneMessage,
+  linkExtraFields,
+  linkQueue,
+  linkStopMessage,
+} from "../domain/link-table";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -79,6 +103,8 @@ type RelationshipLinkState = {
     check: RelationshipWriteCheck,
   ) => void;
   invalidateLinks: () => void;
+  /** Read the links again now, so a picker that stays open drops linked rows. */
+  refreshLinks: () => Promise<void>;
 };
 
 type RecordLinksPanelProps = {
@@ -184,6 +210,31 @@ function LinkedRecordName({
   );
 }
 
+/** The extra target-field cells of a linked record; it reads the record cache. */
+function LinkedRecordCells({
+  recordId,
+  columns,
+}: {
+  recordId: string;
+  columns: readonly OpenViewDataSourceField[];
+}) {
+  const linked = useQuery({
+    queryKey: linkKeys.record(recordId),
+    queryFn: () => getOpenViewRecord(recordId),
+    retry: false,
+  });
+  return columns.map((column) => (
+    <TableCell
+      key={column.id}
+      className="text-muted-foreground hidden min-w-0 wrap-anywhere sm:table-cell"
+    >
+      {linked.data
+        ? linkCellText(openViewRecordFieldValue(linked.data, column))
+        : "—"}
+    </TableCell>
+  ));
+}
+
 function LinkPicker({
   field,
   record,
@@ -212,6 +263,14 @@ function LinkPicker({
   );
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  // Several records can be picked at once; the order is the order of saving.
+  const [picked, setPicked] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [running, setRunning] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const pickedTitles = useRef(new Map<string, string>());
   const mounted = useRef(true);
   const searchId = `link-search-${field.id}`;
   useEffect(() => {
@@ -233,6 +292,7 @@ function LinkPicker({
     fields.find((item) => item.id === target?.titleFieldId) ??
     fields.find((item) => SEARCHABLE.has(item.type)) ??
     fields[0];
+  const extraFields = linkExtraFields(fields, titleField?.id);
   const client = useQueryClient();
   const [resultOffset, setResultOffset] = useState(0);
   const results = useQuery({
@@ -255,9 +315,9 @@ function LinkPicker({
         definition: {
           version: 1,
           logic: "and",
-          columns: titleField
-            ? [{ fieldId: titleField.id, expectedType: titleField.type }]
-            : [],
+          columns: [titleField, ...extraFields].flatMap((item) =>
+            item ? [{ fieldId: item.id, expectedType: item.type }] : [],
+          ),
           filters: [],
           sort: [],
           deleted: "exclude",
@@ -321,22 +381,24 @@ function LinkPicker({
   });
   const takenIds = new Set(taken.data ?? []);
 
-  const reconcileLink = async (check: RelationshipWriteCheck) => {
+  /** What an authoritative read says about a link whose save was uncertain. */
+  const reconcileLink = async (
+    check: RelationshipWriteCheck,
+  ): Promise<"saved" | "missing" | "unknown" | "stale"> => {
     try {
       const refreshed = await linkState.readLinks(check);
-      if (linkState.getWriteCheck()?.id !== check.id) return;
+      if (linkState.getWriteCheck()?.id !== check.id) return "stale";
       linkState.storeLinks(refreshed, check);
       if (containsRelationship(refreshed, check)) {
         linkState.setWriteCheck(null);
-        if (mounted.current) {
-          setError("");
-          onLinked(`Linked in ${field.name}.`);
-        }
-        return;
+        if (mounted.current) setError("");
+        return "saved";
       }
       linkState.setWriteCheck({ ...check, state: "retry" });
+      return "missing";
     } catch {
       // Keep the unknown result guarded until an authoritative read succeeds.
+      return "unknown";
     }
   };
 
@@ -355,15 +417,29 @@ function LinkPicker({
     setPendingId(nextCheck.targetRecordId);
     setError("");
     try {
-      await reconcileLink(nextCheck);
+      const outcome = await reconcileLink(nextCheck);
+      if (outcome === "saved" && mounted.current)
+        onLinked(`Linked in ${field.name}.`);
     } finally {
       setPendingId(null);
     }
   };
 
-  const choose = async (targetRecordId: string) => {
+  /**
+   * Save one link. "unconfirmed" means the save may or may not have happened;
+   * the write check then holds the retry or check-again state.
+   */
+  const linkOne = async (
+    targetRecordId: string,
+  ): Promise<
+    | { status: "saved" }
+    | { status: "failed"; message: string }
+    | { status: "unconfirmed" }
+    | { status: "skipped" }
+  > => {
     const unresolved = linkState.getWriteCheck();
-    if (pendingId !== null || hasUnresolvedWrite(unresolved)) return;
+    if (pendingId !== null || hasUnresolvedWrite(unresolved))
+      return { status: "skipped" };
     const check: RelationshipWriteCheck = {
       id: crypto.randomUUID(),
       state: "writing",
@@ -392,13 +468,17 @@ function LinkPicker({
         });
       linkState.setWriteCheck(null);
       linkState.invalidateLinks();
-      if (mounted.current) onLinked(`Linked in ${field.name}.`);
+      return { status: "saved" };
     } catch (caught) {
       if (isBusyRelationship(caught)) {
         const uncertain = { ...check, state: "unknown" as const };
         linkState.setWriteCheck(uncertain);
-        await reconcileLink(uncertain);
-        return;
+        const outcome = await reconcileLink(uncertain);
+        if (outcome === "saved") {
+          linkState.invalidateLinks();
+          return { status: "saved" };
+        }
+        return { status: "unconfirmed" };
       }
       linkState.setWriteCheck(null);
       const message =
@@ -407,9 +487,75 @@ function LinkPicker({
         /already has a relationship source/i.test(caught.details)
           ? "That record is already linked from another record in this field. Remove that link first."
           : recordSaveErrorMessage(caught, "The link could not be saved.");
-      if (mounted.current) setError(message);
+      return { status: "failed", message };
     } finally {
       setPendingId(null);
+    }
+  };
+
+  const choose = async (targetRecordId: string) => {
+    const outcome = await linkOne(targetRecordId);
+    if (!mounted.current) return;
+    if (outcome.status === "saved") onLinked(`Linked in ${field.name}.`);
+    else if (outcome.status === "failed") setError(outcome.message);
+  };
+
+  const togglePicked = (row: OpenViewRecord, on: boolean) => {
+    const title = openViewRecordTitle(row, titleField?.id);
+    pickedTitles.current.set(row.id, title);
+    setNote("");
+    setPicked((current) =>
+      on
+        ? current.includes(row.id) || current.length >= LINK_BATCH_LIMIT
+          ? current
+          : [...current, row.id]
+        : current.filter((id) => id !== row.id),
+    );
+  };
+
+  /** Save the picked records one at a time; stop at the first that fails. */
+  const linkPicked = async () => {
+    const queue = linkQueue(picked, linkedIds);
+    if (queue.length === 0 || running) return;
+    setNote("");
+    setError("");
+    let saved = 0;
+    setRunning({ done: 0, total: queue.length });
+    try {
+      for (const id of queue) {
+        const outcome = await linkOne(id);
+        if (!mounted.current) return;
+        if (outcome.status === "saved") {
+          saved += 1;
+          setRunning({ done: saved, total: queue.length });
+          setPicked((current) => current.filter((item) => item !== id));
+          continue;
+        }
+        if (saved > 0) await linkState.refreshLinks();
+        const title = pickedTitles.current.get(id) ?? "That record";
+        if (outcome.status === "failed")
+          setError(
+            linkStopMessage({
+              saved,
+              total: queue.length,
+              title,
+              reason: outcome.message,
+            }),
+          );
+        else
+          setNote(
+            linkStopMessage({
+              saved,
+              total: queue.length,
+              title,
+              reason: null,
+            }),
+          );
+        return;
+      }
+      onLinked(linkDoneMessage(saved, field.name));
+    } finally {
+      if (mounted.current) setRunning(null);
     }
   };
 
@@ -437,6 +583,26 @@ function LinkPicker({
     (row) =>
       row.id !== record.id && !linkedIds.has(row.id) && !takenIds.has(row.id),
   );
+  const multi = field.multipleTargets;
+  const busy = pendingId !== null || unresolvedCheck || running !== null;
+  const allPicked =
+    rows.length > 0 && rows.every((row) => picked.includes(row.id));
+  const toggleAll = (on: boolean) => {
+    setNote("");
+    for (const row of rows)
+      pickedTitles.current.set(
+        row.id,
+        openViewRecordTitle(row, titleField?.id),
+      );
+    setPicked((current) =>
+      on
+        ? [
+            ...current,
+            ...rows.map((row) => row.id).filter((id) => !current.includes(id)),
+          ].slice(0, LINK_BATCH_LIMIT)
+        : current.filter((id) => !rows.some((row) => row.id === id)),
+    );
+  };
   return (
     <div className="bg-muted/40 flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border p-3">
       <form
@@ -505,7 +671,7 @@ function LinkPicker({
           variant="ghost"
           className="min-h-11"
           onClick={onCancel}
-          disabled={unresolvedCheck}
+          disabled={unresolvedCheck || running !== null}
         >
           Cancel
         </Button>
@@ -535,6 +701,11 @@ function LinkPicker({
             </Button>
           ) : null}
         </div>
+      ) : null}
+      {note ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          {note}
+        </p>
       ) : null}
       {currentCheck?.operation === "link" &&
       currentCheck.fieldId === field.id &&
@@ -570,42 +741,95 @@ function LinkPicker({
             : "No records to link. Records already linked from another record are not listed. Try another search."}
         </p>
       ) : (
-        <ul
-          className="divide-y"
-          aria-label={`Records to link in ${field.name}`}
-        >
-          {rows.map((row) => {
-            const title = openViewRecordTitle(row, titleField?.id);
-            return (
-              <li
-                key={row.id}
-                className="flex min-w-0 items-center justify-between gap-3 py-2"
-              >
-                <span className="min-w-0 text-sm wrap-anywhere">{title}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 shrink-0"
-                  aria-label={
-                    pendingId === row.id && currentCheck?.state === "unknown"
-                      ? `Checking whether ${title} was saved`
-                      : `${retryTargetId === row.id ? "Try again to link" : "Link"} ${title}`
-                  }
-                  disabled={pendingId !== null || unresolvedCheck}
-                  onClick={() => void choose(row.id)}
+        <Table aria-label={`Records to link in ${field.name}`}>
+          <TableHeader>
+            <TableRow>
+              {multi ? (
+                <TableHead className="w-11 p-0">
+                  <label className="flex min-h-11 min-w-11 items-center justify-center">
+                    <Checkbox
+                      aria-label="Select all records on this page"
+                      checked={allPicked}
+                      disabled={busy}
+                      onCheckedChange={(on) => toggleAll(on)}
+                    />
+                  </label>
+                </TableHead>
+              ) : null}
+              <TableHead>{titleField?.name ?? "Record"}</TableHead>
+              {extraFields.map((extra) => (
+                <TableHead key={extra.id} className="hidden sm:table-cell">
+                  {extra.name}
+                </TableHead>
+              ))}
+              <TableHead className="w-24">
+                <span className="sr-only">Action</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => {
+              const title = openViewRecordTitle(row, titleField?.id);
+              const isPicked = picked.includes(row.id);
+              return (
+                <TableRow
+                  key={row.id}
+                  data-state={isPicked ? "selected" : undefined}
                 >
-                  {pendingId === row.id && currentCheck?.state === "unknown"
-                    ? "Checking…"
-                    : pendingId === row.id
-                      ? "Linking…"
-                      : retryTargetId === row.id
-                        ? "Try again"
-                        : "Link"}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+                  {multi ? (
+                    <TableCell className="w-11 p-0">
+                      <label className="flex min-h-11 min-w-11 items-center justify-center">
+                        <Checkbox
+                          aria-label={`Select ${title}`}
+                          checked={isPicked}
+                          disabled={
+                            busy ||
+                            (!isPicked && picked.length >= LINK_BATCH_LIMIT)
+                          }
+                          onCheckedChange={(on) => togglePicked(row, on)}
+                        />
+                      </label>
+                    </TableCell>
+                  ) : null}
+                  <TableCell className="min-w-0 text-sm wrap-anywhere whitespace-normal">
+                    {title}
+                  </TableCell>
+                  {extraFields.map((extra) => (
+                    <TableCell
+                      key={extra.id}
+                      className="text-muted-foreground hidden text-sm wrap-anywhere whitespace-normal sm:table-cell"
+                    >
+                      {linkCellText(openViewRecordFieldValue(row, extra))}
+                    </TableCell>
+                  ))}
+                  <TableCell className="text-right">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 shrink-0"
+                      aria-label={
+                        pendingId === row.id &&
+                        currentCheck?.state === "unknown"
+                          ? `Checking whether ${title} was saved`
+                          : `${retryTargetId === row.id ? "Try again to link" : "Link"} ${title}`
+                      }
+                      disabled={busy}
+                      onClick={() => void choose(row.id)}
+                    >
+                      {pendingId === row.id && currentCheck?.state === "unknown"
+                        ? "Checking…"
+                        : pendingId === row.id
+                          ? "Linking…"
+                          : retryTargetId === row.id
+                            ? "Try again"
+                            : "Link"}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
       {results.data?.pagination.hasMore ? (
         <Button
@@ -630,6 +854,46 @@ function LinkPicker({
         >
           Load more records to link
         </Button>
+      ) : null}
+      {multi && picked.length > 0 ? (
+        <div
+          role="group"
+          aria-label="Selected records"
+          className="bg-card sticky bottom-0 flex flex-wrap items-center gap-2 rounded-[var(--radius)] border p-2"
+        >
+          <span className="text-sm" aria-live="polite">
+            {picked.length} selected
+          </span>
+          {picked.length >= LINK_BATCH_LIMIT ? (
+            <span className="text-muted-foreground text-xs">
+              {`You can link up to ${LINK_BATCH_LIMIT} records at a time.`}
+            </span>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => {
+              setPicked([]);
+              setNote("");
+            }}
+          >
+            Clear
+          </Button>
+          <Button
+            type="button"
+            className="ml-auto min-h-11"
+            disabled={busy}
+            onClick={() => void linkPicked()}
+          >
+            {running
+              ? `Linking ${Math.min(running.done + 1, running.total)} of ${running.total}…`
+              : picked.length === 1
+                ? "Link 1 record"
+                : `Link ${picked.length} records`}
+          </Button>
+        </div>
       ) : null}
     </div>
   );
@@ -690,6 +954,15 @@ function FieldLinks({
   const targetSource = useOpenViewSource(dataSources, field.targetModuleId);
   const targetModuleId = targetSource?.id ?? null;
   const full = !field.multipleTargets && links.length > 0;
+  // The extra columns come from the record read each row already makes.
+  const targetFields = useQuery({
+    ...fieldsFirstPageOptions(targetModuleId ?? ""),
+    enabled: targetModuleId !== null && links.length > 0,
+  });
+  const extraFields = linkExtraFields(
+    targetFields.data?.items ?? [],
+    targetSource?.titleFieldId,
+  );
 
   const reconcileUnlink = async (check: RelationshipWriteCheck) => {
     try {
@@ -804,41 +1077,63 @@ function FieldLinks({
       {links.length === 0 ? (
         <p className="text-muted-foreground text-sm">No linked records.</p>
       ) : (
-        <ul className="divide-y">
-          {links.map((link) => (
-            <li
-              key={link.id}
-              className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm"
-            >
-              <LinkedRecordName
-                id={`${namePrefix}-${link.id}`}
-                recordId={link.targetRecordId}
-                homeModuleId={record.moduleId}
-                dataSources={dataSources}
-              />
+        <Table aria-label={`Linked records in ${field.name}`}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Record</TableHead>
+              {extraFields.map((extra) => (
+                <TableHead key={extra.id} className="hidden sm:table-cell">
+                  {extra.name}
+                </TableHead>
+              ))}
               {canChange ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11 shrink-0"
-                  aria-describedby={`${namePrefix}-${link.id}`}
-                  disabled={pendingId !== null || allWritesBlocked}
-                  onClick={() => void unlink(link)}
-                >
-                  {pendingId === link.id && fieldCheck?.state === "unknown"
-                    ? "Checking…"
-                    : pendingId === link.id
-                      ? "Removing…"
-                      : fieldCheck?.state === "retry" &&
-                          fieldCheck.operation === "unlink" &&
-                          fieldCheck.relationshipId === link.id
-                        ? "Try again"
-                        : "Remove link"}
-                </Button>
+                <TableHead className="w-28">
+                  <span className="sr-only">Action</span>
+                </TableHead>
               ) : null}
-            </li>
-          ))}
-        </ul>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {links.map((link) => (
+              <TableRow key={link.id}>
+                <TableCell className="min-w-0 text-sm whitespace-normal">
+                  <LinkedRecordName
+                    id={`${namePrefix}-${link.id}`}
+                    recordId={link.targetRecordId}
+                    homeModuleId={record.moduleId}
+                    dataSources={dataSources}
+                  />
+                </TableCell>
+                <LinkedRecordCells
+                  recordId={link.targetRecordId}
+                  columns={extraFields}
+                />
+                {canChange ? (
+                  <TableCell className="text-right">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11 shrink-0"
+                      aria-describedby={`${namePrefix}-${link.id}`}
+                      disabled={pendingId !== null || allWritesBlocked}
+                      onClick={() => void unlink(link)}
+                    >
+                      {pendingId === link.id && fieldCheck?.state === "unknown"
+                        ? "Checking…"
+                        : pendingId === link.id
+                          ? "Removing…"
+                          : fieldCheck?.state === "retry" &&
+                              fieldCheck.operation === "unlink" &&
+                              fieldCheck.relationshipId === link.id
+                            ? "Try again"
+                            : "Remove link"}
+                    </Button>
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {visibleError ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -1055,6 +1350,8 @@ export function RecordLinksPanel({
         refetchType: "none",
       });
     },
+    refreshLinks: () =>
+      client.invalidateQueries({ queryKey: linkKeys.links(record.id) }),
   };
   const changed = (message: string) => {
     void client.invalidateQueries({ queryKey: linkKeys.links(record.id) });
@@ -1125,17 +1422,26 @@ export function RecordLinksPanel({
       {incoming.length > 0 ? (
         <section className="flex min-w-0 flex-col gap-2 border-t py-3">
           <h3 className="text-sm font-medium">Linked from</h3>
-          <ul className="divide-y">
-            {incoming.map((link) => (
-              <li key={link.id} className="py-2 text-sm">
-                <LinkedRecordName
-                  recordId={link.sourceRecordId}
-                  homeModuleId={record.moduleId}
-                  dataSources={dataSources}
-                />
-              </li>
-            ))}
-          </ul>
+          <Table aria-label="Records linked from">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Record</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {incoming.map((link) => (
+                <TableRow key={link.id}>
+                  <TableCell className="min-w-0 text-sm whitespace-normal">
+                    <LinkedRecordName
+                      recordId={link.sourceRecordId}
+                      homeModuleId={record.moduleId}
+                      dataSources={dataSources}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </section>
       ) : null}
       {moreError ? (
