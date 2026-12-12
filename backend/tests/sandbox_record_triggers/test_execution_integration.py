@@ -13,12 +13,14 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.access.users.models import UserRole
+from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.platform.scheduling.models import InAppNotification
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.publications.models import SandboxPublication
 from app.systems.sandbox.record_triggers import execution as trigger_execution
 from app.systems.sandbox.record_triggers import runner
 from app.systems.sandbox.record_triggers.execution import (
@@ -26,6 +28,7 @@ from app.systems.sandbox.record_triggers.execution import (
     mark_claim_failed,
 )
 from app.systems.sandbox.record_triggers.models import (
+    RecordTrigger,
     RecordTriggerEvent,
     TriggerEventState,
 )
@@ -35,6 +38,7 @@ from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.record_versions import record_version
+from tests.sandbox_publications.support import bound_field, bound_module, publish_structure
 
 pytestmark = pytest.mark.integration
 
@@ -100,6 +104,7 @@ def test_record_mutations_enqueue_once_and_execute_with_automation_audit(
 ) -> None:
     actor, dept, module, title, status = _world(integration_owner_db)
     db = integration_owner_db
+    set_audit_actor(db, actor.id)
     rule = _add_rule(db, dept, module, status)
     record = create_record(
         RecordCreate(
@@ -290,7 +295,7 @@ def test_succeeded_event_drops_its_value_copies_and_a_retry_reads_them_dbi14(
     # retry decides from the same values even when the record has moved on; success clears them.
     db = integration_owner_db
     actor, dept, module, title, status = _world(db)
-    _add_rule(db, dept, module, status)
+    _add_rule(db, dept, module, status, when_kind="record-created")
     db.commit()
 
     record = create_record(
@@ -314,6 +319,8 @@ def test_succeeded_event_drops_its_value_copies_and_a_retry_reads_them_dbi14(
     assert event.state == TriggerEventState.PENDING
     assert event.values[str(title.id)] == "REQ-VALUES"
 
+    event.next_attempt_at = utc_now()
+    db.commit()
     retry = claim_due_events(db)[0]
     db.commit()
     assert retry.id == claim.id
@@ -412,8 +419,30 @@ def test_an_unmatched_schedule_event_terminalizes_with_no_runs(
     integration_owner_db: Session,
 ) -> None:
     # In-flight trigger schedules drain: automations skip them, terminal state writes no runs.
+    # The schedule event keeps its retired trigger subject so the subject check passes.
     db = integration_owner_db
-    _actor, _dept, module, title, _status = _world(db)
+    actor, _published = publish_structure(db)
+    module = bound_module(db, "sample-requests")
+    title = bound_field(db, "field", "sample-requests:sample-field-requests-title")
+    publication = db.scalar(
+        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
+    )
+    assert publication is not None
+    definition = RecordTrigger(
+        org_id=module.org_id,
+        publication_id=publication.id,
+        published_version_id=publication.version_id,
+        publisher_id=actor.id,
+        module_id=module.id,
+        name="Drain in-flight schedules",
+        enabled=True,
+        priority=0,
+        event_kind="schedule",
+        workspace_timezone="UTC",
+        condition_operator="all",
+    )
+    db.add(definition)
+    db.flush()
     record = Record(
         org_id=module.org_id,
         module_id=module.id,
@@ -424,6 +453,7 @@ def test_an_unmatched_schedule_event_terminalizes_with_no_runs(
     event = RecordTriggerEvent(
         org_id=module.org_id,
         module_id=module.id,
+        scheduled_trigger_id=definition.id,
         event_kind="schedule",
         changed_field_ids=[],
         values={},
@@ -448,6 +478,7 @@ def test_an_unmatched_schedule_event_terminalizes_with_no_runs(
     failing = RecordTriggerEvent(
         org_id=module.org_id,
         module_id=module.id,
+        scheduled_trigger_id=definition.id,
         event_kind="schedule",
         changed_field_ids=[],
         values={},
