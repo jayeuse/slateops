@@ -11,6 +11,7 @@ EXPECTED_DATABASE_USER = "slateops_owner"
 APPLICATION_TABLES = (
     "audit_logs",
     "audit_seals",
+    "automation_approvals",
     "automation_date_marks",
     "automation_posts",
     "automation_runs",
@@ -200,6 +201,7 @@ DELETE_ORDER = (
     "lifecycle_rate_limit_failures",
     "lifecycle_rate_limit_buckets",
     "sandbox_test_runs",
+    "automation_approvals",
     "automation_date_marks",
     "automation_posts",
     "automation_runs",
@@ -302,7 +304,7 @@ FROM public.users AS profile
 """
 _LOCK_APPLICATION_STATEMENT = """
 LOCK TABLE public.alembic_version, public.audit_logs, public.audit_seals,
- public.automation_date_marks,
+ public.automation_approvals, public.automation_date_marks,
  public.automation_posts, public.automation_runs, public.automations,
  public.backup_export_operations, public.backup_policies, public.backup_runs,
  public.update_statuses, public.installation_licenses,

@@ -169,6 +169,51 @@ class Automation(BaseModel):
     )
 
 
+class AutomationApproval(BaseModel):
+    """One target department's approval of an automation's cross-department create (A2)."""
+
+    __tablename__ = "automation_approvals"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_automation_approvals_org_id_id"),
+        UniqueConstraint(
+            "org_id",
+            "automation_id",
+            "department_id",
+            name="uq_automation_approvals_automation_department",
+        ),
+        ForeignKeyConstraint(
+            ["org_id", "automation_id"],
+            ["automations.org_id", "automations.id"],
+            name="fk_automation_approvals_automation_id_automations",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["org_id", "department_id"],
+            ["departments.org_id", "departments.id"],
+            name="fk_automation_approvals_department_id_departments",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "char_length(fingerprint) = 64",
+            name="ck_automation_approvals_fingerprint",
+        ),
+        Index("ix_automation_approvals_department", "org_id", "department_id"),
+    )
+
+    org_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    automation_id: Mapped[UUID] = mapped_column(nullable=False)
+    department_id: Mapped[UUID] = mapped_column(nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    approved_by: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, server_default=text("now()")
+    )
+
+
 class AutomationRun(Base):
     """One run per event and rule whose When matched (spec 2.2, unaudited)."""
 
