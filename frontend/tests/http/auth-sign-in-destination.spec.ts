@@ -38,7 +38,7 @@ async function installDestination(
     route.fulfill({ json: authMeBody(identity) }),
   );
   const dataSourceRequests: string[] = [];
-  const sandboxProbes: string[] = [];
+  const removedProbes: string[] = [];
   const loginRequests: unknown[] = [];
   await page.route("**/api/auth/login", (route) => {
     signedIn = true;
@@ -87,22 +87,16 @@ async function installDestination(
     });
   });
 
-  // The start check asks for one Test run, which needs the same access as
-  // the Sandbox document without downloading it.
+  // The removed Test list is never requested: admission is the role in
+  // /api/auth/me, and the Sandbox page reads the draft itself. Record any
+  // call so the destination tests prove the old probe stays dead.
   await page.route("**/api/sandbox/tests?**", (route) => {
-    sandboxProbes.push(new URL(route.request().url()).search);
-    return route.fulfill(
-      sandboxAccess
-        ? {
-            contentType: "application/json",
-            body: JSON.stringify({ items: [], total: 0 }),
-          }
-        : {
-            status: 403,
-            contentType: "application/json",
-            body: JSON.stringify({ detail: "Forbidden" }),
-          },
-    );
+    removedProbes.push(new URL(route.request().url()).search);
+    return route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Not found" }),
+    });
   });
   // The Sandbox page itself loads the document after navigation.
   const document = sandboxDocumentFromDesign(initialDesign);
@@ -129,7 +123,7 @@ async function installDestination(
           },
     ),
   );
-  return { dataSourceRequests, sandboxProbes, loginRequests, identity };
+  return { dataSourceRequests, removedProbes, loginRequests, identity };
 }
 
 async function signInWith(
@@ -137,6 +131,7 @@ async function signInWith(
   dataSources: DataSources,
   setupRequired = false,
   sandboxAccess = true,
+  role: "admin" | "member" | "guest" = "admin",
 ) {
   const requests = await installDestination(
     page,
@@ -144,6 +139,9 @@ async function signInWith(
     setupRequired,
     sandboxAccess,
   );
+  // Sandbox admission is the role in /api/auth/me: only an administrator
+  // opens it, so "without Sandbox access" is a non-admin identity.
+  requests.identity.role = role;
   await page.goto("/login");
   await page
     .getByLabel("Email or username", { exact: true })
@@ -156,13 +154,14 @@ async function signInWith(
 test("a first sign-in with nothing published opens the Sandbox", async ({
   page,
 }) => {
-  const { dataSourceRequests, sandboxProbes, loginRequests } = await signInWith(
+  const { dataSourceRequests, removedProbes, loginRequests } = await signInWith(
     page,
     "none",
   );
   await expect(page).toHaveURL(/\/sandbox$/);
   expect(dataSourceRequests[0]).toContain("limit=1");
-  expect(sandboxProbes[0]).toContain("limit=1");
+  // The start check sends no Test request; the Sandbox page loads the draft.
+  expect(removedProbes).toEqual([]);
   // The form posts the Email and Password fields and nothing else.
   expect(loginRequests).toEqual([
     { email: "owner@example.test", password: "correct horse battery" },
@@ -220,7 +219,7 @@ test("a sign-in tells the browser's other tabs that the account changed", async 
 test("a first sign-in without Sandbox access opens OpenView", async ({
   page,
 }) => {
-  await signInWith(page, "none", false, false);
+  await signInWith(page, "none", false, false, "member");
   await expect(page).toHaveURL(/\/openview$/);
 });
 
@@ -272,10 +271,8 @@ test("preferred landing sandbox opens an admitted route without rewriting prefer
   await page.goto("/login");
   await expect(page).toHaveURL(/\/sandbox$/);
   expect(writes).toBe(0);
-  // The start check reads one Test run; the Sandbox page then loads its own list.
-  expect(
-    fixture.sandboxProbes.filter((query) => query.startsWith("?limit=1&")),
-  ).toHaveLength(1);
+  // The start check sends no Test request; the Sandbox page then loads its own list.
+  expect(fixture.removedProbes).toEqual([]);
 });
 
 for (const failure of [
@@ -309,6 +306,8 @@ for (const failure of [
     await page.goto("/login");
     await expect(page).toHaveURL(/\/openview$/);
     expect(writes).toBe(0);
+    // Denial is the member role now, not a refused probe.
+    expect(fixture.removedProbes).toEqual([]);
   });
 }
 
@@ -475,10 +474,13 @@ for (const entry of ["/", "/login"] as const) {
         },
       });
     });
-    await page.route("**/api/sandbox/tests?**", async (route) => {
+    await page.route("**/api/views/data-sources?**", async (route) => {
       destination.enter();
       await destination.released;
-      await route.fulfill({ json: { items: [], total: 0 } });
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([], { limit: 1 })),
+      });
     });
     try {
       await page.goto("/setup");
