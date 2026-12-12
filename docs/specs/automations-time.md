@@ -1,6 +1,8 @@
 # Automations: time (S6)
 
 > **Status: in progress (2026-12-07).**
+>
+> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" rows below are superseded. References to the `record_trigger_*` tables below describe rows that the last migration of PR #156 drops or renames.
 
 Technical contract for slice S6 of the [automations plan](../plans/automations.md) (PR 3): EV-2 (date reached), EV-3 (monthly and day-of-month schedules, with daily and weekly), CF-4 (`TODAY()` and `DAYS(a, b)`), and the daily check of D15. It builds on the S4/S5 contract in [automations-engine](automations-engine.md) and the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md). It covers AC-21, AC-22 and the time criteria AC-T1 to AC-T17. Labels: **[O]** observed in code on `feat/automations-pr3` (base `abc3f132`), **[P]** proposed here, **[A]** assumption that the named unit checks first.
 
@@ -15,7 +17,6 @@ The status-paths slice (S7) is specified separately in `automations-status-paths
 
 Preserved:
 
-- Retiring triggers keep their schedule events, matching, exact-minute firing and runs [O: `record_triggers/outbox.py:196-257`, `runner.py:224-276`]. No trigger code path changes, except that `_terminalize` ignores the new event kinds (4.6).
 - The queue keeps its per-record claim order, leases, 5 attempts, depth stop 10 and budget 100 [O: `execution.py:35-91`, `models.py:142-147`]. Every new event is a root (depth 0, budget 100).
 - Rules on record-created, field-changed and threshold-crossed events run exactly as today [O: `automations/when.py:14-42`, `engine.py:385-425`].
 - Sheets keep their functions: `SHEET_FUNCTIONS` does not gain `DAYS` or `TODAY` [O: `common/expressions/grammar.py:40-42`].
@@ -23,7 +24,7 @@ Preserved:
 
 Excluded:
 
-- A schedule that acts on every matching record (the retiring-trigger schedule mode, [O: `runner.py:254-276`]). Date-reached rules cover record-level time work. Add it when a real case arrives.
+- A schedule that acts on every matching record. Date-reached rules cover record-level time work. Add it when a real case arrives.
 - `TODAY()` or `DAYS()` in set-field expressions, condition expressions, sheets, rollups and lookups (3.3).
 - Time-of-day offsets ("2 hours after"), a per-rule time zone, a selectable daily-check time, hourly schedules.
 - Rerunning every occurrence that the server missed (5.4).
@@ -36,19 +37,18 @@ Excluded:
 | Formula operands must be numeric; a date field is refused with `not_numeric` | [O] `openview/automations/service.py:322-341` |
 | Dates are stored in `records.data` as ISO strings (`YYYY-MM-DD`, ISO datetime) | [O] `fields/validation.py:195-216`, `designs/date_values.py:14-61` |
 | The organization time zone is `organizations.timezone` (`WorkspaceProfile.timezone`), read as `select(WorkspaceProfile.timezone).where(WorkspaceProfile.id == org_id)` | [O] `manage/workspace/models.py:109`, `records/aggregation.py:46-55` |
-| Retiring triggers copy the zone into `record_triggers.workspace_timezone` at publish | [O] `record_triggers/models.py:106`, `publications/trigger_mutations.py:62` |
-| Trigger schedules fire only in the exact local minute (`schedule_time == local.strftime("%H:%M")`). A server that is off at that minute skips the run. `schedule_key` (unique, 120 chars) stops duplicates | [O] `outbox.py:213-243`, `models.py:206` |
+| The organization time zone is read from `organizations.timezone` when the time lane enqueues date-reached and schedule occurrences | [O] `sandbox/automations/time_enqueue.py` |
+| Rule schedules enqueue one recordless `rule-schedule` occurrence per due rule at the time lane's refresh; `schedule_key` (unique, 120 chars) stops duplicates | [O] `sandbox/automations/time_enqueue.py` |
 | A schedule event pages the module's records in chunks of 100 (`SCHEDULE_RECORD_CHUNK`) up to a record-id snapshot (`schedule_upper_record_id`), keeps a cursor, and requeues itself with `release_schedule_continuation` while budget is left. One budget of 100 covers the whole event | [O] `runner.py:37`, `224-251`, `62-72`; `execution.py:141-148`, `outbox.py:221-237` |
-| Lane 0 of the trigger worker reads schedule definitions every 30 s (`_DEFINITIONS_SECONDS`), wakes at the next due minute and calls `enqueue_due_schedules` | [O] `record_triggers/worker.py:41-42`, `186-201`, `262-306`, `308-321` |
-| The trigger worker and `enqueue_due_schedules` do nothing without `Feature.AUTOMATIONS` (Desk) | [O] `worker.py:308-312`, `outbox.py:199-200` |
-| The platform scheduler hands due trigger work to the trigger lanes; it runs reports, posts, reminders and Comms, not triggers | [O] `platform/scheduling/worker.py:1-9`, `due_probe.py:103-118` |
+| The time lane of the worker re-runs every organization's automation time enqueue on a refresh interval and hands queued organizations to the claim lanes | [O] `record_triggers/worker.py` `_refresh_time_work` |
+| The worker claims and enqueues nothing without `Feature.AUTOMATIONS` (Desk) | [O] `worker.py` `_enqueue_and_claim`, `automations/time_enqueue.py` |
+| The platform scheduler hands due record-event work to the worker lanes; it runs reports, posts, reminders and Comms | [O] `platform/scheduling/worker.py`, `due_probe.py` |
 | `next_due_after` (report schedules) finds the next wall-clock occurrence over 370 days, with `fold=0` and the DST gap shift; it supports one `month_day` 1 to 31 and no "last day" | [O] `platform/scheduling/materializer.py:28-67` |
 | The claim keeps one record's events in id order; events with `record_id IS NULL` keep the plain due order. Ids are UUIDv7 and the `uuid6` generator is monotonic in a process | [O] `execution.py:35-66`; `uuid6.uuid7` source |
 | `when_kind` has three values; `when_matches` returns false for any other event kind | [O] `automations/models.py` `ck_automations_when_kind`, `when.py:21-31` |
 | `automation_runs.record_id` is NOT NULL; `(event_id, automation_id)` is unique | [O] `automations/models.py` (`record_id`, `uq_automation_runs_event_automation`) |
 | `run_automations` and `terminalize_automations` skip events without a record | [O] `engine.py:387`, `430` |
-| `_run_trigger_phase` writes a `skipped` trigger run for each non-matching trigger on any non-schedule event, and `_terminalize` writes `failed` trigger runs for every non-schedule trigger | [O] `runner.py:104-107`, `execution.py:151-212` |
-| `record_trigger_events` is unaudited; its checks allow three kinds and require `scheduled_trigger_id` on `schedule` | [O] `record_triggers/models.py:150-179`, `184` |
+| Record events are unaudited; schedule keys are unique per queue row | [O] `record_triggers/models.py` |
 | Events are trimmed after 30 days (succeeded) or 90 days (failed); automation runs after 90 days | [O] `platform/scheduling/retention.py:39`, `52-53`, `93-116` |
 | Guard warnings are computed when records are read, not stored | [O] `records/query.py:464-467`, `guards/service.py:102` |
 | Calculated fields work on Desk; their D6b events need `Feature.AUTOMATIONS` | [O] no `feature_gate` in `openview/automations/router.py`; `settle_effects.py:143` |
@@ -101,7 +101,7 @@ A module needs a daily check when it has at least one enabled, unrepaired date-r
 
 ### 4.2 Enqueue [P]
 
-New `sandbox/automations/time_enqueue.py`, `enqueue_time_work(db, *, now) -> int`. It returns 0 without `Feature.AUTOMATIONS`. It is called from the trigger worker's lane 0 in `_refresh_definitions`, inside the existing per-organization `AuditSession`, in its own `try` and session per organization, followed by `db.commit()`. A failing organization is logged (`automation_time_enqueue_failed`) and stops neither the others nor the schedule definitions that `_refresh_definitions` reads. When it queued anything, the worker calls `self.hand(frozenset({org_id}))`. `_refresh_definitions` runs at start (`_refresh_at = 0.0`) and at least every 30 s [O: `worker.py:278-306`]. The worker gains about five lines (481 → about 486).
+New `sandbox/automations/time_enqueue.py`, `enqueue_time_work(db, *, now) -> int`. It returns 0 without `Feature.AUTOMATIONS`. It is called from the worker's time lane in `_refresh_time_work`, inside the existing per-organization `AuditSession`, in its own `try` and session per organization, followed by `db.commit()`. A failing organization is logged (`automation_time_enqueue_failed`) and stops neither the others nor the lane's next refresh. When it queued anything, the worker hands the organization to the claim lanes. `_refresh_time_work` runs at start and on a refresh interval [O: `record_triggers/worker.py`].
 
 For each module that needs a check:
 

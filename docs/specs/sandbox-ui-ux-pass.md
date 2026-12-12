@@ -1,6 +1,8 @@
 # Sandbox UI and UX pass
 
+
 > **Status: done (2026-10-18), PR #54.** EXIT-1, 2, 4, 5 and 6 are met; EXIT-3 is partial. Compacted on 2026-11-26 (TASK-0130). Full text: `git show 731947c9:docs/specs/sandbox-ui-ux-pass.md`. Follow-up: `docs/specs/sandbox-followup-pass.md`.
+> **Note (2026-12-13, PR #156):** the Triggers and Test parts of this spec are superseded: PR #156 removed record triggers and the Sandbox Test section ([trigger removal](../plans/trigger-removal.md)). The rest (Build, History, publish) still stands.
 
 ## Outcome
 

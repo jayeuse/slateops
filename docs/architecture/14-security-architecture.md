@@ -198,7 +198,7 @@ HTTPX timeout configuration, and disables redirects/environment proxies. Its
 [transaction buffer](../../backend/app/systems/comms/realtime/publication.py)
 is capped at 1024 events. Full queues report safe reason codes and may lose
 invalidations; clients must recover through authorized reads. Work hints
-(`work_scheduled`, `work_triggers`) carry an organization only and travel on the
+(`work_scheduled`, `work_events`) carry an organization only and travel on the
 same channel to wake background workers; the hub refuses them for every subscriber,
 administrators included, before any other rule. Every audited sheet table publishes as the
 `worksheets` entity with the sheet ID only, and any other `worksheet*` entity publishes
