@@ -1,8 +1,7 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import type { GuardSeverity } from "../adapters/guards-api";
 import type { SentencePart } from "../domain/guard-words";
@@ -63,33 +62,27 @@ export function GuardMessagePreview({
   const trimmed = message.trim();
   const isPlaceholder = trimmed.length === 0;
   const displayText = isPlaceholder ? PLACEHOLDER_MESSAGE : trimmed;
+  const warn = severity === "warn";
+  const Icon = warn ? AlertTriangle : AlertCircle;
 
-  if (severity === "warn") {
-    return (
-      <p className="bg-warn-tint text-warn-text flex items-start gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] px-3 py-2 text-xs">
-        <AlertTriangle
-          aria-hidden="true"
-          className="mt-0.5 size-3.5 shrink-0"
-        />
-        <span className="min-w-0 wrap-anywhere">
-          Warning:{" "}
-          <span className={isPlaceholder ? "opacity-75" : undefined}>
-            {displayText}
-          </span>
-        </span>
-      </p>
-    );
-  }
-
+  // Both outcomes share one shape (size, padding, icon, tone) so a stop and a
+  // warning read as the same kind of message in two colours.
   return (
-    <Alert
-      role={undefined}
-      variant="destructive"
-      className="px-3 py-2.5 text-sm wrap-anywhere"
+    <p
+      className={cn(
+        "flex items-start gap-2 rounded-[var(--radius)] border px-3 py-2.5 text-sm",
+        warn
+          ? "bg-warn-tint text-warn-text border-[color:var(--warn-rule)]"
+          : "bg-danger-tint text-danger-text border-[color:var(--danger-rule)]",
+      )}
     >
-      <span className={isPlaceholder ? "opacity-75" : undefined}>
-        {displayText}
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0 wrap-anywhere">
+        {warn ? "Warning: " : null}
+        <span className={isPlaceholder ? "opacity-75" : undefined}>
+          {displayText}
+        </span>
       </span>
-    </Alert>
+    </p>
   );
 }

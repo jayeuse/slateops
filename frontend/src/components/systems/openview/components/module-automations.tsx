@@ -307,16 +307,10 @@ export function ModuleAutomations({
     ...Object.values(linkContext?.fieldsByModule ?? {}).flat(),
   ];
 
+  // One column: each kind of automation reads as its own full-width list, so a
+  // module with many of them stays in order instead of three ragged columns.
   const topSections = (
-    <div
-      className={
-        showLinksSection && showGuardsSection
-          ? "grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start xl:grid-cols-3"
-          : showLinksSection || showGuardsSection
-            ? "grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start"
-            : "flex min-w-0 flex-col gap-4"
-      }
-    >
+    <div className="flex min-w-0 flex-col gap-8">
       <section
         aria-labelledby={headingId}
         className="flex min-w-0 flex-col gap-3"

@@ -345,7 +345,7 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(html).toContain("decoration-dashed");
   // "What people will see" preview box renders the refusal treatment with typed message.
   expect(html).toContain("What people will see");
-  expect(html).toContain('data-variant="destructive"');
+  expect(html).toContain("var(--danger-rule)");
   expect(html).toContain("Budget exceeded");
   // Repaired calculated field must not be offered as a condition operand or required target.
   expect(html).not.toContain(`value="${brokenCalcId}"`);

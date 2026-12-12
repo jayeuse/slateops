@@ -18,6 +18,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | Spec | State | Built in |
 |---|---|---|
 | [access-ui-ux-pass](specs/access-ui-ux-pass.md) | done | #60 |
+| [automations-builder-ux](specs/automations-builder-ux.md) | in progress | |
 | [automations-calculated-fields](specs/automations-calculated-fields.md) | in progress (S1 to S3 built) | #147 |
 | [automations-calculated-fields-ui](specs/automations-calculated-fields-ui.md) | in progress (S1 built) | #147 |
 | [automations-engine](specs/automations-engine.md) | in progress (S4, S5 built) | #148 |
