@@ -39,23 +39,17 @@ class SandboxBinding(BaseModel):
             ["org_id", "field_id"], ["fields.org_id", "fields.id"],
             name="fk_sandbox_bindings_field_id_fields", ondelete="RESTRICT",
         ),
-        ForeignKeyConstraint(
-            ["org_id", "trigger_id"], ["record_triggers.org_id", "record_triggers.id"],
-            name="fk_sandbox_bindings_trigger_id_record_triggers", ondelete="RESTRICT",
-        ),
         CheckConstraint(
-            "kind IN ('department', 'module', 'field', 'relationship', 'trigger')",
+            "kind IN ('department', 'module', 'field', 'relationship')",
             name="ck_sandbox_bindings_kind",
         ),
         CheckConstraint(
             "(kind = 'department' AND department_id IS NOT NULL "
-            "AND module_id IS NULL AND field_id IS NULL AND trigger_id IS NULL) "
+            "AND module_id IS NULL AND field_id IS NULL) "
             "OR (kind = 'module' AND department_id IS NULL "
-            "AND module_id IS NOT NULL AND field_id IS NULL AND trigger_id IS NULL) "
+            "AND module_id IS NOT NULL AND field_id IS NULL) "
             "OR (kind IN ('field', 'relationship') AND department_id IS NULL "
-            "AND module_id IS NULL AND field_id IS NOT NULL AND trigger_id IS NULL) "
-            "OR (kind = 'trigger' AND department_id IS NULL "
-            "AND module_id IS NULL AND field_id IS NULL AND trigger_id IS NOT NULL)",
+            "AND module_id IS NULL AND field_id IS NOT NULL)",
             name="ck_sandbox_bindings_exactly_one_live_target",
         ),
         UniqueConstraint(
@@ -64,7 +58,6 @@ class SandboxBinding(BaseModel):
         UniqueConstraint("org_id", "department_id", name="uq_sandbox_bindings_department_id"),
         UniqueConstraint("org_id", "module_id", name="uq_sandbox_bindings_module_id"),
         UniqueConstraint("org_id", "field_id", name="uq_sandbox_bindings_field_id"),
-        UniqueConstraint("org_id", "trigger_id", name="uq_sandbox_bindings_trigger_id"),
     )
 
     org_id: Mapped[UUID] = mapped_column(
@@ -75,7 +68,6 @@ class SandboxBinding(BaseModel):
     department_id: Mapped[UUID | None] = mapped_column(nullable=True)
     module_id: Mapped[UUID | None] = mapped_column(nullable=True)
     field_id: Mapped[UUID | None] = mapped_column(nullable=True)
-    trigger_id: Mapped[UUID | None] = mapped_column(nullable=True)
 
 
 class SandboxPublication(BaseModel):

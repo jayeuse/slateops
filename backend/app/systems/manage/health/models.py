@@ -26,7 +26,7 @@ from app.core.database.base import Base
 
 PART_STATUSES = "('working','not_working','not_set_up')"
 SIGNAL_KEYS = (
-    "record_triggers",
+    "automations",
     "report_scheduling",
     "comms_jobs",
     "provider_signout",
