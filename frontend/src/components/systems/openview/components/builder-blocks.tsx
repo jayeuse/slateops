@@ -41,17 +41,20 @@ export function BuilderBlock({
   kind,
   state,
   title,
+  label: chipLabel,
   children,
 }: {
   kind: BuilderBlockKind;
   state: "empty" | "active" | "done" | "dimmed";
   title?: string;
+  /** Replaces the chip word (When, If, Then) for builders with their own words. */
+  label?: string;
   children: ReactNode;
 }) {
   const { label, Icon, tone, chip } = KIND[kind];
   return (
     <section
-      aria-label={title ?? label}
+      aria-label={title ?? chipLabel ?? label}
       data-block={kind}
       data-state={state}
       className={cn(
@@ -69,7 +72,7 @@ export function BuilderBlock({
           )}
         >
           <Icon aria-hidden="true" className="size-3" />
-          {label}
+          {chipLabel ?? label}
         </span>
       </div>
       {children}

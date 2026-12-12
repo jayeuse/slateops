@@ -113,6 +113,8 @@ export type CalculatedFieldsApiOptions = {
   extraFields?: readonly FieldWire[];
   /** Makes DELETE answer `409 field_in_use` with this reader. */
   dependentForDelete?: { id: string; name: string } | null;
+  /** Open the plain Calculation builder; by default the full form opens (Advanced on). */
+  plainBuilder?: boolean;
   /** S2: include Receivable module alongside Paylist in Payroll department. */
   includeReceivable?: boolean;
   /** S2: active module views/data-sources default or both. */
@@ -141,6 +143,11 @@ export async function installCalculatedFieldsApi(
   options: CalculatedFieldsApiOptions = {},
 ) {
   await installOpenViewEventSource(page);
+  if (!options.plainBuilder) {
+    await page.addInitScript((key) => {
+      window.localStorage.setItem(key, "on");
+    }, `slateops-builder-advanced:${calculatedFieldIds.user}`);
+  }
   const baseFields: FieldWire[] = [
     wireField({
       id: calculatedFieldIds.employee,

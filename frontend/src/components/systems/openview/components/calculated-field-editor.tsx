@@ -50,6 +50,7 @@ import {
 import {
   applyCalculatedBuilderPreset,
   buildBuilderCatalog,
+  getCalculatedBuilderPresets,
   builderSentenceParts,
   createEmptyBuilderDraft,
   draftFromFormula,
@@ -58,7 +59,13 @@ import {
   parseStoredFormula,
   type BuilderCatalog,
   type BuilderDraft,
+  type CalculatedPresetId,
 } from "../domain/calculated-builder";
+import {
+  autoCalculationName,
+  blankCalculationDraft,
+  simpleCalculationComplete,
+} from "../domain/calculated-simple";
 import {
   CALCULATED_FORMULA_FUNCTIONS,
   calculatedEditorExpression,
@@ -77,6 +84,13 @@ import {
   useAutomationSheetPresence,
 } from "./automation-sheet";
 import { CalculatedBuilder } from "./calculated-builder";
+import {
+  CalculatedSimpleBody,
+  type CalculatedSimpleOptions,
+} from "./calculated-simple-body";
+import { AdvancedSwitch } from "./guard-simple-body";
+import { useBuilderAdvanced } from "./use-builder-advanced";
+import { useSampleRecord } from "./use-sample-record";
 import { ExpressionEditor } from "./expression-editor";
 import { SentencePartsText } from "./guard-message-preview";
 import { formatOpenViewFieldValue } from "./live-record-cards";
@@ -251,6 +265,10 @@ export type CalculatedFieldEditorBodyProps = {
   builderFirstControlRef?: Ref<HTMLSelectElement>;
   showExamples?: boolean;
   onApplyExample?: (draft: BuilderDraft) => void;
+  /** Plain-builder options; with `simpleView` the plain Calculation builder shows. */
+  simple?: CalculatedSimpleOptions;
+  simpleView?: boolean;
+  simpleComplete?: boolean;
 };
 
 /** Presentational form body inside the right-side calculated-field panel. */
@@ -297,6 +315,9 @@ export function CalculatedFieldEditorBody({
   builderFirstControlRef,
   showExamples = false,
   onApplyExample,
+  simple,
+  simpleView = false,
+  simpleComplete = false,
 }: CalculatedFieldEditorBodyProps) {
   const id = useId();
   const nameId = `${id}-name`;
@@ -384,8 +405,58 @@ export function CalculatedFieldEditorBody({
       </div>
     ) : null;
 
+  const notices = (
+    <>
+      {staleConflict ? (
+        <div
+          role="alert"
+          className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
+        >
+          <span>
+            Someone changed this field. Reload it to see their version.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 xl:min-h-8"
+            pending={reloading}
+            pendingLabel="Reloading…"
+            onClick={onReloadField}
+          >
+            Reload field
+          </Button>
+        </div>
+      ) : null}
+
+      {formError ? (
+        <p
+          role="alert"
+          className="text-danger-text flex items-start gap-1.5 text-xs"
+        >
+          <AlertCircle
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0"
+          />
+          <span>{formError}</span>
+        </p>
+      ) : null}
+    </>
+  );
+
   const formFields = (
     <>
+      {simple ? (
+        <>
+          <AdvancedSwitch
+            checked={simple.advancedOn}
+            onChange={simple.onAdvancedChange}
+          />
+          {simple.note ? (
+            <p className="text-muted-foreground text-xs">{simple.note}</p>
+          ) : null}
+        </>
+      ) : null}
       <div ref={nameContainerRef} className="flex flex-col gap-1.5">
         <label htmlFor={nameId} className="text-xs font-medium">
           Name
@@ -507,44 +578,51 @@ export function CalculatedFieldEditorBody({
         />
       )}
 
-      {staleConflict ? (
-        <div
-          role="alert"
-          className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
-        >
-          <span>
-            Someone changed this field. Reload it to see their version.
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 xl:min-h-8"
-            pending={reloading}
-            pendingLabel="Reloading…"
-            onClick={onReloadField}
-          >
-            Reload field
-          </Button>
-        </div>
-      ) : null}
-
-      {formError ? (
-        <p
-          role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
-        >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
-          <span>{formError}</span>
-        </p>
-      ) : null}
+      {notices}
     </>
   );
 
   const primaryLabel = mode === "create" ? "Add field" : "Save changes";
+
+  if (simple && simpleView && builderDraft && builderCatalog) {
+    return (
+      <AutomationSheetFrame
+        titleText={titleText}
+        description={descriptionNode}
+        closeDisabled={saving}
+        saving={saving}
+        primaryLabel={primaryLabel}
+        pendingLabel="Saving…"
+        primaryDisabled={!simpleComplete}
+        hideFooter={!simple.started}
+        onCancel={onCancel}
+        onSubmit={onSubmit}
+        titleAsPlainHeading={titleAsPlainHeading}
+      >
+        <CalculatedSimpleBody
+          simple={simple}
+          moduleName={moduleName}
+          draft={builderDraft}
+          onDraftChange={onBuilderDraftChange ?? (() => undefined)}
+          catalog={builderCatalog}
+          fieldsLoading={fieldsLoading}
+          fieldsError={fieldsError}
+          onRetryFields={onRetryFields}
+          name={name}
+          onNameChange={onNameChange}
+          nameError={nameError}
+          nameContainerRef={nameContainerRef}
+          resultType={builderResultType}
+          resultLine={resultLine}
+          warnings={warningsSlot}
+          refusal={builderRefusal ?? expressionRefusal}
+          complete={simpleComplete}
+          saving={saving}
+          notices={notices}
+        />
+      </AutomationSheetFrame>
+    );
+  }
 
   return (
     <AutomationSheetFrame
@@ -691,6 +769,10 @@ export function CalculatedFieldEditor({
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
+  const [startedByCard, setStartedByCard] = useState(
+    mode === "edit" || Boolean(initialCreateDraft),
+  );
 
   const builderCatalog = useMemo(
     () =>
@@ -781,6 +863,11 @@ export function CalculatedFieldEditor({
     mode === "create" || editCatalogParse?.ok ? "build" : "write";
   const editorView: "build" | "write" = userView ?? defaultView;
 
+  // The plain builder shows only what the Build view can show; a formula that
+  // was written out, or a Write view in progress, keeps the full form.
+  const fitsSimple = editorView === "build";
+  const simpleView = !advancedPref && fitsSimple;
+
   const initialBuilderDraft = useMemo(
     () =>
       mode === "edit" && editCatalogParse?.ok
@@ -789,6 +876,13 @@ export function CalculatedFieldEditor({
     [mode, editCatalogParse, initialCreateDraft],
   );
   const activeBuilderDraft = editedBuilderDraft ?? initialBuilderDraft;
+  const started = startedByCard || isDirty;
+  const sample = useSampleRecord(moduleId, fields, simpleView && started);
+  const autoName = simpleCalculationComplete(activeBuilderDraft, builderCatalog)
+    ? autoCalculationName(activeBuilderDraft, builderCatalog)
+    : "";
+  const simpleComplete =
+    simpleView && simpleCalculationComplete(activeBuilderDraft, builderCatalog);
   const showExamples =
     mode === "create" &&
     editorView === "build" &&
@@ -1161,7 +1255,7 @@ export function CalculatedFieldEditor({
     setFormError(null);
     setStaleConflict(false);
 
-    const trimmedName = name.trim();
+    const trimmedName = name.trim() || (simpleView ? autoName : "");
     const trimmedExpression = expression.trim();
     if (!trimmedName) {
       setNameError("Enter a field name.");
@@ -1256,15 +1350,31 @@ export function CalculatedFieldEditor({
     }
   };
 
+  const startFromCard = (id: CalculatedPresetId | "blank") => {
+    const draft =
+      id === "blank"
+        ? blankCalculationDraft()
+        : getCalculatedBuilderPresets(builderCatalog).find(
+            (preset) => preset.id === id,
+          )?.draft;
+    if (!draft) return;
+    setStartedByCard(true);
+    handleBuilderDraftChange(draft);
+  };
+
   const initialFocus = () =>
-    mode === "create"
-      ? (nameContainerRef.current?.querySelector<HTMLInputElement>("input") ??
-        null)
-      : editorView === "write"
-        ? expressionAreaRef.current
-        : (builderFirstControlRef.current ??
-          nameContainerRef.current?.querySelector<HTMLInputElement>("input") ??
-          null);
+    simpleView
+      ? undefined
+      : mode === "create"
+        ? (nameContainerRef.current?.querySelector<HTMLInputElement>("input") ??
+          null)
+        : editorView === "write"
+          ? expressionAreaRef.current
+          : (builderFirstControlRef.current ??
+            nameContainerRef.current?.querySelector<HTMLInputElement>(
+              "input",
+            ) ??
+            null);
 
   return (
     <>
@@ -1277,6 +1387,7 @@ export function CalculatedFieldEditor({
         onOpenChangeComplete={onOpenChangeComplete}
         initialFocus={initialFocus}
         finalFocus={returnFocus}
+        wide={simpleView}
       >
         <CalculatedFieldEditorBody
           mode={mode}
@@ -1336,6 +1447,21 @@ export function CalculatedFieldEditor({
           builderResultType={builderResultType}
           builderRefusal={builderValidationError}
           builderFirstControlRef={builderFirstControlRef}
+          simple={{
+            started,
+            onStart: startFromCard,
+            advancedOn: advancedPref,
+            onAdvancedChange: setAdvancedPref,
+            sampleRows: sample.rows,
+            sampleLive: sample.live,
+            autoName,
+            note:
+              !simpleView && !advancedPref && !fitsSimple
+                ? "This formula is written out, so the full form opens."
+                : undefined,
+          }}
+          simpleView={simpleView}
+          simpleComplete={simpleComplete}
           showExamples={showExamples}
           onApplyExample={(presetDraft) => {
             const guarded = applyCalculatedBuilderPreset(
