@@ -13,6 +13,7 @@ from operations.sample.blueprint import (
 )
 from operations.sample.packs.content_types import ContentSpec
 from operations.sample.packs.harbor import (
+    automations,
     catalog,
     content_data,
     dates,
@@ -23,8 +24,6 @@ from operations.sample.packs.harbor import (
     phase_data,
     rejections,
     text,
-    trigger_rules,
-    triggers,
     vocabulary,
 )
 from operations.sample.packs.interface import (
@@ -42,17 +41,6 @@ from operations.sample.packs.interface import (
     PackText,
 )
 from operations.sample.packs.types import FieldSpec, JsonValue, ModuleSpec
-
-TRIGGER_KEYS = (
-    "order-created-confirmation",
-    "urgent-request-created",
-    "quote-value-changed",
-    "work-order-state-changed",
-    "large-invoice-threshold",
-    "large-movement-threshold",
-    "daily-stock-review",
-    "weekly-maintenance-review",
-)
 
 _NAMED_SCENARIOS = (
     NamedScenario(
@@ -172,8 +160,8 @@ PACK = OrganizationPack(
     ),
     generators=PackGenerators(
         field_value=_field_value,
-        build_triggers=triggers.build_triggers,
-        trigger_keys=TRIGGER_KEYS,
+        build_automations=automations.build_automations,
+        automation_keys=automations.AUTOMATION_KEYS,
         named_scenarios=_NAMED_SCENARIOS,
     ),
     links=PackLinks(
@@ -201,10 +189,9 @@ PACK = OrganizationPack(
         plan_heading="Harbor Operations sample-data plan (read-only)",
         initial_design_label="Harbor Operations Initial Design",
         published_design_label="Harbor Operations Sample",
-        record_created_trigger_keys=TRIGGER_KEYS[:2],
-        patch_trigger_keys=TRIGGER_KEYS[2:6],
-        schedule_trigger_keys=TRIGGER_KEYS[6:],
-        trigger_mutation=trigger_rules._trigger_mutation,
+        record_created_automation_keys=automations.RECORD_CREATED_KEYS,
+        patch_automation_keys=automations.PATCH_KEYS,
+                automation_mutation=automations.automation_mutation,
     ),
     text=PackText(
         trade_phrases=vocabulary.TRADE_PHRASES,
@@ -247,4 +234,4 @@ PACK = OrganizationPack(
     phases=phase_data.PHASES,
 )
 
-__all__ = ["ContentSpec", "PACK", "TRIGGER_KEYS"]
+__all__ = ["ContentSpec", "PACK"]

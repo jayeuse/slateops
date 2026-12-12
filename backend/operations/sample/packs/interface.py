@@ -26,9 +26,9 @@ FieldValueGenerator = Callable[
     ["OrganizationPack", ModuleSpec, FieldSpec, int, int, date, Mapping[str, int]],
     JsonValue | object,
 ]
-TriggerBuilder = Callable[
-    ["OrganizationPack", int, Mapping[str, str], Mapping[str, Mapping[str, str]]],
-    list[dict[str, object]],
+AutomationBuilder = Callable[
+    ["OrganizationPack", int, Mapping[str, Mapping[str, str]]],
+    list[Any],
 ]
 ParentIndexGenerator = Callable[["OrganizationPack", str, int, Mapping[str, int]], tuple[int, ...]]
 ReferenceParentGenerator = Callable[
@@ -87,8 +87,8 @@ class PackActors:
 @dataclass(frozen=True)
 class PackGenerators:
     field_value: FieldValueGenerator
-    build_triggers: TriggerBuilder
-    trigger_keys: tuple[str, ...]
+    build_automations: AutomationBuilder
+    automation_keys: tuple[str, ...]
     named_scenarios: tuple[NamedScenario, ...]
 
 
@@ -129,10 +129,9 @@ class PackBlueprint:
     plan_heading: str
     initial_design_label: str
     published_design_label: str
-    record_created_trigger_keys: tuple[str, ...]
-    patch_trigger_keys: tuple[str, ...]
-    schedule_trigger_keys: tuple[str, ...]
-    trigger_mutation: Callable[[Any, str], tuple[str, str, Any]]
+    record_created_automation_keys: tuple[str, ...]
+    patch_automation_keys: tuple[str, ...]
+    automation_mutation: Callable[[Any, str], tuple[str, str, Any]]
 
 
 @dataclass(frozen=True)
