@@ -95,7 +95,7 @@ function renderAutomations(
   );
 }
 
-test("renders Calculated fields section, rows sorted by position, builder sentences with typed title fallback, Needs repair badge, and Edit/Delete labels", () => {
+test("renders Calculations section, rows sorted by position, builder sentences with typed title fallback, Needs repair badge, and Edit/Delete labels", () => {
   const multiStepField = makeField({
     id: "00000000-0000-4000-8000-000000000a06",
     name: "Multi",
@@ -112,9 +112,9 @@ test("renders Calculated fields section, rows sorted by position, builder senten
     calculatedFields: [takeHomeField, multiStepField, bonusField],
   });
 
-  expect(html).toContain("Calculated fields");
-  expect(html).toContain("Worked out from other fields");
-  expect(html).toContain('aria-label="Add calculated field"');
+  expect(html).toContain("Calculations");
+  expect(html).toContain("A number worked out for you");
+  expect(html).toContain('aria-label="Add calculation"');
 
   // Position 2 ("Bonus") renders before position 5 ("Take-home pay").
   const bonusIndex = html.indexOf("Bonus");
@@ -154,23 +154,23 @@ test("renders Calculated fields section, rows sorted by position, builder senten
   expect(html).toContain('aria-label="Delete Take-home pay"');
 });
 
-test("renders empty state with Add calculated field in the section header", () => {
+test("renders empty state with Add calculation in the section header", () => {
   const html = renderAutomations({ calculatedFields: [] });
 
-  expect(html).toContain("Calculated fields");
-  expect(html).toContain('aria-label="Add calculated field"');
-  expect(html).toContain("No calculated fields yet");
+  expect(html).toContain("Calculations");
+  expect(html).toContain('aria-label="Add calculation"');
+  expect(html).toContain("No calculations yet");
 });
 
 test("renders delayed skeleton region inside the page frame while loading", () => {
   const html = renderAutomations({ calculatedFields: [], loading: true });
 
-  expect(html).toContain("Calculated fields");
+  expect(html).toContain("Calculations");
   expect(html).toContain('data-slot="loading-region"');
   expect(html).toContain('aria-busy="true"');
   // LoadingRegion keeps the skeleton invisible for the first 300ms.
   expect(html).toContain("invisible");
-  expect(html).not.toContain("No calculated fields yet");
+  expect(html).not.toContain("No calculations yet");
 });
 
 test("renders error alert with Try again action when loading fails", () => {
@@ -187,7 +187,7 @@ test("renders error alert with Try again action when loading fails", () => {
   });
 
   expect(html).toContain('role="alert"');
-  expect(html).toContain("Calculated fields could not load.");
+  expect(html).toContain("Calculations could not load.");
   expect(html).toContain("Try again");
   expect(html).toContain("req-calc-123");
 });
@@ -198,13 +198,13 @@ test("automationsSummaryText formats named counts and skips zero parts", () => {
   ).toBe("nothing set up yet");
   expect(
     automationsSummaryText({ calculatedCount: 2, linkCount: 1, guardCount: 1 }),
-  ).toBe("2 calculated fields · 1 link · 1 guard");
+  ).toBe("2 calculations · 1 connection · 1 check");
   expect(
     automationsSummaryText({ calculatedCount: 1, linkCount: 0, guardCount: 2 }),
-  ).toBe("1 calculated field · 2 guards");
+  ).toBe("1 calculation · 2 checks");
   expect(
     automationsSummaryText({ calculatedCount: 0, linkCount: 3, guardCount: 0 }),
-  ).toBe("3 links");
+  ).toBe("3 connections");
   expect(
     automationsSummaryText({
       calculatedCount: 1,
@@ -212,7 +212,7 @@ test("automationsSummaryText formats named counts and skips zero parts", () => {
       guardCount: 1,
       ruleCount: 2,
     }),
-  ).toBe("1 calculated field · 1 guard · 2 rules");
+  ).toBe("1 calculation · 1 check · 2 workflows");
   expect(
     automationsSummaryText({
       calculatedCount: 0,
@@ -220,5 +220,5 @@ test("automationsSummaryText formats named counts and skips zero parts", () => {
       guardCount: 0,
       ruleCount: 1,
     }),
-  ).toBe("1 rule");
+  ).toBe("1 workflow");
 });

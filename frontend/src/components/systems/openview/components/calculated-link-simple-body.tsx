@@ -62,7 +62,7 @@ function Picture({
   const side = (name: string, count: "one" | "many") => (
     <span className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
       <span className="text-muted-foreground text-xs">{count}</span>
-      <span className="bg-muted max-w-full truncate rounded-sm px-2 py-1 text-xs font-medium">
+      <span className="bg-muted max-w-full rounded-sm px-2 py-1 text-center text-xs font-medium wrap-anywhere">
         {name}
       </span>
     </span>

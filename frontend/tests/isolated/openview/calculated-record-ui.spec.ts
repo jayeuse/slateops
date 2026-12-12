@@ -125,13 +125,13 @@ test("AC-U8d-1 manager sees + Calculated field header shortcut and column menu; 
     onEditCalculated: () => undefined,
     onDeleteCalculated: () => undefined,
   });
-  expect(managerHtml).toContain('aria-label="Add calculated field"');
+  expect(managerHtml).toContain('aria-label="Add calculation"');
   expect(managerHtml).toContain(">+ Calculated field<");
   expect(managerHtml).toContain('aria-label="Take-home pay options"');
   // The "+ Calculated field" header sits after the last field column and before "Updated",
   // with a matching empty cell in each row.
   expect(managerHtml).toMatch(
-    /aria-label="Add calculated field"[\s\S]*<\/th><th[^>]*>Updated<\/th>/,
+    /aria-label="Add calculation"[\s\S]*<\/th><th[^>]*>Updated<\/th>/,
   );
   expect(managerHtml).toMatch(
     />17750<\/span><\/td><td[^>]*><\/td><td[^>]*>Date unavailable<\/td>/,
@@ -144,7 +144,7 @@ test("AC-U8d-1 manager sees + Calculated field header shortcut and column menu; 
   });
   const nonManagerThead =
     nonManagerHtml.match(/<thead[\s\S]*?<\/thead>/)?.[0] ?? "";
-  expect(nonManagerHtml).not.toContain("Add calculated field");
+  expect(nonManagerHtml).not.toContain("Add calculation");
   expect(nonManagerHtml).not.toContain("+ Calculated field");
   expect(nonManagerHtml).not.toContain("Take-home pay options");
   expect(nonManagerThead).not.toContain("disabled");
@@ -166,7 +166,7 @@ test("AC-U8d-1 header shortcut shows on an empty table for managers and never in
     onEditCalculated: () => undefined,
     onDeleteCalculated: () => undefined,
   });
-  expect(emptyTableHtml).toContain('aria-label="Add calculated field"');
+  expect(emptyTableHtml).toContain('aria-label="Add calculation"');
   expect(emptyTableHtml).toContain(">+ Calculated field<");
 
   for (const cardLayout of ["grid", "gallery"] as const) {
@@ -176,7 +176,7 @@ test("AC-U8d-1 header shortcut shows on an empty table for managers and never in
       onEditCalculated: () => undefined,
       onDeleteCalculated: () => undefined,
     });
-    expect(cardHtml).not.toContain("Add calculated field");
+    expect(cardHtml).not.toContain("Add calculation");
     expect(cardHtml).not.toContain("+ Calculated field");
     expect(cardHtml).not.toContain("Take-home pay options");
   }

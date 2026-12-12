@@ -16,11 +16,11 @@ async function openBuilder(page: import("@playwright/test").Page) {
   });
   await page.goto(url);
   await page
-    .getByRole("region", { name: "Rules" })
-    .getByRole("button", { name: "Add rule" })
+    .getByRole("region", { name: "Workflows" })
+    .getByRole("button", { name: "Add workflow" })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   return { api, dialog };
@@ -45,7 +45,9 @@ test("UX-1 first screen shows at most seven controls and no Save bar", async ({
     ).length;
   });
   expect(count).toBeLessThanOrEqual(7);
-  await expect(dialog.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Add workflow" }),
+  ).toHaveCount(0);
 });
 
 test("UX-2 UX-3 a card fills the blocks, Save waits for who to tell, then saves a nameless workflow", async ({
@@ -58,7 +60,7 @@ test("UX-2 UX-3 a card fills the blocks, Save waits for who to tell, then saves 
 
   await expect(dialog.getByRole("region", { name: "When" })).toBeVisible();
   await expect(dialog.getByRole("region", { name: "Then" })).toBeVisible();
-  const save = dialog.getByRole("button", { name: "Add rule" });
+  const save = dialog.getByRole("button", { name: "Add workflow" });
   await expect(save).toBeDisabled();
 
   const notify = dialog.getByRole("group", { name: "Action 1: Notify people" });
@@ -90,7 +92,9 @@ test("UX-3 UX-4 start blank, choose a field that changes by pointing at the reco
   await expect(
     dialog.getByRole("button", { name: "Change field: Salary" }),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Add rule" })).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Add workflow" }),
+  ).toBeDisabled();
 });
 
 test("UX-9 conditions sit behind Only if and More options holds the name", async ({
@@ -122,12 +126,12 @@ test("UX-10 the Advanced switch opens the full form, keeps the draft and is reme
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
   await page
-    .getByRole("region", { name: "Rules" })
-    .getByRole("button", { name: "Add rule" })
+    .getByRole("region", { name: "Workflows" })
+    .getByRole("button", { name: "Add workflow" })
     .click();
   await expect(
     page
-      .getByRole("dialog", { name: "New rule for everyone on Paylist" })
+      .getByRole("dialog", { name: "New workflow for everyone on Paylist" })
       .getByLabel("Name"),
   ).toBeVisible();
 });
@@ -147,7 +151,9 @@ test("UX-10 Start over returns to the cards, and a card works again afterwards",
       name: /Notify a person when a record is created/,
     }),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Add workflow" }),
+  ).toHaveCount(0);
 
   await dialog
     .getByRole("button", { name: /Notify a person when a record is created/ })

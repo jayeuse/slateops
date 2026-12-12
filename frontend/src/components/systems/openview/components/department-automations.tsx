@@ -161,8 +161,8 @@ export function DepartmentAutomationsBody({
     : error
       ? undefined
       : rules.length === 0
-        ? "No rules yet"
-        : `${rules.length} ${rules.length === 1 ? "rule" : "rules"} across ${ruledModules} ${ruledModules === 1 ? "module" : "modules"}`;
+        ? "No workflows yet"
+        : `${rules.length} ${rules.length === 1 ? "workflow" : "workflows"} across ${ruledModules} ${ruledModules === 1 ? "module" : "modules"}`;
 
   return (
     <div className="openview-ui slim-ui flex min-h-0 min-w-0 flex-col xl:flex-1">
@@ -203,7 +203,7 @@ export function DepartmentAutomationsBody({
                 className="text-muted-foreground size-4 shrink-0"
               />
               <span className="font-medium">
-                No rules in this department yet
+                No workflows in this department yet
               </span>
             </div>
           ) : (
@@ -233,17 +233,17 @@ export function DepartmentAutomationsBody({
                           href={
                             `${moduleAutomationsHref(group.moduleId)}&add=rule` as Route
                           }
-                          aria-label={`Add a rule in ${group.moduleName}`}
+                          aria-label={`Add a workflow in ${group.moduleName}`}
                         >
                           <Plus aria-hidden="true" />
-                          Add a rule
+                          Add a workflow
                         </Link>
                       </Button>
                     </div>
 
                     {group.rules.length === 0 ? (
                       <p className="bg-card/50 border-border text-muted-foreground rounded-[var(--radius)] border border-dashed px-4 py-3 text-sm">
-                        No rules yet
+                        No workflows yet
                       </p>
                     ) : (
                       <Card className="w-full min-w-0 self-auto overflow-hidden">
@@ -314,7 +314,7 @@ export function DepartmentAutomationsBody({
                   pendingLabel="Loading more…"
                   onClick={onLoadMore}
                 >
-                  Load more rules
+                  Load more workflows
                 </Button>
               ) : null}
             </div>

@@ -113,7 +113,7 @@ export function CalculatedLinkEditorBody({
   const firstHalfLegend = `Each ${moduleName} record picks`;
   const secondHalfLegend = `A ${targetSingular} record can have`;
 
-  const titleText = `New link on ${moduleName}`;
+  const titleText = `New connection on ${moduleName}`;
   const sentenceParts = linkSentenceParts({
     sourceModuleName: moduleName,
     targetModuleName: selectedTargetName,
@@ -298,7 +298,7 @@ export function CalculatedLinkEditorBody({
         description={descriptionNode}
         closeDisabled={saving}
         saving={saving}
-        primaryLabel="Add link"
+        primaryLabel="Add connection"
         pendingLabel="Adding…"
         primaryDisabled={!simpleComplete}
         hideFooter={!simple.picked}
@@ -333,7 +333,7 @@ export function CalculatedLinkEditorBody({
       description={descriptionNode}
       closeDisabled={saving}
       saving={saving}
-      primaryLabel="Add link"
+      primaryLabel="Add connection"
       pendingLabel="Adding…"
       onCancel={onCancel}
       onSubmit={onSubmit}
@@ -424,7 +424,7 @@ export function CalculatedLinkAddedBody({
 
   return (
     <AutomationSheetFrame
-      titleText="Link added"
+      titleText="Connection added"
       description={descriptionNode}
       closeDisabled={closing}
       onCancel={onDone}
@@ -541,7 +541,7 @@ export function CalculatedLinkEditor({
 
     const trimmedName = name.trim() || (advancedPref ? "" : autoName);
     if (!trimmedName) {
-      setNameError("Enter a link name.");
+      setNameError("Enter a connection name.");
       return;
     }
     if (!effectiveTargetId) {

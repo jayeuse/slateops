@@ -3243,7 +3243,7 @@ export default function ServerBackedViewsWorkspace({
         queryKey: openViewKeys.relationshipFieldsAll(),
       }),
     ]);
-    announce(`${created.name} link added.`);
+    announce(`${created.name} connection added.`);
   };
 
   const openAddGuard = (trigger: HTMLElement | null) => {
@@ -3373,7 +3373,7 @@ export default function ServerBackedViewsWorkspace({
       );
       if (refusal?.kind === "stale_automation") {
         void rulesQuery.refetch();
-        message = "Someone changed this rule. Reloaded the latest state.";
+        message = "Someone changed this workflow. Reloaded the latest state.";
       } else if (refusal) {
         message = refusal.message;
       }

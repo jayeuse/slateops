@@ -873,7 +873,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           minConditions={0}
           emptyLabel={
             isSchedule
-              ? "A scheduled rule runs once, not for a record, so it has no conditions."
+              ? "A scheduled workflow runs once, not for a record, so it has no conditions."
               : "No conditions — runs every time the trigger fires."
           }
           firstConditionFieldRef={firstConditionFieldRef}
@@ -911,7 +911,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         />
         {inRepair ? (
           <p className="text-muted-foreground text-xs">
-            Save a valid rule before switching it on.
+            Save a valid workflow before switching it on.
           </p>
         ) : null}
         {postChannelNames.length > 0 ? (
@@ -927,7 +927,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
         >
           <span>
-            Someone changed this rule. Reload it to see their version.
+            Someone changed this workflow. Reload it to see their version.
           </span>
           <Button
             type="button"
@@ -938,7 +938,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
             pendingLabel="Reloading…"
             onClick={onReloadRule}
           >
-            Reload rule
+            Reload workflow
           </Button>
         </div>
       ) : null}
@@ -947,7 +947,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
     </>
   );
 
-  const primaryLabel = mode === "create" ? "Add rule" : "Save changes";
+  const primaryLabel = mode === "create" ? "Add workflow" : "Save changes";
 
   if (simple && simpleView) {
     const complete = simpleRuleComplete(draft, {
@@ -1334,7 +1334,7 @@ export function RuleEditor({
       }
       setStaleConflict(false);
     } catch {
-      setFormError("The rule could not be reloaded. Try again.");
+      setFormError("The workflow could not be reloaded. Try again.");
     } finally {
       setReloading(false);
     }
@@ -1432,14 +1432,14 @@ export function RuleEditor({
 
   const titleText =
     mode === "create"
-      ? `New rule for everyone on ${moduleName}`
+      ? `New workflow for everyone on ${moduleName}`
       : `Edit ${activeRule?.name ?? ""} for everyone on ${moduleName}`;
   const descriptionText =
     draft.whenKind === "schedule"
-      ? "Rules run in the background at the times you set."
+      ? "Workflows run in the background at the times you set."
       : draft.whenKind === "date-reached"
-        ? `Rules run in the background as dates on ${moduleName} records arrive.`
-        : `Rules run in the background when ${moduleName} records change.`;
+        ? `Workflows run in the background as dates on ${moduleName} records arrive.`
+        : `Workflows run in the background when ${moduleName} records change.`;
 
   const initialFocus = () => {
     if (mode === "edit" && repairTarget) {

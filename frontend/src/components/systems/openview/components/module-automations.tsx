@@ -211,17 +211,19 @@ export function automationsSummaryText({
   const parts: string[] = [];
   if (calculatedCount > 0) {
     parts.push(
-      `${calculatedCount} ${calculatedCount === 1 ? "calculated field" : "calculated fields"}`,
+      `${calculatedCount} ${calculatedCount === 1 ? "calculation" : "calculations"}`,
     );
   }
   if (linkCount > 0) {
-    parts.push(`${linkCount} ${linkCount === 1 ? "link" : "links"}`);
+    parts.push(
+      `${linkCount} ${linkCount === 1 ? "connection" : "connections"}`,
+    );
   }
   if (guardCount > 0) {
-    parts.push(`${guardCount} ${guardCount === 1 ? "guard" : "guards"}`);
+    parts.push(`${guardCount} ${guardCount === 1 ? "check" : "checks"}`);
   }
   if (ruleCount > 0) {
-    parts.push(`${ruleCount} ${ruleCount === 1 ? "rule" : "rules"}`);
+    parts.push(`${ruleCount} ${ruleCount === 1 ? "workflow" : "workflows"}`);
   }
   return parts.length > 0 ? parts.join(" · ") : "nothing set up yet";
 }
@@ -322,27 +324,27 @@ export function ModuleAutomations({
               data-slot="section-title"
               className="text-base font-semibold"
             >
-              Calculated fields
+              Calculations
             </h2>
             <Button
               type="button"
               variant="outline"
               className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-              aria-label="Add calculated field"
+              aria-label="Add calculation"
               onClick={onAdd}
             >
               <Plus aria-hidden="true" />
-              Calculated field
+              Calculation
             </Button>
           </div>
           <p className="text-muted-foreground text-xs">
-            Worked out from other fields
+            A number worked out for you
           </p>
         </div>
 
         <LoadingRegion
           loading={loading}
-          label="Loading calculated fields…"
+          label="Loading calculations…"
           skeleton={<CalculatedFieldsSkeleton />}
         >
           {error ? (
@@ -352,7 +354,7 @@ export function ModuleAutomations({
               reference={apiErrorReference(error)}
               className="flex flex-wrap items-center justify-between gap-3"
             >
-              <span>Calculated fields could not load.</span>
+              <span>Calculations could not load.</span>
               <Button
                 type="button"
                 variant="outline"
@@ -368,12 +370,17 @@ export function ModuleAutomations({
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="font-medium">No calculated fields yet</span>
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium">No calculations yet</span>
+                <span className="text-muted-foreground text-xs">
+                  Add one to work out a number, like Salary minus Tax.
+                </span>
+              </span>
             </div>
           ) : (
             <Card className="w-full min-w-0 self-auto overflow-hidden">
               <ul
-                aria-label={`${moduleName} calculated fields`}
+                aria-label={`${moduleName} calculations`}
                 className="divide-border flex min-w-0 flex-col divide-y"
               >
                 {sortedFields.map((field) => {
@@ -466,27 +473,27 @@ export function ModuleAutomations({
                 data-slot="section-title"
                 className="text-base font-semibold"
               >
-                Links
+                Connections
               </h2>
               <Button
                 type="button"
                 variant="outline"
                 className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                aria-label="Add link"
+                aria-label="Add connection"
                 onClick={onAddLink}
               >
                 <Plus aria-hidden="true" />
-                Link
+                Connection
               </Button>
             </div>
             <p className="text-muted-foreground text-xs">
-              Connect two modules so one can total or show the other
+              Connect records of two modules
             </p>
           </div>
 
           <LoadingRegion
             loading={linksLoading}
-            label="Loading links…"
+            label="Loading connections…"
             skeleton={<CalculatedFieldsSkeleton />}
           >
             {linksError ? (
@@ -514,12 +521,18 @@ export function ModuleAutomations({
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
                 />
-                <span className="font-medium">No links yet</span>
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-medium">No connections yet</span>
+                  <span className="text-muted-foreground text-xs">
+                    Connect the records of two modules, like a payslip and its
+                    employee.
+                  </span>
+                </span>
               </div>
             ) : (
               <Card className="w-full min-w-0 self-auto overflow-hidden">
                 <ul
-                  aria-label={`${moduleName} links`}
+                  aria-label={`${moduleName} connections`}
                   className="divide-border flex min-w-0 flex-col divide-y"
                 >
                   {managerLinks.map((link) => {
@@ -600,23 +613,23 @@ export function ModuleAutomations({
                 data-slot="section-title"
                 className="text-base font-semibold"
               >
-                Guards
+                Checks
               </h2>
               {!isDeskGuards && onAddGuard ? (
                 <Button
                   type="button"
                   variant="outline"
                   className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                  aria-label="Add guard"
+                  aria-label="Add check"
                   onClick={onAddGuard}
                 >
                   <Plus aria-hidden="true" />
-                  Guard
+                  Check
                 </Button>
               ) : null}
             </div>
             <p className="text-muted-foreground text-xs">
-              Refuse or warn when a save breaks a rule
+              Stops or warns when a save looks wrong
             </p>
           </div>
 
@@ -631,7 +644,7 @@ export function ModuleAutomations({
           ) : (
             <LoadingRegion
               loading={guardsLoading}
-              label="Loading guards…"
+              label="Loading checks…"
               skeleton={<CalculatedFieldsSkeleton />}
             >
               {guardsError ? (
@@ -641,7 +654,7 @@ export function ModuleAutomations({
                   reference={apiErrorReference(guardsError)}
                   className="flex flex-wrap items-center justify-between gap-3"
                 >
-                  <span>Guards could not load.</span>
+                  <span>Checks could not load.</span>
                   {onRetryGuards ? (
                     <Button
                       type="button"
@@ -659,12 +672,17 @@ export function ModuleAutomations({
                     aria-hidden="true"
                     className="text-muted-foreground size-4 shrink-0"
                   />
-                  <span className="font-medium">No guards yet</span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">No checks yet</span>
+                    <span className="text-muted-foreground text-xs">
+                      Add one to stop or warn when a save looks wrong.
+                    </span>
+                  </span>
                 </div>
               ) : (
                 <Card className="w-full min-w-0 self-auto overflow-hidden">
                   <ul
-                    aria-label={`${moduleName} guards`}
+                    aria-label={`${moduleName} checks`}
                     className="divide-border flex min-w-0 flex-col divide-y"
                   >
                     {sortedGuards.map((guard) => {

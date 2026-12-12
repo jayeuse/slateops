@@ -22,13 +22,13 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
 
   await page.goto(paylistAutomationsUrl);
 
-  const rulesRegion = page.getByRole("region", { name: "Rules" });
+  const rulesRegion = page.getByRole("region", { name: "Workflows" });
   await expect(rulesRegion).toBeVisible();
-  await expect(rulesRegion.getByText("No rules yet")).toBeVisible();
+  await expect(rulesRegion.getByText("No workflows yet")).toBeVisible();
 
-  await rulesRegion.getByRole("button", { name: "Add rule" }).click();
+  await rulesRegion.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -64,7 +64,7 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
   await expect(createSwitch).not.toBeChecked();
   await expect(createSwitch).toBeDisabled();
 
-  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
   expect(ruleState.ruleCreates).toHaveLength(1);
   // TOAST-1: the confirmation is a toast, not a card in the page.
@@ -105,7 +105,9 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
     page.getByLabel("Status messages").getByRole("dialog"),
   ).toHaveCount(0);
 
-  const rulesList = rulesRegion.getByRole("list", { name: "Paylist rules" });
+  const rulesList = rulesRegion.getByRole("list", {
+    name: "Paylist workflows",
+  });
   await expect(rulesList.getByText("Notify manager on create")).toBeVisible();
   await expect(rulesList.getByText("Off", { exact: true })).toBeVisible();
 
@@ -149,11 +151,17 @@ for (const viewer of ["reader", "moduleManager"] as const) {
         .getByRole("navigation", { name: "Paylist page" })
         .getByRole("link", { name: /^Automations/ }),
     ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Add workflow" }),
+    ).toHaveCount(0);
 
     await page.goto(paylistAutomationsUrl);
-    await expect(page.getByRole("region", { name: "Rules" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Workflows" })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole("button", { name: "Add workflow" }),
+    ).toHaveCount(0);
   });
 }
 
@@ -270,9 +278,9 @@ test("AC-14 AC-16 editor adds create-record, post, and Board-card actions and sa
 
   await page.goto(paylistAutomationsUrl);
 
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -315,7 +323,7 @@ test("AC-14 AC-16 editor adds create-record, post, and Board-card actions and sa
   await cardGroup.getByLabel("Card title").fill("Release {Employee}");
   await cardGroup.getByLabel("Description (optional)").fill("Salary {Salary}");
 
-  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
 
   expect(ruleState.ruleCreates).toHaveLength(1);
@@ -432,7 +440,7 @@ test("AC-20 Needs repair shows the repair reason, refuses toggle with 409 automa
 
   await page.goto(paylistAutomationsUrl);
 
-  const rulesList = page.getByRole("list", { name: "Paylist rules" });
+  const rulesList = page.getByRole("list", { name: "Paylist workflows" });
   const brokenRow = rulesList
     .getByRole("listitem")
     .filter({ hasText: "Broken tax rule" });
@@ -466,7 +474,7 @@ test("AC-20 Needs repair shows the repair reason, refuses toggle with 409 automa
   ).toBeVisible();
   await expect(dialog.getByRole("switch", { name: "Enabled" })).toBeDisabled();
   await expect(
-    dialog.getByText("Save a valid rule before switching it on."),
+    dialog.getByText("Save a valid workflow before switching it on."),
   ).toBeVisible();
 
   const actionGroup = dialog.getByRole("group", {
@@ -532,7 +540,7 @@ test("department Automations index lists rules of two modules and links to each 
   await expect(
     page.getByRole("heading", { name: "Payroll automations" }),
   ).toBeVisible();
-  await expect(page.getByText("2 rules across 2 modules")).toBeVisible();
+  await expect(page.getByText("2 workflows across 2 modules")).toBeVisible();
 
   await expect(
     page.getByRole("heading", { name: "Paylist", level: 2 }),
@@ -559,15 +567,17 @@ test("department Automations index lists rules of two modules and links to each 
 
   await receivableLink.click();
   await expect(page.getByRole("heading", { name: "Receivable" })).toBeVisible();
-  const rulesRegion = page.getByRole("region", { name: "Rules" });
+  const rulesRegion = page.getByRole("region", { name: "Workflows" });
   await expect(rulesRegion).toBeVisible();
   await expect(rulesRegion.getByText("Watch budget")).toBeVisible();
 
   // "Add a rule" lands on the module with the new-rule panel open, once.
   await page.goBack();
-  await page.getByRole("link", { name: "Add a rule in Receivable" }).click();
+  await page
+    .getByRole("link", { name: "Add a workflow in Receivable" })
+    .click();
   const newRule = page.getByRole("dialog", {
-    name: "New rule for everyone on Receivable",
+    name: "New workflow for everyone on Receivable",
   });
   await expect(newRule).toBeVisible();
   await expect(page).not.toHaveURL(/add=rule/);
@@ -587,10 +597,10 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
 
   const fieldsArrived = page.waitForResponse(fieldsUrl);
   await page.goto(paylistAutomationsUrl);
-  const rulesRegion = page.getByRole("region", { name: "Rules" });
-  await rulesRegion.getByRole("button", { name: "Add rule" }).click();
+  const rulesRegion = page.getByRole("region", { name: "Workflows" });
+  await rulesRegion.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -628,9 +638,9 @@ test("AC-SP13 AC-SP14 editor adds a Who made the change condition, previews Trie
 
   await page.goto(paylistAutomationsUrl);
 
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -664,7 +674,7 @@ test("AC-SP13 AC-SP14 editor adds a Who made the change condition, previews Trie
   await expect(tryRegion.getByText("Condition 1: met (Manager)")).toBeVisible();
   await expect(tryRegion.getByText("Tried as you")).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
 
   expect(ruleState.ruleCreates).toHaveLength(1);
@@ -672,7 +682,7 @@ test("AC-SP13 AC-SP14 editor adds a Who made the change condition, previews Trie
     { who: "is_field", field_id: ruleIds.approver },
   ]);
 
-  const rulesList = page.getByRole("list", { name: "Paylist rules" });
+  const rulesList = page.getByRole("list", { name: "Paylist workflows" });
   await expect(
     rulesList.getByText(
       "When a Paylist's Status changes, if the change was made by the person in Approver → set Tax to 100",

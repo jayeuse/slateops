@@ -43,7 +43,7 @@ async function expectNoCalculatedControls(page: Page): Promise<void> {
     0,
   );
   await expect(
-    page.getByRole("button", { name: "Add calculated field" }),
+    page.getByRole("button", { name: "Add calculation" }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Take-home pay options" }),
@@ -57,9 +57,9 @@ test("AC-3 a department manager adds a calculated field from the Paylist table h
   await page.goto(listUrl);
   await expect(recordRow(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Paylist",
+    name: "New calculation for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   await dialog
@@ -78,7 +78,7 @@ test("AC-3 a department manager adds a calculated field from the Paylist table h
 
   // The live check previews the module's first record by name.
   await expect(dialog.getByText("Example: Lina Ford → 17750")).toBeVisible();
-  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByRole("button", { name: "Add calculation" }).click();
   await expect(dialog).toBeHidden();
 
   await expect(
@@ -116,9 +116,9 @@ test("AC-4 a department writer gets no calculated-field controls and the Automat
   await expect(recordRow(page)).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]tab=automations(&|$)/);
   await expectNoCalculatedControls(page);
-  await expect(
-    page.getByRole("heading", { name: "Calculated fields" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Calculations" })).toHaveCount(
+    0,
+  );
 });
 
 test("AC-4 module-level manage alone gets no calculated-field controls and the Automations address falls back to Records", async ({
@@ -139,9 +139,9 @@ test("AC-4 module-level manage alone gets no calculated-field controls and the A
   await expect(recordRow(page)).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]tab=automations(&|$)/);
   await expectNoCalculatedControls(page);
-  await expect(
-    page.getByRole("heading", { name: "Calculated fields" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Calculations" })).toHaveCount(
+    0,
+  );
 });
 
 test("AC-24 at 390 the Automations tab opens the full-screen editor panel across the phone", async ({
@@ -160,7 +160,7 @@ test("AC-24 at 390 the Automations tab opens the full-screen editor panel across
   await views.getByRole("link", { name: /^Automations/ }).click();
   await expect(page).toHaveURL(/[?&]tab=automations(&|$)/);
   await expect(
-    page.getByRole("heading", { name: "Calculated fields" }),
+    page.getByRole("heading", { name: "Calculations" }),
   ).toBeVisible();
   await expect(
     page.getByText(
@@ -169,9 +169,9 @@ test("AC-24 at 390 the Automations tab opens the full-screen editor panel across
   ).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Paylist",
+    name: "New calculation for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -201,7 +201,7 @@ test("AC-26 a field in repair shows Needs repair and blank cells, and Edit opens
   await expect(recordRow(page).getByRole("cell").nth(column)).toHaveText("—");
 
   await page.goto(automationsUrl);
-  const list = page.getByRole("list", { name: "Paylist calculated fields" });
+  const list = page.getByRole("list", { name: "Paylist calculations" });
   const item = list.getByRole("listitem").filter({ hasText: "Take-home pay" });
   await expect(item.getByText("Needs repair")).toBeVisible();
 
@@ -224,7 +224,7 @@ test("delete-dependents a field in use lists its reader and offers Edit Net pay"
   });
   await page.goto(automationsUrl);
 
-  const list = page.getByRole("list", { name: "Paylist calculated fields" });
+  const list = page.getByRole("list", { name: "Paylist calculations" });
   const item = list.getByRole("listitem").filter({ hasText: "Take-home pay" });
   await item.getByRole("button", { name: "Delete Take-home pay" }).click();
   const dialog = page.getByRole("alertdialog", {
@@ -235,14 +235,14 @@ test("delete-dependents a field in use lists its reader and offers Edit Net pay"
     "Take-home pay leaves every view and record on Paylist for everyone.",
   );
 
-  await dialog.getByRole("button", { name: "Delete field" }).click();
+  await dialog.getByRole("button", { name: "Delete calculation" }).click();
   await expect(dialog.getByText("Take-home pay is used by:")).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Edit Net pay" }),
   ).toBeVisible();
   // The refusal keeps the dialog open and takes the delete button away.
   await expect(
-    dialog.getByRole("button", { name: "Delete field" }),
+    dialog.getByRole("button", { name: "Delete calculation" }),
   ).toHaveCount(0);
   expect(api.state.deletes).toEqual([calculatedFieldIds.takeHome]);
 });
@@ -254,9 +254,9 @@ test("refusal-marking a not_numeric 422 marks the typed field and shows the aler
   await page.goto(listUrl);
   await expect(recordRow(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Paylist",
+    name: "New calculation for everyone on Paylist",
   });
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
@@ -264,7 +264,7 @@ test("refusal-marking a not_numeric 422 marks the typed field and shows the aler
   await dialog.getByRole("button", { name: "Write" }).click();
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   await expression.fill("{Employee} - {Tax}");
-  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByRole("button", { name: "Add calculation" }).click();
 
   // The server names the text field; the editor marks the typed token.
   await expect(dialog.getByRole("alert")).toHaveText(
@@ -284,9 +284,9 @@ test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switc
   await page.goto(listUrl);
   await expect(recordRow(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Paylist",
+    name: "New calculation for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Build" })).toHaveAttribute(
@@ -340,7 +340,7 @@ test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switc
   await expression.fill("({Salary} - {Tax})");
   await expect(dialog.getByRole("button", { name: "Build" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Build" }).click();
-  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByRole("button", { name: "Add calculation" }).click();
   await expect(dialog).toBeHidden();
 
   expect(api.state.creates).toEqual([
@@ -350,7 +350,7 @@ test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switc
   // AC-B5: at 390px, the builder fits inside the bottom panel with >=44px controls.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(automationsUrl);
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   await expect(dialog).toBeVisible();
   const firstField = dialog.getByRole("combobox", { name: "First field" });
   const addStep = dialog.getByRole("button", { name: "Add step" });
@@ -389,9 +389,9 @@ test("AC-N3 Start from an example chips prefill the calculated builder, hide aft
   await page.goto(
     `/openview?section=views&module=${calculatedFieldIds.receivableModule}&view=${calculatedFieldIds.receivableView}&tab=automations`,
   );
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Receivable",
+    name: "New calculation for everyone on Receivable",
   });
   await expect(dialog).toBeVisible();
 
@@ -420,7 +420,7 @@ test("AC-N3 Start from an example chips prefill the calculated builder, hide aft
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Remaining");
-  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByRole("button", { name: "Add calculation" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.creates).toEqual([
     {

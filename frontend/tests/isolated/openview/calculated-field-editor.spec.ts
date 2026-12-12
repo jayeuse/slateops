@@ -259,7 +259,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
   const createHtml = staticMarkup(CalculatedFieldEditorBody, {
     mode: "create",
     moduleName: "Paylist",
-    titleText: "New calculated field for everyone on Paylist",
+    titleText: "New calculation for everyone on Paylist",
     descriptionText: "Everyone who can open a Paylist record sees this value.",
     name: "Take-home pay",
     onNameChange: () => {},
@@ -287,7 +287,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     titleAsPlainHeading: true,
   });
 
-  expect(createHtml).toContain("New calculated field for everyone on Paylist");
+  expect(createHtml).toContain("New calculation for everyone on Paylist");
   expect(createHtml).toContain(
     "Everyone who can open a Paylist record sees this value.",
   );
@@ -305,7 +305,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
   expect(createHtml).toContain('role="alert"');
   expect(createHtml).toContain("{Status} is not a number");
   expect(createHtml).toContain(">Cancel</button>");
-  expect(createHtml).toContain(">Add field</span>");
+  expect(createHtml).toContain(">Add calculation</span>");
   // Empty warnings slot is not rendered in S1
   expect(createHtml).not.toContain('role="status"');
   // Name input links to its 409 error via aria-describedby
@@ -354,7 +354,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
   const loadingHtml = staticMarkup(CalculatedFieldEditorBody, {
     mode: "create",
     moduleName: "Paylist",
-    titleText: "New calculated field for everyone on Paylist",
+    titleText: "New calculation for everyone on Paylist",
     descriptionText: "Everyone who can open a Paylist record sees this value.",
     name: "",
     onNameChange: () => {},
@@ -385,7 +385,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
   const fieldsFailedHtml = staticMarkup(CalculatedFieldEditorBody, {
     mode: "create",
     moduleName: "Paylist",
-    titleText: "New calculated field for everyone on Paylist",
+    titleText: "New calculation for everyone on Paylist",
     descriptionText: "Everyone who can open a Paylist record sees this value.",
     name: "",
     onNameChange: () => {},
@@ -561,7 +561,7 @@ test("AC-U8c-6 CalculatedFieldDeleteContent and status render confirm, 409 depen
   expect(confirmHtml).toContain(
     "Tax rate leaves every view and record on Paylist for everyone.",
   );
-  expect(confirmHtml).toContain(">Delete field</span>");
+  expect(confirmHtml).toContain(">Delete calculation</span>");
   expect(confirmHtml).toContain(">Cancel</button>");
 
   const inUseHtml = staticMarkup(CalculatedFieldDeleteContent, {
@@ -581,7 +581,7 @@ test("AC-U8c-6 CalculatedFieldDeleteContent and status render confirm, 409 depen
   expect(inUseHtml).toContain("Tax rate is used by:");
   expect(inUseHtml).toContain(">Edit Take-home pay</button>");
   expect(inUseHtml).toContain(">Edit Net bonus</button>");
-  expect(inUseHtml).not.toContain(">Delete field</button>");
+  expect(inUseHtml).not.toContain(">Delete calculation</button>");
   expect(inUseHtml).toContain(">Cancel</button>");
 
   const deletedHtml = staticMarkup(CalculatedFieldDeleteStatus, {

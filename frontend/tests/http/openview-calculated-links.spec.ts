@@ -60,8 +60,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
       .getByRole("navigation", { name: "Paylist page" })
       .getByRole("link", { name: /^Automations/ }),
   ).toContainText("1");
-  await expect(page.getByText(/ · 1 link$/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Links" })).toBeVisible();
+  await expect(page.getByText(/ · 1 connection$/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connections" }),
+  ).toBeVisible();
   await expect(page.getByText("Parent receivable")).toBeVisible();
   await expect(
     page.getByText(
@@ -69,8 +71,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
     ),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Add link" }).click();
-  const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await expect(dialog).toBeVisible();
 
   await dialog
@@ -90,10 +94,12 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   await expect(
     dialog.getByRole("radio", { name: "many Paylist records" }),
   ).toBeChecked();
-  await dialog.getByRole("button", { name: "Add link", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Add connection", exact: true })
+    .click();
 
   const addedDialog = page.getByRole("dialog", {
-    name: "Link added",
+    name: "Connection added",
     exact: true,
   });
   await expect(addedDialog).toBeVisible();
@@ -115,7 +121,7 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
     name: "Delete Parent receivable?",
   });
   await expect(confirm).toBeVisible();
-  await confirm.getByRole("button", { name: "Delete link" }).click();
+  await confirm.getByRole("button", { name: "Delete connection" }).click();
   await expect(
     confirm.getByText("Parent receivable is used by:"),
   ).toBeVisible();
@@ -141,15 +147,19 @@ test("AC-5 link creation surfaces server 409 link_outside_department refusal inl
   });
 
   await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add link" }).click();
-  const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Sales");
   await dialog
     .getByRole("combobox", { name: "Target module" })
     .selectOption(calculatedFieldIds.receivableModule);
-  await dialog.getByRole("button", { name: "Add link", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Add connection", exact: true })
+    .click();
 
   await expect(
     dialog
@@ -190,9 +200,9 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
     page.getByRole("row").filter({ hasText: "Q4 Ops" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Receivable",
+    name: "New calculation for everyone on Receivable",
   });
   await expect(dialog).toBeVisible();
 
@@ -220,7 +230,7 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
       ),
   ).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByRole("button", { name: "Add calculation" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.creates).toEqual([
     { name: "Remaining", expression: "{Budget} - SUM({Paylist → Salary})" },
@@ -365,8 +375,10 @@ test("AC-5 link editor opens full screen at 390px without horizontal overflow", 
   await installCalculatedFieldsApi(page, { includeReceivable: true });
 
   await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add link" }).click();
-  const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box).not.toBeNull();
@@ -488,8 +500,10 @@ test("AC-N1 link editor header sentence updates live from missing target through
   });
 
   await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add link" }).click();
-  const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await expect(dialog).toBeVisible();
 
   await expect(
@@ -531,8 +545,10 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
   });
 
   await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add link" }).click();
-  const linkDialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const linkDialog = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await linkDialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Receivable");
@@ -540,11 +556,11 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
     .getByRole("combobox", { name: "Target module" })
     .selectOption(calculatedFieldIds.receivableModule);
   await linkDialog
-    .getByRole("button", { name: "Add link", exact: true })
+    .getByRole("button", { name: "Add connection", exact: true })
     .click();
 
   const addedDialog = page.getByRole("dialog", {
-    name: "Link added",
+    name: "Connection added",
     exact: true,
   });
   await expect(addedDialog).toBeVisible();
@@ -566,7 +582,7 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
   );
 
   const calcDialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Receivable",
+    name: "New calculation for everyone on Receivable",
   });
   await expect(calcDialog).toBeVisible();
   await expect(
@@ -586,7 +602,7 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
   ).toHaveValue(calculatedFieldIds.salary);
   await expect(calcDialog.getByText("Example: Q4 Ops → 955000")).toBeVisible();
 
-  await calcDialog.getByRole("button", { name: "Add field" }).click();
+  await calcDialog.getByRole("button", { name: "Add calculation" }).click();
   await expect(calcDialog).toBeHidden();
   expect(api.state.creates).toEqual([
     {

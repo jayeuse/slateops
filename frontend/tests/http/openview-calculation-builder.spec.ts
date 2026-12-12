@@ -14,9 +14,9 @@ const url = `/openview?section=views&module=${calculatedFieldIds.module}&view=${
 async function openBuilder(page: Page) {
   const api = await installCalculatedFieldsApi(page, { plainBuilder: true });
   await page.goto(url);
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Paylist",
+    name: "New calculation for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   return { api, dialog };
@@ -41,9 +41,9 @@ test("UX-1 first screen shows at most seven controls and no Save bar", async ({
     ).length;
   });
   expect(count).toBeLessThanOrEqual(7);
-  await expect(dialog.getByRole("button", { name: "Add field" })).toHaveCount(
-    0,
-  );
+  await expect(
+    dialog.getByRole("button", { name: "Add calculation" }),
+  ).toHaveCount(0);
 });
 
 test("UX-2 UX-3 a card fills the blocks and saves a nameless calculation with its words as the name", async ({
@@ -71,7 +71,7 @@ test("UX-2 UX-3 a card fills the blocks and saves a nameless calculation with it
     "Salary minus Tax",
   );
 
-  const save = dialog.getByRole("button", { name: "Add field" });
+  const save = dialog.getByRole("button", { name: "Add calculation" });
   await expect(save).toBeEnabled();
   await save.click();
   await expect(dialog).toBeHidden();
@@ -85,7 +85,7 @@ test("UX-4 UX-5 a blank calculation takes fields by pointing at the sample recor
 }) => {
   const { api, dialog } = await openBuilder(page);
   await dialog.getByRole("button", { name: /Start blank/ }).click();
-  const save = dialog.getByRole("button", { name: "Add field" });
+  const save = dialog.getByRole("button", { name: "Add calculation" });
   await expect(save).toBeDisabled();
   await expect(
     dialog.getByText("Finish the steps to see the result."),
@@ -150,15 +150,15 @@ test("UX-10 Start over returns to the cards with a clean draft, so the type can 
   await expect(
     dialog.getByRole("button", { name: /Take one field from another/ }),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Add field" })).toHaveCount(
-    0,
-  );
+  await expect(
+    dialog.getByRole("button", { name: "Add calculation" }),
+  ).toHaveCount(0);
 
   await dialog.getByRole("button", { name: /Start blank/ }).click();
   await expect(
     dialog.getByRole("button", { name: "Pick a field (First)" }),
   ).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Add field" }),
+    dialog.getByRole("button", { name: "Add calculation" }),
   ).toBeDisabled();
 });

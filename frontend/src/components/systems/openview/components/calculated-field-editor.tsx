@@ -582,7 +582,7 @@ export function CalculatedFieldEditorBody({
     </>
   );
 
-  const primaryLabel = mode === "create" ? "Add field" : "Save changes";
+  const primaryLabel = mode === "create" ? "Add calculation" : "Save changes";
 
   if (simple && simpleView && builderDraft && builderCatalog) {
     return (
@@ -1216,7 +1216,7 @@ export function CalculatedFieldEditor({
 
   const titleText =
     mode === "create"
-      ? `New calculated field for everyone on ${moduleName}`
+      ? `New calculation for everyone on ${moduleName}`
       : `Edit ${activeField?.name ?? ""} for everyone on ${moduleName}`;
   const descriptionText = `Everyone who can open a ${moduleName} record sees this value.`;
 

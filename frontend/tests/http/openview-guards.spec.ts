@@ -24,28 +24,30 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
 
   await page.goto(paylistAutomationsUrl);
 
-  await expect(page.getByRole("heading", { name: "Guards" })).toBeVisible();
-  await expect(page.getByText("No guards yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checks" })).toBeVisible();
+  await expect(page.getByText("No checks yet")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add calculated field" }).click();
+  await page.getByRole("button", { name: "Add calculation" }).click();
   const calcPanel = page.getByRole("dialog", {
-    name: "New calculated field for everyone on Paylist",
+    name: "New calculation for everyone on Paylist",
   });
   await expect(calcPanel).toBeVisible();
   const calcBox = await calcPanel.boundingBox();
   await calcPanel.getByRole("button", { name: "Cancel" }).click();
   await expect(calcPanel).toBeHidden();
 
-  await page.getByRole("button", { name: "Add link" }).click();
-  const linkPanel = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const linkPanel = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await expect(linkPanel).toBeVisible();
   const linkBox = await linkPanel.boundingBox();
   await linkPanel.getByRole("button", { name: "Cancel" }).click();
   await expect(linkPanel).toBeHidden();
 
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   const guardBox = await dialog.boundingBox();
@@ -76,11 +78,11 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   await expect(dialog.getByText("What people will see")).toBeVisible();
   await expect(dialog.getByText("Tax cannot exceed 6,000")).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Add guard" }).click();
+  await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
 
-  const list = page.getByRole("list", { name: "Paylist guards" });
+  const list = page.getByRole("list", { name: "Paylist checks" });
   await expect(list.getByText("High tax cap")).toBeVisible();
   await expect(list.getByText("When Tax is greater than 6000")).toBeVisible();
   await expect(
@@ -115,10 +117,10 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   await list.getByRole("button", { name: "Delete High tax cap" }).click();
   const deleteDialog = page.getByRole("alertdialog");
   await expect(deleteDialog).toBeVisible();
-  await deleteDialog.getByRole("button", { name: "Delete guard" }).click();
+  await deleteDialog.getByRole("button", { name: "Delete check" }).click();
   await expect(deleteDialog).toBeHidden();
   expect(api.state.guardDeletes).toEqual([guardIds.createdGuard]);
-  await expect(page.getByText("No guards yet")).toBeVisible();
+  await expect(page.getByText("No checks yet")).toBeVisible();
 });
 
 test("AC-10 AC-11 guard refusal keeps stored values and warning shows after save and reopen", async ({
@@ -220,13 +222,13 @@ test("Desk edition shows Available in Office on Guards with no controls or guard
 
   await page.goto(paylistAutomationsUrl);
 
-  await expect(page.getByRole("heading", { name: "Guards" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checks" })).toBeVisible();
   await expect(
     page
-      .getByRole("region", { name: "Guards" })
+      .getByRole("region", { name: "Checks" })
       .getByText("Available in Office"),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add guard" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add check" })).toHaveCount(0);
   expect(api.state.guardListRequests).toBe(0);
 });
 
@@ -241,9 +243,9 @@ test("AC-U12-2 390px phone panel creates a required_when guard without horizonta
 
   await page.goto(paylistAutomationsUrl);
 
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -260,12 +262,12 @@ test("AC-U12-2 390px phone panel creates a required_when guard without horizonta
   await firstCondition.getByLabel("Operator").selectOption(">");
   await firstCondition.getByLabel("Value", { exact: true }).fill("20000");
 
-  await dialog.getByRole("button", { name: "Add guard" }).click();
+  await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
   await expect(
     page
-      .getByRole("list", { name: "Paylist guards" })
+      .getByRole("list", { name: "Paylist checks" })
       .getByText("Require tax above 20k"),
   ).toBeVisible();
 });
@@ -393,11 +395,11 @@ test("automation panels slide in and out like the record panel, preserve discard
   await page.goto(paylistAutomationsUrl);
 
   const addCalcButton = page.getByRole("button", {
-    name: "Add calculated field",
+    name: "Add calculation",
   });
   const calc = await samplePanelEntrance(
     () => addCalcButton.click(),
-    "New calculated field for everyone on Paylist",
+    "New calculation for everyone on Paylist",
   );
   expect(Math.max(...calc.enterSamples)).toBeGreaterThan(800);
   await samplePanelExit(() =>
@@ -433,10 +435,10 @@ test("automation panels slide in and out like the record panel, preserve discard
   await expect(addCalcButton).toBeFocused();
 
   // Link editor slides in, closes via backdrop click, and returns focus.
-  const addLinkButton = page.getByRole("button", { name: "Add link" });
+  const addLinkButton = page.getByRole("button", { name: "Add connection" });
   const link = await samplePanelEntrance(
     () => addLinkButton.click(),
-    "New link on Paylist",
+    "New connection on Paylist",
   );
   expect(Math.max(...link.enterSamples)).toBeGreaterThan(800);
   await page.mouse.click(200, 450);
@@ -444,10 +446,10 @@ test("automation panels slide in and out like the record panel, preserve discard
   await expect(addLinkButton).toBeFocused();
 
   // Guard editor slides in, closes via Close button, and returns focus.
-  const addGuardButton = page.getByRole("button", { name: "Add guard" });
+  const addGuardButton = page.getByRole("button", { name: "Add check" });
   const guard = await samplePanelEntrance(
     () => addGuardButton.click(),
-    "New guard for everyone on Paylist",
+    "New check for everyone on Paylist",
   );
   expect(Math.max(...guard.enterSamples)).toBeGreaterThan(800);
   await guard.dialog.getByRole("button", { name: "Close" }).click();
@@ -475,9 +477,9 @@ test("AC-N3 Start from an example chips prefill the guard editor without saving 
   });
 
   await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -516,7 +518,7 @@ test("AC-N3 Start from an example chips prefill the guard editor without saving 
   await expect(
     dialog.getByText("Refuse the save when Salary is greater than 25000"),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Add guard" }).click();
+  await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
 });
@@ -533,9 +535,9 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
 
   await page.goto(paylistAutomationsUrl);
 
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -588,7 +590,7 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
   ).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await dialog.getByRole("button", { name: "Add guard" }).click();
+  await dialog.getByRole("button", { name: "Add check" }).click();
   await expect(dialog).toBeHidden();
   expect(api.state.guardCreates).toHaveLength(1);
   expect(api.state.guardCreates[0]).toMatchObject({
@@ -598,7 +600,7 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
     status_field_id: guardIds.status,
   });
 
-  const list = page.getByRole("list", { name: "Paylist guards" });
+  const list = page.getByRole("list", { name: "Paylist checks" });
   await expect(list.getByText("Approval path")).toBeVisible();
   await expect(
     list.getByText(
@@ -623,9 +625,9 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
   await expect(editDialog).toBeHidden();
 
   // Adding another status path marks Status as already having one.
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const secondDialog = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await secondDialog.getByRole("radio", { name: "Allow status moves" }).click();
   await expect(

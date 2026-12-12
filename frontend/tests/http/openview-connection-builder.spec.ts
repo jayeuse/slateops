@@ -17,8 +17,10 @@ async function openBuilder(page: Page) {
     plainBuilder: true,
   });
   await page.goto(url);
-  await page.getByRole("button", { name: "Add link" }).click();
-  const dialog = page.getByRole("dialog", { name: "New link on Paylist" });
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New connection on Paylist",
+  });
   await expect(dialog).toBeVisible();
   return { api, dialog };
 }
@@ -42,7 +44,9 @@ test("UX-1 first screen shows at most seven controls and no Save bar", async ({
     ).length;
   });
   expect(count).toBeLessThanOrEqual(7);
-  await expect(dialog.getByRole("button", { name: "Add link" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Add connection" }),
+  ).toHaveCount(0);
 });
 
 test("UX-3 UX-8 a picture with a module saves a nameless link on the opened module", async ({
@@ -57,10 +61,12 @@ test("UX-3 UX-8 a picture with a module saves a nameless link on the opened modu
     "placeholder",
     "Receivable",
   );
-  await dialog.getByRole("button", { name: "Add link", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Add connection", exact: true })
+    .click();
 
   await expect(
-    page.getByRole("dialog", { name: "Link added", exact: true }),
+    page.getByRole("dialog", { name: "Connection added", exact: true }),
   ).toBeVisible();
   expect(api.state.linkCreates).toEqual([
     {
@@ -88,9 +94,14 @@ test("UX-8 switching the side that has one stores the link on the other module",
     "placeholder",
     "Paylist",
   );
-  await dialog.getByRole("button", { name: "Add link", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Add connection", exact: true })
+    .click();
 
-  const added = page.getByRole("dialog", { name: "Link added", exact: true });
+  const added = page.getByRole("dialog", {
+    name: "Connection added",
+    exact: true,
+  });
   await expect(added).toBeVisible();
   await expect(
     added.getByRole("button", { name: /Add a total on/ }),
