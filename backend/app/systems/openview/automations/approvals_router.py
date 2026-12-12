@@ -12,7 +12,10 @@ from sqlalchemy.orm import Session
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.core.base_model import utc_now
 from app.core.database import get_db
-from app.systems.access.policy.checks import require_department_manage
+from app.systems.access.policy.checks import (
+    require_department_manage,
+    require_fresh_department_manage,
+)
 from app.systems.access.users.membership import organization_membership
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
@@ -44,7 +47,7 @@ Database = Annotated[Session, Depends(get_db)]
 
 
 def _managed_department(
-    db: Session, identity: CurrentIdentity, department_id: UUID
+    db: Session, identity: CurrentIdentity, department_id: UUID, *, fresh: bool = False
 ) -> tuple[Department, User]:
     user = get_current_user(identity)
     membership = organization_membership(db, user.id)
@@ -60,8 +63,17 @@ def _managed_department(
     )
     if department is None:
         raise HTTPException(404, detail="Department not found", headers=CACHE)
-    # A7: a same-organization member without target-department manage gets 403, not 404.
-    require_department_manage(db, user, department.id)
+    if fresh:
+        # The output commits: recheck under the authority locks so a revocation wins (A7).
+        require_fresh_department_manage(
+            db,
+            actor_id=user.id,
+            session_id=identity.session_id,
+            department_id=department.id,
+        )
+    else:
+        # A7: a same-organization member without target-department manage gets 403, not 404.
+        require_department_manage(db, user, department.id)
     return department, user
 
 
@@ -121,7 +133,7 @@ def approve_department_automation(
     """Approve the fingerprint the manager reviewed; a mismatch is 409 approval_stale (A7, A8)."""
 
     with _database_errors(db):
-        department, user = _managed_department(db, identity, department_id)
+        department, user = _managed_department(db, identity, department_id, fresh=True)
         wait_briefly_for_locks(db)
         rule, _module, crossed = _targeted_automation(
             db, department, automation_id, lock=True
@@ -172,7 +184,7 @@ def withdraw_department_automation(
     """Withdraw the approval; the automation switches off (A8, AP-4)."""
 
     with _database_errors(db):
-        department, _user = _managed_department(db, identity, department_id)
+        department, _user = _managed_department(db, identity, department_id, fresh=True)
         wait_briefly_for_locks(db)
         rule, _module, _crossed = _targeted_automation(
             db, department, automation_id, lock=True

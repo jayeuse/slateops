@@ -35,6 +35,7 @@ from uuid6 import uuid7
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.core.database.organization_scope import apply_connection_scope
+from app.systems.access.policy import checks as checks_module
 from app.systems.access.policy.models import AccessLevel, GroupAccess
 from app.systems.access.users.models import User, UserRole
 from app.systems.boards.kanban_models import BoardStage
@@ -711,9 +712,20 @@ def test_approve_rechecks_department_manage_under_lock(
         monkeypatch.setattr(
             approvals_router_module, "require_department_manage", lambda *_a, **_kw: None
         )
+        fresh_calls: list[UUID] = []
+        real_fresh = checks_module.require_fresh_department_manage
+
+        def record_fresh(*args: Any, **kwargs: Any) -> Any:
+            fresh_calls.append(kwargs["department_id"])
+            return real_fresh(*args, **kwargs)
+
+        monkeypatch.setattr(
+            approvals_router_module, "require_fresh_department_manage", record_fresh
+        )
         w.db.delete(w.finance_grant)
         w.db.flush()
         denied = _approve(finance_manager, w, str(rule_id), item["fingerprint"])
+    assert fresh_calls == [w.finance.id]
     assert denied.status_code == 403, denied.text
     w.db.expire_all()
     assert (
