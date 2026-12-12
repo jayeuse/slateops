@@ -31,7 +31,6 @@ _COUNT_KEYS = {
     "module": "modules",
     "field": "fields",
     "relationship": "relationships",
-    "trigger": "triggers",
     "group": "groups",
     "dashboard": "dashboards",
     "board": "boards",

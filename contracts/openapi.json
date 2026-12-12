@@ -13486,7 +13486,7 @@
           "workers_not_running": {
             "items": {
               "enum": [
-                "record_triggers",
+                "automations",
                 "report_scheduling",
                 "comms_jobs",
                 "provider_signout",
@@ -13552,7 +13552,7 @@
         "properties": {
           "key": {
             "enum": [
-              "record_triggers",
+              "automations",
               "report_scheduling",
               "comms_jobs",
               "provider_signout",
@@ -18620,7 +18620,6 @@
               "module",
               "field",
               "relationship",
-              "trigger",
               "group",
               "dashboard",
               "board",
@@ -22310,8 +22309,7 @@
               "department",
               "module",
               "field",
-              "relationship",
-              "trigger"
+              "relationship"
             ],
             "title": "Kind",
             "type": "string"

@@ -54,7 +54,7 @@ OLDER_FORMAT_MESSAGE: Final = "This design uses an older format and cannot be op
 
 
 class SandboxBindingResponse(StrictModel):
-    kind: Literal["department", "module", "field", "relationship", "trigger"]
+    kind: Literal["department", "module", "field", "relationship"]
     sandbox_id: ID
     parent_sandbox_id: ID | None
     live_id: UUID

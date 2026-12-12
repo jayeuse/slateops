@@ -29,7 +29,7 @@ class PublicationRequest(StrictModel):
 
 class PublicationChange(StrictModel):
     kind: Literal[
-        "department", "module", "field", "relationship", "trigger",
+        "department", "module", "field", "relationship",
         "group", "dashboard", "board", "category", "channel", "calculated_field", "guard",
         "automation",
     ]
