@@ -211,3 +211,22 @@ test("UX-10 editing a plain check keeps its name, match and switch; a two-condit
     full.getByText("This check uses options the plain view cannot show."),
   ).toBeVisible();
 });
+
+test("UX-10 Start over returns to the cards, and a card works again afterwards", async ({
+  page,
+}) => {
+  const { dialog } = await openBuilder(page);
+  await dialog.getByRole("button", { name: /Limit a number/ }).click();
+  await expect(dialog.getByRole("region", { name: "If" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Limit a number/ }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add guard" })).toHaveCount(
+    0,
+  );
+
+  await dialog.getByRole("button", { name: /Limit a number/ }).click();
+  await expect(dialog.getByRole("region", { name: "If" })).toBeVisible();
+});

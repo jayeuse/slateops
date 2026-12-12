@@ -1203,6 +1203,14 @@ export function RuleEditor({
     if (preset) handleApplyExample(preset.draft);
   };
 
+  const startOver = () => {
+    setDraft(baseline.draft);
+    setEnabled(baseline.enabled);
+    clearErrors();
+    setPresetApplied(false);
+    setStarted(false);
+  };
+
   const requestClose = () => {
     if (saving || confirmDiscardOpen || closing) return;
     if (isDirty) {
@@ -1495,6 +1503,7 @@ export function RuleEditor({
           simple={{
             started,
             onStart: startFromCard,
+            onStartOver: mode === "create" ? startOver : undefined,
             advancedOn: advancedPref,
             onAdvancedChange: setAdvancedPref,
             sampleRows: sample.rows,

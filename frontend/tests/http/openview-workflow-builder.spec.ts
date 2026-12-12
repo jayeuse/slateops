@@ -131,3 +131,26 @@ test("UX-10 the Advanced switch opens the full form, keeps the draft and is reme
       .getByLabel("Name"),
   ).toBeVisible();
 });
+
+test("UX-10 Start over returns to the cards, and a card works again afterwards", async ({
+  page,
+}) => {
+  const { dialog } = await openBuilder(page);
+  await dialog
+    .getByRole("button", { name: /Notify a person when a record is created/ })
+    .click();
+  await expect(dialog.getByRole("region", { name: "When" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect(
+    dialog.getByRole("button", {
+      name: /Notify a person when a record is created/,
+    }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+
+  await dialog
+    .getByRole("button", { name: /Notify a person when a record is created/ })
+    .click();
+  await expect(dialog.getByRole("region", { name: "When" })).toBeVisible();
+});
