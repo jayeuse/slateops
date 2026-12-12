@@ -58,9 +58,6 @@ from app.systems.sandbox.lifecycle.schemas import (
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
     RecordTriggerEvent,
     RecordTriggerRun,
 )
@@ -102,9 +99,6 @@ _LOCK_MODELS: tuple[tuple[str, type[Any]], ...] = (
     *SHEET_LOCK_MODELS,
     ("files", File),
     ("saved_views", SavedView),
-    ("record_triggers", RecordTrigger),
-    ("record_trigger_conditions", RecordTriggerCondition),
-    ("record_trigger_actions", RecordTriggerAction),
     ("record_trigger_events", RecordTriggerEvent),
     ("record_trigger_runs", RecordTriggerRun),
     ("sandbox_bindings", SandboxBinding),

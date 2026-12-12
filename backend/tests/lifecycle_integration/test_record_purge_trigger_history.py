@@ -32,9 +32,12 @@ from app.systems.sandbox.lifecycle.exceptions import (
 from app.systems.sandbox.lifecycle.planner import plan_lifecycle
 from app.systems.sandbox.lifecycle.service import purge_lifecycle
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.publications.models import SandboxPublication
 from app.systems.sandbox.record_triggers.execution import claim_due_events
 from app.systems.sandbox.record_triggers.models import (
     RecordTrigger,
+    RecordTriggerAction,
+    RecordTriggerCondition,
     RecordTriggerEvent,
     RecordTriggerRun,
     TriggerEventState,
@@ -45,7 +48,7 @@ from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.conftest import create_organization, guarded_create_engine
 from tests.organization_scope_support import scoped_override
 from tests.sandbox_designs.fixtures import create_document
-from tests.sandbox_record_triggers.support import publish_trigger
+from tests.sandbox_publications.support import bound_field, bound_module, publish_structure
 
 pytestmark = pytest.mark.integration
 
@@ -122,9 +125,77 @@ class HistoryApi:
         )
 
 
+def _publish_history_definition(
+    db: Session,
+) -> tuple[User, Module, dict[str, Field], RecordTrigger]:
+    """Publish the sample structure and add one field-changed definition via ORM.
+
+    The document carries no triggers (D-T2); the definition exists only so purge
+    history keeps a live trigger target while the tables still exist (T6 drops them).
+    """
+
+    actor, _published = publish_structure(db)
+    module = bound_module(db, "sample-requests")
+    fields = {
+        name: bound_field(db, "field", f"sample-requests:sample-field-requests-{identifier}")
+        for name, identifier in {
+            "request-number": "request-number",
+            "title": "title",
+            "status": "status",
+            "priority": "priority",
+        }.items()
+    }
+    publication = db.scalar(
+        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
+    )
+    assert publication is not None
+    priority = fields["priority"]
+    status = fields["status"]
+    definition = RecordTrigger(
+        org_id=module.org_id,
+        publication_id=publication.id,
+        published_version_id=publication.version_id,
+        publisher_id=actor.id,
+        module_id=module.id,
+        name="Set request status",
+        enabled=True,
+        priority=0,
+        event_kind="field-changed",
+        trigger_field_id=priority.id,
+        workspace_timezone="UTC",
+        condition_operator="all",
+    )
+    db.add(definition)
+    db.flush()
+    db.add(
+        RecordTriggerCondition(
+            org_id=definition.org_id,
+            trigger_id=definition.id,
+            field_id=priority.id,
+            position=0,
+            operator="=",
+            value_kind="literal",
+            literal_value={"value": "High"},
+        )
+    )
+    db.add(
+        RecordTriggerAction(
+            org_id=definition.org_id,
+            trigger_id=definition.id,
+            target_field_id=status.id,
+            position=0,
+            kind="set-field",
+            value_kind="literal",
+            literal_value={"value": "In progress"},
+        )
+    )
+    db.flush()
+    return actor, module, fields, definition
+
+
 @pytest.fixture
 def history_api(integration_db: Session, monkeypatch: pytest.MonkeyPatch) -> Generator[HistoryApi]:
-    actor, module, fields, definition = publish_trigger(integration_db)
+    actor, module, fields, definition = _publish_history_definition(integration_db)
     app = create_app()
     app.dependency_overrides[get_current_user] = scoped_override(lambda: actor)
     app.dependency_overrides[get_db] = lambda: integration_db
@@ -443,7 +514,7 @@ def test_structural_purge_history_ownership_follows_records_not_dependencies(
     integration_db: Session, kind: str, foreign_child: bool
 ) -> None:
     db = integration_db
-    actor, external_module, _, definition = publish_trigger(db)
+    actor, external_module, _, definition = _publish_history_definition(db)
     department = Department(org_id=external_module.org_id,
                             department_name=f"History scope {uuid7()}", is_deleted=True,
                             deleted_at=utc_now())

@@ -1,16 +1,13 @@
 """Publication application integration guarantees."""
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.core.base_model import utc_now
-from app.systems.manage.workspace.models import WorkspaceProfile
-from app.systems.sandbox.designs.schemas import SandboxDocument, TriggerDocument
+from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.fields.models import Field
-from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.publications.models import SandboxBinding, SandboxPublication
+from app.systems.sandbox.publications.models import SandboxPublication
 from app.systems.sandbox.publications.planner import publication_plan
 from app.systems.sandbox.publications.rules import _field_key
 from app.systems.sandbox.record_triggers.models import (
@@ -23,10 +20,7 @@ from app.systems.sandbox.records.query import query_records
 from app.systems.sandbox.records.query_schemas import GroupedRecordQuery, RecordQuery
 from app.systems.sandbox.records.router import create_record
 from app.systems.sandbox.records.schemas import RecordCreate
-from tests.rbac.support import organization
-from tests.sandbox_designs.fixtures import sample_option_id
 from tests.sandbox_publications.support import (
-    binding,
     bound_field,
     bound_module,
     publish_revision,
@@ -41,7 +35,7 @@ def test_published_select_id_keeps_record_value_when_option_label_changes(
     integration_owner_db: Session,
 ) -> None:
     payload = publishable_document().model_dump(by_alias=True, mode="json")
-    payload["schemaVersion"] = 4
+    payload["schemaVersion"] = 5
     for module in payload["design"]["modules"]:
         for field in module["fields"]:
             if field["type"] == "Select":
@@ -203,11 +197,10 @@ def test_published_integer_default_creates_a_valid_operational_record(
     assert type(default) is int
 
 
-def test_retired_trigger_children_do_not_block_field_closure(
+def test_live_trigger_rows_do_not_block_field_closure(
     integration_owner_db: Session,
 ) -> None:
     publisher, document = publish_structure(integration_owner_db)
-    module = bound_module(integration_owner_db, "sample-requests")
     legacy_field_key = "sample-requests:sample-field-requests-priority"
     field_key = _field_key("sample-requests", "sample-field-requests-priority")
     field = bound_field(integration_owner_db, "field", legacy_field_key)
@@ -220,7 +213,7 @@ def test_retired_trigger_children_do_not_block_field_closure(
         publication_id=publication.id,
         published_version_id=publication.version_id,
         publisher_id=publisher.id,
-        module_id=module.id,
+        module_id=field.module_id,
         name="Dependency check",
         enabled=True,
         priority=0,
@@ -264,51 +257,10 @@ def test_retired_trigger_children_do_not_block_field_closure(
     ).closed = True
 
     active_plan = publication_plan(integration_owner_db, closing)
-    assert ("close_has_live_dependencies", field_key) in {
+
+    assert ("close_has_live_dependencies", field_key) not in {
         (item.code, item.target_id) for item in active_plan.blockers
     }
-
-    integration_owner_db.add(
-        SandboxBinding(
-            org_id=record_trigger.org_id,
-            kind="trigger",
-            sandbox_id="retired-dependency-check",
-            trigger_id=record_trigger.id,
-            performed_by=publisher.id,
-        )
-    )
-    record_trigger.is_deleted = True
-    record_trigger.deleted_at = utc_now()
-    record_trigger.enabled = False
-    integration_owner_db.flush()
-    retired_plan = publication_plan(integration_owner_db, closing)
-    assert ("close_has_live_dependencies", field_key) not in {
-        (item.code, item.target_id) for item in retired_plan.blockers
-    }
-
-
-def test_replacing_sandbox_record_triggers_can_close_their_old_structure(
-    integration_owner_db: Session,
-) -> None:
-    document = publishable_document()
-    document.triggers = [_triage_trigger()]
-    publisher, published = publish_structure(integration_owner_db, document)
-    replacement = published.model_copy(deep=True)
-    replacement.design.departments = []
-    replacement.design.modules = []
-    replacement.design.relationships = []
-    replacement.design.layout = {}
-    replacement.triggers = []
-
-    plan = publication_plan(integration_owner_db, replacement)
-
-    assert not plan.blockers
-    publish_revision(integration_owner_db, publisher, replacement, "replace-template")
-    assert all(
-        row.is_deleted
-        for row in integration_owner_db.scalars(select(RecordTrigger))
-    )
-    assert all(row.is_deleted for row in integration_owner_db.scalars(select(Module)))
 
 
 def test_preview_lists_removed_structure_and_preserves_retired_labels(
@@ -382,71 +334,35 @@ def test_removing_a_field_frees_its_position_and_restores_its_label_after_closur
     assert [field.position for field in active] == list(range(len(active)))
 
 
-def test_republishing_an_unchanged_trigger_preserves_its_definition(
+def test_live_trigger_rows_do_not_block_module_closure(
     integration_owner_db: Session,
 ) -> None:
-    document = publishable_document()
-    document.triggers = [_triage_trigger()]
-    publisher, published = publish_structure(integration_owner_db, document)
-    before = binding(integration_owner_db, "trigger", "sample-triage").trigger_id
-    assert before is not None
-
-    publish_revision(integration_owner_db, publisher, published, "unchanged-trigger")
-
-    after = binding(integration_owner_db, "trigger", "sample-triage").trigger_id
-    assert after == before
-    assert (
-        integration_owner_db.scalar(
-            select(func.count())
-            .select_from(RecordTrigger)
-            .where(RecordTrigger.is_deleted.is_(False))
-        )
-        == 1
+    publisher, published = publish_structure(integration_owner_db)
+    module = bound_module(integration_owner_db, "sample-requests")
+    publication = integration_owner_db.scalar(
+        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
     )
-
-
-def test_reused_schedule_adopts_the_current_workspace_timezone(
-    integration_owner_db: Session,
-) -> None:
-    document = publishable_document()
-    document.triggers = [_scheduled_trigger()]
-    publisher, published = publish_structure(integration_owner_db, document)
-    trigger_id = binding(
-        integration_owner_db, "trigger", "sample-scheduled-triage"
-    ).trigger_id
-    assert trigger_id is not None
-    definition = integration_owner_db.get(RecordTrigger, trigger_id)
-    profile = integration_owner_db.scalar(
-        select(WorkspaceProfile).where(
-            WorkspaceProfile.id == organization(integration_owner_db).id
+    assert publication is not None
+    integration_owner_db.add(
+        RecordTrigger(
+            org_id=publication.org_id,
+            publication_id=publication.id,
+            published_version_id=publication.version_id,
+            publisher_id=publisher.id,
+            module_id=module.id,
+            name="Triage requests",
+            enabled=True,
+            priority=0,
+            event_kind="record-created",
+            workspace_timezone="UTC",
+            condition_operator="all",
         )
     )
-    assert definition is not None
-    assert profile is not None
-    original_timezone = definition.workspace_timezone
-    profile.timezone = "Asia/Manila" if original_timezone != "Asia/Manila" else "UTC"
     integration_owner_db.flush()
-
-    publish_revision(integration_owner_db, publisher, published, "schedule-timezone")
-
-    assert (
-        binding(integration_owner_db, "trigger", "sample-scheduled-triage").trigger_id
-        == trigger_id
-    )
-    integration_owner_db.refresh(definition)
-    assert definition.workspace_timezone == profile.timezone
-
-
-def test_retained_trigger_blocks_closing_its_trigger_module(
-    integration_owner_db: Session,
-) -> None:
-    document = publishable_document()
-    document.triggers = [_triage_trigger()]
-    _publisher, published = publish_structure(integration_owner_db, document)
     closing = published.model_copy(deep=True)
-    module = next(module for module in closing.design.modules if module.id == "sample-requests")
-    module.closed = True
-    for field in module.fields:
+    target = next(module for module in closing.design.modules if module.id == "sample-requests")
+    target.closed = True
+    for field in target.fields:
         field.closed = True
 
     blockers = {
@@ -454,44 +370,4 @@ def test_retained_trigger_blocks_closing_its_trigger_module(
         for item in publication_plan(integration_owner_db, closing).blockers
     }
 
-    assert ("close_has_live_dependencies", "sample-requests") in blockers
-
-
-def _triage_trigger() -> TriggerDocument:
-    return TriggerDocument.model_validate(
-        {
-            "id": "sample-triage",
-            "name": "Triage requests",
-            "enabled": True,
-            "priority": 0,
-            "trigger": {"kind": "record-created", "moduleId": "sample-requests"},
-            "conditionGroup": {"operator": "all", "conditions": []},
-            "actions": [
-                {
-                    "id": "set-status",
-                    "kind": "set-field",
-                    "target": {
-                        "moduleId": "sample-requests",
-                        "fieldId": "sample-field-requests-status",
-                    },
-                    "value": {
-                        "kind": "literal",
-                        "value": sample_option_id("sample-field-requests-status", "Open"),
-                    },
-                }
-            ],
-        }
-    )
-
-
-def _scheduled_trigger() -> TriggerDocument:
-    value = _triage_trigger().model_dump(by_alias=True)
-    value["id"] = "sample-scheduled-triage"
-    value["name"] = "Scheduled triage"
-    value["trigger"] = {
-        "kind": "schedule",
-        "moduleId": "sample-requests",
-        "frequency": "daily",
-        "time": "09:00",
-    }
-    return TriggerDocument.model_validate(value)
+    assert ("close_has_live_dependencies", "sample-requests") not in blockers

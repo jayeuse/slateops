@@ -24,8 +24,6 @@ from app.systems.sandbox.lifecycle.service import close_lifecycle, purge_lifecyc
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerAction,
-    RecordTriggerCondition,
     RecordTriggerEvent,
     RecordTriggerRun,
     TriggerEventState,
@@ -40,7 +38,6 @@ from tests.rbac.support import organization
 from tests.sandbox_designs.fixtures import create_document
 from tests.sandbox_publications.derived_support import derived_rows, link_rows, with_sales
 from tests.sandbox_publications.support import bound_department
-from tests.sandbox_record_triggers.support import publish_trigger
 
 pytestmark = [
     pytest.mark.integration,
@@ -285,14 +282,37 @@ def test_record_purge_preflights_record_trigger_history(
     assert integration_db.get(Record, source.id) is not None
 
 
-def test_module_purge_preflights_all_record_trigger_dependencies(
+def test_module_purge_preflights_record_trigger_history_only(
     integration_db: Session,
 ) -> None:
-    _actor, module, fields, definition = publish_trigger(integration_db)
+    from app.systems.sandbox.publications.models import SandboxPublication
+    from app.systems.sandbox.record_triggers.models import RecordTrigger
+    from tests.sandbox_publications.support import bound_module, publish_structure
+
+    _publisher, _published = publish_structure(integration_db)
+    module = bound_module(integration_db, "sample-requests")
+    publication = integration_db.scalar(
+        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
+    )
+    assert publication is not None
+    definition = RecordTrigger(
+        org_id=module.org_id,
+        publication_id=publication.id,
+        published_version_id=publication.version_id,
+        publisher_id=publication.actor_id,
+        module_id=module.id,
+        name="Scheduled triage",
+        enabled=True,
+        priority=0,
+        event_kind="record-created",
+        workspace_timezone="UTC",
+        condition_operator="all",
+    )
+    integration_db.add(definition)
+    integration_db.flush()
     event = RecordTriggerEvent(
         org_id=module.org_id,
         module_id=module.id,
-        scheduled_trigger_id=definition.id,
         event_kind="schedule",
         changed_field_ids=[],
         values={},
@@ -313,7 +333,10 @@ def test_module_purge_preflights_all_record_trigger_dependencies(
             details={},
         )
     )
-    close_rows(module, *fields.values())
+    fields = list(
+        integration_db.scalars(select(Field).where(Field.module_id == module.id))
+    )
+    close_rows(module, *fields)
     integration_db.commit()
 
     plan = plan_lifecycle(integration_db, LifecycleTargetType.MODULE, module.id, "purge", None)
@@ -323,85 +346,12 @@ def test_module_purge_preflights_all_record_trigger_dependencies(
         for blocker in plan.blockers
         if blocker.code is LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY
     } == {
-        "record_trigger_actions",
-        "record_trigger_conditions",
-        "record_triggers",
         "record_trigger_events",
         "record_trigger_runs",
-        "sandbox_bindings",
     }
     with pytest.raises(LifecyclePreflightError):
         purge_lifecycle(integration_db, LifecycleTargetType.MODULE, module.id, None, plan=plan)
     assert integration_db.get(Module, module.id) is not None
-
-
-def test_field_purge_preflights_cross_module_trigger_references_including_closed_condition(
-    integration_db: Session,
-) -> None:
-    _actor, module, _fields, definition = publish_trigger(integration_db)
-    referenced_module = Module(
-        org_id=module.org_id,
-        department_id=module.department_id,
-        module_name=f"Trigger references {uuid7()}",
-    )
-    integration_db.add(referenced_module)
-    integration_db.flush()
-    referenced_field = Field(
-        org_id=referenced_module.org_id,
-        module_id=referenced_module.id,
-        name="Cross-module reference",
-        type=FieldType.TEXT,
-        position=0,
-    )
-    integration_db.add(referenced_field)
-    integration_db.flush()
-    condition = integration_db.scalar(
-        select(RecordTriggerCondition).where(RecordTriggerCondition.trigger_id == definition.id)
-    )
-    action = integration_db.scalar(
-        select(RecordTriggerAction).where(RecordTriggerAction.trigger_id == definition.id)
-    )
-    trigger_binding = integration_db.scalar(
-        select(SandboxBinding).where(SandboxBinding.trigger_id == definition.id)
-    )
-    assert condition is not None and action is not None and trigger_binding is not None
-    definition.trigger_field_id = referenced_field.id
-    definition.trigger_value_field_id = referenced_field.id
-    condition.field_id = referenced_field.id
-    condition.value_field_id = referenced_field.id
-    condition.is_deleted = True
-    condition.deleted_at = datetime.now(UTC)
-    action.target_field_id = referenced_field.id
-    action.value_field_id = referenced_field.id
-    close_rows(referenced_field)
-    integration_db.commit()
-
-    plan = plan_lifecycle(
-        integration_db, LifecycleTargetType.FIELD, referenced_field.id, "purge", None
-    )
-
-    trigger_blockers = {
-        (blocker.entity_type, blocker.entity_id)
-        for blocker in plan.blockers
-        if blocker.code is LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY
-    }
-    assert {
-        ("record_triggers", definition.id),
-        ("record_trigger_conditions", condition.id),
-        ("record_trigger_actions", action.id),
-        ("sandbox_bindings", trigger_binding.id),
-    } <= trigger_blockers
-    assert any(
-        row.entity_type == "record_trigger_conditions"
-        and row.entity_id == condition.id
-        and row.is_deleted
-        for row in plan.rows
-    )
-    with pytest.raises(LifecyclePreflightError):
-        purge_lifecycle(
-            integration_db, LifecycleTargetType.FIELD, referenced_field.id, None, plan=plan
-        )
-    assert integration_db.get(Field, referenced_field.id) is not None
 
 
 def test_department_purge_removes_its_owned_structural_binding(

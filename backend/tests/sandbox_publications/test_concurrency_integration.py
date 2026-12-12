@@ -728,8 +728,6 @@ def _configure_publishable_draft(engine: Engine) -> tuple[UUID, DocumentBaseline
         baseline = document_baseline(db)
         initial = read_document(db)
         document = sample_document().model_copy(deep=True)
-        document.triggers = []
-        document.scenarios = []
         replace_document(
             db,
             actor_id=actor.id,

@@ -17,7 +17,7 @@ from app.systems.sandbox.derived.actions import (
     follow_steps,
     publication_counts,
 )
-from app.systems.sandbox.designs.schemas import DepartmentSetup, DesignField, TriggerDocument
+from app.systems.sandbox.designs.schemas import DepartmentSetup, DesignField
 from app.systems.sandbox.fields.models import FieldType
 from app.systems.sandbox.fields.validation import field_config
 from app.systems.sandbox.publications.close_rules import _module_has_unmanaged_fields
@@ -28,21 +28,10 @@ from app.systems.sandbox.publications.preflight import (
 )
 from app.systems.sandbox.publications.rules import (
     _field_key,
-    _trigger_blockers,
     operational_config,
     relationship_metadata,
 )
-from app.systems.sandbox.publications.trigger_comparison import (
-    desired_trigger_signature,
-    record_trigger_signature,
-)
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-)
 from tests.sandbox_designs.fixtures import sample_document
-from tests.sandbox_test_runs.fixtures import option_id, sandbox_document
 
 SELECT_OPTION_ID = str(uuid7())
 
@@ -128,131 +117,6 @@ def test_text_default_is_not_mistaken_for_a_numeric_length() -> None:
         "defaultValue": "draft",
         "maxLength": 20,
     }
-
-
-def test_trigger_semantic_signature_detects_trigger_condition_and_action_edits() -> None:
-    desired = sandbox_document().triggers[0]
-    module_id = uuid7()
-    priority_id = uuid7()
-    status_id = uuid7()
-    score_id = uuid7()
-    module_bindings = {
-        "requests": SandboxBinding(kind="module", sandbox_id="requests", module_id=module_id)
-    }
-    field_bindings = {
-        _field_key("requests", "priority"): SandboxBinding(
-            kind="field",
-            sandbox_id=_field_key("requests", "priority"),
-            field_id=priority_id,
-        ),
-        _field_key("requests", "status"): SandboxBinding(
-            kind="field",
-            sandbox_id=_field_key("requests", "status"),
-            field_id=status_id,
-        ),
-        _field_key("requests", "score"): SandboxBinding(
-            kind="field",
-            sandbox_id=_field_key("requests", "score"),
-            field_id=score_id,
-        ),
-    }
-    live = RecordTrigger(
-        module_id=module_id,
-        name=desired.name,
-        enabled=True,
-        priority=10,
-        event_kind="record-created",
-        condition_operator="all",
-    )
-    conditions = [
-        RecordTriggerCondition(
-            field_id=priority_id,
-            position=0,
-            operator="=",
-            value_kind="literal",
-            literal_value={"value": option_id("priority", "High")},
-        )
-    ]
-    actions = [
-        RecordTriggerAction(
-            target_field_id=status_id,
-            position=0,
-            kind="set-field",
-            value_kind="literal",
-            literal_value={"value": "Triaged"},
-        )
-    ]
-
-    live_signature = record_trigger_signature(live, conditions, actions)
-    assert desired_trigger_signature(desired, module_bindings, field_bindings) == live_signature
-
-    variants: list[TriggerDocument] = []
-    trigger_changed = desired.model_dump(by_alias=True, mode="json")
-    trigger_changed["trigger"] = {
-        "kind": "field-changed",
-        "moduleId": "requests",
-        "fieldId": "priority",
-    }
-    variants.append(TriggerDocument.model_validate(trigger_changed))
-    condition_changed = desired.model_dump(by_alias=True, mode="json")
-    condition_changed["conditionGroup"]["conditions"][0]["value"]["value"] = "Low"
-    variants.append(TriggerDocument.model_validate(condition_changed))
-    action_changed = desired.model_dump(by_alias=True, mode="json")
-    action_changed["actions"][0]["value"]["value"] = "Done"
-    variants.append(TriggerDocument.model_validate(action_changed))
-
-    assert all(
-        desired_trigger_signature(variant, module_bindings, field_bindings) != live_signature
-        for variant in variants
-    )
-
-
-def test_relationship_scoped_trigger_references_block_publication() -> None:
-    document = sandbox_document()
-    base = document.triggers[0].model_dump(by_alias=True, mode="json")
-    variants: list[TriggerDocument] = []
-
-    condition_field = TriggerDocument.model_validate(base)
-    condition_field.condition_group.conditions[0].field.relationship_id = "request-equipment"
-    variants.append(condition_field)
-
-    condition_value_payload = TriggerDocument.model_validate(base).model_dump(
-        by_alias=True, mode="json"
-    )
-    condition_value_payload["conditionGroup"]["conditions"][0]["value"] = {
-        "kind": "field-reference",
-        "moduleId": "requests",
-        "fieldId": "priority",
-        "relationshipId": "request-equipment",
-    }
-    variants.append(TriggerDocument.model_validate(condition_value_payload))
-
-    action_target = TriggerDocument.model_validate(base)
-    action_target.actions[0].target.relationship_id = "request-equipment"
-    variants.append(action_target)
-
-    trigger_value_payload = TriggerDocument.model_validate(base).model_dump(
-        by_alias=True, mode="json"
-    )
-    trigger_value_payload["trigger"] = {
-        "kind": "threshold-crossed",
-        "moduleId": "requests",
-        "fieldId": "score",
-        "operator": ">",
-        "value": {
-            "kind": "field-reference",
-            "moduleId": "requests",
-            "fieldId": "priority",
-            "relationshipId": "request-equipment",
-        },
-    }
-    variants.append(TriggerDocument.model_validate(trigger_value_payload))
-
-    assert all(
-        "trigger_relationship_reference_unsupported"
-        in {blocker.code for blocker in _trigger_blockers(document, record_trigger)}
-        for record_trigger in variants
-    )
 
 
 def test_invalid_select_configuration_returns_a_schema_blocker() -> None:

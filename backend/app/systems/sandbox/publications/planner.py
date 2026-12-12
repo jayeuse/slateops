@@ -37,7 +37,6 @@ from app.systems.sandbox.publications.rules import (
     _digest,
     _field_key,
     _field_type,
-    _trigger_blockers,
     operational_config,
     relationship_metadata,
 )
@@ -50,16 +49,13 @@ from app.systems.sandbox.publications.snapshot import (
     PublicationSnapshot,
     load_publication_snapshot,
 )
-from app.systems.sandbox.publications.trigger_comparison import (
-    trigger_semantics_changed,
-)
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.service import (
     RelationshipConflict,
     validate_cardinality_change,
 )
 
-BindingKind = Literal["department", "module", "field", "relationship", "trigger"]
+BindingKind = Literal["department", "module", "field", "relationship"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,36 +250,6 @@ def publication_plan(db: Session, document: SandboxDocument) -> PublicationPlan:
                     or live.relationship_target_module_id != expected_target
                 ):
                     _append_update(changes, "relationship", relationship.id, relationship.name)
-    for execution_position, record_trigger in enumerate(document.triggers):
-        desired_ids["trigger"].add(record_trigger.id)
-        _plan_item(
-            changes,
-            "trigger",
-            record_trigger.id,
-            record_trigger.name,
-            False,
-            by_kind["trigger"],
-            snapshot,
-        )
-        if trigger_semantics_changed(
-            db,
-            record_trigger,
-            by_kind["module"],
-            by_kind["field"],
-            by_kind["trigger"],
-            snapshot=snapshot,
-        ):
-            _append_update(changes, "trigger", record_trigger.id, record_trigger.name)
-        binding = by_kind["trigger"].get(record_trigger.id)
-        trigger_live = (
-            snapshot.triggers.get(binding.trigger_id)
-            if binding is not None and binding.trigger_id is not None
-            else None
-        )
-        if trigger_live is not None and trigger_live.execution_position != execution_position:
-            _append_update(changes, "trigger", record_trigger.id, record_trigger.name)
-        blockers.extend(_trigger_blockers(document, record_trigger))
-
     _plan_removed_items(changes, by_kind, desired_ids, snapshot)
     blockers.extend(module_schema_blockers(document))
     blockers.extend(close_blockers(db, by_kind, desired_ids, document, snapshot=snapshot))
@@ -352,7 +318,7 @@ def _finish(
 
 
 def _kinds() -> tuple[BindingKind, ...]:
-    return ("department", "module", "field", "relationship", "trigger")
+    return ("department", "module", "field", "relationship")
 
 
 def _binding_map(bindings: list[SandboxBinding]) -> dict[BindingKind, dict[str, SandboxBinding]]:

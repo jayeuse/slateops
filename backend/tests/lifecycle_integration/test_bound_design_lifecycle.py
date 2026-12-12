@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 import app.systems.sandbox.derived.planning as derived_planning
 import app.systems.sandbox.lifecycle.execution as lifecycle_execution
 from app.systems.sandbox.designs.models import SandboxVersion
-from app.systems.sandbox.designs.schemas import FieldMapping, ScenarioDocument
+from app.systems.sandbox.designs.schemas import FieldMapping
 from app.systems.sandbox.designs.service import read_document, replace_document
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.lifecycle.exceptions import (
@@ -265,8 +265,6 @@ def test_bound_structural_purge_removes_current_design_and_owned_bindings_before
         close_lifecycle(db, target_type, root.id, publisher.id)
     before = read_document(db)
     draft = before.document.model_copy(deep=True)
-    scenario = ScenarioDocument(id="purge-keeps-scenario", name="Keep authored scenario")
-    draft.scenarios.append(scenario)
     draft.design.layout["sample-requests"].x += 17
     if field_target:
         draft.design.relationships[0].field_mappings = [
@@ -300,8 +298,6 @@ def test_bound_structural_purge_removes_current_design_and_owned_bindings_before
     assert (
         list(db.scalars(select(SandboxVersion.snapshot).order_by(SandboxVersion.id))) == snapshots
     )
-    assert after.document.scenarios == saved.document.scenarios
-    assert after.document.triggers == saved.document.triggers
     assert (
         after.document.design.layout["sample-requests"]
         == saved.document.design.layout["sample-requests"]

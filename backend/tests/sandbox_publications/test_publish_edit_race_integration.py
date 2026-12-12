@@ -36,8 +36,11 @@ from tests.organization_scope_support import in_context
 from tests.postgres_runtime import assert_runner_database_url
 from tests.race_support import WAIT, StatementPause, wait_until_blocked_by
 from tests.record_versions import record_version
+from tests.sandbox_designs.fixtures import sample_option_id
 from tests.sandbox_publications.support import (
     bound_department,
+    bound_field,
+    bound_module,
     publish_revision,
     publish_saved,
     publish_structure,
@@ -45,8 +48,6 @@ from tests.sandbox_publications.support import (
 from tests.sandbox_record_triggers.support import (
     cleanup_committed_trigger,
     document_baseline,
-    option_id,
-    publish_trigger,
 )
 
 pytestmark = pytest.mark.integration
@@ -66,29 +67,36 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
     assert_runner_database_url(database_url, allowed_roles=frozenset({"slateops_owner"}))
     engine = create_engine(database_url, pool_size=4, max_overflow=0)
     edit_engine = create_engine(database_url, pool_size=1, max_overflow=0)
-    cleanup: tuple[UUID, UUID, UUID] | None = None
+    cleanup: tuple[UUID, UUID] | None = None
     record_id: UUID | None = None
     try:
         with AuditSession(bind=engine, expire_on_commit=False) as db:
             baseline = document_baseline(db)
-            actor, module, fields, definition = publish_trigger(db)
+            actor, _published = publish_structure(db)
             db.commit()
-            cleanup = (actor.id, module.id, definition.id)
-            title_key = str(fields["title"].id)
+            cleanup = (actor.id, bound_module(db, "sample-requests").id)
+            module = bound_module(db, "sample-requests")
+            request_number = bound_field(
+                db, "field", "sample-requests:sample-field-requests-request-number"
+            )
+            title = bound_field(db, "field", "sample-requests:sample-field-requests-title")
+            status = bound_field(db, "field", "sample-requests:sample-field-requests-status")
+            title_key = str(title.id)
             record_id = create_record(
                 RecordCreate(
                     module_id=module.id,
                     data={
-                        str(fields["request-number"].id): "REQ-RACE",
+                        str(request_number.id): "REQ-RACE",
                         title_key: "Before",
-                        str(fields["priority"].id): option_id(fields["priority"], "Low"),
-                        str(fields["status"].id): option_id(fields["status"], "Open"),
+                        str(status.id): sample_option_id(
+                            "sample-field-requests-status", "Open"
+                        ),
                     },
                 ),
                 actor,
                 db,
             ).id
-            # The review: rename the module, a change that keeps the published trigger.
+            # The review: rename the module, a structure-only change.
             current = read_document(db)
             payload = current.document.model_dump(by_alias=True, mode="json")
             payload["design"]["modules"][0]["name"] = "Requests renamed"
@@ -184,9 +192,9 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
     finally:
         edit_engine.dispose()
         if cleanup is not None:
-            actor_id, module_id, definition_id = cleanup
+            actor_id, module_id = cleanup
             with engine.begin() as connection:
-                # cleanup_committed_trigger removes trigger events but not records.
+                # The queued record event is removed with the record, not the module.
                 if record_id is not None:
                     connection.execute(
                         text("DELETE FROM public.record_trigger_events WHERE record_id = :id"),
@@ -198,7 +206,6 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
                 engine,
                 actor_id=actor_id,
                 module_id=module_id,
-                definition_id=definition_id,
                 baseline=baseline,
             )
         engine.dispose()
