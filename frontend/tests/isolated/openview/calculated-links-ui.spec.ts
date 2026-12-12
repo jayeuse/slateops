@@ -418,9 +418,12 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     modulesError: false,
     onRetryModules: () => {},
     multipleTargets: false,
-    onMultipleTargetsChange: () => {},
     multipleSources: true,
-    onMultipleSourcesChange: () => {},
+    picked: true,
+    onPick: () => {},
+    onSwap: () => {},
+    autoName: "Receivable",
+    ownerName: "Paylist",
     formError: "Department links must target a module in the same department",
     saving: false,
     onCancel: () => {},
@@ -440,18 +443,8 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     "Department links must target a module in the same department",
   );
   expect(linkEditorHtml).toContain(">Add connection</span>");
-  expect(linkEditorHtml).toContain("Each Paylist record picks");
-  expect(linkEditorHtml).toContain("one Receivable record");
-  expect(linkEditorHtml).toContain("several Receivable records");
-  expect(linkEditorHtml).toContain("A Receivable record can have");
-  expect(linkEditorHtml).toContain("one Paylist record");
-  expect(linkEditorHtml).toContain("many Paylist records");
-  expect(linkEditorHtml).not.toContain(
-    'aria-label="Each Paylist record picks"',
-  );
-  expect(linkEditorHtml).not.toContain(
-    'aria-label="A Receivable record can have"',
-  );
+  expect(linkEditorHtml).toContain('role="radiogroup"');
+  expect(linkEditorHtml).toContain('aria-checked="true"');
   expect(markupText(linkEditorHtml)).toContain(
     "Where it shows: a Receivable picker on every Paylist record",
   );
@@ -473,9 +466,12 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     modulesError: false,
     onRetryModules: () => {},
     multipleTargets: false,
-    onMultipleTargetsChange: () => {},
     multipleSources: true,
-    onMultipleSourcesChange: () => {},
+    picked: true,
+    onPick: () => {},
+    onSwap: () => {},
+    autoName: "Connection",
+    ownerName: "Paylist",
     formError: null,
     saving: false,
     onCancel: () => {},

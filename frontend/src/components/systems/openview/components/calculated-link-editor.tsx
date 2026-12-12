@@ -24,13 +24,8 @@ import {
   AutomationSheetFrame,
   useAutomationSheetPresence,
 } from "./automation-sheet";
-import {
-  ConnectionSimpleFields,
-  type ConnectionSimpleOptions,
-} from "./calculated-link-simple-body";
+import { ConnectionSimpleFields } from "./calculated-link-simple-body";
 import { SentencePartsText } from "./guard-message-preview";
-import { AdvancedSwitch } from "./guard-simple-body";
-import { useBuilderAdvanced } from "./use-builder-advanced";
 
 export type CalculatedLinkEditorProps = {
   moduleId: string;
@@ -60,21 +55,24 @@ export type CalculatedLinkEditorBodyProps = {
   modulesError: boolean;
   onRetryModules?: () => void;
   multipleTargets: boolean;
-  onMultipleTargetsChange: (next: boolean) => void;
   multipleSources: boolean;
-  onMultipleSourcesChange: (next: boolean) => void;
+  /** False until a picture is chosen; Save waits for it. */
+  picked: boolean;
+  onPick: (shape: ConnectionShape) => void;
+  /** Flip which side of a one-to-many is the "one". */
+  onSwap: () => void;
+  /** The name used when the person types none. */
+  autoName: string;
+  /** Name of the module that will hold the link. */
+  ownerName: string;
   formError: string | null;
   saving: boolean;
   onCancel: () => void;
   onSubmit: () => void;
   titleAsPlainHeading?: boolean;
-  /** Plain-builder options; with `simpleView` the plain Connection builder shows. */
-  simple?: ConnectionSimpleOptions;
-  simpleView?: boolean;
-  simpleComplete?: boolean;
 };
 
-/** Presentational form body inside the right-side link panel. */
+/** Presentational form body inside the right-side connection panel. */
 export function CalculatedLinkEditorBody({
   moduleName,
   name,
@@ -87,31 +85,23 @@ export function CalculatedLinkEditorBody({
   modulesError,
   onRetryModules,
   multipleTargets,
-  onMultipleTargetsChange,
   multipleSources,
-  onMultipleSourcesChange,
+  picked,
+  onPick,
+  onSwap,
+  autoName,
+  ownerName,
   formError,
   saving,
   onCancel,
   onSubmit,
   titleAsPlainHeading = false,
-  simple,
-  simpleView = false,
-  simpleComplete = false,
 }: CalculatedLinkEditorBodyProps) {
   const id = useId();
-  const nameId = `${id}-name`;
-  const nameErrorId = `${id}-name-error`;
-  const whereItShowsId = `${id}-where-it-shows`;
   const sentenceId = `${id}-sentence`;
-  const targetId = `${id}-target`;
-
   const selectedTargetName = targetModules.find(
     (mod) => mod.id === targetModuleId,
   )?.name;
-  const targetSingular = selectedTargetName || "target module";
-  const firstHalfLegend = `Each ${moduleName} record picks`;
-  const secondHalfLegend = `A ${targetSingular} record can have`;
 
   const titleText = `New connection on ${moduleName}`;
   const sentenceParts = linkSentenceParts({
@@ -140,193 +130,6 @@ export function CalculatedLinkEditorBody({
     </SheetDescription>
   );
 
-  const formFields = (
-    <>
-      {simple ? (
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-        />
-      ) : null}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={nameId} className="text-xs font-medium">
-          Name
-        </label>
-        <Input
-          id={nameId}
-          type="text"
-          required
-          maxLength={150}
-          value={name}
-          placeholder="Receivable"
-          onChange={(event) => onNameChange(event.target.value)}
-          aria-invalid={nameError ? true : undefined}
-          aria-describedby={
-            nameError ? `${nameErrorId} ${whereItShowsId}` : whereItShowsId
-          }
-        />
-        <SentencePartsText
-          id={whereItShowsId}
-          parts={linkWhereItShowsParts(name, moduleName)}
-          className="text-muted-foreground text-xs leading-relaxed"
-        />
-        {nameError ? (
-          <p
-            id={nameErrorId}
-            role="alert"
-            className="text-danger-text flex items-start gap-1.5 text-xs"
-          >
-            <AlertCircle
-              aria-hidden="true"
-              className="mt-0.5 size-3.5 shrink-0"
-            />
-            <span>{nameError}</span>
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={targetId} className="text-xs font-medium">
-          Target module
-        </label>
-        {modulesError ? (
-          <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
-            <span>Modules could not load.</span>
-            {onRetryModules ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 xl:min-h-7"
-                onClick={onRetryModules}
-              >
-                Try again
-              </Button>
-            ) : null}
-          </div>
-        ) : modulesLoading ? (
-          <p className="text-muted-foreground text-xs">Loading modules…</p>
-        ) : targetModules.length === 0 ? (
-          <p className="text-muted-foreground text-xs">
-            No other modules in this department.
-          </p>
-        ) : (
-          <NativeSelect
-            id={targetId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-            value={targetModuleId}
-            disabled={saving}
-            onChange={(event) => onTargetModuleChange(event.target.value)}
-          >
-            <NativeSelectOption value="">Select a module</NativeSelectOption>
-            {targetModules.map((mod) => (
-              <NativeSelectOption key={mod.id} value={mod.id}>
-                {mod.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="text-xs font-medium">{firstHalfLegend}</legend>
-          <RadioGroup
-            value={multipleTargets ? "many" : "one"}
-            disabled={saving}
-            className="gap-1"
-            onValueChange={(value) => onMultipleTargetsChange(value === "many")}
-          >
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-              <RadioGroupItem value="one" />
-              <span className="min-w-0 wrap-anywhere">
-                one {targetSingular} record
-              </span>
-            </label>
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-              <RadioGroupItem value="many" />
-              <span className="min-w-0 wrap-anywhere">
-                several {targetSingular} records
-              </span>
-            </label>
-          </RadioGroup>
-        </fieldset>
-
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="text-xs font-medium">{secondHalfLegend}</legend>
-          <RadioGroup
-            value={multipleSources ? "many" : "one"}
-            disabled={saving}
-            className="gap-1"
-            onValueChange={(value) => onMultipleSourcesChange(value === "many")}
-          >
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-              <RadioGroupItem value="one" />
-              <span className="min-w-0 wrap-anywhere">
-                one {moduleName} record
-              </span>
-            </label>
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
-              <RadioGroupItem value="many" />
-              <span className="min-w-0 wrap-anywhere">
-                many {moduleName} records
-              </span>
-            </label>
-          </RadioGroup>
-        </fieldset>
-      </div>
-
-      {formError ? (
-        <p
-          role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
-        >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
-          <span>{formError}</span>
-        </p>
-      ) : null}
-    </>
-  );
-
-  if (simple && simpleView) {
-    return (
-      <AutomationSheetFrame
-        titleText={titleText}
-        description={descriptionNode}
-        closeDisabled={saving}
-        saving={saving}
-        primaryLabel="Add connection"
-        pendingLabel="Adding…"
-        primaryDisabled={!simpleComplete}
-        hideFooter={!simple.picked}
-        onCancel={onCancel}
-        onSubmit={onSubmit}
-        titleAsPlainHeading={titleAsPlainHeading}
-      >
-        <ConnectionSimpleFields
-          simple={simple}
-          moduleName={moduleName}
-          name={name}
-          onNameChange={onNameChange}
-          nameError={nameError}
-          targetModuleId={targetModuleId}
-          onTargetModuleChange={onTargetModuleChange}
-          targetModules={targetModules}
-          modulesLoading={modulesLoading}
-          modulesError={modulesError}
-          onRetryModules={onRetryModules}
-          multipleTargets={multipleTargets}
-          multipleSources={multipleSources}
-          formError={formError}
-          saving={saving}
-        />
-      </AutomationSheetFrame>
-    );
-  }
-
   return (
     <AutomationSheetFrame
       titleText={titleText}
@@ -335,11 +138,33 @@ export function CalculatedLinkEditorBody({
       saving={saving}
       primaryLabel="Add connection"
       pendingLabel="Adding…"
+      primaryDisabled={!(picked && targetModuleId !== "")}
+      hideFooter={!picked}
       onCancel={onCancel}
       onSubmit={onSubmit}
       titleAsPlainHeading={titleAsPlainHeading}
     >
-      {formFields}
+      <ConnectionSimpleFields
+        moduleName={moduleName}
+        ownerName={ownerName}
+        autoName={autoName}
+        picked={picked}
+        onPick={onPick}
+        onSwap={onSwap}
+        name={name}
+        onNameChange={onNameChange}
+        nameError={nameError}
+        targetModuleId={targetModuleId}
+        onTargetModuleChange={onTargetModuleChange}
+        targetModules={targetModules}
+        modulesLoading={modulesLoading}
+        modulesError={modulesError}
+        onRetryModules={onRetryModules}
+        multipleTargets={multipleTargets}
+        multipleSources={multipleSources}
+        formError={formError}
+        saving={saving}
+      />
     </AutomationSheetFrame>
   );
 }
@@ -496,7 +321,6 @@ export function CalculatedLinkEditor({
     null,
   );
   const [createdOwnerName, setCreatedOwnerName] = useState(moduleName);
-  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
   const [picked, setPicked] = useState(false);
 
   const effectiveTargetId =
@@ -506,16 +330,13 @@ export function CalculatedLinkEditor({
   const targetName = availableTargets.find(
     (mod) => mod.id === effectiveTargetId,
   )?.name;
-  // The plain view stores the link on the module that holds the "many".
-  const plan = advancedPref
-    ? { ownerIsOpened: true, multipleTargets, multipleSources }
-    : connectionPlan(multipleTargets, multipleSources);
+  // The link is stored on the module that holds the "many".
+  const plan = connectionPlan(multipleTargets, multipleSources);
   const ownerModuleId = plan.ownerIsOpened ? moduleId : effectiveTargetId;
   const ownerName = plan.ownerIsOpened ? moduleName : (targetName ?? "");
   const linkTargetId = plan.ownerIsOpened ? effectiveTargetId : moduleId;
   const linkTargetName = plan.ownerIsOpened ? targetName : moduleName;
   const autoName = linkTargetName ?? "";
-  const simpleComplete = !advancedPref && picked && effectiveTargetId !== "";
 
   const pickShape = (shape: ConnectionShape) => {
     setPicked(true);
@@ -539,7 +360,7 @@ export function CalculatedLinkEditor({
     setNameError(null);
     setFormError(null);
 
-    const trimmedName = name.trim() || (advancedPref ? "" : autoName);
+    const trimmedName = name.trim() || autoName;
     if (!trimmedName) {
       setNameError("Enter a connection name.");
       return;
@@ -640,29 +461,21 @@ export function CalculatedLinkEditor({
           modulesError={modulesError}
           onRetryModules={onRetryModules}
           multipleTargets={multipleTargets}
-          onMultipleTargetsChange={setMultipleTargets}
           multipleSources={multipleSources}
-          onMultipleSourcesChange={setMultipleSources}
           formError={formError}
           saving={saving}
           onCancel={() => {
             if (!saving) closeSheet();
           }}
           onSubmit={() => void submit()}
-          simpleView={!advancedPref}
-          simpleComplete={simpleComplete}
-          simple={{
-            advancedOn: advancedPref,
-            onAdvancedChange: setAdvancedPref,
-            picked,
-            onPick: pickShape,
-            onSwap: () => {
-              setMultipleTargets(!multipleTargets);
-              setMultipleSources(!multipleSources);
-            },
-            autoName,
-            ownerName,
+          picked={picked}
+          onPick={pickShape}
+          onSwap={() => {
+            setMultipleTargets(!multipleTargets);
+            setMultipleSources(!multipleSources);
           }}
+          autoName={autoName}
+          ownerName={ownerName}
         />
       )}
     </AutomationSheet>

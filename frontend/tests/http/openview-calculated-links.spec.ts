@@ -78,6 +78,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   await expect(dialog).toBeVisible();
 
   await dialog
+    .getByRole("combobox", { name: "Connect to" })
+    .selectOption(calculatedFieldIds.receivableModule);
+  await dialog.getByRole("radio", { name: "One to many" }).click();
+  await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Receivable");
   await expect(
@@ -85,15 +89,6 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
       "Where it shows: a Receivable picker on every Paylist record",
     ),
   ).toBeVisible();
-  await dialog
-    .getByRole("combobox", { name: "Target module" })
-    .selectOption(calculatedFieldIds.receivableModule);
-  await expect(
-    dialog.getByRole("radio", { name: "one Receivable record" }),
-  ).toBeChecked();
-  await expect(
-    dialog.getByRole("radio", { name: "many Paylist records" }),
-  ).toBeChecked();
   await dialog
     .getByRole("button", { name: "Add connection", exact: true })
     .click();
@@ -152,11 +147,12 @@ test("AC-5 link creation surfaces server 409 link_outside_department refusal inl
     name: "New connection on Paylist",
   });
   await dialog
+    .getByRole("combobox", { name: "Connect to" })
+    .selectOption(calculatedFieldIds.receivableModule);
+  await dialog.getByRole("radio", { name: "One to many" }).click();
+  await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Sales");
-  await dialog
-    .getByRole("combobox", { name: "Target module" })
-    .selectOption(calculatedFieldIds.receivableModule);
   await dialog
     .getByRole("button", { name: "Add connection", exact: true })
     .click();
@@ -506,19 +502,8 @@ test("AC-N1 link editor header sentence updates live from missing target through
   });
   await expect(dialog).toBeVisible();
 
-  await expect(
-    dialog.getByText(
-      "Each Paylist record picks one target module record. A target module record can have many Paylist records.",
-    ),
-  ).toBeVisible();
-  await expect(
-    dialog.getByText(
-      "Where it shows: a link name picker on every Paylist record",
-    ),
-  ).toBeVisible();
-
   await dialog
-    .getByRole("combobox", { name: "Target module" })
+    .getByRole("combobox", { name: "Connect to" })
     .selectOption(calculatedFieldIds.receivableModule);
   await expect(
     dialog.getByText(
@@ -526,13 +511,10 @@ test("AC-N1 link editor header sentence updates live from missing target through
     ),
   ).toBeVisible();
 
-  await dialog
-    .getByRole("radio", { name: "several Receivable records" })
-    .click();
-  await dialog.getByRole("radio", { name: "one Paylist record" }).click();
+  await dialog.getByRole("radio", { name: "Many to many" }).click();
   await expect(
     dialog.getByText(
-      "Each Paylist record picks several Receivable records. A Receivable record can have one Paylist record.",
+      "Each Paylist record picks several Receivable records. A Receivable record can have many Paylist records.",
     ),
   ).toBeVisible();
 });
@@ -550,11 +532,9 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
     name: "New connection on Paylist",
   });
   await linkDialog
-    .getByRole("textbox", { name: "Name", exact: true })
-    .fill("Receivable");
-  await linkDialog
-    .getByRole("combobox", { name: "Target module" })
+    .getByRole("combobox", { name: "Connect to" })
     .selectOption(calculatedFieldIds.receivableModule);
+  await linkDialog.getByRole("radio", { name: "One to many" }).click();
   await linkDialog
     .getByRole("button", { name: "Add connection", exact: true })
     .click();

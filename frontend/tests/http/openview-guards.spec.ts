@@ -42,7 +42,7 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   });
   await expect(linkPanel).toBeVisible();
   const linkBox = await linkPanel.boundingBox();
-  await linkPanel.getByRole("button", { name: "Cancel" }).click();
+  await linkPanel.getByRole("button", { name: "Close" }).click();
   await expect(linkPanel).toBeHidden();
 
   await page.getByRole("button", { name: "Add check" }).click();
