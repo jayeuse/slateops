@@ -769,6 +769,7 @@ def test_build_targets_response_and_enrichment_unit(monkeypatch: pytest.MonkeyPa
             return SimpleNamespace(all=lambda: [(mod.id, mod.module_name)])
 
     monkeypatch.setattr(targets_module, "effective_levels", lambda *_a, **_kw: set())
+    monkeypatch.setattr(targets_module, "module_filter", lambda *_a, **_kw: True)
     monkeypatch.setattr(targets_module, "manageable_group_clause", lambda *_a, **_kw: True)
     monkeypatch.setattr(targets_module, "module_reader_ids", lambda *_a, **_kw: {person.id})
 

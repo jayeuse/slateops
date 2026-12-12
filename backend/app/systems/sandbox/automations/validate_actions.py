@@ -18,6 +18,7 @@ from app.common.expressions.grammar import (
     references,
     stored_text,
 )
+from app.systems.access.policy.checks import can_read_module
 from app.systems.access.policy.models import Group
 from app.systems.access.policy.scope import (
     effective_levels,
@@ -291,6 +292,15 @@ def validate_action(
     if isinstance(action, CreateRecordActionInput):
         target_mod = org_modules.get(action.module_id)
         if target_mod is None or target_mod.is_deleted:
+            raise automation_invalid(
+                "Target module must be active in this organization",
+                path=f"{prefix}.module_id",
+                reason="outside_department",
+            )
+        if target_mod.department_id != module.department_id and not can_read_module(
+            db, actor, target_mod.id
+        ):
+            # A foreign module the saver cannot read stays hidden; answer like an unknown one.
             raise automation_invalid(
                 "Target module must be active in this organization",
                 path=f"{prefix}.module_id",

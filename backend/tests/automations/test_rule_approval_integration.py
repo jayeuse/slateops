@@ -32,9 +32,10 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.core.database.organization_scope import apply_connection_scope
-from app.systems.access.policy.models import AccessLevel
+from app.systems.access.policy.models import AccessLevel, GroupAccess
 from app.systems.access.users.models import User, UserRole
 from app.systems.boards.kanban_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
@@ -45,8 +46,10 @@ from app.systems.manage.licensing.editions import Edition
 from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.openview.automations import approvals_router as approvals_router_module
 from app.systems.openview.automations.approvals_router import router as approvals_router
 from app.systems.openview.automations.rules_router import router as rules_router
+from app.systems.sandbox.automations import approvals as approvals_module
 from app.systems.sandbox.automations.models import Automation, AutomationApproval, AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -83,9 +86,11 @@ class _ApprovalWorld:
     finance_manager: User
     ops_manager: User
     module_manager: User
+    blind_manager: User
     writer: User
     admin: User
     outsider: User
+    finance_grant: GroupAccess
 
     def client(self, user: User) -> TestClient:
         app = FastAPI()
@@ -116,14 +121,20 @@ def approval_world(
     finance_manager = add_user(db, f"appr-finance-{suffix}", role=UserRole.MEMBER)
     ops_manager = add_user(db, f"appr-ops-{suffix}", role=UserRole.MEMBER)
     module_manager = add_user(db, f"appr-module-{suffix}", role=UserRole.MEMBER)
+    blind_manager = add_user(db, f"appr-blind-{suffix}", role=UserRole.MEMBER)
     writer = add_user(db, f"appr-writer-{suffix}", role=UserRole.MEMBER)
     admin = add_user(db, f"appr-admin-{suffix}", role=UserRole.ADMIN)
     outsider = add_user(db, f"appr-outsider-{suffix}", role=UserRole.MEMBER)
 
     make_group_access(db, [payroll_manager], dept, None, level=AccessLevel.MANAGE)
-    make_group_access(db, [finance_manager], finance, None, level=AccessLevel.MANAGE)
+    # A cross-department create needs the saver to read the foreign module (S8 review).
+    make_group_access(db, [payroll_manager], finance, disbursement, level=AccessLevel.READ)
+    finance_grant = make_group_access(
+        db, [finance_manager], finance, None, level=AccessLevel.MANAGE
+    )
     make_group_access(db, [ops_manager], ops, None, level=AccessLevel.MANAGE)
     make_group_access(db, [module_manager], dept, paylist, level=AccessLevel.MANAGE)
+    make_group_access(db, [blind_manager], dept, None, level=AccessLevel.MANAGE)
     make_group_access(db, [writer], dept, paylist, level=AccessLevel.WRITE)
 
     status = Field(
@@ -252,9 +263,11 @@ def approval_world(
             finance_manager=finance_manager,
             ops_manager=ops_manager,
             module_manager=module_manager,
+            blind_manager=blind_manager,
             writer=writer,
             admin=admin,
             outsider=outsider,
+            finance_grant=finance_grant,
         )
     finally:
         for row in db.scalars(select(InstallationLicense)).all():
@@ -629,6 +642,155 @@ def test_approval_permissions_and_other_department_actions(
             )
             assert refused.status_code == 422, refused.text
             assert refused.json()["detail"]["reason"] == "outside_department"
+
+
+def test_foreign_target_requires_read_access(approval_world: _ApprovalWorld) -> None:
+    """S8 review: an unreadable foreign module stays hidden and is refused like an unknown one."""
+
+    w = approval_world
+    hidden_target = {
+        "name": "Hidden disbursement",
+        "when_kind": "record-created",
+        "match": "all",
+        "conditions": [],
+        "actions": [
+            {
+                "kind": "create_record",
+                "module_id": str(w.disbursement.id),
+                "link_field_id": str(w.link.id),
+                "values": [{"field_id": str(w.amount.id), "value": {"literal": "10"}}],
+            }
+        ],
+    }
+    with w.client(w.blind_manager) as blind:
+        targets = blind.get(f"/api/modules/{w.paylist.id}/automation-targets")
+        assert targets.status_code == 200
+        assert str(w.disbursement.id) not in {item["id"] for item in targets.json()["modules"]}
+        blocked = blind.post(f"/api/modules/{w.paylist.id}/automations", json=hidden_target)
+        unknown = blind.post(
+            f"/api/modules/{w.paylist.id}/automations",
+            json={
+                **hidden_target,
+                "actions": [{**hidden_target["actions"][0], "module_id": str(uuid7())}],
+            },
+        )
+    assert blocked.status_code == 422, blocked.text
+    assert unknown.status_code == 422, unknown.text
+    # Refused the same way as an unknown module: the foreign module stays hidden.
+    assert blocked.json()["detail"] == unknown.json()["detail"]
+    assert blocked.json()["detail"]["reason"] == "outside_department"
+
+    with w.client(w.payroll_manager) as payroll:
+        offered = {
+            item["id"]: item
+            for item in payroll.get(
+                f"/api/modules/{w.paylist.id}/automation-targets"
+            ).json()["modules"]
+        }
+    finance_module = offered[str(w.disbursement.id)]
+    assert finance_module["department_id"] == str(w.finance.id)
+    assert finance_module["department_name"] == w.finance.department_name
+
+
+def test_approve_rechecks_department_manage_under_lock(
+    approval_world: _ApprovalWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S8 review: a revoked target-department manager cannot approve; no row is written."""
+
+    w = approval_world
+    with w.client(w.payroll_manager) as payroll:
+        created = _cross_rule(payroll, w, name="Fresh approval")
+        rule_id = UUID(created["id"])
+    with w.client(w.finance_manager) as finance_manager:
+        listing = finance_manager.get(f"/api/departments/{w.finance.id}/automation-approvals")
+        item = next(
+            entry for entry in listing.json()["items"] if entry["automation_id"] == str(rule_id)
+        )
+        # The level read at the start of the transaction is stale once the grant is removed;
+        # only the locked fresh check can refuse the approval.
+        monkeypatch.setattr(
+            approvals_router_module, "require_department_manage", lambda *_a, **_kw: None
+        )
+        w.db.delete(w.finance_grant)
+        w.db.flush()
+        denied = _approve(finance_manager, w, str(rule_id), item["fingerprint"])
+    assert denied.status_code == 403, denied.text
+    w.db.expire_all()
+    assert (
+        w.db.scalar(select(AutomationApproval).where(AutomationApproval.automation_id == rule_id))
+        is None
+    )
+
+
+def test_approve_refuses_an_automation_that_needs_repair(approval_world: _ApprovalWorld) -> None:
+    """S8 review: an automation marked for repair cannot be approved."""
+
+    w = approval_world
+    with w.client(w.payroll_manager) as payroll:
+        created = _cross_rule(payroll, w, name="Repair approval")
+        rule_id = UUID(created["id"])
+    rule = w.db.get(Automation, rule_id)
+    assert rule is not None
+    rule.repair = {"reason": "field_closed", "field_id": str(w.amount.id)}
+    w.db.commit()
+
+    with w.client(w.finance_manager) as finance_manager:
+        listing = finance_manager.get(f"/api/departments/{w.finance.id}/automation-approvals")
+        item = next(
+            entry for entry in listing.json()["items"] if entry["automation_id"] == str(rule_id)
+        )
+        refused = _approve(finance_manager, w, str(rule_id), item["fingerprint"])
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"]["code"] == "automation_needs_repair"
+    assert refused.json()["detail"]["message"] == "Repair this automation before enabling it"
+    w.db.expire_all()
+    assert (
+        w.db.scalar(select(AutomationApproval).where(AutomationApproval.automation_id == rule_id))
+        is None
+    )
+
+
+def test_approval_list_skips_a_closed_source_module(approval_world: _ApprovalWorld) -> None:
+    """S8 review: the A9 list and approve agree that a closed source module hides its automation."""
+
+    w = approval_world
+    with w.client(w.payroll_manager) as payroll:
+        created = _cross_rule(payroll, w, name="Closed module rule")
+        rule_id = created["id"]
+    module = w.db.get(Module, w.paylist.id)
+    assert module is not None
+    module.is_deleted = True
+    module.deleted_at = utc_now()
+    w.db.commit()
+
+    with w.client(w.finance_manager) as finance_manager:
+        listing = finance_manager.get(f"/api/departments/{w.finance.id}/automation-approvals")
+        assert listing.status_code == 200
+        assert rule_id not in {item["automation_id"] for item in listing.json()["items"]}
+        approve = _approve(finance_manager, w, rule_id, "0" * 64)
+    assert approve.status_code == 404
+
+
+def test_approve_reports_stale_when_the_item_is_no_longer_listed(
+    approval_world: _ApprovalWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S8 review: a concurrent change that removes the cross action answers 409, never 500."""
+
+    w = approval_world
+    with w.client(w.payroll_manager) as payroll:
+        created = _cross_rule(payroll, w, name="Stale approval item")
+        rule_id = UUID(created["id"])
+    with w.client(w.finance_manager) as finance_manager:
+        listing = finance_manager.get(f"/api/departments/{w.finance.id}/automation-approvals")
+        item = next(
+            entry for entry in listing.json()["items"] if entry["automation_id"] == str(rule_id)
+        )
+        monkeypatch.setattr(
+            approvals_module, "department_approval_items", lambda *_a, **_kw: []
+        )
+        stale = _approve(finance_manager, w, str(rule_id), item["fingerprint"])
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"]["code"] == "approval_stale"
 
 
 def test_run_without_current_approval_is_refused_and_writes_nothing(

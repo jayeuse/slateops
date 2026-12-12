@@ -121,6 +121,8 @@ def automation_world(
     outsider = add_user(db, "auto-outsider", role=UserRole.MEMBER)
 
     make_group_access(db, [dept_mgr, second_dept_mgr], dept, None, level=AccessLevel.MANAGE)
+    # The cross-department editor offers a foreign module only when the saver can read it.
+    make_group_access(db, [dept_mgr], other_dept, other_mod, level=AccessLevel.READ)
     make_group_access(db, [mod_mgr], dept, paylist, level=AccessLevel.MANAGE)
     make_group_access(db, [writer], dept, paylist, level=AccessLevel.WRITE)
     make_group_access(db, [guest], dept, paylist, level=AccessLevel.READ)

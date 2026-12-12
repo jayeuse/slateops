@@ -23,7 +23,7 @@ from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
 from app.systems.sandbox.automations import models as auto_models
-from app.systems.sandbox.automations import schemas, validate
+from app.systems.sandbox.automations import schemas, validate, validate_actions
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 
@@ -156,6 +156,7 @@ def _patch_validation_queries(monkeypatch: pytest.MonkeyPatch, db: _StubDB) -> N
         ],
     )
     monkeypatch.setattr(validate, "module_reader_ids", lambda _db, _mid: db.readers)
+    monkeypatch.setattr(validate_actions, "can_read_module", lambda _db, _actor, _mid: True)
     monkeypatch.setattr(
         validate,
         "_manageable_group_ids",

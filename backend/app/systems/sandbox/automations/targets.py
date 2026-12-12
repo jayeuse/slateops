@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.systems.access.policy.models import Group
+from app.systems.access.policy.checks import module_filter
+from app.systems.access.policy.models import AccessLevel, Group
 from app.systems.access.policy.scope import (
     effective_levels,
     manageable_group_clause,
@@ -33,12 +34,17 @@ from app.systems.sandbox.modules.models import Module
 
 def build_targets_response(db: Session, module: Module, actor: User) -> AutomationTargetsResponse:
     # Create-record targets include other departments; channels, Board and groups stay local (A1).
+    # A foreign module the actor cannot read stays hidden, exactly like a missing module.
     org_modules = list(
         db.scalars(
             select(Module)
             .where(
                 Module.org_id == module.org_id,
                 Module.is_deleted.is_(False),
+                or_(
+                    Module.department_id == module.department_id,
+                    module_filter(db, actor, AccessLevel.READ, Module.id),
+                ),
             )
             .order_by(Module.module_name, Module.id)
         ).all()
