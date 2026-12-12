@@ -13,10 +13,7 @@ from uuid6 import uuid7
 from app.core.base_model import utc_now
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.sandbox.record_triggers.models import (
-    TIME_EVENT_KINDS,
-    RecordTrigger,
     RecordTriggerEvent,
-    RecordTriggerRun,
     TriggerEventState,
 )
 
@@ -153,67 +150,9 @@ def release_schedule_continuation(event: RecordTriggerEvent) -> None:
 
 
 def _terminalize(db: Session, event: RecordTriggerEvent) -> None:
-    if event.event_kind in TIME_EVENT_KINDS:
-        definitions: list[RecordTrigger] = []
-    else:
-        statement = (
-            select(RecordTrigger)
-            .where(
-                RecordTrigger.enabled.is_(True),
-                RecordTrigger.suspended_at.is_(None),
-                RecordTrigger.module_id == event.module_id,
-            )
-            .order_by(
-                RecordTrigger.priority,
-                RecordTrigger.execution_position,
-                RecordTrigger.created_at,
-                RecordTrigger.id,
-            )
-        )
-        if event.event_kind == "schedule":
-            statement = statement.where(
-                RecordTrigger.id == event.scheduled_trigger_id,
-                RecordTrigger.event_kind == "schedule",
-            )
-        else:
-            statement = statement.where(
-                RecordTrigger.is_deleted.is_(False),
-                RecordTrigger.event_kind != "schedule",
-            )
-        definitions = list(db.scalars(statement).all())
-    for definition in definitions:
-        existing = db.scalar(
-            select(RecordTriggerRun.id).where(
-                RecordTriggerRun.event_id == event.id,
-                RecordTriggerRun.trigger_id == definition.id,
-            )
-        )
-        if existing is not None:
-            continue
-        db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-            performed_by=definition.publisher_id,
-            request_id=uuid7(),
-            request_method="TRIGGER",
-            request_path=f"/internal/sandbox/triggers/{definition.id}",
-        )
-        db.add(
-            RecordTriggerRun(
-                org_id=event.org_id,
-                event_id=event.id,
-                trigger_id=definition.id,
-                state="failed",
-                details={"reason": "execution_failed", "attempts": event.attempt_count},
-            )
-        )
-        db.flush()
     from app.systems.sandbox.automations.engine import terminalize_automations
 
     terminalize_automations(db, event)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(),
-        request_method="TRIGGER",
-        request_path="/internal/sandbox/claims",
-    )
     event.state = TriggerEventState.FAILED
     event.lease_token = None
     event.lease_expires_at = None
