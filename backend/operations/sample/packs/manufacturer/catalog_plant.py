@@ -103,7 +103,7 @@ MANUFACTURING = (
             _field("batch_date", "Batch date", "Date", "batch_date", required=True),
             _choice("kettle", "Vessel", KETTLES, required=True, value_kind="kettle"),
             _field("cook_temp", "Cook temp °C", "Number", "cook_temp", minimum=0, maximum=150),
-            # No tight maximum: the shared trigger test writes the threshold plus one.
+            # No tight maximum: the shared automation test writes the threshold plus one.
             _field("equilibrium_ph", "Equilibrium pH", "Number", "ph", required=True, minimum=0,
                    maximum=14, step=0.01),  # fmt: skip
             _field("brix", "Brix", "Number", "brix", minimum=0, maximum=90),

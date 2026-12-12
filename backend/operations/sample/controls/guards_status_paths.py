@@ -14,7 +14,7 @@ from operations.sample.controls.openview_purge import (
     _PURGE_WAIT_SECONDS,
     _automation_pending,
 )
-from operations.sample.controls.openview_queries import control_name, triggered_modules
+from operations.sample.controls.openview_queries import automation_modules, control_name
 from operations.sample.packs.phase_types import PhaseAction, PhaseJsonValue
 from operations.sample.packs.types import FieldSpec, ModuleSpec
 from operations.sample.phases.actions import (
@@ -38,9 +38,9 @@ _GUARD_TEMPLATE = "/api/guards/{guard_id}"
 def select_status_path_target(
     dataset: SampleDataset, preferred: ModuleSpec, actor_key: str
 ) -> tuple[ModuleSpec, FieldSpec] | None:
-    """Pick a trigger-free module in the manager's department with a Select field and record."""
+    """Pick an automation-free module in the manager's department with a Select field and record."""
 
-    triggered = triggered_modules(dataset)
+    automated = automation_modules(dataset)
     record_modules = {record.module_key for record in dataset.records}
     department_modules = [
         preferred,
@@ -51,7 +51,7 @@ def select_status_path_target(
         ),
     ]
     for module in department_modules:
-        if module.key in triggered or module.key not in record_modules:
+        if module.key in automated or module.key not in record_modules:
             continue
         if not any(field.key == "name" for field in module.fields):
             continue

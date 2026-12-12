@@ -1,4 +1,4 @@
-"""Build the authorable Sandbox v4 document and its temporary Test vectors."""
+"""Build the authorable Sandbox v5 document (structure only, no rules)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from datetime import date, datetime, time, timedelta
 from typing import cast
 from zoneinfo import ZoneInfo
 
-from app.systems.sandbox.designs.field_schemas import SelectFieldConfig
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.designs.validation import validate_document
 from operations.sample.catalog import _anchor, _doc_id
@@ -67,15 +66,6 @@ class NamedScenario:
 
 
 @dataclass(frozen=True)
-class SampleTestVector:
-    key: str
-    module_key: str
-    event: dict[str, object]
-    values: dict[str, JsonValue]
-    trigger_ids: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class SampleDataset:
     organization: OrganizationPack
     profile: SampleProfile
@@ -87,10 +77,8 @@ class SampleDataset:
     module_ids: dict[str, str]
     field_ids: dict[str, dict[str, str]]
     relationship_ids: dict[str, str]
-    trigger_ids: dict[str, str]
     records: tuple[SampleRecord, ...]
     edges: tuple[SampleEdge, ...]
-    test_vectors: tuple[SampleTestVector, ...]
     named_scenarios: tuple[NamedScenario, ...]
     # Host backup and export acceptance needs a trusted host callback; ordinary
     # sample runs and the release smoke seed leave it out of the plan.
@@ -256,17 +244,13 @@ def _build_document(
     }
     payload = {
         "kind": "slateops-sandbox",
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "design": {
             "departments": department_documents,
             "modules": module_documents,
             "relationships": relationship_documents,
             "layout": layout,
         },
-        "triggers": organization.generators.build_triggers(
-            organization, seed, module_ids, field_ids
-        ),
-        "scenarios": [],
     }
     parsed = SandboxDocument.model_validate(payload)
     issues = validate_document(parsed)
@@ -285,84 +269,11 @@ def _option_id(
     return _doc_id(seed, "option", f"{module_key}:{field_key}:{label}", organization)
 
 
-def _build_test_vectors(
-    seed: int,
-    module_ids: dict[str, str],
-    field_ids: dict[str, dict[str, str]],
-    records: tuple[SampleRecord, ...],
-    document: dict[str, object],
-    trigger_ids: dict[str, str],
-) -> tuple[SampleTestVector, ...]:
-    parsed = SandboxDocument.model_validate(document)
-    modules_by_id = {module.id: module for module in parsed.design.modules}
-    records_by_module: dict[str, SampleRecord] = {}
-    for record in records:
-        records_by_module.setdefault(record.module_key, record)
-    module_keys = {module_id: key for key, module_id in module_ids.items()}
-    trigger_keys = {trigger_id: key for key, trigger_id in trigger_ids.items()}
-    vectors = []
-    for trigger in parsed.triggers:
-        event = trigger.trigger
-        module_key = module_keys[event.module_id]
-        record = records_by_module[module_key]
-        values = dict(record.data)
-        values.pop(field_ids[module_key]["owner"], None)
-        fields = {field.id: field for field in modules_by_id[event.module_id].fields}
-        conditions = trigger.condition_group.conditions
-        if trigger.condition_group.operator == "any":
-            conditions = conditions[:1]
-        for condition in conditions:
-            if condition.value.kind == "literal":
-                values[condition.field.field_id] = condition.value.value
-        if event.kind == "record-created":
-            test_event: dict[str, object] = {"kind": event.kind}
-        elif event.kind == "schedule":
-            test_event = {"kind": event.kind, "frequency": event.frequency, "time": event.time}
-            if event.weekday is not None:
-                test_event["weekday"] = event.weekday
-        elif event.kind == "field-changed":
-            field_id = event.field_id
-            field = fields[field_id]
-            current = values.get(field_id)
-            previous: JsonValue = None
-            if field.type in {"Number", "Integer"} and isinstance(current, (int, float)):
-                previous = current - 1
-            elif field.type == "Checkbox" and isinstance(current, bool):
-                previous = not current
-            elif field.type == "Select" and isinstance(field.config, SelectFieldConfig):
-                previous = next(
-                    (option.id for option in field.config.options if option.id != current), None
-                )
-            test_event = {"kind": event.kind, "fieldId": field_id, "previousValue": previous}
-        else:
-            field_id = event.field_id
-            if event.value.kind != "literal" or not isinstance(event.value.value, (int, float)):
-                raise ValueError("Sample trigger vectors require numeric literal thresholds")
-            threshold = event.value.value
-            if event.operator == ">":
-                previous, current = threshold, threshold + 1
-            elif event.operator == ">=":
-                previous, current = threshold - 1, threshold
-            elif event.operator == "<":
-                previous, current = threshold, threshold - 1
-            elif event.operator == "<=":
-                previous, current = threshold + 1, threshold
-            elif event.operator == "=":
-                previous, current = threshold + 1, threshold
-            else:
-                previous, current = threshold, threshold + 1
-            values[field_id] = current
-            test_event = {"kind": event.kind, "fieldId": field_id, "previousValue": previous}
-        key = trigger_keys[trigger.id]
-        vectors.append(SampleTestVector(key, module_key, test_event, values, (trigger.id,)))
-    return tuple(vectors)
-
-
 def build_document(
     seed: int = 42,
     anchor_date: date | None = None,
     organization: OrganizationPack | None = None,
 ) -> dict[str, object]:
-    """Build a UI-authorable Sandbox v4 design with deterministic IDs."""
+    """Build a UI-authorable Sandbox v5 design with deterministic IDs."""
     pack = organization or default_pack()
     return _build_document(seed, _anchor(anchor_date, pack), pack)[0]

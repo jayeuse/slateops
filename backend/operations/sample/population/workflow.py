@@ -20,6 +20,11 @@ from operations.sample.population.administrator import (
     invite_pack_administrator,
     partner_client_factory,
 )
+from operations.sample.population.automations import (
+    create_sample_automations,
+    exercise_automations,
+    validate_automation_candidates,
+)
 from operations.sample.population.content import (
     assert_empty_content,
     finish_content,
@@ -34,10 +39,6 @@ from operations.sample.population.run import (
     _write_manifest,
 )
 from operations.sample.population.sandbox_publication import _publish_sandbox
-from operations.sample.population.triggers import (
-    exercise_record_triggers,
-    validate_record_trigger_candidates,
-)
 from operations.sample.verification.core import assert_pristine_baseline
 from operations.sample.verification.rejections import RejectionContext, run_rejection
 
@@ -95,7 +96,7 @@ def run_population(
         _write_manifest(run_directory, manifest)
         baseline = assert_pristine_baseline(operator, operator_id=expected_operator_id)
         assert_empty_content(operator, baseline["boards"])
-        validate_record_trigger_candidates(dataset)
+        validate_automation_candidates(dataset)
 
         manifest["stage"] = "administrator"
         _write_manifest(run_directory, manifest)
@@ -154,6 +155,13 @@ def run_population(
             module_ids,
             field_ids,
         ) = _catalogue(admin, dataset)
+        manifest["mappings"] = _journal_mappings(journal)
+        _write_manifest(run_directory, manifest)
+
+        manifest["stage"] = "automations"
+        _write_manifest(run_directory, manifest)
+        automation_ids = create_sample_automations(admin, dataset, modules, field_ids)
+        manifest["automation_ids"] = automation_ids
         manifest["mappings"] = _journal_mappings(journal)
         _write_manifest(run_directory, manifest)
 
@@ -277,12 +285,12 @@ def run_population(
         manifest["mappings"] = _journal_mappings(journal)
         _write_manifest(run_directory, manifest)
 
-        manifest["stage"] = "record_triggers"
+        manifest["stage"] = "automations"
         _write_manifest(run_directory, manifest)
-        trigger_evidence, mutation_evidence = exercise_record_triggers(
-            admin, dataset, records, modules, field_ids, actor_ids, clients
+        automation_evidence, mutation_evidence = exercise_automations(
+            admin, dataset, records, modules, field_ids, actor_ids, clients, automation_ids
         )
-        manifest["trigger_evidence"] = trigger_evidence
+        manifest["automation_evidence"] = automation_evidence
         manifest["mutation_evidence"] = mutation_evidence
         manifest["mappings"] = _journal_mappings(journal)
         _write_manifest(run_directory, manifest)
