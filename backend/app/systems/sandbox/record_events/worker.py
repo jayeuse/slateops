@@ -192,7 +192,7 @@ class AutomationWorker:
                         self._passes.pop(lane, None)
                 if lane == 0:
                     # One lane speaks for the worker; outside any organization binding.
-                    signals.beat("record_events")
+                    signals.beat("automations")
                 self._report_metrics()
                 if self._stop.is_set():
                     break
