@@ -72,13 +72,6 @@
   --danger-tint: #fef3f2;
   --danger-rule: #fecdca;
   --danger-ink: #ffffff;
-  /* Notices drawn solid (toast appearance "filled"): deep tones with white
-     ink, the same in every theme and in light and dark. */
-  --toast-ink: #ffffff;
-  --toast-success: #0f6b4a;
-  --toast-info: #0d4fa8;
-  --toast-warning: #8f4e00;
-  --toast-danger: #b91c3a;
   --focus: #2563eb;
   --lift: 0 1px 2px rgb(16 24 40 / 0.06);
   /* The edge shadow of a scrolling panel body while more waits below. */
@@ -320,11 +313,6 @@
   --color-danger-tint: var(--danger-tint);
   --color-danger-rule: var(--danger-rule);
   --color-success: var(--success);
-  --color-toast-ink: var(--toast-ink);
-  --color-toast-success: var(--toast-success);
-  --color-toast-info: var(--toast-info);
-  --color-toast-warning: var(--toast-warning);
-  --color-toast-danger: var(--toast-danger);
   --color-warning: var(--warning);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);

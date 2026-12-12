@@ -20,11 +20,6 @@ const PAIRS = [
   ["destructive", "card", 4.5],
   ["destructive-foreground", "destructive", 4.5],
   ["success", "card", 4.5],
-  // Filled notices (toast appearance "filled").
-  ["toast-ink", "toast-success", 4.5],
-  ["toast-ink", "toast-info", 4.5],
-  ["toast-ink", "toast-warning", 4.5],
-  ["toast-ink", "toast-danger", 4.5],
   ["warning", "card", 4.5],
   ["action-text", "action-tint", 4.5],
   ["flow-text", "flow-tint", 4.5],

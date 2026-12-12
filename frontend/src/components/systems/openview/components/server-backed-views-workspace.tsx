@@ -610,7 +610,7 @@ export default function ServerBackedViewsWorkspace({
   // Confirmations of calculated fields, links, guards and rules appear as a
   // toast, so they never push the page content down.
   const announce = (message: string) =>
-    toast.add({ title: message, type: "success", appearance: "filled" });
+    toast.add({ title: message, type: "success", appearance: "tinted" });
   const [actionErrorFailure, setActionError] = useErrorText();
   const actionError = actionErrorFailure?.message ?? "";
   const [saveOpen, setSaveOpen] = useState(false);

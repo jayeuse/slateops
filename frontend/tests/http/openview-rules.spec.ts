@@ -78,13 +78,13 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
       .getByRole("status")
       .filter({ hasText: "Notify manager on create created." }),
   ).toHaveCount(0);
-  // TOAST-3: Automations confirmations are solid and colored; other pages keep the plain card.
+  // TOAST-3: Automations confirmations are tinted and colored; other pages keep the plain card.
   await expect(
     page
       .getByLabel("Status messages")
       .getByRole("dialog")
       .filter({ hasText: "Notify manager on create created." }),
-  ).toHaveClass(/bg-toast-success/);
+  ).toHaveClass(/bg-flow-tint/);
   // TOAST-2: a bar at the foot of the toast shows its life and pauses on hover.
   const lifespan = page
     .getByLabel("Status messages")
