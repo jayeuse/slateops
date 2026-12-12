@@ -11,5 +11,8 @@ AUTOMATION_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/modules/{module_id}/automation-trials"),
         ("GET", "/api/modules/{module_id}/automation-targets"),
         ("GET", "/api/departments/{department_id}/automations"),
+        ("GET", "/api/departments/{department_id}/automation-approvals"),
+        ("POST", "/api/departments/{department_id}/automation-approvals/{automation_id}/approve"),
+        ("DELETE", "/api/departments/{department_id}/automation-approvals/{automation_id}"),
     }
 )

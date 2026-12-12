@@ -27,7 +27,7 @@ from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import feature_gate
 from app.systems.openview.automations import service as calc_service
-from app.systems.sandbox.automations import service, trials, validate
+from app.systems.sandbox.automations import approvals, service, trials, validate
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.schemas import (
     AUTOMATION_LIMIT,
@@ -271,7 +271,9 @@ def create_module_automation(
         db.commit()
         db.refresh(rule)
         response.headers["Location"] = f"/api/automations/{rule.id}"
-        return service.automation_response(rule, module_name=module.module_name, last_run=None)
+        return service.build_automation_responses(
+            db, [rule], module_names={module.id: module.module_name}, last_runs={}
+        )[0]
 
 
 @router.get(
@@ -291,9 +293,9 @@ def read_automation(
         module, actor = _managed_module(db, identity, rule.module_id)
         require_department_manage(db, actor, module.department_id)
         runs = _last_runs_map(db, [rule.id])
-        return service.automation_response(
-            rule, module_name=module.module_name, last_run=runs.get(rule.id)
-        )
+        return service.build_automation_responses(
+            db, [rule], module_names={module.id: module.module_name}, last_runs=runs
+        )[0]
 
 
 @router.patch(
@@ -335,9 +337,9 @@ def update_automation(
         db.commit()
         db.refresh(rule)
         runs = _last_runs_map(db, [rule.id])
-        return service.automation_response(
-            rule, module_name=module.module_name, last_run=runs.get(rule.id)
-        )
+        return service.build_automation_responses(
+            db, [rule], module_names={module.id: module.module_name}, last_runs=runs
+        )[0]
 
 
 @router.delete(
@@ -359,6 +361,7 @@ def close_automation(
         rule = _locked_automation(db, automation_id)
         rules = service.active_automations(db, module.id)
         service.close_and_compact_automation(db, rule, rules)
+        approvals.delete_approvals(db, rule.id)
         db.commit()
         return Response(status_code=204, headers=service.CACHE)
 
