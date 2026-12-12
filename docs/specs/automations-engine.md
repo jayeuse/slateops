@@ -2,7 +2,7 @@
 
 > **Status: in progress (2026-12-06), PR #148.**
 >
-> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" paragraphs below are superseded: the engine runs automations only. References to the `record_trigger_*` tables below describe rows that the last migration of PR #156 drops or renames.
+> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" paragraphs below are superseded: the engine runs automations only. References below to the old trigger and queue tables describe rows that the last migration of PR #156 drops or renames.
 
 Technical contract for slices S4 and S5 of the [automations plan](../plans/automations.md) (PR 2). The plan's decisions D1 to D18 are fixed; this spec says how to build them on top of the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md) and its [screens spec](automations-calculated-fields-ui.md). It covers AC-11 (automation and trigger writes), AC-12 to AC-17, AC-19, AC-20 and the rules part of AC-24, plus engine criteria AC-E1 to AC-E13. Labels: **[O]** observed in code on `feat/automations-pr2` (base `c526379a`), **[P]** proposed here.
 

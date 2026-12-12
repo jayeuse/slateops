@@ -1,6 +1,8 @@
 # Automations: calculated fields, links and guards (S1 to S3)
 
 > **Status: in progress (2026-12-06), PR #147. S1 to S3 backend built.**
+>
+> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "record triggers keep their matching" preserved behavior below is superseded.
 
 Technical contract for slices S1 to S3 of the [automations plan](../plans/automations.md). The plan's decisions D1 to D18 are fixed; this spec says how to build them. It covers AC-3 to AC-11, AC-24 (the 390px part for the calculated-field editor) and AC-26. Labels: **[O]** observed in code at `f1366b47`, **[P]** proposed here, **[A]** assumption that an implementer checks first.
 
@@ -11,7 +13,7 @@ Department managers add formula, rollup and lookup fields and in-department link
 Preserved:
 
 - Sheets behave as today: `openview/worksheets/expression.py` keeps its public names and `tests/worksheets/test_worksheet_expression*.py` pass unchanged.
-- Record triggers keep their matching: they match only `trigger_field_id in changed_field_ids` (`record_triggers/runner.py` `_trigger_matches`) [O]. A trigger can name only a Sandbox-bound field, so a calculated field id never matches one.
+- Record triggers are removed by PR #156 (note above); their matching is gone with them.
 - Relationship access stays: link writes need `write` on the source module and `read` on the target ([03-domain-architecture](../architecture/03-domain-architecture.md), relationships paragraph).
 - Record reads keep the projection contract of [06-data-architecture § Record reads and projections](../architecture/06-data-architecture.md#record-reads-and-projections).
 - Admins keep sole control of Sandbox structure, lifecycle and cross-department links.

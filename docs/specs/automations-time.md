@@ -2,7 +2,7 @@
 
 > **Status: in progress (2026-12-07).**
 >
-> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" rows below are superseded. References to the `record_trigger_*` tables below describe rows that the last migration of PR #156 drops or renames.
+> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" rows below are superseded. References below to the old trigger and queue tables describe rows that the last migration of PR #156 drops or renames.
 
 Technical contract for slice S6 of the [automations plan](../plans/automations.md) (PR 3): EV-2 (date reached), EV-3 (monthly and day-of-month schedules, with daily and weekly), CF-4 (`TODAY()` and `DAYS(a, b)`), and the daily check of D15. It builds on the S4/S5 contract in [automations-engine](automations-engine.md) and the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md). It covers AC-21, AC-22 and the time criteria AC-T1 to AC-T17. Labels: **[O]** observed in code on `feat/automations-pr3` (base `abc3f132`), **[P]** proposed here, **[A]** assumption that the named unit checks first.
 

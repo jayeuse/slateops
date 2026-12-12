@@ -53,7 +53,7 @@ The [retention sweep](../../backend/app/systems/platform/scheduling/retention.py
 
 | Rows | Kept |
 |---|---|
-| Record events (`record_trigger_events`; renamed to `record_events` in the last migration of PR #156) | 30 days after the last attempt if succeeded, 90 days if failed; pending and running events stay, and a root event stays while a child event references it |
+| Record events (renamed to `record_events` in the last migration of PR #156) | 30 days after the last attempt if succeeded, 90 days if failed; pending and running events stay, and a root event stays while a child event references it |
 | `in_app_notifications` | 30 days from creation if read, 90 days if unread |
 | `report_runs`, with their rows, notifications, eligible users and work row | The latest 30 of each report, and every run younger than 30 days |
 | `sandbox_test_runs` | The latest 20 live runs of each document; cleared runs do not stay |
