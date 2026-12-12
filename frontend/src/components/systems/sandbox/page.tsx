@@ -131,6 +131,7 @@ import {
   sandboxKeys,
   sandboxVersionPageOptions,
 } from "./state/sandbox-queries";
+import { addStarterAutomations } from "./state/starter-automations";
 import { useSandboxHistoryAccess } from "./state/sandbox-history-access";
 import type { VersionCapacityActions } from "./components/version-capacity-banner";
 import {
@@ -2190,7 +2191,17 @@ function SandboxWorkspace() {
               const bindings = await queryClient.fetchQuery(
                 sandboxBindingsOptions(sessionRef.current?.revision ?? 0),
               );
-              return bindings.items;
+              // AP-10: starter automations arrive with the publish, when the
+              // template's module and field ids are known in the bindings.
+              // They are best-effort: a failure never fails the publish.
+              const publishedDesign = sessionRef.current?.projected;
+              const starters = publishedDesign
+                ? await addStarterAutomations(publishedDesign, bindings.items)
+                : { created: 0, failed: 0 };
+              return {
+                bindings: bindings.items,
+                starterFailures: starters.failed,
+              };
             }}
           />
         ) : null}
