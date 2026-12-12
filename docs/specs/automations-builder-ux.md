@@ -18,7 +18,7 @@ Not doing: new engine capabilities, new routes, a node canvas, a new preference 
 | Calculated field | Calculation | A number worked out for you |
 | Link | Connection | Connect records of two modules |
 | Guard | Check | Stops or warns when a save looks wrong |
-| Rule | Automatic action | Does something for you when a record changes |
+| Rule | Workflow | When something happens, does something for you |
 | Formula type, Start with, Add step | (removed) | The sentence is the form |
 | Value source, Compare to | The value is, Compared with | |
 | Target module, cardinality radios | Connect to, one picture | |
@@ -36,7 +36,7 @@ Block names, same icon and color in every builder: **When** (Zap), **If** (Filte
 | UX-4 | Given a field slot is active, then valid fields on the sample record show a ring and the rest are dimmed; clicking one fills the slot; a keyboard user reaches each as a button; a searchable list is the fallback. The cue is a static ring plus dimming; a pulse only under `motion-safe`. |
 | UX-5 | Every field reference shows its sample value from the existing value formatters. When the module has no records, sample values are labeled "Sample" and nothing is written. |
 | UX-6 | Check: the sample record shows the real "Can't save" or warning banner with the user's message the moment the condition matches; a switch "Show a record that passes / fails" picks the sample. |
-| UX-7 | Automatic action: the sample record shows before and after for each Then block. |
+| UX-7 | Workflow: the sample record shows before and after for each Then block. |
 | UX-8 | Connection: the user picks one of three pictures ("one to one", "one to many", "many to many") drawn with the real module names; the link is created on the module that holds the "many", whichever module the builder was opened from. |
 | UX-9 | Multiple conditions, any/all, extra actions, schedules and Write mode sit behind "More options", closed by default. |
 | UX-10 | An "Advanced" switch shows Write mode and every current control; the choice is remembered per person and device. Switching back shows a sentence only when the expression fits one; else "This uses advanced options, edit in Advanced mode." |
@@ -63,7 +63,7 @@ Block names, same icon and color in every builder: **When** (Zap), **If** (Filte
 | Slice | Content | Gate |
 |---|---|---|
 | UX1 | Shared frame (wide sheet, block chain, sample record, field picker, outcome cards, Advanced switch) and the **Check** builder end to end | Owner reviews it live before UX2 starts |
-| UX2 | Automatic action builder | |
+| UX2 | Workflow builder | |
 | UX3 | Calculation builder | |
 | UX4 | Connection builder, department page words, empty states, naming everywhere | |
 
@@ -72,4 +72,5 @@ Proof per slice: isolated tests for sentence and sample-value logic; http specs 
 ## 7. Known limits
 
 - Check preview is client-side only for the record's own fields.
-- A person who knew "Guard" or "Rule" finds them as "Check" and "Automatic action"; the Advanced switch and the old Write mode stay.
+- A person who knew "Guard" or "Rule" finds them as "Check" and "Workflow"; the Advanced switch and the old Write mode stay.
+- "Automatic action" was dropped as a name: every automation acts automatically. "Workflow" names the When, If, Then chain (owner decision, 2026-12-12).
