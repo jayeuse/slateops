@@ -1,4 +1,4 @@
-"""SP-U4: status path checks across batch, import, rules, triggers, restore, links, and bearer."""
+"""SP-U4: status path checks across batch, import, rules, restore, links, and bearer."""
 
 from __future__ import annotations
 
@@ -37,7 +37,6 @@ from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerRun
 from app.systems.sandbox.record_triggers.runner import execute_claim
 from app.systems.sandbox.records.batch_router import router as batch_router
 from app.systems.sandbox.records.import_router import router as import_router
@@ -51,7 +50,7 @@ from tests.live_session_support import with_live_session
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 from tests.record_versions import record_version
-from tests.sandbox_record_triggers.support import option_id, publish_trigger
+from tests.sandbox_record_triggers.support import option_id
 
 pytestmark = pytest.mark.integration
 
@@ -358,21 +357,55 @@ def test_import_preview_and_write_refuse_a_start_value(
         assert "From (empty): Draft." in body["rows"][1]["errors"][0]["message"]
 
 
-def test_rule_and_trigger_cannot_make_a_person_move(
+def test_rule_cannot_make_a_person_move(
     write_paths_world: _WritePathsWorld,
 ) -> None:
-    """AC-SP8: rule & retiring trigger fail on person-restricted move; open move succeeds."""
+    """AC-SP8: a rule fails on a person-restricted move; an open move succeeds."""
 
     w = write_paths_world
-    actor, module, fields, trigger_def = publish_trigger(w.db)
-    status_field = fields["status"]
-    priority_field = fields["priority"]
-    req_num_field = fields["request-number"]
-    opt_open = option_id(status_field, "Open")
-    opt_in_progress = option_id(status_field, "In progress")
-    opt_closed = option_id(status_field, "Complete")
-    low = option_id(priority_field, "Low")
-    high = option_id(priority_field, "High")
+    suffix = uuid7().hex[-8:]
+    department = add_department(w.db, f"Rule moves {suffix}")
+    module = add_module(w.db, department, f"Move requests {suffix}")
+    actor = add_user(w.db, f"move-admin-{suffix}", role=UserRole.ADMIN)
+    opt_open, opt_in_progress, opt_closed = str(uuid7()), str(uuid7()), str(uuid7())
+    low, high = str(uuid7()), str(uuid7())
+    status_field = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Status",
+        type=FieldType.SELECT,
+        required=False,
+        position=0,
+        config={
+            "options": [
+                {"id": opt_open, "label": "Open"},
+                {"id": opt_in_progress, "label": "In progress"},
+                {"id": opt_closed, "label": "Complete"},
+            ]
+        },
+    )
+    priority_field = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Priority",
+        type=FieldType.SELECT,
+        required=False,
+        position=1,
+        config={"options": [{"id": low, "label": "Low"}, {"id": high, "label": "High"}]},
+    )
+    req_num_field = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Request number",
+        type=FieldType.TEXT,
+        required=False,
+        position=2,
+        config={},
+    )
+    w.db.add_all([status_field, priority_field, req_num_field])
+    w.db.flush()
+    assert option_id(status_field, "In progress") == opt_in_progress
+    assert option_id(priority_field, "High") == high
 
     assignee = Field(
         org_id=module.org_id,
@@ -501,15 +534,6 @@ def test_rule_and_trigger_cannot_make_a_person_move(
     w.db.commit()
     assert execute_claim(w.db, claim)
     w.db.commit()
-
-    trig_run = w.db.scalar(
-        select(RecordTriggerRun).where(
-            RecordTriggerRun.event_id == claim.id, RecordTriggerRun.trigger_id == trigger_def.id
-        )
-    )
-    assert trig_run is not None
-    assert trig_run.state == "failed"
-    assert trig_run.details == {"reason": "guard_refused", "message": "Refused by guard P"}
 
     run_restricted = w.db.scalar(
         select(AutomationRun).where(
