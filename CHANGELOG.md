@@ -15,6 +15,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
+- Internal: a plan to remove the retired trigger feature, so every record rule runs as an automation. (#156)
 - Confirmations for new calculated fields, links, checks and rules appear as a notice that fades, not as a card in the page. (#146)
 - Adding a check starts from plain choices and a sample record you point at, with an Advanced switch for the full form. (#150)
 - Adding a workflow starts from plain choices and a sample record, with the same Advanced switch for the full form. (#151)
