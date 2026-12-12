@@ -161,7 +161,11 @@ def unmanaged_field_blockers(
     bindings: dict[BindingKind, dict[str, SandboxBinding]],
     document: SandboxDocument,
 ) -> list[PublicationBlocker]:
-    """Block publication when active live fields are outside Sandbox ownership."""
+    """Block publication when active live fields are outside Sandbox ownership.
+
+    Manager-added fields (``added_by_department_id`` set, D5) are expected to be
+    unbound; only a live field without provenance is unmanaged structure.
+    """
 
     bound_field_ids = {
         binding.field_id
@@ -185,6 +189,7 @@ def unmanaged_field_blockers(
                     Field.module_id.in_(candidate_modules),
                     Field.is_deleted.is_(False),
                     Field.id.not_in(bound_field_ids),
+                    Field.added_by_department_id.is_(None),
                 )
                 .distinct()
             )

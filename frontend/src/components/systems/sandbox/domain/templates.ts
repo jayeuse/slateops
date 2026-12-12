@@ -1,18 +1,13 @@
 import type {
-  SandboxTrigger,
-  SandboxTriggerAction,
-  SandboxComparisonOperator,
   SandboxDocumentDepartment,
   SandboxDocumentField,
   SandboxDocumentModule,
-  SandboxFieldValue,
   SandboxRelationship,
   SandboxDocumentV4,
 } from "./document-types";
 import { SANDBOX_DOCUMENT_SCHEMA_VERSION } from "./document-types";
 import {
   SANDBOX_TEMPLATE_DEFINITIONS,
-  type TriggerActionWithoutId,
   type CustomField,
   type ModuleDefinition,
   type RelationshipDefinition,
@@ -106,28 +101,6 @@ function field(
   }
 }
 
-function selectChoiceId(
-  sandboxModule: SandboxDocumentModule,
-  fieldKey: string,
-  label: string,
-): string {
-  const selectField = sandboxModule.fields.find(
-    (item) => item.id === fieldId(sandboxModule.id, fieldKey),
-  );
-  if (!selectField || selectField.config.kind !== "select")
-    throw new Error(
-      `Template field ${sandboxModule.id}.${fieldKey} must be Select`,
-    );
-  const choice = selectField.config.options.find(
-    (option) => option.label === label,
-  );
-  if (!choice)
-    throw new Error(
-      `Template option ${label} is missing from ${selectField.name}`,
-    );
-  return choice.id;
-}
-
 function buildModule(definition: ModuleDefinition): SandboxDocumentModule {
   const [id, departmentId, name, customFields] = definition;
   return {
@@ -166,199 +139,6 @@ function relationship([
     cardinality,
     fieldMappings: [],
   };
-}
-
-function literal(value: SandboxFieldValue) {
-  return { kind: "literal" as const, value };
-}
-
-function fieldChangeTrigger(
-  id: string,
-  name: string,
-  moduleId: string,
-  statusOptionId: string,
-  action: TriggerActionWithoutId,
-  priority: number,
-): SandboxTrigger {
-  return {
-    id,
-    name,
-    enabled: true,
-    priority,
-    trigger: {
-      kind: "field-changed",
-      moduleId,
-      fieldId: fieldId(moduleId, "status"),
-    },
-    conditionGroup: {
-      operator: "all",
-      conditions: [
-        {
-          id: `${id}-condition`,
-          field: { moduleId, fieldId: fieldId(moduleId, "status") },
-          operator: "=",
-          value: literal(statusOptionId),
-        },
-      ],
-    },
-    actions: [{ ...action, id: `${id}-action` } as SandboxTriggerAction],
-  };
-}
-
-function thresholdTrigger(
-  id: string,
-  name: string,
-  moduleId: string,
-  thresholdFieldId: string,
-  operator: SandboxComparisonOperator,
-  value: number,
-  priority: number,
-): SandboxTrigger {
-  return {
-    id,
-    name,
-    enabled: true,
-    priority,
-    trigger: {
-      kind: "threshold-crossed",
-      moduleId,
-      fieldId: thresholdFieldId,
-      operator,
-      value: literal(value),
-    },
-    conditionGroup: { operator: "all", conditions: [] },
-    actions: [
-      {
-        id: `${id}-set-status`,
-        kind: "set-field",
-        target: { moduleId, fieldId: fieldId(moduleId, "needs-review") },
-        value: literal(true),
-      },
-    ],
-  };
-}
-
-function buildTriggers(
-  definition: TemplateDefinition,
-  modules: SandboxDocumentModule[],
-): SandboxTrigger[] {
-  const prefix = definition.id;
-  const thresholdModule = modules.find(
-    (item) => item.id === definition.threshold.moduleId,
-  );
-  const thresholdField = thresholdModule?.fields.find(
-    (item) =>
-      item.id ===
-      fieldId(definition.threshold.moduleId, definition.threshold.fieldKey),
-  );
-  const triggers: SandboxTrigger[] = [
-    {
-      id: `${prefix}-auto-intake`,
-      name: `${modules[0]!.name} intake notice`,
-      enabled: true,
-      priority: 0,
-      trigger: {
-        kind: "field-changed",
-        moduleId: modules[0]!.id,
-        fieldId: fieldId(modules[0]!.id, "status"),
-      },
-      conditionGroup: {
-        operator: "all",
-        conditions: [
-          {
-            id: `${prefix}-auto-intake-condition`,
-            field: {
-              moduleId: modules[0]!.id,
-              fieldId: fieldId(modules[0]!.id, "status"),
-            },
-            operator: "=",
-            value: literal(selectChoiceId(modules[0]!, "status", "On hold")),
-          },
-        ],
-      },
-      actions: [
-        {
-          id: `${prefix}-auto-intake-status`,
-          kind: "set-field",
-          target: {
-            moduleId: modules[0]!.id,
-            fieldId: fieldId(modules[0]!.id, "needs-review"),
-          },
-          value: literal(true),
-        },
-      ],
-    },
-    fieldChangeTrigger(
-      `${prefix}-auto-hold`,
-      `${modules[1]!.name} hold escalation`,
-      modules[1]!.id,
-      selectChoiceId(modules[1]!, "status", "On hold"),
-      {
-        kind: "set-field",
-        target: {
-          moduleId: modules[1]!.id,
-          fieldId: fieldId(modules[1]!.id, "needs-review"),
-        },
-        value: literal(true),
-      },
-      1,
-    ),
-    fieldChangeTrigger(
-      `${prefix}-auto-exception`,
-      `${modules[2]!.name} exception alert`,
-      modules[2]!.id,
-      selectChoiceId(modules[2]!, "status", "On hold"),
-      {
-        kind: "set-field",
-        target: {
-          moduleId: modules[2]!.id,
-          fieldId: fieldId(modules[2]!.id, "needs-review"),
-        },
-        value: literal(true),
-      },
-      2,
-    ),
-    {
-      id: `${prefix}-auto-weekly-review`,
-      name: "Weekly management review",
-      enabled: true,
-      priority: 4,
-      trigger: {
-        kind: "schedule",
-        moduleId: modules[0]!.id,
-        frequency: "weekly",
-        time: "08:30",
-        weekday: 1,
-      },
-      conditionGroup: { operator: "all", conditions: [] },
-      actions: [
-        {
-          id: `${prefix}-auto-weekly-review-status`,
-          kind: "set-field",
-          target: {
-            moduleId: modules[0]!.id,
-            fieldId: fieldId(modules[0]!.id, "needs-review"),
-          },
-          value: literal(true),
-        },
-      ],
-    },
-  ];
-  if (thresholdModule && thresholdField)
-    triggers.splice(
-      3,
-      0,
-      thresholdTrigger(
-        `${prefix}-auto-threshold`,
-        definition.threshold.name,
-        thresholdModule.id,
-        thresholdField.id,
-        definition.threshold.operator,
-        definition.threshold.value,
-        3,
-      ),
-    );
-  return triggers;
 }
 
 function layoutFor(
@@ -417,7 +197,8 @@ function buildTemplate(
       relationships,
       layout: layoutFor(departments, modules),
     },
-    triggers: buildTriggers(definition, modules),
+    // Triggers retire (AC-2): an organization template creates none.
+    triggers: [],
     scenarios: [],
   };
   return {
@@ -444,6 +225,5 @@ export function sandboxTemplateStats(template: SandboxOrganizationTemplate) {
       0,
     ),
     relationships: template.document.design.relationships.length,
-    triggers: template.document.triggers.length,
   };
 }

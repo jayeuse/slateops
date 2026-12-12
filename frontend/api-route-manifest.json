@@ -1908,6 +1908,24 @@
     "path": "/api/records/aggregate-query"
   },
   {
+    "adapter": "frontend/src/components/systems/openview/adapters/automation-approvals-api.ts",
+    "function": "approveAutomationApproval",
+    "method": "POST",
+    "path": "/api/departments/{param}/automation-approvals/{param}/approve"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/automation-approvals-api.ts",
+    "function": "listAutomationApprovals",
+    "method": "GET",
+    "path": "/api/departments/{param}/automation-approvals"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/automation-approvals-api.ts",
+    "function": "withdrawAutomationApproval",
+    "method": "DELETE",
+    "path": "/api/departments/{param}/automation-approvals/{param}"
+  },
+  {
     "adapter": "frontend/src/components/systems/openview/adapters/analytics-api.ts",
     "function": "queryOpenViewAggregateSnapshot",
     "method": "POST",
@@ -2986,5 +3004,149 @@
     "function": "saveUserPreferences",
     "method": "PATCH",
     "path": "/api/users/{param}/preferences"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "checkCalculatedField",
+    "method": "POST",
+    "path": "/api/modules/{param}/calculated-field-checks"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "createCalculatedField",
+    "method": "POST",
+    "path": "/api/modules/{param}/calculated-fields"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "deleteCalculatedField",
+    "method": "DELETE",
+    "path": "/api/calculated-fields/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "updateCalculatedField",
+    "method": "PATCH",
+    "path": "/api/calculated-fields/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-fields-api.ts",
+    "function": "readCalculatedFieldRevision",
+    "method": "GET",
+    "path": "/api/fields/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "createDepartmentLink",
+    "method": "POST",
+    "path": "/api/modules/{param}/links"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "deleteDepartmentLink",
+    "method": "DELETE",
+    "path": "/api/links/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "listDepartmentLinks",
+    "method": "GET",
+    "path": "/api/fields"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/calculated-links-api.ts",
+    "function": "listDepartmentModules",
+    "method": "GET",
+    "path": "/api/modules"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "createModuleGuard",
+    "method": "POST",
+    "path": "/api/modules/{param}/guards"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "deleteModuleGuard",
+    "method": "DELETE",
+    "path": "/api/guards/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "listModuleGuards",
+    "method": "GET",
+    "path": "/api/modules/{param}/guards"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/guards-api.ts",
+    "function": "updateModuleGuard",
+    "method": "PATCH",
+    "path": "/api/guards/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/record-calculated-api.ts",
+    "function": "getRecordCalculated",
+    "method": "GET",
+    "path": "/api/records/{param}/calculated"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "createModuleAutomation",
+    "method": "POST",
+    "path": "/api/modules/{param}/automations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "deleteModuleAutomation",
+    "method": "DELETE",
+    "path": "/api/automations/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "getModuleAutomation",
+    "method": "GET",
+    "path": "/api/automations/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listAutomationRuns",
+    "method": "GET",
+    "path": "/api/automations/{param}/runs"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listAutomationTargets",
+    "method": "GET",
+    "path": "/api/modules/{param}/automation-targets"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listDepartmentAutomations",
+    "method": "GET",
+    "path": "/api/departments/{param}/automations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "listModuleAutomations",
+    "method": "GET",
+    "path": "/api/modules/{param}/automations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "tryModuleAutomation",
+    "method": "POST",
+    "path": "/api/modules/{param}/automation-trials"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/rules-api.ts",
+    "function": "updateModuleAutomation",
+    "method": "PATCH",
+    "path": "/api/automations/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/sandbox/adapters/live-fields-api.ts",
+    "function": "listSandboxLiveModuleFields",
+    "method": "GET",
+    "path": "/api/fields"
   }
 ]

@@ -159,7 +159,9 @@ export function AppShell({
   const isModule =
     isModulePage(pathname, searchParams) ||
     isMySheetsPage(pathname, searchParams) ||
-    (pathname === "/openview" && searchParams.get("section") === "dashboards");
+    (pathname === "/openview" &&
+      (searchParams.get("section") === "dashboards" ||
+        searchParams.get("section") === "automations"));
   // Boards is a still page from 1280px too; only its panels scroll (BR8).
   const isBoards = pathname === "/boards";
   // Profile and Account settings keep their panes in the viewport from 1280px.

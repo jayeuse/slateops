@@ -18,6 +18,7 @@ from app.systems.access.policy.scope import effective_levels, includes
 from app.systems.access.users.models import User
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.records.models import Record
+from app.systems.sandbox.relationships.locking import load_field_with_calculated_cache
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
 
@@ -70,7 +71,7 @@ def require_link_change(
     target = db.get(Record, target_record_id) if target_record_id is not None else None
     if target is not None and access.module_level(target.module_id) is None:
         raise _not_found("Record")
-    field = db.get(Field, field_id) if field_id is not None else None
+    field = load_field_with_calculated_cache(db, field_id) if field_id is not None else None
     target_module_id = field.relationship_target_module_id if field is not None else None
     if target_module_id is not None and access.module_level(target_module_id) is None:
         raise _not_found("Field")

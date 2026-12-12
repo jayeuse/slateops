@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.systems.access.users.membership import bound_organization
 from app.systems.manage.licensing.limits import require_publish_growth, structure_counts
 from app.systems.platform.scheduling.notification_creation import notify_sandbox_publication
+from app.systems.sandbox.calculated.repair import apply_publication_repairs
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.derived.actions import planned_derived
 from app.systems.sandbox.derived.locks import lock_followed_groups
@@ -50,6 +51,7 @@ from app.systems.sandbox.publications.schemas import (
 )
 from app.systems.sandbox.publications.structure_mutations import (
     close_removed_structure,
+    place_unbound_fields,
     stage_bound_names_and_positions,
     sync_department_boards,
     sync_module_access_departments,
@@ -177,6 +179,8 @@ def apply_publication(
     _apply_title_fields(document, modules, fields, actor_id)
     _apply_relationships(db, document, bindings, modules, actor_id, lifecycle_closed)
     close_removed_structure(db, document, bindings, actor_id, retired)
+    apply_publication_repairs(db, plan.changes, bindings, actor_id)  # spec 6, AC-26
+    place_unbound_fields(db, modules, actor_id)
     made = sync_department_boards(db, actor_id, bindings, departments)
     made += follow_derived_items(db, plan.changes, bindings, actor_id)  # SD10, SD18, SD27
     made += create_derived_items(db, plan.changes, departments, actor_id)

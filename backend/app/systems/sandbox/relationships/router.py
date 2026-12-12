@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.common.dependencies import get_current_user
 from app.core.database import get_db
 from app.systems.access.users.models import User
+from app.systems.sandbox.calculated import rollups
+from app.systems.sandbox.guards.evaluate import GuardRefused
 from app.systems.sandbox.relationships.access import require_link_change, require_readable_link
 from app.systems.sandbox.relationships.schemas import (
     RelationshipAssignment,
@@ -41,7 +43,7 @@ RelationshipReadUser = Annotated[User, Depends(get_current_user)]
 RelationshipWriteUser = Annotated[User, Depends(get_current_user)]
 
 
-def _raise_service_error(error: RelationshipError) -> HTTPException:
+def _raise_service_error(error: RelationshipError | GuardRefused) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.detail)
 
 
@@ -78,18 +80,30 @@ def create_relationship(
     user: RelationshipWriteUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> RelationshipResponse:
-    _checked_rows = require_link_change(
-        db, user, payload.source_record_id, payload.target_record_id
-    )
-    try:
-        return create_relationship_service(
-            db,
-            payload.field_id,
-            payload.source_record_id,
-            payload.target_record_id,
+    def _once() -> RelationshipResponse:
+        _checked_rows = require_link_change(
+            db, user, payload.source_record_id, payload.target_record_id
         )
-    except RelationshipError as error:
-        raise _raise_service_error(error) from error
+        try:
+            return create_relationship_service(
+                db,
+                payload.field_id,
+                payload.source_record_id,
+                payload.target_record_id,
+            )
+        except GuardRefused as error:
+            db.rollback()
+            raise _raise_service_error(error) from error
+        except RelationshipError as error:
+            raise _raise_service_error(error) from error
+
+    return rollups.run_with_deadlock_retry(
+        db,
+        _once,
+        unavailable_error=lambda _err: HTTPException(
+            status_code=503, detail="Relationship operation is temporarily unavailable"
+        ),
+    )
 
 
 @router.delete("/{relationship_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -98,17 +112,29 @@ def delete_relationship(
     user: RelationshipWriteUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
-    try:
-        edge = get_relationship_service(db, relationship_id)
-    except RelationshipError as error:
-        raise _raise_service_error(error) from error
-    require_readable_link(db, user, edge)
-    require_link_change(db, user, edge.source_record_id, edge.target_record_id)
-    try:
-        unlink_relationship_service(db, relationship_id)
-    except RelationshipError as error:
-        raise _raise_service_error(error) from error
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    def _once() -> Response:
+        try:
+            edge = get_relationship_service(db, relationship_id, include_fields=True)
+        except RelationshipError as error:
+            raise _raise_service_error(error) from error
+        require_readable_link(db, user, edge)
+        require_link_change(db, user, edge.source_record_id, edge.target_record_id)
+        try:
+            unlink_relationship_service(db, relationship_id)
+        except GuardRefused as error:
+            db.rollback()
+            raise _raise_service_error(error) from error
+        except RelationshipError as error:
+            raise _raise_service_error(error) from error
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return rollups.run_with_deadlock_retry(
+        db,
+        _once,
+        unavailable_error=lambda _err: HTTPException(
+            status_code=503, detail="Relationship operation is temporarily unavailable"
+        ),
+    )
 
 
 @router.put(
@@ -122,15 +148,27 @@ def assign_relationship(
     user: RelationshipWriteUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> RelationshipResponse | None:
-    _checked_rows = require_link_change(
-        db, user, source_record_id, payload.target_record_id, field_id=field_id
-    )
-    try:
-        return assign_relationship_service(
-            db,
-            field_id,
-            source_record_id,
-            payload.target_record_id,
+    def _once() -> RelationshipResponse | None:
+        _checked_rows = require_link_change(
+            db, user, source_record_id, payload.target_record_id, field_id=field_id
         )
-    except RelationshipError as error:
-        raise _raise_service_error(error) from error
+        try:
+            return assign_relationship_service(
+                db,
+                field_id,
+                source_record_id,
+                payload.target_record_id,
+            )
+        except GuardRefused as error:
+            db.rollback()
+            raise _raise_service_error(error) from error
+        except RelationshipError as error:
+            raise _raise_service_error(error) from error
+
+    return rollups.run_with_deadlock_retry(
+        db,
+        _once,
+        unavailable_error=lambda _err: HTTPException(
+            status_code=503, detail="Relationship operation is temporarily unavailable"
+        ),
+    )

@@ -12,6 +12,18 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
+- The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
+- A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
+- Internal: a plan to remove the retired trigger feature, so every record rule runs as an automation. (#156)
+- Confirmations for new calculated fields, links, checks and rules appear as a notice that fades, not as a card in the page. (#146)
+- Adding a check starts from plain choices and a sample record you point at, with an Advanced switch for the full form. (#150)
+- Adding a workflow starts from plain choices and a sample record, with the same Advanced switch for the full form. (#151)
+- Adding a calculated field starts from plain choices and a sample record you point at, with the same Advanced switch for the full form. (#152)
+- Adding a connection starts from three pictures with your module names, and the Automations page now says Calculations, Connections, Checks and Workflows. (#153)
+- The Advanced switch is gone from the four builders: each shows one plain view, and the rarer controls sit under "More options". (#154)
+- Notices show a bar that counts down how long they stay, and an optional tinted, colored look; Automations confirmations use it. (#146)
+- Office: department managers can add rules to a module (when a record is created, edited or changes a field, check conditions, then set a field, create a record, notify people, post in a channel or add a Board card), try them on one record, and see each run. (#148)
 - System health gains owner-only Graphs and Logs & details views showing live CPU and memory, running processes, database connections, active jobs, slowest API routes, and recent API requests. (#135)
 - A new README with a banner and a screenshot, a contributing guide, and templates for pull requests, bug reports and feature requests. (#127)
 - A changelog for Slate Operations, and a rule that each pull request adds one line to it. (#127)
@@ -24,6 +36,8 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the architecture docs and the README now describe the shipped Windows setup program (its own WSL2 image with Docker Engine) and what its acceptance covers. (#127)
 - Internal: dependency and tooling updates across the app, its tests and the release pipeline. (#137)
 - Internal: the weekly mutation check runs again; a module with no baseline records a proposal instead of failing the run. (#139)
+- Internal: a plan for department automations (calculated fields, checks on save, and rules) that will replace record triggers. (#146)
+- Department managers can add calculated fields (take-home pay, a budget that falls as paylists are added), link records inside their department, and set guards that refuse or warn on a save. Triggers are retiring: new ones can no longer be created. (#147)
 - Internal: a manual mutation run can name the modules to check. (#140)
 - Internal: mutation tests cover six core modules; 342 of 549 mutants are killed and every remaining survivor is equivalent. (#141)
 - Internal: mutation baselines now cover 19 of 300 modules, and the stale views baseline is refreshed against current main. (#142)

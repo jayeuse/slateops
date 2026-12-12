@@ -10,10 +10,12 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.sandbox.automations.engine import lock_event_modules, run_automations
+from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, settle_records
 from app.systems.sandbox.designs.date_values import parse_datetime
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
-from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.record_triggers.execution import (
     ClaimedTriggerEvent,
     locked_claim,
@@ -44,36 +46,26 @@ def execute_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
     if event is None:
         return False
     root = _locked_root(db, event)
-    _share_module(db, event.module_id)
+    lock_event_modules(db, event)
     fields = _lock_module_fields(db, event.module_id)
     records, has_more = _records(db, event)
     definitions = _definitions(db, event)
-    changed: dict[UUID, tuple[Record, dict[str, object]]] = {}
-    for definition in definitions:
-        _set_context(db, definition.id, definition.name)
-        if not _trigger_matches(event, definition, fields):
-            _finish_run(db, event, definition, "skipped", {})
-            db.flush()
-            continue
-        matched, applied = _apply_definition(db, event, root, definition, records, changed, fields)
-        event.schedule_matched_count += matched if event.event_kind == "schedule" else 0
-        event.schedule_action_count += applied if event.event_kind == "schedule" else 0
-        if event.event_kind != "schedule" or not has_more or root.action_budget <= 0:
-            _finish_run(
-                db,
-                event,
-                definition,
-                "succeeded" if _has_match(event, matched) else "skipped",
-                _details(event, matched, applied, root),
-            )
-        db.flush()
-
-    for record, previous in changed.values():
-        notify_record_assignments(db, record, previous=previous, fields=fields.values())
-        enqueue_child_field_event(
-            db, record=record, previous=previous, parent=event, action_budget=root.action_budget
-        )
-    if event.event_kind == "schedule" and has_more and root.action_budget > 0:
+    trigger_refused = _run_trigger_phase(
+        db, event, root, definitions, records, fields, has_more=has_more
+    )
+    run_automations(
+        db,
+        event,
+        root,
+        fields,
+        record=records[0] if records and event.event_kind != "schedule" else None,
+    )
+    if (
+        not trigger_refused
+        and event.event_kind == "schedule"
+        and has_more
+        and root.action_budget > 0
+    ):
         event.schedule_cursor_record_id = (
             records[-1].id if records else event.schedule_cursor_record_id
         )
@@ -87,6 +79,92 @@ def execute_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
         event.previous_values = {}
     db.flush()
     return True
+
+
+def _run_trigger_phase(
+    db: Session,
+    event: RecordTriggerEvent,
+    root: RecordTriggerEvent,
+    definitions: list[RecordTrigger],
+    records: list[Record],
+    fields: dict[UUID, Field],
+    *,
+    has_more: bool,
+) -> bool:
+    """Run retiring triggers inside a savepoint so guard refusals fail runs without retry."""
+
+    if not definitions:
+        return False
+    budget_before = root.action_budget
+    matched_ids: set[UUID] = set()
+    changed: dict[UUID, tuple[Record, dict[str, object]]] = {}
+    nested = db.begin_nested()
+    try:
+        for definition in definitions:
+            _set_context(db, definition.id, definition.name)
+            if not _trigger_matches(event, definition, fields):
+                _finish_run(db, event, definition, "skipped", {})
+                db.flush()
+                continue
+            matched, applied = _apply_definition(
+                db, event, root, definition, records, changed, fields
+            )
+            if _has_match(event, matched):
+                matched_ids.add(definition.id)
+            event.schedule_matched_count += matched if event.event_kind == "schedule" else 0
+            event.schedule_action_count += applied if event.event_kind == "schedule" else 0
+            if event.event_kind != "schedule" or not has_more or root.action_budget <= 0:
+                _finish_run(
+                    db,
+                    event,
+                    definition,
+                    "succeeded" if _has_match(event, matched) else "skipped",
+                    _details(event, matched, applied, root),
+                )
+            db.flush()
+
+        settled_changes: list[RecordChange] = []
+        for record, previous in changed.values():
+            notify_record_assignments(db, record, previous=previous, fields=fields.values())
+            child_event = enqueue_child_field_event(
+                db, record=record, previous=previous, parent=event, action_budget=root.action_budget
+            )
+            settled_changes.append(
+                RecordChange(record=record, previous_data=previous, event=child_event)
+            )
+        if settled_changes:
+            # One settle for every record this event's set-field actions changed (spec 4.2).
+            settle_records(
+                db, settled_changes, loaded_fields=list(fields.values()),
+                cause=SettleCause(
+                    root_id=event.root_event_id or event.id,
+                    depth=event.depth + 1,
+                    budget=root.action_budget,
+                ),
+            )
+        nested.commit()
+        return False
+    except GuardRefused as error:
+        nested.rollback()
+        root.action_budget = budget_before
+        for record, _previous in changed.values():
+            db.expire(record)
+        refusal_message = guard_refusal_message(db, error)
+        for definition in definitions:
+            _set_context(db, definition.id, definition.name)
+            state = "failed" if definition.id in matched_ids else "skipped"
+            details = (
+                {"reason": "guard_refused", "message": refusal_message}
+                if state == "failed"
+                else {}
+            )
+            _finish_run(db, event, definition, state, details)
+            db.flush()
+        return True
+    except Exception:
+        nested.rollback()
+        root.action_budget = budget_before
+        raise
 
 
 def _locked_root(db: Session, event: RecordTriggerEvent) -> RecordTriggerEvent:
@@ -129,26 +207,6 @@ def _definitions(db: Session, event: RecordTriggerEvent) -> list[RecordTrigger]:
             RecordTrigger.event_kind != "schedule",
         )
     return list(db.scalars(statement))
-
-
-def _share_module(db: Session, module_id: UUID) -> None:
-    """Take the module row before its fields and records, as record and link writes do.
-
-    The run only reads the module's fields and trigger definitions, so it holds them FOR
-    SHARE: a publication's FOR UPDATE still waits for the run, while runs for other
-    records of the same module proceed at the same time. A record's own events never
-    overlap (the claim orders them), and its record row stays FOR UPDATE.
-
-    Updating the event row a second time, or adding a child event, rechecks the event's
-    foreign keys and takes FOR KEY SHARE on the module row. Taken late, after the fields
-    and record, it closed a deadlock with a link write that held the module FOR UPDATE
-    and waited for the record. Taking the same lock first keeps one order everywhere:
-    module, then fields, then records.
-    """
-
-    db.execute(
-        select(Module.id).where(Module.id == module_id).with_for_update(read=True, key_share=True)
-    )
 
 
 def _lock_module_fields(db: Session, module_id: UUID) -> dict[UUID, Field]:
@@ -317,7 +375,7 @@ def _apply_actions(
             field is None
             or field.is_deleted
             or field.module_id != record.module_id
-            or FieldType(field.type) is FieldType.RELATIONSHIP
+            or FieldType(field.type) in {FieldType.RELATIONSHIP, FieldType.CALCULATED}
         ):
             continue
         value = _value(action.value_kind, action.literal_value, action.value_field_id, record.data)

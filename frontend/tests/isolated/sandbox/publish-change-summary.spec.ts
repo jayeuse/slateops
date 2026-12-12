@@ -675,3 +675,63 @@ test("UF-C11.2 Published links each new open module by its live binding", () => 
     ]),
   ).toEqual([]);
 });
+
+test("groups calculated_field, guard, and automation needs_repair items under Department items that will need repair", () => {
+  const closedField = {
+    kind: "field",
+    action: "close",
+    sandboxId: publicationFieldKey("paylist", "budget"),
+    label: "Budget",
+  } as const;
+  const calcRepair = {
+    kind: "calculated_field",
+    action: "needs_repair",
+    sandboxId: "00000000-0000-4000-8000-000000000f10",
+    label: "Remaining",
+  } as const;
+  const guardRepair = {
+    kind: "guard",
+    action: "needs_repair",
+    sandboxId: "00000000-0000-4000-8000-000000000b10",
+    label: "Budget check",
+  } as const;
+  const automationRepair = {
+    kind: "automation",
+    action: "needs_repair",
+    sandboxId: "00000000-0000-4000-8000-000000000c10",
+    label: "Notify payroll",
+  } as const;
+  const design = reviewDesign(
+    [{ id: "ops", name: "Operations", closed: false }],
+    [
+      {
+        id: "paylist",
+        departmentId: "ops",
+        name: "Paylist",
+        closed: false,
+        fields: [{ id: "budget" }],
+      },
+    ],
+  );
+
+  const grouped = groupPublicationChanges(
+    [closedField, calcRepair, guardRepair, automationRepair],
+    design,
+  );
+  expect(grouped.needsRepair).toEqual([
+    calcRepair,
+    guardRepair,
+    automationRepair,
+  ]);
+  expect(grouped.other).toEqual([]);
+
+  const html = review(
+    [closedField, calcRepair, guardRepair, automationRepair],
+    design,
+  );
+  const rendered = text(html);
+  expect(rendered).toContain("Department items that will need repair");
+  expect(rendered).toContain("Calculated field Remaining");
+  expect(rendered).toContain("Guard Budget check");
+  expect(rendered).toContain("Automation Notify payroll");
+});

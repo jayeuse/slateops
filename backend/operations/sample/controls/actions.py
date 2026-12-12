@@ -66,8 +66,11 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         return ()
     from operations.sample.controls.access import plan_access_controls
     from operations.sample.controls.account import plan_account_controls
+    from operations.sample.controls.automations import plan_automation_controls
     from operations.sample.controls.backups import plan_backup_controls
     from operations.sample.controls.boards import plan_board_controls
+    from operations.sample.controls.calculated_fields import plan_calculated_field_controls
+    from operations.sample.controls.calculated_links import plan_calculated_link_controls
     from operations.sample.controls.comms import plan_comms_controls
     from operations.sample.controls.comms_access_grants import plan_access_grant_controls
     from operations.sample.controls.comms_candidates import plan_candidate_controls
@@ -84,6 +87,7 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     from operations.sample.controls.comms_structure import plan_structure_controls
     from operations.sample.controls.email_change import plan_email_change_controls
     from operations.sample.controls.files import plan_file_controls
+    from operations.sample.controls.guards import plan_guard_controls
     from operations.sample.controls.host_delivery import plan_host_controls
     from operations.sample.controls.jobs import plan_job_controls
     from operations.sample.controls.manage import plan_manage_controls
@@ -132,6 +136,10 @@ def plan_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
         *plan_board_controls(dataset),
         *plan_openview_controls(dataset),
         *plan_worksheet_controls(dataset),
+        *plan_calculated_field_controls(dataset),
+        *plan_calculated_link_controls(dataset),
+        *plan_guard_controls(dataset),
+        *plan_automation_controls(dataset),
         *plan_access_controls(dataset),
         *sandbox[:split],
         *platform[:3],
@@ -361,11 +369,27 @@ def execute_control_action(
         return _execute_audit(action, dataset, context, on_substep)
     from operations.sample.controls.access import execute_access_control
     from operations.sample.controls.account import execute_account_control
+    from operations.sample.controls.automations import OPERATION as AUTOMATION_OPERATION
+    from operations.sample.controls.automations import execute_automation_control
     from operations.sample.controls.backups import execute_backup_control
     from operations.sample.controls.boards import execute_board_control
+    from operations.sample.controls.calculated_fields import (
+        OPERATION as CALCULATED_FIELD_OPERATION,
+    )
+    from operations.sample.controls.calculated_fields import (
+        execute_calculated_field_control,
+    )
+    from operations.sample.controls.calculated_links import (
+        OPERATION as CALCULATED_LINK_OPERATION,
+    )
+    from operations.sample.controls.calculated_links import (
+        execute_calculated_link_control,
+    )
     from operations.sample.controls.comms import execute_comms_control
     from operations.sample.controls.email_change import execute_email_change_control
     from operations.sample.controls.files import FILE_OPERATIONS, execute_file_control
+    from operations.sample.controls.guards import OPERATION as GUARD_OPERATION
+    from operations.sample.controls.guards import execute_guard_control
     from operations.sample.controls.jobs import execute_job_control
     from operations.sample.controls.manage import execute_manage_control
     from operations.sample.controls.mfa import execute_mfa_control
@@ -408,6 +432,14 @@ def execute_control_action(
         return execute_notification_control(action, dataset, context, on_substep=on_substep)
     if operation == WORKSHEET_OPERATION:
         return execute_worksheet_control(action, dataset, context, on_substep=on_substep)
+    if operation == CALCULATED_FIELD_OPERATION:
+        return execute_calculated_field_control(action, dataset, context, on_substep=on_substep)
+    if operation == CALCULATED_LINK_OPERATION:
+        return execute_calculated_link_control(action, dataset, context, on_substep=on_substep)
+    if operation == GUARD_OPERATION:
+        return execute_guard_control(action, dataset, context, on_substep=on_substep)
+    if operation == AUTOMATION_OPERATION:
+        return execute_automation_control(action, dataset, context, on_substep=on_substep)
 
     handlers = {
         "comms_controls": execute_comms_control,

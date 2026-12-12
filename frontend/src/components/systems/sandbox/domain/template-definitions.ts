@@ -1,8 +1,6 @@
 import type {
-  SandboxComparisonOperator,
   SandboxDocumentField,
   SandboxRelationship,
-  SandboxTriggerAction,
 } from "./document-types";
 
 type FieldKind = SandboxDocumentField["type"];
@@ -26,11 +24,6 @@ export type RelationshipDefinition = readonly [
   targetModuleId: string,
   cardinality?: SandboxRelationship["cardinality"],
 ];
-export type TriggerActionWithoutId = SandboxTriggerAction extends infer Action
-  ? Action extends { id: string }
-    ? Omit<Action, "id">
-    : never
-  : never;
 export type TemplateDefinition = {
   id: string;
   name: string;
@@ -41,13 +34,6 @@ export type TemplateDefinition = {
   departments: ReadonlyArray<readonly [id: string, name: string]>;
   modules: readonly ModuleDefinition[];
   relationships: readonly RelationshipDefinition[];
-  threshold: {
-    moduleId: string;
-    fieldKey: string;
-    operator: SandboxComparisonOperator;
-    value: number;
-    name: string;
-  };
 };
 
 export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
@@ -65,7 +51,7 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     highlights: [
       "Supplier-to-receipt traceability",
       "Per-warehouse stock control",
-      "Reorder and approval triggers",
+      "Reorder and approval tracking",
     ],
     departments: [
       ["inv-procurement", "Procurement"],
@@ -212,13 +198,6 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
         "inv-stock-movements",
       ],
     ],
-    threshold: {
-      moduleId: "inv-stock-levels",
-      fieldKey: "on-hand",
-      operator: "<=",
-      value: 10,
-      name: "Low-stock replenishment review",
-    },
   },
   {
     id: "finance-accounting-sales",
@@ -388,13 +367,6 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
         "fas-journals",
       ],
     ],
-    threshold: {
-      moduleId: "fas-invoices",
-      fieldKey: "balance-due",
-      operator: ">=",
-      value: 10_000,
-      name: "High-value receivable review",
-    },
   },
   {
     id: "retail-commerce",
@@ -554,13 +526,6 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
         "ret-order-lines",
       ],
     ],
-    threshold: {
-      moduleId: "ret-orders",
-      fieldKey: "order-total",
-      operator: ">=",
-      value: 10_000,
-      name: "High-value order verification",
-    },
   },
   {
     id: "professional-services",
@@ -713,13 +678,6 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
         "ps-invoices",
       ],
     ],
-    threshold: {
-      moduleId: "ps-projects",
-      fieldKey: "budget",
-      operator: ">=",
-      value: 100_000,
-      name: "Large-project governance review",
-    },
   },
   {
     id: "field-service-maintenance",
@@ -900,13 +858,6 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
         "fsm-payments",
       ],
     ],
-    threshold: {
-      moduleId: "fsm-invoices",
-      fieldKey: "labor-amount",
-      operator: ">=",
-      value: 25_000,
-      name: "High-value service invoice review",
-    },
   },
   {
     id: "light-manufacturing",
@@ -1087,12 +1038,5 @@ export const SANDBOX_TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
         "mfg-receipts",
       ],
     ],
-    threshold: {
-      moduleId: "mfg-inspections",
-      fieldKey: "defect-count",
-      operator: ">=",
-      value: 5,
-      name: "Quality defect escalation",
-    },
   },
 ];

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.users.membership import bound_organization
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.calculated.repair import publication_repair_changes
 from app.systems.sandbox.derived.actions import publication_counts
 from app.systems.sandbox.derived.planning import followed_digest_rows, plan_derived
 from app.systems.sandbox.designs.models import SandboxDocument as SandboxDocumentRow
@@ -306,6 +307,7 @@ def publication_plan(db: Session, document: SandboxDocument) -> PublicationPlan:
     derived = plan_derived(db, document, by_kind, changes)  # setup spec SD7, R12, SD25
     changes.extend(derived.changes)
     blockers.extend(derived.blockers)
+    changes.extend(publication_repair_changes(db, changes, by_kind))  # spec 6, AC-26
     followed = followed_digest_rows(db, derived.followed)
     return replace(
         _finish(changes, blockers),
@@ -330,7 +332,9 @@ def _finish(
     ordered_blockers = tuple(
         sorted(blockers, key=lambda item: (item.code, item.target_id or "", item.message))
     )
-    counts = publication_counts(ordered_changes)
+    counts = publication_counts(
+        item for item in ordered_changes if item.kind not in {"guard", "automation"}
+    )
     impact_payload = {
         "changes": [item.model_dump(by_alias=True) for item in ordered_changes],
         "blockers": [item.model_dump(by_alias=True) for item in ordered_blockers],

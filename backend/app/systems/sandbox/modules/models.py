@@ -17,6 +17,7 @@ from app.core.base_model import BaseModel
 if TYPE_CHECKING:
     from app.systems.sandbox.departments.models import Department
     from app.systems.sandbox.fields.models import Field
+    from app.systems.sandbox.guards.models import ModuleGuard
     from app.systems.sandbox.records.models import Record
 
 
@@ -65,4 +66,8 @@ class Module(BaseModel):
     relationship_target_fields: Mapped[list["Field"]] = relationship(
         foreign_keys="Field.relationship_target_module_id",
         back_populates="relationship_target_module",
+    )
+    guards: Mapped[list["ModuleGuard"]] = relationship(
+        foreign_keys="ModuleGuard.module_id",
+        back_populates="module",
     )

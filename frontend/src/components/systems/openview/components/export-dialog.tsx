@@ -45,6 +45,7 @@ import type {
   OpenViewDataSourceField,
   OpenViewQueryDefinition,
 } from "../adapters/views-api";
+import { openViewEffectiveFieldType } from "../domain/record-display";
 
 type ExportDialogProps = {
   moduleId: string;
@@ -177,7 +178,11 @@ export function ExportDialog({
         ...definition,
         columns: orderedFields
           .filter((field) => selected.has(field.id))
-          .map((field) => ({ fieldId: field.id, expectedType: field.type })),
+          .map((field) => ({
+            fieldId: field.id,
+            // The server compares the effective type, never "calculated" (D6).
+            expectedType: openViewEffectiveFieldType(field),
+          })),
       },
     };
     const options: RecordsExportOptions =

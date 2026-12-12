@@ -32,10 +32,13 @@ from app.systems.openview.views.models import SavedView
 from app.systems.openview.worksheets.lifecycle import SHEET_LOCK_MODELS, purge_sheets
 from app.systems.platform.files.models import File
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork
+from app.systems.sandbox.calculated.repair import apply_close_repairs, clear_repairs
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.derived.models import SandboxDerivedObject
 from app.systems.sandbox.derived.sync import sync_derived_objects
 from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.guards.models import ModuleGuard
+from app.systems.sandbox.lifecycle import automation_dependencies
 from app.systems.sandbox.lifecycle.board_card_dependencies import CARD_ROW_MODELS
 from app.systems.sandbox.lifecycle.derived_changes import planned_steps
 from app.systems.sandbox.lifecycle.design_sync import document_row, synchronize_design
@@ -90,6 +93,8 @@ _LOCK_MODELS: tuple[tuple[str, type[Any]], ...] = (
     ("modules", Module),
     ("charts", Chart),
     ("report_runs", ReportRun),
+    ("module_guards", ModuleGuard),
+    *automation_dependencies.AUTOMATION_PURGE_MODELS,
     ("fields", Field),
     ("records", Record),
     ("report_run_rows", ReportRunRow),
@@ -149,10 +154,11 @@ def _current_plan(db: Session, plan: LifecyclePlan) -> LifecyclePlan:
 
 def _transition_instances(db: Session, plan: LifecyclePlan) -> list[Any]:
     instances: list[Any] = []
-    model_by_table = {
+    model_by_table: dict[str, Any] = {
         "departments": Department,
         "modules": Module,
         "fields": Field,
+        "module_guards": ModuleGuard,
         "records": Record,
     }
     for row in plan.rows:
@@ -266,10 +272,11 @@ def _record_purge_security_event(db: Session, plan: LifecyclePlan) -> None:
 def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
     """Physically remove a validated plan in dependency-safe audited phases."""
 
-    model_by_table = {
+    model_by_table: dict[str, Any] = {
         "departments": Department,
         "modules": Module,
         "fields": Field,
+        "module_guards": ModuleGuard,
         "records": Record,
         "files": File,
         "saved_views": SavedView,
@@ -278,6 +285,7 @@ def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
         "dashboard_widgets": DashboardWidget,
         "dashboards": Dashboard,
         "boards": Board,
+        **dict(automation_dependencies.AUTOMATION_PURGE_MODELS),
     }
 
     for row in plan.rows:
@@ -304,6 +312,7 @@ def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
             db.flush()
 
     _delete_department_board_children(db, plan)
+    _delete_rows(db, plan, automation_dependencies.AUTOMATION_HISTORY_MODELS)
     _delete_record_trigger_history(db, plan)
     for row in plan.rows:
         if row.entity_type == "sandbox_bindings":
@@ -328,6 +337,7 @@ def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
         "dashboard_widgets",
         "dashboards",
         "charts",
+        "automations", "module_guards",
         "records",
         "fields",
         "modules",
@@ -407,6 +417,10 @@ def _execute(db: Session, plan: LifecyclePlan) -> LifecycleImpactResponse:
                     # SD10: the derived items follow, as previewed (close) or by R9 (reopen).
                     steps = planned_steps(current.derived_changes)
                     sync_derived_objects(db, instance, steps, current.actor_id)
+            if plan.operation is LifecycleOperation.CLOSE:
+                apply_close_repairs(db, current.rows, current.actor_id)  # spec 6, D16
+            elif plan.operation is LifecycleOperation.REOPEN:
+                clear_repairs(db)  # Q9: reopen restores what every reference allows
         if plan.target_type in (LifecycleTargetType.DEPARTMENT, LifecycleTargetType.MODULE):
             revoke_stale(db)
         db.commit()

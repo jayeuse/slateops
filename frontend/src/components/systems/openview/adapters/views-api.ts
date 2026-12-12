@@ -120,6 +120,7 @@ export async function getOpenViewDataSourceField(
       required: z.boolean(),
       position: z.number().int().min(0),
       config: z.record(z.string(), z.unknown()),
+      added_by_department_id: uuidSchema.nullable().optional(),
       is_deleted: z.boolean(),
     }),
     { cache: "no-store", signal },
@@ -134,6 +135,7 @@ export async function getOpenViewDataSourceField(
     required: raw.required,
     position: raw.position,
     config: raw.config,
+    added_by_department_id: raw.added_by_department_id,
   });
 }
 

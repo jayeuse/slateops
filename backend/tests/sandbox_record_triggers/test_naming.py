@@ -1,14 +1,29 @@
 """Record triggers replace the published automation names in the application schema.
 
+The automation rules engine (``automations``, ``automation_runs``, ``automation_posts``,
+``automation_approvals``) is a new feature that reuses the word; only its own objects may
+carry it.
+
 The API contract is fixed by the committed contracts/openapi.json, which has no
 automation name; tests/contracts/test_openapi_snapshot.py owns it.
 """
+
+import re
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 OLD_NAME = "%automation%"
+# The rules engine's own tables and the objects that name them (spec automations-engine 2).
+RULES_ENGINE = re.compile(
+    r"^((uq|ix|ck|fk)_)?automation(s|_runs|_posts|_date_marks|_approvals)(_|$)"
+    r"|^(automation_runs|automation_date_marks|automation_approvals|record_trigger_events)"
+    r"\.automation_id$"
+    r"|^(uq|ck)_in_app_notifications_(automation_recipient|reference)$"
+    # Time events name the rule they belong to.
+    r"|^ck_record_trigger_events_subject$"
+)
 
 
 @pytest.mark.integration
@@ -51,4 +66,4 @@ def test_application_schema_has_no_automation_names(integration_owner_db: Sessio
         {"old": OLD_NAME},
     ).all()
 
-    assert leftovers == []
+    assert [row for row in leftovers if not RULES_ENGINE.search(row[1])] == []

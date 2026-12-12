@@ -54,6 +54,16 @@ def module_level(db: Session, user: User, module_id: UUID) -> AccessLevel | None
     return effective_levels(db, user).module_level(module_id)
 
 
+def require_department_manage(db: Session, actor: User, department_id: UUID) -> None:
+    """Require department-level ``manage`` on one department; admins pass through
+    ``unrestricted`` and a guest never passes (automations D2, spec 3.1). Module-level
+    ``manage`` does not count: ``EffectiveAccess.department_level`` reads department
+    rows only, the rule charts ``locked_source`` applies today."""
+
+    if effective_levels(db, actor).department_level(department_id) != AccessLevel.MANAGE:
+        raise forbidden()
+
+
 def can_read_module(db: Session, user: User, module_id: UUID) -> bool:
     return module_level(db, user, module_id) is not None
 
@@ -231,6 +241,47 @@ def require_fresh_module_access(
         ) from error
     require_live_session(db, actor_id=actor_id, session_id=session_id)
     if not includes(granted, level):
+        db.rollback()
+        raise forbidden()
+    return actor
+
+
+def require_fresh_department_manage(
+    db: Session,
+    *,
+    actor_id: UUID,
+    session_id: UUID,
+    department_id: UUID,
+) -> User:
+    """Recheck the account and department-level ``manage`` under the same locks (S8 A7).
+
+    Approving or withdrawing a cross-department automation commits a protected
+    output, so a manager whose grant is revoked before that commit must not
+    complete it. The account and the rows that give its level stay locked until
+    the caller commits, exactly as :func:`require_fresh_module_access` requires.
+    """
+
+    timestamp = utc_now()
+    try:
+        actor = _lock_authority(db, actor_id)
+        if actor is None or not is_active_account(db, actor, now=timestamp):
+            db.rollback()
+            raise forbidden()
+        membership = organization_membership(db, actor.id, fresh=True)
+        if membership is None:
+            db.rollback()
+            raise forbidden()
+        access = effective_levels(db, actor, now=timestamp, membership=membership)
+        # The rows stay locked until commit, so this result holds for the transaction.
+        seed_access(db, actor.id, access)
+        granted = access.department_level(department_id)
+    except SQLAlchemyError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Authorization unavailable"
+        ) from error
+    require_live_session(db, actor_id=actor_id, session_id=session_id)
+    if granted != AccessLevel.MANAGE:
         db.rollback()
         raise forbidden()
     return actor

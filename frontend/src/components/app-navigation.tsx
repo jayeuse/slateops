@@ -66,6 +66,8 @@ import { cn } from "@/lib/utils";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { useDepartmentNavigation } from "@/components/department-navigation";
 import {
+  automationsHref,
+  currentAutomationsDepartmentId,
   currentDashboardDepartmentId,
   currentModuleId,
   dashboardHref,
@@ -223,18 +225,23 @@ export function AppNavigation({
   }, [suspended, jobsAwaitingRole, queryClient]);
   // Roles belong to memberships: the current organization's role decides.
   const access = accessNavigationFor(identity.data);
+  const managedDepartments = auditDepartmentsFor(identity.data);
   const groups = getWorkspaceNavigation(
     pathname,
     searchParams,
     access,
     jobsAdmitted,
     installationOwnerFor(identity.data),
-    (auditDepartmentsFor(identity.data)?.length ?? 0) > 0,
+    (managedDepartments?.length ?? 0) > 0,
   );
   const tools = getWorkspaceTools(groups, access);
   const departments = useDepartmentNavigation(pathname, searchParams);
   const moduleId = currentModuleId(pathname, searchParams);
   const dashboardDepartmentId = currentDashboardDepartmentId(
+    pathname,
+    searchParams,
+  );
+  const automationsDepartmentId = currentAutomationsDepartmentId(
     pathname,
     searchParams,
   );
@@ -533,7 +540,11 @@ export function AppNavigation({
               <SidebarMenuButton
                 aria-label="Departments"
                 title="Departments"
-                isActive={moduleId !== null || dashboardDepartmentId !== null}
+                isActive={
+                  moduleId !== null ||
+                  dashboardDepartmentId !== null ||
+                  automationsDepartmentId !== null
+                }
                 className={cn(navigationRowSize(surface), navigationIconStroke)}
                 onClick={() => {
                   onExpandSidebar?.();
@@ -579,6 +590,7 @@ export function AppNavigation({
                   active:
                     department.id === dashboardDepartmentId ||
                     department.id === announcementsDepartmentId ||
+                    department.id === automationsDepartmentId ||
                     department.modules.some((module) => module.id === moduleId),
                   listLabel: `${department.name} pages`,
                   // The department's home dashboard comes first (BD1), then
@@ -596,6 +608,17 @@ export function AppNavigation({
                       href: announcementsHref(department.id),
                       active: department.id === announcementsDepartmentId,
                     },
+                    ...(managedDepartments === null ||
+                    managedDepartments.includes(department.id)
+                      ? [
+                          {
+                            id: "automations",
+                            label: "Automations",
+                            href: automationsHref(department.id),
+                            active: department.id === automationsDepartmentId,
+                          },
+                        ]
+                      : []),
                     ...department.modules.map((module) => ({
                       id: module.id,
                       label: module.name,

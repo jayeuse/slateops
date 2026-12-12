@@ -13,6 +13,7 @@ from uuid6 import uuid7
 from app.core.base_model import utc_now
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.sandbox.record_triggers.models import (
+    TIME_EVENT_KINDS,
     RecordTrigger,
     RecordTriggerEvent,
     RecordTriggerRun,
@@ -30,6 +31,7 @@ class ClaimedTriggerEvent:
     lease_token: UUID
     # When the record change queued the event; the worker reports how long events wait.
     queued_at: datetime | None = None
+    event_kind: str = ""
 
 
 def claim_due_events(db: Session, *, limit: int = MAX_CLAIM_BATCH) -> list[ClaimedTriggerEvent]:
@@ -91,7 +93,9 @@ def claim_due_events(db: Session, *, limit: int = MAX_CLAIM_BATCH) -> list[Claim
         event.attempt_count += 1
         event.lease_token = token
         event.lease_expires_at = now + timedelta(seconds=LEASE_SECONDS)
-        claims.append(ClaimedTriggerEvent(event.id, token, event.created_at))
+        claims.append(
+            ClaimedTriggerEvent(event.id, token, event.created_at, event.event_kind)
+        )
     return claims
 
 
@@ -149,31 +153,34 @@ def release_schedule_continuation(event: RecordTriggerEvent) -> None:
 
 
 def _terminalize(db: Session, event: RecordTriggerEvent) -> None:
-    statement = (
-        select(RecordTrigger)
-        .where(
-            RecordTrigger.enabled.is_(True),
-            RecordTrigger.suspended_at.is_(None),
-            RecordTrigger.module_id == event.module_id,
-        )
-        .order_by(
-            RecordTrigger.priority,
-            RecordTrigger.execution_position,
-            RecordTrigger.created_at,
-            RecordTrigger.id,
-        )
-    )
-    if event.event_kind == "schedule":
-        statement = statement.where(
-            RecordTrigger.id == event.scheduled_trigger_id,
-            RecordTrigger.event_kind == "schedule",
-        )
+    if event.event_kind in TIME_EVENT_KINDS:
+        definitions: list[RecordTrigger] = []
     else:
-        statement = statement.where(
-            RecordTrigger.is_deleted.is_(False),
-            RecordTrigger.event_kind != "schedule",
+        statement = (
+            select(RecordTrigger)
+            .where(
+                RecordTrigger.enabled.is_(True),
+                RecordTrigger.suspended_at.is_(None),
+                RecordTrigger.module_id == event.module_id,
+            )
+            .order_by(
+                RecordTrigger.priority,
+                RecordTrigger.execution_position,
+                RecordTrigger.created_at,
+                RecordTrigger.id,
+            )
         )
-    definitions = db.scalars(statement).all()
+        if event.event_kind == "schedule":
+            statement = statement.where(
+                RecordTrigger.id == event.scheduled_trigger_id,
+                RecordTrigger.event_kind == "schedule",
+            )
+        else:
+            statement = statement.where(
+                RecordTrigger.is_deleted.is_(False),
+                RecordTrigger.event_kind != "schedule",
+            )
+        definitions = list(db.scalars(statement).all())
     for definition in definitions:
         existing = db.scalar(
             select(RecordTriggerRun.id).where(
@@ -199,6 +206,9 @@ def _terminalize(db: Session, event: RecordTriggerEvent) -> None:
             )
         )
         db.flush()
+    from app.systems.sandbox.automations.engine import terminalize_automations
+
+    terminalize_automations(db, event)
     db.info[AUDIT_CONTEXT_KEY] = AuditContext(
         request_id=uuid7(),
         request_method="TRIGGER",

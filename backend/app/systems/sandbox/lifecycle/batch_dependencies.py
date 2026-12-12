@@ -12,6 +12,7 @@ from app.core.database.organization_scope import bound_organization_column
 from app.systems.comms.messages.link_models import CommsMessageRecordLink
 from app.systems.openview.views.models import SavedView
 from app.systems.platform.files.models import File
+from app.systems.sandbox.lifecycle import automation_dependencies
 from app.systems.sandbox.lifecycle.access_dependencies import (
     load_group_access_purge_dependencies,
 )
@@ -362,6 +363,35 @@ def load_purge_dependencies(
         rows.append(state)
     rows += dashboard_rows
     blockers += dashboard_blockers
+    auto_rows, auto_blockers, auto_ids, auto_notice_ids = (
+        automation_dependencies.load_automation_purge_dependencies(
+            db, scope, event_ids, events_by_id, record_ids, target, fingerprint
+        )
+    )
+    rows += auto_rows
+    blockers += auto_blockers
+    for guard in scope.module_guards:
+        state = row_state("module_guards", guard)
+        state.state_fingerprint = fingerprint(
+            {
+                key: getattr(guard, key)
+                for key in (
+                    "module_id",
+                    "name",
+                    "kind",
+                    "severity",
+                    "match",
+                    "conditions",
+                    "required_field_id",
+                    "status_field_id",
+                    "moves",
+                    "message",
+                    "enabled",
+                    "position",
+                )
+            }
+        )
+        rows.append(state)
     trigger_dependencies = (
         ("record_triggers", definitions),
         ("record_trigger_conditions", conditions),
@@ -419,15 +449,18 @@ def load_purge_dependencies(
                     ),
                 )
             )
+    all_notice_ids = (
+        set(department_board_ids["in_app_notifications"])
+        | set(notification_ids)
+        | set(auto_notice_ids)
+    )
     return PurgeDependencies(
         tuple(rows),
         tuple(blockers),
         {
             "group_access": group_access_ids,
             **department_board_ids,
-            "in_app_notifications": tuple(
-                sorted(set(department_board_ids["in_app_notifications"]) | set(notification_ids))
-            ),
+            "in_app_notifications": tuple(sorted(all_notice_ids)),
             "boards": tuple(
                 sorted(
                     set(department_board_ids["boards"])
@@ -444,18 +477,10 @@ def load_purge_dependencies(
                 sorted(set(department_board_ids["board_calendar_sources"]) | set(source_ids))
             ),
             **record_link_ids,
-            "board_record_links": tuple(
-                sorted(
-                    set(department_board_ids["board_record_links"])
-                    | set(record_link_ids["board_record_links"])
-                )
-            ),
-            "board_post_revision_record_links": tuple(
-                sorted(
-                    set(department_board_ids["board_post_revision_record_links"])
-                    | set(record_link_ids["board_post_revision_record_links"])
-                )
-            ),
+            **{
+                key: tuple(sorted(set(department_board_ids[key]) | set(record_link_ids[key])))
+                for key in ("board_record_links", "board_post_revision_record_links")
+            },
             **report_ids,
             **dashboard_ids,
             "charts": tuple(charts),
@@ -467,5 +492,6 @@ def load_purge_dependencies(
             "record_trigger_events": tuple(event.id for event in events),
             "record_trigger_runs": tuple(run.id for run in runs),
             "sandbox_bindings": tuple(binding.id for binding in bindings),
+            **auto_ids,
         },
     )

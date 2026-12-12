@@ -165,6 +165,13 @@ def validate_record_mutation(
                 "Relationship fields are managed separately",
             )
             continue
+        if field_type is FieldType.CALCULATED:
+            add_issue(
+                "calculated_field_read_only",
+                field.id,
+                "Calculated fields are managed separately",
+            )
+            continue
 
         try:
             normalized_active[key] = validate_field_value(field, raw_value)

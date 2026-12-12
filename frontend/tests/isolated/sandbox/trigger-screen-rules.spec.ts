@@ -38,7 +38,7 @@ test(
     const fresh = {
       ...defaultTrigger(design),
       id: "fresh",
-      name: "New trigger",
+      name: "New alert",
     };
     const markup = staticMarkup(TriggerList, {
       listRef: null,
@@ -49,9 +49,7 @@ test(
       unsaved: new Set(["edited", "fresh"]),
       incomplete: new Set(["fresh"]),
       phone: false,
-      canCreate: true,
       onOpen: () => undefined,
-      onCreate: () => undefined,
     });
     const rows = markup.split("data-trigger-row").slice(1);
     const [savedRow, editedRow, freshRow] = rows as [string, string, string];
@@ -65,7 +63,7 @@ test(
       expect(row).toContain('<span class="sr-only">Record added</span>');
     // The accessible name reads status, name, event, then the badge.
     expect(freshRow).toContain(
-      'aria-label="On, New trigger, Record added, Incomplete"',
+      'aria-label="On, New alert, Record added, Incomplete"',
     );
     expect(savedRow).toContain(`aria-label="On, ${saved.name}, Record added"`);
   },

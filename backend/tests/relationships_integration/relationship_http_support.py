@@ -396,6 +396,15 @@ class RelationshipHTTPFixture:
                         ).bindparams(expanded, expanded_user_ids),
                         {"ids": ids, "user_ids": user_ids, "org_id": self.org_id},
                     )
+                    # A parent value change enqueues field-changed events (automations D6b).
+                    for depth_filter in (" AND depth > 0", ""):
+                        connection.execute(
+                            text(
+                                "DELETE FROM public.record_trigger_events "
+                                f"WHERE org_id = :org_id{depth_filter}"
+                            ),
+                            {"org_id": self.org_id},
+                        )
                     for table in ("records", "fields", "modules", "departments"):
                         connection.execute(
                             text(f"DELETE FROM public.{table} WHERE id IN :ids").bindparams(

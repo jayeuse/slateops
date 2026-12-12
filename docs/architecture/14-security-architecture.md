@@ -184,6 +184,10 @@ response. Neither path retains a Session or pooled connection through publisher
 HTTP I/O, and neither makes network delivery atomic with SQL. See the
 [protected runtime boundary](../../SECURITY.md#current-opencomms-runtime-boundary).
 
+Rule text is data, never code: message templates substitute display values of fields the rule's module exposes and never mention anyone, notification text lives in the run summary and is filtered at read time by the reader's current access, and a rule is bounded by 50 rules per module, 10 conditions, 10 actions, 50 notify recipients, the shared event depth stop of 10 and the shared action budget ([`automations/engine.py`](../../backend/app/systems/sandbox/automations/engine.py), [`validate.py`](../../backend/app/systems/sandbox/automations/validate.py)).
+
+A date-reached or scheduled run has no person: its audit entries have no acting user, a condition on who made the change is not met for every operator (negations included), and a status move limited to people is refused. A status path narrows a write but does not control the User field it names: a person with `write` can set a User field such as Approver to themselves and then make the move, unless the path also excludes them through an `except` field, or the move is limited to a group they are not in.
+
 Resource bounds remain concrete, not throughput guarantees. The
 [SSE hub](../../backend/app/systems/platform/events/hub.py) uses queues of 32,
 four streams per user and a process ceiling of

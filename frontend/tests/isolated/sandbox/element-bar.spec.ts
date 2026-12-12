@@ -165,9 +165,9 @@ test("saving marks name only elements the design has, fields by their canvas id"
   expect(savingMarkIds(design(), []).size).toBe(0);
 });
 
-// FIND-6, TRIG-8: the canvas and the tree show the same item menu; a module
-// adds Connect… and, once Triggers can take it, New trigger.
-test("the item menu holds the tree items, and a module adds Connect and New trigger", () => {
+// FIND-6: the canvas and the tree show the same item menu; a module adds
+// Connect… and, since triggers retire (AC-1), never New trigger.
+test("AC-1: the item menu holds the tree items, and a module adds Connect but no New trigger", () => {
   const labels = (entries: ReturnType<typeof itemMenuEntries>) =>
     entries.map((entry) => entry.label);
   const base = {
@@ -176,7 +176,6 @@ test("the item menu holds the tree items, and a module adds Connect and New trig
     lifecycle: true,
     duplicate: true,
     connect: true,
-    newTrigger: true,
   };
   expect(labels(itemMenuEntries("department", base))).toEqual([
     "Rename department",
@@ -189,12 +188,11 @@ test("the item menu holds the tree items, and a module adds Connect and New trig
     "Close module",
     "Duplicate module",
     "Connect…",
-    "New trigger",
     "Delete module",
   ]);
-  // T8-C1: a closed module takes no new trigger; Triggers offers only open
-  // modules, so the item is hidden. Connect leaves closed modules out of its
-  // targets, and a closed module connects to nothing either (QA D-3).
+  // T8-C1: a closed module takes no new trigger; Connect leaves closed
+  // modules out of its targets, and a closed module connects to nothing
+  // either (QA D-3).
   expect(
     labels(
       itemMenuEntries("module", {
@@ -216,6 +214,21 @@ test("the item menu holds the tree items, and a module adds Connect and New trig
     "Duplicate field",
     "Delete field",
   ]);
+});
+
+// AC-1: nobody creates a new trigger, so the module item menu offers no way
+// to start one, whatever the module's state.
+test("AC-1: no module item menu offers New trigger", () => {
+  for (const closed of [false, true]) {
+    const labels = itemMenuEntries("module", {
+      closed,
+      canPurge: false,
+      lifecycle: true,
+      duplicate: true,
+      connect: true,
+    }).map((entry) => entry.label);
+    expect(labels).not.toContain("New trigger");
+  }
 });
 
 // FIND-1 (Product Designer review): a closed module's bar adds fields but
@@ -245,7 +258,6 @@ test("a new open department's bar and item menu add Setup, and no other element'
     lifecycle: true,
     duplicate: true,
     connect: true,
-    newTrigger: true,
     setup: true,
   };
   expect(labels(itemMenuEntries("department", base))).toEqual([

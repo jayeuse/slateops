@@ -39,7 +39,8 @@ export type FieldType =
   | "date"
   | "datetime"
   | "select"
-  | "relationship";
+  | "relationship"
+  | "calculated";
 export type Field = BaseEntity & {
   module_id: string;
   name: string;
@@ -55,6 +56,10 @@ export type Field = BaseEntity & {
 export type RecordEntity = BaseEntity & {
   module_id: string;
   data: Record<string, unknown>;
+  /** Values of the module's calculated fields, by field id (D6). */
+  calculated?: Record<string, unknown>;
+  /** Guard warnings for this record; empty until guards ship. */
+  guard_warnings?: unknown[];
 };
 export type RelationshipVisibility = "available" | "hidden";
 export type RelationshipAvailability = "available" | "hidden" | "all";

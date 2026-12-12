@@ -758,6 +758,8 @@ function RecordsBody({
         id: column.fieldId,
         name: field?.name ?? `Field ${index + 1}`,
         type: field?.type ?? column.expectedType,
+        // A calculated column's read needs its config (D6).
+        config: field?.config ?? {},
       };
     });
   const { pagination } = result;

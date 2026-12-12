@@ -47,7 +47,7 @@ Every organization query runs in a bound transaction (`app/core/database/organiz
 - Exception D4: OpenComms message and reply history use exclusive `seq` keysets (before/after/around).
 - Exception D1: the audit log (list and record history), the relationship list and the recent trigger runs accept a `cursor` on their default `created_at` order (`KeysetListRequest`, `ListQuerySpec.keyset`, `next_cursor`), beside offset. Notifications stay on offset paging (D23). Other lists retain offset pagination.
 - Keep errors route-local `HTTPException` shapes (for example lifecycle `{"detail":{"code","message"}}` and record validation with `code`, `message`, `errors`, `truncated`); do not add a global envelope.
-- Departments, modules, and fields expose only `GET` routes; the Sandbox publish is the only way to change them. Hierarchical close/reopen/purge belongs to lifecycle, never CRUD.
+- Departments, modules, and fields expose only `GET` routes; the Sandbox publish is the only way to change them. Exception (D4): department managers add, edit and close calculated fields, in-department links and (Office) rules through the OpenView `automations` routes. Hierarchical close/reopen/purge belongs to lifecycle, never CRUD.
 
 ## Tests and scripts
 
