@@ -2,7 +2,7 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { SandboxDocumentV4 } from "../domain/document";
+import type { SandboxDocument } from "../domain/document";
 import type { FieldTypeName } from "../domain/model";
 import { getSandboxVersion } from "./api";
 import { sandboxKeys } from "./sandbox-queries";
@@ -18,7 +18,7 @@ export type PublishedFieldType = (
  * (`publications/rules.py`, `_field_key`), never the field id alone.
  */
 export function publishedFieldTypes(
-  document: SandboxDocumentV4,
+  document: SandboxDocument,
 ): PublishedFieldType {
   const modules = new Map(
     document.design.modules.map((item) => [

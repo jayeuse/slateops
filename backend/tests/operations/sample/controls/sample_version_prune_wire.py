@@ -260,7 +260,6 @@ class VersionPruneWire:
                         "departments": len(self.dataset.department_ids),
                         "modules": len(self.dataset.module_ids),
                         "relationships": len(self.dataset.relationship_ids),
-                        "triggers": len(self.dataset.trigger_ids),
                     },
                 },
             )

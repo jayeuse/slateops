@@ -1,5 +1,4 @@
 import { listOpenViewDataSources } from "@/components/systems/openview/adapters/views-api";
-import { listSandboxTests } from "@/components/systems/sandbox/state/api";
 import { getAuthMe } from "@/lib/auth-api";
 import { PASSWORD_CHANGE_ROUTE } from "@/lib/password-change-signal";
 import { readUserPreferences } from "@/lib/user-theme-preferences";
@@ -37,8 +36,9 @@ export async function workspaceStartRoute(): Promise<StartRoute> {
     if (current.id === identity.id) {
       const selected = preference.appearance.start_page;
       if (selected === "sandbox") {
-        await listSandboxTests({ limit: 1 });
-        if ((await getAuthMe()).id === current.id) return "/sandbox";
+        // Only an administrator opens the Sandbox; the page reads the
+        // draft itself, so no probe request is needed.
+        if (accessNavigationFor(current) === "all") return "/sandbox";
       } else if (selected === "access") {
         const access = accessNavigationFor(current);
         if (access === "all") return "/access";
@@ -52,10 +52,10 @@ export async function workspaceStartRoute(): Promise<StartRoute> {
   try {
     const sources = await listOpenViewDataSources({ limit: 1 });
     if (sources.items.length > 0) return "/openview";
-    // A one-item Test list needs the same read access as the Sandbox
-    // document, without downloading the document before the page loads it.
-    await listSandboxTests({ limit: 1 });
-    return "/sandbox";
+    // A person who can open the Sandbox starts there when OpenView has
+    // nothing to show yet.
+    if (accessNavigationFor(await getAuthMe()) === "all") return "/sandbox";
+    return "/openview";
   } catch {
     return "/openview";
   }

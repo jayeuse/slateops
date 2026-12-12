@@ -51,8 +51,8 @@ def test_named_cases_and_automation_inputs_are_left_alone(profile: str) -> None:
     dataset = _dataset(profile)
     histories = plan_history(dataset)
     edited = {
-        dataset.organization.blueprint.trigger_mutation(dataset, key)[0]
-        for key in dataset.organization.blueprint.patch_trigger_keys
+        dataset.organization.blueprint.automation_mutation(dataset, key)[0]
+        for key in dataset.organization.blueprint.patch_automation_keys
     }
     named = {record_id for scenario in dataset.named_scenarios for record_id in scenario.record_ids}
     protected = dataset.organization.history.protected_records

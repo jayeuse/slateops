@@ -13,7 +13,7 @@ from app.common.dependencies import CurrentIdentity, get_current_identity
 from app.systems.access.identity.models import IdentitySession
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.platform.scheduling.models import InAppNotification
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from tests.catalog.test_record_import_integration import _World
 from tests.catalog.test_record_import_integration import world as world
 from tests.organization_scope_support import scoped_override
@@ -88,9 +88,9 @@ def effects(db, row):
     )
     events = list(
         db.scalars(
-            select(RecordTriggerEvent).where(
-                RecordTriggerEvent.record_id == identifier,
-                RecordTriggerEvent.event_kind == "field-changed",
+            select(RecordEvent).where(
+                RecordEvent.record_id == identifier,
+                RecordEvent.event_kind == "field-changed",
             )
         )
     )

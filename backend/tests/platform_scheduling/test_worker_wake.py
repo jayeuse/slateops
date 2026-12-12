@@ -75,7 +75,7 @@ def _worker(
         comms_retention=comms_retention,
     )
     signals = install(monkeypatch, module, worker, clock)
-    signals.attach_triggers(lambda orgs: handed.append((clock.value, orgs)), lambda _orgs: None)
+    signals.attach_automations(lambda orgs: handed.append((clock.value, orgs)), lambda _orgs: None)
     return worker, clock, world, handed
 
 
@@ -115,7 +115,7 @@ def test_a_wake_probes_its_organization_at_once_not_at_the_safety_poll(
     assert world.runs["reports"] == [5]
 
 
-@pytest.mark.parametrize("kind", ["reports", "triggers"])
+@pytest.mark.parametrize("kind", ["reports", "events"])
 def test_work_due_later_runs_when_due_without_a_hint(
     monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
@@ -130,7 +130,7 @@ def test_work_due_later_runs_when_due_without_a_hint(
     worker._run()
 
     assert world.probes[:2] == [0, 4]
-    if kind == "triggers":
+    if kind == "events":
         assert handed == [(4, frozenset({ORGANIZATION}))]
     else:
         assert world.runs["reports"] == [4]

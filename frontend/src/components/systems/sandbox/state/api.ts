@@ -13,8 +13,7 @@ import {
 import {
   parseSandboxDocumentForApi,
   SANDBOX_DOCUMENT_SCHEMA_VERSION,
-  type SandboxFieldValue,
-  type SandboxDocumentV4,
+  type SandboxDocument,
 } from "../domain/document";
 import { parseSandboxExportDocument } from "../domain/document-parser";
 
@@ -25,7 +24,7 @@ export type SandboxValidationIssue = {
 };
 
 export type SandboxDocumentResponse = {
-  document: SandboxDocumentV4;
+  document: SandboxDocument;
   revision: number;
   contentHash: string;
   byteCount: number;
@@ -62,7 +61,7 @@ export type SandboxVersion = {
 };
 
 export type SandboxVersionDetail = SandboxVersion & {
-  document: SandboxDocumentV4;
+  document: SandboxDocument;
 };
 
 export type SandboxVersionPage = {
@@ -77,7 +76,7 @@ export type SandboxVersionPage = {
 };
 
 export type SandboxExport = {
-  document: SandboxDocumentV4;
+  document: SandboxDocument;
   filename: string;
 };
 
@@ -159,68 +158,6 @@ const documentResponseSchema = z.strictObject({
   hasUnpublishedChanges: z.boolean().optional(),
 });
 
-const sandboxFieldValueSchema = z.union([
-  z.string(),
-  z.number().finite(),
-  z.boolean(),
-  z.null(),
-]);
-const nonNullSandboxFieldValueSchema: z.ZodType<
-  Exclude<SandboxFieldValue, null>
-> = z.union([z.string(), z.number().finite(), z.boolean()]);
-const sandboxValuesSchema = z.record(
-  z.string().min(1),
-  sandboxFieldValueSchema,
-);
-
-export type SandboxTestEvent =
-  | { kind: "record-created" }
-  | {
-      kind: "field-changed";
-      fieldId: string;
-      previousValue?: SandboxFieldValue;
-    }
-  | {
-      kind: "threshold-crossed";
-      fieldId: string;
-      previousValue: Exclude<SandboxFieldValue, null>;
-    }
-  | {
-      kind: "schedule";
-      frequency: "daily" | "weekly";
-      time: string;
-      weekday?: number;
-    };
-
-export type SandboxTestRequest = {
-  expectedRevision: number;
-  moduleId: string;
-  values: Record<string, SandboxFieldValue>;
-  event: SandboxTestEvent;
-  triggerIds?: string[];
-};
-
-export type SandboxTestResult = {
-  values: Record<string, SandboxFieldValue>;
-  routes: Array<{ label: string; detail?: string }>;
-  triggerTraces: Array<{
-    triggerId: string;
-    label: string;
-    outcome: string;
-  }>;
-  issues: SandboxValidationIssue[];
-};
-
-export type SandboxTestRun = {
-  id: string;
-  createdAt: string;
-  documentRevision: number;
-  input: { moduleId: string; values: Record<string, SandboxFieldValue> };
-  event: SandboxTestEvent;
-  triggerIds: string[] | null;
-  result: SandboxTestResult;
-};
-
 export type SandboxPublicationChange = {
   /**
    * `group` to `channel` are a department's setup items (BE-SD2). Their
@@ -236,7 +173,6 @@ export type SandboxPublicationChange = {
     | "module"
     | "field"
     | "relationship"
-    | "trigger"
     | "calculated_field"
     | "guard"
     | "automation";
@@ -267,7 +203,6 @@ export type SandboxPublicationPreview = {
     modules: number;
     fields: number;
     relationships: number;
-    triggers: number;
   };
   warnings: string[];
   blockers: SandboxPublicationBlocker[];
@@ -290,77 +225,6 @@ export type SandboxPublication = {
   publishedAt: string;
 };
 
-export type SandboxTriggerRun = {
-  id: string;
-  createdAt: string;
-  triggerId: string;
-  triggerName: string;
-  eventKind: "record-created" | "field-changed" | "schedule";
-  state: "succeeded" | "skipped" | "suspended" | "failed";
-  details: Record<string, unknown>;
-  attempts: number;
-};
-
-const testEventSchema: z.ZodType<SandboxTestEvent> = z.discriminatedUnion(
-  "kind",
-  [
-    z.strictObject({ kind: z.literal("record-created") }),
-    z.strictObject({
-      kind: z.literal("field-changed"),
-      fieldId: z.string().min(1),
-      previousValue: sandboxFieldValueSchema.optional(),
-    }),
-    z.strictObject({
-      kind: z.literal("threshold-crossed"),
-      fieldId: z.string().min(1),
-      previousValue: nonNullSandboxFieldValueSchema,
-    }),
-    z.strictObject({
-      kind: z.literal("schedule"),
-      frequency: z.enum(["daily", "weekly"]),
-      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-      weekday: z
-        .number()
-        .int()
-        .min(1)
-        .max(7)
-        .nullable()
-        .optional()
-        .transform((value) => value ?? undefined),
-    }),
-  ],
-);
-
-const testRunSchema: z.ZodType<SandboxTestRun> = z.strictObject({
-  id: z.string().uuid(),
-  createdAt: z.string().datetime({ offset: true }),
-  documentRevision: z.number().int().positive(),
-  input: z.strictObject({
-    moduleId: z.string().min(1),
-    values: sandboxValuesSchema,
-  }),
-  event: testEventSchema,
-  triggerIds: z.array(z.string().min(1)).nullable(),
-  result: z.strictObject({
-    values: sandboxValuesSchema,
-    routes: z.array(
-      z
-        .object({ label: z.string().min(1), detail: z.string().optional() })
-        .passthrough(),
-    ),
-    triggerTraces: z.array(
-      z
-        .object({
-          triggerId: z.string().min(1),
-          label: z.string().min(1),
-          outcome: z.string().min(1),
-        })
-        .passthrough(),
-    ),
-    issues: z.array(issueSchema),
-  }),
-});
-
 const publicationChangeSchema: z.ZodType<SandboxPublicationChange> =
   z.strictObject({
     kind: z.enum([
@@ -373,7 +237,6 @@ const publicationChangeSchema: z.ZodType<SandboxPublicationChange> =
       "module",
       "field",
       "relationship",
-      "trigger",
       "calculated_field",
       "guard",
       "automation",
@@ -412,7 +275,6 @@ const publicationPreviewSchema: z.ZodType<SandboxPublicationPreview> =
       modules: z.number().int().nonnegative(),
       fields: z.number().int().nonnegative(),
       relationships: z.number().int().nonnegative(),
-      triggers: z.number().int().nonnegative(),
     }),
     warnings: z.array(z.string().min(1)),
     blockers: z.array(publicationBlockerSchema),
@@ -432,16 +294,6 @@ const publicationSchema: z.ZodType<SandboxPublication> = z
     publishedAt: z.string().datetime({ offset: true }),
   })
   .passthrough();
-const triggerRunSchema: z.ZodType<SandboxTriggerRun> = z.strictObject({
-  id: z.string().uuid(),
-  createdAt: z.string().datetime({ offset: true }),
-  triggerId: z.string().uuid(),
-  triggerName: z.string().min(1).max(80),
-  eventKind: z.enum(["record-created", "field-changed", "schedule"]),
-  state: z.enum(["succeeded", "skipped", "suspended", "failed"]),
-  details: z.record(z.string(), z.unknown()),
-  attempts: z.number().int().min(0).max(5),
-});
 
 const versionSchema = z.strictObject({
   id: z.string().uuid(),
@@ -518,7 +370,7 @@ export function loadSandboxDocument(
 }
 
 export function replaceSandboxDocument(
-  request: RevisionRequest & { document: SandboxDocumentV4 },
+  request: RevisionRequest & { document: SandboxDocument },
 ): Promise<SandboxDocumentResponse> {
   return documentRequest("/sandbox/document", {
     method: "PUT",
@@ -582,77 +434,6 @@ export function publicationRefusalBlockers(
     .min(1)
     .safeParse(error.details.blockers);
   return parsed.success ? parsed.data : null;
-}
-
-export function createSandboxTest(
-  request: SandboxTestRequest & RequestOptions,
-): Promise<SandboxTestRun> {
-  return apiFetch("/sandbox/tests", testRunSchema, {
-    method: "POST",
-    body: jsonBody({
-      expectedRevision: request.expectedRevision,
-      moduleId: request.moduleId,
-      values: request.values,
-      event: request.event,
-      ...(request.triggerIds === undefined
-        ? {}
-        : { triggerIds: request.triggerIds }),
-    }),
-    signal: request.signal,
-  });
-}
-
-/**
- * Stored Test runs, newest first, and `total`: the runs that are not
- * cleared, the same count the 50-run limit uses ("Results N of 50").
- */
-export async function listSandboxTests(
-  options: RequestOptions & { limit?: number; offset?: number } = {},
-): Promise<{ items: SandboxTestRun[]; total: number }> {
-  const query = new URLSearchParams({
-    limit: String(options.limit ?? 20),
-    offset: String(options.offset ?? 0),
-  });
-  const page = await apiFetch(
-    `/sandbox/tests?${query}`,
-    z
-      .object({
-        items: z.array(testRunSchema),
-        total: z.number().int().nonnegative(),
-      })
-      .passthrough(),
-    { cache: "no-store", signal: options.signal },
-  );
-  return { items: page.items, total: page.total };
-}
-
-export function listSandboxTriggerRuns(
-  options: RequestOptions & { limit?: number; offset?: number } = {},
-): Promise<{ items: SandboxTriggerRun[] }> {
-  const limit = options.limit ?? 20;
-  const offset = options.offset ?? 0;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 50)
-    throw new RangeError("Trigger run limit must be between 1 and 50");
-  if (!Number.isInteger(offset) || offset < 0)
-    throw new RangeError("Trigger run offset must be non-negative");
-  const query = new URLSearchParams({
-    limit: String(limit),
-    offset: String(offset),
-  });
-  return apiFetch(
-    `/sandbox/trigger-runs?${query}`,
-    z.object({ items: z.array(triggerRunSchema) }).passthrough(),
-    { cache: "no-store", signal: options.signal },
-  );
-}
-
-export async function clearSandboxTests(
-  options: RequestOptions = {},
-): Promise<void> {
-  await apiFetch("/sandbox/tests", z.null(), {
-    method: "DELETE",
-    signal: options.signal,
-  });
 }
 
 export type SandboxVersionListOptions = RequestOptions & {
@@ -798,7 +579,7 @@ export function restoreSandboxVersion(
 }
 
 export function importSandboxBundle(
-  request: RevisionRequest & { bundle: SandboxDocumentV4 },
+  request: RevisionRequest & { bundle: SandboxDocument },
 ): Promise<SandboxDocumentResponse> {
   return documentRequest("/sandbox/imports", {
     method: "POST",

@@ -14,11 +14,6 @@ from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.publications.structure_mutations import lock_module_access
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-)
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
@@ -37,9 +32,6 @@ def lock_operational_rows(db: Session) -> None:
         Field,
         Record,
         RelationshipEdge,
-        RecordTrigger,
-        RecordTriggerCondition,
-        RecordTriggerAction,
     ):
         statement = select(model.id)
         if model is WorkspaceProfile:

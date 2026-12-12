@@ -87,7 +87,6 @@ import {
   deriveFlowNodes,
 } from "@/components/sandbox/sandbox-flow-model";
 import { SANDBOX_ZOOM } from "@/lib/sandbox/canvas-geometry";
-import type { TestTraceStep } from "../domain/test-run-summary";
 import type { SandboxDesignTarget as SandboxInspectorTarget } from "../domain/model";
 import { arrangedLayout, resetLayout } from "../helpers/designer-layout";
 import { duplicateDesignTarget } from "../helpers/designer-duplication";
@@ -341,9 +340,6 @@ export function Designer({
   initialSelected,
   inspectOnOpen,
   focusTargetId,
-  traceTargetId,
-  traceSteps,
-  onBackToTest,
   design,
   change,
   initializeLayout,
@@ -367,11 +363,6 @@ export function Designer({
   /** A link asked for one item, so narrow screens open on its Properties. */
   inspectOnOpen: boolean;
   focusTargetId: string | null;
-  /** "Show on canvas" asked to light this module's connections. */
-  traceTargetId: string | null;
-  /** The Test run shown on the canvas, as still steps. */
-  traceSteps: TestTraceStep[] | null;
-  onBackToTest: () => void;
   design: Design;
   change: (
     d: DesignUpdate,
@@ -405,8 +396,6 @@ export function Designer({
     /** Publish blockers, worded with the action that opens each. */
     issues: readonly BuildAttentionIssue[];
     onOpenIssue: (issue: SandboxValidationIssue) => void;
-    /** Opens Triggers filtered to the triggers that are off. */
-    onShowOffTriggers: () => void;
   };
   /** Undo and Redo, which sit in the canvas toolbar below 768px (S13). */
   phoneHistory?: ReactNode;
@@ -464,11 +453,8 @@ export function Designer({
   const [zoomStore] = useState(createCanvasZoomStore);
   const [canvasHelpOpen, setCanvasHelpOpen] = useState(false);
   const [canvasAction, setCanvasAction] = useState("Canvas ready.");
-  // A visible note on the canvas: what a pinned trace shows, or that Fit
-  // could not show the whole design.
-  const [canvasNotice, setCanvasNotice] = useState<"trace" | "partial" | null>(
-    traceTargetId ? "trace" : null,
-  );
+  // A visible note on the canvas when Fit could not show the whole design.
+  const [canvasNotice, setCanvasNotice] = useState<"partial" | null>(null);
   async function autoArrange(): Promise<void> {
     const result = await change((previous) => ({
       ...previous,
@@ -487,9 +473,7 @@ export function Designer({
         ? "Canvas fitted."
         : `Canvas at ${Math.round(SANDBOX_ZOOM.fitMin * 100)}%. Part of the design is out of view.`,
     );
-    setCanvasNotice((current) =>
-      current === "trace" ? current : fitted ? null : "partial",
-    );
+    setCanvasNotice(fitted ? null : "partial");
   }
   const pendingMove = useRef<{ id: string; department: string } | null>(null);
   const [deleteTarget, setDeleteTarget] =
@@ -562,30 +546,9 @@ export function Designer({
   // The canvas opens on the selected item's department, so the canvas and
   // Properties describe the same thing.
   const selectedRef = useRef(initialSelected);
-  const [traceStep, setTraceStep] = useState(0);
-  // Field marks for the shown Test step, keyed by canvas field id.
-  const traceMarks =
-    traceTargetId && traceSteps?.[traceStep]
-      ? Object.fromEntries(
-          Object.entries(traceSteps[traceStep].marks).map(([id, mark]) => [
-            canvasFieldId(traceTargetId, id),
-            mark,
-          ]),
-        )
-      : null;
-  const traceMarksRef = useRef(traceMarks);
-  useEffect(() => {
-    traceMarksRef.current = traceMarks;
-  });
   const startCanvas = useCallback(() => {
-    const focusId = selectedRef.current;
-    const trace = traceTargetId !== null && traceTargetId === focusId;
-    graphRef.current?.start({ focusId, trace });
-    if (trace) graphRef.current?.markFields(traceMarksRef.current);
-  }, [traceTargetId]);
-  useEffect(() => {
-    if (traceSteps) graphRef.current?.markFields(traceMarksRef.current);
-  }, [traceStep, traceSteps]);
+    graphRef.current?.start({ focusId: selectedRef.current });
+  }, []);
   useEffect(() => {
     if (wide) return;
     const frame = requestAnimationFrame(() => {
@@ -1172,9 +1135,8 @@ export function Designer({
     if (requested) requestAnimationFrame(() => deleteFinalFocus()?.focus());
   }
   /**
-   * A field that no trigger or linked field uses deletes at once, with Undo,
-   * as a trigger does (D5, S26); anything else, or a live field, opens the
-   * review first.
+   * A field that no linked field uses deletes at once, with Undo (D5, S26);
+   * anything else, or a live field, opens the review first.
    */
   function deleteOrReview(
     target: SandboxInspectorTarget,
@@ -1913,7 +1875,6 @@ export function Designer({
   });
   function runAttention(item: BuildAttentionItem): void {
     if (item.kind === "unpublished") attention.review.open();
-    else if (item.kind === "triggersOff") attention.onShowOffTriggers();
     else if (item.kind === "overlaps") void autoArrange();
     else if (item.kind === "issue" && item.issue)
       attention.onOpenIssue(item.issue);
@@ -2609,86 +2570,20 @@ export function Designer({
                 ) : null}
                 {canvasNotice ? (
                   <div className="border-border bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm">
-                    {canvasNotice === "trace" && traceSteps?.[traceStep] ? (
-                      <div className="min-w-0 py-1" aria-live="polite">
-                        <p>
-                          <span className="font-medium">
-                            Test of{" "}
-                            {design.modules.find(
-                              (item) => item.id === traceTargetId,
-                            )?.name ?? "the tested module"}
-                          </span>
-                          {" · "}Step {traceStep + 1} of {traceSteps.length}:{" "}
-                          {traceSteps[traceStep].title}
-                        </p>
-                        <ul className="text-muted-foreground text-xs">
-                          {traceSteps[traceStep].lines.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                        <p className="text-muted-foreground mt-0.5 text-xs">
-                          Outlined: the field that started the test. Filled:
-                          values the test changed.
-                        </p>
-                      </div>
-                    ) : (
-                      <span className="min-w-0">
-                        {canvasNotice === "trace"
-                          ? `Showing ${design.modules.find((item) => item.id === traceTargetId)?.name ?? "the tested module"} and its links from Test.`
-                          : "Part of the design is out of view. Drag the canvas to see the rest."}
-                      </span>
-                    )}
+                    <span className="min-w-0">
+                      Part of the design is out of view. Drag the canvas to see
+                      the rest.
+                    </span>
                     <span className="flex flex-wrap gap-1">
-                      {canvasNotice === "trace" && traceSteps ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="min-h-9"
-                            // aria-disabled keeps keyboard focus on the
-                            // button at the first and last step.
-                            aria-disabled={traceStep === 0}
-                            onClick={() => {
-                              if (traceStep > 0) setTraceStep(traceStep - 1);
-                            }}
-                          >
-                            Previous step
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="min-h-9"
-                            aria-disabled={traceStep >= traceSteps.length - 1}
-                            onClick={() => {
-                              if (traceStep < traceSteps.length - 1)
-                                setTraceStep(traceStep + 1);
-                            }}
-                          >
-                            Next step
-                          </Button>
-                        </>
-                      ) : null}
-                      {canvasNotice === "trace" ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="min-h-9"
-                          onClick={onBackToTest}
-                        >
-                          Back to result
-                        </Button>
-                      ) : null}
                       <Button
                         size="sm"
                         variant="ghost"
                         className="min-h-9"
                         onClick={() => {
-                          if (canvasNotice === "trace")
-                            graphRef.current?.clearTrace();
                           setCanvasNotice(null);
                         }}
                       >
-                        {canvasNotice === "trace" ? "Clear" : "Dismiss"}
+                        Dismiss
                       </Button>
                     </span>
                   </div>
@@ -2747,11 +2642,7 @@ export function Designer({
                   ) : null}
                   <SandboxCanvas
                     keyboardShortcutsEnabled={shortcutsEnabled}
-                    onTraceCleared={() =>
-                      setCanvasNotice((current) =>
-                        current === "trace" ? null : current,
-                      )
-                    }
+                    onTraceCleared={() => setCanvasNotice(null)}
                     state={projected}
                     layout={design.layout ?? compactDefaultLayout}
                     graphRef={graphRef}

@@ -789,7 +789,7 @@ const installation: InstallationStatus = {
       last_seen_at: "2026-11-02T14:58:00Z",
     },
     {
-      key: "record_triggers",
+      key: "automations",
       state: "running",
       last_seen_at: "2026-11-02T14:59:30Z",
     },
@@ -812,8 +812,8 @@ test("S5-C6: block 4 gives the database size and each worker in a fixed order", 
     database: "1.4 GB",
     workers: [
       {
-        key: "record_triggers",
-        label: "Record triggers",
+        key: "automations",
+        label: "Automations",
         state: "running",
         word: "Running",
         detail: null,
@@ -857,7 +857,7 @@ test("S5-C6: block 4 gives the database size and each worker in a fixed order", 
   ).toMatchObject({
     database: "Cannot be read now.",
     workers: [
-      { key: "record_triggers", word: "—", detail: null },
+      { key: "automations", word: "—", detail: null },
       { key: "report_scheduling", word: "—" },
       { key: "comms_jobs", word: "—" },
       { key: "provider_signout", word: "—" },

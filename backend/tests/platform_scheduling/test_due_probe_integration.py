@@ -66,7 +66,7 @@ def test_the_probe_follows_a_report_from_schedule_to_lease_to_retry(scheduled_re
         # A retry: due when its back-off ends.
         times = probe_due(runtime)
     assert times["reports"] == NOW + timedelta(seconds=4)
-    assert times["triggers"] is None and times["posts"] is None
+    assert times["events"] is None and times["posts"] is None
 
 
 SMALL, LARGE = 20, 2000
@@ -96,7 +96,7 @@ _ROWS = (
     FROM generate_series(CAST(:first AS integer), CAST(:last AS integer)) AS n,
     LATERAL (VALUES (0, CAST(:work_queued AS text)), (1, CAST(:work_leased AS text)))
         AS part(step, state)""",
-    """INSERT INTO public.record_trigger_events (org_id, id, record_id, module_id, event_kind,
+    """INSERT INTO public.record_events (org_id, id, record_id, module_id, event_kind,
         changed_field_ids, "values", previous_values, depth, action_budget, state,
         attempt_count, next_attempt_at, lease_token, lease_expires_at)
     SELECT :org, gen_random_uuid(), :record, :module, 'record-created', '[]', '{}', '{}', 0,
@@ -106,7 +106,7 @@ _ROWS = (
     FROM generate_series(CAST(:first AS integer), CAST(:last AS integer)) AS n,
     LATERAL (VALUES (CAST(:event_queued AS text)), (CAST(:event_leased AS text))) AS part(state)""",
 )
-_TABLES = ("report_schedules", "scheduled_work", "record_trigger_events", "reports")
+_TABLES = ("report_schedules", "scheduled_work", "record_events", "reports")
 _DUE_LATER = {
     "enabled": True, "work_queued": "pending", "work_leased": "running",
     "event_queued": "pending", "event_leased": "running",

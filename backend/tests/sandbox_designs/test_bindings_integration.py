@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.systems.sandbox.designs.router import router
-from app.systems.sandbox.designs.schemas import ModuleDocument, SetFieldAction
+from app.systems.sandbox.designs.schemas import ModuleDocument
 from app.systems.sandbox.designs.service import read_document, replace_document
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.publications.models import SandboxBinding
@@ -32,19 +32,6 @@ def test_bindings_project_current_design_ids_and_actual_live_state(
     assert initial.json() == {"document_revision": read_document(db).revision, "items": []}
 
     document = sample_document()
-    document.triggers[0].actions = [
-        SetFieldAction.model_validate(
-            {
-                "id": "set-priority",
-                "kind": "set-field",
-                "target": {
-                    "moduleId": "sample-requests",
-                    "fieldId": "sample-field-requests-priority",
-                },
-                "value": {"kind": "literal", "value": "Normal"},
-            }
-        )
-    ]
     long_module_id, repeated_field_id = "module-" + "m" * 600, "field-" + "f" * 600
     for module_id in (long_module_id, "second-module"):
         field = (
@@ -82,7 +69,6 @@ def test_bindings_project_current_design_ids_and_actual_live_state(
         "module",
         "field",
         "relationship",
-        "trigger",
     }
     repeated = [item for item in body["items"] if item["sandbox_id"] == repeated_field_id]
     assert {

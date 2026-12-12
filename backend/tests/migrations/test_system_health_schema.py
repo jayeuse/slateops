@@ -34,8 +34,8 @@ def test_s5_c6_the_migration_seeds_the_six_signals(integration_owner_db):
     ).all()
 
     assert keys == [
-        "comms_jobs", "email_accepted", "email_failed", "provider_signout",
-        "record_triggers", "report_scheduling",
+        "automations", "comms_jobs", "email_accepted", "email_failed", "provider_signout",
+        "report_scheduling",
     ]
 
 

@@ -5,19 +5,14 @@ import {
   type SandboxWork,
 } from "../../../src/components/systems/sandbox/helpers/work-in-progress";
 
-// Any one of seven Sandbox states holds section navigation, the workspace
+// Any one of four Sandbox states holds section navigation, the workspace
 // navigation guard and browser exits; with none of them, leaving is free. The
-// http journeys keep the browser-exit guard of each state source: a pending
-// lifecycle preview, a dirty trigger draft, a running or clearing test, a
-// pending publication review and a composite discard.
+// http journeys keep the browser-exit guard of each state source.
 
 const idle: SandboxWork = {
   commandBusy: false,
   publicationPending: false,
-  testPending: false,
   conflict: false,
-  triggerDraftDirty: false,
-  triggerDraftPending: false,
   designerDraftDirty: false,
 };
 
@@ -28,10 +23,7 @@ test("an idle Sandbox has no work in progress", () => {
 for (const state of [
   "commandBusy",
   "publicationPending",
-  "testPending",
   "conflict",
-  "triggerDraftDirty",
-  "triggerDraftPending",
   "designerDraftDirty",
 ] as const)
   test(`${state} alone is work in progress`, () => {

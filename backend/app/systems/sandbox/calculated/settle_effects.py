@@ -21,7 +21,7 @@ from app.systems.sandbox.calculated import rollups
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import _canonical_decimal
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from app.systems.sandbox.records.models import Record
 
 if TYPE_CHECKING:
@@ -103,12 +103,12 @@ def resolve_target_records(
 
 
 def merge_into_record_event(
-    event: RecordTriggerEvent,
+    event: RecordEvent,
     changed_ids: Sequence[str],
     new_vals: Mapping[str, Any],
     old_vals: Mapping[str, Any],
 ) -> None:
-    """Fold same-record calculated changes into the record's own trigger event (spec 4.4)."""
+    """Fold same-record calculated changes into the record's own event (spec 4.4)."""
 
     event.changed_field_ids = sorted(set(event.changed_field_ids) | set(changed_ids))
     merged_values = dict(event.values)
@@ -163,7 +163,7 @@ def emit_dependent_effects(
     # Link writes enqueue root events for own source lookup changes too (Q3).
     for rec, changed_ids, new_vals, old_vals in own_link_changed:
         db.add(
-            RecordTriggerEvent(
+            RecordEvent(
                 org_id=rec.org_id,
                 record_id=rec.id,
                 module_id=rec.module_id,
@@ -175,7 +175,7 @@ def emit_dependent_effects(
                 root_event_id=None,
                 depth=0,
                 action_budget=100,
-                state=TriggerEventState.PENDING,
+                state=RecordEventState.PENDING,
                 next_attempt_at=utc_now(),
             )
         )
@@ -186,7 +186,7 @@ def emit_dependent_effects(
         db.flush()
     for rec, changed_ids, new_vals, old_vals in changed_dependents:
         db.add(
-            RecordTriggerEvent(
+            RecordEvent(
                 org_id=rec.org_id,
                 record_id=rec.id,
                 module_id=rec.module_id,
@@ -198,7 +198,7 @@ def emit_dependent_effects(
                 root_event_id=root_id,
                 depth=depth,
                 action_budget=budget,
-                state=TriggerEventState.PENDING,
+                state=RecordEventState.PENDING,
                 next_attempt_at=utc_now(),
             )
         )

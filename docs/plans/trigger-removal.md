@@ -1,6 +1,6 @@
 # Trigger removal plan (PR 5)
 
-> **Status: approved (2026-12-12), PR #156.** Follows the [Automations plan](automations.md) (D1: triggers retire and keep running). This plan ends that: every record rule runs as an automation, and the trigger feature is gone.
+> **Status: implemented (2026-12-13), PR 5.** Approved in PR #156. Follows the [Automations plan](automations.md) (D1: triggers retire and keep running). This plan ends that: every record rule runs as an automation, and the trigger feature is gone.
 
 ## Outcome
 
@@ -103,7 +103,7 @@ Each slice is atomic and keeps the product working. Backend and frontend tests n
 | T5 Surfaces | Edition limits, health key, retention trims, purge and lifecycle dependency checks, reset lists, audit readers keep old labels, OpenAPI, route manifest, docs | TR-8, TR-10, TR-11 | T2, T3, T4 | Contract snapshot, reset parity, limits tests |
 | T6 Drop and rename | Migration drops the five trigger tables, the `trigger` binding kind and `scheduled_trigger_id`; renames the queue table to `record_events`; code package and settings, health and signal names renamed | TR-9, TR-13, TR-14 | T5 | Migration tests (upgrade from head, RLS, the `automation_runs` key), the grep gate, worker lane tests |
 
-Pull requests: PR 5 ships as three stacked pull requests, as PRs 1 to 4 did: **5a = T1 and T2** (backend), **5b = T3** (frontend), **5c = T4 to T6** (samples, surfaces and drop). All three merge into the Automations branch (#146). Counterargument: one pull request is simpler to review as a whole. Answer: the diff deletes about 350 files; three pulls keep each review to one layer and let CI catch a mistake in the document migration before the runtime removal builds on it.
+Pull requests: PR 5 ships as one pull request on `feat/trigger-removal`, merged into the Automations branch (#146), with one atomic commit per slice (T1 to T6). Counterargument: the diff deletes about 350 files, so one review is large. Answer: the commits are ordered by slice, so each can be read alone, and CI runs on the whole result.
 
 A `webapp-security-review` pass covers T1 (import is untrusted input) and T6 (RLS on the renamed table).
 

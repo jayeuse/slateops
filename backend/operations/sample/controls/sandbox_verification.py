@@ -16,7 +16,6 @@ from operations.sample.controls.sandbox import (
     _PAGE_SIZE,
     OPERATIONS,
     VERSION_KEY,
-    _test_matches,
     fixture_document,
     plan_lifecycle_controls,
 )
@@ -100,14 +99,14 @@ def verify_sandbox_controls(
     *,
     admin_id: str,
 ) -> tuple[dict[str, int], list[str]]:
-    """Verify temporary versions were removed and every authored Test was restored."""
+    """Verify temporary versions were removed."""
     issues: list[str] = []
     actions, results = _control_data(manifest, "sandbox_controls", issues)
     if any(
         issue in issues
         for issue in ("Sandbox control plan is missing", "Sandbox control plan is invalid")
     ):
-        return {"sandbox_test_runs_verified": 0, "sandbox_temporary_versions_removed": 0}, issues
+        return {"sandbox_temporary_versions_removed": 0}, issues
     operations = {action.values.get("operation"): action for action in actions}
     expected_operations = {
         "prune_versions",
@@ -116,8 +115,6 @@ def verify_sandbox_controls(
         "delete_checkpoint",
         "export_import_document",
         "delete_import_checkpoint",
-        "clear_test_history",
-        "restore_test_history",
     }
     expected_operations.update(OPERATIONS)
     if set(operations) != expected_operations:
@@ -165,44 +162,6 @@ def verify_sandbox_controls(
             else:
                 removed_versions += 1
 
-    test_actions = [
-        action for action in actions if action.values.get("operation") == "restore_test_history"
-    ]
-    test_mappings: dict[str, str] = {}
-    if len(test_actions) == 1:
-        test_mappings = _mapping_ids(results.get(test_actions[0].key, {}), "sandbox_control_tests")
-    expected_keys = {vector.key.replace("-", "_") for vector in dataset.test_vectors}
-    if set(test_mappings) != expected_keys:
-        issues.append("Restored Sandbox Test mappings do not cover the authored rules")
-    rows = _read_final_page(admin, "/api/sandbox/tests")
-    verified_tests = 0
-    if rows is None:
-        issues.append("Sandbox Test history could not be read")
-    else:
-        actual_ids = {row.get("id") for row in rows}
-        expected_ids = set(test_mappings.values())
-        if actual_ids != expected_ids or len(rows) != len(dataset.test_vectors):
-            issues.append("Sandbox Test history does not match the authored run set")
-        by_id = {row.get("id"): row for row in rows}
-        for vector in dataset.test_vectors:
-            test_id = test_mappings.get(vector.key.replace("-", "_"))
-            if not isinstance(test_id, str):
-                continue
-            detail = admin.request("GET", f"/api/sandbox/tests/{test_id}")
-            try:
-                row = detail.json()
-            except ValueError:
-                row = None
-            if (
-                test_id not in by_id
-                or detail.status_code != 200
-                or not isinstance(row, Mapping)
-                or not _test_matches(row, dataset, vector)
-            ):
-                issues.append("A restored Sandbox Test differs from its authored rule")
-            else:
-                verified_tests += 1
-
     lifecycle_counts, lifecycle_issues = _verify_lifecycle_controls(
         admin, dataset, actions, results, manifest, admin_id, versions
     )
@@ -212,7 +171,6 @@ def verify_sandbox_controls(
     prune_counts, prune_issues = verify_version_prune(admin, dataset, manifest, admin_id)
     issues.extend(prune_issues)
     return {
-        "sandbox_test_runs_verified": verified_tests,
         "sandbox_temporary_versions_removed": removed_versions,
         **lifecycle_counts,
         **prune_counts,

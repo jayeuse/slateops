@@ -62,7 +62,6 @@ def parse_bindings(
             ("department", document["design"]["departments"]),
             ("module", document["design"]["modules"]),
             ("relationship", document["design"]["relationships"]),
-            ("trigger", document["triggers"]),
         )
         for item in items
     }

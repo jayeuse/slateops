@@ -47,8 +47,8 @@ for session admission and account eligibility.
 
 Sandbox, Boards, Access, OpenView, Manage, Platform, and OpenComms use
 authenticated FastAPI adapters for their implemented data and actions. Sandbox's Build,
-Triggers, Test, History, and Review & Publish workflow uses PostgreSQL; temporary
-Test inputs never create operational records. API adapters preserve loading,
+History, and Review & Publish workflow uses PostgreSQL; the Sandbox keeps
+structure only. API adapters preserve loading,
 retry, denial, revision-conflict, and unsaved-draft protection.
 
 The OpenComms [route layout](../../frontend/src/app/(app)/(workspace)/comms/layout.tsx)

@@ -1,6 +1,8 @@
 # Sandbox UX redesign: find, build fast, write triggers, see what happens
 
+
 > **Status: done (2026-11-11), PR #100, #101, #102, #103.** Approved by the owner on 2026-11-10 (APR-0001), with OQ-1 to OQ-3 option (a) and UXD-2 as the EXIT-3 exception. Compacted on 2026-11-26 (TASK-0130). Full text: `git show 731947c9:docs/specs/sandbox-ux-redesign.md`.
+> **Note (2026-12-13, PR #156):** the Triggers and Test parts of this spec are superseded: PR #156 removed record triggers and the Sandbox Test section ([trigger removal](../plans/trigger-removal.md)). The rest (Build, History, publish) still stands.
 
 ## Outcome
 

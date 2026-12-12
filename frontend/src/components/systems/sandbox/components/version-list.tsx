@@ -439,7 +439,7 @@ function VersionRow({
           : `View ${version.label}`
       }
       aria-describedby={metaId}
-      // The shown version is current, as in the trigger list.
+      // The shown version is current.
       aria-current={selected ? "true" : undefined}
       disabled={disabled}
       className={cn(

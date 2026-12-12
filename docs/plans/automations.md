@@ -49,7 +49,7 @@ Add these rows to the glossary in the slice that ships each one.
 
 | ID | Decision |
 |---|---|
-| D1 | Automations replace triggers in the product. Triggers retire: a "Retiring" label, "New trigger" off, organization templates create none. Existing triggers keep running and stay editable. Sandbox import and History restore keep their triggers. This work removes no trigger code. |
+| D1 | Automations replace triggers in the product. Triggers retire: a "Retiring" label, "New trigger" off, organization templates create none. Existing triggers keep running and stay editable. Sandbox import and History restore keep their triggers. This work removes no trigger code. (PR #156 finished the retirement: record triggers are removed, not converted; see [trigger removal](trigger-removal.md).) |
 | D2 | An automation, guard, calculated field or department link belongs to a **department**, not a person. Department-level `manage` and admins edit them; module-level `manage` is not enough (same rule as charts). |
 | D3 | Placement, all in OpenView: calculated fields from "+ Calculated field" in the module's Records table header; rules and guards in a new **Automations** tab on the module page (after Records, Reports, Sheets); the department index in an OpenView **Automations** section; a **Calculated** block on the record panel. At 390px the editors open as a bottom panel, as the Sheets row form does. |
 | D4 | Managers add calculated fields and links between two modules of their **own** department. Links across departments stay with admins in the Sandbox. This changes the rule "the Sandbox publish is the only writer of fields" for these two kinds only. |
@@ -95,7 +95,7 @@ Core items only. Later and excluded items are at the end.
 | GD-1 | Refuse or warn on a condition, including calculated fields | Receivable: Remaining < 0 |
 | GD-2 | Required when | Corrective action required when Status = failed |
 | GD-3 | Status path: allowed moves and who may make each one | Only the Approver sets Approved, never on their own request |
-| RT-1 | Retire triggers (D1) | — |
+| RT-1 | Retire triggers (D1); finished by PR #156 ([trigger removal](trigger-removal.md)) | — |
 | ST-1 | Starter automations in organization templates (D17) | — |
 
 ## Acceptance criteria

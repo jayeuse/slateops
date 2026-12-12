@@ -35,7 +35,6 @@ class _LifecycleWire:
             ("department", self.document["design"]["departments"]),
             ("module", self.document["design"]["modules"]),
             ("relationship", self.document["design"]["relationships"]),
-            ("trigger", self.document["triggers"]),
         ):
             for item in items:
                 rows.append(

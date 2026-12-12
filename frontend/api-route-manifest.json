@@ -2611,21 +2611,9 @@
   },
   {
     "adapter": "frontend/src/components/systems/sandbox/state/api.ts",
-    "function": "clearSandboxTests",
-    "method": "DELETE",
-    "path": "/api/sandbox/tests"
-  },
-  {
-    "adapter": "frontend/src/components/systems/sandbox/state/api.ts",
     "function": "createSandboxPublicationPreview",
     "method": "POST",
     "path": "/api/sandbox/publication-previews"
-  },
-  {
-    "adapter": "frontend/src/components/systems/sandbox/state/api.ts",
-    "function": "createSandboxTest",
-    "method": "POST",
-    "path": "/api/sandbox/tests"
   },
   {
     "adapter": "frontend/src/components/systems/sandbox/state/api.ts",
@@ -2662,18 +2650,6 @@
     "function": "importSandboxBundle",
     "method": "POST",
     "path": "/api/sandbox/imports"
-  },
-  {
-    "adapter": "frontend/src/components/systems/sandbox/state/api.ts",
-    "function": "listSandboxTests",
-    "method": "GET",
-    "path": "/api/sandbox/tests"
-  },
-  {
-    "adapter": "frontend/src/components/systems/sandbox/state/api.ts",
-    "function": "listSandboxTriggerRuns",
-    "method": "GET",
-    "path": "/api/sandbox/trigger-runs"
   },
   {
     "adapter": "frontend/src/components/systems/sandbox/state/api.ts",

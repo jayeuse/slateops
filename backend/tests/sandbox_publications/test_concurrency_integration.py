@@ -66,9 +66,9 @@ from tests.race_support import (
 from tests.rbac.support import organization
 from tests.sandbox_designs.fixtures import sample_document
 from tests.sandbox_publications.support import bound_department, bound_module, publish_saved
-from tests.sandbox_record_triggers.support import (
+from tests.sandbox_record_events.support import (
     DocumentBaseline,
-    cleanup_committed_trigger,
+    cleanup_committed_publication,
     document_baseline,
 )
 
@@ -708,7 +708,7 @@ def _committed_publisher(pool_size: int, live_session: bool) -> Iterator[Publish
                     cleanup.delete(session)
                     cleanup.commit()
         if actor_id is not None and baseline is not None:
-            cleanup_committed_trigger(engine, actor_id=actor_id, baseline=baseline)
+            cleanup_committed_publication(engine, actor_id=actor_id, baseline=baseline)
         engine.dispose()
 
 
@@ -728,8 +728,6 @@ def _configure_publishable_draft(engine: Engine) -> tuple[UUID, DocumentBaseline
         baseline = document_baseline(db)
         initial = read_document(db)
         document = sample_document().model_copy(deep=True)
-        document.triggers = []
-        document.scenarios = []
         replace_document(
             db,
             actor_id=actor.id,

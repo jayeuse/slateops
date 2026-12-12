@@ -49,7 +49,7 @@ def test_operator_creates_complete_organization_for_explicit_account(provider_ac
             assert membership.user_id == account_id and membership.role == "admin"
             assert membership.status == "active"
             document = db.scalar(select(SandboxDocument).where(SandboxDocument.org_id == org_id))
-            assert document.document["schemaVersion"] == 4
+            assert document.document["schemaVersion"] == 5
             assert document.document["design"]["departments"] == []
             board = db.scalar(select(Board).where(Board.org_id == org_id))
             assert board.scope == "company" and board.name == "Company Board"

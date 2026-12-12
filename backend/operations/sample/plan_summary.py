@@ -23,8 +23,7 @@ def build_plan_summary(dataset: SampleDataset) -> dict[str, Any]:
         "department_count": len(dataset.department_ids),
         "module_count": len(dataset.module_ids),
         "relationship_definition_count": len(dataset.relationship_ids),
-        "automation_count": len(dataset.trigger_ids),
-        "test_vector_count": len(dataset.test_vectors),
+        "automation_count": len(dataset.organization.generators.automation_keys),
         "operational_records": sum(dataset.module_counts.values()),
         "relationship_edges": len(dataset.edges),
         "module_counts": dict(dataset.module_counts),
@@ -67,7 +66,7 @@ def print_plan(dataset: SampleDataset, preflight: Mapping[str, Any], mailpit_url
         "structure: "
         f"{summary['department_count']} departments, {summary['module_count']} modules, "
         f"{summary['relationship_definition_count']} relationship definitions, "
-        f"{summary['automation_count']} automations, {summary['test_vector_count']} Sandbox tests"
+        f"{summary['automation_count']} automations"
     )
     print(f"operational_records={summary['operational_records']}")
     print("records_by_module:")

@@ -29,8 +29,7 @@ import { SANDBOX_LIMITS } from "./validation-types";
  * One department from an organization template, added to the draft
  * (docs/specs/sandbox-ux-redesign.md, FAST-7, "Template department", A2).
  * The merge copies the department with its modules, their fields, and the
- * relationships between its own modules, under new ids, and never the
- * template's triggers. It only appends, so the save queue sends it as one
+ * relationships between its own modules, under new ids. It only appends, so the save queue sends it as one
  * add, and the page keeps it as one Undo step.
  */
 
@@ -145,13 +144,13 @@ export function templateDepartmentName(
 const plural = (count: number, one: string, many: string) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 
-/** The footer line: "Adds 4 modules and 3 links, without triggers." */
+/** The footer line: "Adds 4 modules and 3 links." */
 export function templateDepartmentSummary(department: TemplateDepartment) {
   const modules = plural(department.modules.length, "module", "modules");
   const links = department.links.length
     ? ` and ${plural(department.links.length, "link", "links")}`
     : "";
-  return `Adds ${modules}${links}, without triggers.`;
+  return `Adds ${modules}${links}.`;
 }
 
 /** Why the merge would pass a document limit (N2), or null. */

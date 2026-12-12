@@ -28,7 +28,7 @@ from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.fields.validation import parse_field_key, validate_record_data
 from app.systems.sandbox.guards.evaluate import record_warnings_for_rows, settle_or_409
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
+from app.systems.sandbox.record_events.outbox import enqueue_record_event
 from app.systems.sandbox.records.access import record_access
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
 from app.systems.sandbox.records.display import (

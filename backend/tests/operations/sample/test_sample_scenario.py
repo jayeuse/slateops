@@ -7,6 +7,7 @@ import pytest
 
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.designs.validation import validate_document
+from operations.sample.packs.harbor import automations as harbor_automations
 from operations.sample.scenario import build_dataset, build_document, module_counts
 from tests.operations.sample.sample_datasets import sample_dataset
 
@@ -52,15 +53,14 @@ def test_unknown_profile_is_rejected() -> None:
         module_counts("enormous")
 
 
-def test_document_uses_only_the_current_valid_v4_authoring_contract() -> None:
+def test_document_uses_only_the_current_valid_v5_authoring_contract() -> None:
     payload = build_document(seed=42, anchor_date=date(2026, 9, 29))
     document = SandboxDocument.model_validate(payload)
 
     assert validate_document(document) == []
-    assert payload["schemaVersion"] == 4
+    assert payload["schemaVersion"] == 5
     assert len(document.design.departments) == 6
     assert len(document.design.modules) == 24
-    assert set(document.scenarios) == set()
     assert set(document.design.layout) == {
         item.id for item in document.design.departments + document.design.modules
     }
@@ -94,20 +94,16 @@ def test_document_uses_only_the_current_valid_v4_authoring_contract() -> None:
     cardinalities = {item.cardinality for item in document.design.relationships}
     assert cardinalities == {"one-to-one", "one-to-many", "many-to-many"}
     assert all(not relationship.field_mappings for relationship in document.design.relationships)
-    assert len(document.triggers) == 8
-    assert {trigger.trigger.kind for trigger in document.triggers} == {
-        "record-created",
-        "field-changed",
-        "threshold-crossed",
-        "schedule",
+
+    automations = harbor_automations.AUTOMATIONS
+    assert len(automations) == 6
+    assert {rule.when[0] for rule in automations} == {
+        "created",
+        "changed",
+        "threshold",
     }
-    assert {trigger.condition_group.operator for trigger in document.triggers} == {"all", "any"}
-    assert all(
-        action.kind == "set-field" for trigger in document.triggers for action in trigger.actions
-    )
-    schedules = [trigger for trigger in document.triggers if trigger.trigger.kind == "schedule"]
-    assert {trigger.trigger.frequency for trigger in schedules} == {"daily", "weekly"}
-    assert all(not trigger.enabled for trigger in schedules)
+    assert {rule.match for rule in automations} == {"all", "any"}
+    assert all(rule.action_field_key for rule in automations)
 
 
 def test_dataset_is_seeded_complete_and_repeatable_for_an_explicit_anchor() -> None:
@@ -268,66 +264,6 @@ def test_generated_edges_respect_each_declared_cardinality() -> None:
         else:
             # A record that names another department's record links each target it names once.
             assert len(edges) == len(set(zip(sources, targets, strict=True)))
-
-
-def test_temporary_test_vectors_cover_each_trigger_without_storing_scenarios() -> None:
-    dataset = sample_dataset("small", 42, date(2026, 9, 29))
-    payload = SandboxDocument.model_validate(dataset.document)
-    triggers_by_id = {trigger.id: trigger for trigger in payload.triggers}
-    assert payload.scenarios == []
-    assert len(dataset.test_vectors) == len(payload.triggers) == 8
-    assert len(dataset.trigger_ids) == 8
-    assert {vector.key for vector in dataset.test_vectors} == set(dataset.trigger_ids)
-
-    event_kinds = Counter(vector.event["kind"] for vector in dataset.test_vectors)
-    assert event_kinds == {
-        "record-created": 2,
-        "field-changed": 2,
-        "threshold-crossed": 2,
-        "schedule": 2,
-    }
-    assert {
-        vector.event.get("frequency")
-        for vector in dataset.test_vectors
-        if vector.event["kind"] == "schedule"
-    } == {
-        "daily",
-        "weekly",
-    }
-
-    for vector in dataset.test_vectors:
-        module_id = dataset.module_ids[vector.module_key]
-        module = next(item for item in payload.design.modules if item.id == module_id)
-        fields = {field.id: field for field in module.fields}
-        assert set(vector.values).issubset(fields)
-        assert all(
-            field_id in vector.values for field_id, field in fields.items() if field.required
-        )
-        assert all(fields[field_id].type != "User" for field_id in vector.values)
-        assert len(vector.trigger_ids) == 1
-        trigger = triggers_by_id[vector.trigger_ids[0]]
-        assert dataset.trigger_ids[vector.key] == trigger.id
-        if vector.event["kind"] in {"field-changed", "threshold-crossed"}:
-            assert "previousValue" in vector.event
-        if trigger.trigger.kind == "threshold-crossed":
-            threshold = trigger.trigger.value.value
-            previous = vector.event["previousValue"]
-            current = vector.values[trigger.trigger.field_id]
-            assert isinstance(threshold, (int, float))
-            assert isinstance(previous, (int, float))
-            assert isinstance(current, (int, float))
-            if trigger.trigger.operator == ">":
-                assert previous <= threshold < current
-            else:
-                assert previous < threshold <= current
-            for condition in trigger.condition_group.conditions:
-                actual = vector.values[condition.field.field_id]
-                expected = condition.value.value
-                assert isinstance(actual, (int, float))
-                assert isinstance(expected, (int, float))
-                assert actual > expected if condition.operator == ">" else actual >= expected
-        if vector.event["kind"] == "schedule":
-            assert not trigger.enabled
 
 
 @pytest.mark.parametrize("profile", ["small", "standard", "large"])

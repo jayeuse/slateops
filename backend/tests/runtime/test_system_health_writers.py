@@ -10,7 +10,7 @@ from app.core import readiness
 from app.systems.access.identity.provider_signout_worker import ProviderSignoutWorker
 from app.systems.manage.health import errors, signals
 from app.systems.platform.scheduling.worker import ReportSchedulingWorker
-from app.systems.sandbox.record_triggers.worker import TriggerWorker
+from app.systems.sandbox.record_events.worker import AutomationWorker
 from tests.config_support import settings_values
 from tests.runtime.readiness_support import (
     install_provider_transport,
@@ -101,14 +101,14 @@ def test_s5_c6_i11_a_heartbeat_writes_at_most_once_a_minute_per_key(monkeypatch)
     monkeypatch.setattr(signals, "record_signal", writes.append)
     monkeypatch.setattr(signals, "_last_beats", {})
 
-    signals.beat("record_triggers")
+    signals.beat("automations")
     clock.now += 59.9
-    signals.beat("record_triggers")
+    signals.beat("automations")
     signals.beat("comms_jobs")
     clock.now += 0.1
-    signals.beat("record_triggers")
+    signals.beat("automations")
 
-    assert writes == ["record_triggers", "comms_jobs", "record_triggers"]
+    assert writes == ["automations", "comms_jobs", "automations"]
 
 
 def test_s5_c8_a_failed_signal_write_is_logged_and_never_raised(monkeypatch):
@@ -146,11 +146,11 @@ def test_s5_c6_i11_each_in_app_worker_beats_after_its_pass(monkeypatch):
     beats: list[str] = []
     monkeypatch.setattr(signals, "beat", beats.append)
 
-    triggers = TriggerWorker(_worker_settings())
-    monkeypatch.setattr(triggers, "run_once", _stop_after(triggers, 0))
-    triggers._run(1)
-    triggers._stop.clear()
-    triggers._run(0)
+    automations = AutomationWorker(_worker_settings())
+    monkeypatch.setattr(automations, "run_once", _stop_after(automations, 0))
+    automations._run(1)
+    automations._stop.clear()
+    automations._run(0)
 
     signout = ProviderSignoutWorker(_worker_settings())
     monkeypatch.setattr(signout, "run_once", _stop_after(signout, 0))
@@ -160,8 +160,8 @@ def test_s5_c6_i11_each_in_app_worker_beats_after_its_pass(monkeypatch):
     monkeypatch.setattr(scheduling, "_poll", _stop_after(scheduling, []))
     scheduling._run()
 
-    # Lane 1 never beats; only lane 0 speaks for the record-trigger worker.
-    assert beats == ["record_triggers", "provider_signout", "report_scheduling", "comms_jobs"]
+    # Lane 1 never beats; only lane 0 speaks for the automation worker.
+    assert beats == ["automations", "provider_signout", "report_scheduling", "comms_jobs"]
 
 
 def _error_log(monkeypatch):

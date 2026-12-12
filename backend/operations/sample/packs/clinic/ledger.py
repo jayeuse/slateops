@@ -23,7 +23,7 @@ from operations.sample.packs.clinic.realism import (
 )
 from operations.sample.realism import long_tail_amount, weighted_label
 
-# Statuses of the named cases: live trigger inputs, follow-ups and refusal targets.
+# Statuses of the named cases: live automation inputs, follow-ups and refusal targets.
 _PINNED_STATUS: dict[tuple[str, int], str] = {
     ("encounters", links.SELF_PAY_VISIT): "In progress",
     ("encounters", links.CLAIM_VISIT): "Finished",

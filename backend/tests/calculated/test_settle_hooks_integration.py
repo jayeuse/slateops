@@ -1,7 +1,7 @@
 """U5a: every record write path settles formulas in its own transaction (PostgreSQL).
 
 One test per hooked path proves the value row exists with the right value after the
-write: create, edit, batch item, import row, and the trigger runner's set-field.
+write: create, edit, batch item, import row, and the automation runner's set-field.
 Two more prove the seam's transaction boundary: a rolled-back write leaves no value
 row, and delete or restore leaves the rows untouched (they are not hooked in S1).
 References AC-3 (a Salary edit updates Take-home pay in the same save), D6 (stored
@@ -33,20 +33,20 @@ from app.core.database import get_db
 from app.main import app as application
 from app.systems.access.users.models import User, UserRole
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import _canonical_decimal
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerAction, RecordTriggerEvent
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import RecordEvent
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user
 from tests.record_versions import record_version
-from tests.sandbox_record_triggers.support import option_id, publish_trigger
 
 pytestmark = pytest.mark.integration
 
@@ -310,33 +310,37 @@ def _claim_field_change(db: Session) -> Any:
         claims = claim_due_events(db)
         db.commit()
         for claim in claims:
-            event = db.get(RecordTriggerEvent, claim.id)
+            event = db.get(RecordEvent, claim.id)
             if event is not None and event.event_kind == "field-changed":
                 return claim
             assert execute_claim(db, claim)
             db.commit()
-    raise AssertionError("Expected a field-changed trigger event")
+    raise AssertionError("Expected a field-changed record event")
 
 
-def test_trigger_set_field_recomputes_after_the_run(integration_owner_db: Session) -> None:
+def test_automation_set_field_recomputes_after_the_run(integration_owner_db: Session) -> None:
     """Spec 4.2: the runner collects every changed record, then settles once for the event."""
 
     db = integration_owner_db
-    actor, module, fields, definition = publish_trigger(db)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        performed_by=actor.id,
-        request_id=uuid7(),
-        request_method="POST",
-        request_path="/api/records",
+    department = add_department(db)
+    module = add_module(db, department)
+    admin = add_user(db, "settle-admin", role=UserRole.ADMIN)
+    priority = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Priority",
+        type=FieldType.TEXT,
+        required=False,
+        position=0,
+        config={},
     )
-    # The published module already holds four fields at positions 0..3.
     salary = Field(
         org_id=module.org_id,
         module_id=module.id,
         name="Salary",
         type=FieldType.NUMBER,
         required=False,
-        position=4,
+        position=1,
         config={},
     )
     tax = Field(
@@ -345,10 +349,10 @@ def test_trigger_set_field_recomputes_after_the_run(integration_owner_db: Sessio
         name="Tax",
         type=FieldType.NUMBER,
         required=False,
-        position=5,
+        position=2,
         config={},
     )
-    db.add_all([salary, tax])
+    db.add_all([priority, salary, tax])
     db.flush()
     take_home = Field(
         org_id=module.org_id,
@@ -356,7 +360,7 @@ def test_trigger_set_field_recomputes_after_the_run(integration_owner_db: Sessio
         name="Take-home pay",
         type=FieldType.CALCULATED,
         required=False,
-        position=6,
+        position=3,
         config={
             "expression": f"{{f:{salary.id}}} - {{f:{tax.id}}}",
             "kind": "formula",
@@ -366,30 +370,44 @@ def test_trigger_set_field_recomputes_after_the_run(integration_owner_db: Sessio
     )
     db.add(take_home)
     db.add(
-        RecordTriggerAction(
-            org_id=definition.org_id,
-            trigger_id=definition.id,
-            target_field_id=salary.id,
-            position=1,
-            kind="set-field",
-            value_kind="literal",
-            literal_value={"value": 5000},
+        Automation(
+            org_id=module.org_id,
+            module_id=module.id,
+            added_by_department_id=department.id,
+            name="High priority sets salary",
+            enabled=True,
+            when_kind="field-changed",
+            when_field_id=priority.id,
+            match="all",
+            conditions=[],
+            actions=[
+                {
+                    "kind": "set_field",
+                    "field_id": str(salary.id),
+                    "value": {"literal": 5000},
+                }
+            ],
+            position=0,
         )
     )
     db.commit()
+    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
+        performed_by=admin.id,
+        request_id=uuid7(),
+        request_method="POST",
+        request_path="/api/records",
+    )
 
     record = create_record(
         RecordCreate(
             module_id=module.id,
             data={
-                str(fields["request-number"].id): f"REQ-{uuid7().hex[:8]}",
-                str(fields["priority"].id): option_id(fields["priority"], "Low"),
-                str(fields["status"].id): option_id(fields["status"], "Open"),
+                str(priority.id): "Low",
                 str(salary.id): 1000,
                 str(tax.id): 250,
             },
         ),
-        actor,
+        admin,
         db,
     )
     db.commit()
@@ -397,13 +415,8 @@ def test_trigger_set_field_recomputes_after_the_run(integration_owner_db: Sessio
 
     update_record(
         record.id,
-        RecordUpdate(
-            data={
-                **record.data,
-                str(fields["priority"].id): option_id(fields["priority"], "High"),
-            }
-        ),
-        actor,
+        RecordUpdate(data={**record.data, str(priority.id): "High"}),
+        admin,
         db,
         if_match=record_version(db, record.id),
     )

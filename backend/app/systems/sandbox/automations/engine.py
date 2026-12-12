@@ -30,8 +30,8 @@ from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, set
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import TIME_EVENT_KINDS, RecordTriggerEvent
-from app.systems.sandbox.record_triggers.outbox import (
+from app.systems.sandbox.record_events.models import TIME_EVENT_KINDS, RecordEvent
+from app.systems.sandbox.record_events.outbox import (
     enqueue_child_created_event,
     enqueue_child_field_event,
 )
@@ -79,7 +79,7 @@ def _lock_modules_key_share(db: Session, event_module_id: UUID, module_ids: list
     )
 
 
-def lock_event_modules(db: Session, event: RecordTriggerEvent) -> None:
+def lock_event_modules(db: Session, event: RecordEvent) -> None:
     """Lock the event's module and any live AX-CR target modules in one sorted statement."""
 
     module_ids = [event.module_id]
@@ -140,7 +140,7 @@ def _set_automation_audit_context(db: Session, rule: Automation) -> None:
 def _record_outer_run(
     db: Session,
     *,
-    event: RecordTriggerEvent,
+    event: RecordEvent,
     rule: Automation,
     record_id: UUID | None,
     state: str,
@@ -163,8 +163,8 @@ def _record_outer_run(
 def run_one_rule(
     db: Session,
     *,
-    event: RecordTriggerEvent,
-    root: RecordTriggerEvent,
+    event: RecordEvent,
+    root: RecordEvent,
     rule: Automation,
     record: Record,
     source_module: Module,
@@ -408,13 +408,13 @@ def run_one_rule(
 
 def run_automations(
     db: Session,
-    event: RecordTriggerEvent,
-    root: RecordTriggerEvent,
+    event: RecordEvent,
+    root: RecordEvent,
     fields_by_id: Mapping[UUID, Field],
     *,
     record: Record | None = None,
 ) -> None:
-    """Run all enabled non-repaired rules for ``event`` after retiring triggers (spec 3.1)."""
+    """Run all enabled non-repaired rules for ``event`` (spec 3.1)."""
 
     org_id = getattr(event, "org_id", None)
     if (
@@ -460,7 +460,7 @@ def run_automations(
         )
 
 
-def terminalize_automations(db: Session, event: RecordTriggerEvent) -> None:
+def terminalize_automations(db: Session, event: RecordEvent) -> None:
     """Write ``failed`` runs for matched enabled rules when an event hits max attempts."""
 
     org_id = getattr(event, "org_id", None)

@@ -29,7 +29,7 @@ class PublicationRequest(StrictModel):
 
 class PublicationChange(StrictModel):
     kind: Literal[
-        "department", "module", "field", "relationship", "trigger",
+        "department", "module", "field", "relationship",
         "group", "dashboard", "board", "category", "channel", "calculated_field", "guard",
         "automation",
     ]
@@ -50,7 +50,6 @@ class PublicationCounts(StrictModel):
     modules: int = 0
     fields: int = 0
     relationships: int = 0
-    triggers: int = 0
     groups: int = 0
     dashboards: int = 0
     boards: int = 0

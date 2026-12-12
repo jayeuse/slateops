@@ -4,7 +4,7 @@ from collections.abc import Collection, Mapping
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.sandbox.designs.schemas import SandboxDocument
@@ -14,16 +14,10 @@ from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.publications.rules import _field_key
 from app.systems.sandbox.publications.schemas import PublicationBlocker
 from app.systems.sandbox.publications.snapshot import PublicationSnapshot
-from app.systems.sandbox.publications.trigger_comparison import trigger_semantics_changed
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-)
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
-type BindingKind = Literal["department", "module", "field", "relationship", "trigger"]
+type BindingKind = Literal["department", "module", "field", "relationship"]
 
 
 def close_blockers(
@@ -35,23 +29,6 @@ def close_blockers(
     snapshot: PublicationSnapshot | None = None,
 ) -> list[PublicationBlocker]:
     blockers: list[PublicationBlocker] = []
-    desired_triggers = {record_trigger.id: record_trigger for record_trigger in document.triggers}
-    retiring_trigger_ids = frozenset(
-        binding.trigger_id
-        for sandbox_id, binding in bindings["trigger"].items()
-        if binding.trigger_id is not None
-        and (
-            sandbox_id not in desired_triggers
-            or trigger_semantics_changed(
-                db,
-                desired_triggers[sandbox_id],
-                bindings["module"],
-                bindings["field"],
-                bindings["trigger"],
-                snapshot=snapshot,
-            )
-        )
-    )
     department_closed = {
         department.id for department in document.design.departments if department.closed
     }
@@ -118,16 +95,7 @@ def close_blockers(
                     db,
                     kind,
                     live_id,
-                    ignored_trigger_ids=retiring_trigger_ids,
                     ignored_relationship_field_ids=retiring_relationship_field_ids,
-                )
-                or (
-                    kind in {"field", "relationship"}
-                    and _field_has_trigger_dependency(
-                        db,
-                        live_id,
-                        ignored_trigger_ids=retiring_trigger_ids,
-                    )
                 )
             ):
                 blockers.append(
@@ -217,7 +185,6 @@ def live_dependencies_exist(
     kind: BindingKind,
     live_id: UUID,
     *,
-    ignored_trigger_ids: Collection[UUID] = (),
     ignored_relationship_field_ids: Collection[UUID] = (),
 ) -> bool:
     if kind == "module":
@@ -238,17 +205,7 @@ def live_dependencies_exist(
         has_relationship_target = (
             db.scalar(select(Field.id).where(*relationship_filters).limit(1)) is not None
         )
-        trigger_filters = [
-            RecordTrigger.module_id == live_id,
-            RecordTrigger.is_deleted.is_(False),
-            RecordTrigger.enabled.is_(True),
-        ]
-        if ignored_trigger_ids:
-            trigger_filters.append(RecordTrigger.id.not_in(ignored_trigger_ids))
-        has_triggers = (
-            db.scalar(select(RecordTrigger.id).where(*trigger_filters).limit(1)) is not None
-        )
-        return has_records or has_relationship_target or has_triggers
+        return has_records or has_relationship_target
     if kind in {"field", "relationship"}:
         if kind == "field":
             field = db.get(Field, live_id)
@@ -329,64 +286,6 @@ def _module_has_unmanaged_fields(
             if sandbox_id is None:
                 return True
     return False
-
-
-def _field_has_trigger_dependency(
-    db: Session,
-    field_id: UUID,
-    *,
-    ignored_trigger_ids: Collection[UUID] = (),
-) -> bool:
-    definition_filters = [
-        RecordTrigger.is_deleted.is_(False),
-        RecordTrigger.enabled.is_(True),
-        or_(
-            RecordTrigger.trigger_field_id == field_id,
-            RecordTrigger.trigger_value_field_id == field_id,
-        ),
-    ]
-    child_filters = [
-        RecordTrigger.is_deleted.is_(False),
-        RecordTrigger.enabled.is_(True),
-    ]
-    if ignored_trigger_ids:
-        ignored_filter = RecordTrigger.id.not_in(ignored_trigger_ids)
-        definition_filters.append(ignored_filter)
-        child_filters.append(ignored_filter)
-    definition = db.scalar(select(RecordTrigger.id).where(*definition_filters).limit(1))
-    condition = db.scalar(
-        select(RecordTriggerCondition.id)
-        .join(
-            RecordTrigger,
-            RecordTrigger.id == RecordTriggerCondition.trigger_id,
-        )
-        .where(
-            *child_filters,
-            RecordTriggerCondition.is_deleted.is_(False),
-            or_(
-                RecordTriggerCondition.field_id == field_id,
-                RecordTriggerCondition.value_field_id == field_id,
-            ),
-        )
-        .limit(1)
-    )
-    action = db.scalar(
-        select(RecordTriggerAction.id)
-        .join(
-            RecordTrigger,
-            RecordTrigger.id == RecordTriggerAction.trigger_id,
-        )
-        .where(
-            *child_filters,
-            RecordTriggerAction.is_deleted.is_(False),
-            or_(
-                RecordTriggerAction.target_field_id == field_id,
-                RecordTriggerAction.value_field_id == field_id,
-            ),
-        )
-        .limit(1)
-    )
-    return definition is not None or condition is not None or action is not None
 
 
 def lifecycle_closed_relationships(

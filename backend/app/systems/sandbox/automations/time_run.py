@@ -32,16 +32,16 @@ from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, set
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import ClaimedTriggerEvent, locked_claim
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
-from app.systems.sandbox.record_triggers.outbox import enqueue_child_created_event
+from app.systems.sandbox.record_events.execution import ClaimedRecordEvent, locked_claim
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.outbox import enqueue_child_created_event
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import RecordValidationError
 from app.systems.sandbox.relationships.errors import RelationshipConflict, RelationshipInvalid
 
 
-def _finish_time_event(db: Session, event: RecordTriggerEvent) -> None:
-    event.state = TriggerEventState.SUCCEEDED
+def _finish_time_event(db: Session, event: RecordEvent) -> None:
+    event.state = RecordEventState.SUCCEEDED
     event.lease_token = None
     event.lease_expires_at = None
     event.values = {}
@@ -61,7 +61,7 @@ def _lock_module_fields(db: Session, module_id: UUID) -> dict[UUID, Field]:
     }
 
 
-def _parse_event_target(event: RecordTriggerEvent) -> date | None:
+def _parse_event_target(event: RecordEvent) -> date | None:
     raw = event.values.get("target") if isinstance(event.values, dict) else None
     if not isinstance(raw, str):
         return None
@@ -84,7 +84,7 @@ def _set_audit_context(db: Session, rule: Automation) -> None:
 def _record_outer_run(
     db: Session,
     *,
-    event: RecordTriggerEvent,
+    event: RecordEvent,
     rule: Automation,
     record_id: UUID | None,
     state: str,
@@ -105,7 +105,7 @@ def _record_outer_run(
 
 
 def _load_active_rule(
-    db: Session, event: RecordTriggerEvent, *, expected_kind: str
+    db: Session, event: RecordEvent, *, expected_kind: str
 ) -> Automation | None:
     rule = (
         db.scalar(
@@ -138,7 +138,7 @@ def _load_active_rule(
     return rule
 
 
-def run_date_reached(db: Session, event: RecordTriggerEvent, root: RecordTriggerEvent) -> None:
+def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None:
     """Execute one queued date-reached event under module, field, and record locks (spec 5.3)."""
 
     lock_event_modules(db, event)
@@ -217,7 +217,7 @@ def run_date_reached(db: Session, event: RecordTriggerEvent, root: RecordTrigger
     _finish_time_event(db, event)
 
 
-def run_scheduled_rule(db: Session, event: RecordTriggerEvent, root: RecordTriggerEvent) -> None:
+def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> None:
     """Execute one recordless scheduled rule occurrence under module locks (spec 6.3)."""
 
     lock_event_modules(db, event)
@@ -390,7 +390,7 @@ def run_scheduled_rule(db: Session, event: RecordTriggerEvent, root: RecordTrigg
     _finish_time_event(db, event)
 
 
-def execute_time_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
+def execute_time_claim(db: Session, claim: ClaimedRecordEvent) -> bool:
     """Execute one claimed time event (daily-check, date-reached, or rule-schedule)."""
 
     event = locked_claim(db, claim)
@@ -411,7 +411,7 @@ def execute_time_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
     return False
 
 
-def terminalize_time_event(db: Session, event: RecordTriggerEvent) -> None:
+def terminalize_time_event(db: Session, event: RecordEvent) -> None:
     """Write one failed AutomationRun on the 5th failure for date-reached or rule-schedule."""
 
     if event.event_kind == "daily-check":

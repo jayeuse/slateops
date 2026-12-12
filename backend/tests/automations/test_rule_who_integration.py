@@ -37,9 +37,9 @@ from app.systems.sandbox.automations.models import AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
@@ -462,9 +462,9 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
         rec_id = UUID(created.json()["id"])
 
     create_ev = w.db.scalar(
-        select(RecordTriggerEvent).where(
-            RecordTriggerEvent.record_id == rec_id,
-            RecordTriggerEvent.event_kind == "record-created",
+        select(RecordEvent).where(
+            RecordEvent.record_id == rec_id,
+            RecordEvent.event_kind == "record-created",
         )
     )
     assert create_ev is not None
@@ -552,13 +552,13 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
     _drain_claims(w.db)
 
     child_ev = w.db.scalar(
-        select(RecordTriggerEvent)
+        select(RecordEvent)
         .where(
-            RecordTriggerEvent.record_id == rec_id,
-            RecordTriggerEvent.depth == 1,
-            RecordTriggerEvent.state == TriggerEventState.SUCCEEDED,
+            RecordEvent.record_id == rec_id,
+            RecordEvent.depth == 1,
+            RecordEvent.state == RecordEventState.SUCCEEDED,
         )
-        .order_by(RecordTriggerEvent.created_at.desc(), RecordTriggerEvent.id.desc())
+        .order_by(RecordEvent.created_at.desc(), RecordEvent.id.desc())
         .limit(1)
     )
     assert child_ev is not None
@@ -670,9 +670,9 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
         assert edit_a.status_code == 200, edit_a.text
 
     d6b_a = w.db.scalar(
-        select(RecordTriggerEvent).where(
-            RecordTriggerEvent.record_id == recv_id,
-            RecordTriggerEvent.state == TriggerEventState.PENDING,
+        select(RecordEvent).where(
+            RecordEvent.record_id == recv_id,
+            RecordEvent.state == RecordEventState.PENDING,
         )
     )
     assert d6b_a is not None
@@ -696,9 +696,9 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
         assert edit_b.status_code == 200, edit_b.text
 
     d6b_b = w.db.scalar(
-        select(RecordTriggerEvent).where(
-            RecordTriggerEvent.record_id == recv_id,
-            RecordTriggerEvent.state == TriggerEventState.PENDING,
+        select(RecordEvent).where(
+            RecordEvent.record_id == recv_id,
+            RecordEvent.state == RecordEventState.PENDING,
         )
     )
     assert d6b_b is not None
@@ -728,12 +728,12 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
     _drain_claims(w.db)
 
     d6b_rule = w.db.scalar(
-        select(RecordTriggerEvent)
+        select(RecordEvent)
         .where(
-            RecordTriggerEvent.record_id == recv_id,
-            RecordTriggerEvent.depth >= 2,
+            RecordEvent.record_id == recv_id,
+            RecordEvent.depth >= 2,
         )
-        .order_by(RecordTriggerEvent.created_at.desc(), RecordTriggerEvent.id.desc())
+        .order_by(RecordEvent.created_at.desc(), RecordEvent.id.desc())
         .limit(1)
     )
     assert d6b_rule is not None

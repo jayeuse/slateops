@@ -10,7 +10,7 @@ import {
 import {
   SANDBOX_DOCUMENT_SCHEMA_VERSION,
   type SandboxDocumentField,
-  type SandboxDocumentV4,
+  type SandboxDocument,
 } from "../../src/components/systems/sandbox/domain/document";
 
 /** An open Text field of a current-format document, with an empty default. */
@@ -56,13 +56,11 @@ export function documentSelectField({
 }
 
 /** Builds a current-format Sandbox document from a Designer fixture. */
-export function sandboxDocumentFromDesign(design: Design): SandboxDocumentV4 {
-  const empty: SandboxDocumentV4 = {
+export function sandboxDocumentFromDesign(design: Design): SandboxDocument {
+  const empty: SandboxDocument = {
     kind: "slateops-sandbox",
     schemaVersion: SANDBOX_DOCUMENT_SCHEMA_VERSION,
     design: { departments: [], modules: [], relationships: [], layout: {} },
-    triggers: [],
-    scenarios: [],
   };
   return mergeProjectedDesign(
     empty,

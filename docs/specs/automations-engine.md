@@ -1,19 +1,20 @@
 # Automations: rules engine and outside actions (S4, S5)
 
 > **Status: in progress (2026-12-06), PR #148.**
+>
+> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" paragraphs below are superseded: the engine runs automations only. References below to the old trigger and queue tables describe rows that the last migration of PR #156 drops or renames.
 
 Technical contract for slices S4 and S5 of the [automations plan](../plans/automations.md) (PR 2). The plan's decisions D1 to D18 are fixed; this spec says how to build them on top of the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md) and its [screens spec](automations-calculated-fields-ui.md). It covers AC-11 (automation and trigger writes), AC-12 to AC-17, AC-19, AC-20 and the rules part of AC-24, plus engine criteria AC-E1 to AC-E13. Labels: **[O]** observed in code on `feat/automations-pr2` (base `c526379a`), **[P]** proposed here.
 
 ## 1. Outcome and scope
 
-A department manager writes a rule on a module: **When** something happens to a record → **If** conditions hold → **Then** ordered actions run. A rule starts off, can be tried on one record without writing anything, and keeps a run list. Rules run on the trigger event queue after the retiring triggers.
+A department manager writes a rule on a module: **When** something happens to a record → **If** conditions hold → **Then** ordered actions run. A rule starts off, can be tried on one record without writing anything, and keeps a run list. Rules run on the record event queue.
 
 In scope: the definition and run tables, the engine in the shared queue, the actions AX-SF and AX-CR (S4) and AX-NT, AX-CM and AX-BC (S5), "Try on one record", Needs repair, the Rules section of the module Automations tab, and the department index (D3).
 
 Preserved:
 
-- Retiring triggers keep their matching, ordering, runs and retries [O: `record_triggers/runner.py`]. One change only: their write phase runs in a savepoint, so a guard refusal fails the trigger runs instead of retrying the event (AC-11).
-- The queue keeps its claim order per record, five attempts, leases, `depth` stop at 10 and `action_budget` 100 [O: `execution.py`, `outbox.py`]. Rules share depth and budget with triggers (D11).
+- The queue keeps its claim order per record, five attempts, leases, `depth` stop at 10 and `action_budget` 100 [O: `execution.py`, `outbox.py`] (D11).
 - Calculated recompute, D6b events and guards keep the `settle_records` seam [O: `calculated/settle.py`]. Every rule write goes through it.
 - Guards, calculated fields and links keep their routes and screens.
 
@@ -101,9 +102,8 @@ The guard shape [O: `guards/schemas.py` `GuardConditionInput`], stored form only
 Order per claimed event (D11, AC-E2):
 
 1. Lock as today, then additionally lock (FOR SHARE, key share, sorted with the event's module in one statement) every live module that an enabled rule of this module targets with AX-CR. Order stays modules → fields → records [O: `_share_module` docstring].
-2. **Trigger phase** (unchanged logic) inside `db.begin_nested()`. A `GuardRefused` from its `settle_records` rolls the savepoint back; each matched trigger then gets a `failed` run with `details = {"reason": "guard_refused", "message": "Refused by guard <name>"}`, the others `skipped`.
-3. **Rule phase**: `run_automations(db, event, root, fields)` when `has_feature(Feature.AUTOMATIONS)`. Rules of the event's module, `enabled`, `repair IS NULL`, not deleted, ordered `position, created_at, id` (Q2), locked FOR SHARE. Schedule events are skipped (no schedule When in S4).
-4. Settle the event's state as today.
+2. **Rule phase**: `run_automations(db, event, root, fields)` when `has_feature(Feature.AUTOMATIONS)`. Rules of the event's module, `enabled`, `repair IS NULL`, not deleted, ordered `position, created_at, id` (Q2), locked FOR SHARE. Schedule events are skipped (no schedule When in S4).
+3. Settle the event's state as today.
 
 `_terminalize` (`execution.py`) also writes a `failed` run ("Stopped after 5 failed attempts") for each enabled rule whose When matches the event and has no run yet. When-matching is pure (3.2), so this needs no record lock.
 
@@ -126,7 +126,7 @@ For each matching rule, inside `db.begin_nested()`:
 1. Create the run row (state decided at the end) and flush, so its id exists for notifications and posts.
 2. Set the audit context: `AuditContext(performed_by=None, actor_label=f"Automation: {name}"[:100], request_method="AUTOMATION", request_path=f"/internal/automations/{id}")` (AC-14, AC-19). No per-user identity runs a rule.
 3. Conditions on the record's current state: `record.data` plus its calculated values (`settle_effects.calculated_values`), after earlier rules of this event. Not met: state `skipped`, message "Conditions not met".
-4. **Loop stop** (AC-17): when `event.depth >= 10` or `root.action_budget < len(actions)`, write nothing; state `stopped_loop`, message "Stopped: loop (10 steps)" or "Stopped: loop (action limit)". Retiring triggers keep their own behaviour, and they share the counters, so a mixed chain stops at the same limit.
+4. **Loop stop** (AC-17): when `event.depth >= 10` or `root.action_budget < len(actions)`, write nothing; state `stopped_loop`, message "Stopped: loop (10 steps)" or "Stopped: loop (action limit)".
 5. `plan = plan_actions(db, rule, record, ctx)` (section 5), then `apply_plan(db, plan, ctx)`.
 6. Child events with `root_event_id = event.root_event_id or event.id`, `depth = event.depth + 1`, the shared budget:
    - a changed source record: `enqueue_child_field_event` [O];

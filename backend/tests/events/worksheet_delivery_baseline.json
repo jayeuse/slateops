@@ -738,80 +738,16 @@
    "admin"
   ]
  },
- "record_trigger_actions|account": {
+ "record_events|account": {
   "payload": {
-   "entity": "record_trigger_actions",
+   "entity": "record_events",
    "entity_id": "01900000-0000-7000-8000-0000000000b3"
   },
   "receivers": []
  },
- "record_trigger_actions|org": {
+ "record_events|org": {
   "payload": {
-   "entity": "record_trigger_actions",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": [
-   "admin"
-  ]
- },
- "record_trigger_conditions|account": {
-  "payload": {
-   "entity": "record_trigger_conditions",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": []
- },
- "record_trigger_conditions|org": {
-  "payload": {
-   "entity": "record_trigger_conditions",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": [
-   "admin"
-  ]
- },
- "record_trigger_events|account": {
-  "payload": {
-   "entity": "record_trigger_events",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": []
- },
- "record_trigger_events|org": {
-  "payload": {
-   "entity": "record_trigger_events",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": [
-   "admin"
-  ]
- },
- "record_trigger_runs|account": {
-  "payload": {
-   "entity": "record_trigger_runs",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": []
- },
- "record_trigger_runs|org": {
-  "payload": {
-   "entity": "record_trigger_runs",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": [
-   "admin"
-  ]
- },
- "record_triggers|account": {
-  "payload": {
-   "entity": "record_triggers",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": []
- },
- "record_triggers|org": {
-  "payload": {
-   "entity": "record_triggers",
+   "entity": "record_events",
    "entity_id": "01900000-0000-7000-8000-0000000000b3"
   },
   "receivers": [
@@ -956,22 +892,6 @@
  "sandbox_publications|org": {
   "payload": {
    "entity": "sandbox_publications",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": [
-   "admin"
-  ]
- },
- "sandbox_test_runs|account": {
-  "payload": {
-   "entity": "sandbox_test_runs",
-   "entity_id": "01900000-0000-7000-8000-0000000000b3"
-  },
-  "receivers": []
- },
- "sandbox_test_runs|org": {
-  "payload": {
-   "entity": "sandbox_test_runs",
    "entity_id": "01900000-0000-7000-8000-0000000000b3"
   },
   "receivers": [
@@ -1167,16 +1087,16 @@
   },
   "receivers": []
  },
- "work_triggers|account": {
+ "work_events|account": {
   "payload": {
-   "entity": "work_triggers",
+   "entity": "work_events",
    "entity_id": "01900000-0000-7000-8000-0000000000b3"
   },
   "receivers": []
  },
- "work_triggers|org": {
+ "work_events|org": {
   "payload": {
-   "entity": "work_triggers",
+   "entity": "work_events",
    "entity_id": "01900000-0000-7000-8000-0000000000b3"
   },
   "receivers": []

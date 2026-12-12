@@ -48,6 +48,7 @@ from tests.operations.sample.packs.sample_pack_chain_preflight import (
 from tests.operations.sample.packs.sample_pack_openview_preflight import validate_openview_payloads
 
 _JOURNAL_KINDS = {
+    "automations",
     "boards",
     "content_fallback",
     "dashboards",
@@ -66,9 +67,7 @@ _JOURNAL_KINDS = {
     "record",
     "relationships",
     "reports",
-    "sandbox_tests",
     "sandbox_versions",
-    "trigger_runs",
     "user",
     "views",
     "widgets",
@@ -374,14 +373,12 @@ def _journal_ids(
         for logical_id in link.records:
             content_id = f"{link.kind}:{link.board}:{link.index}"
             add("edges", f"board:{content_id}:record:{logical_id}")
-    for vector in dataset.test_vectors:
-        add("sandbox_tests", vector.key.replace("-", "_"))
     for key in ("initial_checkpoint", "published"):
         add("sandbox_versions", key)
     for case in (*pack.rejections.activity_cases, *pack.rejections.closing_cases):
         add("expected_failure", case.key)
-    for key in pack.generators.trigger_keys:
-        add("trigger_runs", f"{key.replace('-', '_')}:0001")
+    for key in pack.generators.automation_keys:
+        add("automations", key)
     assert set(mappings) == _JOURNAL_KINDS
     return mappings
 
@@ -399,7 +396,6 @@ def _validate_journal_ids(
         *dataset.module_ids.values(),
         *(field for module in dataset.field_ids.values() for field in module.values()),
         *dataset.relationship_ids.values(),
-        *dataset.trigger_ids.values(),
     )
     assert all(_uuid(value) for value in identifiers)
 

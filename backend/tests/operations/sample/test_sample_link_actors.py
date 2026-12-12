@@ -63,7 +63,7 @@ def _pack(*, no_writer=False, bridge=False, rejection=False):
     return replace(
         pack,
         history=replace(pack.history, status_paths={}, target_share=0.0),
-        blueprint=replace(pack.blueprint, record_created_trigger_keys=()),
+        blueprint=replace(pack.blueprint, record_created_automation_keys=()),
         rejections=replace(pack.rejections, activity_cases=cases),
     )
 

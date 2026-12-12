@@ -11,8 +11,8 @@ export type JsonObject = { [key: string]: Json };
 export type Schema = JsonObject;
 /**
  * `capped` sends the `values` response with every capped-total flag set to
- * true: above 10,000 rows a list sends `total_is_capped` (trigger runs:
- * `totalIsCapped`), and each adapter must still accept the page.
+ * true: above 10,000 rows a list sends `total_is_capped`, and each adapter
+ * must still accept the page.
  */
 export type ResponseMode = "values" | "nulls" | "capped";
 

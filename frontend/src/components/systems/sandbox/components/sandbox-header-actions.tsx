@@ -31,10 +31,7 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  parseSandboxDocument,
-  type SandboxDocumentV4,
-} from "../domain/document";
+import { parseSandboxDocument, type SandboxDocument } from "../domain/document";
 import type { SandboxOrganizationTemplate } from "../domain/templates";
 import { exportSandboxBundle } from "../state/api";
 import { sandboxVersionPageOptions } from "../state/sandbox-queries";
@@ -80,7 +77,7 @@ type Props = {
     note: string,
   ) => Promise<SandboxCommandResult<unknown>>;
   onImport: (
-    document: SandboxDocumentV4,
+    document: SandboxDocument,
   ) => Promise<SandboxCommandResult<unknown>>;
   onApplyTemplate: (
     template: SandboxOrganizationTemplate,
@@ -88,7 +85,7 @@ type Props = {
   onDiscard: () => Promise<SandboxCommandResult<unknown>>;
 };
 
-function download(name: string, document: SandboxDocumentV4) {
+function download(name: string, document: SandboxDocument) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(document, null, 2)], { type: "application/json" }),
   );
@@ -135,7 +132,7 @@ export function SandboxHeaderActions({
   const [discardOpen, setDiscardOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
-  const [staged, setStaged] = useState<SandboxDocumentV4 | null>(null);
+  const [staged, setStaged] = useState<SandboxDocument | null>(null);
   const [stagedName, setStagedName] = useState("");
   // The message and its failed request's reference stay together (D1.6).
   const [failure, setFailure] = useState<ApiErrorText | null>(null);

@@ -50,7 +50,6 @@ const KIND_NOUNS: Record<Kind, readonly [string, string]> = {
   module: ["module", "modules"],
   field: ["field", "fields"],
   relationship: ["relationship", "relationships"],
-  trigger: ["trigger", "triggers"],
   calculated_field: ["calculated field", "calculated fields"],
   guard: ["guard", "guards"],
   automation: ["automation", "automations"],
@@ -62,7 +61,6 @@ const DRAWN_KINDS: readonly Kind[] = [
   "module",
   "field",
   "relationship",
-  "trigger",
 ];
 const SETUP_KIND_WORDS: Record<SetupKind, string> = {
   group: "Group",
@@ -136,8 +134,8 @@ const SHARED_ACTION_WORDS: Partial<Record<Change["action"], string>> = {
 };
 
 /**
- * The review's plain summary (F11): a count per kind, such as "7 trigger
- * changes" or "3 module changes · 7 trigger changes". When every change
+ * The review's plain summary (F11): a count per kind, such as
+ * "3 module changes · 4 field changes". When every change
  * shares one action that says more than "changes" (a first publish), the
  * rows drop their chips and the summary says it once: "2 new modules".
  * It counts only what the owner drew (DR-11.1), so a publish of setup
@@ -309,7 +307,6 @@ export function groupPublicationChanges(
     departments: [...departments.values()],
     modules: [...modules.values()],
     relationships: changes.filter((change) => change.kind === "relationship"),
-    triggers: changes.filter((change) => change.kind === "trigger"),
     ...(needsRepair.length > 0 ? { needsRepair } : {}),
     other,
   };
@@ -633,13 +630,6 @@ export function PublishChangeGroups({
           title="Relationships"
           noun={KIND_NOUNS.relationship}
           items={groups.relationships}
-          itemKey={changeKey}
-          render={flatRow}
-        />
-        <ChangeGroup
-          title="Triggers"
-          noun={KIND_NOUNS.trigger}
-          items={groups.triggers}
           itemKey={changeKey}
           render={flatRow}
         />

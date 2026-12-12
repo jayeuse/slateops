@@ -33,34 +33,22 @@ function module(id: string, fieldCount: number): Design["modules"][number] {
   };
 }
 
-function rule(id: string, enabled: boolean): Design["rules"][number] {
-  return {
-    id,
-    name: id,
-    trigger: "New record",
-    condition: "",
-    action: "",
-    enabled,
-  };
-}
-
 test("every attention row appears in order with its count and action", () => {
   const items = buildAttentionItems({
     design: {
       modules: [module("full", 2), module("empty-a", 0), module("empty-b", 0)],
-      rules: [rule("on", true), rule("off-a", false), rule("off-b", false)],
     },
     unpublished: true,
     overlapping: true,
     issues: [
       {
-        key: "rule.action_value_required:r1",
-        message: "Urgent alert: add a message.",
-        verb: "Open trigger",
+        key: "field.default_type_mismatch:r1",
+        message: "Urgent alert: fix the default.",
+        verb: "Show in Build",
         issue: {
-          code: "rule.action_value_required",
+          code: "field.default_type_mismatch",
           severity: "error",
-          message: "Urgent alert: add a message.",
+          message: "Urgent alert: fix the default.",
           targetId: "r1",
         },
       },
@@ -85,14 +73,6 @@ test("every attention row appears in order with its count and action", () => {
       target: null,
     },
     {
-      kind: "triggersOff",
-      count: 2,
-      text: "triggers are off",
-      verb: "Show",
-      tone: "info",
-      target: "off-a",
-    },
-    {
       kind: "emptyModules",
       count: 2,
       text: "modules have no fields",
@@ -111,8 +91,8 @@ test("every attention row appears in order with its count and action", () => {
     {
       kind: "issue",
       count: null,
-      text: "Urgent alert: add a message.",
-      verb: "Open trigger",
+      text: "Urgent alert: fix the default.",
+      verb: "Show in Build",
       tone: "warn",
       target: null,
     },
@@ -121,18 +101,16 @@ test("every attention row appears in order with its count and action", () => {
   expect(items.at(-1)?.issue?.targetId).toBe("r1");
 });
 
-test("a single trigger or module reads in the singular", () => {
+test("a single module reads in the singular", () => {
   const items = buildAttentionItems({
     design: {
       modules: [module("empty", 0)],
-      rules: [rule("off", false)],
     },
     unpublished: false,
     overlapping: false,
     issues: [],
   });
   expect(items.map((item) => `${item.count} ${item.text}`)).toEqual([
-    "1 trigger is off",
     "1 module has no fields",
   ]);
 });
@@ -140,7 +118,7 @@ test("a single trigger or module reads in the singular", () => {
 test("a design with nothing to attend to has no rows", () => {
   expect(
     buildAttentionItems({
-      design: { modules: [module("full", 1)], rules: [rule("on", true)] },
+      design: { modules: [module("full", 1)] },
       unpublished: false,
       overlapping: false,
       issues: [],

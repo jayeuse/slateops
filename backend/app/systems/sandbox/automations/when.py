@@ -8,11 +8,11 @@ from uuid import UUID
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.guards.evaluate import _compare_condition
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 
 
 def when_matches(
-    event: RecordTriggerEvent,
+    event: RecordEvent,
     rule: Automation,
     fields_by_id: Mapping[UUID, Field],
 ) -> bool:

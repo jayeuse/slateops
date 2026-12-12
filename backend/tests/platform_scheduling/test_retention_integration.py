@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import Engine, create_engine, delete, event, func, select, text, update
+from sqlalchemy import Engine, create_engine, delete, event, func, select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -21,36 +21,27 @@ from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession
 from app.systems.access.users.models import Membership, User
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
-from app.systems.manage.audit.models import AuditAction, AuditLog
+from app.systems.manage.audit.models import AuditLog
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.events.publisher import MAX_INVALIDATIONS_PER_COMMIT
 from app.systems.platform.scheduling import retention
 from app.systems.platform.scheduling import worker as worker_module
 from app.systems.platform.scheduling.models import InAppNotification
 from app.systems.platform.scheduling.worker import ReportSchedulingWorker
+from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
-from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.test_runs.models import SandboxTestRun
 from tests.conftest import create_member, create_organization, guarded_create_engine
 from tests.platform_scheduling.retention_support import NOW, sweep, uuid7_at
 from tests.postgres_runtime import assert_runner_database_url
-from tests.rbac.support import organization
-from tests.sandbox_designs.fixtures import create_document
-from tests.sandbox_record_triggers.support import (
-    cleanup_committed_trigger,
-    document_baseline,
-    publish_trigger,
-)
+from tests.rbac.support import add_department, add_module, add_user
 
 pytestmark = pytest.mark.integration
 
@@ -66,29 +57,43 @@ class _World:
     db: Session
     actor: User
     module: Module
-    fields: dict[str, Field]
-    definition: RecordTrigger
     record: Record
+    automation: Automation
 
 
 @pytest.fixture
 def world(integration_db: Session) -> _World:
-    actor, module, fields, definition = publish_trigger(integration_db)
+    db = integration_db
+    actor = add_user(db)
+    dept = add_department(db, f"Retention {uuid7().hex[-8:]}")
+    module = add_module(db, dept, f"Records {uuid7().hex[-8:]}")
     record = Record(org_id=module.org_id, module_id=module.id, data={})
-    integration_db.add(record)
-    integration_db.flush()
-    return _World(integration_db, actor, module, fields, definition, record)
+    automation = Automation(
+        org_id=module.org_id,
+        module_id=module.id,
+        added_by_department_id=dept.id,
+        name="Retention rule",
+        enabled=False,
+        when_kind="record-created",
+        match="all",
+        conditions=[],
+        actions=[{"kind": "board_card", "title": "Check"}],
+        position=0,
+    )
+    db.add_all([record, automation])
+    db.flush()
+    return _World(db, actor, module, record, automation)
 
 
 def _event(
     world: _World,
-    state: TriggerEventState,
+    state: RecordEventState,
     age: timedelta,
     *,
-    root: RecordTriggerEvent | None = None,
-) -> RecordTriggerEvent:
-    running = state == TriggerEventState.RUNNING
-    event = RecordTriggerEvent(
+    root: RecordEvent | None = None,
+) -> RecordEvent:
+    running = state == RecordEventState.RUNNING
+    event = RecordEvent(
         org_id=world.module.org_id,
         record_id=world.record.id,
         module_id=world.module.id,
@@ -105,13 +110,15 @@ def _event(
     return event
 
 
-def _run(world: _World, event: RecordTriggerEvent) -> RecordTriggerRun:
-    run = RecordTriggerRun(
+def _run(world: _World, event: RecordEvent) -> AutomationRun:
+    run = AutomationRun(
         org_id=event.org_id,
         event_id=event.id,
-        trigger_id=world.definition.id,
+        automation_id=world.automation.id,
+        record_id=event.record_id,
         state="skipped",
-        details={},
+        message=None,
+        summary=[],
     )
     world.db.add(run)
     world.db.flush()
@@ -126,64 +133,63 @@ def _swept_audit(db: Session) -> list[AuditLog]:
     return list(db.scalars(select(AuditLog).where(AuditLog.request_method == "RETENTION")))
 
 
-def test_finished_events_and_their_runs_go_at_their_period_and_others_stay_dbi4(
+def test_finished_events_go_at_their_period_and_others_stay_dbi4(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # DBI-4 (D3): 30 days for succeeded, 90 for failed; a period that has not fully passed stays.
+    # Runs are never trimmed; an event a run still references stays (the run guards).
     db = world.db
     gone = [
-        _event(world, TriggerEventState.SUCCEEDED, 30 * DAY + SECOND),
-        _event(world, TriggerEventState.FAILED, 90 * DAY + SECOND),
+        _event(world, RecordEventState.SUCCEEDED, 30 * DAY + SECOND),
+        _event(world, RecordEventState.FAILED, 90 * DAY + SECOND),
     ]
+    gated = _event(world, RecordEventState.SUCCEEDED, 60 * DAY)
+    gate_run = _run(world, gated)
     kept = [
-        _event(world, TriggerEventState.SUCCEEDED, 30 * DAY),
-        _event(world, TriggerEventState.FAILED, 90 * DAY),
+        _event(world, RecordEventState.SUCCEEDED, 30 * DAY),
+        _event(world, RecordEventState.FAILED, 90 * DAY),
         # A failed event still inside the failed period, older than the succeeded one.
-        _event(world, TriggerEventState.FAILED, 31 * DAY),
-        _event(world, TriggerEventState.RUNNING, 400 * DAY),
+        _event(world, RecordEventState.FAILED, 31 * DAY),
+        _event(world, RecordEventState.RUNNING, 400 * DAY),
         # Retrying: it is old, and its next attempt is still ahead.
-        _event(world, TriggerEventState.PENDING, -DAY),
+        _event(world, RecordEventState.PENDING, -DAY),
+        gated,
     ]
-    gone_runs = [_run(world, event).id for event in gone]
-    kept_runs = [_run(world, event).id for event in kept]
     gone_ids = [event.id for event in gone]
     kept_ids = [event.id for event in kept]
 
     sweep(db, monkeypatch)
 
-    assert _ids(db, RecordTriggerEvent, gone_ids + kept_ids) == set(kept_ids)
-    assert _ids(db, RecordTriggerRun, gone_runs + kept_runs) == set(kept_runs)
-    audit = _swept_audit(db)
-    assert {(row.entity_type, row.entity_id, row.action) for row in audit} == {
-        ("record_trigger_runs", run_id, AuditAction.DELETE) for run_id in gone_runs
-    }
-    assert {row.actor_label for row in audit} == {"Scheduled retention"}
+    assert _ids(db, RecordEvent, gone_ids + kept_ids) == set(kept_ids)
+    assert _ids(db, AutomationRun, [gate_run.id]) == {gate_run.id}
+    # Events and runs are queue state: the sweep writes no audit rows for them.
+    assert _swept_audit(db) == []
 
 
 @pytest.mark.parametrize(
     ("child_state", "child_age", "chain_goes"),
     [
-        pytest.param(TriggerEventState.PENDING, -DAY, False, id="unfinished-child"),
+        pytest.param(RecordEventState.PENDING, -DAY, False, id="unfinished-child"),
         # K7: DBI-4 keeps the old root for as long as its younger child stays.
-        pytest.param(TriggerEventState.FAILED, 31 * DAY, False, id="younger-failed-child"),
-        pytest.param(TriggerEventState.SUCCEEDED, 31 * DAY, True, id="finished-old-child"),
+        pytest.param(RecordEventState.FAILED, 31 * DAY, False, id="younger-failed-child"),
+        pytest.param(RecordEventState.SUCCEEDED, 31 * DAY, True, id="finished-old-child"),
     ],
 )
 def test_an_old_root_stays_while_a_child_references_it_dbi4(
     world: _World,
     monkeypatch: pytest.MonkeyPatch,
-    child_state: TriggerEventState,
+    child_state: RecordEventState,
     child_age: timedelta,
     chain_goes: bool,
 ) -> None:
     db = world.db
-    root = _event(world, TriggerEventState.SUCCEEDED, 60 * DAY)
+    root = _event(world, RecordEventState.SUCCEEDED, 60 * DAY)
     child = _event(world, child_state, child_age, root=root)
     ids = [root.id, child.id]
 
     sweep(db, monkeypatch)
 
-    assert _ids(db, RecordTriggerEvent, ids) == (set() if chain_goes else set(ids))
+    assert _ids(db, RecordEvent, ids) == (set() if chain_goes else set(ids))
 
 
 def _notification(
@@ -251,46 +257,6 @@ def test_notifications_age_from_creation_by_read_state_and_each_delete_is_audite
     assert sorted(deleted) == sorted([*gone, backup_id])
 
 
-def _test_run(
-    db: Session, document_id: UUID, org_id: UUID, age: timedelta, *, cleared: bool = False
-) -> UUID:
-    created = NOW - age
-    run = SandboxTestRun(
-        org_id=org_id,
-        document_id=document_id,
-        document_revision=1,
-        document_hash="0" * 64,
-        module_id="requests",
-        input_values={},
-        event={},
-        result={},
-        result_byte_count=0,
-        created_at=created,
-        is_deleted=cleared,
-        deleted_at=created if cleared else None,
-    )
-    db.add(run)
-    db.flush()
-    return run.id
-
-
-def test_a_document_keeps_its_latest_20_live_test_runs_and_loses_cleared_ones(
-    integration_db: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    db = integration_db
-    org = organization(db)
-    document = create_document(db, org)
-    live = [_test_run(db, document.id, org.id, (index + 1) * DAY) for index in range(22)]
-    # Newest of all: a cleared run neither stays nor takes one of the 20 places.
-    cleared = [_test_run(db, document.id, org.id, SECOND, cleared=True)]
-
-    sweep(db, monkeypatch)
-
-    assert _ids(db, SandboxTestRun, [*live, *cleared]) == set(live[:20])
-    deleted = [row.entity_id for row in _swept_audit(db) if row.entity_type == "sandbox_test_runs"]
-    assert sorted(deleted) == sorted([*live[20:], *cleared])
-
-
 def test_a_commit_holds_at_most_50_audited_rows(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -298,14 +264,14 @@ def test_a_commit_holds_at_most_50_audited_rows(
     assert retention.AUDITED_BATCH < MAX_INVALIDATIONS_PER_COMMIT
     db = world.db
     for _index in range(60):
-        _run(world, _event(world, TriggerEventState.SUCCEEDED, 31 * DAY))
+        _event(world, RecordEventState.SUCCEEDED, 31 * DAY)
         _notification(world, 91 * DAY)
 
     sweep(db, monkeypatch)
 
     per_commit = Counter(row.request_id for row in _swept_audit(db))
-    assert sorted(per_commit.values()) == [10, 10, 50, 50]
-    assert db.scalar(select(func.count()).select_from(RecordTriggerEvent)) == 0
+    assert sorted(per_commit.values()) == [10, 50]
+    assert db.scalar(select(func.count()).select_from(RecordEvent)) == 0
 
 
 def test_a_wake_stops_at_its_batch_limit_and_when_the_worker_stops(
@@ -335,17 +301,15 @@ def test_a_due_event_that_has_waited_stops_the_sweep(
 ) -> None:
     # K3: the burst delay depends on machine load, so the test owns the rule that causes it.
     db = world.db
-    old = _event(world, TriggerEventState.SUCCEEDED, 31 * DAY)
-    run = _run(world, old)
+    old = _event(world, RecordEventState.SUCCEEDED, 31 * DAY)
     notification = _notification(world, 91 * DAY)
-    old_id, run_id = old.id, run.id
-    _event(world, TriggerEventState.PENDING, waited)
+    old_id = old.id
+    _event(world, RecordEventState.PENDING, waited)
 
     sweep(db, monkeypatch)
 
     remaining = 0 if swept else 1
-    assert len(_ids(db, RecordTriggerEvent, [old_id])) == remaining
-    assert len(_ids(db, RecordTriggerRun, [run_id])) == remaining
+    assert len(_ids(db, RecordEvent, [old_id])) == remaining
     assert len(_ids(db, InAppNotification, [notification])) == remaining
 
 
@@ -353,7 +317,7 @@ def test_a_held_retention_lock_stops_the_sweep(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = world.db
-    old = _event(world, TriggerEventState.SUCCEEDED, 31 * DAY)
+    old = _event(world, RecordEventState.SUCCEEDED, 31 * DAY)
     old_id = old.id
     name = f"{retention._LOCK_NAME}:{world.module.org_id}"
     other_process = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"])
@@ -361,10 +325,10 @@ def test_a_held_retention_lock_stops_the_sweep(
         with other_process.connect() as connection:
             connection.scalar(select(func.pg_advisory_lock(func.hashtextextended(name, 0))))
             sweep(db, monkeypatch)
-            assert _ids(db, RecordTriggerEvent, [old_id]) == {old_id}
+            assert _ids(db, RecordEvent, [old_id]) == {old_id}
             connection.scalar(select(func.pg_advisory_unlock(func.hashtextextended(name, 0))))
         sweep(db, monkeypatch)
-        assert _ids(db, RecordTriggerEvent, [old_id]) == set()
+        assert _ids(db, RecordEvent, [old_id]) == set()
     finally:
         other_process.dispose()
 
@@ -387,9 +351,9 @@ def engines() -> Iterator[tuple[Engine, Engine]]:
 
 
 def _committed_event(
-    db: Session, module: Module, record: Record, state: TriggerEventState, at: datetime
+    db: Session, module: Module, record: Record, state: RecordEventState, at: datetime
 ) -> UUID:
-    event = RecordTriggerEvent(
+    event = RecordEvent(
         org_id=module.org_id,
         record_id=record.id,
         module_id=module.id,
@@ -495,24 +459,16 @@ def test_an_open_sweep_transaction_does_not_block_a_claim_and_its_run(
     # while the sweep holds them. A later wake goes through the worker on real organizations.
     owner, runtime = engines
     with AuditSession(bind=owner, expire_on_commit=False) as db:
-        baseline = document_baseline(db)
-        actor, module, _fields, definition = publish_trigger(db)
+        dept = add_department(db, f"Retention {uuid7().hex[-8:]}")
+        module = add_module(db, dept, f"Records {uuid7().hex[-8:]}")
         record = Record(org_id=module.org_id, module_id=module.id, data={})
         db.add(record)
         db.flush()
         long_ago = utc_now() - 40 * DAY
-        finished = _committed_event(db, module, record, TriggerEventState.SUCCEEDED, long_ago)
-        run = RecordTriggerRun(
-            org_id=module.org_id,
-            event_id=finished,
-            trigger_id=definition.id,
-            state="skipped",
-            details={},
-        )
-        db.add(run)
-        due = _committed_event(db, module, record, TriggerEventState.PENDING, utc_now())
+        finished = _committed_event(db, module, record, RecordEventState.SUCCEEDED, long_ago)
+        due = _committed_event(db, module, record, RecordEventState.PENDING, utc_now())
         db.commit()
-        org_id, run_id = module.org_id, run.id
+        org_id = module.org_id
 
     try:
         with AuditSession(bind=runtime) as sweeping:
@@ -520,8 +476,7 @@ def test_an_open_sweep_transaction_does_not_block_a_claim_and_its_run(
             sweeping.info[AUDIT_CONTEXT_KEY] = AuditContext(
                 request_id=uuid7(), request_method="RETENTION", request_path="/internal/test"
             )
-            assert retention.trim_trigger_runs(sweeping, utc_now()) == 1
-            assert retention.trim_trigger_events(sweeping, utc_now()) == 1
+            assert retention.trim_record_events(sweeping, utc_now()) == 1
 
             with _lane_session(runtime, org_id) as lane:
                 claims = claim_due_events(lane)
@@ -533,8 +488,7 @@ def test_an_open_sweep_transaction_does_not_block_a_claim_and_its_run(
             sweeping.commit()
 
         with AuditSession(bind=owner) as db:
-            assert db.get(RecordTriggerRun, run_id) is None
-            old_again = _committed_event(db, module, record, TriggerEventState.SUCCEEDED, long_ago)
+            old_again = _committed_event(db, module, record, RecordEventState.SUCCEEDED, long_ago)
             db.commit()
             monkeypatch.setattr(worker_module, "get_engine", lambda: runtime)
             ReportSchedulingWorker(
@@ -542,27 +496,23 @@ def test_an_open_sweep_transaction_does_not_block_a_claim_and_its_run(
             ).run_retention_once()
             events = dict(
                 db.execute(
-                    select(RecordTriggerEvent.id, RecordTriggerEvent.state).where(
-                        RecordTriggerEvent.id.in_([finished, old_again, due])
+                    select(RecordEvent.id, RecordEvent.state).where(
+                        RecordEvent.id.in_([finished, old_again, due])
                     )
                 ).all()
             )
-        assert events == {due: TriggerEventState.SUCCEEDED}
+        assert events == {due: RecordEventState.SUCCEEDED}
     finally:
         with owner.begin() as connection:
-            connection.execute(delete(RecordTriggerRun).where(RecordTriggerRun.org_id == org_id))
             connection.execute(
-                delete(RecordTriggerEvent).where(RecordTriggerEvent.org_id == org_id)
+                delete(RecordEvent).where(RecordEvent.org_id == org_id)
             )
             connection.execute(delete(Record).where(Record.org_id == org_id))
             connection.execute(delete(AuditLog).where(AuditLog.org_id == org_id))
             connection.execute(
-                update(Department).where(Department.org_id == org_id).values(performed_by=actor.id)
+                delete(AutomationRun).where(AutomationRun.org_id == org_id)
             )
-        cleanup_committed_trigger(
-            owner,
-            actor_id=actor.id,
-            baseline=baseline,
-            module_id=module.id,
-            definition_id=definition.id,
-        )
+            connection.execute(delete(Automation).where(Automation.org_id == org_id))
+            connection.execute(delete(Module).where(Module.org_id == org_id))
+            connection.execute(delete(Department).where(Department.org_id == org_id))
+            connection.execute(delete(WorkspaceProfile).where(WorkspaceProfile.id == org_id))

@@ -1,18 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
-import type { SandboxDocumentV4 } from "../../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../../src/components/systems/sandbox/domain/document";
 import {
   SANDBOX_REQUEST_BODY_LIMIT_BYTES,
   createSandboxVersion,
   createSandboxPublicationPreview,
-  createSandboxTest,
   deleteSandboxVersion,
   encodeSandboxRequestBody,
   exportSandboxBundle,
   getSandboxVersion,
   importSandboxBundle,
-  listSandboxTriggerRuns,
-  listSandboxTests,
   listSandboxVersions,
   loadSandboxDocument,
   pruneSandboxVersions,
@@ -27,9 +24,9 @@ import { documentTextField } from "../../helpers/sandbox-fixtures";
 
 const versionId = "00000000-0000-4000-8000-000000000001";
 
-const document: SandboxDocumentV4 = {
+const document: SandboxDocument = {
   kind: "slateops-sandbox",
-  schemaVersion: 4,
+  schemaVersion: 5,
   design: {
     departments: [{ id: "operations", name: "Operations", closed: false }],
     modules: [
@@ -50,8 +47,6 @@ const document: SandboxDocumentV4 = {
       requests: { x: 24, y: 48, width: 280, height: 160 },
     },
   },
-  triggers: [],
-  scenarios: [],
 };
 
 const documentResponse = {
@@ -65,28 +60,18 @@ const documentResponse = {
   hasUnpublishedChanges: true,
 };
 
-const repairableDocument: SandboxDocumentV4 = {
+const repairableDocument: SandboxDocument = {
   ...document,
-  triggers: [
-    {
-      id: "notify-missing-module",
-      name: "Notify missing module",
-      enabled: true,
-      priority: 0,
-      trigger: { kind: "record-created", moduleId: "missing-module" },
-      conditionGroup: { operator: "all", conditions: [] },
-      actions: [
-        {
-          id: "notify",
-          kind: "notification",
-          message: "This draft needs repair",
-        },
-      ],
-    },
-  ],
+  design: {
+    ...document.design,
+    departments: [
+      { id: "operations", name: "Operations", closed: false },
+      { id: "operations", name: "Operations copy", closed: false },
+    ],
+  },
 };
 
-const documentWithVersions: SandboxDocumentV4 = {
+const documentWithVersions: SandboxDocument = {
   ...document,
   versions: [
     {
@@ -95,8 +80,6 @@ const documentWithVersions: SandboxDocumentV4 = {
       kind: "checkpoint",
       document: {
         design: document.design,
-        triggers: document.triggers,
-        scenarios: document.scenarios,
       },
       published: false,
       date: "2026-09-20T00:00:00Z",
@@ -151,38 +134,10 @@ test("normalizes nullable optional fields emitted by the backend document model"
         }>;
       }>;
     };
-    triggers: unknown[];
   };
   const field = backendDocument.design.modules[0]!.fields[0]!;
   field.description = null;
   field.config.maxLength = null;
-  backendDocument.triggers = [
-    {
-      id: "notify-open",
-      name: "Notify open request",
-      enabled: true,
-      priority: 0,
-      trigger: { kind: "record-created", moduleId: "requests" },
-      conditionGroup: {
-        operator: "all",
-        conditions: [
-          {
-            id: "is-open",
-            field: {
-              moduleId: "requests",
-              fieldId: "title",
-              relationshipId: null,
-            },
-            operator: "=",
-            value: { kind: "literal", value: "Open" },
-          },
-        ],
-      },
-      actions: [
-        { id: "notify", kind: "notification", message: "Request opened" },
-      ],
-    },
-  ];
   const mock = installFetch(() =>
     Response.json({ ...documentResponse, document: backendDocument }),
   );
@@ -201,15 +156,6 @@ test("normalizes nullable optional fields emitted by the backend document model"
             },
           ],
         },
-        triggers: [
-          {
-            conditionGroup: {
-              conditions: [
-                { field: { moduleId: "requests", fieldId: "title" } },
-              ],
-            },
-          },
-        ],
       },
     });
   } finally {
@@ -239,9 +185,9 @@ test("loads repairable drafts with server-reported semantic issues", async () =>
     document: repairableDocument,
     issues: [
       {
-        code: "trigger.trigger_module_missing",
-        message: "Trigger trigger module does not exist",
-        targetId: "notify-missing-module",
+        code: "department.id_duplicate",
+        message: "Duplicate department ID",
+        targetId: "operations",
       },
     ],
   };
@@ -603,7 +549,6 @@ test("uses the review and publish contract with a durable idempotency key", asyn
       modules: 1,
       fields: 0,
       relationships: 0,
-      triggers: 0,
     },
     warnings: [],
     blockers: [],
@@ -707,7 +652,6 @@ test("accepts calculated_field, guard, and automation needs_repair entries in pu
       modules: 0,
       fields: 1,
       relationships: 0,
-      triggers: 0,
     },
     warnings: [],
     blockers: [],
@@ -740,7 +684,6 @@ test("normalizes a publication blocker without a target from the backend", async
       modules: 0,
       fields: 0,
       relationships: 0,
-      triggers: 0,
     },
     warnings: [],
     blockers: [
@@ -818,7 +761,6 @@ test("parses department setup changes, their counts, and the name blocker", asyn
       modules: 0,
       fields: 0,
       relationships: 0,
-      triggers: 0,
     },
     warnings: [],
     blockers: [
@@ -880,7 +822,6 @@ test(
         modules: 0,
         fields: 0,
         relationships: 0,
-        triggers: 0,
       },
       warnings: [],
       blockers: [],
@@ -954,185 +895,3 @@ test(
     ).toBeNull();
   },
 );
-
-test("sends temporary Test inputs to the test endpoint without changing the Sandbox document", async () => {
-  const run = {
-    id: "00000000-0000-4000-8000-000000000003",
-    createdAt: "2026-09-21T00:01:00Z",
-    documentRevision: 7,
-    input: { moduleId: "requests", values: { title: "Check pump" } },
-    event: { kind: "field-changed", fieldId: "title" },
-    triggerIds: ["set-status"],
-    result: {
-      values: { title: "Check pump" },
-      routes: [],
-      triggerTraces: [],
-      issues: [],
-    },
-  };
-  const mock = installFetch(() => Response.json(run));
-  try {
-    await expect(
-      createSandboxTest({
-        expectedRevision: 7,
-        moduleId: "requests",
-        values: { title: "Check pump" },
-        event: { kind: "field-changed", fieldId: "title" },
-        triggerIds: ["set-status"],
-      }),
-    ).resolves.toEqual(run);
-    expect(mock.requests[0].input).toBe("/api/sandbox/tests");
-    expect(mock.requests[0].init?.body).toBe(
-      JSON.stringify({
-        expectedRevision: 7,
-        moduleId: "requests",
-        values: { title: "Check pump" },
-        event: { kind: "field-changed", fieldId: "title" },
-        triggerIds: ["set-status"],
-      }),
-    );
-    expect(document).not.toHaveProperty("testInput");
-  } finally {
-    mock.restore();
-  }
-});
-
-test("accepts a daily Test response where the backend serializes weekday as null", async () => {
-  const run = {
-    id: "00000000-0000-4000-8000-000000000006",
-    createdAt: "2026-09-21T00:01:00Z",
-    documentRevision: 7,
-    input: { moduleId: "requests", values: { title: "Check pump" } },
-    event: {
-      kind: "schedule",
-      frequency: "daily",
-      time: "09:00",
-      weekday: null,
-    },
-    triggerIds: null,
-    result: {
-      values: { title: "Check pump" },
-      routes: [],
-      triggerTraces: [],
-      issues: [],
-    },
-  };
-  const mock = installFetch(() => Response.json({ items: [run], total: 1 }));
-  try {
-    await expect(listSandboxTests()).resolves.toEqual({
-      items: [
-        {
-          ...run,
-          event: { kind: "schedule", frequency: "daily", time: "09:00" },
-        },
-      ],
-      total: 1,
-    });
-  } finally {
-    mock.restore();
-  }
-});
-
-test(
-  "the Test run list returns the stored-run total and refuses a list without it",
-  { tag: "@UX-C27" },
-  async () => {
-    let calls = 0;
-    const mock = installFetch(() =>
-      calls++ === 0
-        ? Response.json({
-            items: [],
-            limit: 50,
-            offset: 0,
-            count: 0,
-            total: 49,
-            hasMore: false,
-          })
-        : Response.json({ items: [] }),
-    );
-    try {
-      await expect(listSandboxTests({ limit: 50 })).resolves.toEqual({
-        items: [],
-        total: 49,
-      });
-      await expect(listSandboxTests({ limit: 50 })).rejects.toBeInstanceOf(
-        ApiContractError,
-      );
-    } finally {
-      mock.restore();
-    }
-  },
-);
-
-test("loads bounded recent published trigger activity", async () => {
-  const run = {
-    id: "00000000-0000-4000-8000-000000000004",
-    createdAt: "2026-09-21T00:02:00Z",
-    triggerId: "00000000-0000-4000-8000-000000000005",
-    triggerName: "Set request status",
-    eventKind: "field-changed",
-    state: "succeeded",
-    details: { actionsApplied: 1, recordsMatched: 1 },
-    attempts: 1,
-  };
-  const mock = installFetch(() =>
-    Response.json({
-      items: [run],
-      limit: 20,
-      offset: 0,
-      count: 1,
-      total: 1,
-      hasMore: false,
-    }),
-  );
-  try {
-    await expect(listSandboxTriggerRuns()).resolves.toEqual({
-      items: [run],
-      limit: 20,
-      offset: 0,
-      count: 1,
-      total: 1,
-      hasMore: false,
-    });
-    expect(mock.requests[0]).toMatchObject({
-      input: "/api/sandbox/trigger-runs?limit=20&offset=0",
-      init: { cache: "no-store" },
-    });
-    expect(() => listSandboxTriggerRuns({ limit: 51 })).toThrow(
-      "Trigger run limit must be between 1 and 50",
-    );
-  } finally {
-    mock.restore();
-  }
-});
-
-test("trigger runs read a capped page with its cursor", async () => {
-  const run = {
-    id: "00000000-0000-4000-8000-000000000701",
-    createdAt: "2026-11-09T12:00:00Z",
-    triggerId: "00000000-0000-4000-8000-000000000702",
-    triggerName: "Notify the owner",
-    eventKind: "record-created",
-    state: "succeeded",
-    details: {},
-    attempts: 1,
-  };
-  const mock = installFetch(() =>
-    Response.json({
-      items: [run],
-      limit: 1,
-      offset: 0,
-      count: 1,
-      total: 10_000,
-      totalIsCapped: true,
-      hasMore: true,
-      nextCursor: "cursor-after-1",
-    }),
-  );
-  try {
-    const page = await listSandboxTriggerRuns({ limit: 1 });
-    expect(page.items).toEqual([run]);
-  } finally {
-    mock.restore();
-  }
-});

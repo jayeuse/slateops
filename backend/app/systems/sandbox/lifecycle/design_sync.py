@@ -41,7 +41,6 @@ def binding_identity(binding: SandboxBinding) -> dict[str, object]:
             "department_id",
             "module_id",
             "field_id",
-            "trigger_id",
             "is_deleted",
             "deleted_at",
             "updated_at",

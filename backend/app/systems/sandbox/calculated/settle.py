@@ -47,7 +47,7 @@ from app.systems.sandbox.calculated.settle_effects import stored_decimal as _sto
 from app.systems.sandbox.calculated.settle_effects import write_raw_value as _write_raw_value
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 
 
@@ -57,7 +57,7 @@ class RecordChange:
 
     record: Record
     previous_data: dict[str, Any] | None = None
-    event: RecordTriggerEvent | None = None
+    event: RecordEvent | None = None
     old_parent_ids: tuple[UUID, ...] = ()
     # True only for a write that makes the record; status paths judge it as a start.
     created: bool = False

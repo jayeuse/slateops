@@ -13,7 +13,6 @@ export const SANDBOX_LIMITS = {
   fields: 5_000,
   relationships: 1_000,
   relationshipMappings: 1_000,
-  rules: 500,
   versions: 50,
   nameCharacters: 80,
   textCharacters: 1_000,

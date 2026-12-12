@@ -6,7 +6,7 @@ import type { SandboxValidationIssue } from "./validation-types";
 // already has. Each row has one action, which the Designer runs by its kind.
 
 export type BuildAttentionKind =
-  "unpublished" | "triggersOff" | "emptyModules" | "overlaps" | "issue";
+  "unpublished" | "emptyModules" | "overlaps" | "issue";
 
 export type BuildAttentionItem = {
   /** Stable across renders, for the row key. */
@@ -19,7 +19,7 @@ export type BuildAttentionItem = {
   /** The action's one word (or short phrase). */
   verb: string;
   tone: "warn" | "info";
-  /** The first trigger that is off, or the first module with no fields. */
+  /** The first module with no fields. */
   target: string | null;
   /** The publish blocker an issue row opens. */
   issue: SandboxValidationIssue | null;
@@ -37,9 +37,9 @@ const counted = (count: number, one: string, many: string) =>
   count === 1 ? one : many;
 
 /**
- * The rows, in this order: unpublished changes, triggers that are off,
- * modules with no fields, overlapping frames or tables, then each publish
- * blocker. A design with none of these has no rows ("All clear").
+ * The rows, in this order: unpublished changes, modules with no fields,
+ * overlapping frames or tables, then each publish blocker. A design with
+ * none of these has no rows ("All clear").
  */
 export function buildAttentionItems({
   design,
@@ -47,7 +47,7 @@ export function buildAttentionItems({
   overlapping,
   issues,
 }: {
-  design: Pick<Design, "modules" | "rules">;
+  design: Pick<Design, "modules">;
   unpublished: boolean;
   overlapping: boolean;
   issues: readonly BuildAttentionIssue[];
@@ -62,18 +62,6 @@ export function buildAttentionItems({
       verb: "Review",
       tone: "info",
       target: null,
-      issue: null,
-    });
-  const off = design.rules.filter((rule) => !rule.enabled);
-  if (off.length)
-    items.push({
-      key: "triggersOff",
-      kind: "triggersOff",
-      count: off.length,
-      text: counted(off.length, "trigger is off", "triggers are off"),
-      verb: "Show",
-      tone: "info",
-      target: off[0]!.id,
       issue: null,
     });
   const empty = design.modules.filter((item) => item.fields.length === 0);

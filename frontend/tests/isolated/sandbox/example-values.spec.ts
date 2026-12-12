@@ -8,11 +8,50 @@ import type {
   SandboxDocumentDesign,
   SandboxDocumentField,
 } from "../../../src/components/systems/sandbox/domain/document";
-import { ADMINISTRATOR_ID, context, field } from "./test-section-design";
+import type {
+  FieldConfig,
+  FieldTypeName,
+} from "../../../src/components/systems/sandbox/domain/model";
 
 // Example values (docs/specs/sandbox-ux-redesign.md TEST-3, N7, E4): valid
 // for each field and each linked target field, built from the field's
 // settings, never asked for unless no valid value exists.
+
+const typeNames: Record<FieldConfig["kind"], FieldTypeName> = {
+  text: "Text",
+  "long-text": "Long text",
+  email: "Email",
+  url: "URL",
+  number: "Number",
+  integer: "Integer",
+  date: "Date",
+  datetime: "Date/Time",
+  checkbox: "Checkbox",
+  select: "Select",
+  user: "User",
+};
+
+function field(
+  id: string,
+  name: string,
+  config: FieldConfig,
+  required = false,
+): SandboxDocumentField {
+  return {
+    id,
+    name,
+    type: typeNames[config.kind],
+    required,
+    closed: false,
+    config,
+  };
+}
+
+const ADMINISTRATOR_ID = "0b6a1f6e-3c1d-4d55-9a1e-2f1b7c9d8e01";
+const context = {
+  now: new Date(2026, 10, 10, 14, 37),
+  administratorId: ADMINISTRATOR_ID,
+};
 
 function design(
   fields: SandboxDocumentField[],

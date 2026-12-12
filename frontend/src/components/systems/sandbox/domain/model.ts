@@ -545,7 +545,6 @@ export const counts = (d: Design) =>
       "field",
     ),
     countOf(d.relationships.length, "relationship"),
-    countOf(d.rules.length, "trigger"),
   ].join(" · ");
 export function reorder<T>(items: T[], index: number, delta: number): T[] {
   const next = [...items];
@@ -673,7 +672,7 @@ export function changesFrom(
     changes.push("Module order changed");
 
   const compareNamedGroup = <T extends { id: string; name: string }>(
-    name: "Relationship" | "Trigger",
+    name: "Relationship",
     before: T[],
     after: T[],
   ) => {
@@ -688,7 +687,6 @@ export function changesFrom(
     if (orderChanged(before, after)) changes.push(`${name} order changed`);
   };
   compareNamedGroup("Relationship", previous.relationships, next.relationships);
-  compareNamedGroup("Trigger", previous.rules, next.rules);
   if (
     JSON.stringify(previous.layout ?? compactDefaultLayout) !==
     JSON.stringify(next.layout ?? compactDefaultLayout)

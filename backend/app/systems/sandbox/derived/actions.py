@@ -31,14 +31,12 @@ _COUNT_KEYS = {
     "module": "modules",
     "field": "fields",
     "relationship": "relationships",
-    "trigger": "triggers",
     "group": "groups",
     "dashboard": "dashboards",
     "board": "boards",
     "category": "categories",
     "channel": "channels",
-    # A needs_repair entry is about a field; it counts under the field summary
-    # (PublicationCounts stays as pinned by test_sd_c1's frozen dump).
+    # A needs_repair entry is about a field; it counts under the field summary.
     "calculated_field": "fields",
 }
 

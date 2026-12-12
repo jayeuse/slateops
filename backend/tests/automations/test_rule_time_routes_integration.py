@@ -33,7 +33,7 @@ from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
 from tests.organization_scope_support import scoped_override
@@ -652,12 +652,12 @@ def test_run_response_allows_null_record_id_and_desk_blocks_time_routes_ac_t16(
         actions=[{"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}],
         position=0,
     )
-    ev = RecordTriggerEvent(
+    ev = RecordEvent(
         org_id=w.org.id,
         module_id=w.products.id,
         record_id=None,
         event_kind="rule-schedule",
-        state=TriggerEventState.SUCCEEDED,
+        state=RecordEventState.SUCCEEDED,
         next_attempt_at=datetime.now(UTC),
     )
     w.db.add(rule)

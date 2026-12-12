@@ -57,7 +57,6 @@ from app.systems.sandbox.publications.structure_mutations import (
     sync_module_access_departments,
     sync_module_chart_departments,
 )
-from app.systems.sandbox.publications.trigger_mutations import apply_record_triggers
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
@@ -214,10 +213,6 @@ def apply_publication(
     )
     db.add(publication)
     db.flush()
-    apply_record_triggers(
-        db, document, bindings, modules, fields, publication.id, version.id,
-        plan.workspace_timezone, actor_id,
-    )
     require_publish_growth(db, counts_before)
     _validate_schemas(db, modules)
     _assert_no_record_or_edge_changes(db)

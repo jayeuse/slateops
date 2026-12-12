@@ -173,7 +173,7 @@ def test_database_commit_precedes_private_storage_cleanup(monkeypatch) -> None:
     assert statements.index("DELETE FROM public.files") < statements.index(
         "DELETE FROM public.records"
     )
-    assert statements.index("DELETE FROM public.sandbox_test_runs") < statements.index(
+    assert statements.index("DELETE FROM public.record_events") < statements.index(
         "DELETE FROM public.sandbox_versions"
     )
     assert statements.index("DELETE FROM public.sandbox_versions") < statements.index(

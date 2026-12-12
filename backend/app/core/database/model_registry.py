@@ -114,13 +114,6 @@ from app.systems.sandbox.lifecycle.models import (  # noqa: F401
 )
 from app.systems.sandbox.modules.models import Module  # noqa: F401
 from app.systems.sandbox.publications.models import SandboxBinding, SandboxPublication  # noqa: F401
-from app.systems.sandbox.record_triggers.models import (  # noqa: F401
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-    RecordTriggerEvent,
-    RecordTriggerRun,
-)
+from app.systems.sandbox.record_events.models import RecordEvent  # noqa: F401
 from app.systems.sandbox.records.models import Record  # noqa: F401
 from app.systems.sandbox.relationships.models import RelationshipEdge  # noqa: F401
-from app.systems.sandbox.test_runs.models import SandboxTestRun  # noqa: F401

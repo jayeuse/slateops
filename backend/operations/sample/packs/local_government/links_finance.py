@@ -32,7 +32,7 @@ from operations.sample.packs.local_government.realism import (
 )
 from operations.sample.realism import skewed_parent
 
-# The trigger inputs: records that start one step before the change the live run makes.
+# The automation inputs: records that start one step before the change the live run makes.
 VERIFIED_APPLICATION = 2
 EVALUATED_PERMIT = 2
 APPROVED_REQUEST = 2

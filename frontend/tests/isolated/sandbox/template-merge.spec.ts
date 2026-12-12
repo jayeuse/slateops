@@ -42,7 +42,7 @@ function ordersModule(): Module {
   };
 }
 
-/** A design that already has Sales, with a module, a link, and a trigger. */
+/** A design that already has Sales, with a module and a link. */
 function designWithSales(): Design {
   return {
     departments: [{ id: "sales", name: "Sales", closed: false }],
@@ -60,16 +60,7 @@ function designWithSales(): Design {
         fieldMappings: [],
       },
     ],
-    rules: [
-      {
-        id: "orders-notice",
-        name: "Orders notice",
-        trigger: "Record created",
-        condition: "Always",
-        action: "Notify",
-        enabled: true,
-      },
-    ],
+    rules: [],
     layout: {
       sales: { x: 48, y: 48, width: 680, height: 180 },
       orders: { x: 90, y: 104, width: 232, height: 60 },
@@ -210,13 +201,13 @@ test("the Sales preview lists its modules with their first fields and its own li
     "Opportunity sales orders",
   ]);
   expect(templateDepartmentSummary(department)).toBe(
-    "Adds 3 modules and 3 links, without triggers.",
+    "Adds 3 modules and 3 links.",
   );
   expect(
     templateDepartmentSummary(
       templateDepartment("Inventory & procurement", "Finance controls"),
     ),
-  ).toBe("Adds 1 module, without triggers.");
+  ).toBe("Adds 1 module.");
 });
 
 // UX-C13 (FAST-7, A2)
@@ -231,11 +222,10 @@ test("adding Sales from a template keeps every existing element and adds a renam
   if (!result.ok) throw new Error(result.reason);
   const next = result.design;
 
-  // Every existing element is unchanged, the trigger list included.
+  // Every existing element is unchanged.
   expect(next.departments.slice(0, 1)).toEqual(before.departments);
   expect(next.modules.slice(0, 2)).toEqual(before.modules);
   expect(next.relationships.slice(0, 1)).toEqual(before.relationships);
-  expect(next.rules).toEqual(before.rules);
   for (const id of ["sales", "orders", "customers"])
     expect(next.layout?.[id]).toEqual(before.layout?.[id]);
 

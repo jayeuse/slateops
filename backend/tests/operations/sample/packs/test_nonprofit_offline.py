@@ -9,7 +9,7 @@ from datetime import date
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from operations.sample.board_text import post_text
 from operations.sample.controls.actions import plan_controls
-from operations.sample.packs.nonprofit import PACK
+from operations.sample.packs.nonprofit import PACK, automations
 from operations.sample.scenario import build_dataset
 from tests.operations.sample.test_sample_text import (
     MARKERS,
@@ -87,8 +87,8 @@ def test_all_fairhaven_generated_text_passes_the_marker_and_brand_rules() -> Non
     values += [text for module in PACK.catalog.modules
                for text in (module.name, *(f.name for f in module.fields),
                             *(label for f in module.fields for label in f.options))]  # fmt: skip
-    document = SandboxDocument.model_validate(dataset.document)
-    values += [trigger.name for trigger in document.triggers]
+    SandboxDocument.model_validate(dataset.document)
+    values += [rule.name for rule in automations.AUTOMATIONS]
     assert [value for value in values if _marked(value)] == []
     assert [value for value in values
             if any(brand.lower() in value.lower() for brand in REAL_BRANDS)] == []  # fmt: skip

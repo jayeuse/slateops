@@ -182,8 +182,8 @@ class Settings(EnvironmentSettings):
     # and publisher connections, file budget and automation threads.
     api_workers: int = Field(default=1, ge=1, le=8, validation_alias="API_WORKERS")
 
-    # Automation (record trigger) threads; each holds one pooled connection while it works.
-    trigger_workers: int = Field(default=4, ge=1, le=16, validation_alias="TRIGGER_WORKERS")
+    # Automation record-event threads; each holds one pooled connection while it works.
+    automation_workers: int = Field(default=4, ge=1, le=16, validation_alias="AUTOMATION_WORKERS")
 
     @field_validator("slateops_app_private_subnet", mode="before")
     @classmethod

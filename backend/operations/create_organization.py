@@ -130,7 +130,7 @@ def provision(
         db.flush()
         scope_session(db, org.id)
         document, digest, size = canonical_document(Document(
-            kind="slateops-sandbox", schema_version=4, design=DesignDocument(),
+            kind="slateops-sandbox", schema_version=5, design=DesignDocument(),
         ))
         db.add(SandboxDocument(
             org_id=org.id, document=document, content_hash=digest, byte_count=size

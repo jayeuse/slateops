@@ -55,7 +55,7 @@ from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.lifecycle.schemas import LifecycleTargetType
 from app.systems.sandbox.lifecycle.service import close_lifecycle, purge_lifecycle
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from tests.calculated.test_repair_lifecycle_integration import _published_paylist
 from tests.conftest import guarded_create_engine
 from tests.licensing.support import development_public_key, install, license_text
@@ -761,12 +761,12 @@ def test_module_purge_deletes_automations_runs_posts_and_notices(
         enabled=False,
         position=0,
     )
-    ev = RecordTriggerEvent(
+    ev = RecordEvent(
         org_id=world.org_id,
         module_id=world.module.id,
         record_id=world.record.id,
         event_kind="record-created",
-        state=TriggerEventState.SUCCEEDED,
+        state=RecordEventState.SUCCEEDED,
         next_attempt_at=datetime.now(UTC),
     )
     db.add_all([auto, ev])

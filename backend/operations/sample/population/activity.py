@@ -18,16 +18,14 @@ from operations.sample.catalog import JsonValue
 from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
 from operations.sample.episodes import SampleSession
 from operations.sample.history import RecordHistory, plan_history
-from operations.sample.population.run import SamplePopulationError, _api, _api_id, _record_if_match
-from operations.sample.population.triggers import (
+from operations.sample.population.automations import (
     _matches_conditions,
     _module_defaults,
-    _trigger_action_field,
-    _trigger_action_value,
-    _trigger_by_key,
-    _trigger_conditions,
-    _trigger_module_id,
+    automation_action,
+    automation_conditions,
+    resolved_automations,
 )
+from operations.sample.population.run import SamplePopulationError, _api, _api_id, _record_if_match
 from operations.sample.verification.rejections import RejectionContext, run_rejection
 
 # A record-created automation updates its record just after the create. Linking waits
@@ -98,25 +96,21 @@ def create_data(
 def rule_candidates(
     dataset: SampleDataset, histories: Mapping[str, RecordHistory]
 ) -> dict[str, tuple[str, Any]]:
-    """Records whose create values fire a record-created rule: the field and value it sets."""
+    """Records whose create values fire a record-created automation: the field and value it sets."""
     candidates: dict[str, tuple[str, Any]] = {}
-    for key in dataset.organization.blueprint.record_created_trigger_keys:
-        trigger = _trigger_by_key(dataset, key)
-        module_key = next(
-            name
-            for name, value in dataset.module_ids.items()
-            if value == _trigger_module_id(trigger)
-        )
-        operator, conditions = _trigger_conditions(trigger)
-        defaults = _module_defaults(dataset, module_key)
-        action = (_trigger_action_field(trigger), _trigger_action_value(trigger))
+    resolved = resolved_automations(dataset)
+    for key in dataset.organization.blueprint.record_created_automation_keys:
+        item = resolved[key]
+        _match, conditions = automation_conditions(item)
+        defaults = _module_defaults(dataset, item.module_key)
+        action = automation_action(item)
         for record in dataset.records:
-            if record.module_key != module_key:
+            if record.module_key != item.module_key:
                 continue
             created = replace(
                 record, data=create_data(dataset, record, histories.get(record.logical_id))
             )
-            if _matches_conditions(created, conditions, defaults, operator=operator):
+            if _matches_conditions(created, conditions, defaults, operator=_match):
                 candidates[record.logical_id] = action
     return candidates
 
@@ -270,26 +264,20 @@ def _wait_for_followup_flags(
         client = clients.get(parent.creator_key)
         if client is None:
             raise SamplePopulationError("Follow-up parent writer is unavailable")
-        for key in dataset.organization.generators.trigger_keys:
-            trigger = _trigger_by_key(dataset, key)
-            event = trigger.get("trigger", {})
-            if (
-                trigger.get("enabled") is not True
-                or event.get("kind") == "schedule"
-                or _trigger_module_id(trigger) != dataset.module_ids[parent.module_key]
-            ):
+        for item in resolved_automations(dataset).values():
+            if item.module_key != parent.module_key:
                 continue
-            operator, conditions = _trigger_conditions(trigger)
+            match, conditions = automation_conditions(item)
             if not _matches_conditions(
-                parent, conditions, _module_defaults(dataset, parent.module_key), operator=operator
+                parent, conditions, _module_defaults(dataset, parent.module_key), operator=match
             ):
                 continue
-            action_field = _trigger_action_field(trigger)
+            action_field, action_value = automation_action(item)
             waits.wait(
                 client,
                 _api_id(records[parent_id]),
                 field_ids[parent.module_key][action_field],
-                _trigger_action_value(trigger),
+                action_value,
                 required=True,
             )
 

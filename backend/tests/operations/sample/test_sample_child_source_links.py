@@ -41,7 +41,7 @@ def _pack(*, clerk_reads_requests: bool = True):
             parent_indices=lambda _pack, _key, child, counts: (child % counts["requests"],),
         ),
         history=replace(pack.history, status_paths={}, target_share=0.0),
-        blueprint=replace(pack.blueprint, record_created_trigger_keys=()),
+        blueprint=replace(pack.blueprint, record_created_automation_keys=()),
         rejections=replace(pack.rejections, activity_cases=()),
     )
 

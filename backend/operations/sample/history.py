@@ -43,8 +43,8 @@ def status_label(dataset: SampleDataset, module_key: str, data: Mapping[str, obj
 def _eligible(dataset: SampleDataset) -> list[tuple[str, str, tuple[str, ...]]]:
     rules = dataset.organization.history
     protected = rules.protected_records | {
-        dataset.organization.blueprint.trigger_mutation(dataset, key)[0]
-        for key in dataset.organization.blueprint.patch_trigger_keys
+        dataset.organization.blueprint.automation_mutation(dataset, key)[0]
+        for key in dataset.organization.blueprint.patch_automation_keys
     }
     eligible = []
     for record in dataset.records:

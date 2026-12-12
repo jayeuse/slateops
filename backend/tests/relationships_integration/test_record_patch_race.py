@@ -124,7 +124,7 @@ def test_two_saves_with_the_same_if_match_keep_only_the_winner(
         assert (
             _count(
                 fixture,
-                "SELECT count(*) FROM public.record_trigger_events WHERE record_id = :id",
+                "SELECT count(*) FROM public.record_events WHERE record_id = :id",
                 id=record_id,
             )
             == 1
@@ -132,7 +132,7 @@ def test_two_saves_with_the_same_if_match_keep_only_the_winner(
     finally:
         with fixture.owner_engine.begin() as connection:
             connection.execute(
-                text("DELETE FROM public.record_trigger_events WHERE record_id = :id"),
+                text("DELETE FROM public.record_events WHERE record_id = :id"),
                 {"id": record_id},
             )
             connection.execute(text("DELETE FROM public.fields WHERE id = :id"), {"id": label_id})

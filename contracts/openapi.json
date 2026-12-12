@@ -440,21 +440,6 @@
         "title": "ActiveJobCount",
         "type": "object"
       },
-      "AddedEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "const": "record-created",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "AddedEvent",
-        "type": "object"
-      },
       "AdminSessionCollectionItem": {
         "additionalProperties": false,
         "properties": {
@@ -1134,34 +1119,6 @@
           "skipped_locked_keys"
         ],
         "title": "ApplyResultItem",
-        "type": "object"
-      },
-      "AssignTaskAction": {
-        "additionalProperties": false,
-        "properties": {
-          "assignee": {
-            "maxLength": 1000,
-            "title": "Assignee",
-            "type": "string"
-          },
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "assign-task",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "assignee"
-        ],
-        "title": "AssignTaskAction",
         "type": "object"
       },
       "AssignableUserResponse": {
@@ -6136,76 +6093,6 @@
         "title": "CategorySummary",
         "type": "object"
       },
-      "ChangedFieldEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
-          },
-          "kind": {
-            "const": "field-changed",
-            "title": "Kind",
-            "type": "string"
-          },
-          "previousValue": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Previousvalue"
-          }
-        },
-        "required": [
-          "kind",
-          "fieldId"
-        ],
-        "title": "ChangedFieldEvent",
-        "type": "object"
-      },
-      "ChannelMessageAction": {
-        "additionalProperties": false,
-        "properties": {
-          "channel": {
-            "maxLength": 1000,
-            "title": "Channel",
-            "type": "string"
-          },
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "channel-message",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "channel"
-        ],
-        "title": "ChannelMessageAction",
-        "type": "object"
-      },
       "ChannelPatch": {
         "additionalProperties": false,
         "properties": {
@@ -7429,33 +7316,6 @@
         "title": "CommsSearchSort",
         "type": "string"
       },
-      "ConditionGroup": {
-        "additionalProperties": false,
-        "properties": {
-          "conditions": {
-            "items": {
-              "$ref": "#/components/schemas/TriggerCondition"
-            },
-            "maxItems": 20,
-            "title": "Conditions",
-            "type": "array"
-          },
-          "operator": {
-            "enum": [
-              "all",
-              "any"
-            ],
-            "title": "Operator",
-            "type": "string"
-          }
-        },
-        "required": [
-          "operator",
-          "conditions"
-        ],
-        "title": "ConditionGroup",
-        "type": "object"
-      },
       "ConditionLiteral": {
         "additionalProperties": false,
         "properties": {
@@ -7845,44 +7705,6 @@
         "title": "CopyValueSpec",
         "type": "object"
       },
-      "CreateRecordAction": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "create-record",
-            "title": "Kind",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "values": {
-            "items": {
-              "$ref": "#/components/schemas/CreateRecordValue"
-            },
-            "maxItems": 5000,
-            "title": "Values",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "moduleId",
-          "values"
-        ],
-        "title": "CreateRecordAction",
-        "type": "object"
-      },
       "CreateRecordActionInput": {
         "additionalProperties": false,
         "properties": {
@@ -7933,41 +7755,6 @@
           "module_id"
         ],
         "title": "CreateRecordActionInput",
-        "type": "object"
-      },
-      "CreateRecordValue": {
-        "additionalProperties": false,
-        "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
-          },
-          "value": {
-            "discriminator": {
-              "mapping": {
-                "field-reference": "#/components/schemas/FieldReferenceValue",
-                "literal": "#/components/schemas/LiteralValue"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/LiteralValue"
-              },
-              {
-                "$ref": "#/components/schemas/FieldReferenceValue"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "fieldId",
-          "value"
-        ],
-        "title": "CreateRecordValue",
         "type": "object"
       },
       "CreateRecordValueInput": {
@@ -8904,7 +8691,7 @@
             "type": "string"
           },
           "date_field": {
-            "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+            "$ref": "#/components/schemas/FieldReference"
           },
           "definition": {
             "$ref": "#/components/schemas/QueryDefinition"
@@ -8917,7 +8704,7 @@
           "measure": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -11366,35 +11153,6 @@
         "title": "Feature",
         "type": "string"
       },
-      "FieldChangedTrigger": {
-        "additionalProperties": false,
-        "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
-          },
-          "kind": {
-            "const": "field-changed",
-            "title": "Kind",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "moduleId",
-          "fieldId"
-        ],
-        "title": "FieldChangedTrigger",
-        "type": "object"
-      },
       "FieldListResponse": {
         "properties": {
           "items": {
@@ -11438,46 +11196,23 @@
         "title": "FieldMapping",
         "type": "object"
       },
-      "FieldReferenceValue": {
+      "FieldReference": {
         "additionalProperties": false,
         "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
+          "expected_type": {
+            "$ref": "#/components/schemas/FieldType"
           },
-          "kind": {
-            "const": "field-reference",
-            "title": "Kind",
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
             "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "relationshipId": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relationshipid"
           }
         },
         "required": [
-          "moduleId",
-          "fieldId",
-          "kind"
+          "field_id",
+          "expected_type"
         ],
-        "title": "FieldReferenceValue",
+        "title": "FieldReference",
         "type": "object"
       },
       "FieldResponse": {
@@ -12388,7 +12123,7 @@
             "$ref": "#/components/schemas/QueryDefinition"
           },
           "dimension": {
-            "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+            "$ref": "#/components/schemas/FieldReference"
           },
           "limit": {
             "default": 12,
@@ -12400,7 +12135,7 @@
           "measure": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -12452,7 +12187,7 @@
           "date_field": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -12463,7 +12198,7 @@
             "$ref": "#/components/schemas/QueryDefinition"
           },
           "dimension": {
-            "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+            "$ref": "#/components/schemas/FieldReference"
           },
           "from_date": {
             "anyOf": [
@@ -12480,7 +12215,7 @@
           "measure": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -12526,7 +12261,7 @@
             "$ref": "#/components/schemas/QueryDefinition"
           },
           "group_by": {
-            "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+            "$ref": "#/components/schemas/FieldReference"
           },
           "group_limit": {
             "default": 100,
@@ -13751,7 +13486,7 @@
           "workers_not_running": {
             "items": {
               "enum": [
-                "record_triggers",
+                "automations",
                 "report_scheduling",
                 "comms_jobs",
                 "provider_signout",
@@ -13817,7 +13552,7 @@
         "properties": {
           "key": {
             "enum": [
-              "record_triggers",
+              "automations",
               "report_scheduling",
               "comms_jobs",
               "provider_signout",
@@ -15282,42 +15017,6 @@
         "title": "LinkPreview",
         "type": "object"
       },
-      "LiteralValue": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "const": "literal",
-            "title": "Kind",
-            "type": "string"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "kind",
-          "value"
-        ],
-        "title": "LiteralValue",
-        "type": "object"
-      },
       "LiteralValueSpec": {
         "additionalProperties": false,
         "properties": {
@@ -16244,34 +15943,6 @@
           "until"
         ],
         "title": "MuteUntil",
-        "type": "object"
-      },
-      "NotificationAction": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "notification",
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "maxLength": 1000,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "message"
-        ],
-        "title": "NotificationAction",
         "type": "object"
       },
       "NotificationListResponse": {
@@ -17853,26 +17524,10 @@
             "title": "Kind",
             "type": "string"
           },
-          "scenarios": {
-            "items": {
-              "$ref": "#/components/schemas/ScenarioDocument"
-            },
-            "maxItems": 500,
-            "title": "Scenarios",
-            "type": "array"
-          },
           "schemaVersion": {
-            "const": 4,
+            "const": 5,
             "title": "Schemaversion",
             "type": "integer"
-          },
-          "triggers": {
-            "items": {
-              "$ref": "#/components/schemas/TriggerDocument"
-            },
-            "maxItems": 500,
-            "title": "Triggers",
-            "type": "array"
           },
           "versions": {
             "anyOf": [
@@ -18965,7 +18620,6 @@
               "module",
               "field",
               "relationship",
-              "trigger",
               "group",
               "dashboard",
               "board",
@@ -19046,11 +18700,6 @@
           "relationships": {
             "default": 0,
             "title": "Relationships",
-            "type": "integer"
-          },
-          "triggers": {
-            "default": 0,
-            "title": "Triggers",
             "type": "integer"
           }
         },
@@ -19408,7 +19057,7 @@
         "properties": {
           "columns": {
             "items": {
-              "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+              "$ref": "#/components/schemas/FieldReference"
             },
             "maxItems": 100,
             "title": "Columns",
@@ -19449,7 +19098,7 @@
           },
           "search_fields": {
             "items": {
-              "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+              "$ref": "#/components/schemas/FieldReference"
             },
             "maxItems": 100,
             "title": "Search Fields",
@@ -20411,28 +20060,6 @@
           "module_id"
         ],
         "title": "RecordCreate",
-        "type": "object"
-      },
-      "RecordCreatedTrigger": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "const": "record-created",
-            "title": "Kind",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "moduleId"
-        ],
-        "title": "RecordCreatedTrigger",
         "type": "object"
       },
       "RecordField": {
@@ -21605,7 +21232,7 @@
         "properties": {
           "fields": {
             "items": {
-              "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+              "$ref": "#/components/schemas/FieldReference"
             },
             "maxItems": 100,
             "minItems": 1,
@@ -21623,7 +21250,7 @@
           "group_by": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -22677,8 +22304,7 @@
               "department",
               "module",
               "field",
-              "relationship",
-              "trigger"
+              "relationship"
             ],
             "title": "Kind",
             "type": "string"
@@ -22752,26 +22378,10 @@
             "title": "Kind",
             "type": "string"
           },
-          "scenarios": {
-            "items": {
-              "$ref": "#/components/schemas/ScenarioDocument"
-            },
-            "maxItems": 500,
-            "title": "Scenarios",
-            "type": "array"
-          },
           "schemaVersion": {
-            "const": 4,
+            "const": 5,
             "title": "Schemaversion",
             "type": "integer"
-          },
-          "triggers": {
-            "items": {
-              "$ref": "#/components/schemas/TriggerDocument"
-            },
-            "maxItems": 500,
-            "title": "Triggers",
-            "type": "array"
           }
         },
         "required": [
@@ -22858,573 +22468,12 @@
         "properties": {
           "design": {
             "$ref": "#/components/schemas/DesignDocument"
-          },
-          "scenarios": {
-            "items": {
-              "$ref": "#/components/schemas/ScenarioDocument"
-            },
-            "maxItems": 500,
-            "title": "Scenarios",
-            "type": "array"
-          },
-          "triggers": {
-            "items": {
-              "$ref": "#/components/schemas/TriggerDocument"
-            },
-            "maxItems": 500,
-            "title": "Triggers",
-            "type": "array"
           }
         },
         "required": [
           "design"
         ],
         "title": "SandboxSnapshot",
-        "type": "object"
-      },
-      "SandboxTestInputResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "values": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "maxProperties": 5000,
-            "propertyNames": {
-              "maxLength": 1000,
-              "minLength": 1
-            },
-            "title": "Values",
-            "type": "object"
-          }
-        },
-        "required": [
-          "moduleId",
-          "values"
-        ],
-        "title": "SandboxTestInputResponse",
-        "type": "object"
-      },
-      "SandboxTestIssueResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Message",
-            "type": "string"
-          },
-          "targetId": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Targetid"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "SandboxTestIssueResponse",
-        "type": "object"
-      },
-      "SandboxTestResultResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "issues": {
-            "items": {
-              "$ref": "#/components/schemas/SandboxTestIssueResponse"
-            },
-            "maxItems": 5000,
-            "title": "Issues",
-            "type": "array"
-          },
-          "routes": {
-            "items": {
-              "$ref": "#/components/schemas/SandboxTestRouteResponse"
-            },
-            "maxItems": 1000,
-            "title": "Routes",
-            "type": "array"
-          },
-          "triggerTraces": {
-            "items": {
-              "$ref": "#/components/schemas/SandboxTestTriggerTraceResponse"
-            },
-            "maxItems": 5500,
-            "title": "Triggertraces",
-            "type": "array"
-          },
-          "values": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "maxProperties": 5000,
-            "propertyNames": {
-              "maxLength": 1000,
-              "minLength": 1
-            },
-            "title": "Values",
-            "type": "object"
-          }
-        },
-        "required": [
-          "values",
-          "routes",
-          "triggerTraces",
-          "issues"
-        ],
-        "title": "SandboxTestResultResponse",
-        "type": "object"
-      },
-      "SandboxTestRouteResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "detail": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "label": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label"
-        ],
-        "title": "SandboxTestRouteResponse",
-        "type": "object"
-      },
-      "SandboxTestRunCreateRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "event": {
-            "discriminator": {
-              "mapping": {
-                "field-changed": "#/components/schemas/ChangedFieldEvent",
-                "record-created": "#/components/schemas/AddedEvent",
-                "schedule": "#/components/schemas/ScheduleEvent",
-                "threshold-crossed": "#/components/schemas/ThresholdEvent"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/AddedEvent"
-              },
-              {
-                "$ref": "#/components/schemas/ChangedFieldEvent"
-              },
-              {
-                "$ref": "#/components/schemas/ThresholdEvent"
-              },
-              {
-                "$ref": "#/components/schemas/ScheduleEvent"
-              }
-            ],
-            "title": "Event"
-          },
-          "expectedRevision": {
-            "exclusiveMinimum": 0.0,
-            "title": "Expectedrevision",
-            "type": "integer"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "triggerIds": {
-            "anyOf": [
-              {
-                "items": {
-                  "maxLength": 1000,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 500,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Triggerids"
-          },
-          "values": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "maxProperties": 5000,
-            "propertyNames": {
-              "maxLength": 1000,
-              "minLength": 1
-            },
-            "title": "Values",
-            "type": "object"
-          }
-        },
-        "required": [
-          "expectedRevision",
-          "moduleId",
-          "event"
-        ],
-        "title": "SandboxTestRunCreateRequest",
-        "type": "object"
-      },
-      "SandboxTestRunListResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "minimum": 0.0,
-            "title": "Count",
-            "type": "integer"
-          },
-          "hasMore": {
-            "title": "Hasmore",
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SandboxTestRunResponse"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "limit": {
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "offset": {
-            "minimum": 0.0,
-            "title": "Offset",
-            "type": "integer"
-          },
-          "total": {
-            "minimum": 0.0,
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "limit",
-          "offset",
-          "count",
-          "total",
-          "hasMore"
-        ],
-        "title": "SandboxTestRunListResponse",
-        "type": "object"
-      },
-      "SandboxTestRunResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "documentRevision": {
-            "exclusiveMinimum": 0.0,
-            "title": "Documentrevision",
-            "type": "integer"
-          },
-          "event": {
-            "discriminator": {
-              "mapping": {
-                "field-changed": "#/components/schemas/ChangedFieldEvent",
-                "record-created": "#/components/schemas/AddedEvent",
-                "schedule": "#/components/schemas/ScheduleEvent",
-                "threshold-crossed": "#/components/schemas/ThresholdEvent"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/AddedEvent"
-              },
-              {
-                "$ref": "#/components/schemas/ChangedFieldEvent"
-              },
-              {
-                "$ref": "#/components/schemas/ThresholdEvent"
-              },
-              {
-                "$ref": "#/components/schemas/ScheduleEvent"
-              }
-            ],
-            "title": "Event"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "input": {
-            "$ref": "#/components/schemas/SandboxTestInputResponse"
-          },
-          "result": {
-            "$ref": "#/components/schemas/SandboxTestResultResponse"
-          },
-          "triggerIds": {
-            "anyOf": [
-              {
-                "items": {
-                  "maxLength": 1000,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Triggerids"
-          }
-        },
-        "required": [
-          "id",
-          "createdAt",
-          "documentRevision",
-          "input",
-          "event",
-          "triggerIds",
-          "result"
-        ],
-        "title": "SandboxTestRunResponse",
-        "type": "object"
-      },
-      "SandboxTestTriggerTraceResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "label": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Label",
-            "type": "string"
-          },
-          "outcome": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Outcome",
-            "type": "string"
-          },
-          "triggerId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Triggerid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "triggerId",
-          "label",
-          "outcome"
-        ],
-        "title": "SandboxTestTriggerTraceResponse",
-        "type": "object"
-      },
-      "ScenarioDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "links": {
-            "items": {
-              "$ref": "#/components/schemas/ScenarioLink"
-            },
-            "maxItems": 5000,
-            "title": "Links",
-            "type": "array"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "records": {
-            "items": {
-              "$ref": "#/components/schemas/ScenarioRecord"
-            },
-            "maxItems": 5000,
-            "title": "Records",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "ScenarioDocument",
-        "type": "object"
-      },
-      "ScenarioLink": {
-        "additionalProperties": false,
-        "properties": {
-          "relationshipId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Relationshipid",
-            "type": "string"
-          },
-          "sourceRecordId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Sourcerecordid",
-            "type": "string"
-          },
-          "targetRecordId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Targetrecordid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "relationshipId",
-          "sourceRecordId",
-          "targetRecordId"
-        ],
-        "title": "ScenarioLink",
-        "type": "object"
-      },
-      "ScenarioRecord": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "values": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "maxProperties": 5000,
-            "propertyNames": {
-              "maxLength": 1000,
-              "minLength": 1
-            },
-            "title": "Values",
-            "type": "object"
-          }
-        },
-        "required": [
-          "id",
-          "moduleId"
-        ],
-        "title": "ScenarioRecord",
         "type": "object"
       },
       "ScheduleCreate": {
@@ -23489,49 +22538,6 @@
           "local_time"
         ],
         "title": "ScheduleCreate",
-        "type": "object"
-      },
-      "ScheduleEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "frequency": {
-            "enum": [
-              "daily",
-              "weekly"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "kind": {
-            "const": "schedule",
-            "title": "Kind",
-            "type": "string"
-          },
-          "time": {
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-            "title": "Time",
-            "type": "string"
-          },
-          "weekday": {
-            "anyOf": [
-              {
-                "maximum": 7.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weekday"
-          }
-        },
-        "required": [
-          "kind",
-          "frequency",
-          "time"
-        ],
-        "title": "ScheduleEvent",
         "type": "object"
       },
       "ScheduleLastRun": {
@@ -23834,56 +22840,6 @@
           "time"
         ],
         "title": "ScheduleSpec",
-        "type": "object"
-      },
-      "ScheduleTrigger": {
-        "additionalProperties": false,
-        "properties": {
-          "frequency": {
-            "enum": [
-              "daily",
-              "weekly"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "kind": {
-            "const": "schedule",
-            "title": "Kind",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "time": {
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-            "title": "Time",
-            "type": "string"
-          },
-          "weekday": {
-            "anyOf": [
-              {
-                "maximum": 7.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weekday"
-          }
-        },
-        "required": [
-          "kind",
-          "moduleId",
-          "frequency",
-          "time"
-        ],
-        "title": "ScheduleTrigger",
         "type": "object"
       },
       "SearchHit": {
@@ -24594,51 +23550,6 @@
           "client_key"
         ],
         "title": "SendRequest",
-        "type": "object"
-      },
-      "SetFieldAction": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "set-field",
-            "title": "Kind",
-            "type": "string"
-          },
-          "target": {
-            "$ref": "#/components/schemas/app__systems__sandbox__designs__schemas__FieldReference"
-          },
-          "value": {
-            "discriminator": {
-              "mapping": {
-                "field-reference": "#/components/schemas/FieldReferenceValue",
-                "literal": "#/components/schemas/LiteralValue"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/LiteralValue"
-              },
-              {
-                "$ref": "#/components/schemas/FieldReferenceValue"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "target",
-          "value"
-        ],
-        "title": "SetFieldAction",
         "type": "object"
       },
       "SetFieldActionInput": {
@@ -29042,107 +27953,6 @@
         "title": "ThreadResponse",
         "type": "object"
       },
-      "ThresholdCrossedTrigger": {
-        "additionalProperties": false,
-        "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
-          },
-          "kind": {
-            "const": "threshold-crossed",
-            "title": "Kind",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "operator": {
-            "enum": [
-              ">",
-              ">=",
-              "<",
-              "<=",
-              "=",
-              "!="
-            ],
-            "title": "Operator",
-            "type": "string"
-          },
-          "value": {
-            "discriminator": {
-              "mapping": {
-                "field-reference": "#/components/schemas/FieldReferenceValue",
-                "literal": "#/components/schemas/LiteralValue"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/LiteralValue"
-              },
-              {
-                "$ref": "#/components/schemas/FieldReferenceValue"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "kind",
-          "moduleId",
-          "fieldId",
-          "operator",
-          "value"
-        ],
-        "title": "ThresholdCrossedTrigger",
-        "type": "object"
-      },
-      "ThresholdEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
-          },
-          "kind": {
-            "const": "threshold-crossed",
-            "title": "Kind",
-            "type": "string"
-          },
-          "previousValue": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              }
-            ],
-            "title": "Previousvalue"
-          }
-        },
-        "required": [
-          "kind",
-          "fieldId",
-          "previousValue"
-        ],
-        "title": "ThresholdEvent",
-        "type": "object"
-      },
       "ThumbnailSize": {
         "enum": [
           64,
@@ -29593,294 +28403,6 @@
       },
       "TrialSetFieldAction": {
         "additionalProperties": true,
-        "type": "object"
-      },
-      "TriggerCondition": {
-        "additionalProperties": false,
-        "properties": {
-          "field": {
-            "$ref": "#/components/schemas/app__systems__sandbox__designs__schemas__FieldReference"
-          },
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "operator": {
-            "enum": [
-              ">",
-              ">=",
-              "<",
-              "<=",
-              "=",
-              "!="
-            ],
-            "title": "Operator",
-            "type": "string"
-          },
-          "value": {
-            "discriminator": {
-              "mapping": {
-                "field-reference": "#/components/schemas/FieldReferenceValue",
-                "literal": "#/components/schemas/LiteralValue"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/LiteralValue"
-              },
-              {
-                "$ref": "#/components/schemas/FieldReferenceValue"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "id",
-          "field",
-          "operator",
-          "value"
-        ],
-        "title": "TriggerCondition",
-        "type": "object"
-      },
-      "TriggerDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "actions": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "assign-task": "#/components/schemas/AssignTaskAction",
-                  "channel-message": "#/components/schemas/ChannelMessageAction",
-                  "create-record": "#/components/schemas/CreateRecordAction",
-                  "notification": "#/components/schemas/NotificationAction",
-                  "set-field": "#/components/schemas/SetFieldAction"
-                },
-                "propertyName": "kind"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/NotificationAction"
-                },
-                {
-                  "$ref": "#/components/schemas/ChannelMessageAction"
-                },
-                {
-                  "$ref": "#/components/schemas/AssignTaskAction"
-                },
-                {
-                  "$ref": "#/components/schemas/SetFieldAction"
-                },
-                {
-                  "$ref": "#/components/schemas/CreateRecordAction"
-                }
-              ]
-            },
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Actions",
-            "type": "array"
-          },
-          "conditionGroup": {
-            "$ref": "#/components/schemas/ConditionGroup"
-          },
-          "enabled": {
-            "default": true,
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "id": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "priority": {
-            "default": 0,
-            "maximum": 10000.0,
-            "minimum": -10000.0,
-            "title": "Priority",
-            "type": "integer"
-          },
-          "trigger": {
-            "discriminator": {
-              "mapping": {
-                "field-changed": "#/components/schemas/FieldChangedTrigger",
-                "record-created": "#/components/schemas/RecordCreatedTrigger",
-                "schedule": "#/components/schemas/ScheduleTrigger",
-                "threshold-crossed": "#/components/schemas/ThresholdCrossedTrigger"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordCreatedTrigger"
-              },
-              {
-                "$ref": "#/components/schemas/FieldChangedTrigger"
-              },
-              {
-                "$ref": "#/components/schemas/ThresholdCrossedTrigger"
-              },
-              {
-                "$ref": "#/components/schemas/ScheduleTrigger"
-              }
-            ],
-            "title": "Trigger"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "trigger",
-          "conditionGroup",
-          "actions"
-        ],
-        "title": "TriggerDocument",
-        "type": "object"
-      },
-      "TriggerRunListResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "minimum": 0.0,
-            "title": "Count",
-            "type": "integer"
-          },
-          "hasMore": {
-            "title": "Hasmore",
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/TriggerRunResponse"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "limit": {
-            "maximum": 50.0,
-            "minimum": 1.0,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nextcursor"
-          },
-          "offset": {
-            "minimum": 0.0,
-            "title": "Offset",
-            "type": "integer"
-          },
-          "total": {
-            "minimum": 0.0,
-            "title": "Total",
-            "type": "integer"
-          },
-          "totalIsCapped": {
-            "title": "Totaliscapped",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "limit",
-          "offset",
-          "count",
-          "total",
-          "totalIsCapped",
-          "hasMore",
-          "nextCursor"
-        ],
-        "title": "TriggerRunListResponse",
-        "type": "object"
-      },
-      "TriggerRunResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "attempts": {
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Attempts",
-            "type": "integer"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "details": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JsonValue"
-            },
-            "title": "Details",
-            "type": "object"
-          },
-          "eventKind": {
-            "enum": [
-              "record-created",
-              "field-changed",
-              "schedule"
-            ],
-            "title": "Eventkind",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "state": {
-            "enum": [
-              "succeeded",
-              "skipped",
-              "suspended",
-              "failed"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "triggerId": {
-            "format": "uuid",
-            "title": "Triggerid",
-            "type": "string"
-          },
-          "triggerName": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Triggername",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "createdAt",
-          "triggerId",
-          "triggerName",
-          "eventKind",
-          "state",
-          "details",
-          "attempts"
-        ],
-        "title": "TriggerRunResponse",
         "type": "object"
       },
       "UnauthenticatedSessionResponse": {
@@ -31497,7 +30019,7 @@
           "date_field": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -31510,7 +30032,7 @@
           "end_field": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -31567,7 +30089,7 @@
           "start_field": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__systems__sandbox__records__query_schemas__FieldReference"
+                "$ref": "#/components/schemas/FieldReference"
               },
               {
                 "type": "null"
@@ -33114,42 +31636,6 @@
         "title": "VersionResponse",
         "type": "object"
       },
-      "app__systems__sandbox__designs__schemas__FieldReference": {
-        "additionalProperties": false,
-        "properties": {
-          "fieldId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Fieldid",
-            "type": "string"
-          },
-          "moduleId": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Moduleid",
-            "type": "string"
-          },
-          "relationshipId": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relationshipid"
-          }
-        },
-        "required": [
-          "moduleId",
-          "fieldId"
-        ],
-        "title": "FieldReference",
-        "type": "object"
-      },
       "app__systems__sandbox__designs__schemas__VersionResponse": {
         "additionalProperties": false,
         "properties": {
@@ -33262,25 +31748,6 @@
           "deletedAt"
         ],
         "title": "VersionResponse",
-        "type": "object"
-      },
-      "app__systems__sandbox__records__query_schemas__FieldReference": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_type": {
-            "$ref": "#/components/schemas/FieldType"
-          },
-          "field_id": {
-            "format": "uuid",
-            "title": "Field Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "field_id",
-          "expected_type"
-        ],
-        "title": "FieldReference",
         "type": "object"
       }
     },
@@ -69546,358 +68013,6 @@
         "summary": "Post Publication",
         "tags": [
           "sandbox-publications"
-        ]
-      }
-    },
-    "/api/sandbox/tests": {
-      "delete": {
-        "operationId": "clear_sandbox_tests",
-        "parameters": [
-          {
-            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-            "in": "header",
-            "name": "X-Org",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-              "title": "X-Org"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Runs",
-        "tags": [
-          "sandbox-tests"
-        ]
-      },
-      "get": {
-        "operationId": "list_sandbox_tests",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-            "in": "header",
-            "name": "X-Org",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-              "title": "X-Org"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SandboxTestRunListResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Runs",
-        "tags": [
-          "sandbox-tests"
-        ]
-      },
-      "post": {
-        "operationId": "create_sandbox_test",
-        "parameters": [
-          {
-            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-            "in": "header",
-            "name": "X-Org",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-              "title": "X-Org"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SandboxTestRunCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SandboxTestRunResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Post Run",
-        "tags": [
-          "sandbox-tests"
-        ]
-      }
-    },
-    "/api/sandbox/tests/{run_id}": {
-      "get": {
-        "operationId": "get_sandbox_test",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Run Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-            "in": "header",
-            "name": "X-Org",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-              "title": "X-Org"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SandboxTestRunResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Run",
-        "tags": [
-          "sandbox-tests"
-        ]
-      }
-    },
-    "/api/sandbox/trigger-runs": {
-      "get": {
-        "operationId": "list_sandbox_trigger_runs",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 50,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 128,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-            "in": "header",
-            "name": "X-Org",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
-              "title": "X-Org"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TriggerRunListResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Trigger Runs",
-        "tags": [
-          "sandbox-triggers"
         ]
       }
     },

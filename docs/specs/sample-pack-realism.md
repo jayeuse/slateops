@@ -1,6 +1,8 @@
 # Sample packs: natural data and the remaining packs
 
+
 > **Status: done (2026-10-31), PR #70, #71, #73.** P0 in PR #70; P1–P4 and the concurrency fixes in PR #71; P5 (all seven Large packs as permanent development data, and one-pack removal) in PR #73. Compacted on 2026-11-26 (TASK-0130). Full text: `git show 731947c9:docs/specs/sample-pack-realism.md`.
+> **Note (2026-12-13, PR #156):** the Triggers and Test parts of this spec are superseded: PR #156 removed record triggers and the Sandbox Test section ([trigger removal](../plans/trigger-removal.md)). The rest (Build, History, publish) still stands.
 
 ## Outcome
 

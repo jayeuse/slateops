@@ -16,7 +16,7 @@ from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.guards.evaluate import GuardRefused
-from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
+from app.systems.sandbox.record_events.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
 from app.systems.sandbox.records.display import (
     FieldDisplayResolver,

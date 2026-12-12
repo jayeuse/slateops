@@ -63,7 +63,7 @@ test("the dialog lists the template departments as one grouped choice and previe
   expect(html).toContain(">+ 4 more fields</p>");
   expect(html).toContain('aria-label="Sales links"');
   expect(html).toContain("Opportunity sales orders</li>");
-  expect(html).toContain(">Adds 3 modules and 3 links, without triggers.</p>");
+  expect(html).toContain(">Adds 3 modules and 3 links.</p>");
   expect(html).toContain(">Cancel</button>");
   expect(html).not.toContain('aria-disabled="true"');
 });

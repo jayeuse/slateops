@@ -4,70 +4,35 @@ import {
   versionCompareHint,
 } from "../../../src/components/systems/sandbox/components/versions-workspace";
 import type { SandboxVersion } from "../../../src/components/systems/sandbox/state/api";
-import type { SandboxDocumentV4 } from "../../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../../src/components/systems/sandbox/domain/document";
 
-function document(): SandboxDocumentV4 {
+function document(): SandboxDocument {
   return {
     kind: "slateops-sandbox",
-    schemaVersion: 4,
-    design: { departments: [], modules: [], relationships: [], layout: {} },
-    triggers: [
-      {
-        id: "notify",
-        name: "Notify team",
-        enabled: true,
-        priority: 0,
-        trigger: { kind: "schedule", frequency: "daily", time: "09:00" },
-        conditionGroup: {
-          operator: "all",
-          conditions: [
-            {
-              id: "first",
-              field: { moduleId: "requests", fieldId: "status" },
-              operator: "=",
-              value: { kind: "literal", value: "Open" },
-            },
-          ],
-        },
-        actions: [{ id: "message", kind: "notification", message: "Open" }],
-      },
-    ],
-    scenarios: [],
+    schemaVersion: 5,
+    design: {
+      departments: [{ id: "ops", name: "Operations", closed: false }],
+      modules: [],
+      relationships: [],
+      layout: { ops: { x: 0, y: 0, width: 360, height: 240 } },
+    },
   };
 }
 
-test("version comparison includes changes in every canonical trigger condition and action", () => {
+test("version comparison reports structural changes", () => {
   const before = document();
   const after = structuredClone(before);
-  after.triggers[0].conditionGroup.conditions.push({
-    id: "second",
-    field: { moduleId: "requests", fieldId: "priority" },
-    operator: ">=",
-    value: { kind: "literal", value: 2 },
-  });
-  after.triggers[0].actions.push({
-    id: "task",
-    kind: "assign-task",
-    assignee: "Operations",
-  });
-
-  const changes = canonicalVersionChanges(before, after);
-  expect(
-    changes.filter((change) => change === "Trigger changed: Notify team"),
-  ).toHaveLength(1);
-});
-
-test("version comparison includes canonical scenario changes", () => {
-  const before = document();
-  before.scenarios = [
-    { id: "baseline", name: "Baseline", records: [], links: [] },
-  ];
-  const after = structuredClone(before);
-  after.scenarios[0].name = "Updated baseline";
+  after.design.departments[0].name = "Field operations";
 
   expect(canonicalVersionChanges(before, after)).toContain(
-    "Scenario changed: Updated baseline",
+    "Department changed: Operations → Field operations",
   );
+});
+
+test("version comparison reports no structural changes as the empty state", () => {
+  expect(canonicalVersionChanges(document(), document())).toEqual([
+    "No structural changes since the last publication.",
+  ]);
 });
 
 test("the compare hint names the chosen pair instead of asking for two versions", () => {

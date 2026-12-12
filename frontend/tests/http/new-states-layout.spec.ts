@@ -8,7 +8,7 @@ import {
 } from "./helpers/sandbox-api";
 import { wireWorkspace } from "../helpers/wire";
 import type { Design } from "../../src/components/systems/sandbox/domain/model";
-import type { SandboxDocumentV4 } from "../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../src/components/systems/sandbox/domain/document";
 
 // UX-C32 (docs/specs/sandbox-ux-redesign.md): every state that the Build
 // create surface and the setup choices added fits the window. From 1280px
@@ -97,7 +97,7 @@ function salesAndFinance(): Design {
 }
 
 /** The review of new Sales: its setup rows, less the items it clears. */
-function salesReview(document: SandboxDocumentV4) {
+function salesReview(document: SandboxDocument) {
   const setup = document.design.departments.find((item) => item.id === "sales")
     ?.setup ?? {
     groups: true,
@@ -235,61 +235,6 @@ for (const size of SIZES)
     ).toBeVisible();
     await expectFits(page, "Review with the Setup popover open");
   });
-
-// E4: a field whose settings allow no value; the result card opens in
-// Change values and names it.
-test("a Test result with a field that allows no value fits the window at every width", async ({
-  page,
-}) => {
-  const design = salesAndFinance();
-  design.modules[0]!.fields.push({
-    id: "stage",
-    name: "Stage",
-    type: "Select",
-    required: true,
-    value: "",
-    options: "",
-    closed: false,
-    config: { kind: "select", defaultValue: null, options: [] },
-  });
-  await page.setViewportSize(WIDE[0]);
-  // One trigger listens to "added", so the reading offers Try it.
-  await openAuthenticatedSandbox(page, design, {
-    triggers: [
-      {
-        id: "name-orders",
-        name: "Name new orders",
-        enabled: true,
-        priority: 1,
-        trigger: { kind: "record-created", moduleId: "orders" },
-        conditionGroup: { operator: "all", conditions: [] },
-        actions: [
-          {
-            id: "name-orders-customer",
-            kind: "set-field",
-            target: { moduleId: "orders", fieldId: "orders-customer" },
-            value: { kind: "literal", value: "Walk-in" },
-          },
-        ],
-      },
-    ],
-  });
-  await page.goto("/sandbox?section=test");
-  const reading = page.getByRole("region", { name: "Reading", exact: true });
-  await reading
-    .getByRole("button", { name: "Try it: When a record is added" })
-    .click();
-  const stage = reading
-    .getByRole("region", { name: "Example record", exact: true })
-    .getByLabel("Stage");
-  await expect(stage).toHaveAccessibleDescription(
-    "Its settings allow no value. Enter one to run.",
-  );
-  for (const size of SIZES) {
-    await page.setViewportSize(size);
-    await expectFits(page, "Test E4");
-  }
-});
 
 // SD-C14 rows (plan 11.1 A2): several departments without a manager, last
 // in Needs attention.

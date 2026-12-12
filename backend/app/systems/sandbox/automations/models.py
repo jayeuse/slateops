@@ -224,8 +224,8 @@ class AutomationRun(Base):
         UniqueConstraint("event_id", "automation_id", name="uq_automation_runs_event_automation"),
         ForeignKeyConstraint(
             ["org_id", "event_id"],
-            ["record_trigger_events.org_id", "record_trigger_events.id"],
-            name="fk_automation_runs_event_id_record_trigger_events",
+            ["record_events.org_id", "record_events.id"],
+            name="fk_automation_runs_event_id_record_events",
             ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(

@@ -51,7 +51,7 @@ role can only read and insert samples and server errors.
 
 `system_health_signals` holds six installation-wide times
 ([`signals.py`](../../backend/app/systems/manage/health/signals.py)): when the
-record-trigger worker (lane 0), report scheduling, Comms jobs, and provider sign-out last
+automation worker, report scheduling, Comms jobs, and provider sign-out last
 ran (at most one write a minute per process and worker), and when Auth last accepted or
 refused an email. An invitation send records `email_accepted` on success and
 `email_failed` on a 5xx or 429; a recovery request records only `email_failed`, and only

@@ -37,13 +37,7 @@ const entityLabels: Record<string, readonly [string, string]> = {
   report_run_rows: ["report result", "report results"],
   dashboard_widgets: ["Dashboard widget", "Dashboard widgets"],
   charts: ["chart", "charts"],
-  record_triggers: ["trigger", "triggers"],
-  record_trigger_conditions: ["trigger condition", "trigger conditions"],
-  record_trigger_actions: ["trigger action", "trigger actions"],
-  record_trigger_history: [
-    "automation history entry",
-    "automation history entries",
-  ],
+  record_history: ["automation history entry", "automation history entries"],
   sandbox_bindings: ["design binding", "design bindings"],
   sandbox_derived_objects: ["setup link", "setup links"],
 };
@@ -54,10 +48,7 @@ type LifecyclePurgeReviewProps = {
 };
 
 function impactGroup(entityType: string): string {
-  return entityType === "record_trigger_events" ||
-    entityType === "record_trigger_runs"
-    ? "record_trigger_history"
-    : entityType;
+  return entityType === "record_events" ? "record_history" : entityType;
 }
 
 /** The same review of server-owned impact precedes each target's confirmation. */

@@ -312,7 +312,7 @@ test("UF-C7.2 a department manager sees Boards, Access (Groups), Files, then Man
 
 test("UF-C7.3 an administrator sees Sandbox, Boards, Access, Manage as now, then Files with Import & export", () => {
   expect(tools({ role: "admin", access: [], operator: true }, true)).toEqual([
-    "Sandbox: Build, Triggers, Test, History",
+    "Sandbox: Build, History",
     "Boards: Company, All boards",
     "Access: Overview, People, Groups, Security",
     "Manage: Organization, System health, Email, Backup, Audit, Jobs, Updates & licensing",
@@ -442,16 +442,22 @@ test("Sandbox uses the simplified sections while legacy links still open the mat
 
   expect(navigation?.items.map((entry) => [entry.id, entry.label])).toEqual([
     ["build", "Build"],
-    ["triggers", "Triggers"],
-    ["test", "Test"],
     ["history", "History"],
   ]);
   expect(
     isWorkspaceNavigationItemActive(
       "sandbox",
-      "test",
+      "build",
       "/sandbox",
-      new URLSearchParams("section=Preview"),
+      new URLSearchParams("section=triggers"),
+    ),
+  ).toBe(true);
+  expect(
+    isWorkspaceNavigationItemActive(
+      "sandbox",
+      "build",
+      "/sandbox",
+      new URLSearchParams("section=test"),
     ),
   ).toBe(true);
 });
@@ -464,9 +470,8 @@ test("sidebar section links retain only each screen's relevant deep-link context
     item("/access", "view=people&user=ana", "access", "groups")?.href,
   ).toBe("/access?view=groups");
   expect(
-    item("/sandbox", "rule=approval&inspect=orders", "sandbox", "triggers")
-      ?.href,
-  ).toBe("/sandbox?section=triggers&rule=approval&inspect=orders");
+    item("/sandbox", "rule=approval&inspect=orders", "sandbox", "build")?.href,
+  ).toBe("/sandbox?section=build&rule=approval&inspect=orders");
   expect(
     item("/platform", "file=contract.pdf", "platform", "files")?.href,
   ).toBe("/platform?section=files");
@@ -584,9 +589,17 @@ test("sidebar highlights the same section as Access, OpenView, and Sandbox deep 
   expect(
     isWorkspaceNavigationItemActive(
       "sandbox",
-      "triggers",
+      "build",
       "/sandbox",
       new URLSearchParams("section=TRIGGER"),
+    ),
+  ).toBe(true);
+  expect(
+    isWorkspaceNavigationItemActive(
+      "sandbox",
+      "build",
+      "/sandbox",
+      new URLSearchParams("section=test"),
     ),
   ).toBe(true);
 });

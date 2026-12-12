@@ -1,5 +1,7 @@
 # Sandbox Manual Acceptance Guide
 
+> **Note (2026-12-13, PR #156):** the Triggers and Test steps below no longer exist: PR #156 removed record triggers and the Sandbox Test section ([trigger removal](plans/trigger-removal.md)). The Build, History, publish, template, import and export steps still stand.
+
 ## Purpose
 
 Use this guide to verify the complete low-tech Sandbox journey: **Build →
@@ -163,7 +165,7 @@ uv run python -m tests.fullstack_runner --backend-batch --layer integration \
 # Timezone schedules, bounded execution, retries, workspace execution,
 # audit redaction, and recent-run persistence.
 uv run python -m tests.fullstack_runner --backend-batch --layer integration \
-  tests/sandbox_record_triggers
+  tests/sandbox_record_events
 
 # Complete real-browser Publish, Test, History, and all-template journey.
 uv run python -m tests.fullstack_runner --acceptance-only

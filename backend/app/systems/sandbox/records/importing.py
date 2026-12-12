@@ -32,7 +32,7 @@ from app.systems.sandbox.guards.status_paths import (
     active_module_status_paths,
     evaluate_status_paths_for_change,
 )
-from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
+from app.systems.sandbox.record_events.outbox import enqueue_record_event
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import (

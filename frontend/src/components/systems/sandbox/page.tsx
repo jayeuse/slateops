@@ -1,6 +1,5 @@
 "use client";
 
-import { EditionGate } from "../shared/components/edition-gate";
 import { SANDBOX_SHORTCUTS } from "@/lib/shortcuts";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -39,22 +38,17 @@ import {
 } from "./domain/validation";
 import {
   SANDBOX_DOCUMENT_SCHEMA_VERSION,
-  type SandboxDocumentV4,
+  type SandboxDocument,
 } from "./domain/document";
 import type { SandboxOrganizationTemplate } from "./domain/templates";
 import { sandboxIssueDestination } from "./domain/issue-destination";
-import { summarizeTestRun, testTraceSteps } from "./domain/test-run-summary";
 import {
   SANDBOX_WORKBENCH_DEFAULT_WIDTH,
   clearSandboxViewPreferences,
 } from "./helpers/view-preferences";
-import {
-  sandboxWorkInProgress,
-  triggerEditsHoldMove,
-} from "./helpers/work-in-progress";
+import { sandboxWorkInProgress } from "./helpers/work-in-progress";
 import { Designer } from "./components/designer";
 import {
-  SandboxCommandError,
   type SandboxCommandFailure,
   type SandboxCommandResult,
 } from "./state/commands";
@@ -64,19 +58,13 @@ import {
   deleteSandboxVersion,
   getSandboxVersion,
   importSandboxBundle,
-  listSandboxTriggerRuns,
   loadSandboxDocument,
   replaceSandboxDocument,
   restoreSandboxVersion,
   updateSandboxVersion,
-  clearSandboxTests,
   createSandboxPublicationPreview,
-  createSandboxTest,
-  listSandboxTests,
   publishSandbox,
   type SandboxVersion,
-  type SandboxTriggerRun,
-  type SandboxTestRun,
 } from "./state/api";
 import {
   openSandboxDocumentSession,
@@ -106,15 +94,7 @@ import {
 } from "./state/save-queue";
 import { VersionsWorkspace } from "./components/versions-workspace";
 import { DISCARD_CHECKPOINT } from "./domain/version-history";
-import { TriggerStudio } from "./components/trigger-studio";
-import type { TriggerStatusFilter } from "./components/trigger-list";
-import { triggerPublicationBlockers } from "./domain/trigger-rules";
-import { useTriggerDraft } from "./components/use-trigger-draft";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
-import { currentOrganizationId } from "@/lib/organization-context";
-import { TriggerLeaveDialog } from "./components/trigger-leave-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
-import { TestWorkspace } from "./components/test-workspace";
 import { ReviewPublishDialog } from "./components/review-publish-dialog";
 import { withSetupItem } from "./domain/department-setup";
 import { SandboxHeaderActions } from "./components/sandbox-header-actions";
@@ -146,20 +126,20 @@ import { useErrorText } from "@/lib/use-error-text";
 
 const SANDBOX_SECTIONS = {
   build: "Build",
-  triggers: "Triggers",
-  test: "Test",
   history: "History",
 } as const;
 const LEGACY_SECTION_ALIASES: Readonly<Record<string, SandboxSection>> = {
   designer: "Build",
-  trigger: "Triggers",
-  simulation: "Test",
-  preview: "Test",
+  trigger: "Build",
+  triggers: "Build",
+  simulation: "Build",
+  preview: "Build",
+  test: "Build",
   versions: "History",
 };
 type SandboxSection = (typeof SANDBOX_SECTIONS)[keyof typeof SANDBOX_SECTIONS];
 type Conflict = {
-  proposedDocument: SandboxDocumentV4;
+  proposedDocument: SandboxDocument;
   reason: "conflict" | "save-failed";
 };
 /**
@@ -184,22 +164,12 @@ const SANDBOX_ACTION_HOLD = "Wait for the current Sandbox action to finish.";
 
 export function sectionFromSearch(
   requestedSection: string | null,
-  requestedRule: string | null,
 ): SandboxSection {
-  if (requestedSection !== null) {
-    const normalized = requestedSection.toLowerCase();
-    return Object.hasOwn(SANDBOX_SECTIONS, normalized)
-      ? SANDBOX_SECTIONS[normalized as keyof typeof SANDBOX_SECTIONS]
-      : (LEGACY_SECTION_ALIASES[normalized] ?? "Build");
-  }
-  return requestedRule ? "Triggers" : "Build";
-}
-
-/** The Triggers quick filter a link asks for ("status=off"), if any. */
-function triggerStatusFromSearch(
-  value: string | null,
-): TriggerStatusFilter | undefined {
-  return value === "on" || value === "off" ? value : undefined;
+  if (requestedSection === null) return "Build";
+  const normalized = requestedSection.toLowerCase();
+  return Object.hasOwn(SANDBOX_SECTIONS, normalized)
+    ? SANDBOX_SECTIONS[normalized as keyof typeof SANDBOX_SECTIONS]
+    : (LEGACY_SECTION_ALIASES[normalized] ?? "Build");
 }
 
 function sectionHref(
@@ -276,13 +246,11 @@ function publishStatus(
   };
 }
 
-function emptyDocument(): SandboxDocumentV4 {
+function emptyDocument(): SandboxDocument {
   return {
     kind: "slateops-sandbox",
     schemaVersion: SANDBOX_DOCUMENT_SCHEMA_VERSION,
     design: { departments: [], modules: [], relationships: [], layout: {} },
-    triggers: [],
-    scenarios: [],
   };
 }
 
@@ -441,18 +409,6 @@ function SandboxWorkspace() {
     }
   }, [purgeEnabled, lifecycleRequest]);
   const [versionsRefreshKey, setVersionsRefreshKey] = useState(0);
-  const [testRuns, setTestRuns] = useState<SandboxTestRun[]>([]);
-  // Stored Test runs that are not cleared: "Results N of 50" (UXD-1).
-  const [testTotal, setTestTotal] = useState(0);
-  const [triggerRuns, setTriggerRuns] = useState<SandboxTriggerRun[]>([]);
-  const [triggerActivity, setTriggerActivity] = useState<{
-    loading: boolean;
-    error: string;
-    reference?: string;
-  }>({
-    loading: false,
-    error: "",
-  });
   const [loading, setLoading] = useState(true);
   const [loadErrorFailure, setLoadError] = useErrorText();
   const loadError = loadErrorFailure?.message ?? "";
@@ -503,28 +459,7 @@ function SandboxWorkspace() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [checkpointOpen, setCheckpointOpen] = useState(false);
-  // The page owns unsaved trigger edits, so moving between sections (a
-  // link, Back, Forward) keeps them; a reload offers them back.
-  const saveTriggersRef = useRef<
-    (triggers: SandboxDocumentV4["triggers"]) => Promise<void>
-  >(async () => {
-    throw new Error("Sandbox is still loading.");
-  });
-  const triggerDraft = useTriggerDraft({
-    document: session?.document ?? null,
-    persist: useCallback(
-      (triggers: SandboxDocumentV4["triggers"]) =>
-        saveTriggersRef.current(triggers),
-      [],
-    ),
-    userId: useVerifiedWorkspaceUserId(),
-    orgId: currentOrganizationId(),
-    confirmed: conflict === null,
-  });
-  // A navigation held back by unsaved triggers, resumed after Save or Discard.
-  const [leaveRequest, setLeaveRequest] = useState<(() => void) | null>(null);
   const [publicationPending, setPublicationPending] = useState(false);
-  const [testPending, setTestPending] = useState(false);
   const [sandboxGeneration, setSandboxGeneration] = useState(0);
   const commandBusy =
     pending ||
@@ -545,49 +480,21 @@ function SandboxWorkspace() {
     !lifecycleRecovery,
   );
   const skipNextLayoutInitialization = useRef(false);
-  const section = sectionFromSearch(search.get("section"), search.get("rule"));
+  const section = sectionFromSearch(search.get("section"));
   const design = session?.history.present ?? initialDesign;
-  // Trigger settings that block publishing show here too, so nobody first
-  // meets them inside the review.
-  const publicationBlockers = session
-    ? triggerPublicationBlockers(
-        session.document.triggers,
-        session.document.design,
-      )
-    : [];
   const issues = Array.from(
     new Map(
-      [
-        ...validateSandboxDesign(design),
-        ...(session?.issues ?? []),
-        ...publicationBlockers,
-      ].map((issue) => [
-        `${issue.code}:${issue.targetId ?? ""}:${issue.message}`,
-        issue,
-      ]),
+      [...validateSandboxDesign(design), ...(session?.issues ?? [])].map(
+        (issue) => [
+          `${issue.code}:${issue.targetId ?? ""}:${issue.message}`,
+          issue,
+        ],
+      ),
     ).values(),
   );
   const requestedFocusTarget = search.get("inspect");
-  const traceTarget = search.get("trace");
-  const traceRun = testRuns.find((item) => item.id === search.get("run"));
-  const traceSteps =
-    traceTarget && traceRun && session
-      ? testTraceSteps(
-          traceRun,
-          session.document.design,
-          summarizeTestRun(
-            traceRun,
-            session.document.design,
-            session.document.triggers,
-            session.revision,
-          ),
-        )
-      : null;
   const linkedSelection =
-    requestedFocusTarget ??
-    traceTarget ??
-    search.get("module") ??
-    search.get("department");
+    requestedFocusTarget ?? search.get("module") ?? search.get("department");
   // With no link, Build opens on the whole design with nothing selected, so
   // Properties shows the summary (F8).
   const requestedSelection = linkedSelection ?? "";
@@ -595,21 +502,6 @@ function SandboxWorkspace() {
 
   const refreshVersions = useCallback(async () => {
     setVersionsRefreshKey((value) => value + 1);
-  }, []);
-  const refreshTriggerActivity = useCallback(async () => {
-    setTriggerActivity({ loading: true, error: "" });
-    try {
-      const runPage = await listSandboxTriggerRuns({ limit: 20 });
-      setTriggerRuns(runPage.items);
-    } catch (error) {
-      setTriggerActivity((current) => ({
-        ...current,
-        error: "Recent activity could not be loaded.",
-        reference: apiErrorReference(error),
-      }));
-    } finally {
-      setTriggerActivity((current) => ({ ...current, loading: false }));
-    }
   }, []);
   const syncVersionMetadata = useCallback(async () => {
     // Queued adds are not in the stored draft yet; the sync waits for them.
@@ -653,7 +545,6 @@ function SandboxWorkspace() {
       commandPending.current ||
       lifecycleLock.current ||
       saveQueueActive(saveQueueRef.current) ||
-      testPending ||
       publicationPending
     )
       return;
@@ -670,7 +561,7 @@ function SandboxWorkspace() {
       commandPending.current = false;
       setPending(false);
     }
-  }, [refreshCapacity, testPending, publicationPending]);
+  }, [refreshCapacity, publicationPending]);
   const pruneVersions = useCallback(async (): Promise<
     SandboxCommandResult<number>
   > => {
@@ -681,9 +572,6 @@ function SandboxWorkspace() {
       saveQueueActive(saveQueueRef.current) ||
       commandBusy ||
       designerDraftDirty ||
-      triggerDraft.dirty ||
-      triggerDraft.pending ||
-      testPending ||
       publicationPending ||
       conflict ||
       historyAccess.denied ||
@@ -722,8 +610,6 @@ function SandboxWorkspace() {
     session,
     commandBusy,
     designerDraftDirty,
-    triggerDraft,
-    testPending,
     publicationPending,
     conflict,
     historyAccess.denied,
@@ -739,14 +625,9 @@ function SandboxWorkspace() {
     setLoadDenied(false);
     void queryClient.invalidateQueries({ queryKey: sandboxKeys.bindings });
     try {
-      const [document, testPage] = await Promise.all([
-        loadSandboxDocument(),
-        listSandboxTests({ limit: 50 }),
-      ]);
+      const document = await loadSandboxDocument();
       commitSession(openSandboxDocumentSession(document));
       setVersionsRefreshKey((value) => value + 1);
-      setTestRuns(testPage.items);
-      setTestTotal(testPage.total);
     } catch (error) {
       setLoadError(commandFailure(error).error, error);
       setLoadDenied(error instanceof ApiError && error.status === 403);
@@ -770,22 +651,6 @@ function SandboxWorkspace() {
     wasAdministrator.current = administrator;
     if (promoted && loadDenied) void refresh();
   }, [administrator, loadDenied, refresh]);
-  useEffect(() => {
-    if (identitySettled && section === "Triggers")
-      void refreshTriggerActivity();
-  }, [identitySettled, refreshTriggerActivity, section]);
-  // Triggers reads a requested quick filter ("status=off") once, as it
-  // opens; the address then drops it, so the sidebar links that copy the
-  // page's parameters never bring it back. It waits for the draft, so
-  // Triggers has opened with it first.
-  const requestedStatus = search.get("status");
-  const opened = session !== null;
-  useEffect(() => {
-    if (section !== "Triggers" || requestedStatus === null || !opened) return;
-    const params = new URLSearchParams(search.toString());
-    params.delete("status");
-    router.replace(`/sandbox?${params.toString()}` as Route, { scroll: false });
-  }, [opened, requestedStatus, router, search, section]);
 
   const navigate = useCallback(
     (
@@ -804,11 +669,7 @@ function SandboxWorkspace() {
         sandboxWorkInProgress({
           commandBusy,
           publicationPending,
-          testPending,
           conflict: conflict !== null,
-          triggerDraftDirty:
-            triggerDraft.dirty && triggerEditsHoldMove(section, next),
-          triggerDraftPending: triggerDraft.pending,
           designerDraftDirty,
         })
       )
@@ -823,29 +684,18 @@ function SandboxWorkspace() {
         return;
       }
       const params = new URLSearchParams(search.toString());
-      // The Triggers quick filter is a one-time request; only the move that
-      // asks for one carries it.
-      params.delete("status");
-      // A trace is a one-time "Show on canvas" request, not part of the
-      // view; only a move that asks for it (`adjust`) carries it.
-      params.delete("trace");
-      params.delete("run");
       adjust?.(params);
       const href = sectionHref(next, params);
       if (replace) router.replace(href as Route, { scroll: false });
       else router.push(href as Route, { scroll: false });
     },
     [
-      triggerDraft.dirty,
-      triggerDraft.pending,
       conflict,
       commandBusy,
       designerDraftDirty,
       publicationPending,
       router,
       search,
-      section,
-      testPending,
       waitForSaves,
     ],
   );
@@ -855,20 +705,14 @@ function SandboxWorkspace() {
         const otherWork = sandboxWorkInProgress({
           commandBusy,
           publicationPending,
-          testPending,
           conflict: conflict !== null,
-          triggerDraftDirty: false,
-          triggerDraftPending: triggerDraft.pending,
           designerDraftDirty,
         });
         if (otherWork) return false;
         const target = new URL(href, window.location.origin);
         const to =
           target.pathname.replace(/\/$/, "") === "/sandbox"
-            ? sectionFromSearch(
-                target.searchParams.get("section"),
-                target.searchParams.get("rule"),
-              )
+            ? sectionFromSearch(target.searchParams.get("section"))
             : null;
         if (saveQueueActive(saveQueueRef.current)) {
           // Leaving the page with queued saves is held, as any save is
@@ -879,21 +723,13 @@ function SandboxWorkspace() {
             });
           return false;
         }
-        if (!triggerDraft.dirty || !triggerEditsHoldMove(section, to))
-          return true;
-        // Only unsaved triggers hold the page: ask Save, Discard, or Stay.
-        setLeaveRequest(() => resume);
-        return false;
+        return true;
       },
       [
-        section,
-        triggerDraft.dirty,
-        triggerDraft.pending,
         conflict,
         commandBusy,
         designerDraftDirty,
         publicationPending,
-        testPending,
         waitForSaves,
       ],
     ),
@@ -903,10 +739,7 @@ function SandboxWorkspace() {
       !sandboxWorkInProgress({
         commandBusy: commandBusy || savesPending,
         publicationPending,
-        testPending,
         conflict: conflict !== null,
-        triggerDraftDirty: triggerDraft.dirty,
-        triggerDraftPending: triggerDraft.pending,
         designerDraftDirty,
       })
     )
@@ -918,14 +751,11 @@ function SandboxWorkspace() {
     window.addEventListener("beforeunload", guardBrowserExit);
     return () => window.removeEventListener("beforeunload", guardBrowserExit);
   }, [
-    triggerDraft.dirty,
-    triggerDraft.pending,
     conflict,
     commandBusy,
     designerDraftDirty,
     publicationPending,
     savesPending,
-    testPending,
   ]);
 
   /**
@@ -936,7 +766,7 @@ function SandboxWorkspace() {
    * request's own.
    */
   const sendQueuedSave = useCallback(async function send(
-    document?: SandboxDocumentV4,
+    document?: SandboxDocument,
   ): Promise<SandboxCommandResult<Design>> {
     const local = sessionRef.current;
     if (!local) return sandboxStillLoading();
@@ -993,9 +823,8 @@ function SandboxWorkspace() {
     [commitSession, sendQueuedSave, updateSaveQueue],
   );
   /**
-   * Saves a whole session: a Build edit, the trigger save, discard, and
-   * reapply. It holds the page like any other command, and runs only with an
-   * empty queue.
+   * Saves a whole session: a Build edit, discard, and reapply. It holds
+   * the page like any other command, and runs only with an empty queue.
    */
   const persist = useCallback(
     async (
@@ -1021,31 +850,6 @@ function SandboxWorkspace() {
     },
     [commitSession, sendQueuedSave, updateSaveQueue],
   );
-  const saveDocument = useCallback(
-    async (document: SandboxDocumentV4) => {
-      if (!sessionRef.current) throw new Error("Sandbox is still loading.");
-      // The trigger save waits for queued saves, then runs (D-Q2). A drain
-      // that ended in a conflict stops it: the conflict keeps the adds.
-      if (!(await waitForSaves()))
-        throw new SandboxCommandError(SANDBOX_ACTION_HOLD);
-      const current = sessionRef.current;
-      const result = await persist({ ...current, document }, document);
-      // Keeps the refused request's reference for the trigger save (D1.6).
-      if (!result.ok)
-        throw new SandboxCommandError(result.error, result.reference);
-    },
-    [persist, waitForSaves],
-  );
-  useEffect(() => {
-    // The triggers go onto the stored draft as it is once queued saves end.
-    saveTriggersRef.current = async (triggers) => {
-      if (!(await waitForSaves()))
-        throw new SandboxCommandError(SANDBOX_ACTION_HOLD);
-      const current = sessionRef.current;
-      if (!current) throw new Error("Sandbox is still loading.");
-      await saveDocument({ ...current.document, triggers });
-    };
-  });
 
   /**
    * A Build add is accepted at once and joins the save queue (N1 rule 1).
@@ -1143,9 +947,7 @@ function SandboxWorkspace() {
       commandPending.current ||
       lifecycleRequest ||
       conflict ||
-      designerDraftDirty ||
-      triggerDraft.dirty ||
-      triggerDraft.pending
+      designerDraftDirty
     )
       return;
     // The reload replaces the session, so it waits for queued saves.
@@ -1199,11 +1001,8 @@ function SandboxWorkspace() {
       commandPending.current ||
       commandBusy ||
       publicationPending ||
-      testPending ||
       conflict ||
-      designerDraftDirty ||
-      triggerDraft.dirty ||
-      triggerDraft.pending
+      designerDraftDirty
     )
       return {
         ok: false,
@@ -1343,9 +1142,7 @@ function SandboxWorkspace() {
     [savedSession, session, syncVersionMetadata],
   );
   const importFile = useCallback(
-    async (
-      bundle: SandboxDocumentV4,
-    ): Promise<SandboxCommandResult<unknown>> => {
+    async (bundle: SandboxDocument): Promise<SandboxCommandResult<unknown>> => {
       if (!session) return sandboxStillLoading();
       setPending(true);
       try {
@@ -1451,68 +1248,26 @@ function SandboxWorkspace() {
   ]);
 
   function selectIssue(issue: SandboxValidationIssue) {
-    if (
-      !commandBusy &&
-      !publicationPending &&
-      !testPending &&
-      conflict === null &&
-      !triggerDraft.pending &&
-      triggerDraft.dirty &&
-      triggerEditsHoldMove(section, issueSection(issue))
-    ) {
-      // Only unsaved triggers hold the page: ask Save, Discard, or Stay.
-      setLeaveRequest(() => () => openIssue(issue));
-      return;
-    }
-    if (
-      commandBusy ||
-      publicationPending ||
-      testPending ||
-      conflict !== null ||
-      triggerDraft.pending
-    ) {
+    if (commandBusy || publicationPending || conflict !== null) {
       reportError("Finish the current action first.");
       return;
     }
     openIssue(issue);
   }
-  /** The section an issue opens. */
-  function issueSection(issue: SandboxValidationIssue): string {
-    const destination = sandboxIssueDestination(
-      issue,
-      new Set(design.rules.map((rule) => rule.id)),
-      new URLSearchParams(),
-    );
-    if (destination.kind === "section") return destination.section;
-    return sectionFromSearch(destination.params.get("section"), null);
-  }
-  /** Names where an issue's button goes: Triggers, Test, or Build. */
-  function issueActionLabel(issue: SandboxValidationIssue): string {
-    const destination = sandboxIssueDestination(
-      issue,
-      new Set(design.rules.map((rule) => rule.id)),
-      new URLSearchParams(),
-    );
-    if (destination.kind === "section")
-      return destination.section === "Test" ? "Open Test" : "Show in Build";
-    return destination.params.get("section") === "triggers"
-      ? "Open trigger"
-      : "Show in Build";
+  /** Names where an issue's button goes: always Build. */
+  function issueActionLabel(): string {
+    return "Show in Build";
   }
   function openIssue(issue: SandboxValidationIssue) {
     const destination = sandboxIssueDestination(
       issue,
-      new Set(design.rules.map((rule) => rule.id)),
       new URLSearchParams(search.toString()),
     );
     if (destination.kind === "section") return navigate(destination.section);
-    // Through navigate, so the move waits for queued saves; it skips the
-    // other checks, as the direct move did.
+    // Through navigate, so the move waits for queued saves; the direct
+    // move skips the other checks.
     navigate(
-      sectionFromSearch(
-        destination.params.get("section"),
-        destination.params.get("rule"),
-      ),
+      sectionFromSearch(destination.params.get("section")),
       true,
       true,
       (params) => replaceParams(params, destination.params),
@@ -1612,10 +1367,7 @@ function SandboxWorkspace() {
       lifecycleRecovery ||
       publicationPending ||
       Boolean(conflict) ||
-      designerDraftDirty ||
-      testPending ||
-      triggerDraft.dirty ||
-      triggerDraft.pending,
+      designerDraftDirty,
     onRetry: retryCapacity,
     onPrune: pruneVersions,
   };
@@ -1623,32 +1375,24 @@ function SandboxWorkspace() {
   // and the Build summary's Review row say the same thing.
   const reviewReason = savesPending
     ? "Wait for the save to finish."
-    : loading || commandBusy || testPending || triggerDraft.pending
+    : loading || commandBusy
       ? null
-      : triggerDraft.dirty
-        ? "Save trigger changes first."
-        : triggerDraft.kept
-          ? "Restore or discard trigger changes first."
-          : designerDraftDirty
-            ? "Save or cancel your edits first."
-            : !status.publishable
-              ? "Nothing to publish yet."
-              : null;
+      : designerDraftDirty
+        ? "Save or cancel your edits first."
+        : !status.publishable
+          ? "Nothing to publish yet."
+          : null;
   const reviewDisabled =
     loading ||
     commandBusy ||
     savesPending ||
-    testPending ||
     !status.publishable ||
-    triggerDraft.dirty ||
-    triggerDraft.pending ||
-    triggerDraft.kept !== null ||
     designerDraftDirty;
   // What needs attention, as the header list and the Build Summary word it.
   const attentionIssues = issues.map((issue) => ({
     key: `${issue.code}:${issue.targetId ?? ""}:${issue.message}`,
     message: issue.message,
-    verb: issueActionLabel(issue),
+    verb: issueActionLabel(),
     issue,
   }));
   const historyButtons =
@@ -1664,13 +1408,7 @@ function SandboxWorkspace() {
   return (
     <section
       data-sandbox-page
-      aria-busy={
-        commandBusy ||
-        savesPending ||
-        publicationPending ||
-        testPending ||
-        undefined
-      }
+      aria-busy={commandBusy || savesPending || publicationPending || undefined}
       className="flex flex-col gap-5 xl:min-h-0 xl:flex-1"
     >
       {conflict ? (
@@ -1742,9 +1480,9 @@ function SandboxWorkspace() {
             reason={
               savesPending
                 ? "Wait for the save to finish."
-                : conflict || designerDraftDirty || triggerDraft.dirty
+                : conflict || designerDraftDirty
                   ? "Save or discard your changes first."
-                  : pending || triggerDraft.pending
+                  : pending
                     ? "Wait for the current Sandbox action to finish."
                     : null
             }
@@ -1756,9 +1494,7 @@ function SandboxWorkspace() {
                 pending ||
                 savesPending ||
                 Boolean(conflict) ||
-                designerDraftDirty ||
-                triggerDraft.dirty ||
-                triggerDraft.pending
+                designerDraftDirty
               }
               onClick={() => {
                 if (bindingMismatch || lifecycleRecovery)
@@ -1780,31 +1516,13 @@ function SandboxWorkspace() {
           loading
             ? null
             : {
-                variant: conflict
-                  ? "destructive"
-                  : triggerDraft.changes > 0
-                    ? "warning"
-                    : "outline",
+                variant: conflict ? "destructive" : "outline",
                 text: conflict
                   ? "Not saved"
-                  : `${status.label} · ${
-                      savesPending
-                        ? "Saving…"
-                        : triggerDraft.changes > 0
-                          ? `${triggerDraft.changes} unsaved trigger ${
-                              triggerDraft.changes === 1 ? "change" : "changes"
-                            }`
-                          : "Saved"
-                    }`,
+                  : `${status.label} · ${savesPending ? "Saving…" : "Saved"}`,
                 short: conflict
                   ? "Not saved"
-                  : `${status.short} · ${
-                      savesPending
-                        ? "Saving…"
-                        : triggerDraft.changes > 0
-                          ? `${triggerDraft.changes} unsaved`
-                          : "Saved"
-                    }`,
+                  : `${status.short} · ${savesPending ? "Saving…" : "Saved"}`,
               }
         }
         attention={{ issues: attentionIssues, onOpen: selectIssue }}
@@ -1824,11 +1542,7 @@ function SandboxWorkspace() {
               commandBusy ||
               publicationPending ||
               Boolean(conflict) ||
-              designerDraftDirty ||
-              testPending ||
-              triggerDraft.dirty ||
-              triggerDraft.pending ||
-              triggerDraft.kept !== null
+              designerDraftDirty
             }
             templatesOpen={templatesOpen}
             onTemplatesOpenChange={setTemplatesOpen}
@@ -1862,69 +1576,12 @@ function SandboxWorkspace() {
             {feedbackError}
           </Alert>
         ) : null}
-        {triggerDraft.kept ? (
-          // Edits kept from before a reload wait here until the person
-          // chooses; nothing is applied on its own.
-          <Alert variant="warning" role="status" className="slim-ui">
-            <p className="font-medium">Restore unsaved trigger changes?</p>
-            {triggerDraft.kept.baseChanged ? (
-              <p className="mt-1">
-                The saved triggers changed since. Saving yours replaces them.
-              </p>
-            ) : null}
-            <div className="mt-2 flex flex-wrap gap-2">
-              {/* Restore would replace edits made since the reload, so it
-                  waits until those are saved or discarded. */}
-              <DisabledReason
-                reason={
-                  triggerDraft.dirty
-                    ? "Save or discard your current trigger edits first."
-                    : null
-                }
-              >
-                <Button
-                  size="sm"
-                  disabled={triggerDraft.dirty}
-                  onClick={() => {
-                    triggerDraft.restoreKept();
-                    if (section !== "Triggers") navigate("Triggers");
-                  }}
-                >
-                  Restore trigger changes
-                </Button>
-              </DisabledReason>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  const dropped = triggerDraft.discardKept();
-                  // Undo offers them again; it never replaces newer edits.
-                  if (dropped)
-                    reportUndoable("Unsaved trigger changes discarded", () =>
-                      triggerDraft.keepAgain(dropped),
-                    );
-                }}
-              >
-                Discard
-              </Button>
-            </div>
-          </Alert>
-        ) : null}
         {section === "Build" ? (
           <Designer
             key={`${requestedSelection}-${sandboxGeneration}`}
             initialSelected={requestedSelection}
-            inspectOnOpen={linkedSelection !== null && traceTarget === null}
+            inspectOnOpen={linkedSelection !== null}
             focusTargetId={requestedFocusTarget}
-            traceTargetId={traceTarget}
-            traceSteps={traceSteps}
-            onBackToTest={() => {
-              // Return to the same result: keep the run, drop the trace.
-              const run = search.get("run");
-              navigate("Test", false, true, (params) => {
-                if (run) params.set("run", run);
-              });
-            }}
             design={design}
             change={change}
             initializeLayout={initializeLayout}
@@ -1932,12 +1589,7 @@ function SandboxWorkspace() {
             notifyError={reportError}
             notifyUndoable={(text) => reportUndoable(text, () => void undo())}
             onStartFromTemplate={() => setTemplatesOpen(true)}
-            pending={
-              commandBusy ||
-              publicationPending ||
-              testPending ||
-              Boolean(conflict)
-            }
+            pending={commandBusy || publicationPending || Boolean(conflict)}
             saving={savesPending}
             bindings={bindingsReady ? bindingsQuery.data!.items : null}
             purgeEnabled={purgeEnabled}
@@ -1960,93 +1612,9 @@ function SandboxWorkspace() {
               },
               issues: attentionIssues,
               onOpenIssue: selectIssue,
-              onShowOffTriggers: () =>
-                navigate("Triggers", false, false, (params) => {
-                  params.delete("rule");
-                  params.set("status", "off");
-                }),
             }}
             publishedVersionId={session?.latestPublishedVersion?.id ?? null}
           />
-        ) : null}
-        {section === "Triggers" && session ? (
-          <div className={sandboxPanelClass}>
-            <EditionGate feature="automations">
-              <TriggerStudio
-                design={session.document.design}
-                triggerDraft={triggerDraft}
-                runs={triggerRuns}
-                activity={triggerActivity}
-                initialSelectedId={search.get("rule") ?? undefined}
-                initialStatus={triggerStatusFromSearch(search.get("status"))}
-                onRefreshActivity={refreshTriggerActivity}
-              />
-            </EditionGate>
-          </div>
-        ) : null}
-        {section === "Test" && session ? (
-          <div className={sandboxPanelClass}>
-            <TestWorkspace
-              design={session.document.design}
-              triggers={session.document.triggers}
-              runs={testRuns}
-              total={testTotal}
-              onRun={async (input) => {
-                // A run reads the saved draft, so it waits for queued saves;
-                // a drain that ended in a conflict stops it.
-                const saved = await savedSession();
-                if (!saved) throw new SandboxCommandError(SANDBOX_ACTION_HOLD);
-                const run = await createSandboxTest({
-                  expectedRevision: saved.revision,
-                  ...input,
-                });
-                setTestRuns((current) => [
-                  run,
-                  ...current.filter((item) => item.id !== run.id),
-                ]);
-                setTestTotal((current) => current + 1);
-                return run;
-              }}
-              onClear={async () => {
-                await clearSandboxTests();
-                setTestRuns([]);
-                setTestTotal(0);
-              }}
-              administrator={
-                viewer.data
-                  ? {
-                      id: viewer.data.id,
-                      name: viewer.data.displayName ?? viewer.data.username,
-                    }
-                  : null
-              }
-              bindings={bindingsReady ? bindingsQuery.data!.items : null}
-              waitReason={
-                savesPending || triggerDraft.pending
-                  ? "Wait for the save to finish."
-                  : triggerDraft.dirty
-                    ? "Save trigger changes first."
-                    : null
-              }
-              review={{
-                reason: reviewReason,
-                disabled: reviewDisabled,
-                open: () => setReviewOpen(true),
-              }}
-              onOpenBuild={() => navigate("Build")}
-              onPendingChange={setTestPending}
-              draftRevision={session.revision}
-              initialRunId={search.get("run")}
-              onShowOnCanvas={(run) =>
-                navigate("Build", false, true, (params) => {
-                  for (const key of ["inspect", "module", "department", "rule"])
-                    params.delete(key);
-                  params.set("trace", run.input.moduleId);
-                  params.set("run", run.id);
-                })
-              }
-            />
-          </div>
         ) : null}
         {section === "History" ? (
           <div className={sandboxPanelClass}>
@@ -2138,17 +1706,9 @@ function SandboxWorkspace() {
             open={reviewOpen}
             expectedRevision={session.revision}
             design={session.document.design}
-            disabled={
-              commandBusy ||
-              savesPending ||
-              Boolean(conflict) ||
-              triggerDraft.dirty ||
-              triggerDraft.pending
-            }
-            localBlockers={publicationBlockers}
+            disabled={commandBusy || savesPending || Boolean(conflict)}
+            localBlockers={[]}
             onOpenBlocker={(blocker) => {
-              // The review only reads, and it cannot open over unsaved
-              // triggers, so nothing holds this move.
               setReviewOpen(false);
               openIssue({ severity: "error", ...blocker });
             }}
@@ -2183,7 +1743,6 @@ function SandboxWorkspace() {
             onPublished={async () => {
               // The review says "Published" itself (DR-11.4), so no notice.
               await refresh();
-              if (section === "Triggers") await refreshTriggerActivity();
               setPublishCount((count) => count + 1);
               // DR-11.5: the publish wrote the new module bindings, and
               // refresh() marked the cached read stale, so this read joins
@@ -2205,16 +1764,6 @@ function SandboxWorkspace() {
             }}
           />
         ) : null}
-        <TriggerLeaveDialog
-          open={leaveRequest !== null}
-          draft={triggerDraft}
-          onStay={() => setLeaveRequest(null)}
-          onLeave={() => {
-            const resume = leaveRequest;
-            setLeaveRequest(null);
-            resume?.();
-          }}
-        />
         <SandboxLifecycleDialog
           request={
             lifecycleRequest?.operation === "purge" && !purgeEnabled

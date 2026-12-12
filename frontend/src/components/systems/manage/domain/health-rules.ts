@@ -682,7 +682,7 @@ export function storageText(
 // Block 4, Installation (S5-C6, D18).
 
 export type WorkerKey =
-  | "record_triggers"
+  | "automations"
   | "report_scheduling"
   | "comms_jobs"
   | "provider_signout"
@@ -701,7 +701,7 @@ export type InstallationStatus = {
 
 /** D18.2: always this order, each named by what it does. */
 export const WORKER_LABELS: readonly [WorkerKey, string][] = [
-  ["record_triggers", "Record triggers"],
+  ["automations", "Automations"],
   ["report_scheduling", "Scheduled reports"],
   ["comms_jobs", "OpenComms jobs"],
   ["provider_signout", "Sign-out cleanup"],
