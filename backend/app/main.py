@@ -123,7 +123,6 @@ from app.systems.sandbox.records.import_router import router as record_import_ro
 from app.systems.sandbox.records.query_router import router as record_queries_router
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
-from app.systems.sandbox.test_runs.router import router as sandbox_test_runs_router
 
 
 @asynccontextmanager
@@ -247,7 +246,6 @@ def create_app() -> FastAPI:
     app.include_router(departments_router, prefix="/api")
     app.include_router(sandbox_designs_router, prefix="/api")
     app.include_router(sandbox_publications_router, prefix="/api")
-    app.include_router(sandbox_test_runs_router, prefix="/api")
     app.include_router(modules_router, prefix="/api")
     app.include_router(fields_router, prefix="/api")
     app.include_router(record_batch_router, prefix="/api")
