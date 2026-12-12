@@ -9,6 +9,7 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.manage.licensing import limits
@@ -142,7 +143,8 @@ def test_desk_refuses_a_publish_that_adds_an_automation(
     assert before.automations == 0
     db.add(Automation(
         org_id=world.module.org_id, module_id=world.module.id, name="Ping on create",
-        when_kind="record-created", actions=[],
+        when_kind="record-created",
+        actions=[{"kind": "post", "conversation_id": str(uuid7()), "message": "Hi"}],
     ))
     db.flush()
     assert limits.structure_counts(db).automations == 1
