@@ -293,7 +293,7 @@ export async function installRulesApi(
   refreshRuleApprovals();
 
   await page.route(
-    "**/api/departments/*/automation-approvals*",
+    "**/api/departments/*/automation-approvals**",
     async (route: Route) => {
       const request = route.request();
       const url = new URL(request.url());
