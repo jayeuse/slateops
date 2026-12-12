@@ -14,19 +14,15 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.checks import can_read_module
-from app.systems.access.policy.models import Group
-from app.systems.access.policy.readers import module_reader_ids
-from app.systems.access.policy.scope import effective_levels, manageable_group_clause
 from app.systems.access.users.models import User
-from app.systems.boards.kanban_models import BoardStage
-from app.systems.boards.models import Board, BoardScope, BoardStatus
-from app.systems.comms.conversations.models import CommsConversation
 from app.systems.comms.messages.admission import authorize_send as authorize_send
 from app.systems.comms.messages.schemas import SendRequest
 from app.systems.openview.automations import service as calc_service
+from app.systems.sandbox.automations import approvals
 from app.systems.sandbox.automations.models import Automation, AutomationPost, AutomationRun
 from app.systems.sandbox.automations.schemas import (
     AutomationActionInput,
+    AutomationApprovalState,
     AutomationConditionInput,
     AutomationCreateRequest,
     AutomationLastRunInfo,
@@ -34,17 +30,12 @@ from app.systems.sandbox.automations.schemas import (
     AutomationResponse,
     AutomationRunPostInfo,
     AutomationRunResponse,
-    AutomationTargetBoard,
-    AutomationTargetField,
-    AutomationTargetLink,
-    AutomationTargetModule,
-    AutomationTargetNamed,
-    AutomationTargetsResponse,
     AutomationUpdateRequest,
 )
+from app.systems.sandbox.automations.targets import (
+    build_targets_response as build_targets_response,
+)
 from app.systems.sandbox.automations.validate_time import merge_when_update
-from app.systems.sandbox.calculated.clock import organization_zone
-from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import record_title
 from app.systems.sandbox.records.models import Record
@@ -122,6 +113,28 @@ def _verify_can_post_in_channels(
             ) from error
 
 
+def _require_current_approvals(
+    db: Session,
+    rule: Automation,
+    module: Module,
+    actions: Sequence[Mapping[str, Any]],
+) -> None:
+    """A5: enabling needs a current approval from every foreign target department."""
+
+    missing = approvals.missing_departments(db, rule, module, actions)
+    if not missing:
+        return
+    names = [name or "another department" for _department_id, name, _value in missing]
+    raise calc_service.conflict(
+        "approval_required",
+        f"Waiting for {', '.join(names)} approval",
+        departments=[
+            {"id": str(department_id), "name": name}
+            for department_id, name, _value in missing
+        ],
+    )
+
+
 def apply_automation_update(
     db: Session,
     *,
@@ -180,6 +193,18 @@ def apply_automation_update(
     new_actions = validated["actions"]
     posts_changed = _post_actions(new_actions) != _post_actions(rule.actions)
 
+    cross_before = approvals.cross_department_fingerprints(db, module, rule.actions)
+    cross_after = approvals.cross_department_fingerprints(db, module, new_actions)
+    cross_changed = cross_before != cross_after
+    if cross_changed:
+        # A4: any change to the cross-department part clears every approval and switches off.
+        approvals.delete_approvals(db, rule.id)
+        next_enabled = False
+        rule.enabled_by = None
+    elif payload.enabled is True:
+        # A5: switching on needs a current approval from every foreign target department.
+        _require_current_approvals(db, rule, module, new_actions)
+
     if next_enabled and (not rule.enabled or (posts_changed and rule.enabled_by != actor.id)):
         _verify_can_post_in_channels(db, actor, new_actions, authorize_send_fn)
         rule.enabled_by = actor.id
@@ -237,6 +262,8 @@ def automation_response(
     *,
     module_name: str,
     last_run: AutomationLastRunInfo | None = None,
+    approval_states: Sequence[AutomationApprovalState] = (),
+    actions: Sequence[dict[str, Any]] | None = None,
 ) -> AutomationResponse:
     repair = (
         AutomationRepairInfo.model_validate(rule.repair)
@@ -258,9 +285,10 @@ def automation_response(
             "schedule": rule.schedule,
             "match": rule.match,
             "conditions": list(rule.conditions),
-            "actions": list(rule.actions),
+            "actions": list(actions if actions is not None else rule.actions),
             "repair": repair,
             "position": rule.position,
+            "approvals": list(approval_states),
             "last_run": last_run,
             "created_at": rule.created_at,
             "updated_at": rule.updated_at,
@@ -288,11 +316,15 @@ def build_automation_responses(
         if last_runs is not None
         else last_runs_map(db, [rule.id for rule in rules])
     )
+    states = approvals.approval_states(db, rules)
+    marked = approvals.mark_cross_department_actions(db, rules)
     return [
         automation_response(
             rule,
             module_name=names.get(rule.module_id, ""),
             last_run=runs.get(rule.id),
+            approval_states=states.get(rule.id, ()),
+            actions=marked.get(rule.id),
         )
         for rule in rules
     ]
@@ -346,138 +378,3 @@ def build_run_responses(
         )
         for run in runs
     ]
-
-
-def build_targets_response(db: Session, module: Module, actor: User) -> AutomationTargetsResponse:
-    dept_modules = list(
-        db.scalars(
-            select(Module)
-            .where(
-                Module.org_id == module.org_id,
-                Module.department_id == module.department_id,
-                Module.is_deleted.is_(False),
-            )
-            .order_by(Module.module_name, Module.id)
-        ).all()
-    )
-    mod_ids = [item.id for item in dept_modules]
-    fields_by_mod: dict[UUID, list[AutomationTargetField]] = {}
-    links_by_mod: dict[UUID, list[AutomationTargetLink]] = {}
-    if mod_ids:
-        for field in db.scalars(
-            select(Field)
-            .where(
-                Field.org_id == module.org_id,
-                Field.module_id.in_(mod_ids),
-                Field.is_deleted.is_(False),
-            )
-            .order_by(Field.position, Field.id)
-        ).all():
-            if field.type == FieldType.RELATIONSHIP:
-                if field.relationship_target_module_id == module.id:
-                    links_by_mod.setdefault(field.module_id, []).append(
-                        AutomationTargetLink(
-                            id=field.id,
-                            name=field.name,
-                            multiple_targets=bool(field.relationship_multiple_targets),
-                            multiple_sources=bool(field.relationship_multiple_sources),
-                        )
-                    )
-            else:
-                raw_opts = field.config.get("options")
-                is_sel = field.type == FieldType.SELECT and isinstance(raw_opts, list)
-                options = raw_opts if is_sel else None
-                fields_by_mod.setdefault(field.module_id, []).append(
-                    AutomationTargetField(
-                        id=field.id,
-                        name=field.name,
-                        type=str(field.type),
-                        required=field.required,
-                        options=options,
-                    )
-                )
-
-    channels = [
-        AutomationTargetNamed(id=conv.id, name=conv.name)
-        for conv in db.scalars(
-            select(CommsConversation)
-            .where(
-                CommsConversation.org_id == module.org_id,
-                CommsConversation.kind == "channel",
-                CommsConversation.scope == "department",
-                CommsConversation.department_id == module.department_id,
-                CommsConversation.is_deleted.is_(False),
-                CommsConversation.deleted_at.is_(None),
-                CommsConversation.archived_at.is_(None),
-            )
-            .order_by(CommsConversation.position, CommsConversation.id)
-        ).all()
-    ]
-
-    board_row = db.scalar(
-        select(Board).where(
-            Board.org_id == module.org_id,
-            Board.scope == BoardScope.DEPARTMENT.value,
-            Board.department_id == module.department_id,
-            Board.status == BoardStatus.ACTIVE.value,
-            Board.is_deleted.is_(False),
-        )
-    )
-    board: AutomationTargetBoard | None = None
-    if board_row is not None:
-        stages = [
-            AutomationTargetNamed(id=stage.id, name=stage.name)
-            for stage in db.scalars(
-                select(BoardStage)
-                .where(
-                    BoardStage.org_id == module.org_id,
-                    BoardStage.board_id == board_row.id,
-                    BoardStage.is_deleted.is_(False),
-                    BoardStage.archived_at.is_(None),
-                )
-                .order_by(BoardStage.position, BoardStage.id)
-            ).all()
-        ]
-        board = AutomationTargetBoard(id=board_row.id, stages=stages)
-
-    groups = [
-        AutomationTargetNamed(id=group.id, name=group.name)
-        for group in db.scalars(
-            select(Group)
-            .where(
-                Group.org_id == module.org_id,
-                Group.is_deleted.is_(False),
-                manageable_group_clause(effective_levels(db, actor)),
-            )
-            .order_by(Group.name, Group.id)
-        ).all()
-    ]
-
-    reader_ids = module_reader_ids(db, module.id)
-    people: list[AutomationTargetNamed] = []
-    if reader_ids:
-        people = [
-            AutomationTargetNamed(id=user.id, name=user.display_name or user.username)
-            for user in db.scalars(
-                select(User)
-                .where(User.id.in_(sorted(reader_ids)))
-                .order_by(User.display_name, User.username, User.id)
-            ).all()
-        ]
-
-    return AutomationTargetsResponse(
-        modules=[
-            AutomationTargetModule(
-                id=item.id,
-                name=item.module_name,
-                fields=fields_by_mod.get(item.id, []),
-                links_to_this=links_by_mod.get(item.id, []),
-            )
-            for item in dept_modules
-        ],
-        channels=channels,
-        board=board,
-        groups=groups,
-        people=people,
-        time_zone=str(organization_zone(db)),
-    )

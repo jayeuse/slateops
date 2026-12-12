@@ -290,13 +290,9 @@ def validate_action(
 
     if isinstance(action, CreateRecordActionInput):
         target_mod = org_modules.get(action.module_id)
-        if (
-            target_mod is None
-            or target_mod.is_deleted
-            or target_mod.department_id != module.department_id
-        ):
+        if target_mod is None or target_mod.is_deleted:
             raise automation_invalid(
-                "Target module must be active in this department",
+                "Target module must be active in this organization",
                 path=f"{prefix}.module_id",
                 reason="outside_department",
             )
@@ -338,6 +334,7 @@ def validate_action(
                 path=f"{prefix}.values[{val_idx}].value",
             )
             stored_values.append({"field_id": str(target_f.id), "value": stored_val})
+        # Stored shape stays round-trippable; the response marks cross-department actions.
         return {
             "kind": "create_record",
             "module_id": str(target_mod.id),

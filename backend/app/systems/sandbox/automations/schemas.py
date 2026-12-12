@@ -143,6 +143,8 @@ class CreateRecordActionInput(BaseModel):
     module_id: UUID
     link_field_id: UUID | None = None
     values: list[CreateRecordValueInput] = Field(default_factory=list, max_length=200)
+    # Response-only marker; accepted so the editor can send a loaded action back unchanged.
+    cross_department: bool | None = None
 
 
 class NotifyActionInput(BaseModel):
@@ -255,6 +257,60 @@ class AutomationUpdateRequest(BaseModel):
         return self
 
 
+class AutomationApprovalState(BaseModel):
+    """One foreign target department's stance on an automation's create-record action (A2)."""
+
+    department_id: UUID
+    department_name: str
+    state: Literal["waiting", "approved"]
+
+
+class AutomationApprovalValueInfo(BaseModel):
+    """One copied value of a cross-department create-record action (A9)."""
+
+    field_id: UUID
+    field_name: str
+    value: dict[str, Any]
+    source_field_id: UUID | None = None
+    source_field_name: str | None = None
+
+
+class AutomationApprovalActionInfo(BaseModel):
+    """One cross-department create-record action shown to the target department (A9)."""
+
+    index: int
+    module_id: UUID
+    module_name: str
+    link_field_id: UUID | None = None
+    link_field_name: str | None = None
+    values: list[AutomationApprovalValueInfo] = Field(default_factory=list)
+
+
+class AutomationApprovalItem(BaseModel):
+    """One automation in a target department's approval list (spec API table)."""
+
+    automation_id: UUID
+    automation_name: str
+    source_department_id: UUID
+    source_department_name: str
+    source_module_name: str
+    state: Literal["waiting", "approved"]
+    fingerprint: str
+    actions: list[AutomationApprovalActionInfo] = Field(default_factory=list)
+    approved_by_name: str | None = None
+    approved_at: datetime | None = None
+
+
+class AutomationApprovalListResponse(BaseModel):
+    items: list[AutomationApprovalItem]
+
+
+class AutomationApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class AutomationRepairInfo(BaseModel):
     reason: str
     field_id: str
@@ -284,6 +340,7 @@ class AutomationResponse(BaseModel):
     actions: list[dict[str, Any]]
     repair: AutomationRepairInfo | None = None
     position: int
+    approvals: list[AutomationApprovalState] = Field(default_factory=list)
     last_run: AutomationLastRunInfo | None = None
     created_at: datetime
     updated_at: datetime
@@ -359,6 +416,8 @@ class AutomationTargetLink(BaseModel):
 class AutomationTargetModule(BaseModel):
     id: UUID
     name: str
+    department_id: UUID
+    department_name: str
     fields: list[AutomationTargetField]
     links_to_this: list[AutomationTargetLink]
 
