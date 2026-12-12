@@ -82,6 +82,7 @@ export function useAutomationSheetPresence(onClosed: () => void) {
 /** Shared right-side sheet container for OpenView Automations editors. */
 export function AutomationSheet({
   open = true,
+  wide = false,
   dismissible = true,
   onOpenChange,
   onOpenChangeComplete,
@@ -90,6 +91,8 @@ export function AutomationSheet({
   children,
 }: {
   open?: boolean;
+  /** Room for a builder beside its sample record from 1280px up. */
+  wide?: boolean;
   dismissible?: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
@@ -109,6 +112,7 @@ export function AutomationSheet({
       <SheetContent
         className={cn(
           AUTOMATION_SHEET_CONTENT_CLASS,
+          wide && "xl:w-[min(94vw,68rem)]",
           !open && "pointer-events-none",
         )}
         initialFocus={initialFocus}
@@ -130,6 +134,8 @@ export function AutomationSheetFrame({
   closeDisabled = false,
   saving = false,
   primaryLabel = "Save",
+  primaryDisabled = false,
+  hideFooter = false,
   pendingLabel = "Saving…",
   onCancel,
   onSubmit,
@@ -142,6 +148,10 @@ export function AutomationSheetFrame({
   closeDisabled?: boolean;
   saving?: boolean;
   primaryLabel?: string;
+  /** Save stays off until the builder holds a complete, sensible setup. */
+  primaryDisabled?: boolean;
+  /** No Cancel/Save bar, for a choose-first screen that has nothing to save. */
+  hideFooter?: boolean;
   pendingLabel?: string;
   onCancel: () => void;
   onSubmit?: () => void;
@@ -154,29 +164,32 @@ export function AutomationSheetFrame({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-sm:px-4 max-sm:py-3">
         {children}
       </div>
-      <footer className="bg-card flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 max-sm:px-4">
-        {footer ?? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-9"
-              disabled={saving}
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="min-h-11 max-sm:flex-1 xl:min-h-9"
-              pending={saving}
-              pendingLabel={pendingLabel}
-            >
-              {primaryLabel}
-            </Button>
-          </>
-        )}
-      </footer>
+      {hideFooter ? null : (
+        <footer className="bg-card flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 max-sm:px-4">
+          {footer ?? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 xl:min-h-9"
+                disabled={saving}
+                onClick={onCancel}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="min-h-11 max-sm:flex-1 xl:min-h-9"
+                disabled={primaryDisabled}
+                pending={saving}
+                pendingLabel={pendingLabel}
+              >
+                {primaryLabel}
+              </Button>
+            </>
+          )}
+        </footer>
+      )}
     </>
   );
 
