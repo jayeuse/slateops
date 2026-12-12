@@ -125,12 +125,12 @@ export const toast = {
     if (id) manager.close(id);
   },
 };
-/** Solid colors for the "filled" look; each ink meets 4.5:1 on its fill. */
+/** Solid colors for the "filled" look; the white ink meets 4.5:1 on each. */
 const FILLED: Record<NoticeOptions["type"], string> = {
-  success: "border-transparent bg-flow text-flow-ink",
-  info: "border-transparent bg-action text-action-ink",
-  warning: "border-transparent bg-warn text-warn-ink",
-  error: "border-transparent bg-danger text-danger-ink",
+  success: "border-white/10 bg-toast-success text-toast-ink",
+  info: "border-white/10 bg-toast-info text-toast-ink",
+  warning: "border-white/10 bg-toast-warning text-toast-ink",
+  error: "border-white/10 bg-toast-danger text-toast-ink",
 };
 function ToastList() {
   const { toasts } = Toast.useToastManager<NoticeData>();

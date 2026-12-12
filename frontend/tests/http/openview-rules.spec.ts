@@ -84,7 +84,7 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
       .getByLabel("Status messages")
       .getByRole("dialog")
       .filter({ hasText: "Notify manager on create created." }),
-  ).toHaveClass(/bg-flow/);
+  ).toHaveClass(/bg-toast-success/);
   // TOAST-2: a bar at the foot of the toast shows its life and pauses on hover.
   const lifespan = page
     .getByLabel("Status messages")
