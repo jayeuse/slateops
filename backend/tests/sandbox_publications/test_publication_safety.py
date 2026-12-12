@@ -12,7 +12,6 @@ from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding, SandboxPublication
 from app.systems.sandbox.publications.planner import publication_plan
-from app.systems.sandbox.record_triggers.models import RecordTrigger
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.sandbox_publications.support import actor, publish_saved, publishable_document
@@ -54,7 +53,6 @@ def test_preview_is_read_only_and_publish_creates_only_bound_structure(
         "fields": 13,
         "bindings": 18,
         "publications": 1,
-        "trigger_definitions": 0,
         "records": 0,
         "relationships": 0,
     }
@@ -70,7 +68,6 @@ def _live_structure_counts(db: Session) -> dict[str, int]:
         "fields": int(db.scalar(select(func.count()).select_from(Field)) or 0),
         "bindings": int(db.scalar(select(func.count()).select_from(SandboxBinding)) or 0),
         "publications": int(db.scalar(select(func.count()).select_from(SandboxPublication)) or 0),
-        "trigger_definitions": int(db.scalar(select(func.count()).select_from(RecordTrigger)) or 0),
         "records": int(db.scalar(select(func.count()).select_from(Record)) or 0),
         "relationships": int(db.scalar(select(func.count()).select_from(RelationshipEdge)) or 0),
     }

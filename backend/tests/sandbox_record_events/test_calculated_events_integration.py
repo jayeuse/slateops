@@ -24,9 +24,9 @@ from app.main import app as application
 from app.systems.access.users.models import UserRole
 from app.systems.manage.audit import listeners as audit_listeners
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user
@@ -128,8 +128,8 @@ def test_child_save_emits_d6b_event_and_sse_invalidation(
             "target_record_id": rec["id"],
         },
     )
-    for row in db.scalars(select(RecordTriggerEvent)).all():
-        row.state = TriggerEventState.SUCCEEDED
+    for row in db.scalars(select(RecordEvent)).all():
+        row.state = RecordEventState.SUCCEEDED
     db.commit()
 
     sse_captured: list[object] = []
@@ -152,8 +152,8 @@ def test_child_save_emits_d6b_event_and_sse_invalidation(
 
     pending = list(
         db.scalars(
-            select(RecordTriggerEvent).where(
-                RecordTriggerEvent.state == TriggerEventState.PENDING
+            select(RecordEvent).where(
+                RecordEvent.state == RecordEventState.PENDING
             )
         ).all()
     )
@@ -164,17 +164,17 @@ def test_child_save_emits_d6b_event_and_sse_invalidation(
     assert parent_evt.depth == 1
     assert parent_evt.root_event_id == child_evt.id
 
-    for row in db.scalars(select(RecordTriggerEvent)).all():
-        row.state = TriggerEventState.SUCCEEDED
+    for row in db.scalars(select(RecordEvent)).all():
+        row.state = RecordEventState.SUCCEEDED
     db.commit()
 
     # Delete child -> emits root event (depth=0, root_event_id=None, action_budget=100).
     assert client.delete(f"/api/records/{p1['id']}").status_code == 204
     delete_events = list(
         db.scalars(
-            select(RecordTriggerEvent).where(
-                RecordTriggerEvent.state == TriggerEventState.PENDING,
-                RecordTriggerEvent.record_id == UUID(rec["id"]),
+            select(RecordEvent).where(
+                RecordEvent.state == RecordEventState.PENDING,
+                RecordEvent.record_id == UUID(rec["id"]),
             )
         ).all()
     )

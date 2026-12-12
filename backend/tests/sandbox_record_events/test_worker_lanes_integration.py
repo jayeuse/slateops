@@ -27,14 +27,14 @@ from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers import worker as worker_module
-from app.systems.sandbox.record_triggers.execution import ClaimedTriggerEvent, claim_due_events
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events import worker as worker_module
+from app.systems.sandbox.record_events.execution import ClaimedRecordEvent, claim_due_events
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
-from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.outbox import enqueue_record_event
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from tests.config_support import settings_values
 from tests.postgres_runtime import assert_runner_database_url
@@ -44,7 +44,7 @@ from tests.rbac.support import add_department, add_module
 pytestmark = pytest.mark.integration
 
 LANES = 4
-_UNFINISHED = (TriggerEventState.PENDING, TriggerEventState.RUNNING)
+_UNFINISHED = (RecordEventState.PENDING, RecordEventState.RUNNING)
 
 
 @dataclass(frozen=True)
@@ -186,13 +186,13 @@ def _queue(owner: Engine, organization: _Organization, count: int, *, edits: int
 @contextmanager
 def _lanes(
     runtime: Engine, org_ids: list[UUID], monkeypatch: pytest.MonkeyPatch, lanes: int = LANES
-) -> Iterator[worker_module.TriggerWorker]:
+) -> Iterator[worker_module.AutomationWorker]:
     monkeypatch.setattr(worker_module, "get_engine", lambda: runtime)
     monkeypatch.setattr(worker_module, "active_organization_ids", lambda _engine: list(org_ids))
     settings = Settings(
-        **settings_values(e2e_background_workers=True, trigger_workers=lanes), _env_file=None
+        **settings_values(e2e_background_workers=True, automation_workers=lanes), _env_file=None
     )
-    worker = worker_module.TriggerWorker(settings)
+    worker = worker_module.AutomationWorker(settings)
     try:
         yield worker
     finally:
@@ -204,10 +204,10 @@ def _unfinished(owner: Engine, org_ids: list[UUID]) -> int:
         return (
             connection.scalar(
                 select(func.count())
-                .select_from(RecordTriggerEvent)
+                .select_from(RecordEvent)
                 .where(
-                    RecordTriggerEvent.org_id.in_(org_ids),
-                    RecordTriggerEvent.state.in_(_UNFINISHED),
+                    RecordEvent.org_id.in_(org_ids),
+                    RecordEvent.state.in_(_UNFINISHED),
                 )
             )
             or 0
@@ -227,12 +227,12 @@ def _longest_delay(owner: Engine, record_ids: list[UUID]) -> float:
     with owner.connect() as connection:
         rows = connection.execute(
             select(
-                RecordTriggerEvent.created_at,
-                RecordTriggerEvent.updated_at,
-                RecordTriggerEvent.state,
-            ).where(RecordTriggerEvent.record_id.in_(record_ids))
+                RecordEvent.created_at,
+                RecordEvent.updated_at,
+                RecordEvent.state,
+            ).where(RecordEvent.record_id.in_(record_ids))
         ).all()
-    assert rows and {row.state for row in rows} == {TriggerEventState.SUCCEEDED}
+    assert rows and {row.state for row in rows} == {RecordEventState.SUCCEEDED}
     return max((row.updated_at - row.created_at).total_seconds() for row in rows)
 
 
@@ -246,7 +246,7 @@ def _timed_runs(monkeypatch: pytest.MonkeyPatch) -> list[tuple[float, float, UUI
     runs: list[tuple[float, float, UUID]] = []
     guard = threading.Lock()
 
-    def timed(db: Session, claim: ClaimedTriggerEvent) -> bool:
+    def timed(db: Session, claim: ClaimedRecordEvent) -> bool:
         started = time.perf_counter()
         ran = execute_claim(db, claim)
         with guard:
@@ -319,7 +319,7 @@ def test_a_second_claimer_skips_a_record_whose_earlier_event_is_being_claimed(
     organization = _publish(owner, organizations)
     _queue(owner, organization, 1, edits=1)
     holder_engine = create_engine(os.environ["TEST_DATABASE_URL"], pool_size=1, max_overflow=0)
-    pause = StatementPause(holder_engine, "UPDATE RECORD_TRIGGER_EVENTS SET STATE")
+    pause = StatementPause(holder_engine, "UPDATE RECORD_EVENTS SET STATE")
     held: list[Any] = []
 
     def claim_first() -> None:
@@ -329,7 +329,7 @@ def test_a_second_claimer_skips_a_record_whose_earlier_event_is_being_claimed(
             db.commit()
             held.extend(claims)
 
-    def claim(db_engine: Engine) -> list[ClaimedTriggerEvent]:
+    def claim(db_engine: Engine) -> list[ClaimedRecordEvent]:
         with AuditSession(bind=db_engine) as db:
             scope_session(db, organization.org_id)
             claims = claim_due_events(db)
@@ -359,9 +359,9 @@ def test_a_second_claimer_skips_a_record_whose_earlier_event_is_being_claimed(
 
     with owner.connect() as connection:
         events = connection.execute(
-            select(RecordTriggerEvent.id, RecordTriggerEvent.event_kind, RecordTriggerEvent.depth)
-            .where(RecordTriggerEvent.org_id == organization.org_id)
-            .order_by(RecordTriggerEvent.id)
+            select(RecordEvent.id, RecordEvent.event_kind, RecordEvent.depth)
+            .where(RecordEvent.org_id == organization.org_id)
+            .order_by(RecordEvent.id)
         ).all()
     # Creation, the edit, then the change the creation's rule made.
     assert [(event.event_kind, event.depth) for event in events] == [
@@ -390,9 +390,9 @@ def test_four_lanes_run_one_records_events_in_creation_order_without_overlap(
     with owner.connect() as connection:
         hot_events = list(
             connection.scalars(
-                select(RecordTriggerEvent.id)
-                .where(RecordTriggerEvent.record_id == hot)
-                .order_by(RecordTriggerEvent.id)
+                select(RecordEvent.id)
+                .where(RecordEvent.record_id == hot)
+                .order_by(RecordEvent.id)
             )
         )
     hot_runs = sorted(run for run in runs if run[2] in set(hot_events))
@@ -418,7 +418,7 @@ def test_stop_joins_every_lane_and_returns_claims_it_did_not_run(
 
     with _lanes(runtime, [organization.org_id], monkeypatch) as worker:
 
-        def hold(claim: ClaimedTriggerEvent) -> None:
+        def hold(claim: ClaimedRecordEvent) -> None:
             # Every lane holds its first event until shutdown, as a long run would.
             with record:
                 in_flight.append(claim.id)
@@ -428,22 +428,22 @@ def test_stop_joins_every_lane_and_returns_claims_it_did_not_run(
         monkeypatch.setattr(worker, "_run_claim", hold)
         worker.start()
         busy.wait()
-        assert sum(t.name.startswith("slateops-triggers-") for t in threading.enumerate()) == 4
+        assert sum(t.name.startswith("slateops-automations-") for t in threading.enumerate()) == 4
         assert worker.stop()
         assert worker.running is False
-        assert not any(t.name.startswith("slateops-triggers-") for t in threading.enumerate())
+        assert not any(t.name.startswith("slateops-automations-") for t in threading.enumerate())
 
     with owner.connect() as connection:
         rows = connection.execute(
             select(
-                RecordTriggerEvent.id,
-                RecordTriggerEvent.state,
-                RecordTriggerEvent.attempt_count,
-                RecordTriggerEvent.lease_token,
-            ).where(RecordTriggerEvent.org_id == organization.org_id)
+                RecordEvent.id,
+                RecordEvent.state,
+                RecordEvent.attempt_count,
+                RecordEvent.lease_token,
+            ).where(RecordEvent.org_id == organization.org_id)
         ).all()
-    running = {row.id for row in rows if row.state == TriggerEventState.RUNNING}
-    returned = [row for row in rows if row.state == TriggerEventState.PENDING]
+    running = {row.id for row in rows if row.state == RecordEventState.RUNNING}
+    returned = [row for row in rows if row.state == RecordEventState.PENDING]
     assert len(rows) == 40
     assert running == set(in_flight) and len(running) == LANES
     assert len(returned) == 36
@@ -463,7 +463,7 @@ def test_two_runs_in_one_module_overlap_and_a_second_lock_waits_for_them(
         first, second = claim_due_events(db)
         db.commit()
     holder_engine = create_engine(os.environ["TEST_DATABASE_URL"], pool_size=1, max_overflow=0)
-    pause = StatementPause(holder_engine, "UPDATE RECORD_TRIGGER_EVENTS SET VALUES")
+    pause = StatementPause(holder_engine, "UPDATE RECORD_EVENTS SET VALUES")
     held: list[Any] = []
 
     def run_first() -> None:
@@ -501,9 +501,9 @@ def test_two_runs_in_one_module_overlap_and_a_second_lock_waits_for_them(
     assert held == [True]
     with owner.connect() as connection:
         states = connection.scalars(
-            select(RecordTriggerEvent.state).where(RecordTriggerEvent.id.in_([first.id, second.id]))
+            select(RecordEvent.state).where(RecordEvent.id.in_([first.id, second.id]))
         ).all()
-    assert states == [TriggerEventState.SUCCEEDED] * 2
+    assert states == [RecordEventState.SUCCEEDED] * 2
 
 
 def _remove(owner: Engine, organization: _Organization) -> None:
@@ -514,7 +514,7 @@ def _remove(owner: Engine, organization: _Organization) -> None:
             delete(AutomationRun).where(AutomationRun.org_id == organization.org_id)
         )
         connection.execute(
-            delete(RecordTriggerEvent).where(RecordTriggerEvent.org_id == organization.org_id)
+            delete(RecordEvent).where(RecordEvent.org_id == organization.org_id)
         )
         connection.execute(delete(Record).where(Record.org_id == organization.org_id))
         connection.execute(delete(AuditLog).where(AuditLog.org_id == organization.org_id))

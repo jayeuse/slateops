@@ -28,7 +28,7 @@ from uuid6 import uuid7
 from app.systems.manage.audit.listeners import REALTIME_INVALIDATION_KEY
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 
 ROLLUPS_MODULE = "app.systems.sandbox.calculated.rollups"
@@ -239,7 +239,7 @@ def test_settle_recomputes_parent_rollup_enqueues_d6b_event_and_sse(
         is_deleted=False,
         data={str(salary_id): 15_000},
     )
-    child_event = RecordTriggerEvent(
+    child_event = RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         record_id=child_id,
@@ -298,7 +298,7 @@ def test_settle_recomputes_parent_rollup_enqueues_d6b_event_and_sse(
     added_events = [
         call.args[0]
         for call in db.add.call_args_list
-        if isinstance(call.args[0], RecordTriggerEvent)
+        if isinstance(call.args[0], RecordEvent)
     ]
     assert len(added_events) == 1
     parent_event = added_events[0]
@@ -387,7 +387,7 @@ def test_d6b_skips_parent_event_when_depth_at_limit_or_budget_exhausted(
         added_events = [
             call.args[0]
             for call in db.add.call_args_list
-            if isinstance(call.args[0], RecordTriggerEvent)
+            if isinstance(call.args[0], RecordEvent)
         ]
         assert added_events == []
 

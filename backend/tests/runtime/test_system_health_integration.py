@@ -281,7 +281,7 @@ def test_s5_c6_i10_only_the_installation_owner_reads_workers_and_the_database_si
     now = datetime.now(UTC)
     _add(db, now.replace(second=0, microsecond=0) - timedelta(minutes=5), database_bytes=123456)
     seen = {
-        "record_triggers": now - timedelta(minutes=1),
+        "automations": now - timedelta(minutes=1),
         "report_scheduling": now - timedelta(minutes=10),
         "comms_jobs": None,
         "provider_signout": now - timedelta(minutes=2),
@@ -305,7 +305,7 @@ def test_s5_c6_i10_only_the_installation_owner_reads_workers_and_the_database_si
         "database_measured_at": _z(now.replace(second=0, microsecond=0) - timedelta(minutes=5)),
         "workers": [
             {"key": "automations", "state": "running",
-             "last_seen_at": _z(seen["record_triggers"])},
+             "last_seen_at": _z(seen["automations"])},
             {"key": "report_scheduling", "state": "not_seen",
              "last_seen_at": _z(seen["report_scheduling"])},
             {"key": "comms_jobs", "state": "never_seen", "last_seen_at": None},

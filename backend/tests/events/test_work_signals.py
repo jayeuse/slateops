@@ -31,7 +31,7 @@ def _hint(entity: str, org_id: UUID = ORGANIZATION, **values: object) -> str:
 
 
 class _Lanes:
-    """Stands in for the trigger worker: records what each wake handed over."""
+    """Stands in for the automation worker: records what each wake handed over."""
 
     def __init__(self) -> None:
         self.work: list[frozenset[UUID] | None] = []
@@ -41,7 +41,7 @@ class _Lanes:
 def _signals() -> tuple[WorkSignals, _Lanes]:
     signals = WorkSignals()
     lanes = _Lanes()
-    signals.attach_triggers(lanes.work.append, lanes.definitions.append)
+    signals.attach_automations(lanes.work.append, lanes.definitions.append)
     return signals, lanes
 
 
@@ -89,8 +89,8 @@ def test_no_subscriber_receives_a_work_hint_not_even_an_administrator() -> None:
         ),
         pytest.param(_hint("board_posts", board_id=BOARD), True, False, [], [], id="post"),
         pytest.param(
-            _hint("record_triggers"), False, False, [], [frozenset({ORGANIZATION})],
-            id="trigger-definition",
+            _hint("automations"), False, False, [], [frozenset({ORGANIZATION})],
+            id="automation-definition",
         ),
         pytest.param(_hint("records"), False, False, [], [], id="unrelated"),
         pytest.param("not json", False, False, [], [], id="malformed"),

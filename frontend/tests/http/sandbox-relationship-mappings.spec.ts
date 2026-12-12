@@ -1481,10 +1481,10 @@ test("the bound department outline reviews blockers and reopens with explicit co
               blockers: [
                 {
                   code: "purge_trigger_dependency",
-                  entity_type: "record_triggers",
+                  entity_type: "record_events",
                   entity_id: "00000000-0000-4000-8000-000000000542",
                   detail:
-                    "A configured trigger still depends on this department.",
+                    "Remove the record event execution history that references this item before purging it",
                   conflicting_entity_type: null,
                   conflicting_entity_id: null,
                   field_id: null,
@@ -1536,7 +1536,7 @@ test("the bound department outline reviews blockers and reopens with explicit co
     exact: true,
   });
   await expect(purge).toContainText(
-    "A configured trigger still depends on this department.",
+    "Remove the record event execution history that references this item before purging it",
   );
   await expect(
     purge.getByRole("button", {

@@ -1,4 +1,4 @@
-"""A committed record change wakes the trigger lanes through the process's listener (W3)."""
+"""A committed record change wakes the automation lanes through the process's listener (W3)."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from app.core.database.organization_scope import worker_organization
 from app.systems.platform.events.hub import EventHub, PostgresInvalidationListener, _psycopg_url
 from app.systems.platform.scheduling.due_probe import probe_due
 from app.systems.platform.scheduling.work_signals import WorkSignals
-from app.systems.sandbox.record_triggers import worker as worker_module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events import worker as worker_module
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from tests.config_support import settings_values
 from tests.race_support import WAIT
-from tests.sandbox_record_triggers.test_worker_lanes_integration import (
+from tests.sandbox_record_events.test_worker_lanes_integration import (
     _Organization,
     _publish,
     _queue,
@@ -24,7 +24,7 @@ from tests.sandbox_record_triggers.test_worker_lanes_integration import (
 
 pytestmark = pytest.mark.integration
 # The disposable engines and organizations of the lane tests.
-pytest_plugins = ("tests.sandbox_record_triggers.test_worker_lanes_integration",)
+pytest_plugins = ("tests.sandbox_record_events.test_worker_lanes_integration",)
 
 
 def test_a_record_change_hint_reaches_the_lanes_and_the_next_pass_runs_its_event(
@@ -39,8 +39,11 @@ def test_a_record_change_hint_reaches_the_lanes_and_the_next_pass_runs_its_event
         worker_module, "active_organization_ids", lambda _engine: [organization.org_id]
     )
     signals = WorkSignals()
-    worker = worker_module.TriggerWorker(
-        Settings(**settings_values(e2e_background_workers=True, trigger_workers=1), _env_file=None),
+    worker = worker_module.AutomationWorker(
+        Settings(
+            **settings_values(e2e_background_workers=True, automation_workers=1),
+            _env_file=None,
+        ),
         work_signals=signals,
     )
     worker._everything[0] = False
@@ -70,19 +73,19 @@ def test_a_record_change_hint_reaches_the_lanes_and_the_next_pass_runs_its_event
     assert has_pass and target == frozenset({organization.org_id})
     with owner.connect() as connection:
         queued_at = connection.scalar(
-            select(RecordTriggerEvent.next_attempt_at).where(
-                RecordTriggerEvent.record_id == record_id
+            select(RecordEvent.next_attempt_at).where(
+                RecordEvent.record_id == record_id
             )
         )
     with worker_organization(organization.org_id):
         # The scheduler's probe sees the same event as due (K48: next_attempt_at).
-        assert probe_due(runtime)["triggers"] == queued_at
+        assert probe_due(runtime)["events"] == queued_at
     worker._passes[0] = target
     assert worker.run_once(0) >= 1
     with owner.connect() as connection:
         states = connection.scalars(
-            select(RecordTriggerEvent.state).where(
-                RecordTriggerEvent.record_id == record_id, RecordTriggerEvent.depth == 0
+            select(RecordEvent.state).where(
+                RecordEvent.record_id == record_id, RecordEvent.depth == 0
             )
         ).all()
-    assert states == [TriggerEventState.SUCCEEDED]
+    assert states == [RecordEventState.SUCCEEDED]

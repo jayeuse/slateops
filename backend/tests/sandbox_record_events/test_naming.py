@@ -1,8 +1,9 @@
-"""Record triggers replace the published automation names in the application schema.
+"""The record event queue carries no trigger names in the application schema.
 
 The automation rules engine (``automations``, ``automation_runs``, ``automation_posts``,
-``automation_approvals``) is a new feature that reuses the word; only its own objects may
-carry it.
+``automation_approvals``) owns the ``automation`` word; only its own objects may carry
+it. Drained ``schedule`` rows keep their kind, and SQL database triggers are not product
+triggers.
 
 The API contract is fixed by the committed contracts/openapi.json, which has no
 automation name; tests/contracts/test_openapi_snapshot.py owns it.
@@ -18,11 +19,13 @@ OLD_NAME = "%automation%"
 # The rules engine's own tables and the objects that name them (spec automations-engine 2).
 RULES_ENGINE = re.compile(
     r"^((uq|ix|ck|fk)_)?automation(s|_runs|_posts|_date_marks|_approvals)(_|$)"
-    r"|^(automation_runs|automation_date_marks|automation_approvals|record_trigger_events)"
+    r"|^(automation_runs|automation_date_marks|automation_approvals|record_events)"
     r"\.automation_id$"
     r"|^(uq|ck)_in_app_notifications_(automation_recipient|reference)$"
     # Time events name the rule they belong to.
-    r"|^ck_record_trigger_events_subject$"
+    r"|^ck_record_events_subject$"
+    # The installation health signal for the automation worker (D-T8).
+    r"|^ck_system_health_signals_key$"
 )
 
 

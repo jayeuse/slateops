@@ -26,8 +26,8 @@ from app.systems.sandbox.calculated import settle_effects
 from app.systems.sandbox.calculated.settle import RecordChange, SettleCause
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
-from app.systems.sandbox.record_triggers.outbox import (
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.outbox import (
     enqueue_child_created_event,
     enqueue_child_field_event,
     enqueue_record_event,
@@ -140,10 +140,10 @@ def _rule(
 def test_outbox_and_settle_effects_stamp_event_performed_by(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """SP-D12: root and D6b events take audit actor; child automation/trigger events get None."""
+    """SP-D12: root and D6b events take audit actor; child automation events get None."""
 
     monkeypatch.setattr(
-        "app.systems.sandbox.record_triggers.outbox.has_feature", lambda *_a: True
+        "app.systems.sandbox.record_events.outbox.has_feature", lambda *_a: True
     )
     monkeypatch.setattr(settle_effects.rollups, "has_feature", lambda *_a: True)
 
@@ -188,7 +188,7 @@ def test_outbox_and_settle_effects_stamp_event_performed_by(
         [(rec, ["c1"], {"c1": "2"}, {"c1": "1"})],
         [(dep_rec, ["c2"], {"c2": "3"}, {"c2": "1"})],
     )
-    d6b_events = [item for item in db_d6b.added if isinstance(item, RecordTriggerEvent)]
+    d6b_events = [item for item in db_d6b.added if isinstance(item, RecordEvent)]
     assert len(d6b_events) == 2
     assert [ev.performed_by for ev in d6b_events] == [USER_B, USER_B]
 
@@ -200,7 +200,7 @@ def test_outbox_and_settle_effects_stamp_event_performed_by(
         [],
         [(dep_rec, ["c2"], {"c2": "3"}, {"c2": "1"})],
     )
-    rule_events = [item for item in db_rule_d6b.added if isinstance(item, RecordTriggerEvent)]
+    rule_events = [item for item in db_rule_d6b.added if isinstance(item, RecordEvent)]
     assert len(rule_events) == 1
     assert rule_events[0].performed_by is None
 
@@ -504,7 +504,7 @@ def test_engine_passes_who_facts_and_sets_no_person_skip_message(
 
     # 1. field-changed with no person -> reads previous_values, skip message names no person.
     db1 = _FakeDB()
-    ev_no_person = RecordTriggerEvent(
+    ev_no_person = RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         module_id=MODULE_ID,
@@ -516,7 +516,7 @@ def test_engine_passes_who_facts_and_sets_no_person_skip_message(
         performed_by=None,
         depth=0,
         action_budget=100,
-        state=TriggerEventState.RUNNING,
+        state=RecordEventState.RUNNING,
         attempt_count=1,
         next_attempt_at=NOW,
     )
@@ -530,7 +530,7 @@ def test_engine_passes_who_facts_and_sets_no_person_skip_message(
 
     # 2. record-created with USER_B -> reads event.values, regular skip message.
     db2 = _FakeDB()
-    ev_created = RecordTriggerEvent(
+    ev_created = RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         module_id=MODULE_ID,
@@ -542,7 +542,7 @@ def test_engine_passes_who_facts_and_sets_no_person_skip_message(
         performed_by=USER_B,
         depth=0,
         action_budget=100,
-        state=TriggerEventState.RUNNING,
+        state=RecordEventState.RUNNING,
         attempt_count=1,
         next_attempt_at=NOW,
     )

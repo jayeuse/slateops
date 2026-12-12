@@ -1,4 +1,4 @@
-"""Record ownership of completed trigger history through guarded PostgreSQL."""
+"""Record ownership of completed record event history through guarded PostgreSQL."""
 
 import os
 from collections.abc import Generator
@@ -32,17 +32,9 @@ from app.systems.sandbox.lifecycle.exceptions import (
 from app.systems.sandbox.lifecycle.planner import plan_lifecycle
 from app.systems.sandbox.lifecycle.service import purge_lifecycle
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.publications.models import SandboxPublication
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
-)
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.conftest import create_organization, guarded_create_engine
@@ -53,38 +45,17 @@ from tests.sandbox_publications.support import bound_field, bound_module, publis
 pytestmark = pytest.mark.integration
 
 
-def _event(record: Record, *, root: RecordTriggerEvent | None = None) -> RecordTriggerEvent:
-    return RecordTriggerEvent(
+def _event(record: Record, *, root: RecordEvent | None = None) -> RecordEvent:
+    return RecordEvent(
         org_id=record.org_id,
         record_id=record.id,
         module_id=record.module_id,
         event_kind="field-changed" if root else "record-created",
         root_event_id=root.id if root else None,
         depth=1 if root else 0,
-        state=TriggerEventState.FAILED if root else TriggerEventState.SUCCEEDED,
+        state=RecordEventState.FAILED if root else RecordEventState.SUCCEEDED,
         next_attempt_at=utc_now(),
     )
-
-
-def _skipped_run(
-    db: Session, event: RecordTriggerEvent, definition: RecordTrigger
-) -> RecordTriggerRun:
-    """Mirror the retired runner's write for an event that matched no trigger.
-
-    The trigger phase is gone (T2), so the runner no longer stores runs; tests
-    that need completed history insert the row the old runner would have left.
-    """
-
-    run = RecordTriggerRun(
-        org_id=event.org_id,
-        event_id=event.id,
-        trigger_id=definition.id,
-        state="skipped",
-        details={},
-    )
-    db.add(run)
-    db.flush()
-    return run
 
 
 @dataclass
@@ -94,7 +65,6 @@ class HistoryApi:
     actor: User
     module: Module
     fields: dict[str, Field]
-    definition: RecordTrigger
 
     def request(self, method: str, path: str, payload: dict | None = None):
         self.db.info[AUDIT_CONTEXT_KEY] = AuditContext(
@@ -146,14 +116,10 @@ class HistoryApi:
         )
 
 
-def _publish_history_definition(
+def _publish_history_structure(
     db: Session,
-) -> tuple[User, Module, dict[str, Field], RecordTrigger]:
-    """Publish the sample structure and add one field-changed definition via ORM.
-
-    The document carries no triggers (D-T2); the definition exists only so purge
-    history keeps a live trigger target while the tables still exist (T6 drops them).
-    """
+) -> tuple[User, Module, dict[str, Field]]:
+    """Publish the sample structure whose records the history tests purge."""
 
     actor, _published = publish_structure(db)
     module = bound_module(db, "sample-requests")
@@ -166,57 +132,12 @@ def _publish_history_definition(
             "priority": "priority",
         }.items()
     }
-    publication = db.scalar(
-        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
-    )
-    assert publication is not None
-    priority = fields["priority"]
-    status = fields["status"]
-    definition = RecordTrigger(
-        org_id=module.org_id,
-        publication_id=publication.id,
-        published_version_id=publication.version_id,
-        publisher_id=actor.id,
-        module_id=module.id,
-        name="Set request status",
-        enabled=True,
-        priority=0,
-        event_kind="field-changed",
-        trigger_field_id=priority.id,
-        workspace_timezone="UTC",
-        condition_operator="all",
-    )
-    db.add(definition)
-    db.flush()
-    db.add(
-        RecordTriggerCondition(
-            org_id=definition.org_id,
-            trigger_id=definition.id,
-            field_id=priority.id,
-            position=0,
-            operator="=",
-            value_kind="literal",
-            literal_value={"value": "High"},
-        )
-    )
-    db.add(
-        RecordTriggerAction(
-            org_id=definition.org_id,
-            trigger_id=definition.id,
-            target_field_id=status.id,
-            position=0,
-            kind="set-field",
-            value_kind="literal",
-            literal_value={"value": "In progress"},
-        )
-    )
-    db.flush()
-    return actor, module, fields, definition
+    return actor, module, fields
 
 
 @pytest.fixture
 def history_api(integration_db: Session, monkeypatch: pytest.MonkeyPatch) -> Generator[HistoryApi]:
-    actor, module, fields, definition = _publish_history_definition(integration_db)
+    actor, module, fields = _publish_history_structure(integration_db)
     app = create_app()
     app.dependency_overrides[get_current_user] = scoped_override(lambda: actor)
     app.dependency_overrides[get_db] = lambda: integration_db
@@ -238,7 +159,7 @@ def history_api(integration_db: Session, monkeypatch: pytest.MonkeyPatch) -> Gen
     )
     client = TestClient(app)
     try:
-        yield HistoryApi(integration_db, client, actor, module, fields, definition)
+        yield HistoryApi(integration_db, client, actor, module, fields)
     finally:
         client.close()
         app.dependency_overrides.clear()
@@ -251,39 +172,23 @@ def test_api_created_record_purge_removes_owned_completed_history_and_records_co
     record, other = api.create("Purge me"), api.create("Keep me")
     api.finish()
     root = api.db.scalar(
-        select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == record.id)
+        select(RecordEvent).where(RecordEvent.record_id == record.id)
     )
-    assert root is not None and root.state == TriggerEventState.SUCCEEDED
+    assert root is not None and root.state == RecordEventState.SUCCEEDED
     child = _event(record, root=root)
     api.db.add(child)
-    api.db.flush()
-    api.db.add(RecordTriggerRun(org_id=child.org_id,
-                                event_id=child.id, trigger_id=api.definition.id, state="failed"))
     api.db.commit()
     owned_events = {root.id, child.id}
-    _skipped_run(api.db, root, api.definition)
-    owned_runs = set(
-        api.db.scalars(
-            select(RecordTriggerRun.id).where(RecordTriggerRun.event_id.in_(owned_events))
-        )
-    )
     other_event = api.db.scalar(
-        select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == other.id)
+        select(RecordEvent).where(RecordEvent.record_id == other.id)
     )
     assert other_event is not None
-    _skipped_run(api.db, other_event, api.definition)
-    api.db.commit()
-    other_run = api.db.scalar(
-        select(RecordTriggerRun).where(RecordTriggerRun.event_id == other_event.id)
-    )
-    assert other_run is not None and other_run.state == "skipped"
     api.archive(record)
     review = api.preview(record)
     assert review["impact"]["blockers"] == []
     assert {(row["entity_type"], UUID(row["entity_id"])) for row in review["impact"]["rows"]} == {
         ("records", record.id),
-        *[("record_trigger_events", event_id) for event_id in owned_events],
-        *[("record_trigger_runs", run_id) for run_id in owned_runs],
+        *[("record_events", event_id) for event_id in owned_events],
     }
     response = api.purge(record, review)
     assert response.status_code == 200
@@ -291,19 +196,13 @@ def test_api_created_record_purge_removes_owned_completed_history_and_records_co
     api.db.expire_all()
     assert api.db.get(Record, record.id) is None
     assert not list(
-        api.db.scalars(select(RecordTriggerEvent).where(RecordTriggerEvent.id.in_(owned_events)))
-    )
-    assert not list(
-        api.db.scalars(select(RecordTriggerRun).where(RecordTriggerRun.id.in_(owned_runs)))
+        api.db.scalars(select(RecordEvent).where(RecordEvent.id.in_(owned_events)))
     )
     assert api.db.get(Record, other.id) is not None
-    assert api.db.get(RecordTriggerEvent, other_event.id) is not None
-    assert api.db.get(RecordTriggerRun, other_run.id) is not None
-    assert api.db.get(RecordTrigger, api.definition.id) is not None
+    assert api.db.get(RecordEvent, other_event.id) is not None
     audit = list(api.db.scalars(select(AuditLog).where(AuditLog.request_id == request_id)))
     assert {(row.entity_type, row.entity_id) for row in audit} == {
         ("records", record.id),
-        *[("record_trigger_runs", run_id) for run_id in owned_runs],
     }
     assert all(
         row.action == AuditAction.DELETE and row.performed_by == api.actor.id for row in audit
@@ -312,9 +211,7 @@ def test_api_created_record_purge_removes_owned_completed_history_and_records_co
     assert security is not None and security.outcome == "success"
     assert security.actor_id == api.actor.id and security.subject_id == record.id
     assert security.event_metadata == {
-        "trigger_event_rows_removed": 2,
-        "trigger_run_rows_removed": 2,
-        "trigger_history_rows_removed": 4,
+        "record_event_rows_removed": 2,
     }
 
 
@@ -327,7 +224,7 @@ def test_running_record_history_stays_blocked_even_when_retry_lease_expired(
     record = api.create("Not completed")
     claims = claim_due_events(api.db)
     assert len(claims) == 1
-    event = api.db.get(RecordTriggerEvent, claims[0].id)
+    event = api.db.get(RecordEvent, claims[0].id)
     assert event is not None
     if expired:
         event.lease_expires_at = utc_now() - timedelta(seconds=1)
@@ -339,7 +236,7 @@ def test_running_record_history_stays_blocked_even_when_retry_lease_expired(
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "preflight_failed"
     assert api.db.get(Record, record.id) is not None
-    assert api.db.get(RecordTriggerEvent, event.id) is not None
+    assert api.db.get(RecordEvent, event.id) is not None
 
 
 def test_outside_record_child_blocks_purge_without_expanding_history_ownership(
@@ -349,7 +246,7 @@ def test_outside_record_child_blocks_purge_without_expanding_history_ownership(
     record, other = api.create("Root owner"), api.create("Child owner")
     api.finish()
     root = api.db.scalar(
-        select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == record.id)
+        select(RecordEvent).where(RecordEvent.record_id == record.id)
     )
     assert root is not None
     child = _event(other, root=root)
@@ -359,12 +256,12 @@ def test_outside_record_child_blocks_purge_without_expanding_history_ownership(
     review = api.preview(record)
     assert any(row["entity_id"] == str(child.id) for row in review["impact"]["blockers"])
     assert api.purge(record, review).status_code == 409
-    assert api.db.get(RecordTriggerEvent, child.id) is not None
-    assert api.db.get(RecordTriggerEvent, root.id) is not None
+    assert api.db.get(RecordEvent, child.id) is not None
+    assert api.db.get(RecordEvent, root.id) is not None
     assert api.db.get(Record, other.id) is not None
 
 
-@pytest.mark.parametrize("change", ["event-state", "root-reference", "run-state", "run-owner"])
+@pytest.mark.parametrize("change", ["event-state", "root-reference"])
 def test_history_state_and_ownership_change_invalidates_review_even_without_timestamp_change(
     history_api: HistoryApi,
     change: str,
@@ -373,40 +270,25 @@ def test_history_state_and_ownership_change_invalidates_review_even_without_time
     record, other = api.create("Review subject"), api.create("Other history")
     api.finish()
     event = api.db.scalar(
-        select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == record.id)
+        select(RecordEvent).where(RecordEvent.record_id == record.id)
     )
     other_event = api.db.scalar(
-        select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == other.id)
+        select(RecordEvent).where(RecordEvent.record_id == other.id)
     )
     assert event is not None and other_event is not None
-    _skipped_run(api.db, event, api.definition)
-    api.db.commit()
-    run = api.db.scalar(select(RecordTriggerRun).where(RecordTriggerRun.event_id == event.id))
-    assert run is not None
     api.archive(record)
     review = api.preview(record)
-    previous_time = event.updated_at if change.startswith(("event", "root")) else run.updated_at
+    previous_time = event.updated_at
     if change == "event-state":
-        event.state = TriggerEventState.FAILED
-    elif change == "root-reference":
+        event.state = RecordEventState.FAILED
+    else:
         event.root_event_id, event.depth = other_event.id, 1
-    elif change == "run-state":
-        run.state = "suspended"
-    else:
-        replacement = _event(other)
-        api.db.add(replacement)
-        api.db.flush()
-        run.event_id = replacement.id
-    if change.startswith(("event", "root")):
-        event.updated_at = previous_time
-    else:
-        run.updated_at = previous_time
+    event.updated_at = previous_time
     api.db.commit()
     response = api.purge(record, review)
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "impact_changed"
     assert api.db.get(Record, record.id) is not None
-    assert api.db.get(RecordTriggerRun, run.id) is not None
 
 
 def test_late_failure_rolls_back_history_record_links_audit_and_success_counter(
@@ -443,7 +325,7 @@ def test_late_failure_rolls_back_history_record_links_audit_and_success_counter(
     history_ids = {
         UUID(row["entity_id"])
         for row in review["impact"]["rows"]
-        if row["entity_type"].startswith("record_trigger_")
+        if row["entity_type"] == "record_events"
     }
 
     def fail_commit():
@@ -467,10 +349,7 @@ def test_late_failure_rolls_back_history_record_links_audit_and_success_counter(
     assert api.db.get(Record, record.id) is not None
     assert api.db.get(RelationshipEdge, edge.id) is not None
     stored_history = set(
-        api.db.scalars(select(RecordTriggerEvent.id).where(RecordTriggerEvent.id.in_(history_ids)))
-    )
-    stored_history |= set(
-        api.db.scalars(select(RecordTriggerRun.id).where(RecordTriggerRun.id.in_(history_ids)))
+        api.db.scalars(select(RecordEvent.id).where(RecordEvent.id.in_(history_ids)))
     )
     assert stored_history == history_ids
     assert not list(api.db.scalars(select(AuditLog).where(AuditLog.request_id == request_id)))
@@ -506,9 +385,9 @@ def test_worker_claim_lock_aborts_record_purge_without_removing_history(
             setup.commit()
         with AuditSession(runtime) as purge_db, AuditSession(runtime) as worker_db:
             plan = plan_lifecycle(purge_db, "record", record_id, "purge", None)
-            retry = worker_db.get(RecordTriggerEvent, event_id)
+            retry = worker_db.get(RecordEvent, event_id)
             assert retry is not None
-            retry.state = TriggerEventState.PENDING
+            retry.state = RecordEventState.PENDING
             worker_db.flush()
             claims = claim_due_events(worker_db)
             assert [claim.id for claim in claims] == [event_id]
@@ -516,14 +395,14 @@ def test_worker_claim_lock_aborts_record_purge_without_removing_history(
                 purge_lifecycle(purge_db, "record", record_id, None, plan=plan)
             worker_db.commit()
             assert purge_db.get(Record, record_id) is not None
-            assert purge_db.get(RecordTriggerEvent, event_id) is not None
+            assert purge_db.get(RecordEvent, event_id) is not None
             blocked = plan_lifecycle(purge_db, "record", record_id, "purge", None)
             assert blocked.blockers
     finally:
         with owner.begin() as connection:
             for table in (
                 "audit_logs",
-                "record_trigger_events",
+                "record_events",
                 "records",
                 "modules",
                 "departments",
@@ -547,7 +426,7 @@ def test_structural_purge_history_ownership_follows_records_not_dependencies(
     integration_db: Session, kind: str, foreign_child: bool
 ) -> None:
     db = integration_db
-    actor, external_module, _, definition = _publish_history_definition(db)
+    actor, external_module, _ = _publish_history_structure(db)
     department = Department(org_id=external_module.org_id,
                             department_name=f"History scope {uuid7()}", is_deleted=True,
                             deleted_at=utc_now())
@@ -566,9 +445,6 @@ def test_structural_purge_history_ownership_follows_records_not_dependencies(
     root = _event(owned)
     db.add(root)
     db.flush()
-    run = RecordTriggerRun(org_id=root.org_id,
-                           event_id=root.id, trigger_id=definition.id, state="succeeded")
-    db.add(run)
     child = _event(external, root=root) if foreign_child else _event(owned, root=root)
     db.add(child)
     db.commit()
@@ -577,12 +453,10 @@ def test_structural_purge_history_ownership_follows_records_not_dependencies(
     if foreign_child:
         assert child.id in {blocker.entity_id for blocker in plan.blockers}
         assert db.get(Record, owned.id) is not None
-        assert db.get(RecordTriggerEvent, root.id) is not None
+        assert db.get(RecordEvent, root.id) is not None
         return
     assert not plan.blockers
     purge_lifecycle(db, kind, target.id, actor.id, plan=plan)
     assert db.get(Record, owned.id) is None
-    assert all(db.get(RecordTriggerEvent, event_id) is None for event_id in (root.id, child.id))
-    assert db.get(RecordTriggerRun, run.id) is None
+    assert all(db.get(RecordEvent, event_id) is None for event_id in (root.id, child.id))
     assert db.get(Record, external.id) is not None
-    assert db.get(RecordTrigger, definition.id) is not None

@@ -16,7 +16,7 @@ from app.systems.sandbox.automations.models import Automation, AutomationPost, A
 from app.systems.sandbox.lifecycle.automation_dependencies import load_automation_purge_dependencies
 from app.systems.sandbox.lifecycle.planning_scope import LifecycleScope
 from app.systems.sandbox.lifecycle.schemas import LifecycleBlockerCode, LifecycleTargetType
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 ORG_ID = UUID("018f0000-0000-7000-8000-0000000f3001")
 DEPT_ID = UUID("018f0000-0000-7000-8000-0000000f3002")
@@ -47,24 +47,24 @@ def test_load_automation_purge_dependencies_handles_terminal_and_pending_states(
         created_at=NOW,
         updated_at=NOW,
     )
-    ev_done = RecordTriggerEvent(
+    ev_done = RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         record_id=REC_ID,
         module_id=MOD_ID,
         event_kind="record-created",
-        state=TriggerEventState.SUCCEEDED,
+        state=RecordEventState.SUCCEEDED,
         next_attempt_at=NOW,
         created_at=NOW,
         updated_at=NOW,
     )
-    ev_pending = RecordTriggerEvent(
+    ev_pending = RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         record_id=REC_ID,
         module_id=MOD_ID,
         event_kind="record-created",
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=NOW,
         created_at=NOW,
         updated_at=NOW,

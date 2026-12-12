@@ -16,10 +16,10 @@ from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
-from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import RecordEvent
+from app.systems.sandbox.record_events.outbox import enqueue_record_event
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from app.systems.sandbox.relationships.service import create_relationship
@@ -143,7 +143,7 @@ def test_an_automation_run_and_a_link_to_its_record_both_commit() -> None:
         link_pid: list[int] = []
         outcomes: dict[str, object] = {}
 
-        pause = StatementPause(worker_engine, "UPDATE RECORD_TRIGGER_EVENTS SET VALUES")
+        pause = StatementPause(worker_engine, "UPDATE RECORD_EVENTS SET VALUES")
 
         def run_worker() -> None:
             with AuditSession(bind=worker_engine) as session:
@@ -211,15 +211,15 @@ def _remove_lock_rows(
     """Remove the rows this test added beside the automation, children first."""
 
     with engine.begin() as connection:
-        module_events = select(RecordTriggerEvent.id).where(
-            RecordTriggerEvent.module_id.in_([module_id, source_module_id])
+        module_events = select(RecordEvent.id).where(
+            RecordEvent.module_id.in_([module_id, source_module_id])
         )
         connection.execute(
             delete(AutomationRun).where(AutomationRun.event_id.in_(module_events))
         )
         connection.execute(
-            delete(RecordTriggerEvent).where(
-                RecordTriggerEvent.module_id.in_([module_id, source_module_id])
+            delete(RecordEvent).where(
+                RecordEvent.module_id.in_([module_id, source_module_id])
             )
         )
         edge_ids = []

@@ -292,7 +292,7 @@ def test_record_and_link_routes_stay_within_their_statement_budgets(
             )
             connection.execute(
                 text(
-                    "DELETE FROM public.record_trigger_events WHERE module_id IN (:source, :target)"
+                    "DELETE FROM public.record_events WHERE module_id IN (:source, :target)"
                 ),
                 {
                     "source": relationship_http_fixture.graph.source_module_id,

@@ -23,11 +23,7 @@ from app.systems.sandbox.lifecycle.schemas import LifecycleBlockerCode, Lifecycl
 from app.systems.sandbox.lifecycle.service import close_lifecycle, purge_lifecycle
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
-)
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from app.systems.sandbox.records.models import Record
 from tests.lifecycle_integration.lifecycle_integration_support import (
     LifecycleGraph,
@@ -248,11 +244,11 @@ def test_record_purge_removes_only_incident_edges_and_preserves_other_rows(
     assert lifecycle_graph.field_y.position == 0
 
 
-def test_record_purge_preflights_record_trigger_history(
+def test_record_purge_preflights_record_event_history(
     integration_db: Session, lifecycle_graph: LifecycleGraph
 ) -> None:
     source = lifecycle_graph.source
-    event = RecordTriggerEvent(
+    event = RecordEvent(
         org_id=source.org_id,
         record_id=source.id,
         module_id=source.module_id,
@@ -262,7 +258,7 @@ def test_record_purge_preflights_record_trigger_history(
         previous_values={},
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=datetime.now(UTC),
     )
     integration_db.add(event)
@@ -273,7 +269,7 @@ def test_record_purge_preflights_record_trigger_history(
 
     assert any(
         blocker.code is LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY
-        and blocker.entity_type == "record_trigger_events"
+        and blocker.entity_type == "record_events"
         and blocker.entity_id == event.id
         for blocker in plan.blockers
     )
@@ -282,60 +278,27 @@ def test_record_purge_preflights_record_trigger_history(
     assert integration_db.get(Record, source.id) is not None
 
 
-def test_module_purge_preflights_record_trigger_history_only(
+def test_module_purge_preflights_record_event_history_only(
     integration_db: Session,
 ) -> None:
-    from app.systems.sandbox.publications.models import SandboxPublication
-    from app.systems.sandbox.record_triggers.models import RecordTrigger
     from tests.sandbox_publications.support import bound_module, publish_structure
 
     _publisher, _published = publish_structure(integration_db)
     module = bound_module(integration_db, "sample-requests")
-    publication = integration_db.scalar(
-        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
-    )
-    assert publication is not None
-    definition = RecordTrigger(
-        org_id=module.org_id,
-        publication_id=publication.id,
-        published_version_id=publication.version_id,
-        publisher_id=publication.actor_id,
-        module_id=module.id,
-        name="Scheduled triage",
-        enabled=True,
-        priority=0,
-        event_kind="record-created",
-        workspace_timezone="UTC",
-        condition_operator="all",
-    )
-    integration_db.add(definition)
-    integration_db.flush()
-    event = RecordTriggerEvent(
+    event = RecordEvent(
         org_id=module.org_id,
         module_id=module.id,
-        # Trigger schedules are gone (T2), so a schedule event can no longer exist
-        # without its trigger; the subject-free daily check stands in for pending
-        # queue history here.
         event_kind="daily-check",
         changed_field_ids=[],
         values={},
         previous_values={},
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=datetime.now(UTC),
     )
     integration_db.add(event)
     integration_db.flush()
-    integration_db.add(
-        RecordTriggerRun(
-            org_id=event.org_id,
-            event_id=event.id,
-            trigger_id=definition.id,
-            state="succeeded",
-            details={},
-        )
-    )
     fields = list(
         integration_db.scalars(select(Field).where(Field.module_id == module.id))
     )
@@ -349,8 +312,7 @@ def test_module_purge_preflights_record_trigger_history_only(
         for blocker in plan.blockers
         if blocker.code is LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY
     } == {
-        "record_trigger_events",
-        "record_trigger_runs",
+        "record_events",
     }
     with pytest.raises(LifecyclePreflightError):
         purge_lifecycle(integration_db, LifecycleTargetType.MODULE, module.id, None, plan=plan)

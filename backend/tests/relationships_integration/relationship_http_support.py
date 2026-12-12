@@ -400,7 +400,7 @@ class RelationshipHTTPFixture:
                     for depth_filter in (" AND depth > 0", ""):
                         connection.execute(
                             text(
-                                "DELETE FROM public.record_trigger_events "
+                                "DELETE FROM public.record_events "
                                 f"WHERE org_id = :org_id{depth_filter}"
                             ),
                             {"org_id": self.org_id},

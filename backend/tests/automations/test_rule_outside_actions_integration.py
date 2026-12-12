@@ -53,9 +53,9 @@ from app.systems.sandbox.automations.models import Automation, AutomationPost, A
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
@@ -65,7 +65,7 @@ from tests.licensing.support import development_public_key, install, license_tex
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.record_versions import record_version
-from tests.sandbox_record_triggers.support import option_id
+from tests.sandbox_record_events.support import option_id
 
 pytestmark = pytest.mark.integration
 
@@ -801,7 +801,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
         rec = Record(id=uuid7(), org_id=org_id, module_id=mod_id, data={str(notes_id): "Batch 1"})
         db.add_all([rule, rec])
         db.flush()
-        ev = RecordTriggerEvent(
+        ev = RecordEvent(
             org_id=org_id,
             record_id=rec.id,
             module_id=mod_id,
@@ -811,7 +811,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
             previous_values={},
             depth=0,
             action_budget=100,
-            state=TriggerEventState.PENDING,
+            state=RecordEventState.PENDING,
             next_attempt_at=utc_now(),
         )
         db.add(ev)
@@ -867,7 +867,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
             )
             db.add(rec2)
             db.flush()
-            ev2 = RecordTriggerEvent(
+            ev2 = RecordEvent(
                 org_id=org_id,
                 record_id=rec2.id,
                 module_id=mod_id,
@@ -877,7 +877,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
                 previous_values={},
                 depth=0,
                 action_budget=100,
-                state=TriggerEventState.PENDING,
+                state=RecordEventState.PENDING,
                 next_attempt_at=utc_now(),
             )
             db.add(ev2)
@@ -914,7 +914,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
                 "comms_categories",
                 "automation_runs",
                 "automations",
-                "record_trigger_events",
+                "record_events",
                 "records",
                 "fields",
                 "modules",

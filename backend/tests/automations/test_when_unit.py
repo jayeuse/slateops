@@ -12,7 +12,7 @@ from uuid6 import uuid7
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.automations.when import when_matches
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 ORG_ID = UUID("018f0000-0000-7000-8000-0000000f3001")
 DEPT_ID = UUID("018f0000-0000-7000-8000-0000000f3002")
@@ -76,8 +76,8 @@ def _event(
     changed: list[str] | None = None,
     values: dict[str, Any] | None = None,
     previous: dict[str, Any] | None = None,
-) -> RecordTriggerEvent:
-    return RecordTriggerEvent(
+) -> RecordEvent:
+    return RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         module_id=MODULE_ID,
@@ -88,7 +88,7 @@ def _event(
         previous_values=previous or {},
         depth=0,
         action_budget=100,
-        state=TriggerEventState.RUNNING,
+        state=RecordEventState.RUNNING,
         attempt_count=1,
         next_attempt_at=NOW,
     )

@@ -44,11 +44,11 @@ def test_the_background_worker_switch_is_refused_outside_test() -> None:
 
 def test_a_test_stack_runs_background_workers_only_when_asked() -> None:
     from app.systems.platform.scheduling.worker import ReportSchedulingWorker
-    from app.systems.sandbox.record_triggers.worker import TriggerWorker
+    from app.systems.sandbox.record_events.worker import AutomationWorker
 
     quiet = Settings(**settings_values(), _env_file=None)
     smoke = Settings(**settings_values(), e2e_background_workers=True, _env_file=None)
 
-    for worker in (TriggerWorker, ReportSchedulingWorker):
+    for worker in (AutomationWorker, ReportSchedulingWorker):
         assert worker(quiet)._enabled is False
         assert worker(smoke)._enabled is True

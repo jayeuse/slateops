@@ -29,7 +29,7 @@ UPDATED_TABLE = {
     "autovacuum_analyze_scale_factor": "0.01",
 }
 EXPECTED = {
-    "record_trigger_events": QUEUE_TABLE,
+    "record_events": QUEUE_TABLE,
     "in_app_notifications": QUEUE_TABLE,
     "relationship_edges": UPDATED_TABLE,
     "records": {**UPDATED_TABLE, "fillfactor": "90"},
@@ -39,19 +39,28 @@ EXPECTED = {
 }
 
 
-def _storage_parameters(connection: Connection) -> dict[str, dict[str, str]]:
+def _storage_parameters(
+    connection: Connection, tables: dict[str, dict[str, str]] = EXPECTED
+) -> dict[str, dict[str, str]]:
     rows = connection.execute(
         text(
             "SELECT c.relname, c.reloptions FROM pg_class AS c "
             "JOIN pg_namespace AS n ON n.oid = c.relnamespace "
             "WHERE n.nspname = 'public' AND c.relname = ANY(:tables)"
         ),
-        {"tables": sorted(EXPECTED)},
+        {"tables": sorted(tables)},
     )
     return {
         name: dict(option.split("=", 1) for option in options or [])
         for name, options in rows
     }
+
+
+# Below T6 the queue table still carries its trigger name.
+DOWNGRADED_EXPECTED = {
+    name if name != "record_events" else "record_trigger_events": params
+    for name, params in EXPECTED.items()
+}
 
 
 def test_each_table_has_its_storage_parameters(integration_owner_db: Session) -> None:
@@ -118,7 +127,9 @@ def test_downgrade_resets_the_parameters_and_upgrade_restores_them(
 
     run_alembic(environment, "downgrade", PREVIOUS)
     with engine.connect() as connection:
-        assert _storage_parameters(connection) == dict.fromkeys(EXPECTED, {})
+        assert _storage_parameters(connection, DOWNGRADED_EXPECTED) == dict.fromkeys(
+            DOWNGRADED_EXPECTED, {}
+        )
 
     run_alembic(environment, "upgrade", head)
     with engine.connect() as connection:

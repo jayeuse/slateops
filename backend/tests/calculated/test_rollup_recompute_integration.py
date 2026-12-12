@@ -479,13 +479,13 @@ def test_parallel_child_saves_serialize_on_parent_lock(
                 )
                 conn.execute(
                     text(
-                        "DELETE FROM public.record_trigger_events "
+                        "DELETE FROM public.record_events "
                         "WHERE org_id = :org AND depth > 0"
                     ),
                     {"org": fixture.org_id},
                 )
                 conn.execute(
-                    text("DELETE FROM public.record_trigger_events WHERE record_id = :id"),
+                    text("DELETE FROM public.record_events WHERE record_id = :id"),
                     {"id": record_id},
                 )
                 conn.execute(

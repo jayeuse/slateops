@@ -6,11 +6,11 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
-from app.systems.sandbox.record_triggers.outbox import enqueue_child_field_event
+from app.systems.sandbox.record_events.outbox import enqueue_child_field_event
 from app.systems.sandbox.records.models import Record
 
 
@@ -48,13 +48,13 @@ def test_child_events_require_a_change_depth_room_and_root_budget() -> None:
         action_budget=1,
     )
     child = database.add.call_args.args[0]
-    assert isinstance(child, RecordTriggerEvent)
+    assert isinstance(child, RecordEvent)
     assert child.depth == 10
     assert child.root_event_id is not None
 
 
-def _event(module_id, *, depth: int) -> RecordTriggerEvent:
-    return RecordTriggerEvent(
+def _event(module_id, *, depth: int) -> RecordEvent:
+    return RecordEvent(
         id=uuid7(),
         module_id=module_id,
         event_kind="field-changed",
@@ -63,6 +63,6 @@ def _event(module_id, *, depth: int) -> RecordTriggerEvent:
         previous_values={"status": "New"},
         depth=depth,
         action_budget=10,
-        state=TriggerEventState.RUNNING,
+        state=RecordEventState.RUNNING,
         next_attempt_at=utc_now(),
     )

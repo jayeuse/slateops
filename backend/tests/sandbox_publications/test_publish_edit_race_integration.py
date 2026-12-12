@@ -45,7 +45,7 @@ from tests.sandbox_publications.support import (
     publish_saved,
     publish_structure,
 )
-from tests.sandbox_record_triggers.support import (
+from tests.sandbox_record_events.support import (
     cleanup_committed_publication,
     document_baseline,
 )
@@ -197,7 +197,7 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
                 # The queued record event is removed with the record, not the module.
                 if record_id is not None:
                     connection.execute(
-                        text("DELETE FROM public.record_trigger_events WHERE record_id = :id"),
+                        text("DELETE FROM public.record_events WHERE record_id = :id"),
                         {"id": record_id},
                     )
                     connection.execute(delete(Record).where(Record.id == record_id))

@@ -20,11 +20,11 @@ from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.schemas import GuardError, GuardRefused
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
-from app.systems.sandbox.record_triggers.outbox import enqueue_child_created_event
+from app.systems.sandbox.record_events.outbox import enqueue_child_created_event
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import (
     RecordValidationError,
@@ -145,8 +145,8 @@ def _event(
     depth: int = 0,
     budget: int = 100,
     kind: str = "record-created",
-) -> RecordTriggerEvent:
-    return RecordTriggerEvent(
+) -> RecordEvent:
+    return RecordEvent(
         id=uuid7(),
         org_id=ORG_ID,
         module_id=MODULE_ID,
@@ -158,7 +158,7 @@ def _event(
         root_event_id=uuid7() if depth > 0 else None,
         depth=depth,
         action_budget=budget,
-        state=TriggerEventState.RUNNING,
+        state=RecordEventState.RUNNING,
         attempt_count=1,
         next_attempt_at=NOW,
     )

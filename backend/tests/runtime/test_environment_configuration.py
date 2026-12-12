@@ -168,9 +168,9 @@ def test_settings_reserve_capacity_for_connection_admission_sse_and_http(
 def test_settings_bound_the_automation_worker_threads(lanes: int) -> None:
     # Zero threads would never run an automation; many would drain the API pool.
     with pytest.raises(ValidationError) as error:
-        Settings(**settings_values(trigger_workers=lanes), _env_file=None)
+        Settings(**settings_values(automation_workers=lanes), _env_file=None)
 
-    assert "trigger_workers" in str(error.value)
+    assert "automation_workers" in str(error.value)
 
 
 @pytest.mark.parametrize("workers", [0, 9])

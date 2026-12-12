@@ -1,4 +1,4 @@
-"""E-U7 (AC-E13): automation run/post retention and trigger event gating on PostgreSQL."""
+"""E-U7 (AC-E13): automation run/post retention and record event gating on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from app.systems.access.users.models import User
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation
 from app.systems.sandbox.automations.models import Automation, AutomationPost, AutomationRun
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from app.systems.sandbox.records.models import Record
 from tests.platform_scheduling.retention_support import NOW, sweep
 from tests.rbac.support import add_department, add_module, add_user
@@ -83,9 +83,9 @@ def retention_world(integration_db: Session) -> _RetentionWorld:
 
 
 def _event(
-    world: _RetentionWorld, state: TriggerEventState, age: timedelta
-) -> RecordTriggerEvent:
-    ev = RecordTriggerEvent(
+    world: _RetentionWorld, state: RecordEventState, age: timedelta
+) -> RecordEvent:
+    ev = RecordEvent(
         org_id=world.module.org_id,
         record_id=world.record.id,
         module_id=world.module.id,
@@ -145,21 +145,21 @@ def test_trim_automation_runs_respects_90_day_age_pending_posts_and_event_refs(
     db = w.db
 
     # 1) Old run (>90d) with sent post on an old event -> run, post, and event all deleted.
-    ev_old_sent_id = _event(w, TriggerEventState.SUCCEEDED, 91 * DAY).id
+    ev_old_sent_id = _event(w, RecordEventState.SUCCEEDED, 91 * DAY).id
     run_old_sent_id = _run(w, ev_old_sent_id, 90 * DAY + SECOND).id
     post_sent_id = _post(w, run_old_sent_id, state="sent").id
 
     # 2) Old run (>90d) with pending post on an old event -> run, post, AND event are kept.
-    ev_old_pending_id = _event(w, TriggerEventState.SUCCEEDED, 91 * DAY).id
+    ev_old_pending_id = _event(w, RecordEventState.SUCCEEDED, 91 * DAY).id
     run_old_pending_id = _run(w, ev_old_pending_id, 90 * DAY + SECOND).id
     post_pending_id = _post(w, run_old_pending_id, state="pending").id
 
     # 3) Run <=90d (89d) on a >30d succeeded event -> run kept, and event kept while run exists.
-    ev_young_run_id = _event(w, TriggerEventState.SUCCEEDED, 40 * DAY).id
+    ev_young_run_id = _event(w, RecordEventState.SUCCEEDED, 40 * DAY).id
     run_young_id = _run(w, ev_young_run_id, 89 * DAY).id
 
     # 4) Old event (>30d) with a run that has NO posts and is >90d -> run and event deleted.
-    ev_old_no_post_id = _event(w, TriggerEventState.SUCCEEDED, 95 * DAY).id
+    ev_old_no_post_id = _event(w, RecordEventState.SUCCEEDED, 95 * DAY).id
     run_old_no_post_id = _run(w, ev_old_no_post_id, 95 * DAY).id
 
     sweep(db, monkeypatch)
@@ -174,7 +174,7 @@ def test_trim_automation_runs_respects_90_day_age_pending_posts_and_event_refs(
 
     assert _ids(
         db,
-        RecordTriggerEvent,
+        RecordEvent,
         [ev_old_sent_id, ev_old_pending_id, ev_young_run_id, ev_old_no_post_id],
     ) == {ev_old_pending_id, ev_young_run_id}
 
@@ -188,4 +188,4 @@ def test_trim_automation_runs_respects_90_day_age_pending_posts_and_event_refs(
 
     assert _ids(db, AutomationRun, [run_old_pending_id, run_young_id]) == {run_young_id}
     assert _ids(db, AutomationPost, [post_pending_id]) == set()
-    assert _ids(db, RecordTriggerEvent, [ev_old_pending_id, ev_young_run_id]) == {ev_young_run_id}
+    assert _ids(db, RecordEvent, [ev_old_pending_id, ev_young_run_id]) == {ev_young_run_id}

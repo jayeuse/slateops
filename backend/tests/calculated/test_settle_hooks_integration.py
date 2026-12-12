@@ -38,9 +38,9 @@ from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import _canonical_decimal
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.models import RecordEvent
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
@@ -310,12 +310,12 @@ def _claim_field_change(db: Session) -> Any:
         claims = claim_due_events(db)
         db.commit()
         for claim in claims:
-            event = db.get(RecordTriggerEvent, claim.id)
+            event = db.get(RecordEvent, claim.id)
             if event is not None and event.event_kind == "field-changed":
                 return claim
             assert execute_claim(db, claim)
             db.commit()
-    raise AssertionError("Expected a field-changed trigger event")
+    raise AssertionError("Expected a field-changed record event")
 
 
 def test_automation_set_field_recomputes_after_the_run(integration_owner_db: Session) -> None:

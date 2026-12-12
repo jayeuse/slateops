@@ -225,7 +225,6 @@ def test_sd_c1_counts_name_categories_and_every_derived_kind() -> None:
         "modules": 0,
         "fields": 0,
         "relationships": 0,
-        "triggers": 0,
         "groups": 3,
         "dashboards": 1,
         "boards": 1,

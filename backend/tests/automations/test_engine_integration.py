@@ -1,18 +1,18 @@
 """E-U3: automation engine, actions, loop guard, isolation, and retry integration tests.
 
 Covers:
-- AC-11: Guard refusal on automation or retiring trigger writes fails the run with
+- AC-11: Guard refusal on automation writes fails the run with
   ``Refused by guard <name>`` and does not retry.
 - AC-13: ``set_field`` math stores a frozen plain value; later rules do not rewrite old records.
 - AC-14: ``create_record`` creates one linked Disbursement per approval with audit label
   ``Automation: <name>`` and ``performed_by IS NULL``.
-- AC-17: Ping-pong rules stop at depth 10 (``stopped_loop``); trigger + rule chains share the
+- AC-17: Ping-pong rules stop at depth 10 (``stopped_loop``); rule chains share the
   event's action budget.
 - AC-19: Enabled rule keeps running after its manager loses department ``manage``.
 - AC-E1: A claim failure after the rule phase rolls back and retries to leave exactly one run;
   5th failure terminalizes matched rules.
-- AC-E2: On one event, triggers run first, then rules in ``position, created_at, id`` order;
-  later rules see values written by earlier triggers/rules.
+- AC-E2: On one event, rules run in ``position, created_at, id`` order;
+  later rules see values written by earlier rules.
 - AC-E3: Guard refusal on rule A rolls back A's writes while rule B on the same event still runs.
 - AC-E8: On Desk edition, queued events run no automation rules.
 """
@@ -49,15 +49,15 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers import runner as trigger_runner
-from app.systems.sandbox.record_triggers import worker as trigger_worker_mod
-from app.systems.sandbox.record_triggers.execution import claim_due_events, mark_claim_failed
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events import runner as record_runner
+from app.systems.sandbox.record_events import worker as automation_worker_mod
+from app.systems.sandbox.record_events.execution import claim_due_events, mark_claim_failed
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
-from app.systems.sandbox.record_triggers.runner import execute_claim
-from app.systems.sandbox.record_triggers.worker import TriggerWorker
+from app.systems.sandbox.record_events.runner import execute_claim
+from app.systems.sandbox.record_events.worker import AutomationWorker
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
@@ -475,8 +475,8 @@ def test_guard_refusal_isolation_between_rules(engine_world: _EngineWorld) -> No
     assert execute_claim(w.db, claim)
     w.db.commit()
 
-    event = w.db.get(RecordTriggerEvent, claim.id)
-    assert event is not None and event.state == TriggerEventState.SUCCEEDED
+    event = w.db.get(RecordEvent, claim.id)
+    assert event is not None and event.state == RecordEventState.SUCCEEDED
 
     run_a = w.db.scalar(
         select(AutomationRun).where(
@@ -635,7 +635,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     assert rec.data[str(note_a.id)] == "step1"
     assert rec.data[str(note_b.id)] == "step2"
     # 3 rule actions = 3 from the shared 100 budget.
-    ev = w.db.get(RecordTriggerEvent, first_claim.id)
+    ev = w.db.get(RecordEvent, first_claim.id)
     assert ev is not None and ev.action_budget == 97
 
     # Shared budget exhaustion: rule with 2 actions on a 1-budget event stops as stopped_loop.
@@ -666,7 +666,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     )
     w.db.add(r_two_actions)
     w.db.flush()
-    low_budget_ev = RecordTriggerEvent(
+    low_budget_ev = RecordEvent(
         org_id=module.org_id,
         record_id=budget_rec.id,
         module_id=module.id,
@@ -676,7 +676,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         previous_values={str(salary_field.id): 0},
         depth=0,
         action_budget=1,  # Less than the 2 actions that r_two_actions needs.
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=utc_now(),
     )
     w.db.add(low_budget_ev)
@@ -774,8 +774,8 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     assert len(loop_runs) == 1
     assert loop_runs[0].message == "Stopped: loop (10 steps)"
     depth_11 = w.db.scalar(
-        select(RecordTriggerEvent).where(
-            RecordTriggerEvent.record_id == p_rec.id, RecordTriggerEvent.depth > 10
+        select(RecordEvent).where(
+            RecordEvent.record_id == p_rec.id, RecordEvent.depth > 10
         )
     )
     assert depth_11 is None
@@ -854,7 +854,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
     desk_rec = Record(org_id=w.paylist.org_id, module_id=w.paylist.id, data={})
     w.db.add(desk_rec)
     w.db.flush()
-    desk_ev = RecordTriggerEvent(
+    desk_ev = RecordEvent(
         org_id=w.paylist.org_id,
         record_id=desk_rec.id,
         module_id=w.paylist.id,
@@ -864,7 +864,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
         previous_values={},
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=utc_now(),
     )
     w.db.add(desk_ev)
@@ -886,7 +886,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
 def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
     engine_world: _EngineWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """AC-E1: failure after rule phase retries via TriggerWorker._run_claim and leaves 1 run."""
+    """AC-E1: failure after rule phase retries via AutomationWorker._run_claim and leaves 1 run."""
 
     w = engine_world
     with w.rules_client(w.dept_manager) as mgr:
@@ -928,10 +928,10 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
         proxy = _NonClosingSessionProxy(w.db)
         yield proxy
 
-    monkeypatch.setattr(trigger_worker_mod, "get_engine", lambda: None)
-    monkeypatch.setattr(trigger_worker_mod, "AuditSession", _proxy_session)
+    monkeypatch.setattr(automation_worker_mod, "get_engine", lambda: None)
+    monkeypatch.setattr(automation_worker_mod, "AuditSession", _proxy_session)
 
-    real_run_automations = trigger_runner.run_automations
+    real_run_automations = record_runner.run_automations
     calls = 0
 
     def _fail_first(*args: Any, **kwargs: Any) -> None:
@@ -941,19 +941,21 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
         if calls == 1:
             raise RuntimeError("transient post-rule crash")
 
-    monkeypatch.setattr(trigger_runner, "run_automations", _fail_first)
+    monkeypatch.setattr(record_runner, "run_automations", _fail_first)
 
     worker_settings = cast(
         Settings,
-        SimpleNamespace(environment="development", trigger_workers=1, e2e_background_workers=False),
+        SimpleNamespace(
+            environment="development", automation_workers=1, e2e_background_workers=False
+        ),
     )
-    worker = TriggerWorker(worker_settings)
+    worker = AutomationWorker(worker_settings)
     worker._run_claim(claim)
 
-    ev = w.db.get(RecordTriggerEvent, claim.id)
+    ev = w.db.get(RecordEvent, claim.id)
     assert ev is not None
     w.db.refresh(ev)
-    assert ev.state == TriggerEventState.PENDING
+    assert ev.state == RecordEventState.PENDING
     assert ev.attempt_count == 1
     # The shared-session harness may keep the attempt's run row; either way the unique
     # key (event, rule) means the retry below can add no second one (AC-E1).
@@ -989,7 +991,7 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
 
     # 5th failure terminalizes matched rules with "Stopped after 5 failed attempts".
     _drain_claims(w.db)  # earlier events of this record run first
-    term_ev = RecordTriggerEvent(
+    term_ev = RecordEvent(
         org_id=w.paylist.org_id,
         record_id=rec.id,
         module_id=w.paylist.id,
@@ -999,7 +1001,7 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
         previous_values={},
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         attempt_count=4,
         next_attempt_at=utc_now(),
     )

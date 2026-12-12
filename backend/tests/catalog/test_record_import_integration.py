@@ -23,7 +23,7 @@ from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
@@ -62,7 +62,7 @@ class _World:
             "defaults": {str(self.fields["default"].id): "request default"},
         }
 
-    def count(self, model: type[Record] | type[RecordTriggerEvent]) -> int:
+    def count(self, model: type[Record] | type[RecordEvent]) -> int:
         return int(
             self.db.scalar(
                 select(func.count()).select_from(model).where(model.module_id == self.module.id)
@@ -155,7 +155,7 @@ def test_import_preview_then_mixed_batch_creates_audited_records_and_events(worl
     error = preview["rows"][1]["errors"][0]
     assert error["field_id"] == str(world.fields["int"].id)
     assert error["column_index"] == 1
-    assert world.count(Record) == world.count(RecordTriggerEvent) == 0
+    assert world.count(Record) == world.count(RecordEvent) == 0
     assert world.db.scalar(select(func.count()).select_from(AuditLog)) == before_audit
 
     payload.update(mode="import", schema_digest=preview["schema_digest"])
@@ -178,7 +178,7 @@ def test_import_preview_then_mixed_batch_creates_audited_records_and_events(worl
     assert len(audit) == 1 and audit[0].performed_by == world.admin.id
     assert audit[0].request_path == "/api/records/import"
     events = world.db.scalars(
-        select(RecordTriggerEvent).where(RecordTriggerEvent.module_id == world.module.id)
+        select(RecordEvent).where(RecordEvent.module_id == world.module.id)
     ).all()
     assert len(events) == 1
     assert events[0].record_id == record_id
@@ -315,7 +315,7 @@ def test_import_reports_malformed_cells_and_current_record_constraints(world: _W
     assert "private bad email" not in str(preview["rows"])
     payload.update(mode="import", schema_digest=preview["schema_digest"])
     assert _preview(world, payload)["created_count"] == 0
-    assert world.count(Record) == world.count(RecordTriggerEvent) == 0
+    assert world.count(Record) == world.count(RecordEvent) == 0
 
 
 def test_import_rejects_invalid_batch_shape_without_writes(world: _World) -> None:
@@ -325,7 +325,7 @@ def test_import_rejects_invalid_batch_shape_without_writes(world: _World) -> Non
     payload["mode"] = "import"
     response = world.client.post("/api/records/import", json=payload)
     assert response.status_code == 422
-    assert world.count(Record) == world.count(RecordTriggerEvent) == 0
+    assert world.count(Record) == world.count(RecordEvent) == 0
 
 
 @pytest.mark.parametrize("target", ["unknown", "foreign", "closed", "relationship"])
@@ -379,7 +379,7 @@ def test_import_rejects_schema_changes_in_unmapped_fields_before_writes(world: _
         response = world.client.post("/api/records/import", json=payload)
         assert response.status_code == 409
         assert response.json()["detail"]["code"] == "schema_changed"
-        assert world.count(Record) == world.count(RecordTriggerEvent) == 0
+        assert world.count(Record) == world.count(RecordEvent) == 0
 
 
 def test_import_rechecks_user_eligibility_and_typed_defaults(world: _World) -> None:
@@ -447,7 +447,7 @@ def test_import_real_persistence_failure_rolls_back_records_audit_and_events(
         original(db, record, previous=previous)
         if calls == 2:
             for pending in db.new:
-                if isinstance(pending, RecordTriggerEvent):
+                if isinstance(pending, RecordEvent):
                     pending.depth = -1  # Real PostgreSQL CHECK failure during commit.
 
     payload = world.payload()
@@ -459,5 +459,5 @@ def test_import_real_persistence_failure_rolls_back_records_audit_and_events(
     assert calls == 2 and response.status_code == 409
     assert response.json()["detail"]["code"] == "record_import_failed"
     assert "created_count" not in response.json()
-    assert world.count(Record) == world.count(RecordTriggerEvent) == 0
+    assert world.count(Record) == world.count(RecordEvent) == 0
     assert world.db.scalar(select(func.count()).select_from(AuditLog)) == before_audit

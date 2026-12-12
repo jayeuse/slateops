@@ -199,7 +199,7 @@ class PlatformWire:
                     [
                         {
                             "code": "purge_trigger_dependency",
-                            "entity_type": "record_trigger_events",
+                            "entity_type": "record_events",
                             "entity_id": key,
                             "message": "Record automation is pending",
                         }

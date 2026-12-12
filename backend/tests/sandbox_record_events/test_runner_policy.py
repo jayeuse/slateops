@@ -8,12 +8,12 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-import app.systems.sandbox.record_triggers.runner as runner
-from app.systems.sandbox.record_triggers.execution import ClaimedTriggerEvent
-from app.systems.sandbox.record_triggers.models import TriggerEventState
+import app.systems.sandbox.record_events.runner as runner
+from app.systems.sandbox.record_events.execution import ClaimedRecordEvent
+from app.systems.sandbox.record_events.models import RecordEventState
 
 
-def _claimed_event(claim: ClaimedTriggerEvent, *, record_id: UUID | None) -> SimpleNamespace:
+def _claimed_event(claim: ClaimedRecordEvent, *, record_id: UUID | None) -> SimpleNamespace:
     return SimpleNamespace(
         id=claim.id,
         module_id=uuid7(),
@@ -23,7 +23,7 @@ def _claimed_event(claim: ClaimedTriggerEvent, *, record_id: UUID | None) -> Sim
         values={"field": "new"},
         previous_values={"field": "old"},
         action_budget=100,
-        state=TriggerEventState.RUNNING,
+        state=RecordEventState.RUNNING,
         lease_token=claim.lease_token,
         lease_expires_at=object(),
     )
@@ -35,7 +35,7 @@ def _staged(
     steps: list[str] = []
     automated: list[tuple[Any, ...]] = []
 
-    def lock_claim(_db: Session, _claim: ClaimedTriggerEvent) -> SimpleNamespace:
+    def lock_claim(_db: Session, _claim: ClaimedRecordEvent) -> SimpleNamespace:
         steps.append("claim-lock")
         return event
 
@@ -74,7 +74,7 @@ def test_claim_runs_automations_with_the_locked_record_then_succeeds(
     monkeypatch,
 ) -> None:
     db = Mock(spec=Session)
-    claim = ClaimedTriggerEvent(id=uuid7(), lease_token=uuid7())
+    claim = ClaimedRecordEvent(id=uuid7(), lease_token=uuid7())
     record = SimpleNamespace(id=uuid7())
     event = _claimed_event(claim, record_id=record.id)
     steps, automated = _staged(monkeypatch, event=event, record=record)
@@ -83,7 +83,7 @@ def test_claim_runs_automations_with_the_locked_record_then_succeeds(
 
     assert steps == ["claim-lock", "root-lock", "module-lock", "field-lock", "record-lock"]
     assert automated == [(event, event, {}, record)]
-    assert event.state == TriggerEventState.SUCCEEDED
+    assert event.state == RecordEventState.SUCCEEDED
     assert event.lease_token is None
     assert event.lease_expires_at is None
     # A succeeded event drops its value copies; a failed attempt keeps them for retry.
@@ -95,7 +95,7 @@ def test_a_recordless_event_drains_through_automations_without_a_record(
     monkeypatch,
 ) -> None:
     db = Mock(spec=Session)
-    claim = ClaimedTriggerEvent(id=uuid7(), lease_token=uuid7())
+    claim = ClaimedRecordEvent(id=uuid7(), lease_token=uuid7())
     event = _claimed_event(claim, record_id=None)
     event.event_kind = "schedule"
     _steps, automated = _staged(monkeypatch, event=event, record=None)
@@ -103,12 +103,12 @@ def test_a_recordless_event_drains_through_automations_without_a_record(
     assert runner.execute_claim(db, claim)
 
     assert automated == [(event, event, {}, None)]
-    assert event.state == TriggerEventState.SUCCEEDED
+    assert event.state == RecordEventState.SUCCEEDED
 
 
 def test_a_gone_claim_runs_nothing(monkeypatch) -> None:
     db = Mock(spec=Session)
-    claim = ClaimedTriggerEvent(id=uuid7(), lease_token=uuid7())
+    claim = ClaimedRecordEvent(id=uuid7(), lease_token=uuid7())
     automated = Mock()
     monkeypatch.setattr(runner, "locked_claim", Mock(return_value=None))
     monkeypatch.setattr(runner, "run_automations", automated)

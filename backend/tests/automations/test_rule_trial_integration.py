@@ -39,7 +39,7 @@ from app.systems.sandbox.calculated import clock
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record
 from app.systems.sandbox.records.schemas import RecordCreate
@@ -52,7 +52,7 @@ from tests.rbac.support import (
     make_group_access,
     organization,
 )
-from tests.sandbox_record_triggers.support import option_id
+from tests.sandbox_record_events.support import option_id
 
 pytestmark = pytest.mark.integration
 
@@ -307,7 +307,7 @@ def trial_world(
 def _table_counts(db: Session) -> dict[str, int]:
     return {
         "audit_logs": db.scalar(select(func.count()).select_from(AuditLog)) or 0,
-        "record_trigger_events": db.scalar(select(func.count()).select_from(RecordTriggerEvent))
+        "record_events": db.scalar(select(func.count()).select_from(RecordEvent))
         or 0,
         "automations": db.scalar(select(func.count()).select_from(Automation)) or 0,
         "automation_date_marks": db.scalar(select(func.count()).select_from(AutomationDateMark))

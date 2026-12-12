@@ -40,15 +40,14 @@ from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.guards.schemas import GuardError, GuardRefused
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers import execution as trigger_execution
-from app.systems.sandbox.record_triggers.execution import claim_due_events, mark_claim_failed
-from app.systems.sandbox.record_triggers.models import (
+from app.systems.sandbox.record_events import execution as record_execution
+from app.systems.sandbox.record_events.execution import claim_due_events, mark_claim_failed
+from app.systems.sandbox.record_events.models import (
     TIME_EVENT_KINDS,
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
+    RecordEvent,
+    RecordEventState,
 )
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import (
     RecordValidationError,
@@ -90,7 +89,7 @@ def _drain_time_work(
     db: Session, *, at: datetime, monkeypatch: pytest.MonkeyPatch
 ) -> list[UUID]:
     monkeypatch.setattr(clock, "utc_now", lambda: at)
-    monkeypatch.setattr(trigger_execution, "utc_now", lambda: at)
+    monkeypatch.setattr(record_execution, "utc_now", lambda: at)
     enqueue_time_work(db, now=at)
     db.commit()
     executed: list[UUID] = []
@@ -511,7 +510,7 @@ def test_schedule_runtime_reach_disabled_terminal_failure_and_desk_gate(
     w.db.commit()
     at_9 = _manila_utc(2027, 2, 15, 9, 0)
     monkeypatch.setattr(clock, "utc_now", lambda: at_9)
-    monkeypatch.setattr(trigger_execution, "utc_now", lambda: at_9)
+    monkeypatch.setattr(record_execution, "utc_now", lambda: at_9)
     assert enqueue_time_work(w.db, now=at_9) == 1
     w.db.commit()
     toggle_rule.enabled = False
@@ -527,9 +526,9 @@ def test_schedule_runtime_reach_disabled_terminal_failure_and_desk_gate(
         == []
     )
 
-    # 3. 5th failure terminalizes rule-schedule with record_id=None and no trigger runs.
+    # 3. 5th failure terminalizes rule-schedule with record_id=None and no runs.
     toggle_rule.enabled = True
-    ev_fail = RecordTriggerEvent(
+    ev_fail = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -538,7 +537,7 @@ def test_schedule_runtime_reach_disabled_terminal_failure_and_desk_gate(
         depth=0,
         action_budget=100,
         attempt_count=4,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=at_9 - timedelta(seconds=1),
     )
     w.db.add(ev_fail)
@@ -554,7 +553,6 @@ def test_schedule_runtime_reach_disabled_terminal_failure_and_desk_gate(
     assert fail_run.record_id is None
     assert fail_run.state == "failed"
     assert fail_run.message == "Stopped after 5 failed attempts"
-    assert w.db.scalars(select(RecordTriggerRun)).all() == []
 
     # 4. Desk edition queues nothing.
     for row in w.db.scalars(select(InstallationLicense)).all():
@@ -753,7 +751,7 @@ def test_scheduled_rule_stops_at_depth_or_action_budget(
     w.db.commit()
 
     at = datetime.now(UTC) - timedelta(seconds=1)
-    root = RecordTriggerEvent(
+    root = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -763,12 +761,12 @@ def test_scheduled_rule_stops_at_depth_or_action_budget(
         schedule_key=f"depth-root-{uuid7().hex}",
         depth=0,
         action_budget=100,
-        state=TriggerEventState.SUCCEEDED,
+        state=RecordEventState.SUCCEEDED,
         next_attempt_at=at,
     )
     w.db.add(root)
     w.db.flush()
-    deep = RecordTriggerEvent(
+    deep = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -777,10 +775,10 @@ def test_scheduled_rule_stops_at_depth_or_action_budget(
         depth=MAX_AUTOMATION_DEPTH,
         root_event_id=root.id,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=at,
     )
-    broke = RecordTriggerEvent(
+    broke = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -788,7 +786,7 @@ def test_scheduled_rule_stops_at_depth_or_action_budget(
         event_kind="rule-schedule",
         depth=0,
         action_budget=0,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=at,
     )
     w.db.add_all([deep, broke])
@@ -877,7 +875,7 @@ def test_scheduled_rule_maps_each_apply_failure_to_a_run_state(
     ]
     at = datetime.now(UTC) - timedelta(minutes=1)
     for index, (error, expected_state, expected_message) in enumerate(cases):
-        event = RecordTriggerEvent(
+        event = RecordEvent(
             org_id=w.org.id,
             module_id=w.payroll.id,
             record_id=None,
@@ -885,7 +883,7 @@ def test_scheduled_rule_maps_each_apply_failure_to_a_run_state(
             event_kind="rule-schedule",
             depth=0,
             action_budget=100,
-            state=TriggerEventState.PENDING,
+            state=RecordEventState.PENDING,
             next_attempt_at=at + timedelta(seconds=index),
         )
         w.db.add(event)
@@ -906,7 +904,7 @@ def test_scheduled_rule_maps_each_apply_failure_to_a_run_state(
         w.db.refresh(event)
         assert event.action_budget == 100
 
-    crashed = RecordTriggerEvent(
+    crashed = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -914,7 +912,7 @@ def test_scheduled_rule_maps_each_apply_failure_to_a_run_state(
         event_kind="rule-schedule",
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=at + timedelta(seconds=30),
     )
     w.db.add(crashed)
@@ -945,7 +943,7 @@ def test_scheduled_rule_finishes_for_a_deleted_module(schedule_world: _ScheduleW
         updated_at=datetime(2027, 2, 1, tzinfo=UTC),
         actions=[{"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}],
     )
-    event = RecordTriggerEvent(
+    event = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -953,7 +951,7 @@ def test_scheduled_rule_finishes_for_a_deleted_module(schedule_world: _ScheduleW
         event_kind="rule-schedule",
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
     )
     w.db.add(event)
@@ -966,7 +964,7 @@ def test_scheduled_rule_finishes_for_a_deleted_module(schedule_world: _ScheduleW
     assert execute_time_claim(w.db, claim)
     w.db.commit()
     w.db.refresh(event)
-    assert event.state == TriggerEventState.SUCCEEDED
+    assert event.state == RecordEventState.SUCCEEDED
     assert w.db.scalar(select(AutomationRun).where(AutomationRun.event_id == event.id)) is None
 
 
@@ -989,7 +987,7 @@ def test_scheduled_run_records_a_plan_failure_and_finishes(
             }
         ],
     )
-    event = RecordTriggerEvent(
+    event = RecordEvent(
         org_id=w.org.id,
         module_id=w.payroll.id,
         record_id=None,
@@ -997,7 +995,7 @@ def test_scheduled_run_records_a_plan_failure_and_finishes(
         event_kind="rule-schedule",
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=datetime.now(UTC) - timedelta(seconds=1),
     )
     w.db.add(event)
@@ -1011,4 +1009,4 @@ def test_scheduled_run_records_a_plan_failure_and_finishes(
     assert run.state == "failed"
     assert run.message == "Set field is not available on a schedule"
     w.db.refresh(event)
-    assert event.state == TriggerEventState.SUCCEEDED
+    assert event.state == RecordEventState.SUCCEEDED

@@ -36,8 +36,8 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.execution import claim_due_events
+from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.batch_router import router as batch_router
 from app.systems.sandbox.records.import_router import router as import_router
 from app.systems.sandbox.records.models import Record
@@ -50,7 +50,7 @@ from tests.live_session_support import with_live_session
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 from tests.record_versions import record_version
-from tests.sandbox_record_triggers.support import option_id
+from tests.sandbox_record_events.support import option_id
 
 pytestmark = pytest.mark.integration
 

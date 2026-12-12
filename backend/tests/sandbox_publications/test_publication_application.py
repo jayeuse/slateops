@@ -7,14 +7,8 @@ from uuid6 import uuid7
 
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.fields.models import Field
-from app.systems.sandbox.publications.models import SandboxPublication
 from app.systems.sandbox.publications.planner import publication_plan
 from app.systems.sandbox.publications.rules import _field_key
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-)
 from app.systems.sandbox.records.grouping import query_grouped_records
 from app.systems.sandbox.records.query import query_records
 from app.systems.sandbox.records.query_schemas import GroupedRecordQuery, RecordQuery
@@ -197,56 +191,14 @@ def test_published_integer_default_creates_a_valid_operational_record(
     assert type(default) is int
 
 
-def test_live_trigger_rows_do_not_block_field_closure(
+def test_field_closure_has_no_trigger_dependencies(
     integration_owner_db: Session,
 ) -> None:
-    publisher, document = publish_structure(integration_owner_db)
+    # Triggers are dropped (T6), so no trigger row can block closure.
+    _publisher, document = publish_structure(integration_owner_db)
     legacy_field_key = "sample-requests:sample-field-requests-priority"
     field_key = _field_key("sample-requests", "sample-field-requests-priority")
-    field = bound_field(integration_owner_db, "field", legacy_field_key)
-    publication = integration_owner_db.scalar(
-        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
-    )
-    assert publication is not None
-    record_trigger = RecordTrigger(
-        org_id=publication.org_id,
-        publication_id=publication.id,
-        published_version_id=publication.version_id,
-        publisher_id=publisher.id,
-        module_id=field.module_id,
-        name="Dependency check",
-        enabled=True,
-        priority=0,
-        event_kind="field-changed",
-        trigger_field_id=field.id,
-        workspace_timezone="UTC",
-        condition_operator="all",
-    )
-    integration_owner_db.add(record_trigger)
-    integration_owner_db.flush()
-    integration_owner_db.add_all(
-        [
-            RecordTriggerCondition(
-                org_id=record_trigger.org_id,
-                trigger_id=record_trigger.id,
-                field_id=field.id,
-                position=0,
-                operator="=",
-                value_kind="literal",
-                literal_value={"value": "High"},
-            ),
-            RecordTriggerAction(
-                org_id=record_trigger.org_id,
-                trigger_id=record_trigger.id,
-                target_field_id=field.id,
-                position=0,
-                kind="set-field",
-                value_kind="literal",
-                literal_value={"value": "High"},
-            ),
-        ]
-    )
-    integration_owner_db.flush()
+    bound_field(integration_owner_db, "field", legacy_field_key)
     closing = document.model_copy(deep=True)
     next(
         item
@@ -334,31 +286,12 @@ def test_removing_a_field_frees_its_position_and_restores_its_label_after_closur
     assert [field.position for field in active] == list(range(len(active)))
 
 
-def test_live_trigger_rows_do_not_block_module_closure(
+def test_module_closure_has_no_trigger_dependencies(
     integration_owner_db: Session,
 ) -> None:
-    publisher, published = publish_structure(integration_owner_db)
-    module = bound_module(integration_owner_db, "sample-requests")
-    publication = integration_owner_db.scalar(
-        select(SandboxPublication).order_by(SandboxPublication.created_at.desc())
-    )
-    assert publication is not None
-    integration_owner_db.add(
-        RecordTrigger(
-            org_id=publication.org_id,
-            publication_id=publication.id,
-            published_version_id=publication.version_id,
-            publisher_id=publisher.id,
-            module_id=module.id,
-            name="Triage requests",
-            enabled=True,
-            priority=0,
-            event_kind="record-created",
-            workspace_timezone="UTC",
-            condition_operator="all",
-        )
-    )
-    integration_owner_db.flush()
+    # Triggers are dropped (T6), so no trigger row can block closure.
+    _publisher, published = publish_structure(integration_owner_db)
+    bound_module(integration_owner_db, "sample-requests")
     closing = published.model_copy(deep=True)
     target = next(module for module in closing.design.modules if module.id == "sample-requests")
     target.closed = True

@@ -26,7 +26,7 @@ from app.systems.sandbox.designs.models import SandboxVersion
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding, SandboxPublication
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from tests.rbac.support import organization
 from tests.sandbox_designs.fixtures import create_document
 
@@ -44,7 +44,7 @@ class DocumentBaseline:
 
 
 def document_option_id(field_name: str, label: str) -> str:
-    return str(uuid5(NAMESPACE_URL, f"trigger:{field_name}:{label}"))
+    return str(uuid5(NAMESPACE_URL, f"record-event:{field_name}:{label}"))
 
 
 def option_id(field: Field, label: str) -> str:
@@ -146,7 +146,7 @@ def cleanup_committed_publication(
         event_ids: Sequence[UUID] = (
             list(
                 connection.scalars(
-                    select(RecordTriggerEvent.id).where(RecordTriggerEvent.module_id == module_id)
+                    select(RecordEvent.id).where(RecordEvent.module_id == module_id)
                 )
             )
             if module_id is not None
@@ -154,13 +154,13 @@ def cleanup_committed_publication(
         )
         if module_id is not None:
             connection.execute(
-                delete(RecordTriggerEvent).where(RecordTriggerEvent.module_id == module_id)
+                delete(RecordEvent).where(RecordEvent.module_id == module_id)
             )
         else:
             # A structure-only publish writes no records, so no module filter is
             # needed; a record-writing publish passes its module above.
             connection.execute(
-                delete(RecordTriggerEvent).where(RecordTriggerEvent.org_id == org_id)
+                delete(RecordEvent).where(RecordEvent.org_id == org_id)
             )
         connection.execute(delete(SandboxBinding).where(SandboxBinding.org_id == org_id))
         connection.execute(

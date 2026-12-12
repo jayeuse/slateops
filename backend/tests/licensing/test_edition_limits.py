@@ -19,8 +19,8 @@ from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.worksheets.models import Worksheet
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.departments.models import Department
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
-from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
+from app.systems.sandbox.record_events.models import RecordEvent
+from app.systems.sandbox.record_events.outbox import enqueue_record_event
 from app.systems.sandbox.records.models import Record
 from tests.conftest import make_operator, membership_of
 from tests.licensing.support import install, license_text
@@ -164,10 +164,10 @@ def test_desk_hides_office_features_and_runs_no_automation(
         listed = admin.get(path)
         assert listed.status_code == 403, path
         assert listed.json()["detail"]["code"] == "edition_required"
-    queued = db.scalar(select(func.count(RecordTriggerEvent.id)))
+    queued = db.scalar(select(func.count(RecordEvent.id)))
     enqueue_record_event(db, world.record, previous=None)
     db.flush()
-    assert db.scalar(select(func.count(RecordTriggerEvent.id))) == queued
+    assert db.scalar(select(func.count(RecordEvent.id))) == queued
 
 
 def test_every_edition_holds_one_organization(
