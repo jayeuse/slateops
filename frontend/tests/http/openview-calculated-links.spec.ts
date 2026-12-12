@@ -1,3 +1,4 @@
+import { switchToWrite } from "./helpers/openview-builders";
 import {
   expect,
   expectNoHorizontalScroll,
@@ -202,10 +203,10 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
   });
   await expect(dialog).toBeVisible();
 
+  await switchToWrite(dialog);
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Remaining");
-  await dialog.getByRole("button", { name: "Write" }).click();
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   const chips = dialog.getByRole("group", { name: "Insert a field" });
   const linked = dialog.getByRole("group", { name: "Linked records" });
@@ -213,6 +214,14 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
 
   await expect(funcs.getByRole("button", { name: "COUNT" })).toBeVisible();
   await chips.getByRole("button", { name: "{Budget}" }).click();
+  // The chip puts the caret after itself on the next frame; wait for it.
+  await expect
+    .poll(() =>
+      expression.evaluate(
+        (node) => (node as HTMLTextAreaElement).selectionStart,
+      ),
+    )
+    .toBe("{Budget}".length);
   await expression.press("End");
   await expression.pressSequentially(" - ");
   await linked.getByRole("button", { name: "SUM({Paylist → Salary})" }).click();
@@ -568,18 +577,6 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
   await expect(
     calcDialog.getByRole("textbox", { name: "Name", exact: true }),
   ).toHaveValue("Total of Paylist");
-  await expect(
-    calcDialog.getByRole("radio", { name: "Calculate a value" }),
-  ).toBeChecked();
-  await expect(
-    calcDialog.getByRole("combobox", { name: "First value type" }),
-  ).toHaveValue("aggregate");
-  await expect(
-    calcDialog.getByRole("combobox", { name: "First linked calculation" }),
-  ).toHaveValue("SUM");
-  await expect(
-    calcDialog.getByRole("combobox", { name: "First linked field" }),
-  ).toHaveValue(calculatedFieldIds.salary);
   await expect(calcDialog.getByText("Example: Q4 Ops → 955000")).toBeVisible();
 
   await calcDialog.getByRole("button", { name: "Add calculation" }).click();

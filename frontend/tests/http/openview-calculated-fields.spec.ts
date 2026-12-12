@@ -1,3 +1,4 @@
+import { switchToWrite } from "./helpers/openview-builders";
 import {
   expect,
   expectNoHorizontalScroll,
@@ -62,16 +63,24 @@ test("AC-3 a department manager adds a calculated field from the Paylist table h
     name: "New calculation for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
+  await switchToWrite(dialog);
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Take-home pay");
-  await dialog.getByRole("button", { name: "Write" }).click();
 
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   const chips = dialog.getByRole("group", { name: "Insert a field" });
   // Text fields are not operands; only Salary and Tax are offered.
   await expect(chips.getByRole("button")).toHaveText(["{Salary}", "{Tax}"]);
   await chips.getByRole("button", { name: "{Salary}" }).click();
+  // The chip puts the caret after itself on the next frame; wait for it.
+  await expect
+    .poll(() =>
+      expression.evaluate(
+        (node) => (node as HTMLTextAreaElement).selectionStart,
+      ),
+    )
+    .toBe("{Salary}".length);
   await expression.press("End");
   await expression.pressSequentially(" - ");
   await chips.getByRole("button", { name: "{Tax}" }).click();
@@ -258,10 +267,10 @@ test("refusal-marking a not_numeric 422 marks the typed field and shows the aler
   const dialog = page.getByRole("dialog", {
     name: "New calculation for everyone on Paylist",
   });
+  await switchToWrite(dialog);
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Bad total");
-  await dialog.getByRole("button", { name: "Write" }).click();
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   await expression.fill("{Employee} - {Tax}");
   await dialog.getByRole("button", { name: "Add calculation" }).click();
@@ -277,88 +286,26 @@ test("refusal-marking a not_numeric 422 marks the typed field and shows the aler
   await expect(dialog).toBeVisible();
 });
 
-test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switches views losslessly, refuses mixed precedence in Write, and fits 390px", async ({
+test("AC-B5 the plain Calculation builder fits 390px with 44px controls", async ({
   page,
 }) => {
-  const api = await installCalculatedFieldsApi(page);
-  await page.goto(listUrl);
-  await expect(recordRow(page)).toBeVisible();
-
+  await installCalculatedFieldsApi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(automationsUrl);
   await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
     name: "New calculation for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Build" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-
   await dialog
-    .getByRole("textbox", { name: "Name", exact: true })
-    .fill("Take-home pay");
-  await dialog
-    .getByRole("combobox", { name: "First field" })
-    .selectOption(calculatedFieldIds.salary);
-  await dialog.getByRole("button", { name: "Add step" }).click();
-  await dialog
-    .getByRole("combobox", { name: "Step 1 operator" })
-    .selectOption("-");
-  await dialog
-    .getByRole("combobox", { name: "Step 1 field" })
-    .selectOption(calculatedFieldIds.tax);
+    .getByRole("button", { name: /Take one field from another/ })
+    .click();
 
-  await expect(
-    dialog.getByText("Take-home pay = Salary minus Tax"),
-  ).toBeVisible();
-  await expect(dialog.getByText("Example: Lina Ford → 17750")).toBeVisible();
-
-  // Build -> Write -> Build preserves rows and prints explicit parentheses.
-  await dialog.getByRole("button", { name: "Write" }).click();
-  const expression = dialog.getByRole("textbox", { name: "Expression" });
-  await expect(expression).toHaveValue("({Salary} - {Tax})");
-  await dialog.getByRole("button", { name: "Build" }).click();
-  await expect(
-    dialog.getByRole("combobox", { name: "First field" }),
-  ).toHaveValue(calculatedFieldIds.salary);
-  await expect(
-    dialog.getByRole("combobox", { name: "Step 1 field" }),
-  ).toHaveValue(calculatedFieldIds.tax);
-
-  // Mixed precedence typed in Write disables Build and keeps text untouched.
-  await dialog.getByRole("button", { name: "Write" }).click();
-  await expression.fill("{Salary} + {Tax} * 2");
-  await expect(
-    dialog.getByText(
-      "Build can't show this formula: It mixes operators in a way the builder cannot show.",
-    ),
-  ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Build" })).toBeDisabled();
-  await expect(expression).toHaveValue("{Salary} + {Tax} * 2");
-
-  // Restoring a buildable formula re-enables Build and saves from Build.
-  await expression.fill("({Salary} - {Tax})");
-  await expect(dialog.getByRole("button", { name: "Build" })).toBeEnabled();
-  await dialog.getByRole("button", { name: "Build" }).click();
-  await dialog.getByRole("button", { name: "Add calculation" }).click();
-  await expect(dialog).toBeHidden();
-
-  expect(api.state.creates).toEqual([
-    { name: "Take-home pay", expression: "({Salary} - {Tax})" },
-  ]);
-
-  // AC-B5: at 390px, the builder fits inside the bottom panel with >=44px controls.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(automationsUrl);
-  await page.getByRole("button", { name: "Add calculation" }).click();
-  await expect(dialog).toBeVisible();
-  const firstField = dialog.getByRole("combobox", { name: "First field" });
-  const addStep = dialog.getByRole("button", { name: "Add step" });
-  await addStep.click();
-  const stepOp = dialog.getByRole("combobox", { name: "Step 1 operator" });
-  const stepField = dialog.getByRole("combobox", { name: "Step 1 field" });
-
-  for (const control of [firstField, addStep, stepOp, stepField]) {
+  for (const control of [
+    dialog.getByRole("button", { name: "Change field Salary (First)" }),
+    dialog.getByRole("button", { name: "Change field Tax (Step 1)" }),
+    dialog.getByRole("button", { name: "More options" }),
+  ]) {
     const box = await control.boundingBox();
     expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   }
@@ -369,7 +316,7 @@ test("AC-B1 / AC-B2 / AC-B3 / AC-B5 manager builds a formula from pickers, switc
   expect(dialogFits).toBe(true);
 });
 
-test("AC-N3 Start from an example chips prefill the calculated builder, hide after selection, and never overwrite", async ({
+test("AC-N3 the linked-records card fills the plain builder and saves its words as the name", async ({
   page,
 }) => {
   const api = await installCalculatedFieldsApi(page, {
@@ -395,25 +342,9 @@ test("AC-N3 Start from an example chips prefill the calculated builder, hide aft
   });
   await expect(dialog).toBeVisible();
 
-  const exampleButton = dialog.getByRole("button", {
-    name: "Start from example: Remaining after linked totals",
-  });
-  await expect(exampleButton).toBeVisible();
-  await exampleButton.click();
-
-  await expect(dialog.getByText("Start from an example:")).toHaveCount(0);
-  await expect(
-    dialog.getByRole("combobox", { name: "First field" }),
-  ).toHaveValue(calculatedFieldIds.budget);
-  await expect(
-    dialog.getByRole("combobox", { name: "Step 1 operator" }),
-  ).toHaveValue("-");
-  await expect(
-    dialog.getByRole("combobox", { name: "Step 1 value type" }),
-  ).toHaveValue("aggregate");
-  await expect(
-    dialog.getByRole("combobox", { name: "Step 1 linked field" }),
-  ).toHaveValue(calculatedFieldIds.salary);
+  await dialog
+    .getByRole("button", { name: /What is left after linked records/ })
+    .click();
   await expect(dialog.getByText("Example: Q4 Ops → 955000")).toBeVisible();
   expect(api.state.creates).toEqual([]);
 

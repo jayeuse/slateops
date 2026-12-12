@@ -1,16 +1,10 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type RefObject } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SheetDescription } from "@/components/ui/sheet";
-import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   createDepartmentLink,
   getDepartmentLinkRefusal,

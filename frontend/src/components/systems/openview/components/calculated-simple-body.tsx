@@ -23,9 +23,8 @@ import {
   type CalculatedPresetId,
 } from "../domain/calculated-builder";
 import { CALCULATION_CARDS } from "../domain/calculated-simple";
-import { BuilderBlock } from "./builder-blocks";
+import { BuilderBlock, StartOverButton } from "./builder-blocks";
 import { OperandPicker } from "./calculated-builder";
-import { AdvancedSwitch } from "./guard-simple-body";
 import { SampleRecord } from "./sample-record";
 
 /** What the plain Calculation builder needs beyond the full form's props. */
@@ -35,14 +34,10 @@ export type CalculatedSimpleOptions = {
   onStart: (id: CalculatedPresetId | "blank") => void;
   /** Back to the start cards; only a new calculation has them. */
   onStartOver?: () => void;
-  advancedOn: boolean;
-  onAdvancedChange: (next: boolean) => void;
   sampleRows: readonly SampleRow[];
   sampleLive: boolean;
   /** The name used when the person types none. */
   autoName: string;
-  /** Why the plain view cannot show this calculation, when it opened the full form. */
-  note?: string;
 };
 
 const SELECT_CLASS = "w-full [&_select]:min-h-11 xl:[&_select]:min-h-9";
@@ -191,6 +186,8 @@ export type CalculatedSimpleBodyProps = {
   saving: boolean;
   /** Stale-conflict and save-error notices, shown under the blocks. */
   notices?: ReactNode;
+  /** The "More options" section, shown at the end of every screen. */
+  moreOptions?: ReactNode;
 };
 
 /**
@@ -218,6 +215,7 @@ export function CalculatedSimpleBody({
   complete,
   saving,
   notices,
+  moreOptions,
 }: CalculatedSimpleBodyProps) {
   const id = useId();
   const [pointing, setPointing] = useState<string | null>(null);
@@ -225,11 +223,8 @@ export function CalculatedSimpleBody({
   if (!simple.started) {
     return (
       <>
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-        />
         <StartCards catalog={catalog} loading={fieldsLoading} simple={simple} />
+        {moreOptions}
       </>
     );
   }
@@ -323,19 +318,15 @@ export function CalculatedSimpleBody({
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:items-start">
       <div className="order-2 flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-start-1">
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-          onStartOver={
-            simple.onStartOver
-              ? () => {
-                  setPointing(null);
-                  simple.onStartOver?.();
-                }
-              : undefined
-          }
-          disabled={saving}
-        />
+        {simple.onStartOver ? (
+          <StartOverButton
+            onClick={() => {
+              setPointing(null);
+              simple.onStartOver?.();
+            }}
+            disabled={saving}
+          />
+        ) : null}
 
         {draft.kind === "lookup" ? (
           <BuilderBlock kind="when" label="Show" state="active">
@@ -536,6 +527,7 @@ export function CalculatedSimpleBody({
         </BuilderBlock>
 
         {notices}
+        {moreOptions}
       </div>
 
       <div className="order-1 max-xl:max-h-72 max-xl:overflow-y-auto xl:col-start-2 xl:row-start-1">

@@ -88,8 +88,7 @@ import {
   CalculatedSimpleBody,
   type CalculatedSimpleOptions,
 } from "./calculated-simple-body";
-import { AdvancedSwitch } from "./guard-simple-body";
-import { useBuilderAdvanced } from "./use-builder-advanced";
+import { MoreOptions } from "./builder-blocks";
 import { useSampleRecord } from "./use-sample-record";
 import { ExpressionEditor } from "./expression-editor";
 import { SentencePartsText } from "./guard-message-preview";
@@ -265,9 +264,8 @@ export type CalculatedFieldEditorBodyProps = {
   builderFirstControlRef?: Ref<HTMLSelectElement>;
   showExamples?: boolean;
   onApplyExample?: (draft: BuilderDraft) => void;
-  /** Plain-builder options; with `simpleView` the plain Calculation builder shows. */
+  /** Plain-builder options; the Build view shows the plain Calculation builder. */
   simple?: CalculatedSimpleOptions;
-  simpleView?: boolean;
   simpleComplete?: boolean;
 };
 
@@ -316,7 +314,6 @@ export function CalculatedFieldEditorBody({
   showExamples = false,
   onApplyExample,
   simple,
-  simpleView = false,
   simpleComplete = false,
 }: CalculatedFieldEditorBodyProps) {
   const id = useId();
@@ -444,19 +441,48 @@ export function CalculatedFieldEditorBody({
     </>
   );
 
+  const formulaModeControl = onEditorViewChange ? (
+    <div className="flex flex-col gap-1.5">
+      <ToggleGroup
+        aria-label="Formula mode"
+        variant="segmented"
+        multiple={false}
+        value={[editorView]}
+        className="w-fit"
+        onValueChange={(selection) => {
+          const next = selection[0];
+          if (next === "build" || next === "write") {
+            onEditorViewChange(next);
+          }
+        }}
+      >
+        <ToggleGroupItem
+          value="build"
+          disabled={Boolean(editorView === "write" && buildUnavailableReason)}
+          title={
+            editorView === "write" && buildUnavailableReason
+              ? "Build can't show this formula."
+              : undefined
+          }
+          aria-describedby={buildNote ? buildNoteId : undefined}
+          className="flex-none px-4"
+        >
+          Build
+        </ToggleGroupItem>
+        <ToggleGroupItem value="write" className="flex-none px-4">
+          Write
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {buildNote ? (
+        <p id={buildNoteId} className="text-muted-foreground text-xs">
+          {buildNote}
+        </p>
+      ) : null}
+    </div>
+  ) : null;
+
   const formFields = (
     <>
-      {simple ? (
-        <>
-          <AdvancedSwitch
-            checked={simple.advancedOn}
-            onChange={simple.onAdvancedChange}
-          />
-          {simple.note ? (
-            <p className="text-muted-foreground text-xs">{simple.note}</p>
-          ) : null}
-        </>
-      ) : null}
       <div ref={nameContainerRef} className="flex flex-col gap-1.5">
         <label htmlFor={nameId} className="text-xs font-medium">
           Name
@@ -486,47 +512,11 @@ export function CalculatedFieldEditorBody({
         ) : null}
       </div>
 
-      {onEditorViewChange ? (
-        <div className="flex flex-col gap-1.5">
-          <ToggleGroup
-            aria-label="Formula mode"
-            variant="segmented"
-            multiple={false}
-            value={[editorView]}
-            className="w-fit"
-            onValueChange={(selection) => {
-              const next = selection[0];
-              if (next === "build" || next === "write") {
-                onEditorViewChange(next);
-              }
-            }}
-          >
-            <ToggleGroupItem
-              value="build"
-              disabled={Boolean(
-                editorView === "write" && buildUnavailableReason,
-              )}
-              title={
-                editorView === "write" && buildUnavailableReason
-                  ? "Build can't show this formula."
-                  : undefined
-              }
-              aria-describedby={buildNote ? buildNoteId : undefined}
-              className="flex-none px-4"
-            >
-              Build
-            </ToggleGroupItem>
-            <ToggleGroupItem value="write" className="flex-none px-4">
-              Write
-            </ToggleGroupItem>
-          </ToggleGroup>
-          {buildNote ? (
-            <p id={buildNoteId} className="text-muted-foreground text-xs">
-              {buildNote}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      {simple && formulaModeControl ? (
+        <MoreOptions defaultOpen>{formulaModeControl}</MoreOptions>
+      ) : (
+        formulaModeControl
+      )}
 
       {editorView === "build" &&
       builderDraft &&
@@ -584,7 +574,7 @@ export function CalculatedFieldEditorBody({
 
   const primaryLabel = mode === "create" ? "Add calculation" : "Save changes";
 
-  if (simple && simpleView && builderDraft && builderCatalog) {
+  if (simple && editorView === "build" && builderDraft && builderCatalog) {
     return (
       <AutomationSheetFrame
         titleText={titleText}
@@ -619,6 +609,11 @@ export function CalculatedFieldEditorBody({
           complete={simpleComplete}
           saving={saving}
           notices={notices}
+          moreOptions={
+            formulaModeControl ? (
+              <MoreOptions>{formulaModeControl}</MoreOptions>
+            ) : null
+          }
         />
       </AutomationSheetFrame>
     );
@@ -769,7 +764,6 @@ export function CalculatedFieldEditor({
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
-  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
   const [startedByCard, setStartedByCard] = useState(
     mode === "edit" || Boolean(initialCreateDraft),
   );
@@ -863,10 +857,8 @@ export function CalculatedFieldEditor({
     mode === "create" || editCatalogParse?.ok ? "build" : "write";
   const editorView: "build" | "write" = userView ?? defaultView;
 
-  // The plain builder shows only what the Build view can show; a formula that
-  // was written out, or a Write view in progress, keeps the full form.
-  const fitsSimple = editorView === "build";
-  const simpleView = !advancedPref && fitsSimple;
+  // Build is the plain builder; Write (under "More options") is the formula box.
+  const simpleView = editorView === "build";
 
   const initialBuilderDraft = useMemo(
     () =>
@@ -1397,7 +1389,7 @@ export function CalculatedFieldEditor({
         onOpenChangeComplete={onOpenChangeComplete}
         initialFocus={initialFocus}
         finalFocus={returnFocus}
-        wide={simpleView}
+        wide
       >
         <CalculatedFieldEditorBody
           mode={mode}
@@ -1462,17 +1454,10 @@ export function CalculatedFieldEditor({
             onStart: startFromCard,
             onStartOver:
               mode === "create" && !initialCreateDraft ? startOver : undefined,
-            advancedOn: advancedPref,
-            onAdvancedChange: setAdvancedPref,
             sampleRows: sample.rows,
             sampleLive: sample.live,
             autoName,
-            note:
-              !simpleView && !advancedPref && !fitsSimple
-                ? "This formula is written out, so the full form opens."
-                : undefined,
           }}
-          simpleView={simpleView}
           simpleComplete={simpleComplete}
           showExamples={showExamples}
           onApplyExample={(presetDraft) => {

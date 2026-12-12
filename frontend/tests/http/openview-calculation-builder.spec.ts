@@ -7,12 +7,12 @@ import {
 // docs/specs/automations-builder-ux.md UX-1..UX-4, UX-9, UX-10 for the
 // Calculation builder: a choose-first screen, a Start-with block that takes
 // fields by pointing at the sample record, Save off until the formula is
-// complete, and the Advanced switch that brings back the full form.
+// complete, and a closed "More options" section that holds Write.
 
 const url = `/openview?section=views&module=${calculatedFieldIds.module}&view=${calculatedFieldIds.view}`;
 
 async function openBuilder(page: Page) {
-  const api = await installCalculatedFieldsApi(page, { plainBuilder: true });
+  const api = await installCalculatedFieldsApi(page);
   await page.goto(url);
   await page.getByRole("button", { name: "Add calculation" }).click();
   const dialog = page.getByRole("dialog", {
@@ -113,26 +113,45 @@ test("UX-4 UX-5 a blank calculation takes fields by pointing at the sample recor
   ]);
 });
 
-test("UX-9 the Advanced switch shows the full form and keeps the draft", async ({
+test("UX-9 Write sits under More options and keeps the draft both ways", async ({
   page,
 }) => {
-  const { dialog } = await openBuilder(page);
+  const { api, dialog } = await openBuilder(page);
   await dialog
     .getByRole("button", { name: /Take one field from another/ })
     .click();
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
 
-  await expect(dialog.getByRole("button", { name: "Write" })).toBeVisible();
-  await expect(dialog.getByLabel("First field")).toHaveValue(/.+/);
-  await expect(dialog.getByLabel("Step 1 operator")).toHaveValue("-");
+  // Closed by default: Write is not on the first screen.
+  const more = dialog.getByRole("button", { name: "More options" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(dialog.getByRole("button", { name: "Write" })).toBeHidden();
+  await more.click();
+  await dialog.getByRole("button", { name: "Write" }).click();
 
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
+  const expression = dialog.getByRole("textbox", { name: "Expression" });
+  await expect(expression).toHaveValue("({Salary} - {Tax})");
+
+  // A formula Build cannot show disables Build and keeps the text.
+  await expression.fill("{Salary} + {Tax} * 2");
+  await expect(
+    dialog.getByText(
+      "Build can't show this formula: It mixes operators in a way the builder cannot show.",
+    ),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Build" })).toBeDisabled();
+  await expect(expression).toHaveValue("{Salary} + {Tax} * 2");
+
+  // A buildable formula goes back to the plain builder and saves from there.
+  await expression.fill("({Salary} - {Tax})");
+  await dialog.getByRole("button", { name: "Build" }).click();
   await expect(
     dialog.getByRole("button", { name: "Change field Salary (First)" }),
   ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Change field Tax (Step 1)" }),
-  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Add calculation" }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.creates).toEqual([
+    { name: "Salary minus Tax", expression: "({Salary} - {Tax})" },
+  ]);
 });
 
 test("UX-10 Start over returns to the cards with a clean draft, so the type can change", async ({
