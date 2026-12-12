@@ -184,7 +184,7 @@ function ToastList() {
               inert={obsolete}
               aria-hidden={obsolete || undefined}
               className={cn(
-                "border-border bg-card text-card-foreground relative rounded-[var(--radius)] border p-4 shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0 motion-reduce:transition-none",
+                "border-border bg-card text-card-foreground relative rounded-[var(--radius)] border p-4 shadow-lg transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-limited:hidden data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:data-ending-style:translate-0 motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:translate-0 motion-reduce:data-starting-style:scale-100 data-ending-style:max-sm:-translate-y-3 data-starting-style:max-sm:-translate-y-3 data-ending-style:sm:-translate-x-8 data-starting-style:sm:-translate-x-8",
                 !tinted &&
                   item.type === "error" &&
                   "border-danger-rule bg-danger-tint",

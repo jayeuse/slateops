@@ -96,6 +96,14 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
     .getByText("Notify manager on create created.")
     .hover();
   await expect(lifespan).toHaveCSS("animation-play-state", "paused");
+  // TOAST-4: dismissing plays the closing slide and then removes the toast.
+  await page
+    .getByLabel("Status messages")
+    .getByRole("button", { name: "Dismiss notification" })
+    .click();
+  await expect(
+    page.getByLabel("Status messages").getByRole("dialog"),
+  ).toHaveCount(0);
 
   const rulesList = rulesRegion.getByRole("list", { name: "Paylist rules" });
   await expect(rulesList.getByText("Notify manager on create")).toBeVisible();
