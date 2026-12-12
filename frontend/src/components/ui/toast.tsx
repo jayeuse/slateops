@@ -1,14 +1,28 @@
 "use client";
 import { Toast } from "@base-ui/react/toast";
-import { CheckCircle2, CircleAlert, Info, X } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Info,
+  TriangleAlert,
+  X,
+  XCircle,
+} from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { cn } from "@/lib/utils";
-type NoticeData = { workspaceRevision?: number; reference?: string };
+type NoticeData = {
+  workspaceRevision?: number;
+  reference?: string;
+  appearance?: "filled";
+};
 type NoticeOptions = {
   title: string;
   description?: string;
-  type: "success" | "error" | "info";
+  type: "success" | "error" | "info" | "warning";
+  /** "filled" draws a solid, colored notice with a larger icon so its kind
+   * reads at a glance. Omit it for the plain card every other page uses. */
+  appearance?: "plain" | "filled";
   action?: { label: string; onClick: () => void };
   /** The full request ID of the failed request (error notices only); the
    * notice shows it as its error reference. */
@@ -30,7 +44,7 @@ const subscribe = (listener: () => void) => {
 const getRevision = () => workspaceRevision;
 
 function addNotice(
-  { action, onClose, reference, ...options }: NoticeOptions,
+  { action, appearance, onClose, reference, ...options }: NoticeOptions,
   privateNotice: boolean,
 ) {
   if (privateNotice && !workspaceActive) {
@@ -49,6 +63,7 @@ function addNotice(
     data: {
       ...(privateNotice ? { workspaceRevision: admittedRevision } : {}),
       ...(options.type === "error" && reference ? { reference } : {}),
+      ...(appearance === "filled" ? { appearance } : {}),
     },
     onClose: close,
     onRemove: () => privateNotices.delete(id),
@@ -110,6 +125,13 @@ export const toast = {
     if (id) manager.close(id);
   },
 };
+/** Solid colors for the "filled" look; each ink meets 4.5:1 on its fill. */
+const FILLED: Record<NoticeOptions["type"], string> = {
+  success: "border-transparent bg-flow text-flow-ink",
+  info: "border-transparent bg-action text-action-ink",
+  warning: "border-transparent bg-warn text-warn-ink",
+  error: "border-transparent bg-danger text-danger-ink",
+};
 function ToastList() {
   const { toasts } = Toast.useToastManager<NoticeData>();
   const revision = useSyncExternalStore(subscribe, getRevision, getRevision);
@@ -124,18 +146,23 @@ function ToastList() {
         // Base UI names this region "Notifications", which collides with the
         // Notifications inbox landmark.
         aria-label="Status messages"
-        className="fixed z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 outline-none max-sm:top-[calc(var(--app-top-height,3.5rem)+0.5rem)] max-sm:left-1/2 max-sm:-translate-x-1/2 sm:bottom-4 sm:left-4"
+        className="group/toasts fixed z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 outline-none max-sm:top-[calc(var(--app-top-height,3.5rem)+0.5rem)] max-sm:left-1/2 max-sm:-translate-x-1/2 sm:bottom-4 sm:left-4"
       >
         {toasts.map((item) => {
           const obsolete =
             item.data?.workspaceRevision !== undefined &&
             item.data.workspaceRevision !== revision;
+          const filled = item.data?.appearance === "filled";
           const Icon =
             item.type === "success"
               ? CheckCircle2
               : item.type === "error"
-                ? CircleAlert
-                : Info;
+                ? filled
+                  ? XCircle
+                  : CircleAlert
+                : item.type === "warning"
+                  ? TriangleAlert
+                  : Info;
           return (
             <Toast.Root
               key={item.id}
@@ -157,20 +184,30 @@ function ToastList() {
               aria-hidden={obsolete || undefined}
               className={cn(
                 "border-border bg-card text-card-foreground relative rounded-[var(--radius)] border p-4 shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0 motion-reduce:transition-none",
-                item.type === "error" && "border-danger-rule bg-danger-tint",
+                !filled &&
+                  item.type === "error" &&
+                  "border-danger-rule bg-danger-tint",
+                filled &&
+                  FILLED[(item.type ?? "info") as NoticeOptions["type"]],
                 obsolete && "hidden",
               )}
             >
               <Toast.Content className="flex items-start gap-3">
                 <Icon
                   className={cn(
-                    "mt-0.5 size-4 shrink-0",
-                    item.type === "error" && "text-destructive",
+                    "mt-0.5 shrink-0",
+                    filled ? "size-5" : "size-4",
+                    !filled && item.type === "error" && "text-destructive",
                   )}
                 />
                 <div className="flex flex-1 flex-col gap-1">
                   <Toast.Title className="text-sm font-medium" />
-                  <Toast.Description className="text-muted-foreground text-sm" />
+                  <Toast.Description
+                    className={cn(
+                      "text-sm",
+                      filled ? "opacity-90" : "text-muted-foreground",
+                    )}
+                  />
                   {/* Not part of the announced title; F6 reaches its Copy. */}
                   <ErrorReference
                     id={item.type === "error" ? item.data?.reference : null}
@@ -183,18 +220,54 @@ function ToastList() {
                   </span>
                 )}
                 {item.actionProps && (
-                  <Toast.Action className="text-action-text hover:bg-tint-hover focus-visible:outline-ring -my-1 min-h-8 shrink-0 rounded-[var(--radius)] px-2.5 text-sm font-semibold outline-none focus-visible:outline-2" />
+                  <Toast.Action
+                    className={cn(
+                      "focus-visible:outline-ring -my-1 min-h-8 shrink-0 rounded-[var(--radius)] px-2.5 text-sm font-semibold outline-none focus-visible:outline-2",
+                      filled
+                        ? "hover:bg-white/15 focus-visible:outline-current"
+                        : "text-action-text hover:bg-tint-hover",
+                    )}
+                  />
                 )}
                 {/* Base UI hides Close from assistive technology but keeps it
                     focusable; a focusable control must keep its name. */}
                 <Toast.Close
                   aria-hidden={false}
                   aria-label="Dismiss notification"
-                  className="text-muted-foreground hover:bg-tint-hover focus-visible:outline-ring rounded-sm p-1 outline-none focus-visible:outline-2"
+                  className={cn(
+                    "focus-visible:outline-ring rounded-sm p-1 outline-none focus-visible:outline-2",
+                    filled
+                      ? "hover:bg-white/15 focus-visible:outline-current"
+                      : "text-muted-foreground hover:bg-tint-hover",
+                  )}
                 >
                   <X className="size-4" />
                 </Toast.Close>
               </Toast.Content>
+              {/* The notice's remaining life. Hovering or focusing the stack
+                  pauses Base UI's timer, so the bar pauses with it. An error
+                  stays until dismissed and shows none. */}
+              {item.timeout && item.timeout > 0 ? (
+                <span
+                  aria-hidden="true"
+                  data-slot="toast-lifespan"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-1 overflow-hidden rounded-b-[var(--radius)] motion-reduce:hidden"
+                >
+                  <span
+                    className={cn(
+                      "block h-full w-full origin-left [animation:toast-lifespan_linear_forwards] group-focus-within/toasts:[animation-play-state:paused] group-hover/toasts:[animation-play-state:paused]",
+                      filled
+                        ? "bg-current opacity-50"
+                        : item.type === "success"
+                          ? "bg-success"
+                          : item.type === "warning"
+                            ? "bg-warn"
+                            : "bg-primary",
+                    )}
+                    style={{ animationDuration: `${item.timeout}ms` }}
+                  />
+                </span>
+              ) : null}
             </Toast.Root>
           );
         })}

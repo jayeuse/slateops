@@ -78,6 +78,24 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
       .getByRole("status")
       .filter({ hasText: "Notify manager on create created." }),
   ).toHaveCount(0);
+  // TOAST-3: Automations confirmations are solid and colored; other pages keep the plain card.
+  await expect(
+    page
+      .getByLabel("Status messages")
+      .getByRole("dialog")
+      .filter({ hasText: "Notify manager on create created." }),
+  ).toHaveClass(/bg-flow/);
+  // TOAST-2: a bar at the foot of the toast shows its life and pauses on hover.
+  const lifespan = page
+    .getByLabel("Status messages")
+    .locator('[data-slot="toast-lifespan"] > span');
+  await expect(lifespan).toHaveCSS("animation-duration", "6s");
+  await expect(lifespan).toHaveCSS("animation-play-state", "running");
+  await page
+    .getByLabel("Status messages")
+    .getByText("Notify manager on create created.")
+    .hover();
+  await expect(lifespan).toHaveCSS("animation-play-state", "paused");
 
   const rulesList = rulesRegion.getByRole("list", { name: "Paylist rules" });
   await expect(rulesList.getByText("Notify manager on create")).toBeVisible();

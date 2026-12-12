@@ -15,6 +15,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - Confirmations for new calculated fields, links, checks and rules appear as a notice that fades, not as a card in the page. (#146)
+- Notices show a bar that counts down how long they stay, and an optional solid, colored look with an icon; Automations confirmations use it. (#146)
 - Office: department managers can add rules to a module (when a record is created, edited or changes a field, check conditions, then set a field, create a record, notify people, post in a channel or add a Board card), try them on one record, and see each run. (#148)
 - System health gains owner-only Graphs and Logs & details views showing live CPU and memory, running processes, database connections, active jobs, slowest API routes, and recent API requests. (#135)
 - A new README with a banner and a screenshot, a contributing guide, and templates for pull requests, bug reports and feature requests. (#127)
