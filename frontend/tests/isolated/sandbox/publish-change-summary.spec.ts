@@ -16,7 +16,7 @@ import { staticMarkup } from "./static-markup";
 
 const changes = (
   count: number,
-  kind: "department" | "module" | "field" | "trigger",
+  kind: "department" | "module" | "field" | "relationship",
   action: "create" | "update" | "close" | "reopen",
 ) =>
   Array.from(
@@ -28,15 +28,15 @@ const changes = (
 // The review says what changes in plain words (F11): a count per kind, and
 // the shared action only when it says more than "changes".
 test("a review summary counts the changes of each kind", () => {
-  expect(publicationChangeSummary(changes(7, "trigger", "update"))).toBe(
-    "7 trigger changes",
+  expect(publicationChangeSummary(changes(7, "relationship", "update"))).toBe(
+    "7 relationship changes",
   );
   expect(
     publicationChangeSummary([
       ...changes(3, "module", "update"),
-      ...changes(7, "trigger", "update"),
+      ...changes(7, "relationship", "update"),
     ]),
-  ).toBe("3 module changes · 7 trigger changes");
+  ).toBe("3 module changes · 7 relationship changes");
   expect(
     publicationChangeSummary([
       ...changes(1, "department", "create"),
@@ -99,11 +99,11 @@ test("the review nests field changes under their module and puts unplaced change
     sandboxId: "uses",
     label: "Uses equipment",
   } as const;
-  const trigger = {
-    kind: "trigger",
+  const urgent = {
+    kind: "relationship",
     action: "update",
-    sandboxId: "urgent",
-    label: "Urgent alert",
+    sandboxId: "urgent-link",
+    label: "Urgent link",
   } as const;
   expect(
     groupPublicationChanges(
@@ -115,7 +115,7 @@ test("the review nests field changes under their module and puts unplaced change
         removedFromDraft,
         retired,
         relationship,
-        trigger,
+        urgent,
       ],
       {
         departments: [],
@@ -150,8 +150,7 @@ test("the review nests field changes under their module and puts unplaced change
       },
       { id: "equipment", name: "Equipment", fields: [assetTag] },
     ],
-    relationships: [relationship],
-    triggers: [trigger],
+    relationships: [relationship, urgent],
     other: [removedFromDraft, retired],
   });
 });
@@ -260,14 +259,14 @@ test("UF-C11.1 a review summary counts what the owner drew, not department setup
       linksCustomer,
     ]),
   ).toBe("1 new department · 1 new module · 2 new fields · 1 new relationship");
-  // A trigger stays on the line, so a trigger-only publish is not empty.
+  // A relationship stays on the line, so a relationship-only publish is not empty.
   expect(
     publicationChangeSummary([
       sales,
       ...setupChanges("sales", "Sales", "create"),
-      ...changes(1, "trigger", "update"),
+      ...changes(1, "relationship", "update"),
     ]),
-  ).toBe("1 department change · 1 trigger change");
+  ).toBe("1 department change · 1 relationship change");
   // A setup change alone gives no line; its row still shows below.
   expect(
     publicationChangeSummary([
@@ -504,7 +503,12 @@ test("a Board change of an existing department shows under an unchanged parent",
         sandboxId: "warehouse#board",
         label: "Warehouse",
       },
-      { kind: "trigger", action: "create", sandboxId: "alert", label: "Alert" },
+      {
+        kind: "automation",
+        action: "create",
+        sandboxId: "alert",
+        label: "Alert",
+      },
     ],
     reviewDesign([{ id: "warehouse", name: "Warehouse", closed: false }]),
   );
@@ -516,7 +520,7 @@ test("a Board change of an existing department shows under an unchanged parent",
 // differs from its department's; the channel uses the OpenComms words.
 test("setup rows of a renamed, closed, or reopened department show only differing chips", () => {
   const alert = {
-    kind: "trigger",
+    kind: "automation",
     action: "create",
     sandboxId: "alert",
     label: "Alert",

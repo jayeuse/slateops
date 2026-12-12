@@ -1577,12 +1577,6 @@ test.describe("Sandbox", () => {
       page.getByRole("link", { name: "Build", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Triggers", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Test", exact: true }),
-    ).toBeVisible();
-    await expect(
       page.getByRole("link", { name: "History", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("Create release snapshot")).toHaveCount(0);
@@ -1667,7 +1661,7 @@ test.describe("Sandbox", () => {
     ).toBeVisible();
   });
 
-  test("Triggers, Test and History", async ({ journey }) => {
+  test("Build and History", async ({ journey }) => {
     const { page, publishedSequence } = journey;
     const supplier = requireSupplier(journey);
     if (publishedSequence === undefined)
@@ -1676,59 +1670,7 @@ test.describe("Sandbox", () => {
       );
     await retireSeededSupplier(page, supplier.recordId);
     journey.supplier = undefined;
-    await page.goto("/sandbox?section=designer");
-    await page.getByRole("link", { name: "Triggers", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Recent activity" }),
-    ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Recent activity", exact: true })
-      .click();
-    await expect(
-      page
-        .getByRole("region", { name: "Recent activity details" })
-        .getByText("No published trigger activity yet."),
-    ).toBeVisible();
-
-    await page.getByRole("link", { name: "Test", exact: true }).click();
-    const testModules = page.getByRole("region", {
-      name: "Modules",
-      exact: true,
-    });
-    await expect(
-      testModules.getByRole("heading", { name: "Modules" }),
-    ).toBeVisible();
-    await testModules.getByRole("button", { name: /^Suppliers/ }).click();
-    const reading = page.getByRole("region", { name: "Reading", exact: true });
-    const recordsUrl = "/api/records?limit=100&offset=0";
-    const beforeRecords = await page.request.get(recordsUrl);
-    expect(beforeRecords.status()).toBe(200);
-    const beforeRecordState: unknown = await beforeRecords.json();
-    expect(beforeRecordState).toMatchObject({
-      pagination: { has_more: false },
-    });
-    const [testResponse] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === "/api/sandbox/tests" &&
-          response.request().method() === "POST",
-      ),
-      reading
-        .getByRole("button", { name: "Try it: When Status changes" })
-        .click(),
-    ]);
-    expect(testResponse.status()).toBe(201);
-    // The run's result shows under its event; reading alone sent no run.
-    await expect(
-      reading
-        .getByRole("region", { name: "Example record", exact: true })
-        .getByText("Test only · live data unchanged"),
-    ).toBeVisible();
-    const afterRecords = await page.request.get(recordsUrl);
-    expect(afterRecords.status()).toBe(200);
-    expect(await afterRecords.json()).toEqual(beforeRecordState);
-
-    await page.getByRole("link", { name: "History", exact: true }).click();
+    await page.goto("/sandbox?section=history");
     await expect(
       page.getByRole("heading", { level: 2, name: "Versions" }),
     ).toBeVisible();

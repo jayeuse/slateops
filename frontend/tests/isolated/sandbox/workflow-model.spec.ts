@@ -56,7 +56,6 @@ test("semantic version changes distinguish every supported design category", () 
     ...after.relationships[0],
     name: "Uses assigned equipment",
   };
-  after.rules[0] = { ...after.rules[0], enabled: false };
   after.layout = {
     "sample-requests": { x: 96, y: 72, width: 304, height: 220 },
   };
@@ -78,7 +77,6 @@ test("semantic version changes distinguish every supported design category", () 
     "Field removed: Equipment · Status",
     "Field removed: Equipment · Location",
     "Relationship changed: Uses assigned equipment",
-    "Trigger changed: Urgent request alert",
     "Canvas layout changed",
   ]);
 });
@@ -88,35 +86,34 @@ test("semantic version changes report reopen, removal, and reorder without false
   before.departments[0].closed = true;
   before.modules[0].closed = true;
   before.modules[0].fields[0].closed = true;
-  before.rules.push({
-    id: "second-rule",
-    name: "Second rule",
-    trigger: "New record",
-    condition: "Always",
-    action: "Send a notification",
-    enabled: true,
+  before.relationships.push({
+    id: "second-link",
+    name: "Second link",
+    source: "sample-requests",
+    target: "sample-equipment",
+    cardinality: "one-to-many",
+    fieldMappings: [],
   });
-  before.rules.push({
-    id: "removed-rule",
-    name: "Removed rule",
-    trigger: "New record",
-    condition: "Always",
-    action: "Send a notification",
-    enabled: true,
+  before.relationships.push({
+    id: "removed-link",
+    name: "Removed link",
+    source: "sample-requests",
+    target: "sample-equipment",
+    cardinality: "one-to-many",
+    fieldMappings: [],
   });
   const after = fixture();
   after.modules[0].fields.splice(1, 1);
-  after.relationships = [...after.relationships].reverse();
-  after.rules = [
-    before.rules[1],
-    before.rules[0],
+  after.relationships = [
+    before.relationships[1],
+    before.relationships[0],
     {
-      id: "third-rule",
-      name: "Third rule",
-      trigger: "New record",
-      condition: "Always",
-      action: "Send a notification",
-      enabled: true,
+      id: "third-link",
+      name: "Third link",
+      source: "sample-requests",
+      target: "sample-equipment",
+      cardinality: "one-to-many",
+      fieldMappings: [],
     },
   ];
 
@@ -125,9 +122,9 @@ test("semantic version changes report reopen, removal, and reorder without false
     "Module reopened: Service requests",
     "Field reopened: Service requests · Request number",
     "Field removed: Service requests · Title",
-    "Trigger added: Third rule",
-    "Trigger removed: Removed rule",
-    "Trigger order changed",
+    "Relationship added: Third link",
+    "Relationship removed: Removed link",
+    "Relationship order changed",
   ]);
   expect(changesFrom(after, structuredClone(after))).toEqual([
     "No structural changes since the last publication.",
@@ -216,12 +213,10 @@ test("semantic version changes ignore equivalent normalized field storage", () =
   ]);
 });
 
-test("the design summary names triggers and counts one of each in the singular", () => {
+test("the design summary counts one of each in the singular", () => {
   const design = fixture();
-  expect(counts({ ...design, rules: design.rules.slice(0, 1) })).toMatch(
-    / · 1 trigger$/,
-  );
+  expect(counts(design)).toMatch(/ · 1 relationship$/);
   expect(
     counts({ departments: [], modules: [], relationships: [], rules: [] }),
-  ).toBe("0 departments · 0 modules · 0 fields · 0 relationships · 0 triggers");
+  ).toBe("0 departments · 0 modules · 0 fields · 0 relationships");
 });

@@ -7,7 +7,7 @@ import {
   openAuthenticatedSandbox,
 } from "./helpers/sandbox-api";
 import type { Design } from "../../src/components/systems/sandbox/domain/model";
-import type { SandboxDocumentV4 } from "../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../src/components/systems/sandbox/domain/document";
 
 // Setup choices (docs/specs/sandbox-ux-redesign.md, "Setup choices"; FIT-1,
 // FIT-3; plan section 11.3): a new department's Setup in Build and in the
@@ -57,7 +57,7 @@ function salesAndFinance(
 const published = [liveBinding("department", "finance", FINANCE_LIVE_ID)];
 
 /** The setup that the saved draft holds for Sales; absent means all on. */
-function savedSalesSetup(document: SandboxDocumentV4) {
+function savedSalesSetup(document: SandboxDocument) {
   return document.design.departments.find((item) => item.id === "sales")?.setup;
 }
 
@@ -74,7 +74,7 @@ function barControls(page: Page) {
  * The review of Sales as the planner answers it: the full setup, less the
  * items the saved draft clears (SD13; the Board always stays).
  */
-function salesReview(document: SandboxDocumentV4) {
+function salesReview(document: SandboxDocument) {
   const setup = savedSalesSetup(document) ?? {
     groups: true,
     dashboard: true,

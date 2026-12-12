@@ -5,7 +5,7 @@ import {
   sandboxTemplateStats,
 } from "../../../src/components/systems/sandbox/domain/templates";
 
-test("AC-2: organization templates are detailed valid v4 baselines without triggers", () => {
+test("AC-2: organization templates are detailed valid v5 baselines without triggers", () => {
   expect(SANDBOX_ORGANIZATION_TEMPLATES.map((template) => template.id)).toEqual(
     [
       "inventory-procurement",
@@ -57,9 +57,9 @@ test("AC-2: organization templates are detailed valid v4 baselines without trigg
       ),
       `${template.name} contains a relationship that cannot be published`,
     ).toBe(true);
-    // AC-2: applying an organization template creates no triggers.
-    expect(template.document.triggers, template.name).toEqual([]);
-    expect(template.document.scenarios, template.name).toEqual([]);
+    // AC-2: applying an organization template holds structure only.
+    expect(template.document, template.name).not.toHaveProperty("triggers");
+    expect(template.document, template.name).not.toHaveProperty("scenarios");
   }
 });
 

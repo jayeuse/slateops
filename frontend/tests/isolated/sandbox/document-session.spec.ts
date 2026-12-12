@@ -20,7 +20,7 @@ function response(revision = 7): SandboxDocumentResponse {
     publishedHash: null,
     document: {
       kind: "slateops-sandbox",
-      schemaVersion: 4,
+      schemaVersion: 5,
       design: {
         departments: [{ id: "operations", name: "Operations", closed: false }],
         modules: [
@@ -39,13 +39,11 @@ function response(revision = 7): SandboxDocumentResponse {
           requests: { x: 24, y: 48, width: 280, height: 160 },
         },
       },
-      triggers: [],
-      scenarios: [],
     },
   };
 }
 
-test("loads a v4 response and prepares a revision-aware structural save", () => {
+test("loads a v5 response and prepares a revision-aware structural save", () => {
   const opened = openSandboxDocumentSession(response());
   const changed = updateSandboxDocumentSession(opened, {
     ...opened.history.present,
@@ -96,30 +94,13 @@ test("metadata-only revision sync keeps local undo history", () => {
   expect(synced.history).toBe(changed.history);
 });
 
-test("whole-document reapply preserves trigger and scenario drafts", () => {
+test("whole-document reapply preserves the proposed structure draft", () => {
   const current = response(8);
   const proposed = structuredClone(current.document);
-  proposed.triggers.push({
-    id: "notify",
-    name: "Notify",
-    enabled: true,
-    priority: 0,
-    trigger: { kind: "record-created", moduleId: "requests" },
-    conditionGroup: { operator: "all", conditions: [] },
-    actions: [
-      { id: "notify-action", kind: "notification", message: "Created" },
-    ],
-  });
-  proposed.scenarios.push({
-    id: "baseline",
-    name: "Baseline",
-    records: [],
-    links: [],
-  });
+  proposed.design.modules[0].name = "Service requests";
 
   const reapplied = reapplySandboxDocument(response(9), proposed);
 
   expect(reapplied.revision).toBe(9);
-  expect(reapplied.document.triggers).toEqual(proposed.triggers);
-  expect(reapplied.document.scenarios).toEqual(proposed.scenarios);
+  expect(reapplied.document.design.modules[0].name).toBe("Service requests");
 });

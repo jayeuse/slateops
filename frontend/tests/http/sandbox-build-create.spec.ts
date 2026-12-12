@@ -17,7 +17,7 @@ import {
   type Design,
   type Field,
 } from "../../src/components/systems/sandbox/domain/model";
-import type { SandboxDocumentV4 } from "../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../src/components/systems/sandbox/domain/document";
 
 // Build's create surface (docs/specs/sandbox-ux-redesign.md, "Build: find and
 // create"): the canvas toolbar's Add department, the element bars, the
@@ -94,7 +94,7 @@ function canvasNode(page: Page, id: string): Locator {
 /** The last document the page saved. */
 async function savedDesign(
   sandbox: Awaited<ReturnType<typeof openAuthenticatedSandbox>>,
-): Promise<SandboxDocumentV4["design"]> {
+): Promise<SandboxDocument["design"]> {
   return sandbox.document().design;
 }
 
@@ -447,7 +447,7 @@ test("a new department shows the saving mark until its save confirms", async ({
   await page.route("**/api/sandbox/document", async (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
     const body = route.request().postDataJSON() as {
-      document: SandboxDocumentV4;
+      document: SandboxDocument;
     };
     await new Promise<void>((resolve) => {
       confirm = resolve;
@@ -672,9 +672,7 @@ test("adding Sales from a template saves it once as Sales 2, selects it, and Und
   await expect(name).toHaveAccessibleDescription(
     "Sales is taken in this design.",
   );
-  await expect(
-    dialog.getByText("Adds 3 modules and 3 links, without triggers."),
-  ).toBeVisible();
+  await expect(dialog.getByText("Adds 3 modules and 3 links.")).toBeVisible();
 
   await dialog.getByRole("button", { name: "Add department" }).click();
   await expect(dialog).toBeHidden();
@@ -707,7 +705,6 @@ test("adding Sales from a template saves it once as Sales 2, selects it, and Und
     "Customer sales orders",
     "Opportunity sales orders",
   ]);
-  expect(saved.triggers).toEqual([]);
   // The added department is the selection: its bar shows.
   await expect(elementBar(page, "Sales 2")).toBeVisible();
 

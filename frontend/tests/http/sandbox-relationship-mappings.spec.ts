@@ -40,7 +40,7 @@ import {
   configuredSandboxDesign,
   sandboxDocumentFromDesign,
 } from "../helpers/sandbox-fixtures";
-import type { SandboxDocumentV4 } from "../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../src/components/systems/sandbox/domain/document";
 
 /**
  * A relationship row's action in the module's Properties: it sits in the
@@ -619,8 +619,10 @@ test("cancelling a pending lifecycle preview ignores its late response and prote
   } finally {
     release();
   }
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await expect(page.getByLabel("Trigger name")).toBeVisible();
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "History", level: 1, exact: true }),
+  ).toBeVisible();
   await expect(dialog).toBeHidden();
   expect(sandbox.documentWrites()).toBe(0);
 });
@@ -1563,7 +1565,7 @@ test("the bound department outline reviews blockers and reopens with explicit co
   expect(sandbox.documentWrites()).toBe(0);
 });
 
-test("AC-2: an organization template replaces the empty draft only after confirmation and creates no triggers", async ({
+test("AC-2: an organization template replaces the empty draft only after confirmation", async ({
   page,
 }) => {
   const sandbox = await openAuthenticatedSandbox(page, initialDesign);
@@ -1591,47 +1593,9 @@ test("AC-2: an organization template replaces the empty draft only after confirm
   const document = sandbox.document();
   expect(document.design.departments.length).toBeGreaterThanOrEqual(3);
   expect(document.design.modules.length).toBeGreaterThanOrEqual(6);
-  // AC-2: applying an organization template creates no triggers.
-  expect(document.triggers).toEqual([]);
-  expect(document.scenarios).toEqual([]);
-});
-
-test("a detailed template remains usable when moving from Triggers to Test", async ({
-  page,
-}) => {
-  const pageErrors: string[] = [];
-  const consoleErrors: string[] = [];
-  page.on("pageerror", (error) =>
-    pageErrors.push(error.stack ?? error.message),
-  );
-  page.on("console", (message) => {
-    if (message.type() === "error") consoleErrors.push(message.text());
-  });
-  await openAuthenticatedSandbox(page, initialDesign);
-
-  await page.getByRole("button", { name: "More Sandbox actions" }).click();
-  await page.getByRole("menuitem", { name: "Start from a template" }).click();
-  await page
-    .getByRole("button", { name: "Use Inventory & procurement" })
-    .click();
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Recent activity" }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Test", exact: true }).click();
-
-  await expect(
-    page.getByRole("heading", {
-      name: /^Modules$|Workspace data could not be opened/,
-    }),
-  ).toBeVisible();
-  expect({ pageErrors, consoleErrors }).toEqual({
-    pageErrors: [],
-    consoleErrors: [],
-  });
-  await expect(
-    page.getByRole("heading", { name: "Modules", exact: true }),
-  ).toBeVisible();
+  // AC-2: applying an organization template holds structure only.
+  expect(document).not.toHaveProperty("triggers");
+  expect(document).not.toHaveProperty("scenarios");
 });
 
 test("a rejected template replacement stays open with its recoverable error", async ({
@@ -1664,43 +1628,6 @@ test("an empty Sandbox can create Finance as its first department", async ({
   await expect(
     page.getByText("Finance", { exact: true }).first(),
   ).toBeVisible();
-});
-
-test("AC-1: an empty trigger list shows the retirement note and offers no way to start one", async ({
-  page,
-}) => {
-  await openAuthenticatedSandbox(page, initialDesign);
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-
-  const settings = page.getByRole("region", { name: "Trigger details" });
-  await expect(settings).toContainText(
-    "Create a trigger to edit its settings.",
-  );
-  // With no triggers there is nothing to search or filter (S27).
-  const list = page.getByRole("navigation", { name: "Trigger list" });
-  await expect(list).toContainText("No triggers yet.");
-  await expect(page.getByLabel("Search triggers")).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Status" })).toHaveCount(0);
-  await expect(
-    settings.getByRole("button", { name: "Save triggers" }),
-  ).toHaveCount(0);
-  await expect(
-    settings.getByRole("button", { name: "Discard changes" }),
-  ).toHaveCount(0);
-
-  // AC-1: nobody creates a new trigger; the note points at the replacement.
-  await expect(
-    page.getByText("Retiring", { exact: true }).first(),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByText(/Automations/)
-      .filter({ hasText: "OpenView" })
-      .first(),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "New trigger" })).toHaveCount(
-    0,
-  );
 });
 
 test("the Build canvas owns most of a wide screen and one workbench switches Structure and Properties", async ({
@@ -1899,9 +1826,7 @@ test("an empty, never-published Sandbox offers one start and nothing to publish"
   // No placeholder entities: zero counts (once, in the page footer, S26)
   // and no sample module.
   await expect(
-    page.getByText(
-      "0 departments · 0 modules · 0 fields · 0 relationships · 0 triggers",
-    ),
+    page.getByText("0 departments · 0 modules · 0 fields · 0 relationships"),
   ).toHaveCount(1);
   await expect(page.getByText("Service requests", { exact: true })).toHaveCount(
     0,
@@ -2055,15 +1980,14 @@ test("an empty Sandbox authors and persists a complete connected organization", 
     .poll(() => sandbox.document().design.relationships.length)
     .toBe(1);
 
-  // AC-1: triggers retire, so this authored organization has none, and
-  // Triggers offers no way to add one.
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
+  // AC-1: triggers retire, so this authored organization has none and the
+  // Sandbox offers no Triggers section.
   await expect(
-    page.getByRole("navigation", { name: "Trigger list" }),
-  ).toContainText("No triggers yet.");
-  await expect(page.getByRole("button", { name: "New trigger" })).toHaveCount(
-    0,
-  );
+    page.getByRole("link", { name: "Triggers", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).getByRole("link"),
+  ).toHaveText(["Build", "History"]);
 
   const document = sandbox.document();
   expect(document.design.departments).toHaveLength(1);
@@ -2072,8 +1996,8 @@ test("an empty Sandbox authors and persists a complete connected organization", 
     1,
   );
   expect(document.design.relationships).toHaveLength(1);
-  expect(document.triggers).toEqual([]);
-  expect(document.scenarios).toEqual([]);
+  expect(document).not.toHaveProperty("triggers");
+  expect(document).not.toHaveProperty("scenarios");
 });
 
 // FAST-2 (UX-C8): the type and the choices are set in the entry; the
@@ -2118,144 +2042,11 @@ test("a Choice list added from the module bar saves its choices", async ({
   expect(created.config.options[1]?.id).not.toBe(openId);
 });
 
-test("a dirty trigger draft protects browser exits", async ({ page }) => {
-  await openAuthenticatedSandbox(page);
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await page.getByLabel("Trigger name").fill("Unsaved trigger name");
-
-  await expect.poll(() => exitGuarded(page)).toBe(true);
-});
-
-test("trigger editing is locked while its save is pending", async ({
-  page,
-}) => {
-  let releaseSave = () => {};
-  const saveDelay = new Promise<void>((resolve) => {
-    releaseSave = resolve;
-  });
-  await openAuthenticatedSandbox(page, configuredSandboxDesign, { saveDelay });
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  const name = page.getByLabel("Trigger name");
-  await name.fill("Pending trigger save");
-  await page.getByRole("button", { name: "Save triggers" }).click();
-
-  try {
-    await expect(name).toBeDisabled();
-    await expect(page.getByLabel("Event", { exact: true })).toBeDisabled();
-    await expect(
-      page.getByRole("button", { name: "Trigger options" }),
-    ).toBeDisabled();
-  } finally {
-    releaseSave();
-  }
-  await expect(name).toBeEnabled();
-});
-
-test("running and clearing tests protect browser exits until each request settles", async ({
-  page,
-}) => {
-  let releaseRun = () => {};
-  let releaseClear = () => {};
-  let runStarted = false;
-  let clearStarted = false;
-  const runDelay = new Promise<void>((resolve) => {
-    releaseRun = resolve;
-  });
-  const clearDelay = new Promise<void>((resolve) => {
-    releaseClear = resolve;
-  });
-  await openAuthenticatedSandbox(page, configuredSandboxDesign, {
-    testRunEcho: {
-      id: "00000000-0000-4000-8000-000000000008",
-      createdAt: "2026-09-22T00:00:00Z",
-      onRequest: async () => {
-        runStarted = true;
-        await runDelay;
-      },
-    },
-  });
-  await page.route("**/api/sandbox/tests", async (route) => {
-    if (route.request().method() !== "DELETE") return route.fallback();
-    clearStarted = true;
-    await clearDelay;
-    await route.fulfill({
-      contentType: "application/json",
-      body: "null",
-    });
-  });
-  await page.getByRole("link", { name: "Test", exact: true }).click();
-
-  await page
-    .getByRole("button", { name: "Try it: When a record is added" })
-    .click();
-  await expect.poll(() => runStarted).toBe(true);
-  await expect.poll(() => exitGuarded(page)).toBe(true);
-  await expect(
-    page.getByRole("button", { name: "Review & Publish" }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "More Sandbox actions" }).click();
-  await page.getByRole("menuitem", { name: "Save checkpoint" }).click();
-  await expect(
-    page
-      .getByRole("dialog", { name: "Save checkpoint" })
-      .getByRole("button", { name: "Save checkpoint" }),
-  ).toBeDisabled();
-  await page.keyboard.press("Escape");
-  releaseRun();
-  const result = page.getByRole("region", {
-    name: "Example record",
-    exact: true,
-  });
-  await expect(result).toBeVisible();
-
-  await page.getByRole("button", { name: "Clear results" }).click();
-  await expect.poll(() => clearStarted).toBe(true);
-  await expect.poll(() => exitGuarded(page)).toBe(true);
-  releaseClear();
-  await expect(result).toHaveCount(0);
-});
-
-test("a trigger issue opens the trigger it identifies", async ({ page }) => {
-  const design = structuredClone(configuredSandboxDesign);
-  const first = design.rules[0];
-  if (!first) throw new Error("configured trigger is unavailable");
-  design.rules.push({
-    ...structuredClone(first),
-    id: "sample-follow-up",
-    name: "Follow-up request alert",
-  });
-  await openAuthenticatedSandbox(page, design, {
-    issues: [
-      {
-        code: "trigger.invalid",
-        message: "Review the follow-up trigger",
-        targetId: "sample-follow-up",
-      },
-    ],
-  });
-
-  await page.getByRole("button", { name: "3 need attention" }).click();
-  await page
-    .getByRole("dialog", { name: "Needs attention" })
-    .getByRole("listitem")
-    .filter({ hasText: "Review the follow-up trigger" })
-    .getByRole("button", { name: "Open trigger", exact: true })
-    .click();
-
-  await expect(page.getByLabel("Trigger name")).toHaveValue(
-    "Follow-up request alert",
-  );
-});
-
-/**
- * Holds each `PUT /api/sandbox/document` until the journey answers it, with
- * the next revision or a 409 (N1 save queue). Requests are kept in order.
- */
 async function holdDocumentSaves(
   page: Page,
   sandbox: Awaited<ReturnType<typeof openAuthenticatedSandbox>>,
 ) {
-  type SaveBody = { expectedRevision: number; document: SandboxDocumentV4 };
+  type SaveBody = { expectedRevision: number; document: SandboxDocument };
   const saves: Array<{
     body: SaveBody;
     answer: (outcome: "confirm" | "conflict") => void;
@@ -2395,7 +2186,7 @@ test("Build adds during a pending save join the next one; other actions wait", a
   await expect(
     page.getByRole("button", { name: "Review & Publish" }),
   ).toHaveAccessibleDescription("Wait for the save to finish.");
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
+  await page.getByRole("link", { name: "History", exact: true }).click();
   // Q-7: leaving the page with queued adds is guarded.
   await expect.poll(() => exitGuarded(page)).toBe(true);
   expect(saves.count()).toBe(1);
@@ -2408,10 +2199,10 @@ test("Build adds during a pending save join the next one; other actions wait", a
   expect(
     saves.body(1).document.design.departments.map((item) => item.name),
   ).toEqual(["Finance", "Legal"]);
-  await expect(page).not.toHaveURL(/section=triggers/);
+  await expect(page).not.toHaveURL(/section=history/);
 
   saves.answer(1, "confirm");
-  await expect(page).toHaveURL(/section=triggers/);
+  await expect(page).toHaveURL(/section=history/);
   await expect(chip).toHaveText(/· Saved$/);
   expect(saves.count()).toBe(2);
 });
@@ -2455,63 +2246,23 @@ test("a refused save keeps the add queued behind it in the conflict draft", asyn
 });
 
 // B-1 (Software Architect review finding; Q-3)
-test("a trigger save that waited for a refused queue is not sent and keeps the queued add", async ({
+test("an issue link waits for queued saves, then opens Build", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const sandbox = await openAuthenticatedSandbox(page, configuredSandboxDesign);
-  const saves = await holdDocumentSaves(page, sandbox);
-  // Triggers, then Build: Back returns to Triggers later.
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await expect(page.getByLabel("Trigger name")).toBeVisible();
-  await page.getByRole("link", { name: "Build", exact: true }).click();
-  await addDepartmentFromStructure(page, "Legal");
-  await expect.poll(saves.count).toBe(1);
-
-  // Back reaches Triggers while the add's save is held.
-  await page.goBack();
-  const name = page.getByLabel("Trigger name");
-  await name.fill("Renamed alert");
-  await page.getByRole("button", { name: "Save triggers" }).click();
-  saves.answer(0, "conflict");
-
-  await expect(
-    page.getByText(
-      "Not saved: someone else changed this draft. Your edits are still here.",
-    ),
-  ).toBeVisible();
-  await settleReact(page);
-  expect(saves.count()).toBe(1);
-  // The conflict still holds the add: Reapply sends it.
-  await page.getByRole("button", { name: "Reapply my draft" }).click();
-  await expect.poll(saves.count).toBe(2);
-  expect(
-    saves.body(1).document.design.departments.map((item) => item.name),
-  ).toContain("Legal");
-});
-
-// B-2 (Software Architect review finding; Q-5)
-test("an issue link waits for queued saves, then opens its trigger", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const design = structuredClone(configuredSandboxDesign);
-  const first = design.rules[0];
-  if (!first) throw new Error("configured trigger is unavailable");
-  design.rules.push({
-    ...structuredClone(first),
-    id: "sample-follow-up",
-    name: "Follow-up request alert",
-  });
-  const sandbox = await openAuthenticatedSandbox(page, design, {
-    issues: [
-      {
-        code: "trigger.invalid",
-        message: "Review the follow-up trigger",
-        targetId: "sample-follow-up",
-      },
-    ],
-  });
+  const sandbox = await openAuthenticatedSandbox(
+    page,
+    configuredSandboxDesign,
+    {
+      issues: [
+        {
+          code: "design.field_limit",
+          message: "Field limit exceeded",
+          targetId: null,
+        },
+      ],
+    },
+  );
   const saves = await holdDocumentSaves(page, sandbox);
   await addDepartmentFromStructure(page, "Legal");
   await expect.poll(saves.count).toBe(1);
@@ -2520,17 +2271,14 @@ test("an issue link waits for queued saves, then opens its trigger", async ({
   await page
     .getByRole("dialog", { name: "Needs attention" })
     .getByRole("listitem")
-    .filter({ hasText: "Review the follow-up trigger" })
-    .getByRole("button", { name: "Open trigger", exact: true })
+    .filter({ hasText: "Field limit exceeded" })
+    .getByRole("button", { name: "Show in Build", exact: true })
     .click();
   await settleReact(page);
-  await expect(page).not.toHaveURL(/section=triggers/);
+  await expect(page).not.toHaveURL(/section=history/);
 
   saves.answer(0, "confirm");
-  await expect(page).toHaveURL(/rule=sample-follow-up/);
-  await expect(page.getByLabel("Trigger name")).toHaveValue(
-    "Follow-up request alert",
-  );
+  await expect(page).toHaveURL(/section=build/);
 });
 
 // NB-5 (Software Architect review; D-Q1, Q-5)
@@ -2673,30 +2421,6 @@ test("controls that wait for the save queue say to wait for the save", async ({
   );
   saves.answer(1, "confirm");
   await expect(purge).toBeEnabled();
-});
-
-test("Build undo preserves a trigger that was saved afterward", async ({
-  page,
-}) => {
-  const sandbox = await openAuthenticatedSandbox(page);
-
-  await page
-    .getByRole("toolbar", { name: "Canvas view controls" })
-    .getByRole("button", { name: "Auto-arrange" })
-    .click();
-  await expect(page.getByText("Canvas automatically arranged.")).toBeVisible();
-
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await page.getByLabel("Trigger name").fill("Saved urgent request alert");
-  await page.getByRole("button", { name: "Save triggers" }).click();
-  await expect(page.getByLabel("Trigger name")).toBeEnabled();
-
-  await page.getByRole("link", { name: "Build", exact: true }).click();
-  await page.getByRole("button", { name: "Undo" }).click();
-
-  await expect
-    .poll(() => sandbox.document().triggers[0]?.name)
-    .toBe("Saved urgent request alert");
 });
 
 test("the publish review groups changes and keeps Publish in reach", async ({
@@ -3666,257 +3390,6 @@ test("discard keeps browser exits guarded throughout its composite request", asy
   ).toBeHidden();
 });
 
-test("daily Test history with a nullable weekday loads and a failed clear remains retryable", async ({
-  page,
-}) => {
-  await openAuthenticatedSandbox(page, configuredSandboxDesign, {
-    testRuns: [
-      {
-        id: "00000000-0000-4000-8000-000000000007",
-        createdAt: "2026-09-21T00:01:00Z",
-        documentRevision: 1,
-        input: { moduleId: "sample-requests", values: {} },
-        event: {
-          kind: "schedule",
-          frequency: "daily",
-          time: "09:00",
-          weekday: null,
-        },
-        triggerIds: null,
-        result: { values: {}, routes: [], triggerTraces: [], issues: [] },
-      },
-    ],
-  });
-  let clearRequests = 0;
-  await page.route("**/api/sandbox/tests", async (route) => {
-    if (route.request().method() !== "DELETE") return route.fallback();
-    clearRequests += 1;
-    await route.fulfill({
-      status: 500,
-      headers: answeredHeaders,
-      contentType: "application/json",
-      body: JSON.stringify({
-        detail: "Test results are temporarily unavailable.",
-      }),
-    });
-  });
-
-  await page.goto("/sandbox?section=test");
-  await expect(
-    page.getByRole("heading", { name: "Modules", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("Results 1 of 50")).toBeVisible();
-  const clear = page.getByRole("button", { name: "Clear results" });
-  await expect(clear).toBeEnabled();
-  await clear.click();
-  await expect.poll(() => clearRequests).toBe(1);
-  const workspace = page.getByRole("region", {
-    name: "Sandbox test",
-    exact: true,
-  });
-  // The page's own words and the answered request's reference (S1-C4,
-  // S1-C6); the server's detail never shows.
-  // D6-C1: the installation owner reads no second reference line.
-  await expect(workspace.getByRole("alert")).toHaveText(
-    `Test results could not be cleared. Try again.Reference${answeredReference}Copy`,
-  );
-  await expect(workspace).not.toContainText(
-    "Test results are temporarily unavailable.",
-  );
-  await expect(clear).toBeEnabled();
-});
-
-test("the trigger sentence follows the unsaved rule draft", async ({
-  page,
-}) => {
-  const sandbox = await openAuthenticatedSandbox(page);
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-
-  const settings = page.getByRole("region", { name: "Trigger details" });
-  const when = settings.getByRole("region", { name: "When", exact: true });
-  const ifStep = settings.getByRole("region", { name: "If", exact: true });
-  const then = settings.getByRole("region", { name: "Then", exact: true });
-  // The whole-trigger sentence describes the detail (TRIG-6); there is no
-  // separate summary or preview.
-  await expect(
-    page.getByRole("region", { name: "Trigger summary" }),
-  ).toHaveCount(0);
-  await expect(when).toBeVisible();
-  await expect(
-    ifStep.getByRole("group", { name: "Condition 1" }),
-  ).toBeVisible();
-  await expect(then.getByRole("group", { name: "Action 1" })).toBeVisible();
-
-  const savedTriggers = sandbox.document().triggers;
-  await page
-    .getByRole("combobox", { name: "Condition 1 field", exact: true })
-    .click();
-  await page
-    .getByRole("option", { name: "Priority, Text", exact: true })
-    .click();
-  const conditionValue = settings.getByLabel("Value", { exact: true }).first();
-  await conditionValue.fill("Needs immediate review");
-  await expect(settings).toHaveAccessibleDescription(
-    /, if Priority is Needs immediate review,/,
-  );
-  expect(sandbox.document().triggers).toEqual(savedTriggers);
-
-  await page.getByRole("button", { name: "Add action" }).click();
-  await expect(then.getByRole("group", { name: "Action 2" })).toBeVisible();
-  await page.getByRole("button", { name: "Remove action" }).last().click();
-  await expect(then.getByRole("group", { name: "Action 2" })).toHaveCount(0);
-
-  await page.getByLabel("Event", { exact: true }).selectOption("schedule");
-  await expect(settings).toHaveAccessibleDescription(
-    /^Every day at 09:00 in Service requests,/,
-  );
-});
-
-// AC-1: editing a stored trigger is preserved, so the draft editor still
-// holds together at every viewport and theme.
-test("an unsaved trigger edit fits the original viewport and theme matrix", async ({
-  page,
-}) => {
-  const sandbox = await openAuthenticatedSandbox(page);
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Trigger details" }),
-  ).toBeVisible();
-
-  const settings = page.getByRole("region", { name: "Trigger details" });
-  await page
-    .getByRole("navigation", { name: "Trigger list" })
-    .getByRole("button", { name: sandbox.document().triggers[0]!.name })
-    .click();
-  await page.getByLabel("Trigger name").fill("Service request follow-up");
-  await page.getByLabel("Event", { exact: true }).selectOption("field-changed");
-  // Module and field pickers (TRIG-2), on a stored trigger.
-  const choose = async (picker: string, option: string) => {
-    await settings.getByRole("combobox", { name: picker, exact: true }).click();
-    await page.getByRole("option", { name: option, exact: true }).click();
-    // The picker leaves toward its field before the next one opens.
-    await expect(page.getByRole("listbox")).toHaveCount(0);
-  };
-  await choose("Event module", "Service requests, 4 fields");
-  await choose("Event field", "Status, Choice list");
-  // The stored condition takes a new fixed value.
-  await settings.getByLabel("Value", { exact: true }).first().fill("critical");
-  await expect(page.locator("[data-sandbox-save-state]")).toHaveText(
-    /· 1 unsaved trigger change$/,
-  );
-
-  const views = [
-    { width: 1440, height: 1080, theme: "light" },
-    { width: 1440, height: 1080, theme: "dark" },
-    { width: 1920, height: 1200, theme: "light" },
-    { width: 1920, height: 1200, theme: "dark" },
-    { width: 390, height: 844, theme: "light" },
-    { width: 390, height: 844, theme: "dark" },
-  ] as const;
-
-  for (const view of views) {
-    await page.setViewportSize({ width: view.width, height: view.height });
-    await page.evaluate((theme) => {
-      document.documentElement.classList.toggle("dark", theme === "dark");
-    }, view.theme);
-    const widths = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      page: document.documentElement.scrollWidth,
-    }));
-    expect(widths.page).toBeLessThanOrEqual(widths.viewport);
-  }
-});
-
-test("trigger panels resize with their requested minimum widths and remain usable", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1920, height: 1200 });
-  await openAuthenticatedSandbox(page);
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  const list = page.getByRole("complementary", { name: "Trigger list" });
-  // One handle sits between the list and the trigger detail (relayout S5);
-  // the structure region beside them has a fixed width (TRIG-1). The list
-  // can narrow to 248px, its width from 1280 to 1439px, and the detail to
-  // 384px, so the three panes fit from 1280px.
-  const settings = page.getByRole("region", { name: "Trigger details" });
-  const listHandle = page.getByRole("separator", {
-    name: "Resize trigger list",
-  });
-  await expect(listHandle).toBeVisible();
-  const width = async (locator: typeof list) =>
-    (await locator.boundingBox())!.width;
-  const rem = await page.evaluate(() =>
-    parseFloat(getComputedStyle(document.documentElement).fontSize),
-  );
-  const drag = async (handle: typeof listHandle, distance: number) => {
-    const box = (await handle.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + distance, box.y + box.height / 2, {
-      steps: 12,
-    });
-    await page.mouse.up();
-  };
-  const initialListWidth = await width(list);
-  await drag(listHandle, 120);
-  await expect.poll(() => width(list)).toBeGreaterThan(initialListWidth + 80);
-  await drag(listHandle, -1500);
-  await expect.poll(() => width(list)).toBeCloseTo(15.5 * rem, 0);
-  await drag(listHandle, 1500);
-  await expect.poll(() => width(settings)).toBeCloseTo(24 * rem, 0);
-  await settings
-    .getByLabel("Trigger name")
-    .fill("Narrow settings stay editable");
-  await expect(settings.getByLabel("Trigger name")).toHaveValue(
-    "Narrow settings stay editable",
-  );
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      ),
-    )
-    .toBeLessThanOrEqual(0);
-  const narrowWidth = await width(settings);
-  await listHandle.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect.poll(() => width(settings)).toBeGreaterThan(narrowWidth);
-  for (const height of [768, 1000]) {
-    await page.setViewportSize({ width: 1440, height });
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const root = document.scrollingElement!;
-          const main = document.querySelector("main")!;
-          return Math.max(
-            root.scrollHeight - root.clientHeight,
-            main.scrollHeight - main.clientHeight,
-          );
-        }),
-      )
-      .toBeLessThanOrEqual(1);
-    await expect(
-      settings.getByRole("button", { name: "Save triggers", exact: true }),
-    ).toBeVisible();
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(listHandle).toBeHidden();
-  await expect(settings.getByLabel("Trigger name")).toHaveValue(
-    "Narrow settings stay editable",
-  );
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      ),
-    )
-    .toBeLessThanOrEqual(0);
-});
-
 test("editing select choices preserves IDs, even when a label matches the default ID", async ({
   page,
 }) => {
@@ -4205,300 +3678,6 @@ test("a failed record title field change shows its error under the select", asyn
   );
 });
 
-test("Sandbox Test treats User values as simulated UUIDs without live eligibility lookup", async ({
-  page,
-}) => {
-  const design = structuredClone(configuredSandboxDesign);
-  const targetModule = design.modules[0];
-  if (!targetModule) throw new Error("A test module is required");
-  targetModule.fields.push({
-    id: "sandbox-assignee",
-    name: "Assigned user",
-    type: "User",
-    required: true,
-    value: "",
-    options: "",
-    closed: false,
-  });
-  const requestPaths: string[] = [];
-  page.on("request", (request) => {
-    const path = new URL(request.url()).pathname;
-    if (
-      path === "/api/users/00000000-0000-4000-8000-000000000001/preferences" &&
-      request.method() === "GET"
-    )
-      return;
-    requestPaths.push(path);
-  });
-  let submitted: Record<string, unknown> | undefined;
-  await openAuthenticatedSandbox(page, design, {
-    testRunEcho: {
-      id: "00000000-0000-4000-8000-000000000041",
-      createdAt: "2026-09-25T10:00:00Z",
-      onRequest: (request) => {
-        submitted = request.values;
-      },
-    },
-  });
-  await page.getByRole("link", { name: "Test", exact: true }).click();
-  const reading = page.getByRole("region", { name: "Reading", exact: true });
-  await reading
-    .getByRole("button", { name: "Try it: When a record is added" })
-    .click();
-  const result = reading.getByRole("region", {
-    name: "Example record",
-    exact: true,
-  });
-  // The example is the signed-in administrator, not a looked-up person.
-  await expect
-    .poll(() => submitted?.["sandbox-assignee"])
-    .toBe("00000000-0000-4000-8000-000000000001");
-  await result.getByRole("button", { name: "Change values" }).click();
-  // The help says the ID is used as typed and nobody's access is checked.
-  await expect(
-    result.getByText(
-      "The test uses this ID as is. It does not check that the person can sign in.",
-    ),
-  ).toBeVisible();
-
-  const simulatedUserId = "00000000-0000-4000-8000-000000000042";
-  await result
-    .getByLabel("Assigned user", { exact: true })
-    .fill(simulatedUserId);
-  await result.getByRole("button", { name: "Run again", exact: true }).click();
-  await expect
-    .poll(() => submitted?.["sandbox-assignee"])
-    .toBe(simulatedUserId);
-  expect(
-    requestPaths.filter((path) =>
-      /\/api\/(?:users(?:\/|$)|modules\/[^/]+\/assignable-users(?:\/|$))/.test(
-        path,
-      ),
-    ),
-  ).toEqual([]);
-});
-
-test("Sandbox Test sends every changed value, including fields far down the list, and the result waits for Run again", async ({
-  page,
-}) => {
-  let submitted: Record<string, unknown> | undefined;
-  const design = structuredClone(configuredSandboxDesign);
-  for (let index = 1; index <= 24; index++) {
-    design.modules[0].fields.push({
-      id: `extra-${index}`,
-      name: `Extra field ${index}`,
-      type: "Text",
-      required: false,
-      value: "",
-      options: "",
-      closed: false,
-    });
-  }
-  await openAuthenticatedSandbox(page, design, {
-    testRunEcho: {
-      id: "00000000-0000-4000-8000-000000000021",
-      createdAt: "2026-09-25T10:00:00Z",
-      onRequest: (request) => {
-        submitted = request.values;
-      },
-      resultValues: (values) => ({
-        ...values,
-        "sample-field-Status": "Complete",
-      }),
-    },
-  });
-  await page.getByRole("link", { name: "Test", exact: true }).click();
-  const reading = page.getByRole("region", { name: "Reading", exact: true });
-  await reading
-    .getByRole("button", { name: "Try it: When a record is added" })
-    .click();
-  const result = reading.getByRole("region", {
-    name: "Example record",
-    exact: true,
-  });
-  const happened = result.getByRole("region", { name: "What happened" });
-  await expect(happened).toContainText("Complete");
-  await result.getByRole("button", { name: "Change values" }).click();
-  await result.getByLabel("Request number", { exact: true }).fill("TEST-001");
-  await result
-    .getByLabel("Extra field 24", { exact: true })
-    .fill("Retained beyond first page");
-  await result.getByLabel("Title", { exact: true }).fill("Keep this hidden");
-  // Typing changes no shown result until Run again.
-  await expect(happened).toContainText("Complete");
-  await result.getByRole("button", { name: "Run again", exact: true }).click();
-  await expect
-    .poll(() => submitted?.["sample-field-Title"])
-    .toBe("Keep this hidden");
-  expect(submitted?.["extra-24"]).toBe("Retained beyond first page");
-  expect(submitted?.["sample-field-Request number"]).toBe("TEST-001");
-  // The Test page fits from 1920 to 390 px without page overflow.
-  for (const height of [768, 1000]) {
-    await page.setViewportSize({ width: 1440, height });
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const root = document.scrollingElement!;
-          const main = document.querySelector("main")!;
-          return Math.max(
-            root.scrollHeight - root.clientHeight,
-            main.scrollHeight - main.clientHeight,
-          );
-        }),
-      )
-      .toBeLessThanOrEqual(1);
-  }
-  for (const width of [1920, 1440, 390]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-      )
-      .toBe(true);
-  }
-});
-
-test("Sandbox Test results show the saved inputs, the changed fields, and no change for a refused value", async ({
-  page,
-}) => {
-  const design = structuredClone(configuredSandboxDesign);
-  const testModule = design.modules[0];
-  const priority = testModule.fields.find(
-    (field) => field.name === "Priority",
-  )!;
-  priority.type = "Number";
-  priority.config = { kind: "number", defaultValue: 0 };
-  testModule.fields.push({
-    id: "review-field",
-    options: "",
-    name: "Needs review",
-    type: "Checkbox",
-    required: false,
-    closed: false,
-    value: "false",
-    config: { kind: "checkbox", defaultValue: false },
-  });
-  const base = {
-    documentRevision: 1,
-    event: { kind: "record-created" },
-    triggerIds: null,
-  };
-  await openAuthenticatedSandbox(page, design, {
-    testRuns: [
-      {
-        ...base,
-        id: "00000000-0000-4000-8000-000000000032",
-        createdAt: "2026-09-25T10:01:00Z",
-        input: {
-          moduleId: testModule.id,
-          values: { "sample-field-Priority": "bad", "review-field": false },
-        },
-        result: {
-          values: { "review-field": false },
-          triggerTraces: [],
-          routes: [],
-          issues: [
-            {
-              code: "value_invalid",
-              message: "Priority must be a number.",
-              targetId: "sample-field-Priority",
-            },
-          ],
-        },
-      },
-      {
-        ...base,
-        id: "00000000-0000-4000-8000-000000000031",
-        createdAt: "2026-09-25T10:00:00Z",
-        input: {
-          moduleId: testModule.id,
-          values: {
-            "sample-field-Priority": 0,
-            "review-field": false,
-            "sample-field-Title": null,
-          },
-        },
-        result: {
-          values: {
-            "sample-field-Priority": 0,
-            "review-field": true,
-            "sample-field-Title": null,
-          },
-          triggerTraces: [
-            {
-              triggerId: "sample-urgent",
-              label: "Review request",
-              outcome: "Applied",
-            },
-            {
-              triggerId: "sample-urgent",
-              label: "Review request",
-              outcome: "No changes",
-            },
-          ],
-          routes: [],
-          issues: [],
-        },
-      },
-    ],
-  });
-  await page.getByRole("link", { name: "Test", exact: true }).click();
-  const modules = page.getByRole("region", { name: "Modules" });
-  const recent = page.getByRole("list", { name: "Recent results" });
-  const reading = page.getByRole("region", { name: "Reading", exact: true });
-  const result = reading.getByRole("region", {
-    name: "Example record",
-    exact: true,
-  });
-  const values = result.getByRole("region", { name: "Values used" });
-  const happened = result.getByRole("region", { name: "What happened" });
-
-  // The older run: its saved inputs, and the field it changed.
-  await modules.getByRole("button", { name: "Results 2 of 50" }).click();
-  await recent.getByRole("button").filter({ hasText: "10:00 AM" }).click();
-  // A `dl` pairs each name with its value; the value is the next `dd`.
-  const valueOf = (name: string) =>
-    values
-      .locator("dt", { hasText: new RegExp(`^${name}$`) })
-      .locator("xpath=following-sibling::dd[1]");
-  await expect(valueOf("Priority")).toHaveText("0");
-  await expect(valueOf("Title")).toHaveText("No value");
-  await expect(valueOf("Needs review")).toHaveText("Unchecked");
-  await expect(
-    happened.getByText("Needs review Unchecked → Checked"),
-  ).toBeVisible();
-  // A trigger traced again later in the chain reads as one line.
-  await expect(happened.getByText("Urgent request alert ran")).toHaveCount(1);
-
-  // Typed values change no shown result until Run again.
-  await values.getByRole("button", { name: "Change values" }).click();
-  await values.getByLabel("Priority", { exact: true }).fill("42");
-  await expect(
-    happened.getByText("Needs review Unchecked → Checked"),
-  ).toBeVisible();
-
-  // The newer run refused Priority: its issue shows, and a value missing
-  // from the result is not a change to "No value".
-  await modules.getByRole("button", { name: "Results 2 of 50" }).click();
-  await recent.getByRole("button").filter({ hasText: "10:01 AM" }).click();
-  await expect(
-    happened.getByText("Priority: Priority must be a number."),
-  ).toBeVisible();
-  await expect(happened.getByText(/^Priority .* → /)).toHaveCount(0);
-
-  // A result shows only on the module it was run on.
-  await modules.getByRole("button", { name: /^Equipment/ }).click();
-  await expect(
-    reading.getByRole("heading", { name: "Equipment" }),
-  ).toBeVisible();
-  await expect(result).toHaveCount(0);
-});
-
-// Which count shows the warning is owned by isolated/sandbox/version-capacity
-// and the capacity contract by isolated/sandbox/api ("a version page with ...
-// is a contract error"); these two journeys keep the global count and refusal.
 test("capacity 45 is global in filtered History and checkpoint dialog", async ({
   page,
 }) => {
@@ -5167,7 +4346,7 @@ test("History change groups keep large comparisons scannable without hiding acce
   after.design.modules = [];
   after.design.departments = [];
   after.design.relationships = [];
-  after.triggers = [];
+
   await openAuthenticatedSandbox(page, configuredSandboxDesign, {
     versions: [second, first],
   });
@@ -5215,134 +4394,6 @@ test("History change groups keep large comparisons scannable without hiding acce
   await expect(
     comparison.getByText("Field removed: Customers · Email", { exact: true }),
   ).toBeHidden();
-});
-
-test("a Test result from an older draft says so and can show its module on the canvas", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const repeated = {
-    code: "trigger_invalid",
-    message: "A set field action has an invalid value.",
-    targetId: null,
-  };
-  await openAuthenticatedSandbox(page, configuredSandboxDesign, {
-    revision: 2,
-    testRuns: [
-      {
-        id: "00000000-0000-4000-8000-000000000009",
-        createdAt: "2026-09-21T00:01:00Z",
-        documentRevision: 1,
-        input: { moduleId: "sample-requests", values: {} },
-        event: { kind: "record-created" },
-        triggerIds: null,
-        result: {
-          values: {},
-          routes: [],
-          triggerTraces: [],
-          issues: [repeated, repeated, repeated],
-        },
-      },
-    ],
-  });
-  await page.goto("/sandbox?section=test");
-  await page.getByRole("button", { name: "Results 1 of 50" }).click();
-  await page
-    .getByRole("list", { name: "Recent results" })
-    .getByRole("button")
-    .click();
-  const outcome = page.getByRole("region", {
-    name: "Example record",
-    exact: true,
-  });
-  await expect(
-    outcome.getByText("From an older draft", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    outcome.getByRole("button", { name: "Run again" }),
-  ).toBeVisible();
-  await expect(outcome.getByText(/\(3 times\)/)).toHaveCount(1);
-
-  await outcome.getByRole("button", { name: "Show on canvas" }).click();
-  await expect(page).toHaveURL(/section=build/);
-  const canvas = page.getByRole("region", { name: "Organization canvas" });
-  const cell = (id: string) =>
-    canvas.locator(`[data-sandbox-node="${id}"], [data-sandbox-edge="${id}"]`);
-  await expect(cell("sample-requests")).toHaveAttribute("data-trace", "on");
-  await expect(cell("sample-uses")).toHaveAttribute("data-trace", "on");
-  await expect(cell("sample-requests")).toBeInViewport();
-  await expect(
-    page.getByRole("complementary", { name: "Design inspector" }),
-  ).toContainText("Service requests");
-});
-
-test("a Test run plays out on the canvas in three still steps", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  // A trigger on Status changes, so the stored run has its event block.
-  const design = structuredClone(configuredSandboxDesign);
-  design.rules = design.rules.map((rule) => ({
-    ...rule,
-    trigger: "Field change",
-  }));
-  await openAuthenticatedSandbox(page, design, {
-    testRuns: [
-      {
-        id: "00000000-0000-4000-8000-000000000010",
-        createdAt: "2026-09-21T00:02:00Z",
-        documentRevision: 1,
-        input: {
-          moduleId: "sample-requests",
-          values: { "sample-field-Status": "Open" },
-        },
-        event: { kind: "field-changed", fieldId: "sample-field-Status" },
-        triggerIds: null,
-        result: {
-          values: {
-            "sample-field-Status": "Open",
-            "sample-field-Priority": "High",
-          },
-          routes: [],
-          triggerTraces: [],
-          issues: [],
-        },
-      },
-    ],
-  });
-  await page.goto("/sandbox?section=test");
-  // The stored run opens from the results list, under its event.
-  await page.getByRole("button", { name: "Results 1 of 50" }).click();
-  await page
-    .getByRole("list", { name: "Recent results" })
-    .getByRole("button")
-    .click();
-  await page
-    .getByRole("region", { name: "Example record", exact: true })
-    .getByRole("button", { name: "Show on canvas" })
-    .click();
-
-  const canvas = page.getByRole("region", { name: "Organization canvas" });
-  const row = (field: string) =>
-    canvas.locator(
-      `[data-field-id="sandbox-field:sample-requests:${encodeURIComponent(`sample-field-${field}`)}"]`,
-    );
-  await expect(page.getByText("Step 1 of 3: What happened")).toBeVisible();
-  await expect(page.getByText("Status changes", { exact: true })).toBeVisible();
-  await expect(row("Status")).toHaveAttribute("data-test-mark", "trigger");
-  await expect(row("Priority")).not.toHaveAttribute("data-test-mark");
-
-  await page.getByRole("button", { name: "Next step" }).click();
-  await expect(page.getByText("Step 2 of 3: Triggers")).toBeVisible();
-  await page.getByRole("button", { name: "Next step" }).click();
-  await expect(page.getByText("Step 3 of 3: Result")).toBeVisible();
-  await expect(page.getByText("Priority: Not provided → High")).toBeVisible();
-  await expect(row("Priority")).toHaveAttribute("data-test-mark", "changed");
-  await expect(page.getByRole("button", { name: "Next step" })).toBeDisabled();
-
-  await page.getByRole("button", { name: "Clear" }).click();
-  await expect(row("Status")).not.toHaveAttribute("data-test-mark");
-  await expect(page.getByText("Step 3 of 3: Result")).toBeHidden();
 });
 
 test("personal text scaling leaves the canvas key, editor, and geometry unchanged", async ({
@@ -5680,66 +4731,22 @@ test("registered shortcuts preserve native text editing modal guards and standar
   await expect(review).toBeVisible();
   expect(sandbox.documentWrites()).toBe(writes);
   await review.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  const name = page.getByLabel("Trigger name", { exact: true });
-  await name.fill("Local trigger draft");
+  await page.getByRole("link", { name: "Build", exact: true }).click();
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
+  const item = page
+    .getByRole("tree", { name: "Structure" })
+    .getByRole("treeitem", { name: "Operations", exact: true });
+  await item.focus();
+  await page.keyboard.press("F2");
+  const name = page.getByLabel("Edit department name");
+  await expect(name).toBeFocused();
+  await name.fill("Local operations draft");
   await name.press("End");
   await name.pressSequentially(" with native typing");
-  await expect(name).toHaveValue("Local trigger draft with native typing");
+  await expect(name).toHaveValue("Local operations draft with native typing");
   await name.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
-  await expect(name).toHaveValue("Local trigger draft");
+  await expect(name).toHaveValue("Local operations draft");
   expect(sandbox.documentWrites()).toBe(writes);
-});
-
-test("Trigger Studio switch preserves geometry and its 44 pixel hit target with personal display choices", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => {
-    localStorage.setItem("slateops-text-size", "125");
-    localStorage.setItem("slateops-density", "spacious");
-  });
-  const sandbox = await openAuthenticatedSandbox(page);
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  const toggle = page.getByRole("switch", { name: "Trigger status" });
-  await expect(toggle).toBeVisible();
-  const track = await toggle.boundingBox();
-  const thumb = await toggle
-    .locator('[data-slot="switch-thumb"]')
-    .boundingBox();
-  if (!track || !thumb) throw new Error("Trigger switch geometry missing");
-  expect(thumb.height).toBeLessThanOrEqual(track.height);
-  const saved = sandbox.document().triggers;
-  await page.evaluate(() => {
-    localStorage.setItem("slateops-text-size", "100");
-    localStorage.setItem("slateops-density", "compact");
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "slateops-text-size" }),
-    );
-  });
-  await expect
-    .poll(() =>
-      page.locator("html").evaluate((el) => getComputedStyle(el).fontSize),
-    )
-    .toBe("16px");
-  await expect
-    .poll(async () => {
-      const box = await toggle.boundingBox();
-      return box ? Math.round(box.height * 10) / 10 : null;
-    })
-    // The slim switch track (DESIGN "Slim controls"); its hit area stays 44px.
-    .toBe(16);
-  await toggle.scrollIntoViewIfNeeded();
-  await expect(toggle).toBeInViewport();
-  const checked = await toggle.getAttribute("aria-checked");
-  const box = await toggle.boundingBox();
-  if (!box) throw new Error("Trigger switch missing");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 21);
-  await expect(toggle).toHaveAttribute(
-    "aria-checked",
-    checked === "true" ? "false" : "true",
-  );
-  expect(sandbox.document().triggers).toEqual(saved);
 });
 
 test("History pages and server-searches later versions while retaining inspection and comparison targets", async ({
@@ -6617,8 +5624,6 @@ test("a filtered 28-version history exports its complete document and snapshots"
     kind: version.kind,
     document: {
       design: document.design,
-      triggers: document.triggers,
-      scenarios: document.scenarios,
     },
     published: version.kind === "published",
     date: version.createdAt,

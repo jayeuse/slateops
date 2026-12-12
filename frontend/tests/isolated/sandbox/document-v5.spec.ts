@@ -10,11 +10,10 @@ import {
 } from "../../helpers/sandbox-fixtures";
 
 const selectedOptionId = "00000000-0000-4000-8000-000000000031";
-const userId = "00000000-0000-4000-8000-000000000032";
 
-type DocumentV4Fixture = {
+type DocumentV5Fixture = {
   kind: "slateops-sandbox";
-  schemaVersion: 4;
+  schemaVersion: 5;
   design: {
     departments: Array<{ id: string; name: string; closed: boolean }>;
     modules: Array<{
@@ -38,23 +37,12 @@ type DocumentV4Fixture = {
       { x: number; y: number; width: number; height: number }
     >;
   };
-  triggers: unknown[];
-  scenarios: Array<{
-    id: string;
-    name: string;
-    records: Array<{
-      id: string;
-      moduleId: string;
-      values: Record<string, string | null>;
-    }>;
-    links: unknown[];
-  }>;
 };
 
-function documentFixture(): DocumentV4Fixture {
+function documentFixture(): DocumentV5Fixture {
   return {
     kind: "slateops-sandbox",
-    schemaVersion: 4,
+    schemaVersion: 5,
     design: {
       departments: [{ id: "ops", name: "Operations", closed: false }],
       modules: [
@@ -89,36 +77,17 @@ function documentFixture(): DocumentV4Fixture {
         requests: { x: 24, y: 48, width: 280, height: 160 },
       },
     },
-    triggers: [],
-    scenarios: [
-      {
-        id: "open-request",
-        name: "Open request",
-        records: [
-          {
-            id: "request-1",
-            moduleId: "requests",
-            values: {
-              title: "Printer unavailable",
-              status: selectedOptionId,
-              assignee: userId,
-            },
-          },
-        ],
-        links: [],
-      },
-    ],
   };
 }
 
-test("v4 preserves stable select option IDs, User values, and the selected title field", () => {
+test("v5 preserves stable select option IDs, User values, and the selected title field", () => {
   const fixture = documentFixture();
   const parsed = parseSandboxDocument(JSON.stringify(fixture));
   if (!parsed.ok) throw new Error(parsed.error);
   expect(parsed.ok).toBe(true);
 
-  const document = parsed.document as unknown as DocumentV4Fixture;
-  expect(document.schemaVersion).toBe(4);
+  const document = parsed.document as unknown as DocumentV5Fixture;
+  expect(document.schemaVersion).toBe(5);
   expect(document.design.modules[0]?.titleFieldId).toBe("title");
   expect(document.design.modules[0]?.fields[1]?.config).toEqual({
     kind: "select",
@@ -129,14 +98,9 @@ test("v4 preserves stable select option IDs, User values, and the selected title
     type: "User",
     config: { kind: "user" },
   });
-  expect(document.scenarios[0]?.records[0]?.values).toEqual({
-    title: "Printer unavailable",
-    status: selectedOptionId,
-    assignee: userId,
-  });
 });
 
-test("v4 rejects duplicate choice IDs even when their labels differ", () => {
+test("v5 rejects duplicate choice IDs even when their labels differ", () => {
   const fixture = documentFixture();
   const status = fixture.design.modules[0]?.fields[1];
   if (!status) throw new Error("A Status select field is required");
@@ -165,7 +129,7 @@ test("the Designer projection and merge retain the selected title field", () => 
   expect(projectedModule?.titleFieldId).toBe("title");
 
   const merged = mergeProjectedDesign(source, projected, projected);
-  const document = merged as unknown as DocumentV4Fixture;
+  const document = merged as unknown as DocumentV5Fixture;
   expect(document.design.modules[0]?.titleFieldId).toBe("title");
 });
 
@@ -194,7 +158,7 @@ test("renaming a select label through the Designer bridge preserves its option I
   };
 
   const merged = mergeProjectedDesign(source, projected, nextDesign);
-  const document = merged as unknown as DocumentV4Fixture;
+  const document = merged as unknown as DocumentV5Fixture;
   const saved = document.design.modules[0]?.fields.find(
     (field) => field.id === "status",
   );

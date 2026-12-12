@@ -110,12 +110,17 @@ test("from 1280 px Sandbox fields and buttons use the slim controls of Access", 
   await mockAccessApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAuthenticatedSandbox(page, configuredSandboxDesign);
-  await page.goto("/sandbox?section=triggers");
-  const name = page.getByLabel("Trigger name", { exact: true });
+  await page.goto("/sandbox?section=build");
+  await page
+    .getByRole("toolbar", { name: "Canvas view controls" })
+    .getByRole("button", { name: "Add department", exact: true })
+    .click();
+  const name = createEntry(page, "Add department").getByRole("textbox", {
+    name: "Department name",
+  });
   await expect(name).toBeVisible();
   await name.blur();
   await page.mouse.move(0, 0);
-  expect(await height(name)).toBe(32);
   expect(
     await height(page.getByRole("button", { name: "Review & Publish" })),
   ).toBe(32);
@@ -173,65 +178,6 @@ test("the menu ends with Discard, and large dialogs close with X", async ({
   await expect(templates).toBeHidden();
 });
 
-test("a trigger that cannot publish shows before the review and opens from it", async ({
-  page,
-}) => {
-  await openAuthenticatedSandbox(page, configuredSandboxDesign);
-  const blocker =
-    "Urgent request alert: notification actions can't be published yet.";
-  // No banner above the section: one quiet control under the title (S18).
-  await expect(page.getByText(/items? needs? attention\./)).toHaveCount(0);
-  const attention = page.getByRole("button", { name: "1 needs attention" });
-  const list = page.getByRole("dialog", { name: "Needs attention" });
-  // A keyboard open moves focus to the first row; Escape returns it.
-  await attention.focus();
-  await page.keyboard.press("Enter");
-  const open = list
-    .getByRole("listitem")
-    .filter({ hasText: blocker })
-    .getByRole("button", { name: "Open trigger", exact: true });
-  await expect(open).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(list).toBeHidden();
-  await expect(attention).toBeFocused();
-  // An outside click closes it too.
-  await attention.click();
-  await expect(open).toBeVisible();
-  await page.mouse.click(5, 5);
-  await expect(list).toBeHidden();
-  // The button names where it goes; the blocker describes it.
-  await attention.click();
-  await expect(open).toHaveAccessibleDescription(blocker);
-  await open.click();
-  await expect(list).toBeHidden();
-  await expect(page).toHaveURL(/section=triggers/);
-  await expect(page.getByLabel("Trigger name")).toHaveValue(
-    "Urgent request alert",
-  );
-
-  await page.goto("/sandbox");
-  await page.getByRole("button", { name: "Review & Publish" }).click();
-  const review = page.getByRole("dialog", { name: "Review & Publish" });
-  // The change list still loads, so the owner sees what is waiting.
-  await expect(review.getByRole("heading", { name: "Changes" })).toBeVisible();
-  await expect(
-    review.getByRole("button", { name: "Publish changes" }),
-  ).toBeDisabled();
-  // The team line shows whenever a review is ready, blocked or not.
-  await expect(
-    review.getByText("Your team sees these changes as soon as you publish."),
-  ).toBeVisible();
-  await review
-    .getByRole("listitem")
-    .filter({ hasText: blocker })
-    .getByRole("button", { name: "Open trigger" })
-    .click();
-  await expect(review).toBeHidden();
-  await expect(page.getByLabel("Trigger name")).toHaveValue(
-    "Urgent request alert",
-  );
-});
-
 // On a phone the header is two rows (S13): the title with Review & Publish
 // and the menu, then the save-state chip with the attention control. With
 // the banner gone it takes about half of the space it took before content,
@@ -242,9 +188,16 @@ test("on a phone the header is two rows with 44 px targets", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await openAuthenticatedSandbox(page, configuredSandboxDesign, {
     versions: [historyVersionFixture(1, "First draft")],
+    issues: [
+      {
+        code: "design.field_limit",
+        message: "Field limit exceeded",
+        targetId: null,
+      },
+    ],
   });
   const header = page.locator("[data-sandbox-page] > header");
-  for (const title of ["Build", "Triggers", "Test", "History"]) {
+  for (const title of ["Build", "History"]) {
     await page.goto(`/sandbox?section=${title.toLowerCase()}`);
     const heading = header.getByRole("heading", { level: 1, name: title });
     await expect(heading).toBeVisible();
@@ -295,6 +248,13 @@ test("on a phone in Stockroom the save chip and attention button share a row", a
   await page.setViewportSize({ width: 390, height: 844 });
   await openAuthenticatedSandbox(page, configuredSandboxDesign, {
     hasUnpublishedChanges: true,
+    issues: [
+      {
+        code: "design.field_limit",
+        message: "Field limit exceeded",
+        targetId: null,
+      },
+    ],
   });
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "stockroom";
@@ -509,15 +469,7 @@ test("on a phone a long department name wraps in the review without sideways scr
     page,
     withNewDepartments([{ id: "sales", name: "Sales" }]),
     {
-      previewChanges: [
-        ...newDepartmentChanges("sales", name),
-        {
-          kind: "trigger",
-          action: "update",
-          sandboxId: "alert",
-          label: "Alert",
-        },
-      ],
+      previewChanges: [...newDepartmentChanges("sales", name)],
     },
   );
   await page.getByRole("button", { name: "Review & Publish" }).click();
