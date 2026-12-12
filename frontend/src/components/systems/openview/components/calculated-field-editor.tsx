@@ -1362,6 +1362,16 @@ export function CalculatedFieldEditor({
     handleBuilderDraftChange(draft);
   };
 
+  const startOver = () => {
+    setEditedBuilderDraft(createEmptyBuilderDraft());
+    setTypedExpression(null);
+    setTypedName(null);
+    setLastBuiltSnapshot(null);
+    setBuilderValidationError(null);
+    setSubmitExpressionError(null);
+    setStartedByCard(false);
+  };
+
   const initialFocus = () =>
     simpleView
       ? undefined
@@ -1450,6 +1460,8 @@ export function CalculatedFieldEditor({
           simple={{
             started,
             onStart: startFromCard,
+            onStartOver:
+              mode === "create" && !initialCreateDraft ? startOver : undefined,
             advancedOn: advancedPref,
             onAdvancedChange: setAdvancedPref,
             sampleRows: sample.rows,

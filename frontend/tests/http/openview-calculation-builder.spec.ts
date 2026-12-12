@@ -134,3 +134,31 @@ test("UX-9 the Advanced switch shows the full form and keeps the draft", async (
     dialog.getByRole("button", { name: "Change field Tax (Step 1)" }),
   ).toBeVisible();
 });
+
+test("UX-10 Start over returns to the cards with a clean draft, so the type can change", async ({
+  page,
+}) => {
+  const { dialog } = await openBuilder(page);
+  await dialog
+    .getByRole("button", { name: /Take one field from another/ })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: "Change field Salary (First)" }),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Take one field from another/ }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add field" })).toHaveCount(
+    0,
+  );
+
+  await dialog.getByRole("button", { name: /Start blank/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Pick a field (First)" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Add field" }),
+  ).toBeDisabled();
+});

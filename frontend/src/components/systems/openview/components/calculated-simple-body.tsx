@@ -1,7 +1,13 @@
 "use client";
 
 import { useId, useState, type ReactNode, type Ref } from "react";
-import { AlertCircle, MousePointerClick, Plus, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  MousePointerClick,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +39,8 @@ export type CalculatedSimpleOptions = {
   /** False on the choose-first screen of a new calculation. */
   started: boolean;
   onStart: (id: CalculatedPresetId | "blank") => void;
+  /** Back to the start cards; only a new calculation has them. */
+  onStartOver?: () => void;
   advancedOn: boolean;
   onAdvancedChange: (next: boolean) => void;
   sampleRows: readonly SampleRow[];
@@ -321,10 +329,30 @@ export function CalculatedSimpleBody({
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:items-start">
       <div className="order-2 flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-start-1">
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-        />
+        <div className="flex items-center justify-between gap-2">
+          {simple.onStartOver ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11 text-xs xl:min-h-8"
+              disabled={saving}
+              onClick={() => {
+                setPointing(null);
+                simple.onStartOver?.();
+              }}
+            >
+              <ArrowLeft aria-hidden="true" className="size-3.5" />
+              Start over
+            </Button>
+          ) : (
+            <span />
+          )}
+          <AdvancedSwitch
+            checked={simple.advancedOn}
+            onChange={simple.onAdvancedChange}
+          />
+        </div>
 
         {draft.kind === "lookup" ? (
           <BuilderBlock kind="when" label="Show" state="active">
