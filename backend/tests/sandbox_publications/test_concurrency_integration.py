@@ -68,7 +68,7 @@ from tests.sandbox_designs.fixtures import sample_document
 from tests.sandbox_publications.support import bound_department, bound_module, publish_saved
 from tests.sandbox_record_triggers.support import (
     DocumentBaseline,
-    cleanup_committed_trigger,
+    cleanup_committed_publication,
     document_baseline,
 )
 
@@ -708,7 +708,7 @@ def _committed_publisher(pool_size: int, live_session: bool) -> Iterator[Publish
                     cleanup.delete(session)
                     cleanup.commit()
         if actor_id is not None and baseline is not None:
-            cleanup_committed_trigger(engine, actor_id=actor_id, baseline=baseline)
+            cleanup_committed_publication(engine, actor_id=actor_id, baseline=baseline)
         engine.dispose()
 
 

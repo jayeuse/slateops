@@ -46,7 +46,7 @@ from tests.sandbox_publications.support import (
     publish_structure,
 )
 from tests.sandbox_record_triggers.support import (
-    cleanup_committed_trigger,
+    cleanup_committed_publication,
     document_baseline,
 )
 
@@ -176,7 +176,7 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
             stored = db.get(Record, record_id)
             assert stored is not None and stored.data[title_key] == "After"
             assert db.scalar(select(Module.module_name).where(Module.id == module.id)) == (
-                "Requests"
+                "Service requests"
             )
             assert (
                 db.scalar(
@@ -202,7 +202,7 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
                     )
                     connection.execute(delete(Record).where(Record.id == record_id))
                     connection.execute(delete(AuditLog).where(AuditLog.entity_id == record_id))
-            cleanup_committed_trigger(
+            cleanup_committed_publication(
                 engine,
                 actor_id=actor_id,
                 module_id=module_id,
