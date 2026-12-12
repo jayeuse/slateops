@@ -282,7 +282,7 @@ def _purge_control_record(
     rows = impact.get("rows", [])
     history_count = (
         sum(
-            row.get("entity_type") in {"record_trigger_events", "record_trigger_runs"}
+            row.get("entity_type") == "record_events"
             for row in rows
             if isinstance(row, Mapping)
         )
