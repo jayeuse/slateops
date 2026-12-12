@@ -14,11 +14,11 @@ const guides: { href: string; title: string; tasks: RegExp[] }[] = [
     title: "Sandbox",
     tasks: [
       /department/i,
-      /build|design/i,
+      /canvas|Structure/,
       /Summary/,
-      /Save triggers/,
-      /current setup/,
-      /checkpoint first/,
+      /automation/i,
+      /structure only/,
+      /History/,
     ],
   },
   {
