@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -47,6 +48,7 @@ import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import { canManageOpenView } from "../domain/manage-access";
 import { parseOpenViewUrl, serializeOpenViewUrl } from "../domain/model";
 import { ruleSentenceParts } from "../domain/rule-words";
+import { DepartmentAutomationApprovals } from "./department-automation-approvals";
 import { SentencePartsText } from "./guard-message-preview";
 import { RuleRowStatusBadges } from "./module-rules-section";
 
@@ -92,6 +94,8 @@ export type DepartmentAutomationsBodyProps = {
   rules: readonly ModuleAutomation[];
   fieldsByModule?: Readonly<Record<string, readonly OpenViewDataSourceField[]>>;
   targetsByModule?: Readonly<Record<string, AutomationTargets | undefined>>;
+  /** The department's own approval block, above the module groups. */
+  approvals?: ReactNode;
   loading: boolean;
   error: unknown;
   region?: WorkspaceRegion;
@@ -108,6 +112,7 @@ export function DepartmentAutomationsBody({
   rules,
   fieldsByModule = {},
   targetsByModule = {},
+  approvals,
   loading,
   error,
   region,
@@ -179,146 +184,149 @@ export function DepartmentAutomationsBody({
           label="Loading department automations…"
           skeleton={<DepartmentRulesSkeleton />}
         >
-          {error ? (
-            <Alert
-              role="alert"
-              variant="destructive"
-              reference={apiErrorReference(error)}
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <span>Department automations could not load.</span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                onClick={onRetry}
+          <div className="flex min-w-0 flex-col gap-6 pb-4">
+            {approvals}
+            {error ? (
+              <Alert
+                role="alert"
+                variant="destructive"
+                reference={apiErrorReference(error)}
+                className="flex flex-wrap items-center justify-between gap-3"
               >
-                Try again
-              </Button>
-            </Alert>
-          ) : groups.length === 0 ? (
-            <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
-              <Zap
-                aria-hidden="true"
-                className="text-muted-foreground size-4 shrink-0"
-              />
-              <span className="font-medium">
-                No workflows in this department yet
-              </span>
-            </div>
-          ) : (
-            <div className="flex min-w-0 flex-col gap-6 pb-4">
-              {groups.map((group) => {
-                const groupHeadingId = `${id}-module-${group.moduleId}`;
-                return (
-                  <section
-                    key={group.moduleId}
-                    aria-labelledby={groupHeadingId}
-                    className="flex min-w-0 flex-col gap-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2
-                        id={groupHeadingId}
-                        data-slot="section-title"
-                        className="text-base font-semibold"
-                      >
-                        {group.moduleName}
-                      </h2>
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                      >
-                        <Link
-                          href={
-                            `${moduleAutomationsHref(group.moduleId)}&add=rule` as Route
-                          }
-                          aria-label={`Add a workflow in ${group.moduleName}`}
-                        >
-                          <Plus aria-hidden="true" />
-                          Add a workflow
-                        </Link>
-                      </Button>
-                    </div>
-
-                    {group.rules.length === 0 ? (
-                      <p className="bg-card/50 border-border text-muted-foreground rounded-[var(--radius)] border border-dashed px-4 py-3 text-sm">
-                        No workflows yet
-                      </p>
-                    ) : (
-                      <Card className="w-full min-w-0 self-auto overflow-hidden">
-                        <ul
-                          aria-label={`${group.moduleName} automations`}
-                          className="divide-border flex min-w-0 flex-col divide-y"
-                        >
-                          {group.rules.map((rule) => {
-                            const href = moduleAutomationsHref(rule.moduleId);
-                            const sentenceId = `${id}-rule-${rule.id}`;
-                            const parts = ruleSentenceParts(rule, {
-                              moduleName: group.moduleName,
-                              fields: fieldsByModule[rule.moduleId] ?? [],
-                              targets: targetsByModule[rule.moduleId],
-                            });
-                            return (
-                              <li key={rule.id} className="min-w-0">
-                                <Link
-                                  href={href as Route}
-                                  scroll={false}
-                                  aria-describedby={sentenceId}
-                                  className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 min-w-0 flex-col gap-2 px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                                >
-                                  <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                      <Zap
-                                        aria-hidden="true"
-                                        className="text-muted-foreground size-4 shrink-0"
-                                      />
-                                      <span className="min-w-0 truncate text-sm font-medium">
-                                        {rule.name}
-                                      </span>
-                                      <RuleRowStatusBadges
-                                        rule={rule}
-                                        region={region}
-                                      />
-                                    </div>
-                                    <SentencePartsText
-                                      id={sentenceId}
-                                      parts={parts}
-                                      className="text-xs leading-relaxed wrap-anywhere"
-                                    />
-                                  </div>
-                                  <span className="text-action-text inline-flex shrink-0 items-center gap-1 text-xs font-medium">
-                                    Open in {group.moduleName}
-                                    <ArrowRight
-                                      aria-hidden="true"
-                                      className="size-3.5"
-                                    />
-                                  </span>
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </Card>
-                    )}
-                  </section>
-                );
-              })}
-
-              {hasMore && onLoadMore ? (
+                <span>Department automations could not load.</span>
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 self-start xl:min-h-9"
-                  pending={loadingMore}
-                  pendingLabel="Loading more…"
-                  onClick={onLoadMore}
+                  className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                  onClick={onRetry}
                 >
-                  Load more workflows
+                  Try again
                 </Button>
-              ) : null}
-            </div>
-          )}
+              </Alert>
+            ) : groups.length === 0 ? (
+              <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+                <Zap
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 shrink-0"
+                />
+                <span className="font-medium">
+                  No workflows in this department yet
+                </span>
+              </div>
+            ) : (
+              <>
+                {groups.map((group) => {
+                  const groupHeadingId = `${id}-module-${group.moduleId}`;
+                  return (
+                    <section
+                      key={group.moduleId}
+                      aria-labelledby={groupHeadingId}
+                      className="flex min-w-0 flex-col gap-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2
+                          id={groupHeadingId}
+                          data-slot="section-title"
+                          className="text-base font-semibold"
+                        >
+                          {group.moduleName}
+                        </h2>
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                        >
+                          <Link
+                            href={
+                              `${moduleAutomationsHref(group.moduleId)}&add=rule` as Route
+                            }
+                            aria-label={`Add a workflow in ${group.moduleName}`}
+                          >
+                            <Plus aria-hidden="true" />
+                            Add a workflow
+                          </Link>
+                        </Button>
+                      </div>
+
+                      {group.rules.length === 0 ? (
+                        <p className="bg-card/50 border-border text-muted-foreground rounded-[var(--radius)] border border-dashed px-4 py-3 text-sm">
+                          No workflows yet
+                        </p>
+                      ) : (
+                        <Card className="w-full min-w-0 self-auto overflow-hidden">
+                          <ul
+                            aria-label={`${group.moduleName} automations`}
+                            className="divide-border flex min-w-0 flex-col divide-y"
+                          >
+                            {group.rules.map((rule) => {
+                              const href = moduleAutomationsHref(rule.moduleId);
+                              const sentenceId = `${id}-rule-${rule.id}`;
+                              const parts = ruleSentenceParts(rule, {
+                                moduleName: group.moduleName,
+                                fields: fieldsByModule[rule.moduleId] ?? [],
+                                targets: targetsByModule[rule.moduleId],
+                              });
+                              return (
+                                <li key={rule.id} className="min-w-0">
+                                  <Link
+                                    href={href as Route}
+                                    scroll={false}
+                                    aria-describedby={sentenceId}
+                                    className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 min-w-0 flex-col gap-2 px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                                  >
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                        <Zap
+                                          aria-hidden="true"
+                                          className="text-muted-foreground size-4 shrink-0"
+                                        />
+                                        <span className="min-w-0 truncate text-sm font-medium">
+                                          {rule.name}
+                                        </span>
+                                        <RuleRowStatusBadges
+                                          rule={rule}
+                                          region={region}
+                                        />
+                                      </div>
+                                      <SentencePartsText
+                                        id={sentenceId}
+                                        parts={parts}
+                                        className="text-xs leading-relaxed wrap-anywhere"
+                                      />
+                                    </div>
+                                    <span className="text-action-text inline-flex shrink-0 items-center gap-1 text-xs font-medium">
+                                      Open in {group.moduleName}
+                                      <ArrowRight
+                                        aria-hidden="true"
+                                        className="size-3.5"
+                                      />
+                                    </span>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </Card>
+                      )}
+                    </section>
+                  );
+                })}
+
+                {hasMore && onLoadMore ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 self-start xl:min-h-9"
+                    pending={loadingMore}
+                    pendingLabel="Loading more…"
+                    onClick={onLoadMore}
+                  >
+                    Load more workflows
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </div>
         </LoadingRegion>
       </div>
     </div>
@@ -548,6 +556,12 @@ export default function DepartmentAutomations() {
       rules={rules}
       fieldsByModule={fieldsByModule}
       targetsByModule={targetsByModule}
+      approvals={
+        <DepartmentAutomationApprovals
+          departmentId={effectiveDepartmentId}
+          enabled={Boolean(canManage && automationsReady && hasAutomations)}
+        />
+      }
       loading={rulesQuery.isPending || modulesQuery.isPending}
       error={rulesQuery.isError ? rulesQuery.error : null}
       region={displayRegion}

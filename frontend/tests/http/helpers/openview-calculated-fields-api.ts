@@ -39,6 +39,9 @@ export const calculatedFieldIds = {
   remaining: "00000000-0000-4000-8000-000000000c26",
   paylistLink: "00000000-0000-4000-8000-000000000c27",
   createdLink: "00000000-0000-4000-8000-000000000c28",
+  /** S8: a second department (Finance) with a Disbursement module. */
+  financeDepartment: "00000000-0000-4000-8000-000000000c30",
+  financeModule: "00000000-0000-4000-8000-000000000c34",
 } as const;
 
 export const calculatedFieldViewers: Record<
@@ -115,6 +118,8 @@ export type CalculatedFieldsApiOptions = {
   dependentForDelete?: { id: string; name: string } | null;
   /** S2: include Receivable module alongside Paylist in Payroll department. */
   includeReceivable?: boolean;
+  /** S8: include a Finance department with a Disbursement module. */
+  financeDepartment?: boolean;
   /** S2: active module views/data-sources default or both. */
   links?: readonly SeededDepartmentLink[];
   /** S2: D9 warnings returned by calculated-field-checks / create / update. */
@@ -486,6 +491,19 @@ export async function installCalculatedFieldsApi(
               is_deleted: false,
               performed_by: calculatedFieldIds.user,
             },
+            ...(options.financeDepartment
+              ? [
+                  {
+                    id: calculatedFieldIds.financeDepartment,
+                    department_name: "Finance",
+                    created_at: timestamp,
+                    updated_at: timestamp,
+                    deleted_at: null,
+                    is_deleted: false,
+                    performed_by: calculatedFieldIds.user,
+                  },
+                ]
+              : []),
           ],
           { limit: 100 },
         ),
@@ -506,6 +524,17 @@ export async function installCalculatedFieldsApi(
                 module_name: "Receivable",
                 department_id: calculatedFieldIds.department,
                 title_field_id: calculatedFieldIds.receivableName,
+                is_deleted: false,
+              },
+            ]
+          : []),
+        ...(options.financeDepartment
+          ? [
+              {
+                id: calculatedFieldIds.financeModule,
+                module_name: "Disbursement",
+                department_id: calculatedFieldIds.financeDepartment,
+                title_field_id: null,
                 is_deleted: false,
               },
             ]
@@ -553,6 +582,16 @@ export async function installCalculatedFieldsApi(
                     name: "Receivable",
                     department_id: calculatedFieldIds.department,
                     title_field_id: calculatedFieldIds.receivableName,
+                  },
+                ]
+              : []),
+            ...(options.financeDepartment
+              ? [
+                  {
+                    id: calculatedFieldIds.financeModule,
+                    name: "Disbursement",
+                    department_id: calculatedFieldIds.financeDepartment,
+                    title_field_id: null,
                   },
                 ]
               : []),

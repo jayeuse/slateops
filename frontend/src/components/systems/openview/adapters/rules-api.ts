@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
 import { isEditionRefusal } from "@/lib/api-errors";
+import { automationApprovalSummarySchema } from "./automation-approvals-api";
 import { type OpenViewPage, uuidSchema } from "./views-schemas";
 
 // Manager-added module automations (docs/specs/automations-engine.md section 6).
@@ -203,14 +204,20 @@ const wireCreateRecordActionSchema = z
     module_id: uuidSchema,
     link_field_id: uuidSchema.nullable().optional(),
     values: z.array(wireCreateRecordValueSchema).max(200).default([]),
+    // A1: the response marks an action whose target module is in another
+    // department; the editor tells the manager it saves off for approval.
+    cross_department: z.boolean().optional(),
   })
   .strict()
-  .transform(({ kind, module_id, link_field_id, values }) => ({
-    kind,
-    moduleId: module_id,
-    linkFieldId: link_field_id ?? null,
-    values,
-  }));
+  .transform(
+    ({ kind, module_id, link_field_id, values, cross_department }) => ({
+      kind,
+      moduleId: module_id,
+      linkFieldId: link_field_id ?? null,
+      values,
+      ...(cross_department ? { crossDepartment: true as const } : {}),
+    }),
+  );
 
 const wireNotifyActionSchema = z
   .object({
@@ -338,6 +345,7 @@ const automationResponseSchema = z
     repair: automationRepairSchema.nullable().optional(),
     position: z.number().int().min(0),
     last_run: automationLastRunSchema.nullable().optional(),
+    approvals: z.array(automationApprovalSummarySchema).default([]),
     created_at: timestampSchema,
     updated_at: timestampSchema,
     performed_by: uuidSchema.nullable(),
@@ -361,6 +369,7 @@ const automationResponseSchema = z
     repair: rule.repair ?? null,
     position: rule.position,
     lastRun: rule.last_run ?? null,
+    approvals: rule.approvals,
     createdAt: rule.created_at,
     updatedAt: rule.updated_at,
     performedBy: rule.performed_by,
@@ -464,16 +473,25 @@ const automationTargetModuleSchema = z
   .object({
     id: uuidSchema,
     name: z.string(),
+    // A1: the targets response now offers other departments' modules for the
+    // create-record action. Both fields stay optional so a response that omits
+    // them is still read, and absence means the automation's own department.
+    department_id: uuidSchema.optional(),
+    department_name: z.string().optional(),
     fields: z.array(automationTargetFieldSchema),
     links_to_this: z.array(automationTargetLinkSchema),
   })
   .strict()
-  .transform(({ id, name, fields, links_to_this }) => ({
-    id,
-    name,
-    fields,
-    linksToThis: links_to_this,
-  }));
+  .transform(
+    ({ id, name, fields, links_to_this, department_id, department_name }) => ({
+      id,
+      name,
+      ...(department_id ? { departmentId: department_id } : {}),
+      ...(department_name ? { departmentName: department_name } : {}),
+      fields,
+      linksToThis: links_to_this,
+    }),
+  );
 
 const automationTargetNamedSchema = z
   .object({
@@ -1259,6 +1277,7 @@ const automationConflictSchema = z
       "limit_reached",
       "automation_needs_repair",
       "poster_cannot_post",
+      "approval_required",
     ]),
     message: z.string(),
   })
@@ -1282,12 +1301,14 @@ export type ModuleAutomationRefusal =
         | "name_conflict"
         | "limit_reached"
         | "automation_needs_repair"
-        | "poster_cannot_post";
+        | "poster_cannot_post"
+        | "approval_required";
       code:
         | "name_conflict"
         | "limit_reached"
         | "automation_needs_repair"
-        | "poster_cannot_post";
+        | "poster_cannot_post"
+        | "approval_required";
       message: string;
     }
   | ({ kind: "automation_invalid" } & ModuleAutomationInvalidDetail);

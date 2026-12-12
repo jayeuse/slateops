@@ -3374,6 +3374,10 @@ export default function ServerBackedViewsWorkspace({
       if (refusal?.kind === "stale_automation") {
         void rulesQuery.refetch();
         message = "Someone changed this workflow. Reloaded the latest state.";
+      } else if (refusal?.kind === "approval_required") {
+        void rulesQuery.refetch();
+        message =
+          "This workflow needs another department's approval before it can turn on.";
       } else if (refusal) {
         message = refusal.message;
       }
@@ -4350,6 +4354,7 @@ export default function ServerBackedViewsWorkspace({
         <RuleEditor
           moduleId={ruleEditor.moduleId}
           moduleName={ruleEditor.moduleName}
+          departmentId={departmentId ?? undefined}
           allFields={allModuleFields}
           links={allLinks}
           modules={catalog ?? []}

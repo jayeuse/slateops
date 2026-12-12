@@ -129,6 +129,7 @@ function makeRule(overrides: Partial<ModuleAutomation> = {}): ModuleAutomation {
     repair: null,
     position: 0,
     lastRun: null,
+    approvals: [],
     createdAt: "2026-12-06T08:00:00Z",
     updatedAt: "2026-12-06T08:00:00Z",
     performedBy: null,

@@ -94,6 +94,7 @@ export function defaultActionForKind(
  */
 export function RuleActionsBlock({
   moduleName,
+  departmentId,
   draft,
   onDraftChange,
   allFields,
@@ -111,6 +112,8 @@ export function RuleActionsBlock({
   legend = true,
 }: {
   moduleName: string;
+  /** The module's own department; marks target modules of other departments (A1). */
+  departmentId?: string;
   draft: AutomationRuleDraft;
   onDraftChange: (next: AutomationRuleDraft) => void;
   allFields: readonly OpenViewDataSourceField[];
@@ -184,6 +187,7 @@ export function RuleActionsBlock({
 
       <RuleActionEditors
         moduleName={moduleName}
+        departmentId={departmentId}
         actions={draft.actions}
         allFields={allFields}
         targets={targets}

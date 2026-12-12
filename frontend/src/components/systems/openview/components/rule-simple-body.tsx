@@ -448,6 +448,7 @@ export function RuleSimpleBody(
         <BuilderBlock kind="then" state="active">
           <RuleActionsBlock
             moduleName={moduleName}
+            departmentId={props.departmentId}
             draft={draft}
             onDraftChange={onDraftChange}
             allFields={allFields}

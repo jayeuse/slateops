@@ -113,6 +113,8 @@ const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
 export type RuleEditorProps = {
   moduleId: string;
   moduleName: string;
+  /** The module's own department; marks target modules of other departments (A1). */
+  departmentId?: string;
   allFields: readonly OpenViewDataSourceField[];
   links?: readonly DepartmentLinkField[];
   modules?: readonly { id: string; name: string; departmentId?: string }[];
@@ -139,6 +141,8 @@ export type RuleEditorBodyProps = {
   mode: "create" | "edit";
   moduleId: string;
   moduleName: string;
+  /** The module's own department; marks target modules of other departments (A1). */
+  departmentId?: string;
   titleText: string;
   descriptionText: string;
   draft: AutomationRuleDraft;
@@ -196,6 +200,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
   const {
     mode,
     moduleName,
+    departmentId,
     titleText,
     descriptionText,
     draft,
@@ -872,6 +877,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
 
       <RuleActionsBlock
         moduleName={moduleName}
+        departmentId={departmentId}
         draft={draft}
         onDraftChange={onDraftChange}
         allFields={allFields}
@@ -997,6 +1003,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
 export function RuleEditor({
   moduleId,
   moduleName,
+  departmentId,
   allFields,
   links,
   modules,
@@ -1497,6 +1504,7 @@ export function RuleEditor({
           mode={mode}
           moduleId={moduleId}
           moduleName={moduleName}
+          departmentId={departmentId}
           titleText={titleText}
           descriptionText={descriptionText}
           draft={draft}

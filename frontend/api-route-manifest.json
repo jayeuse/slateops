@@ -1908,6 +1908,24 @@
     "path": "/api/records/aggregate-query"
   },
   {
+    "adapter": "frontend/src/components/systems/openview/adapters/automation-approvals-api.ts",
+    "function": "approveAutomationApproval",
+    "method": "POST",
+    "path": "/api/departments/{param}/automation-approvals/{param}/approve"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/automation-approvals-api.ts",
+    "function": "listAutomationApprovals",
+    "method": "GET",
+    "path": "/api/departments/{param}/automation-approvals"
+  },
+  {
+    "adapter": "frontend/src/components/systems/openview/adapters/automation-approvals-api.ts",
+    "function": "withdrawAutomationApproval",
+    "method": "DELETE",
+    "path": "/api/departments/{param}/automation-approvals/{param}"
+  },
+  {
     "adapter": "frontend/src/components/systems/openview/adapters/analytics-api.ts",
     "function": "queryOpenViewAggregateSnapshot",
     "method": "POST",
