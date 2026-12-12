@@ -12,7 +12,7 @@ from app.systems.sandbox.designs.schemas import SandboxDocument
 from operations.sample.actors import planned_access_level
 from operations.sample.board_text import post_text
 from operations.sample.controls.actions import plan_controls
-from operations.sample.packs.manufacturer import PACK
+from operations.sample.packs.manufacturer import PACK, automations
 from operations.sample.scenario import build_dataset
 from tests.operations.sample.test_sample_text import MARKERS, RESERVED_DOMAIN, RUN_MARKERS
 
@@ -86,8 +86,8 @@ def test_all_generated_plant_text_passes_the_marker_rule() -> None:
     values += [text for module in PACK.catalog.modules
                for text in (module.name, *(f.name for f in module.fields),
                             *(label for f in module.fields for label in f.options))]  # fmt: skip
-    document = SandboxDocument.model_validate(dataset.document)
-    values += [trigger.name for trigger in document.triggers]
+    SandboxDocument.model_validate(dataset.document)
+    values += [rule.name for rule in automations.AUTOMATIONS]
     assert [value for value in values if _marked(value) or RUN_MARKERS.search(value)] == []
     emails = [value for value in values if "@" in value and not value.startswith("@user:")]
     assert emails

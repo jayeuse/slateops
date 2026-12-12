@@ -19,7 +19,6 @@ from app.systems.sandbox.publications.preflight import (
 )
 from app.systems.sandbox.publications.rules import (
     _field_type,
-    _trigger_blockers,
     operational_config,
 )
 from app.systems.sandbox.records.router import _apply_creation_defaults
@@ -49,7 +48,6 @@ def test_registered_pack_has_no_design_or_publication_blocker(key):
     assert validate_document(document) == []
     assert structure_name_blockers(document) == []
     assert module_schema_blockers(document) == []
-    assert all(_trigger_blockers(document, trigger) == [] for trigger in document.triggers)
 
 
 def test_school_small_plan_is_complete_deterministic_and_authorized():
@@ -101,7 +99,7 @@ def test_school_small_plan_is_complete_deterministic_and_authorized():
         )
     summary = build_plan_summary(dataset)
     assert summary["operational_records"] == 1_241
-    assert summary["automation_count"] == summary["test_vector_count"] == 8
+    assert summary["automation_count"] == 7
     assert summary["planned_rejections"] == 16
 
 
@@ -216,8 +214,7 @@ def test_all_school_generated_text_passes_the_marker_rule():
             *(label for field in module.fields for label in field.options),
         )
     ]
-    document = SandboxDocument.model_validate(dataset.document)
-    values += [trigger.name for trigger in document.triggers]
+    SandboxDocument.model_validate(dataset.document)
     offenders = []
     for value in values:
         cleaned = RESERVED_DOMAIN.sub(" ", value)

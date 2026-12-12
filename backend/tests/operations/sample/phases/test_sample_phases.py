@@ -45,7 +45,6 @@ def test_seeded_phase_plan_is_complete_json_safe_and_does_not_change_sample_data
         copy.deepcopy(dataset.document),
         dataset.records,
         dataset.edges,
-        dataset.test_vectors,
     )
 
     actions = plan_phases(dataset)
@@ -92,7 +91,6 @@ def test_seeded_phase_plan_is_complete_json_safe_and_does_not_change_sample_data
     assert dataset.document == before[0]
     assert dataset.records == before[1]
     assert dataset.edges == before[2]
-    assert dataset.test_vectors == before[3]
 
 
 @pytest.mark.parametrize("pack_key", ("harbor", "school"))

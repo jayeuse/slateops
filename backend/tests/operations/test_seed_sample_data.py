@@ -60,10 +60,8 @@ def _workspace(**changes: object) -> dict[str, object]:
 def _document(**changes: object) -> dict[str, object]:
     document: dict[str, object] = {
         "kind": "slateops-sandbox",
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "design": {"departments": [], "modules": [], "relationships": [], "layout": {}},
-        "triggers": [],
-        "scenarios": [],
     }
     document.update(changes)
     return {"revision": 1, "document": document}
@@ -191,7 +189,7 @@ def test_api_read_follows_has_more_past_a_capped_total(tmp_path: Path) -> None:
     assert rows[-1] == {"id": "row-10049"}
 
 
-@pytest.mark.parametrize("flat", [False, True], ids=["standard-list", "trigger-runs"])
+@pytest.mark.parametrize("flat", [False, True], ids=["standard-list", "keyset"])
 def test_api_read_follows_the_cursor_where_the_route_gives_one(
     tmp_path: Path, flat: bool
 ) -> None:
@@ -429,15 +427,13 @@ def test_baseline_refuses_partial_workspace_or_sandbox_without_any_write() -> No
         _document(
             document={
                 "kind": "slateops-sandbox",
-                "schemaVersion": 4,
+                "schemaVersion": 5,
                 "design": {
                     "departments": [{"id": "partial"}],
                     "modules": [],
                     "relationships": [],
                     "layout": {},
                 },
-                "triggers": [],
-                "scenarios": [],
             }
         ),
     )
@@ -458,8 +454,7 @@ def test_plan_summary_reports_exact_profile_counts_and_fixed_supporting_catalogu
     assert summary["module_count"] == 24
     assert summary["relationship_definition_count"] == 26
     assert summary["relationship_edges"] == 1_780
-    assert summary["automation_count"] == 8
-    assert summary["test_vector_count"] == 8
+    assert summary["automation_count"] == 6
     assert summary["module_counts"]["stock_counts"] == 25
     assert summary["module_counts"]["customers"] == 15
     assert summary["supporting_counts"] == {

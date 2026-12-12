@@ -14,9 +14,9 @@ from datetime import date
 import pytest
 
 from app.systems.sandbox.automations.schemas import AutomationCreateRequest
-from operations.sample.blueprint import _option_id
+from operations.sample.blueprint import SampleDataset, _option_id
 from operations.sample.packs import automation_kit
-from operations.sample.packs.automation_kit import resolve_payload
+from operations.sample.packs.automation_kit import PackAutomation, resolve_payload
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.scenario import build_dataset
 
@@ -44,7 +44,7 @@ EXPECTED_DROPPED_SCHEDULES = {
 }
 
 
-def _rules(pack_key: str):  # type: ignore[no-untyped-def]
+def _rules(pack_key: str) -> tuple[PackAutomation, ...]:
     from operations.sample.packs.clinic import automations as clinic
     from operations.sample.packs.fmcg_distributor import automations as fmcg_distributor
     from operations.sample.packs.harbor import automations as harbor
@@ -65,7 +65,7 @@ def _rules(pack_key: str):  # type: ignore[no-untyped-def]
     return modules[pack_key].AUTOMATIONS
 
 
-def _dataset(pack_key: str):  # type: ignore[no-untyped-def]
+def _dataset(pack_key: str) -> SampleDataset:
     return build_dataset(
         "small", 42, anchor_date=date(2026, 9, 29), organization=get_pack(pack_key)
     )
