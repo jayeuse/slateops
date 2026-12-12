@@ -67,6 +67,17 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
   await dialog.getByRole("button", { name: "Add rule" }).click();
   await expect(dialog).toBeHidden();
   expect(ruleState.ruleCreates).toHaveLength(1);
+  // TOAST-1: the confirmation is a toast, not a card in the page.
+  await expect(
+    page
+      .getByLabel("Status messages")
+      .getByText("Notify manager on create created."),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Notify manager on create created." }),
+  ).toHaveCount(0);
 
   const rulesList = rulesRegion.getByRole("list", { name: "Paylist rules" });
   await expect(rulesList.getByText("Notify manager on create")).toBeVisible();

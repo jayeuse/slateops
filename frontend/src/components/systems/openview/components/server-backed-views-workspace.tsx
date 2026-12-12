@@ -441,6 +441,7 @@ import {
   useOpenViewDepartmentNames,
   useOpenViewSelectedFields,
 } from "../hooks/use-openview-catalog";
+import { toast } from "@/components/ui/toast";
 import { useErrorText } from "@/lib/use-error-text";
 import { listCountText } from "@/lib/list-pagination";
 
@@ -606,6 +607,10 @@ export default function ServerBackedViewsWorkspace({
     useState<PendingNavigation>(null);
   const [pendingAction, setPendingAction] = useState("");
   const [notice, setNotice] = useState("");
+  // Confirmations of calculated fields, links, guards and rules appear as a
+  // toast, so they never push the page content down.
+  const announce = (message: string) =>
+    toast.add({ title: message, type: "success" });
   const [actionErrorFailure, setActionError] = useErrorText();
   const actionError = actionErrorFailure?.message ?? "";
   const [saveOpen, setSaveOpen] = useState(false);
@@ -3162,7 +3167,7 @@ export default function ServerBackedViewsWorkspace({
     updatePresentationFieldVisibility(pendingCreatedField.field.id, true);
     setRecordChanges((value) => value + 1);
     if (outcome.statusMessage) {
-      setNotice(outcome.statusMessage);
+      announce(outcome.statusMessage);
     } else if (
       pendingCreatedField.focusHeader &&
       !isCardPresentation &&
@@ -3238,7 +3243,7 @@ export default function ServerBackedViewsWorkspace({
         queryKey: openViewKeys.relationshipFieldsAll(),
       }),
     ]);
-    setNotice(`${created.name} link added.`);
+    announce(`${created.name} link added.`);
   };
 
   const openAddGuard = (trigger: HTMLElement | null) => {
@@ -3271,7 +3276,7 @@ export default function ServerBackedViewsWorkspace({
     await queryClient.invalidateQueries({
       queryKey: openViewKeys.moduleGuards(saved.moduleId),
     });
-    setNotice(
+    announce(
       mode === "create" ? `${saved.name} created.` : `${saved.name} saved.`,
     );
   };
@@ -3323,7 +3328,7 @@ export default function ServerBackedViewsWorkspace({
       departmentId: departmentId ?? undefined,
       automationId: saved.id,
     });
-    setNotice(
+    announce(
       mode === "create" ? `${saved.name} created.` : `${saved.name} saved.`,
     );
   };
@@ -3355,7 +3360,7 @@ export default function ServerBackedViewsWorkspace({
         departmentId: departmentId ?? undefined,
         automationId: updated.id,
       });
-      setNotice(
+      announce(
         updated.enabled
           ? `${updated.name} turned on.`
           : `${updated.name} turned off.`,
@@ -4240,7 +4245,7 @@ export default function ServerBackedViewsWorkspace({
             );
           }
           setRecordChanges((value) => value + 1);
-          setNotice(statusMessage);
+          announce(statusMessage);
         }}
         onEditDependent={(dependent) => {
           if (!moduleId || !moduleName) return;
@@ -4337,7 +4342,7 @@ export default function ServerBackedViewsWorkspace({
               queryKey: openViewKeys.moduleGuards(targetModuleId),
             });
           }
-          setNotice(statusMessage);
+          announce(statusMessage);
         }}
         returnFocus={guardDeleteOpenerRef}
       />
@@ -4390,7 +4395,7 @@ export default function ServerBackedViewsWorkspace({
               departmentId: departmentId ?? undefined,
             });
           }
-          setNotice(statusMessage);
+          announce(statusMessage);
         }}
         returnFocus={ruleDeleteOpenerRef}
       />

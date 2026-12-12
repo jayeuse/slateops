@@ -92,7 +92,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   ).toBeChecked();
   await dialog.getByRole("button", { name: "Add link", exact: true }).click();
 
-  const addedDialog = page.getByRole("dialog", { name: "Link added" });
+  const addedDialog = page.getByRole("dialog", {
+    name: "Link added",
+    exact: true,
+  });
   await expect(addedDialog).toBeVisible();
   await addedDialog.getByRole("button", { name: "Done" }).click();
   await expect(addedDialog).toBeHidden();
@@ -540,7 +543,10 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
     .getByRole("button", { name: "Add link", exact: true })
     .click();
 
-  const addedDialog = page.getByRole("dialog", { name: "Link added" });
+  const addedDialog = page.getByRole("dialog", {
+    name: "Link added",
+    exact: true,
+  });
   await expect(addedDialog).toBeVisible();
   await expect(
     addedDialog.getByText(
