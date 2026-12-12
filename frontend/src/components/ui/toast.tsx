@@ -251,18 +251,18 @@ function ToastList() {
                   <X className="size-4" />
                 </Toast.Close>
               </Toast.Content>
-              {/* The notice's remaining life; with reduced motion it drains in steps. Hovering or focusing the stack
+              {/* The notice's remaining life; a linear drain, kept smooth with reduced motion because it is a timer, not decoration. Hovering or focusing the stack
                   pauses Base UI's timer, so the bar pauses with it. An error
                   stays until dismissed and shows none. */}
               {item.timeout && item.timeout > 0 ? (
                 <span
                   aria-hidden="true"
                   data-slot="toast-lifespan"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 overflow-hidden rounded-b-[var(--radius)] bg-current/15"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-[var(--radius)] bg-current/15"
                 >
                   <span
                     className={cn(
-                      "block h-full w-full origin-left [animation:toast-lifespan_linear_forwards] group-focus-within/toasts:[animation-play-state:paused] group-hover/toasts:[animation-play-state:paused] motion-reduce:[animation-timing-function:steps(12,end)]",
+                      "block h-full w-full origin-left [animation:toast-lifespan_linear_forwards] group-focus-within/toasts:[animation-play-state:paused] group-hover/toasts:[animation-play-state:paused]",
                       tinted
                         ? "bg-current opacity-60"
                         : item.type === "success"
