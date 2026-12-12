@@ -75,8 +75,6 @@ export type InstallGuardsApiOptions = CalculatedFieldsApiOptions & {
   guardListError?: boolean;
   guardRefusal?: { status: number; detail: unknown };
   includeStatusPathFields?: boolean;
-  /** Open the plain guard builder; by default the full form opens (Advanced on). */
-  plainBuilder?: boolean;
   groups?: readonly { id: string; name: string }[];
 };
 
@@ -296,11 +294,6 @@ export async function installGuardsApi(
       ]
     : [];
 
-  if (!options.plainBuilder) {
-    await page.addInitScript((key) => {
-      window.localStorage.setItem(key, "on");
-    }, `slateops-builder-advanced:${guardIds.user}`);
-  }
   await installCalculatedFieldsApi(page, {
     ...options,
     extraFields: [...(options.extraFields ?? []), ...statusExtraFields],

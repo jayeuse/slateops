@@ -49,7 +49,6 @@ import {
 import {
   autoGuardName,
   emptyConditionDraft,
-  guardFitsSimple,
   simpleGuardComplete,
 } from "../domain/guard-simple";
 import {
@@ -77,12 +76,7 @@ import {
   GuardMessagePreview,
   SentencePartsText,
 } from "./guard-message-preview";
-import {
-  AdvancedSwitch,
-  GuardSimpleBody,
-  type GuardSimpleOptions,
-} from "./guard-simple-body";
-import { useBuilderAdvanced } from "./use-builder-advanced";
+import { GuardSimpleBody, type GuardSimpleOptions } from "./guard-simple-body";
 import { useSampleRecord } from "./use-sample-record";
 import {
   emptyStatusMoveWho,
@@ -170,9 +164,8 @@ export type GuardEditorBodyProps = {
   showExamples?: boolean;
   onApplyExample?: (preset: GuardPresetDraft) => void;
   /** The plain builder's options; without them the full form always shows. */
-  simple?: GuardSimpleOptions;
+  simple?: Omit<GuardSimpleOptions, "conditionRows" | "statusPath">;
   /** True while the plain builder shows instead of the full form. */
-  simpleView?: boolean;
 };
 
 /** Presentational guard editor form inside the right-side guard panel. */
@@ -237,7 +230,6 @@ export function GuardEditorBody({
   showExamples = false,
   onApplyExample,
   simple,
-  simpleView = false,
 }: GuardEditorBodyProps) {
   const id = useId();
   const examplesLabelId = `${id}-examples`;
@@ -285,16 +277,51 @@ export function GuardEditorBody({
       ? getGuardPresets(allFields)
       : [];
 
+  const statusPath = (
+    <StatusPathMoves
+      statusFieldId={statusFieldId}
+      onStatusFieldChange={onStatusFieldChange ?? (() => {})}
+      statusFieldError={statusFieldError}
+      takenStatusFieldIds={takenStatusFieldIds}
+      moves={moves}
+      onMoveChange={onMoveChange ?? (() => {})}
+      onAddMove={onAddMove ?? (() => {})}
+      onRemoveMove={onRemoveMove ?? (() => {})}
+      movesError={movesError}
+      rowError={moveRowError}
+      allFields={allFields}
+      groups={groups}
+      targetsLoading={targetsLoading}
+      targetsError={targetsError}
+      onRetryTargets={onRetryTargets}
+      disabled={saving}
+      statusFieldRef={statusFieldRef}
+      rowFromRef={moveRowFromRef}
+    />
+  );
+
+  const conditionRows = (
+    <ConditionRows
+      match={match}
+      onMatchChange={onMatchChange}
+      conditions={conditions}
+      onConditionChange={(index, nextCond) => {
+        if (!isWhoConditionDraft(nextCond)) {
+          onConditionChange(index, nextCond);
+        }
+      }}
+      onAddCondition={onAddCondition}
+      onRemoveCondition={onRemoveCondition}
+      conditionsError={conditionsError}
+      allFields={allFields}
+      assignableUsers={assignableUsers}
+      disabled={saving}
+      firstConditionFieldRef={firstConditionFieldRef}
+    />
+  );
+
   const formFields = (
     <>
-      {simple ? (
-        <>
-          <AdvancedSwitch checked onChange={simple.onAdvancedChange} />
-          {simple.note ? (
-            <p className="text-muted-foreground text-xs">{simple.note}</p>
-          ) : null}
-        </>
-      ) : null}
       {examplePresets.length > 0 && onApplyExample ? (
         <div
           role="group"
@@ -416,26 +443,7 @@ export function GuardEditorBody({
       </div>
 
       {isStatusPath ? (
-        <StatusPathMoves
-          statusFieldId={statusFieldId}
-          onStatusFieldChange={onStatusFieldChange ?? (() => {})}
-          statusFieldError={statusFieldError}
-          takenStatusFieldIds={takenStatusFieldIds}
-          moves={moves}
-          onMoveChange={onMoveChange ?? (() => {})}
-          onAddMove={onAddMove ?? (() => {})}
-          onRemoveMove={onRemoveMove ?? (() => {})}
-          movesError={movesError}
-          rowError={moveRowError}
-          allFields={allFields}
-          groups={groups}
-          targetsLoading={targetsLoading}
-          targetsError={targetsError}
-          onRetryTargets={onRetryTargets}
-          disabled={saving}
-          statusFieldRef={statusFieldRef}
-          rowFromRef={moveRowFromRef}
-        />
+        statusPath
       ) : (
         <>
           {kind === "required_when" ? (
@@ -470,25 +478,7 @@ export function GuardEditorBody({
               ) : null}
             </div>
           ) : null}
-
-          <ConditionRows
-            match={match}
-            onMatchChange={onMatchChange}
-            conditions={conditions}
-            onConditionChange={(index, nextCond) => {
-              if (!isWhoConditionDraft(nextCond)) {
-                onConditionChange(index, nextCond);
-              }
-            }}
-            onAddCondition={onAddCondition}
-            onRemoveCondition={onRemoveCondition}
-            conditionsError={conditionsError}
-            allFields={allFields}
-            assignableUsers={assignableUsers}
-            disabled={saving}
-            firstConditionFieldRef={firstConditionFieldRef}
-          />
-
+          {conditionRows}
           <div ref={messageContainerRef} className="flex flex-col gap-1.5">
             <label htmlFor={messageId} className="text-xs font-medium">
               Message
@@ -509,7 +499,6 @@ export function GuardEditorBody({
               <FieldInlineAlert id={messageErrorId} message={messageError} />
             ) : null}
           </div>
-
           <div
             aria-labelledby={previewLabelId}
             className="flex flex-col gap-1.5"
@@ -562,7 +551,12 @@ export function GuardEditorBody({
 
   const primaryLabel = mode === "create" ? "Add check" : "Save changes";
 
-  if (simple && simpleView) {
+  if (simple) {
+    const plainSimple: GuardSimpleOptions = {
+      ...simple,
+      conditionRows,
+      statusPath,
+    };
     const complete = simpleGuardComplete(
       { kind, severity, match, requiredFieldId, conditions, message },
       allFields,
@@ -574,7 +568,7 @@ export function GuardEditorBody({
         closeDisabled={saving}
         saving={saving}
         primaryLabel={primaryLabel}
-        primaryDisabled={!complete}
+        primaryDisabled={kind !== "status_path" && !complete}
         hideFooter={!simple.started}
         pendingLabel="Saving…"
         onCancel={onCancel}
@@ -620,7 +614,7 @@ export function GuardEditorBody({
           onSubmit={onSubmit}
           nameContainerRef={nameContainerRef}
           messageContainerRef={messageContainerRef}
-          simple={simple}
+          simple={plainSimple}
         />
       </AutomationSheetFrame>
     );
@@ -771,11 +765,8 @@ export function GuardEditor({
   const [saving, setSaving] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [presetApplied, setPresetApplied] = useState(false);
-  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
-  const [escalated, setEscalated] = useState(false);
+  const [detailed, setDetailed] = useState(false);
   const [startedByCard, setStarted] = useState(mode === "edit");
-  const fitsSimple = guardFitsSimple({ kind, conditions });
-  const simpleView = !advancedPref && !escalated && fitsSimple;
 
   const targetsQuery = useQuery(
     ruleTargetsOptions(
@@ -831,7 +822,7 @@ export function GuardEditor({
   // Typing in the full form counts as started, so going back to the plain
   // builder never hides a draft behind the choose-first cards.
   const started = startedByCard || isDirty;
-  const sample = useSampleRecord(moduleId, allFields, simpleView && started);
+  const sample = useSampleRecord(moduleId, allFields, started);
 
   const showExamples =
     mode === "create" &&
@@ -892,7 +883,6 @@ export function GuardEditor({
     }
     const preset = getGuardPresets(allFields).find((item) => item.id === id);
     if (!preset) return;
-    if (id === "approval-path") setEscalated(true);
     handleApplyExample(preset.draft);
   };
 
@@ -916,13 +906,8 @@ export function GuardEditor({
     setMoveRowError(null);
     setFormError(null);
     setPresetApplied(false);
-    setEscalated(false);
+    setDetailed(false);
     setStarted(false);
-  };
-
-  const changeAdvanced = (next: boolean) => {
-    setAdvancedPref(next);
-    setEscalated(false);
   };
 
   const requestClose = () => {
@@ -983,12 +968,12 @@ export function GuardEditor({
 
     const trimmedName =
       name.trim() ||
-      (simpleView
-        ? autoGuardName(
+      (kind === "status_path"
+        ? ""
+        : autoGuardName(
             { kind, severity, match, requiredFieldId, conditions, message },
             allFields,
-          )
-        : "");
+          ));
     if (!trimmedName) {
       setNameError("Enter a check name.");
       focusNameInput()?.focus();
@@ -1239,21 +1224,13 @@ export function GuardEditor({
       : `Edit ${activeGuard?.name ?? ""} for everyone on ${moduleName}`;
   const descriptionText = `Checks run whenever anyone saves a ${moduleName} record.`;
 
-  const initialFocus = () =>
-    simpleView
-      ? undefined
-      : mode === "create"
-        ? focusNameInput()
-        : (firstConditionFieldRef.current ??
-          statusFieldRef.current ??
-          focusMessageInput() ??
-          focusNameInput());
+  const initialFocus = () => undefined;
 
   return (
     <>
       <AutomationSheet
         open={sheetOpen}
-        wide={simpleView}
+        wide
         dismissible={!saving && !confirmDiscardOpen && !closing}
         onOpenChange={(open) => {
           if (!open) requestClose();
@@ -1263,19 +1240,14 @@ export function GuardEditor({
         finalFocus={returnFocus}
       >
         <GuardEditorBody
-          simpleView={simpleView}
           simple={{
             started,
             onStart: startFromCard,
             onStartOver: mode === "create" ? startOver : undefined,
-            advancedOn: advancedPref,
-            onAdvancedChange: changeAdvanced,
             sampleRows: sample.rows,
             sampleLive: sample.live,
-            note:
-              !simpleView && !advancedPref && !fitsSimple
-                ? "This check uses options the plain view cannot show."
-                : undefined,
+            detailed,
+            onDetailedChange: setDetailed,
           }}
           mode={mode}
           moduleName={moduleName}

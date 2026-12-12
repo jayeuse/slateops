@@ -18,23 +18,7 @@ import {
 } from "../domain/link-simple";
 import { linkWhereItShowsParts } from "../domain/link-words";
 import { BuilderBlock } from "./builder-blocks";
-import { AdvancedSwitch } from "./guard-simple-body";
 import { SentencePartsText } from "./guard-message-preview";
-
-/** What the plain Connection builder needs beyond the full form's props. */
-export type ConnectionSimpleOptions = {
-  advancedOn: boolean;
-  onAdvancedChange: (next: boolean) => void;
-  /** False until a picture is chosen; Save waits for it. */
-  picked: boolean;
-  onPick: (shape: ConnectionShape) => void;
-  /** Flip which side of a one-to-many is the "one". */
-  onSwap: () => void;
-  /** The name used when the person types none. */
-  autoName: string;
-  /** Name of the module that will hold the link. */
-  ownerName: string;
-};
 
 const SHAPES: readonly { shape: ConnectionShape; title: string }[] = [
   { shape: "one-to-one", title: "One to one" },
@@ -82,8 +66,12 @@ function Picture({
  * form; the link is stored on the module that holds the "many".
  */
 export function ConnectionSimpleFields({
-  simple,
   moduleName,
+  ownerName,
+  autoName,
+  picked,
+  onPick,
+  onSwap,
   name,
   onNameChange,
   nameError,
@@ -98,8 +86,12 @@ export function ConnectionSimpleFields({
   formError,
   saving,
 }: {
-  simple: ConnectionSimpleOptions;
   moduleName: string;
+  ownerName: string;
+  autoName: string;
+  picked: boolean;
+  onPick: (shape: ConnectionShape) => void;
+  onSwap: () => void;
   name: string;
   onNameChange: (next: string) => void;
   nameError: string | null;
@@ -116,18 +108,13 @@ export function ConnectionSimpleFields({
 }) {
   const id = useId();
   const target = targetModules.find((mod) => mod.id === targetModuleId);
-  const shape = simple.picked
+  const shape = picked
     ? connectionShape(multipleTargets, multipleSources)
     : null;
   const openedHoldsOne = multipleTargets && !multipleSources;
 
   return (
     <>
-      <AdvancedSwitch
-        checked={simple.advancedOn}
-        onChange={simple.onAdvancedChange}
-      />
-
       <BuilderBlock
         kind="when"
         label="Connect to"
@@ -175,7 +162,7 @@ export function ConnectionSimpleFields({
       <BuilderBlock
         kind="then"
         label="How they relate"
-        state={target ? (simple.picked ? "done" : "active") : "dimmed"}
+        state={target ? (picked ? "done" : "active") : "dimmed"}
       >
         <div
           role="radiogroup"
@@ -195,7 +182,7 @@ export function ConnectionSimpleFields({
                   "hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 flex-col items-start gap-2 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2 disabled:opacity-60",
                   checked && "bg-action-tint border-action-text",
                 )}
-                onClick={() => simple.onPick(item.shape)}
+                onClick={() => onPick(item.shape)}
               >
                 <span className="text-sm font-semibold">{item.title}</span>
                 <Picture
@@ -215,7 +202,7 @@ export function ConnectionSimpleFields({
             size="sm"
             className="min-h-11 self-start text-xs xl:min-h-8"
             disabled={saving}
-            onClick={simple.onSwap}
+            onClick={onSwap}
           >
             <ArrowLeftRight aria-hidden="true" className="size-3.5" />
             Switch which side has one
@@ -223,7 +210,7 @@ export function ConnectionSimpleFields({
         ) : null}
       </BuilderBlock>
 
-      {simple.picked && target ? (
+      {picked && target ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-name`} className="text-xs font-medium">
             Name
@@ -234,15 +221,12 @@ export function ConnectionSimpleFields({
             maxLength={150}
             value={name}
             disabled={saving}
-            placeholder={simple.autoName}
+            placeholder={autoName}
             onChange={(event) => onNameChange(event.target.value)}
             aria-invalid={nameError ? true : undefined}
           />
           <SentencePartsText
-            parts={linkWhereItShowsParts(
-              name.trim() || simple.autoName,
-              simple.ownerName,
-            )}
+            parts={linkWhereItShowsParts(name.trim() || autoName, ownerName)}
             className="text-muted-foreground text-xs leading-relaxed"
           />
           {nameError ? (

@@ -19,6 +19,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Adding a workflow starts from plain choices and a sample record, with the same Advanced switch for the full form. (#151)
 - Adding a calculated field starts from plain choices and a sample record you point at, with the same Advanced switch for the full form. (#152)
 - Adding a connection starts from three pictures with your module names, and the Automations page now says Calculations, Connections, Checks and Workflows. (#153)
+- The Advanced switch is gone from the four builders: each shows one plain view, and the rarer controls sit under "More options". (#154)
 - Notices show a bar that counts down how long they stay, and an optional tinted, colored look; Automations confirmations use it. (#146)
 - Office: department managers can add rules to a module (when a record is created, edited or changes a field, check conditions, then set a field, create a record, notify people, post in a channel or add a Board card), try them on one record, and see each run. (#148)
 - System health gains owner-only Graphs and Logs & details views showing live CPU and memory, running processes, database connections, active jobs, slowest API routes, and recent API requests. (#135)

@@ -96,12 +96,9 @@ import {
   autoRuleName,
   blankRuleDraft,
   draftWithWhenField,
-  ruleFitsSimple,
   simpleRuleComplete,
 } from "../domain/rule-simple";
-import { useBuilderAdvanced } from "./use-builder-advanced";
 import { useSampleRecord } from "./use-sample-record";
-import { AdvancedSwitch } from "./guard-simple-body";
 import { RuleSimpleBody, type RuleSimpleOptions } from "./rule-simple-body";
 import { RuleActionsBlock, defaultActionForKind } from "./rule-actions-block";
 import { RuleTryPanel } from "./rule-try-panel";
@@ -190,9 +187,8 @@ export type RuleEditorBodyProps = {
   firstActionRef?: (node: HTMLElement | null) => void;
   titleAsPlainHeading?: boolean;
   /** The plain builder's options; without them the full form always shows. */
-  simple?: RuleSimpleOptions;
+  simple?: Omit<RuleSimpleOptions, "compareMode" | "compareTarget">;
   /** True while the plain builder shows instead of the full form. */
-  simpleView?: boolean;
 };
 
 /** Presentational rule editor form inside the right-side automation panel. */
@@ -246,7 +242,6 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
     firstActionRef,
     titleAsPlainHeading = false,
     simple,
-    simpleView = false,
   } = props;
   const id = useId();
   const examplesLabelId = `${id}-examples`;
@@ -456,16 +451,113 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
     });
   };
 
+  const compareMode =
+    draft.whenKind === "threshold-crossed" &&
+    draft.whenCondition &&
+    whenHasRight ? (
+      <div className="flex flex-col gap-1">
+        <label htmlFor={whenModeId} className="text-muted-foreground text-xs">
+          Compare to
+        </label>
+        <NativeSelect
+          id={whenModeId}
+          className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+          value={draft.whenCondition.rightMode}
+          disabled={saving}
+          onChange={(event) => {
+            const nextMode = event.target.value as
+              "literal" | "field" | "expression";
+            onDraftChange({
+              ...draft,
+              whenCondition: {
+                ...draft.whenCondition!,
+                rightMode: nextMode,
+                rightLiteral:
+                  nextMode === "literal"
+                    ? defaultGuardLiteralForField(selectedWhenField)
+                    : nextMode === "expression"
+                      ? draft.whenCondition!.rightLiteral
+                      : "",
+                rightFieldId:
+                  nextMode === "field" ? (whenCompareFields[0]?.id ?? "") : "",
+              },
+            });
+          }}
+        >
+          <NativeSelectOption value="literal">Value</NativeSelectOption>
+          <NativeSelectOption
+            value="field"
+            disabled={whenCompareFields.length === 0}
+          >
+            Another field
+          </NativeSelectOption>
+          {NUMERIC_TYPES.has(whenEffective) ? (
+            <NativeSelectOption value="expression">
+              Field expression
+            </NativeSelectOption>
+          ) : null}
+        </NativeSelect>
+      </div>
+    ) : null;
+
+  const compareTarget =
+    draft.whenKind === "threshold-crossed" &&
+    draft.whenCondition &&
+    whenHasRight ? (
+      draft.whenCondition.rightMode === "field" ? (
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={whenCompareId}
+            className="text-muted-foreground text-xs"
+          >
+            Compare field
+          </label>
+          <NativeSelect
+            id={whenCompareId}
+            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+            value={draft.whenCondition.rightFieldId}
+            disabled={saving}
+            onChange={(event) =>
+              onDraftChange({
+                ...draft,
+                whenCondition: {
+                  ...draft.whenCondition!,
+                  rightFieldId: event.target.value,
+                },
+              })
+            }
+          >
+            <NativeSelectOption value="">Select a field</NativeSelectOption>
+            {whenCompareFields.map((field) => (
+              <NativeSelectOption key={field.id} value={field.id}>
+                {field.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      ) : draft.whenCondition.rightMode === "expression" ? (
+        <RuleExpressionInput
+          id={whenExprId}
+          label="Limit expression"
+          value={draft.whenCondition.rightLiteral}
+          placeholder="{Budget} * 0.1"
+          numericFields={numericSourceFields}
+          disabled={saving}
+          onChange={(nextExpr) =>
+            onDraftChange({
+              ...draft,
+              whenCondition: {
+                ...draft.whenCondition!,
+                rightLiteral: nextExpr,
+              },
+            })
+          }
+        />
+      ) : null
+    ) : null;
+
   const formFields = (
     <>
-      {simple ? (
-        <>
-          <AdvancedSwitch checked onChange={simple.onAdvancedChange} />
-          {simple.note ? (
-            <p className="text-muted-foreground text-xs">{simple.note}</p>
-          ) : null}
-        </>
-      ) : null}
       {examplePresets.length > 0 && onApplyExample ? (
         <div
           role="group"
@@ -683,115 +775,11 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                     </NativeSelect>
                   </div>
 
-                  {whenHasRight ? (
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor={whenModeId}
-                        className="text-muted-foreground text-xs"
-                      >
-                        Compare to
-                      </label>
-                      <NativeSelect
-                        id={whenModeId}
-                        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                        value={draft.whenCondition.rightMode}
-                        disabled={saving}
-                        onChange={(event) => {
-                          const nextMode = event.target.value as
-                            "literal" | "field" | "expression";
-                          onDraftChange({
-                            ...draft,
-                            whenCondition: {
-                              ...draft.whenCondition!,
-                              rightMode: nextMode,
-                              rightLiteral:
-                                nextMode === "literal"
-                                  ? defaultGuardLiteralForField(
-                                      selectedWhenField,
-                                    )
-                                  : nextMode === "expression"
-                                    ? draft.whenCondition!.rightLiteral
-                                    : "",
-                              rightFieldId:
-                                nextMode === "field"
-                                  ? (whenCompareFields[0]?.id ?? "")
-                                  : "",
-                            },
-                          });
-                        }}
-                      >
-                        <NativeSelectOption value="literal">
-                          Value
-                        </NativeSelectOption>
-                        <NativeSelectOption
-                          value="field"
-                          disabled={whenCompareFields.length === 0}
-                        >
-                          Another field
-                        </NativeSelectOption>
-                        {NUMERIC_TYPES.has(whenEffective) ? (
-                          <NativeSelectOption value="expression">
-                            Field expression
-                          </NativeSelectOption>
-                        ) : null}
-                      </NativeSelect>
-                    </div>
-                  ) : null}
+                  {compareMode}
                 </div>
 
                 {whenHasRight ? (
-                  draft.whenCondition.rightMode === "field" ? (
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor={whenCompareId}
-                        className="text-muted-foreground text-xs"
-                      >
-                        Compare field
-                      </label>
-                      <NativeSelect
-                        id={whenCompareId}
-                        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
-                        value={draft.whenCondition.rightFieldId}
-                        disabled={saving}
-                        onChange={(event) =>
-                          onDraftChange({
-                            ...draft,
-                            whenCondition: {
-                              ...draft.whenCondition!,
-                              rightFieldId: event.target.value,
-                            },
-                          })
-                        }
-                      >
-                        <NativeSelectOption value="">
-                          Select a field
-                        </NativeSelectOption>
-                        {whenCompareFields.map((field) => (
-                          <NativeSelectOption key={field.id} value={field.id}>
-                            {field.name}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
-                    </div>
-                  ) : draft.whenCondition.rightMode === "expression" ? (
-                    <RuleExpressionInput
-                      id={whenExprId}
-                      label="Limit expression"
-                      value={draft.whenCondition.rightLiteral}
-                      placeholder="{Budget} * 0.1"
-                      numericFields={numericSourceFields}
-                      disabled={saving}
-                      onChange={(nextExpr) =>
-                        onDraftChange({
-                          ...draft,
-                          whenCondition: {
-                            ...draft.whenCondition!,
-                            rightLiteral: nextExpr,
-                          },
-                        })
-                      }
-                    />
-                  ) : (
+                  draft.whenCondition.rightMode === "literal" ? (
                     <div className="flex flex-col gap-1">
                       <label
                         htmlFor={whenValueId}
@@ -816,6 +804,8 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                         }
                       />
                     </div>
+                  ) : (
+                    compareTarget
                   )
                 ) : null}
 
@@ -949,7 +939,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
 
   const primaryLabel = mode === "create" ? "Add workflow" : "Save changes";
 
-  if (simple && simpleView) {
+  if (simple) {
     const complete = simpleRuleComplete(draft, {
       fields: allFields,
       linkedOperands,
@@ -975,6 +965,8 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
             ...simple,
             onWhenKindChange: updateWhenKind,
             onAddCondition: addCondition,
+            compareMode,
+            compareTarget,
           }}
         />
       </AutomationSheetFrame>
@@ -1129,10 +1121,7 @@ export function RuleEditor({
   const [draft, setDraft] = useState<AutomationRuleDraft>(initialState.draft);
   const [enabled, setEnabled] = useState<boolean>(initialState.enabled);
   const [presetApplied, setPresetApplied] = useState(false);
-  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
   const [startedByCard, setStarted] = useState(mode === "edit");
-  const fitsSimple = ruleFitsSimple(draft);
-  const simpleView = !advancedPref && fitsSimple;
 
   const [nameError, setNameError] = useState<string | null>(null);
   const [whenFieldError, setWhenFieldError] = useState<string | null>(null);
@@ -1174,7 +1163,7 @@ export function RuleEditor({
   // Typing in the full form counts as started, so going back to the plain
   // builder never hides a draft behind the choose-first cards.
   const started = startedByCard || isDirty;
-  const sample = useSampleRecord(moduleId, allFields, simpleView && started);
+  const sample = useSampleRecord(moduleId, allFields, started);
 
   const handleApplyExample = (presetDraft: RulePresetDraft) => {
     const next = applyRulePreset(
@@ -1346,7 +1335,7 @@ export function RuleEditor({
     setStaleConflict(false);
 
     const built = rulePayloadFromDraft(
-      simpleView && !draft.name.trim()
+      !draft.name.trim()
         ? {
             ...draft,
             name: autoRuleName(draft, {
@@ -1456,8 +1445,7 @@ export function RuleEditor({
         return firstActionElRef.current;
       }
     }
-    if (simpleView) return undefined;
-    return focusNameInput();
+    return undefined;
   };
 
   const tryPanel = (
@@ -1489,7 +1477,7 @@ export function RuleEditor({
     <>
       <AutomationSheet
         open={sheetOpen}
-        wide={simpleView}
+        wide
         dismissible={!saving && !confirmDiscardOpen && !closing}
         onOpenChange={(open) => {
           if (!open) requestClose();
@@ -1499,19 +1487,12 @@ export function RuleEditor({
         finalFocus={returnFocus}
       >
         <RuleEditorBody
-          simpleView={simpleView}
           simple={{
             started,
             onStart: startFromCard,
             onStartOver: mode === "create" ? startOver : undefined,
-            advancedOn: advancedPref,
-            onAdvancedChange: setAdvancedPref,
             sampleRows: sample.rows,
             sampleLive: sample.live,
-            note:
-              !simpleView && !advancedPref && !fitsSimple
-                ? "This workflow uses options the plain view cannot show."
-                : undefined,
           }}
           mode={mode}
           moduleId={moduleId}

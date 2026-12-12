@@ -1,8 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Filter, Play, Zap, type LucideIcon } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Filter,
+  Play,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** The three blocks every builder is made of, with one icon and colour each. */
@@ -77,5 +85,69 @@ export function BuilderBlock({
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * The one place for the rarer controls of a builder. Closed by default; a
+ * builder opens it (`defaultOpen`, `forceOpen`) when the person is already
+ * using something inside it or a refusal points at a control inside it.
+ */
+export function MoreOptions({
+  children,
+  defaultOpen = false,
+  forceOpen = false,
+}: {
+  children: ReactNode;
+  defaultOpen?: boolean;
+  forceOpen?: boolean;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(defaultOpen);
+  const shown = open || forceOpen;
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="min-h-11 self-start text-xs xl:min-h-8"
+        aria-expanded={shown}
+        aria-controls={id}
+        onClick={() => setOpen(!shown)}
+      >
+        More options
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("size-3.5 transition-transform", shown && "rotate-180")}
+        />
+      </Button>
+      <div id={id} hidden={!shown} className="flex flex-col gap-3">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Goes back to the choose-first cards of a new automation. */
+export function StartOverButton({
+  onClick,
+  disabled = false,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="min-h-11 self-start text-xs xl:min-h-8"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <ArrowLeft aria-hidden="true" className="size-3.5" />
+      Start over
+    </Button>
   );
 }

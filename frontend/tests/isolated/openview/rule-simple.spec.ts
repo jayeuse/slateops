@@ -4,7 +4,6 @@ import type { OpenViewDataSourceField } from "../../../src/components/systems/op
 import {
   autoRuleName,
   blankRuleDraft,
-  ruleFitsSimple,
   simpleRuleComplete,
 } from "../../../src/components/systems/openview/domain/rule-simple";
 import type { AutomationRuleDraft } from "../../../src/components/systems/openview/domain/rule-words";
@@ -48,31 +47,6 @@ test.describe("rule-simple", () => {
       name: "",
     };
     expect(simpleRuleComplete(draft, { fields })).toBe(true);
-  });
-
-  test("UX-3h: a limit compared with another field stays in the full form", () => {
-    const base = blankRuleDraft(notify);
-    expect(ruleFitsSimple(base)).toBe(true);
-    const limit: AutomationRuleDraft = {
-      ...base,
-      whenKind: "threshold-crossed",
-      whenFieldId: status.id,
-      whenCondition: {
-        id: "w",
-        leftFieldId: status.id,
-        operator: ">",
-        rightMode: "literal",
-        rightLiteral: "5",
-        rightFieldId: "",
-      },
-    };
-    expect(ruleFitsSimple(limit)).toBe(true);
-    expect(
-      ruleFitsSimple({
-        ...limit,
-        whenCondition: { ...limit.whenCondition!, rightMode: "field" },
-      }),
-    ).toBe(false);
   });
 
   test("UX-3i: a workflow with no name is named by its own sentence", () => {

@@ -1,6 +1,6 @@
 # Automations: builders for non-technical users (UX)
 
-> **Status: in progress (2026-12-12). UX1 (Check builder, #150), UX2 (Workflow builder, #151), UX3 (Calculation builder, #152) and UX4 (Connection builder, names everywhere) built.**
+> **Status: in progress (2026-12-12). UX1 (Check builder, #150), UX2 (Workflow builder, #151), UX3 (Calculation builder, #152) UX4 (Connection builder, names everywhere) and UX5 (the Advanced switch removed; one view per builder) built.**
 
 Presentation redesign of the four Automations builders (calculated field, link, guard, rule) so a person with weak tech skills finishes a common setup alone. The engine, payloads, `rule-words.ts`, `guard-words.ts` and the Build to Write round trip (AC-B2, AC-B3 of [automations-calculated-fields-ui](automations-calculated-fields-ui.md)) do not change.
 
@@ -38,8 +38,8 @@ Block names, same icon and color in every builder: **When** (Zap), **If** (Filte
 | UX-6 | Check: the sample record shows the real "Can't save" or warning banner with the user's message the moment the condition matches; a switch "Show a record that passes / fails" picks the sample. |
 | UX-7 | Workflow: the sample record shows before and after for each Then block. |
 | UX-8 | Connection: the user picks one of three pictures ("one to one", "one to many", "many to many") drawn with the real module names; the link is created on the module that holds the "many", whichever module the builder was opened from. |
-| UX-9 | Multiple conditions, any/all, extra actions, schedules and Write mode sit behind "More options", closed by default. |
-| UX-10 | An "Advanced" switch shows Write mode and every current control; the choice is remembered per person and device. Switching back shows a sentence only when the expression fits one; else "This uses advanced options, edit in Advanced mode." |
+| UX-9 | Multiple conditions, any/all, extra actions, schedules and Write mode sit behind "More options", closed by default. Each builder has one view; "More options" holds Name, On, the kind of check, comparing two fields or adding conditions (Check), Write (Calculation), Compare to (Workflow). |
+| UX-10 | There is no "Advanced" switch and no stored preference. A stored check or workflow that needs the rarer controls opens the same view with those controls shown in place (conditions in the If block, status moves in their own block, a field or formula limit in the When block). |
 | UX-11 | Every capability reachable today stays reachable (list in the PR description). |
 | UX-12 | Reduced motion (device or Appearance) shows no animation in any new element. |
 
@@ -48,7 +48,6 @@ Block names, same icon and color in every builder: **When** (Zap), **If** (Filte
 - Rule preview: `POST /modules/{id}/automation-trials` takes an unsaved draft and an optional `record_id`, writes nothing. UX-7 uses it. A module with no records uses the existing "sample" trial path or a client-built sample record.
 - Check preview: no dry-run route exists. UX-6 evaluates client-side for conditions over the sample record's own fields. A condition that needs linked or rolled-up values shows "Preview needs a saved record" and keeps Save available. No backend change.
 - Connection: `POST /modules/{module_id}/links` takes the owning module in the path and a same-department target, so the "many" side can own the link from either screen.
-- Advanced choice: browser storage keyed by person id, next to `appearance-preferences.ts`. No table.
 - Sample record: first live record the person can read, else a built record from field types. Linked-record titles keep the existing read check.
 
 ## 5. Layout decisions
@@ -62,7 +61,7 @@ Block names, same icon and color in every builder: **When** (Zap), **If** (Filte
 
 | Slice | Content | Gate |
 |---|---|---|
-| UX1 | Shared frame (wide sheet, block chain, sample record, field picker, outcome cards, Advanced switch) and the **Check** builder end to end | Owner reviews it live before UX2 starts |
+| UX1 | Shared frame (wide sheet, block chain, sample record, field picker, outcome cards, More options) and the **Check** builder end to end | Owner reviews it live before UX2 starts |
 | UX2 | Workflow builder | |
 | UX3 | Calculation builder | |
 | UX4 | Connection builder, department page words, empty states, naming everywhere | |
@@ -72,5 +71,5 @@ Proof per slice: isolated tests for sentence and sample-value logic; http specs 
 ## 7. Known limits
 
 - Check preview is client-side only for the record's own fields.
-- A person who knew "Guard" or "Rule" finds them as "Check" and "Workflow"; the Advanced switch and the old Write mode stay.
+- A person who knew "Guard" or "Rule" finds them as "Check" and "Workflow"; the old Write mode stays under "More options".
 - "Automatic action" was dropped as a name: every automation acts automatically. "Workflow" names the When, If, Then chain (owner decision, 2026-12-12).

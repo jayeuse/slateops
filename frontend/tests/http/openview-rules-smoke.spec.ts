@@ -116,7 +116,7 @@ test("manager views Rules section, toggles rule, opens editor and runs panel, an
   });
   await expect(addSheet).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await addSheet.getByRole("button", { name: "Cancel" }).click();
+  await addSheet.getByRole("button", { name: "Close" }).click();
   await expect(addSheet).toBeHidden();
 
   await page.getByRole("button", { name: "Runs for Flag high tax" }).click();

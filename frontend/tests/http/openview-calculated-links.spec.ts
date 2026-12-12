@@ -1,3 +1,4 @@
+import { switchToWrite } from "./helpers/openview-builders";
 import {
   expect,
   expectNoHorizontalScroll,
@@ -78,6 +79,10 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   await expect(dialog).toBeVisible();
 
   await dialog
+    .getByRole("combobox", { name: "Connect to" })
+    .selectOption(calculatedFieldIds.receivableModule);
+  await dialog.getByRole("radio", { name: "One to many" }).click();
+  await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Receivable");
   await expect(
@@ -85,15 +90,6 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
       "Where it shows: a Receivable picker on every Paylist record",
     ),
   ).toBeVisible();
-  await dialog
-    .getByRole("combobox", { name: "Target module" })
-    .selectOption(calculatedFieldIds.receivableModule);
-  await expect(
-    dialog.getByRole("radio", { name: "one Receivable record" }),
-  ).toBeChecked();
-  await expect(
-    dialog.getByRole("radio", { name: "many Paylist records" }),
-  ).toBeChecked();
   await dialog
     .getByRole("button", { name: "Add connection", exact: true })
     .click();
@@ -152,11 +148,12 @@ test("AC-5 link creation surfaces server 409 link_outside_department refusal inl
     name: "New connection on Paylist",
   });
   await dialog
+    .getByRole("combobox", { name: "Connect to" })
+    .selectOption(calculatedFieldIds.receivableModule);
+  await dialog.getByRole("radio", { name: "One to many" }).click();
+  await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Sales");
-  await dialog
-    .getByRole("combobox", { name: "Target module" })
-    .selectOption(calculatedFieldIds.receivableModule);
   await dialog
     .getByRole("button", { name: "Add connection", exact: true })
     .click();
@@ -206,10 +203,10 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
   });
   await expect(dialog).toBeVisible();
 
+  await switchToWrite(dialog);
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Remaining");
-  await dialog.getByRole("button", { name: "Write" }).click();
   const expression = dialog.getByRole("textbox", { name: "Expression" });
   const chips = dialog.getByRole("group", { name: "Insert a field" });
   const linked = dialog.getByRole("group", { name: "Linked records" });
@@ -217,6 +214,14 @@ test("AC-6 / D9 manager authors a rollup using Linked records chips and sees D9 
 
   await expect(funcs.getByRole("button", { name: "COUNT" })).toBeVisible();
   await chips.getByRole("button", { name: "{Budget}" }).click();
+  // The chip puts the caret after itself on the next frame; wait for it.
+  await expect
+    .poll(() =>
+      expression.evaluate(
+        (node) => (node as HTMLTextAreaElement).selectionStart,
+      ),
+    )
+    .toBe("{Budget}".length);
   await expression.press("End");
   await expression.pressSequentially(" - ");
   await linked.getByRole("button", { name: "SUM({Paylist → Salary})" }).click();
@@ -506,19 +511,8 @@ test("AC-N1 link editor header sentence updates live from missing target through
   });
   await expect(dialog).toBeVisible();
 
-  await expect(
-    dialog.getByText(
-      "Each Paylist record picks one target module record. A target module record can have many Paylist records.",
-    ),
-  ).toBeVisible();
-  await expect(
-    dialog.getByText(
-      "Where it shows: a link name picker on every Paylist record",
-    ),
-  ).toBeVisible();
-
   await dialog
-    .getByRole("combobox", { name: "Target module" })
+    .getByRole("combobox", { name: "Connect to" })
     .selectOption(calculatedFieldIds.receivableModule);
   await expect(
     dialog.getByText(
@@ -526,13 +520,10 @@ test("AC-N1 link editor header sentence updates live from missing target through
     ),
   ).toBeVisible();
 
-  await dialog
-    .getByRole("radio", { name: "several Receivable records" })
-    .click();
-  await dialog.getByRole("radio", { name: "one Paylist record" }).click();
+  await dialog.getByRole("radio", { name: "Many to many" }).click();
   await expect(
     dialog.getByText(
-      "Each Paylist record picks several Receivable records. A Receivable record can have one Paylist record.",
+      "Each Paylist record picks several Receivable records. A Receivable record can have many Paylist records.",
     ),
   ).toBeVisible();
 });
@@ -550,11 +541,9 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
     name: "New connection on Paylist",
   });
   await linkDialog
-    .getByRole("textbox", { name: "Name", exact: true })
-    .fill("Receivable");
-  await linkDialog
-    .getByRole("combobox", { name: "Target module" })
+    .getByRole("combobox", { name: "Connect to" })
     .selectOption(calculatedFieldIds.receivableModule);
+  await linkDialog.getByRole("radio", { name: "One to many" }).click();
   await linkDialog
     .getByRole("button", { name: "Add connection", exact: true })
     .click();
@@ -588,18 +577,6 @@ test("AC-N2 creating a link offers Add a total on target and opens the target Au
   await expect(
     calcDialog.getByRole("textbox", { name: "Name", exact: true }),
   ).toHaveValue("Total of Paylist");
-  await expect(
-    calcDialog.getByRole("radio", { name: "Calculate a value" }),
-  ).toBeChecked();
-  await expect(
-    calcDialog.getByRole("combobox", { name: "First value type" }),
-  ).toHaveValue("aggregate");
-  await expect(
-    calcDialog.getByRole("combobox", { name: "First linked calculation" }),
-  ).toHaveValue("SUM");
-  await expect(
-    calcDialog.getByRole("combobox", { name: "First linked field" }),
-  ).toHaveValue(calculatedFieldIds.salary);
   await expect(calcDialog.getByText("Example: Q4 Ops → 955000")).toBeVisible();
 
   await calcDialog.getByRole("button", { name: "Add calculation" }).click();

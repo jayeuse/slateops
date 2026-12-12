@@ -14,7 +14,6 @@ const url = `/openview?section=views&module=${calculatedFieldIds.module}&view=${
 async function openBuilder(page: Page) {
   const api = await installCalculatedFieldsApi(page, {
     includeReceivable: true,
-    plainBuilder: true,
   });
   await page.goto(url);
   await page.getByRole("button", { name: "Add connection" }).click();
@@ -115,25 +114,4 @@ test("UX-8 switching the side that has one stores the link on the other module",
       multiple_sources: true,
     },
   ]);
-});
-
-test("UX-10 the Advanced switch shows the full form with the same choice", async ({
-  page,
-}) => {
-  const { dialog } = await openBuilder(page);
-  await dialog
-    .getByRole("combobox", { name: "Connect to" })
-    .selectOption(calculatedFieldIds.receivableModule);
-  await dialog.getByRole("radio", { name: "One to one" }).click();
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
-
-  await expect(
-    dialog.getByRole("radio", { name: "one Receivable record" }),
-  ).toBeChecked();
-  await expect(
-    dialog.getByRole("radio", { name: "one Paylist record" }),
-  ).toBeChecked();
-
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
-  await expect(dialog.getByRole("radio", { name: "One to one" })).toBeChecked();
 });

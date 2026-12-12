@@ -1,3 +1,11 @@
+import {
+  chooseWhen,
+  startBlankWithSetField,
+  nameWorkflow,
+  openMoreOptions,
+  pickWhenField,
+  startWorkflowFromCard,
+} from "./helpers/openview-builders";
 import { expect, test } from "./helpers/test";
 import {
   installRulesApi,
@@ -32,13 +40,14 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
   });
   await expect(dialog).toBeVisible();
 
-  await dialog
-    .getByRole("button", {
-      name: "Start from example: Notify a person when a record is created",
-    })
-    .click();
-  await expect(dialog.getByText("Start from an example:")).toHaveCount(0);
-  await dialog.getByLabel("Name").fill("Notify manager on create");
+  await startWorkflowFromCard(
+    dialog,
+    "Notify a person when a record is created",
+  );
+  await expect(dialog.getByText("What should this workflow do?")).toHaveCount(
+    0,
+  );
+  await nameWorkflow(dialog, "Notify manager on create");
 
   const notifyGroup = dialog.getByRole("group", {
     name: "Action 1: Notify people",
@@ -284,7 +293,8 @@ test("AC-14 AC-16 editor adds create-record, post, and Board-card actions and sa
   });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel("Name").fill("Create, post, and track");
+  await startBlankWithSetField(dialog);
+  await nameWorkflow(dialog, "Create, post, and track");
 
   await dialog.getByRole("button", { name: "Add action" }).click();
   await page.getByRole("menuitem", { name: "Create a linked record" }).click();
@@ -472,6 +482,7 @@ test("AC-20 Needs repair shows the repair reason, refuses toggle with 409 automa
       "Tax was closed. Fix the broken reference and save to re-enable.",
     ),
   ).toBeVisible();
+  await openMoreOptions(dialog);
   await expect(dialog.getByRole("switch", { name: "Enabled" })).toBeDisabled();
   await expect(
     dialog.getByText("Save a valid workflow before switching it on."),
@@ -605,8 +616,8 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
   await expect(dialog).toBeVisible();
 
   await fieldsArrived;
-  await expect(dialog.getByText("Start from an example:")).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.getByText("What should this workflow do?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
 });
 
@@ -644,14 +655,12 @@ test("AC-SP13 AC-SP14 editor adds a Who made the change condition, previews Trie
   });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel("Name").fill("Approver status change");
-  await dialog.getByRole("radio", { name: "A field changes" }).click();
-  await dialog
-    .getByRole("group", { name: "When" })
-    .getByLabel("Field", { exact: true })
-    .selectOption(ruleIds.status);
+  await startBlankWithSetField(dialog);
+  await nameWorkflow(dialog, "Approver status change");
+  await chooseWhen(dialog, "field-changed");
+  await pickWhenField(dialog, "Status");
 
-  await dialog.getByRole("button", { name: "Add condition" }).click();
+  await dialog.getByRole("button", { name: "Only if…" }).click();
   const cond1 = dialog.getByRole("group", { name: "Condition 1" });
   await cond1.getByLabel("Field", { exact: true }).selectOption("__who__");
   await cond1.getByLabel("Operator").selectOption("is_field");
