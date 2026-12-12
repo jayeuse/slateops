@@ -1,6 +1,6 @@
 # Automations: cross-department approval and starter automations (S8, S9)
 
-> **Status: in progress (2026-12-12), PR 4 of the Automations plan ([plan](../plans/automations.md): D14, D17, AC-18, AC-25).**
+> **Status: built, in review (2026-12-12), PR 4 of the Automations plan ([plan](../plans/automations.md): D14, D17, AC-18, AC-25).**
 
 ## Outcome
 
