@@ -54,7 +54,6 @@ from app.systems.sandbox.record_triggers import worker as trigger_worker_mod
 from app.systems.sandbox.record_triggers.execution import claim_due_events, mark_claim_failed
 from app.systems.sandbox.record_triggers.models import (
     RecordTriggerEvent,
-    RecordTriggerRun,
     TriggerEventState,
 )
 from app.systems.sandbox.record_triggers.runner import execute_claim
@@ -68,7 +67,6 @@ from tests.licensing.support import development_public_key, install, license_tex
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 from tests.record_versions import record_version
-from tests.sandbox_record_triggers.support import option_id, publish_trigger
 
 pytestmark = pytest.mark.integration
 
@@ -390,46 +388,28 @@ def test_frozen_tax_and_linked_disbursement_with_audit_label(engine_world: _Engi
     assert audit.request_path == f"/internal/automations/{disb_rule_id}"
 
 
-def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorld) -> None:
-    """AC-11, AC-E2, AC-E3: trigger guard refusal fails without retry; rule A rolls back, B runs."""
+def test_guard_refusal_isolation_between_rules(engine_world: _EngineWorld) -> None:
+    """AC-11, AC-E3: a guard refusal fails rule A without retry; rule B on the event runs."""
 
     w = engine_world
-    actor, module, fields, trigger_def = publish_trigger(w.db)
-    status_field = fields["status"]
-    priority_field = fields["priority"]
-    req_num_field = fields["request-number"]
-    in_progress = option_id(status_field, "In progress")
-    low = option_id(priority_field, "Low")
-    high = option_id(priority_field, "High")
-
-    notes = Field(
-        org_id=module.org_id,
-        module_id=module.id,
-        name="Notes",
-        type=FieldType.TEXT,
-        required=False,
-        position=10,
-        config={},
-    )
-    w.db.add(notes)
-    w.db.flush()  # the id is assigned at flush; rule B stores it in its action
+    module = w.paylist
     guard = ModuleGuard(
         org_id=module.org_id,
         module_id=module.id,
         added_by_department_id=module.department_id,
-        name="No in progress",
+        name="No approved",
         kind="condition",
         severity="refuse",
         match="all",
         conditions=[
             {
-                "left": f"{{f:{status_field.id}}}",
+                "left": f"{{f:{w.status.id}}}",
                 "operator": "=",
-                "right": {"literal": in_progress},
+                "right": {"literal": "approved"},
             }
         ],
         required_field_id=None,
-        message="Cannot move to In progress",
+        message="Cannot move to Approved",
         enabled=True,
         position=0,
     )
@@ -440,14 +420,14 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
         name="Rule A sets blocked status",
         enabled=True,
         when_kind="field-changed",
-        when_field_id=priority_field.id,
+        when_field_id=w.salary.id,
         match="all",
         conditions=[],
         actions=[
             {
                 "kind": "set_field",
-                "field_id": str(status_field.id),
-                "value": {"literal": in_progress},
+                "field_id": str(w.status.id),
+                "value": {"literal": "approved"},
             }
         ],
         position=0,
@@ -459,11 +439,11 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
         name="Rule B sets notes",
         enabled=True,
         when_kind="field-changed",
-        when_field_id=priority_field.id,
+        when_field_id=w.salary.id,
         match="all",
         conditions=[],
         actions=[
-            {"kind": "set_field", "field_id": str(notes.id), "value": {"literal": "survived"}}
+            {"kind": "set_field", "field_id": str(w.notes.id), "value": {"literal": "survived"}}
         ],
         position=1,
     )
@@ -473,13 +453,9 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
     rec = create_record(
         RecordCreate(
             module_id=module.id,
-            data={
-                str(req_num_field.id): "REQ-GUARD",
-                str(priority_field.id): low,
-                str(status_field.id): option_id(status_field, "Open"),
-            },
+            data={str(w.status.id): "draft", str(w.salary.id): 0},
         ),
-        actor,
+        w.writer,
         w.db,
     )
     w.db.commit()
@@ -487,8 +463,8 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
 
     update_record(
         rec.id,
-        RecordUpdate(data={**rec.data, str(priority_field.id): high}),
-        actor,
+        RecordUpdate(data={**rec.data, str(w.salary.id): 1}),
+        w.writer,
         w.db,
         if_match=record_version(w.db, rec.id),
     )
@@ -502,18 +478,6 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
     event = w.db.get(RecordTriggerEvent, claim.id)
     assert event is not None and event.state == TriggerEventState.SUCCEEDED
 
-    trig_run = w.db.scalar(
-        select(RecordTriggerRun).where(
-            RecordTriggerRun.event_id == claim.id, RecordTriggerRun.trigger_id == trigger_def.id
-        )
-    )
-    assert trig_run is not None
-    assert trig_run.state == "failed"
-    assert trig_run.details == {
-        "reason": "guard_refused",
-        "message": "Refused by guard No in progress",
-    }
-
     run_a = w.db.scalar(
         select(AutomationRun).where(
             AutomationRun.event_id == claim.id, AutomationRun.automation_id == rule_a.id
@@ -526,28 +490,45 @@ def test_guard_refusal_isolation_and_trigger_savepoint(engine_world: _EngineWorl
     )
     assert run_a is not None
     assert run_a.state == "failed"
-    assert run_a.message == "Refused by guard No in progress"
+    assert run_a.message == "Refused by guard No approved"
     assert run_b is not None
     assert run_b.state == "succeeded", run_b.message
 
     rec = w.db.get(Record, rec.id)
 
     w.db.refresh(rec)
-    assert rec.data[str(status_field.id)] == option_id(status_field, "Open")
-    assert rec.data[str(notes.id)] == "survived"
+    assert rec.data[str(w.status.id)] == "draft"
+    assert rec.data[str(w.notes.id)] == "survived"
 
 
 def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _EngineWorld) -> None:
-    """AC-17, AC-E2: triggers then rules by position see earlier writes; depth & budget stop."""
+    """AC-17, AC-E2: rules run in position order and see earlier writes; depth and budget stop."""
 
     w = engine_world
-    actor, module, fields, _trigger_def = publish_trigger(w.db)
-    status_field = fields["status"]
-    priority_field = fields["priority"]
-    req_num_field = fields["request-number"]
-    high = option_id(priority_field, "High")
-    low = option_id(priority_field, "Low")
-    in_progress = option_id(status_field, "In progress")
+    module = add_module(w.db, w.dept, f"Order {uuid7().hex[-8:]}")
+    make_group_access(w.db, [w.writer], w.dept, module, level=AccessLevel.WRITE)
+    status_field = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Status",
+        type=FieldType.SELECT,
+        required=False,
+        position=0,
+        config={
+            "options": [{"id": "draft", "label": "Draft"}, {"id": "approved", "label": "Approved"}]
+        },
+    )
+    salary_field = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Salary",
+        type=FieldType.NUMBER,
+        required=False,
+        position=1,
+        config={},
+    )
+    w.db.add_all([status_field, salary_field])
+    w.db.flush()
 
     note_a = Field(
         org_id=module.org_id,
@@ -570,8 +551,27 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     w.db.add_all([note_a, note_b])
     w.db.flush()
 
-    # Trigger sets status=In progress; Rule 1 (pos 0) sees status=In progress and sets Note A;
-    # Rule 2 (pos 1) sees Note A from Rule 1 and sets Note B.
+    # Rule 0 sets the status; Rule 1 (pos 1) sees it and sets Note A;
+    # Rule 2 (pos 2) sees Note A from Rule 1 and sets Note B.
+    r0 = Automation(
+        org_id=module.org_id,
+        module_id=module.id,
+        added_by_department_id=module.department_id,
+        name="R0",
+        enabled=True,
+        when_kind="field-changed",
+        when_field_id=salary_field.id,
+        match="all",
+        conditions=[],
+        actions=[
+            {
+                "kind": "set_field",
+                "field_id": str(status_field.id),
+                "value": {"literal": "approved"},
+            }
+        ],
+        position=0,
+    )
     r1 = Automation(
         org_id=module.org_id,
         module_id=module.id,
@@ -579,17 +579,17 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         name="R1",
         enabled=True,
         when_kind="field-changed",
-        when_field_id=priority_field.id,
+        when_field_id=salary_field.id,
         match="all",
         conditions=[
             {
                 "left": f"{{f:{status_field.id}}}",
                 "operator": "=",
-                "right": {"literal": in_progress},
+                "right": {"literal": "approved"},
             }
         ],
         actions=[{"kind": "set_field", "field_id": str(note_a.id), "value": {"literal": "step1"}}],
-        position=0,
+        position=1,
     )
     r2 = Automation(
         org_id=module.org_id,
@@ -598,23 +598,19 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         name="R2",
         enabled=True,
         when_kind="field-changed",
-        when_field_id=priority_field.id,
+        when_field_id=salary_field.id,
         match="all",
         conditions=[{"left": f"{{f:{note_a.id}}}", "operator": "=", "right": {"literal": "step1"}}],
         actions=[{"kind": "set_field", "field_id": str(note_b.id), "value": {"literal": "step2"}}],
-        position=1,
+        position=2,
     )
-    w.db.add_all([r1, r2])
+    w.db.add_all([r0, r1, r2])
     rec = create_record(
         RecordCreate(
             module_id=module.id,
-            data={
-                str(req_num_field.id): "REQ-ORDER",
-                str(priority_field.id): low,
-                str(status_field.id): option_id(status_field, "Open"),
-            },
+            data={str(status_field.id): "draft", str(salary_field.id): 0},
         ),
-        actor,
+        w.writer,
         w.db,
     )
     w.db.commit()
@@ -622,8 +618,8 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
 
     update_record(
         rec.id,
-        RecordUpdate(data={**rec.data, str(priority_field.id): high}),
-        actor,
+        RecordUpdate(data={**rec.data, str(salary_field.id): 1}),
+        w.writer,
         w.db,
         if_match=record_version(w.db, rec.id),
     )
@@ -635,10 +631,10 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     w.db.commit()
     rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
-    assert rec.data[str(status_field.id)] == in_progress
+    assert rec.data[str(status_field.id)] == "approved"
     assert rec.data[str(note_a.id)] == "step1"
     assert rec.data[str(note_b.id)] == "step2"
-    # 1 trigger action + 2 rule actions = 3 from shared 100 budget.
+    # 3 rule actions = 3 from the shared 100 budget.
     ev = w.db.get(RecordTriggerEvent, first_claim.id)
     assert ev is not None and ev.action_budget == 97
 
@@ -646,13 +642,9 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     budget_rec = create_record(
         RecordCreate(
             module_id=module.id,
-            data={
-                str(req_num_field.id): "REQ-BUDGET",
-                str(priority_field.id): low,
-                str(status_field.id): option_id(status_field, "Open"),
-            },
+            data={str(status_field.id): "draft", str(salary_field.id): 0},
         ),
-        actor,
+        w.writer,
         w.db,
     )
     w.db.flush()
@@ -663,14 +655,14 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         name="Needs two budget",
         enabled=True,
         when_kind="field-changed",
-        when_field_id=priority_field.id,
+        when_field_id=salary_field.id,
         match="all",
         conditions=[],
         actions=[
             {"kind": "set_field", "field_id": str(note_a.id), "value": {"literal": "x"}},
             {"kind": "set_field", "field_id": str(note_b.id), "value": {"literal": "y"}},
         ],
-        position=2,
+        position=3,
     )
     w.db.add(r_two_actions)
     w.db.flush()
@@ -679,9 +671,9 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         record_id=budget_rec.id,
         module_id=module.id,
         event_kind="field-changed",
-        changed_field_ids=[str(priority_field.id)],
-        values={str(priority_field.id): high},
-        previous_values={str(priority_field.id): low},
+        changed_field_ids=[str(salary_field.id)],
+        values={str(salary_field.id): 1},
+        previous_values={str(salary_field.id): 0},
         depth=0,
         action_budget=1,  # Less than the 2 actions that r_two_actions needs.
         state=TriggerEventState.PENDING,

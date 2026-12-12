@@ -1,4 +1,4 @@
-"""A trigger run and a link write take module, field and record locks in one order."""
+"""An automation run and a link write take module, field and record locks in one order."""
 
 import os
 import threading
@@ -9,31 +9,28 @@ from sqlalchemy import Engine, create_engine, delete, select
 from uuid6 import uuid7
 
 from app.core.database.session import AuditSession
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.audit.models import AuditLog
+from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.automations.models import Automation, AutomationRun
+from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers.execution import claim_due_events
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, RecordTriggerRun
+from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
 from app.systems.sandbox.record_triggers.runner import execute_claim
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.records.router import create_record, update_record
-from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from app.systems.sandbox.relationships.service import create_relationship
 from tests.postgres_runtime import assert_runner_database_url
 from tests.race_support import WAIT, StatementPause, wait_until_waiting
-from tests.record_versions import record_version
+from tests.rbac.support import add_department, add_module
 from tests.relationships_integration.relationships_integration_support import _set_request
-from tests.sandbox_record_triggers.support import (
-    cleanup_committed_trigger,
-    document_baseline,
-    option_id,
-    publish_trigger,
-)
 
 pytestmark = pytest.mark.integration
 
-def test_a_trigger_run_and_a_link_to_its_record_both_commit() -> None:
+def test_an_automation_run_and_a_link_to_its_record_both_commit() -> None:
     # School Standard 47ae8ca0 had 2 deadlocks. The worker locks the module's fields and
     # the record, then updates its event row a second time. That row version is its own,
     # so PostgreSQL rechecks the event's foreign keys and takes FOR KEY SHARE on the
@@ -51,16 +48,55 @@ def test_a_trigger_run_and_a_link_to_its_record_both_commit() -> None:
     threads: list[threading.Thread] = []
     try:
         with AuditSession(bind=engine, expire_on_commit=False) as db:
-            baseline = document_baseline(db)
-            actor, module, fields, definition = publish_trigger(db)
-            db.commit()
-            cleanup = (actor.id, module.id, definition.id)
-            source_module = Module(
-                org_id=module.org_id,
-                department_id=module.department_id, module_name=f"Lock order {uuid7()}"
+            db.info[AUDIT_CONTEXT_KEY] = AuditContext(
+                performed_by=None,
+                request_id=uuid7(),
+                request_method="TEST",
+                request_path="/internal/test/lock-order",
             )
-            db.add(source_module)
+            dept = add_department(db, f"Lock order {uuid7()}")
+            module = add_module(db, dept, f"Requests {uuid7()}")
+            priority = Field(
+                org_id=module.org_id,
+                module_id=module.id,
+                name="Priority",
+                type=FieldType.TEXT,
+                required=False,
+                position=0,
+                config={},
+            )
+            status = Field(
+                org_id=module.org_id,
+                module_id=module.id,
+                name="Status",
+                type=FieldType.TEXT,
+                required=False,
+                position=1,
+                config={},
+            )
+            db.add_all([priority, status])
             db.flush()
+            db.add(
+                Automation(
+                    org_id=module.org_id,
+                    module_id=module.id,
+                    added_by_department_id=dept.id,
+                    name="Set in progress",
+                    enabled=True,
+                    when_kind="field-changed",
+                    match="all",
+                    conditions=[],
+                    actions=[
+                        {
+                            "kind": "set_field",
+                            "field_id": str(status.id),
+                            "value": {"literal": "In progress"},
+                        }
+                    ],
+                    position=0,
+                )
+            )
+            source_module = add_module(db, dept, f"Lock order {uuid7()}")
             link_field = Field(
                 org_id=source_module.org_id,
                 module_id=source_module.id,
@@ -75,45 +111,38 @@ def test_a_trigger_run_and_a_link_to_its_record_both_commit() -> None:
             )
             source = Record(org_id=source_module.org_id, module_id=source_module.id, data={})
             db.add_all([link_field, source])
-            db.commit()
+            db.flush()
             link_ids = {"module": source_module.id, "field": link_field.id, "source": source.id}
-            target = create_record(
-                RecordCreate(
-                    module_id=module.id,
-                    data={
-                        str(fields["request-number"].id): "REQ-LOCK",
-                        str(fields["priority"].id): option_id(fields["priority"], "Low"),
-                        str(fields["status"].id): option_id(fields["status"], "Open"),
-                    },
-                ),
-                actor,
-                db,
+            cleanup = (module.org_id, module.id, source_module.id)
+            target = Record(
+                org_id=module.org_id,
+                module_id=module.id,
+                data={str(priority.id): "Low", str(status.id): "Open"},
             )
-            link_ids["target"] = target.id
-            # The record-created event matches no trigger; run it so only the edit remains.
+            db.add(target)
+            db.flush()
+            enqueue_record_event(db, target, previous=None)
+            db.commit()
+            # The record-created event matches no rule; run it so only the edit remains.
             created_claims = claim_due_events(db)
             db.commit()
             for claim in created_claims:
                 execute_claim(db, claim)
                 db.commit()
-            update_record(
-                target.id,
-                RecordUpdate(
-                    data={
-                        **target.data,
-                        str(fields["priority"].id): option_id(fields["priority"], "High"),
-                    }
-                ),
-                actor,
-                db,
-                if_match=record_version(db, target.id),
-            )
+            previous = dict(target.data)
+            target.data = {**target.data, str(priority.id): "High"}
+            db.flush()
+            enqueue_record_event(db, target, previous=previous)
             claims = claim_due_events(db)
             db.commit()
             assert len(claims) == 1
+            link_ids["target"] = target.id
+            link_ids["priority"] = priority.id
+            link_ids["status"] = status.id
 
         link_pid: list[int] = []
         outcomes: dict[str, object] = {}
+
         pause = StatementPause(worker_engine, "UPDATE RECORD_TRIGGER_EVENTS SET VALUES")
 
         def run_worker() -> None:
@@ -158,9 +187,7 @@ def test_a_trigger_run_and_a_link_to_its_record_both_commit() -> None:
         with AuditSession(bind=engine) as db:
             record = db.get(Record, link_ids["target"])
             assert record is not None
-            assert record.data[str(fields["status"].id)] == option_id(
-                fields["status"], "In progress"
-            )
+            assert record.data[str(link_ids["status"])] == "In progress"
             assert db.scalar(
                 select(RelationshipEdge.id).where(RelationshipEdge.field_id == link_ids["field"])
             )
@@ -173,35 +200,27 @@ def test_a_trigger_run_and_a_link_to_its_record_both_commit() -> None:
             pause.remove()
         worker_engine.dispose()
         if cleanup is not None:
-            actor_id, module_id, definition_id = cleanup
-            _remove_link_rows(engine, module_id, definition_id, link_ids)
-            cleanup_committed_trigger(
-                engine,
-                actor_id=actor_id,
-                module_id=module_id,
-                definition_id=definition_id,
-                baseline=baseline,
-            )
+            org_id, module_id, source_module_id = cleanup
+            _remove_lock_rows(engine, org_id, module_id, source_module_id, link_ids)
         engine.dispose()
 
 
-def _remove_link_rows(
-    engine: Engine, module_id: UUID, definition_id: UUID, ids: dict[str, UUID]
+def _remove_lock_rows(
+    engine: Engine, org_id: UUID, module_id: UUID, source_module_id: UUID, ids: dict[str, UUID]
 ) -> None:
-    """Remove the rows this test added beside the published trigger, children first."""
+    """Remove the rows this test added beside the automation, children first."""
 
     with engine.begin() as connection:
         module_events = select(RecordTriggerEvent.id).where(
-            RecordTriggerEvent.module_id == module_id
+            RecordTriggerEvent.module_id.in_([module_id, source_module_id])
         )
         connection.execute(
-            delete(RecordTriggerRun).where(
-                (RecordTriggerRun.trigger_id == definition_id)
-                | RecordTriggerRun.event_id.in_(module_events)
+            delete(AutomationRun).where(AutomationRun.event_id.in_(module_events))
+        )
+        connection.execute(
+            delete(RecordTriggerEvent).where(
+                RecordTriggerEvent.module_id.in_([module_id, source_module_id])
             )
-        )
-        connection.execute(
-            delete(RecordTriggerEvent).where(RecordTriggerEvent.module_id == module_id)
         )
         edge_ids = []
         if "field" in ids:
@@ -216,8 +235,14 @@ def _remove_link_rows(
             connection.execute(delete(Field).where(Field.id == ids["field"]))
         record_ids = [ids[key] for key in ("source", "target") if key in ids]
         connection.execute(delete(Record).where(Record.id.in_(record_ids)))
-        if "module" in ids:
-            connection.execute(delete(Module).where(Module.id == ids["module"]))
+        connection.execute(delete(Field).where(Field.module_id.in_([module_id, source_module_id])))
+        connection.execute(
+            delete(Automation).where(Automation.module_id.in_([module_id, source_module_id]))
+        )
+        connection.execute(delete(Module).where(Module.id.in_([module_id, source_module_id])))
         connection.execute(
             delete(AuditLog).where(AuditLog.entity_id.in_([*ids.values(), *edge_ids]))
         )
+        connection.execute(delete(AuditLog).where(AuditLog.org_id == org_id))
+        connection.execute(delete(Department).where(Department.org_id == org_id))
+        connection.execute(delete(WorkspaceProfile).where(WorkspaceProfile.id == org_id))

@@ -10,13 +10,7 @@ from fastapi import FastAPI
 from uuid6 import uuid7
 
 import app.main as main
-from app.systems.sandbox.fields.models import FieldType
 from app.systems.sandbox.record_triggers.execution import ClaimedTriggerEvent
-from app.systems.sandbox.record_triggers.runner import (
-    _compare,
-    _conditions_match,
-    _trigger_matches,
-)
 from app.systems.sandbox.record_triggers.worker import TriggerWorker
 
 
@@ -45,55 +39,6 @@ def test_stop_reports_when_a_worker_did_not_join() -> None:
     worker._threads = [SimpleNamespace(join=lambda **_kwargs: None, is_alive=lambda: True)]  # type: ignore[list-item]
 
     assert not worker.stop()
-
-
-def test_runtime_comparisons_allow_null_equality_without_evaluating_ordering() -> None:
-    assert _compare(None, "=", None)
-    assert _compare(None, "!=", "value")
-    assert not _compare(None, ">", 1)
-
-
-def test_datetime_thresholds_compare_instants_instead_of_iso_text() -> None:
-    field_id = uuid7()
-    definition = SimpleNamespace(
-        id=uuid7(),
-        event_kind="threshold-crossed",
-        trigger_field_id=field_id,
-        trigger_value_kind="literal",
-        trigger_literal_value={"value": "2025-01-01T00:00:00Z"},
-        trigger_value_field_id=None,
-        trigger_operator=">=",
-    )
-    event = SimpleNamespace(
-        event_kind="field-changed",
-        scheduled_trigger_id=None,
-        changed_field_ids=[str(field_id)],
-        values={str(field_id): "2025-01-01T01:00:00+02:00"},
-        previous_values={str(field_id): "2024-12-31T22:00:00Z"},
-    )
-    fields = {field_id: SimpleNamespace(id=field_id, type=FieldType.DATETIME)}
-
-    assert not _trigger_matches(event, definition, fields)
-    assert _compare(
-        "2025-01-01T00:00:00Z",
-        "=",
-        "2025-01-01T00:00:00+00:00",
-        FieldType.DATETIME,
-    )
-    condition = SimpleNamespace(
-        field_id=field_id,
-        operator="<",
-        value_kind="literal",
-        literal_value={"value": "2025-01-01T00:00:00Z"},
-        value_field_id=None,
-    )
-    assert _conditions_match(
-        SimpleNamespace(data={str(field_id): "2025-01-01T01:00:00+02:00"}),
-        SimpleNamespace(condition_operator="all"),
-        [condition],
-        fields,
-    )
-
 
 def test_claim_failure_logs_context_and_increases_the_next_idle_wait(monkeypatch) -> None:
     worker = TriggerWorker(SimpleNamespace(environment="development", trigger_workers=1))
@@ -132,7 +77,6 @@ def test_claim_retry_delay_caps_and_resets_after_a_successful_claim_pass(monkeyp
     monkeypatch.setattr(
         "app.systems.sandbox.record_triggers.worker.AuditSession", Mock(return_value=session)
     )
-    monkeypatch.setattr("app.systems.sandbox.record_triggers.worker.enqueue_due_schedules", Mock())
     monkeypatch.setattr(
         "app.systems.sandbox.record_triggers.worker.claim_due_events", Mock(return_value=[])
     )
@@ -278,7 +222,6 @@ def test_worker_dispatches_time_events_and_isolates_time_enqueue_failures(
     monkeypatch.setattr(trigger_worker, "get_engine", Mock())
     monkeypatch.setattr(trigger_worker, "AuditSession", Mock(return_value=session))
     monkeypatch.setattr(trigger_worker, "active_organization_ids", lambda _e: [org_fail, org_ok])
-    monkeypatch.setattr(trigger_worker, "schedule_definitions", lambda _db: [])
 
     logged: list[dict[str, object]] = []
     monkeypatch.setattr(trigger_worker, "log_event", lambda *a, **k: logged.append({"a": a, **k}))
@@ -295,10 +238,9 @@ def test_worker_dispatches_time_events_and_isolates_time_enqueue_failures(
     worker = TriggerWorker(SimpleNamespace(environment="development", trigger_workers=1))
     monkeypatch.setattr(worker, "hand", lambda orgs: handed.append(orgs))
 
-    worker._refresh_definitions()
+    worker._refresh_time_work()
 
     assert handed == [frozenset({org_ok})]
-    assert set(worker._definitions) == {org_fail, org_ok}
     assert any(entry.get("reason_code") == "automation_time_enqueue_failed" for entry in logged)
 
     time_calls: list[object] = []

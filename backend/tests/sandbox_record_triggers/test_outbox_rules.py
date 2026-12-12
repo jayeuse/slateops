@@ -1,4 +1,4 @@
-"""Deterministic recursion limits for trigger child events."""
+"""Deterministic recursion limits for record child events."""
 
 from unittest.mock import Mock
 

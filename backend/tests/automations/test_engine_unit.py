@@ -20,10 +20,7 @@ from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.schemas import GuardError, GuardRefused
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers import runner as runner_mod
-from app.systems.sandbox.record_triggers.execution import ClaimedTriggerEvent
 from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
     RecordTriggerEvent,
     TriggerEventState,
 )
@@ -499,76 +496,3 @@ def test_engine_sql_loaders_child_created_settle_and_trigger_savepoint(
         ("failed", "Paylist already has a linked Disbursement"),
     ]
     assert event.action_budget == 9
-
-    # Exercise runner._run_trigger_phase GuardRefused rollback & failed/skipped run creation.
-    t_match = RecordTrigger(
-        id=uuid7(),
-        org_id=ORG_ID,
-        publication_id=uuid7(),
-        published_version_id=uuid7(),
-        publisher_id=uuid7(),
-        module_id=MODULE_ID,
-        name="Matched trigger",
-        event_kind="record-created",
-        workspace_timezone="UTC",
-    )
-    t_skip = RecordTrigger(
-        id=uuid7(),
-        org_id=ORG_ID,
-        publication_id=uuid7(),
-        published_version_id=uuid7(),
-        publisher_id=uuid7(),
-        module_id=MODULE_ID,
-        name="Skipped trigger",
-        event_kind="record-created",
-        workspace_timezone="UTC",
-    )
-    t_db = Mock(spec=Session)
-    t_db.info = {}
-    t_db.begin_nested.return_value = Mock()
-    t_rec = Record(id=uuid7(), org_id=ORG_ID, module_id=MODULE_ID, data={})
-    t_ev = _event(depth=0, budget=10)
-    t_ev.schedule_matched_count = 0
-    t_ev.schedule_action_count = 0
-    finished: list[tuple[UUID, str, dict[str, Any]]] = []
-    monkeypatch.setattr(runner_mod, "_trigger_matches", lambda _ev, d, _f: d.id == t_match.id)
-    monkeypatch.setattr(
-        runner_mod,
-        "_apply_definition",
-        lambda _db, _ev, root, _d, _recs, changed, _f: (
-            changed.setdefault(t_rec.id, (t_rec, {})),
-            setattr(root, "action_budget", root.action_budget - 1),
-            (1, 1),
-        )[-1],
-    )
-    monkeypatch.setattr(runner_mod, "notify_record_assignments", lambda *_a, **_kw: None)
-    monkeypatch.setattr(runner_mod, "enqueue_child_field_event", lambda *_a, **_kw: None)
-    monkeypatch.setattr(
-        runner_mod,
-        "settle_records",
-        Mock(side_effect=GuardRefused([GuardError(uuid7(), t_rec.id, "Blocked")])),
-    )
-    monkeypatch.setattr(runner_mod, "guard_refusal_message", lambda *_a: "Refused by guard Limit")
-    monkeypatch.setattr(
-        runner_mod,
-        "_finish_run",
-        lambda _db, _ev, d, state, details: finished.append((d.id, state, details)),
-    )
-
-    refused = runner_mod._run_trigger_phase(
-        t_db,
-        t_ev,
-        t_ev,
-        [t_match, t_skip],
-        [t_rec],
-        {f1: field},
-        has_more=False,
-    )
-    assert refused is True
-    assert t_ev.action_budget == 10
-    assert finished[-2:] == [
-        (t_match.id, "failed", {"reason": "guard_refused", "message": "Refused by guard Limit"}),
-        (t_skip.id, "skipped", {}),
-    ]
-    assert ClaimedTriggerEvent is not None
-

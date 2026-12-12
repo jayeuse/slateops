@@ -1,10 +1,9 @@
-"""U9: D6b ``field-changed`` events, downstream triggers, and SSE invalidations (PostgreSQL).
+"""U9: D6b ``field-changed`` events and SSE invalidations (PostgreSQL).
 
 Covers AC-10 and AC-11:
 - A child save that changes a parent's rollup total flushes the child event first, then
   enqueues a ``field-changed`` event for the parent at ``depth = 1`` and ``root_event_id``
-  pointing to the child's event, appends the parent's SSE invalidation on the session, and
-  fires a downstream ``field-changed`` record trigger watching that calculated field.
+  pointing to the child's event, and appends the parent's SSE invalidation on the session.
 - Deleting a linked child enqueues a root ``field-changed`` event
   (``depth = 0``, ``root_event_id IS NULL``, ``action_budget = 100`` per Q3).
 """
@@ -39,7 +38,7 @@ def test_child_save_emits_d6b_event_and_sse_invalidation(
     integration_owner_db: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """AC-10 / AC-11 / D6b / Q3: child save -> depth=1 parent event -> trigger, SSE, delete root."""
+    """AC-10 / AC-11 / D6b / Q3: child save -> depth=1 parent event -> SSE, delete root."""
 
     db = integration_owner_db
     dept = add_department(db, f"Events {uuid7().hex[-8:]}")

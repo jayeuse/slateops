@@ -20,7 +20,7 @@ from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
 from app.systems.sandbox.records.models import Record
 from tests.platform_scheduling.retention_support import NOW, sweep
-from tests.sandbox_record_triggers.support import publish_trigger
+from tests.rbac.support import add_department, add_module, add_user
 
 pytestmark = pytest.mark.integration
 
@@ -40,7 +40,9 @@ class _RetentionWorld:
 
 @pytest.fixture
 def retention_world(integration_db: Session) -> _RetentionWorld:
-    actor, module, _fields, _definition = publish_trigger(integration_db)
+    actor = add_user(integration_db)
+    dept = add_department(integration_db, f"Retention {uuid7().hex[-8:]}")
+    module = add_module(integration_db, dept, f"Records {uuid7().hex[-8:]}")
     record = Record(org_id=module.org_id, module_id=module.id, data={})
     automation = Automation(
         org_id=module.org_id,

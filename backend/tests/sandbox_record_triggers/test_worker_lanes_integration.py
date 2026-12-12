@@ -1,4 +1,4 @@
-"""Several trigger lanes keep automations fast, one record's events in order, and stop clean."""
+"""Several lanes keep automations fast, one record's events in order, and stop clean."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import Engine, create_engine, delete, func, select, update
+from sqlalchemy import Engine, create_engine, delete, func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
@@ -20,19 +20,17 @@ from uuid6 import uuid7
 from app.core.config import Settings
 from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession
-from app.systems.boards.models import Board
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.audit.models import AuditLog
+from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
-from app.systems.sandbox.designs.schemas import TriggerDocument
-from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_triggers import worker as worker_module
 from app.systems.sandbox.record_triggers.execution import ClaimedTriggerEvent, claim_due_events
 from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
     RecordTriggerEvent,
-    RecordTriggerRun,
     TriggerEventState,
 )
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
@@ -41,14 +39,7 @@ from app.systems.sandbox.records.models import Record
 from tests.config_support import settings_values
 from tests.postgres_runtime import assert_runner_database_url
 from tests.race_support import WAIT, StatementPause
-from tests.sandbox_record_triggers.support import (
-    DocumentBaseline,
-    cleanup_committed_trigger,
-    document_baseline,
-    field_change_trigger,
-    option_id,
-    publish_trigger,
-)
+from tests.rbac.support import add_department, add_module
 
 pytestmark = pytest.mark.integration
 
@@ -59,10 +50,8 @@ _UNFINISHED = (TriggerEventState.PENDING, TriggerEventState.RUNNING)
 @dataclass(frozen=True)
 class _Organization:
     org_id: UUID
-    actor_id: UUID
     module_id: UUID
-    definition_id: UUID
-    baseline: DocumentBaseline
+    rule_id: UUID
     fields: dict[str, Field]
     data: dict[str, object]
 
@@ -95,35 +84,65 @@ def organizations(engines: tuple[Engine, Engine]) -> Iterator[list[_Organization
             _remove(engines[0], organization)
 
 
-def _record_created_trigger() -> TriggerDocument:
-    """A record-created trigger with no conditions that sets the status to In progress."""
-
-    payload = field_change_trigger().model_dump(by_alias=True, mode="json")
-    payload["trigger"] = {"kind": "record-created", "moduleId": "sample-requests"}
-    payload["conditionGroup"] = {"operator": "all", "conditions": []}
-    return TriggerDocument.model_validate(payload)
-
-
 def _publish(owner: Engine, created: list[_Organization]) -> _Organization:
+    """Commit one organization whose record-created rule sets the status."""
+
     with AuditSession(bind=owner, expire_on_commit=False) as db:
-        baseline = document_baseline(db)
-        actor, module, fields, definition = publish_trigger(
-            db, record_trigger=_record_created_trigger()
+        db.info[AUDIT_CONTEXT_KEY] = AuditContext(
+            performed_by=None,
+            request_id=uuid7(),
+            request_method="TEST",
+            request_path="/internal/test/worker-lanes",
         )
+        dept = add_department(db, f"Lanes {uuid7().hex[-8:]}")
+        module = add_module(db, dept, f"Requests {uuid7().hex[-8:]}")
+        title = Field(
+            org_id=module.org_id,
+            module_id=module.id,
+            name="Title",
+            type=FieldType.TEXT,
+            required=False,
+            position=0,
+            config={},
+        )
+        status = Field(
+            org_id=module.org_id,
+            module_id=module.id,
+            name="Status",
+            type=FieldType.TEXT,
+            required=False,
+            position=1,
+            config={},
+        )
+        db.add_all([title, status])
+        db.flush()
+        rule = Automation(
+            org_id=module.org_id,
+            module_id=module.id,
+            added_by_department_id=dept.id,
+            name="Set in progress",
+            enabled=True,
+            when_kind="record-created",
+            match="all",
+            conditions=[],
+            actions=[
+                {
+                    "kind": "set_field",
+                    "field_id": str(status.id),
+                    "value": {"literal": "In progress"},
+                }
+            ],
+            position=0,
+        )
+        db.add(rule)
         db.commit()
-    organization = _Organization(
-        org_id=module.org_id,
-        actor_id=actor.id,
-        module_id=module.id,
-        definition_id=definition.id,
-        baseline=baseline,
-        fields=fields,
-        data={
-            str(fields["request-number"].id): "REQ-LANE",
-            str(fields["priority"].id): option_id(fields["priority"], "Low"),
-            str(fields["status"].id): option_id(fields["status"], "Open"),
-        },
-    )
+        organization = _Organization(
+            org_id=module.org_id,
+            module_id=module.id,
+            rule_id=rule.id,
+            fields={"title": title, "status": status},
+            data={str(title.id): "REQ-LANE", str(status.id): "Open"},
+        )
     created.append(organization)
     return organization
 
@@ -137,7 +156,7 @@ def _queue(owner: Engine, organization: _Organization, count: int, *, edits: int
     with AuditSession(bind=owner, expire_on_commit=False) as db:
         scope_session(db, organization.org_id)
         db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-            performed_by=organization.actor_id,
+            performed_by=None,
             request_id=uuid7(),
             request_method="POST",
             request_path="/api/records/import",
@@ -177,7 +196,7 @@ def _lanes(
     try:
         yield worker
     finally:
-        assert worker.stop(), "a trigger lane did not stop"
+        assert worker.stop(), "a lane did not stop"
 
 
 def _unfinished(owner: Engine, org_ids: list[UUID]) -> int:
@@ -198,7 +217,7 @@ def _unfinished(owner: Engine, org_ids: list[UUID]) -> int:
 def _wait_until_drained(owner: Engine, org_ids: list[UUID], *, guard: float = 120.0) -> None:
     deadline = time.monotonic() + guard
     while _unfinished(owner, org_ids):
-        assert time.monotonic() < deadline, "the trigger lanes never drained the queue"
+        assert time.monotonic() < deadline, "the lanes never drained the queue"
         threading.Event().wait(0.05)
 
 
@@ -290,7 +309,7 @@ def test_lanes_share_a_burst_of_record_changes(
                     Record.module_id == organization.module_id
                 )
             ).all()
-        assert set(statuses) == {option_id(organization.fields["status"], "In progress")}
+        assert set(statuses) == {"In progress"}
 
 
 def test_a_second_claimer_skips_a_record_whose_earlier_event_is_being_claimed(
@@ -344,7 +363,7 @@ def test_a_second_claimer_skips_a_record_whose_earlier_event_is_being_claimed(
             .where(RecordTriggerEvent.org_id == organization.org_id)
             .order_by(RecordTriggerEvent.id)
         ).all()
-    # Creation, the edit, then the change the creation's trigger made.
+    # Creation, the edit, then the change the creation's rule made.
     assert [(event.event_kind, event.depth) for event in events] == [
         ("record-created", 0),
         ("field-changed", 0),
@@ -377,7 +396,7 @@ def test_four_lanes_run_one_records_events_in_creation_order_without_overlap(
             )
         )
     hot_runs = sorted(run for run in runs if run[2] in set(hot_events))
-    # Creation, eight edits, and the status change the creation's trigger made.
+    # Creation, eight edits, and the status change the creation's rule made.
     assert len(hot_events) == 10
     assert [run[2] for run in hot_runs] == hot_events
     for earlier, later in zip(hot_runs, hot_runs[1:], strict=False):
@@ -431,11 +450,11 @@ def test_stop_joins_every_lane_and_returns_claims_it_did_not_run(
     assert all(row.attempt_count == 0 and row.lease_token is None for row in returned)
 
 
-def test_two_runs_in_one_module_overlap_and_a_publication_still_waits_for_them(
+def test_two_runs_in_one_module_overlap_and_a_second_lock_waits_for_them(
     engines: tuple[Engine, Engine], organizations: list[_Organization]
 ) -> None:
-    # A run reads its module's fields and triggers FOR SHARE: another record's run goes
-    # ahead, and a publication's FOR UPDATE on those rows still waits for the run.
+    # A run reads its module's fields and rules FOR SHARE: another record's run goes
+    # ahead, and a FOR UPDATE on those rows still waits for the run.
     owner, runtime = engines
     organization = _publish(owner, organizations)
     _queue(owner, organization, 2)
@@ -463,7 +482,7 @@ def test_two_runs_in_one_module_overlap_and_a_publication_still_waits_for_them(
             db.connection().exec_driver_sql("SET LOCAL lock_timeout = '3s'")
             assert execute_claim(db, second)
             db.commit()
-        for model, column in ((Field, Field.module_id), (RecordTrigger, RecordTrigger.module_id)):
+        for model, column in ((Field, Field.module_id), (Automation, Automation.module_id)):
             with AuditSession(bind=runtime) as db:
                 scope_session(db, organization.org_id)
                 with pytest.raises(OperationalError):
@@ -488,49 +507,39 @@ def test_two_runs_in_one_module_overlap_and_a_publication_still_waits_for_them(
 
 
 def _remove(owner: Engine, organization: _Organization) -> None:
-    """Remove this test's committed rows: lane results first, then the published trigger."""
+    """Remove this test's committed rows: lane results first, then the automation."""
 
     with owner.begin() as connection:
         connection.execute(
-            delete(RecordTriggerRun).where(RecordTriggerRun.org_id == organization.org_id)
+            delete(AutomationRun).where(AutomationRun.org_id == organization.org_id)
         )
         connection.execute(
             delete(RecordTriggerEvent).where(RecordTriggerEvent.org_id == organization.org_id)
         )
         connection.execute(delete(Record).where(Record.org_id == organization.org_id))
         connection.execute(delete(AuditLog).where(AuditLog.org_id == organization.org_id))
-        # Later writes in the organization restamp its department; the shared cleanup
-        # finds the department and its Board by the publishing actor.
+        connection.execute(delete(Automation).where(Automation.org_id == organization.org_id))
+        connection.execute(delete(Field).where(Field.org_id == organization.org_id))
+        connection.execute(delete(Module).where(Module.org_id == organization.org_id))
         connection.execute(
-            update(Department)
-            .where(Department.org_id == organization.org_id)
-            .values(performed_by=organization.actor_id)
+            delete(Department).where(Department.org_id == organization.org_id)
         )
-    cleanup_committed_trigger(
-        owner,
-        actor_id=organization.actor_id,
-        baseline=organization.baseline,
-        module_id=organization.module_id,
-        definition_id=organization.definition_id,
-    )
-    with owner.begin() as connection:
+        connection.execute(
+            delete(WorkspaceProfile).where(WorkspaceProfile.id == organization.org_id)
+        )
+
+    with owner.connect() as connection:
         assert (
             connection.scalar(
-                select(func.count()).select_from(Board).where(Board.org_id == organization.org_id)
+                select(func.count()).select_from(Module).where(Module.org_id == organization.org_id)
             )
             == 0
         )
         assert (
             connection.scalar(
                 select(func.count())
-                .select_from(RecordTrigger)
-                .where(RecordTrigger.org_id == organization.org_id)
-            )
-            == 0
-        )
-        assert (
-            connection.scalar(
-                select(func.count()).select_from(Module).where(Module.org_id == organization.org_id)
+                .select_from(Automation)
+                .where(Automation.org_id == organization.org_id)
             )
             == 0
         )

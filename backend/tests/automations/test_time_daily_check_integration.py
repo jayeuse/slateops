@@ -52,7 +52,6 @@ from app.systems.sandbox.record_triggers.execution import (
 )
 from app.systems.sandbox.record_triggers.models import (
     TIME_EVENT_KINDS,
-    RecordTrigger,
     RecordTriggerEvent,
     RecordTriggerRun,
     TriggerEventState,
@@ -676,57 +675,7 @@ def test_repair_desk_switch_off_and_terminal_failure_ac_t13_t16_t17(
     w.db.commit()
     assert w.db.scalars(select(AutomationRun)).all() == []
 
-    # AC-T17 part 2: 5th failure terminalizes date-reached with failed run and no trigger runs
-    # (even when a live RecordTrigger exists on the module).
-    from app.systems.sandbox.designs.models import SandboxVersion
-    from app.systems.sandbox.publications.models import SandboxPublication
-    from tests.sandbox_record_triggers.support import document_baseline
-
-    baseline = document_baseline(w.db)
-    digest = "a" * 64
-    ver = SandboxVersion(
-        org_id=w.org.id,
-        document_id=baseline.id,
-        sequence=1,
-        kind="published",
-        label="v1",
-        source_document_revision=baseline.revision,
-        snapshot={"schemaVersion": "4"},
-        content_hash=digest,
-        byte_count=2,
-    )
-    w.db.add(ver)
-    w.db.flush()
-    pub = SandboxPublication(
-        org_id=w.org.id,
-        document_id=baseline.id,
-        version_id=ver.id,
-        actor_id=w.manager.id,
-        document_revision=baseline.revision,
-        document_hash=digest,
-        impact_digest=digest,
-        live_state_digest=digest,
-        preview_token_digest=digest,
-        idempotency_key=f"pub-{uuid7().hex}",
-        request_fingerprint=digest,
-        response_body={},
-    )
-    w.db.add(pub)
-    w.db.flush()
-    w.db.add(
-        RecordTrigger(
-            org_id=w.org.id,
-            publication_id=pub.id,
-            published_version_id=ver.id,
-            publisher_id=w.manager.id,
-            module_id=w.products.id,
-            name="Retiring trigger",
-            enabled=True,
-            event_kind="record-created",
-            workspace_timezone="Asia/Manila",
-            condition_operator="all",
-        )
-    )
+    # AC-T17 part 2: 5th failure terminalizes date-reached with failed run and no trigger runs.
     rule.enabled = True
     ev_fail = RecordTriggerEvent(
         org_id=w.org.id,
