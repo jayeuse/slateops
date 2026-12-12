@@ -66,6 +66,27 @@ def _event(record: Record, *, root: RecordTriggerEvent | None = None) -> RecordT
     )
 
 
+def _skipped_run(
+    db: Session, event: RecordTriggerEvent, definition: RecordTrigger
+) -> RecordTriggerRun:
+    """Mirror the retired runner's write for an event that matched no trigger.
+
+    The trigger phase is gone (T2), so the runner no longer stores runs; tests
+    that need completed history insert the row the old runner would have left.
+    """
+
+    run = RecordTriggerRun(
+        org_id=event.org_id,
+        event_id=event.id,
+        trigger_id=definition.id,
+        state="skipped",
+        details={},
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
 @dataclass
 class HistoryApi:
     db: Session
@@ -240,6 +261,7 @@ def test_api_created_record_purge_removes_owned_completed_history_and_records_co
                                 event_id=child.id, trigger_id=api.definition.id, state="failed"))
     api.db.commit()
     owned_events = {root.id, child.id}
+    _skipped_run(api.db, root, api.definition)
     owned_runs = set(
         api.db.scalars(
             select(RecordTriggerRun.id).where(RecordTriggerRun.event_id.in_(owned_events))
@@ -249,6 +271,8 @@ def test_api_created_record_purge_removes_owned_completed_history_and_records_co
         select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == other.id)
     )
     assert other_event is not None
+    _skipped_run(api.db, other_event, api.definition)
+    api.db.commit()
     other_run = api.db.scalar(
         select(RecordTriggerRun).where(RecordTriggerRun.event_id == other_event.id)
     )
@@ -355,6 +379,8 @@ def test_history_state_and_ownership_change_invalidates_review_even_without_time
         select(RecordTriggerEvent).where(RecordTriggerEvent.record_id == other.id)
     )
     assert event is not None and other_event is not None
+    _skipped_run(api.db, event, api.definition)
+    api.db.commit()
     run = api.db.scalar(select(RecordTriggerRun).where(RecordTriggerRun.event_id == event.id))
     assert run is not None
     api.archive(record)
@@ -389,12 +415,19 @@ def test_late_failure_rolls_back_history_record_links_audit_and_success_counter(
     api = history_api
     record, other = api.create("Atomic purge"), api.create("Link target")
     api.finish()
+    # The published sample module already holds the relationship field the
+    # sample-uses link created, so take the next free position instead of 4.
+    taken = api.db.scalars(
+        select(Field.position).where(
+            Field.module_id == api.module.id, Field.is_deleted.is_(False)
+        )
+    ).all()
     field = Field(
         org_id=api.module.org_id,
         module_id=api.module.id,
         name="Related",
         type=FieldType.RELATIONSHIP,
-        position=4,
+        position=max(taken) + 1 if taken else 0,
         relationship_target_module_id=api.module.id,
         relationship_multiple_targets=True,
         relationship_multiple_sources=True,

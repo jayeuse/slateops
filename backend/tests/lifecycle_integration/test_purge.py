@@ -313,7 +313,10 @@ def test_module_purge_preflights_record_trigger_history_only(
     event = RecordTriggerEvent(
         org_id=module.org_id,
         module_id=module.id,
-        event_kind="schedule",
+        # Trigger schedules are gone (T2), so a schedule event can no longer exist
+        # without its trigger; the subject-free daily check stands in for pending
+        # queue history here.
+        event_kind="daily-check",
         changed_field_ids=[],
         values={},
         previous_values={},
