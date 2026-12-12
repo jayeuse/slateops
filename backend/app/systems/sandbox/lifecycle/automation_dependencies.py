@@ -20,7 +20,7 @@ from app.systems.sandbox.lifecycle.schemas import (
     LifecycleRowState,
     LifecycleTargetType,
 )
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 AUTOMATION_HISTORY_MODELS: tuple[tuple[str, type[Any]], ...] = (
     ("automation_posts", AutomationPost),
@@ -33,10 +33,10 @@ AUTOMATION_PURGE_MODELS: tuple[tuple[str, type[Any]], ...] = (
 )
 
 
-def _owned_terminal_event(event: RecordTriggerEvent, record_ids: Sequence[UUID]) -> bool:
+def _owned_terminal_event(event: RecordEvent, record_ids: Sequence[UUID]) -> bool:
     return event.record_id in record_ids and event.state in {
-        TriggerEventState.SUCCEEDED,
-        TriggerEventState.FAILED,
+        RecordEventState.SUCCEEDED,
+        RecordEventState.FAILED,
     }
 
 
@@ -53,7 +53,7 @@ def load_automation_purge_dependencies(
     db: Session,
     scope: LifecycleScope,
     event_ids: Sequence[UUID],
-    events_by_id: Mapping[UUID, RecordTriggerEvent],
+    events_by_id: Mapping[UUID, RecordEvent],
     record_ids: Sequence[UUID],
     target: LifecycleTargetType,
     fingerprint: Callable[[object], str],

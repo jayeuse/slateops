@@ -18701,11 +18701,6 @@
             "default": 0,
             "title": "Relationships",
             "type": "integer"
-          },
-          "triggers": {
-            "default": 0,
-            "title": "Triggers",
-            "type": "integer"
           }
         },
         "title": "PublicationCounts",

@@ -5,8 +5,8 @@ own commit. Every delete is an individual ORM delete, so audited models keep the
 history. A batch stays below ``MAX_INVALIDATIONS_PER_COMMIT``: more public invalidations in
 one commit become a resync for every open browser, and more private ones are dropped.
 
-Before each batch the sweep yields to a burst: a trigger event that has waited stops the
-wake, so the sweep adds no commits while the trigger lanes catch up.
+Before each batch the sweep yields to a burst: a record event that has waited stops the
+wake, so the sweep adds no commits while the automation lanes catch up.
 """
 
 from __future__ import annotations
@@ -27,19 +27,13 @@ from app.systems.openview.reports.deletion_service import delete_report_run
 from app.systems.openview.reports.models import Report, ReportRun
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork
 from app.systems.sandbox.automations.models import AutomationPost, AutomationRun
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
-)
-from app.systems.sandbox.test_runs.models import SandboxTestRun
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 READ_NOTIFICATION_AGE = timedelta(days=30)
 UNREAD_NOTIFICATION_AGE = timedelta(days=90)
 AUTOMATION_RUN_AGE = timedelta(days=90)
 REPORT_RUN_AGE = timedelta(days=30)
 REPORT_RUNS_KEPT = 30
-TEST_RUNS_KEPT = 20
 AUDITED_BATCH = 50
 EVENT_BATCH = 500
 BATCHES_PER_WAKE = 40
@@ -49,8 +43,8 @@ BACKLOG_GRACE = timedelta(seconds=1)
 _LOCK_NAME = "slateops:retention"
 # An event's last attempt time is close to its finish time, and the due index holds it.
 _FINISHED_EVENT_AGES = (
-    (TriggerEventState.SUCCEEDED, timedelta(days=30)),
-    (TriggerEventState.FAILED, timedelta(days=90)),
+    (RecordEventState.SUCCEEDED, timedelta(days=30)),
+    (RecordEventState.FAILED, timedelta(days=90)),
 )
 
 
@@ -91,29 +85,28 @@ def trim_automation_runs(db: Session, now: datetime) -> int:
     return 1
 
 
-def trim_trigger_events(db: Session, now: datetime) -> int:
+def trim_record_events(db: Session, now: datetime) -> int:
     """Delete finished, old events that no run or child references; a root goes after them.
 
     A child row points to its root until it goes itself, so this also keeps the root of an
     unfinished chain. Events are outside audit, and only their id is read.
     """
 
-    child = aliased(RecordTriggerEvent)
+    child = aliased(RecordEvent)
     for state, age in _FINISHED_EVENT_AGES:
         events = list(
             db.scalars(
-                select(RecordTriggerEvent)
-                .options(load_only(RecordTriggerEvent.id))
+                select(RecordEvent)
+                .options(load_only(RecordEvent.id))
                 .where(
-                    RecordTriggerEvent.state == state,
-                    RecordTriggerEvent.next_attempt_at < now - age,
-                    ~exists().where(RecordTriggerRun.event_id == RecordTriggerEvent.id),
-                    ~exists().where(AutomationRun.event_id == RecordTriggerEvent.id),
-                    ~exists().where(child.root_event_id == RecordTriggerEvent.id),
+                    RecordEvent.state == state,
+                    RecordEvent.next_attempt_at < now - age,
+                    ~exists().where(AutomationRun.event_id == RecordEvent.id),
+                    ~exists().where(child.root_event_id == RecordEvent.id),
                 )
-                .order_by(RecordTriggerEvent.next_attempt_at, RecordTriggerEvent.id)
+                .order_by(RecordEvent.next_attempt_at, RecordEvent.id)
                 .limit(EVENT_BATCH)
-                .with_for_update(of=RecordTriggerEvent, skip_locked=True)
+                .with_for_update(of=RecordEvent, skip_locked=True)
             )
         )
         if events:
@@ -214,42 +207,13 @@ def trim_report_run(db: Session, now: datetime) -> int:
     return 1 + run.row_count // REPORT_ROWS_PER_BATCH
 
 
-def trim_test_runs(db: Session, _now: datetime) -> int:
-    """Delete one batch past a document's latest 20 live runs; cleared runs always go."""
-
-    position = func.row_number().over(
-        partition_by=SandboxTestRun.document_id,
-        order_by=(SandboxTestRun.created_at.desc(), SandboxTestRun.id.desc()),
-    )
-    ranked = (
-        select(SandboxTestRun.id, position.label("position"))
-        .where(SandboxTestRun.is_deleted.is_(False))
-        .subquery()
-    )
-    kept = select(ranked.c.id).where(ranked.c.position <= TEST_RUNS_KEPT)
-    runs = list(
-        db.scalars(
-            select(SandboxTestRun)
-            .where(SandboxTestRun.id.not_in(kept))
-            .order_by(SandboxTestRun.id)
-            .limit(AUDITED_BATCH)
-            .with_for_update(skip_locked=True)
-        )
-    )
-    if not runs:
-        return 0
-    for run in runs:
-        db.delete(run)
-    db.flush()
-    return 1
 
 
 _STAGES: tuple[Callable[[Session, datetime], int], ...] = (
     trim_automation_runs,
-    trim_trigger_events,
+    trim_record_events,
     trim_notifications,
     trim_report_run,
-    trim_test_runs,
 )
 
 
@@ -264,12 +228,12 @@ def _clear_to_sweep(db: Session, now: datetime) -> bool:
     if not db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(name, 0)))):
         return False
     due = db.scalar(
-        select(RecordTriggerEvent.id)
+        select(RecordEvent.id)
         .where(
-            RecordTriggerEvent.state == TriggerEventState.PENDING,
-            RecordTriggerEvent.next_attempt_at < now - BACKLOG_GRACE,
+            RecordEvent.state == RecordEventState.PENDING,
+            RecordEvent.next_attempt_at < now - BACKLOG_GRACE,
         )
-        .order_by(RecordTriggerEvent.next_attempt_at, RecordTriggerEvent.id)
+        .order_by(RecordEvent.next_attempt_at, RecordEvent.id)
         .limit(1)
     )
     return due is None

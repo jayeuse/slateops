@@ -29,14 +29,6 @@ BACKUP_RUNNER_WITHIN = timedelta(minutes=5)
 SIGNAL_WORKERS: tuple[WorkerKey, ...] = (
     "automations", "report_scheduling", "comms_jobs", "provider_signout",
 )
-# The database row keeps the pre-removal key until the T6 migration renames it; the API
-# reports the worker under its new key (D-T8).
-_SIGNAL_STORED_KEYS: dict[WorkerKey, str] = {
-    "automations": "record_triggers",
-    "report_scheduling": "report_scheduling",
-    "comms_jobs": "comms_jobs",
-    "provider_signout": "provider_signout",
-}
 
 
 def _worker(
@@ -72,7 +64,7 @@ def installation_status(
     seen = dict(
         db.execute(
             select(SystemHealthSignal.key, SystemHealthSignal.last_seen_at).where(
-                SystemHealthSignal.key.in_(_SIGNAL_STORED_KEYS.values())
+                SystemHealthSignal.key.in_(SIGNAL_WORKERS)
             )
         )
         .tuples()
@@ -83,7 +75,7 @@ def installation_status(
         database_bytes=sample[0] if sample is not None else None,
         database_measured_at=sample[1] if sample is not None else None,
         workers=[
-            *(_worker(key, seen.get(_SIGNAL_STORED_KEYS[key]), current, RUNNING_WITHIN)
+            *(_worker(key, seen.get(key), current, RUNNING_WITHIN)
               for key in SIGNAL_WORKERS),
             _worker("backup_runner", runner_seen, current, BACKUP_RUNNER_WITHIN),
         ],

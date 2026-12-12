@@ -1,4 +1,4 @@
-"""Lease claims and terminal retry handling for record trigger events."""
+"""Lease claims and terminal retry handling for record events."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
 
 MAX_ATTEMPTS = 5
@@ -23,7 +23,7 @@ LEASE_SECONDS = 120
 
 
 @dataclass(frozen=True, slots=True)
-class ClaimedTriggerEvent:
+class ClaimedRecordEvent:
     id: UUID
     lease_token: UUID
     # When the record change queued the event; the worker reports how long events wait.
@@ -31,7 +31,7 @@ class ClaimedTriggerEvent:
     event_kind: str = ""
 
 
-def claim_due_events(db: Session, *, limit: int = MAX_CLAIM_BATCH) -> list[ClaimedTriggerEvent]:
+def claim_due_events(db: Session, *, limit: int = MAX_CLAIM_BATCH) -> list[ClaimedRecordEvent]:
     """Claim a bounded batch without waiting on another worker's row locks.
 
     One record's events run one at a time, in creation order: an event waits while an
@@ -44,72 +44,74 @@ def claim_due_events(db: Session, *, limit: int = MAX_CLAIM_BATCH) -> list[Claim
     """
 
     if not 1 <= limit <= MAX_CLAIM_BATCH:
-        raise ValueError("Trigger claim limit is out of range")
+        raise ValueError("Record event claim limit is out of range")
     db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(), request_method="TRIGGER", request_path="/internal/sandbox/claims"
+        request_id=uuid7(),
+        request_method="EVENT",
+        request_path="/internal/sandbox/claims",
     )
     now = utc_now()
-    earlier = aliased(RecordTriggerEvent)
+    earlier = aliased(RecordEvent)
     rows = list(
         db.scalars(
-            select(RecordTriggerEvent)
+            select(RecordEvent)
             .where(
-                RecordTriggerEvent.is_deleted.is_(False),
+                RecordEvent.is_deleted.is_(False),
                 or_(
-                    RecordTriggerEvent.record_id.is_(None),
+                    RecordEvent.record_id.is_(None),
                     ~exists().where(
-                        earlier.record_id == RecordTriggerEvent.record_id,
-                        earlier.id < RecordTriggerEvent.id,
+                        earlier.record_id == RecordEvent.record_id,
+                        earlier.id < RecordEvent.id,
                         earlier.is_deleted.is_(False),
-                        earlier.state.in_((TriggerEventState.PENDING, TriggerEventState.RUNNING)),
+                        earlier.state.in_((RecordEventState.PENDING, RecordEventState.RUNNING)),
                     ),
                 ),
                 or_(
                     and_(
-                        RecordTriggerEvent.state == TriggerEventState.PENDING,
-                        RecordTriggerEvent.next_attempt_at <= now,
+                        RecordEvent.state == RecordEventState.PENDING,
+                        RecordEvent.next_attempt_at <= now,
                     ),
                     and_(
-                        RecordTriggerEvent.state == TriggerEventState.RUNNING,
-                        RecordTriggerEvent.lease_expires_at <= now,
+                        RecordEvent.state == RecordEventState.RUNNING,
+                        RecordEvent.lease_expires_at <= now,
                     ),
                 ),
             )
-            .order_by(RecordTriggerEvent.next_attempt_at, RecordTriggerEvent.id)
+            .order_by(RecordEvent.next_attempt_at, RecordEvent.id)
             .limit(limit)
             .with_for_update(skip_locked=True)
         )
     )
-    claims: list[ClaimedTriggerEvent] = []
+    claims: list[ClaimedRecordEvent] = []
     for event in rows:
         if event.attempt_count >= MAX_ATTEMPTS:
             _terminalize(db, event)
             continue
         token = uuid7()
-        event.state = TriggerEventState.RUNNING
+        event.state = RecordEventState.RUNNING
         event.attempt_count += 1
         event.lease_token = token
         event.lease_expires_at = now + timedelta(seconds=LEASE_SECONDS)
         claims.append(
-            ClaimedTriggerEvent(event.id, token, event.created_at, event.event_kind)
+            ClaimedRecordEvent(event.id, token, event.created_at, event.event_kind)
         )
     return claims
 
 
 def locked_claim(
-    db: Session, claim: ClaimedTriggerEvent, *, require_unexpired: bool = True
-) -> RecordTriggerEvent | None:
+    db: Session, claim: ClaimedRecordEvent, *, require_unexpired: bool = True
+) -> RecordEvent | None:
     clauses = [
-        RecordTriggerEvent.id == claim.id,
-        RecordTriggerEvent.state == TriggerEventState.RUNNING,
-        RecordTriggerEvent.lease_token == claim.lease_token,
+        RecordEvent.id == claim.id,
+        RecordEvent.state == RecordEventState.RUNNING,
+        RecordEvent.lease_token == claim.lease_token,
     ]
     if require_unexpired:
-        clauses.append(RecordTriggerEvent.lease_expires_at > utc_now())
-    return db.scalar(select(RecordTriggerEvent).where(*clauses).with_for_update())
+        clauses.append(RecordEvent.lease_expires_at > utc_now())
+    return db.scalar(select(RecordEvent).where(*clauses).with_for_update())
 
 
-def mark_claim_failed(db: Session, claim: ClaimedTriggerEvent) -> bool:
+def mark_claim_failed(db: Session, claim: ClaimedRecordEvent) -> bool:
     """Count one failed lease; exactly the fifth failure is terminal."""
 
     event = locked_claim(db, claim, require_unexpired=False)
@@ -118,41 +120,41 @@ def mark_claim_failed(db: Session, claim: ClaimedTriggerEvent) -> bool:
     if event.attempt_count >= MAX_ATTEMPTS:
         _terminalize(db, event)
         return True
-    event.state = TriggerEventState.PENDING
+    event.state = RecordEventState.PENDING
     event.next_attempt_at = utc_now() + timedelta(seconds=2**event.attempt_count)
     event.lease_token = None
     event.lease_expires_at = None
     return False
 
 
-def release_claim(db: Session, claim: ClaimedTriggerEvent) -> bool:
+def release_claim(db: Session, claim: ClaimedRecordEvent) -> bool:
     """Return an unprocessed lease to the queue without spending an attempt."""
 
     event = locked_claim(db, claim, require_unexpired=False)
     if event is None:
         return False
     event.attempt_count = max(0, event.attempt_count - 1)
-    event.state = TriggerEventState.PENDING
+    event.state = RecordEventState.PENDING
     event.next_attempt_at = utc_now()
     event.lease_token = None
     event.lease_expires_at = None
     return True
 
 
-def release_schedule_continuation(event: RecordTriggerEvent) -> None:
+def release_schedule_continuation(event: RecordEvent) -> None:
     """Requeue a successful schedule chunk without spending a retry allowance."""
 
     event.attempt_count -= 1
-    event.state = TriggerEventState.PENDING
+    event.state = RecordEventState.PENDING
     event.next_attempt_at = utc_now()
     event.lease_token = None
     event.lease_expires_at = None
 
 
-def _terminalize(db: Session, event: RecordTriggerEvent) -> None:
+def _terminalize(db: Session, event: RecordEvent) -> None:
     from app.systems.sandbox.automations.engine import terminalize_automations
 
     terminalize_automations(db, event)
-    event.state = TriggerEventState.FAILED
+    event.state = RecordEventState.FAILED
     event.lease_token = None
     event.lease_expires_at = None

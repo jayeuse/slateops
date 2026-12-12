@@ -45,11 +45,7 @@ from app.systems.sandbox.lifecycle.schemas import (
     LifecycleTargetType,
 )
 from app.systems.sandbox.publications.models import SandboxBinding
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
-)
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 
 @dataclass(frozen=True)
@@ -64,10 +60,10 @@ def fingerprint(values: object) -> str:
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
-def _owned_terminal_event(event: RecordTriggerEvent, record_ids: list[UUID]) -> bool:
+def _owned_terminal_event(event: RecordEvent, record_ids: list[UUID]) -> bool:
     return event.record_id in record_ids and event.state in {
-        TriggerEventState.SUCCEEDED,
-        TriggerEventState.FAILED,
+        RecordEventState.SUCCEEDED,
+        RecordEventState.FAILED,
     }
 
 
@@ -181,15 +177,13 @@ def load_purge_dependencies(
     )
     event_filters = []
     if record_ids:
-        event_filters.append(RecordTriggerEvent.record_id.in_(record_ids))
+        event_filters.append(RecordEvent.record_id.in_(record_ids))
     if module_ids:
-        event_filters.append(RecordTriggerEvent.module_id.in_(module_ids))
+        event_filters.append(RecordEvent.module_id.in_(module_ids))
     events = (
         list(
             db.scalars(
-                select(RecordTriggerEvent)
-                .where(or_(*event_filters))
-                .order_by(RecordTriggerEvent.id)
+                select(RecordEvent).where(or_(*event_filters)).order_by(RecordEvent.id)
             )
         )
         if event_filters
@@ -201,29 +195,17 @@ def load_purge_dependencies(
         # Inventory and lock those dependants without expanding record ownership.
         events += list(
             db.scalars(
-                select(RecordTriggerEvent)
+                select(RecordEvent)
                 .where(
-                    RecordTriggerEvent.root_event_id.in_(event_ids),
-                    RecordTriggerEvent.id.not_in(event_ids),
+                    RecordEvent.root_event_id.in_(event_ids),
+                    RecordEvent.id.not_in(event_ids),
                 )
-                .order_by(RecordTriggerEvent.id)
+                .order_by(RecordEvent.id)
             )
         )
         events.sort(key=lambda event: event.id)
         event_ids = [event.id for event in events]
     events_by_id = {event.id: event for event in events}
-    run_filters = []
-    if event_ids:
-        run_filters.append(RecordTriggerRun.event_id.in_(event_ids))
-    runs = (
-        list(
-            db.scalars(
-                select(RecordTriggerRun).where(or_(*run_filters)).order_by(RecordTriggerRun.id)
-            )
-        )
-        if run_filters
-        else []
-    )
     binding_filters = []
     if department_ids:
         binding_filters.append(SandboxBinding.department_id.in_(department_ids))
@@ -323,16 +305,15 @@ def load_purge_dependencies(
             }
         )
         rows.append(state)
-    trigger_dependencies = (
-        ("record_trigger_events", events),
-        ("record_trigger_runs", runs),
+    record_dependencies = (
+        ("record_events", events),
         ("sandbox_bindings", bindings),
     )
-    for entity_type, dependencies in trigger_dependencies:
+    for entity_type, dependencies in record_dependencies:
         for dependency in dependencies:
             state = row_state(entity_type, dependency)
             removable = False
-            if isinstance(dependency, RecordTriggerEvent):
+            if isinstance(dependency, RecordEvent):
                 state.state_fingerprint = fingerprint(
                     {
                         key: getattr(dependency, key)
@@ -342,19 +323,12 @@ def load_purge_dependencies(
                             "state",
                             "root_event_id",
                             "depth",
-                            "scheduled_trigger_id",
                             "attempt_count",
                             "lease_expires_at",
                         )
                     }
                 )
                 removable = _owned_terminal_event(dependency, record_ids)
-            elif isinstance(dependency, RecordTriggerRun):
-                state.state_fingerprint = fingerprint(
-                    {key: getattr(dependency, key) for key in ("event_id", "trigger_id", "state")}
-                )
-                event = events_by_id.get(dependency.event_id)
-                removable = event is not None and _owned_terminal_event(event, record_ids)
             elif isinstance(dependency, SandboxBinding):
                 state.state_fingerprint = fingerprint(binding_identity(dependency))
                 removable = owned_binding(
@@ -372,7 +346,7 @@ def load_purge_dependencies(
                         "Automation work is still pending or running, or history belongs "
                         "to another record that depends on this item"
                         if target is LifecycleTargetType.RECORD
-                        else "Remove the record trigger execution history "
+                        else "Remove the record event execution history "
                         "that references this item before purging it"
                     ),
                 )
@@ -414,8 +388,7 @@ def load_purge_dependencies(
             "charts": tuple(charts),
             "files": tuple(file.id for file in files),
             "saved_views": tuple(view.id for view in views),
-            "record_trigger_events": tuple(event.id for event in events),
-            "record_trigger_runs": tuple(run.id for run in runs),
+            "record_events": tuple(event.id for event in events),
             "sandbox_bindings": tuple(binding.id for binding in bindings),
             **auto_ids,
         },

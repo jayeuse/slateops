@@ -18,16 +18,16 @@ from app.systems.sandbox.automations.time_schedule import target_date
 from app.systems.sandbox.calculated import clock, formulas, settle_effects
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.execution import release_schedule_continuation
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.execution import release_schedule_continuation
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from app.systems.sandbox.records.models import Record
 
 DAILY_RECORD_CHUNK = 100
 DAILY_EVENT_LIMIT = 500
 
 
-def _complete_daily_event(db: Session, event: RecordTriggerEvent) -> None:
-    event.state = TriggerEventState.SUCCEEDED
+def _complete_daily_event(db: Session, event: RecordEvent) -> None:
+    event.state = RecordEventState.SUCCEEDED
     event.lease_token = None
     event.lease_expires_at = None
     event.values = {}
@@ -57,7 +57,7 @@ def _recompute_record_time_fields(
             settle_effects.write_value(db, record, UUID(fid_str), amount)
 
 
-def run_daily_check(db: Session, event: RecordTriggerEvent, _root: RecordTriggerEvent) -> None:
+def run_daily_check(db: Session, event: RecordEvent, _root: RecordEvent) -> None:
     """Process one bounded chunk (up to 100 records, 500 queued events) of a daily check."""
 
     mod = db.scalar(
@@ -194,7 +194,7 @@ def run_daily_check(db: Session, event: RecordTriggerEvent, _root: RecordTrigger
             else:
                 mark.target_on = target
                 mark.marked_at = now
-            dr_event = RecordTriggerEvent(
+            dr_event = RecordEvent(
                 id=uuid7(),
                 org_id=event.org_id,
                 module_id=event.module_id,
@@ -208,7 +208,7 @@ def run_daily_check(db: Session, event: RecordTriggerEvent, _root: RecordTrigger
                 depth=0,
                 action_budget=100,
                 schedule_key=f"d:{rule.id}:{record.id}:{target.isoformat()}",
-                state=TriggerEventState.PENDING,
+                state=RecordEventState.PENDING,
                 next_attempt_at=now,
             )
             nested = db.begin_nested()

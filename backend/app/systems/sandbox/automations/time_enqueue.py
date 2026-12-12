@@ -21,7 +21,7 @@ from app.systems.sandbox.calculated import clock
 from app.systems.sandbox.calculated.formulas import time_based_ids
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from app.systems.sandbox.records.models import Record
 
 
@@ -35,13 +35,13 @@ def _resolve_org_id(db: Session) -> UUID | None:
 def _key_is_queued(db: Session, key: str) -> bool:
     return (
         db.scalar(
-            select(RecordTriggerEvent.id).where(RecordTriggerEvent.schedule_key == key).limit(1)
+            select(RecordEvent.id).where(RecordEvent.schedule_key == key).limit(1)
         )
         is not None
     )
 
 
-def _enqueue_event_with_key(db: Session, event: RecordTriggerEvent) -> bool:
+def _enqueue_event_with_key(db: Session, event: RecordEvent) -> bool:
     assert event.schedule_key is not None
     if _key_is_queued(db, event.schedule_key):
         return False
@@ -112,11 +112,10 @@ def _enqueue_daily_checks(
             .order_by(Record.id.desc())
             .limit(1)
         )
-        event = RecordTriggerEvent(
+        event = RecordEvent(
             org_id=org_id,
             module_id=module_id,
             record_id=None,
-            scheduled_trigger_id=None,
             automation_id=None,
             event_kind="daily-check",
             changed_field_ids=[],
@@ -127,7 +126,7 @@ def _enqueue_daily_checks(
             action_budget=100,
             schedule_upper_record_id=upper_record_id,
             schedule_key=key,
-            state=TriggerEventState.PENDING,
+            state=RecordEventState.PENDING,
             next_attempt_at=instant,
         )
         if _enqueue_event_with_key(db, event):
@@ -170,11 +169,10 @@ def _enqueue_scheduled_rules(
         if at < updated_at:
             continue
         key = f"s:{rule.id}:{at:%Y-%m-%dT%H:%MZ}"
-        event = RecordTriggerEvent(
+        event = RecordEvent(
             org_id=org_id,
             module_id=rule.module_id,
             record_id=None,
-            scheduled_trigger_id=None,
             automation_id=rule.id,
             event_kind="rule-schedule",
             changed_field_ids=[],
@@ -185,7 +183,7 @@ def _enqueue_scheduled_rules(
             action_budget=100,
             schedule_upper_record_id=None,
             schedule_key=key,
-            state=TriggerEventState.PENDING,
+            state=RecordEventState.PENDING,
             next_attempt_at=instant,
         )
         if _enqueue_event_with_key(db, event):

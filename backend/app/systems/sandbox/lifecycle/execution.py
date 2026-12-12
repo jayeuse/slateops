@@ -57,10 +57,7 @@ from app.systems.sandbox.lifecycle.schemas import (
 )
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    RecordTriggerRun,
-)
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
@@ -99,8 +96,7 @@ _LOCK_MODELS: tuple[tuple[str, type[Any]], ...] = (
     *SHEET_LOCK_MODELS,
     ("files", File),
     ("saved_views", SavedView),
-    ("record_trigger_events", RecordTriggerEvent),
-    ("record_trigger_runs", RecordTriggerRun),
+    ("record_events", RecordEvent),
     ("sandbox_bindings", SandboxBinding),
     ("sandbox_derived_objects", SandboxDerivedObject),  # setup spec SD19 step 5
     ("comms_conversations", CommsConversation),
@@ -212,18 +208,12 @@ def _delete_department_board_children(db: Session, plan: LifecyclePlan) -> None:
     _delete_rows(db, plan, child_models)
 
 
-def _delete_record_trigger_history(db: Session, plan: LifecyclePlan) -> None:
+def _delete_record_event_history(db: Session, plan: LifecyclePlan) -> None:
     """Delete only validated owned completed history, in RESTRICT-FK order."""
 
-    for run_id in plan.scope_ids.get("record_trigger_runs", ()):
-        run = db.get(RecordTriggerRun, run_id)
-        if run is None:
-            raise LifecycleUnavailable("Lifecycle operation row is no longer available")
-        db.delete(run)
-    db.flush()
-    events: list[RecordTriggerEvent] = []
-    for event_id in plan.scope_ids.get("record_trigger_events", ()):
-        event = db.get(RecordTriggerEvent, event_id)
+    events: list[RecordEvent] = []
+    for event_id in plan.scope_ids.get("record_events", ()):
+        event = db.get(RecordEvent, event_id)
         if event is None:
             raise LifecycleUnavailable("Lifecycle operation row is no longer available")
         events.append(event)
@@ -240,8 +230,7 @@ def _delete_record_trigger_history(db: Session, plan: LifecyclePlan) -> None:
 
 def _record_purge_security_event(db: Session, plan: LifecyclePlan) -> None:
     context = get_audit_context(db)
-    event_count = len(plan.scope_ids.get("record_trigger_events", ()))
-    run_count = len(plan.scope_ids.get("record_trigger_runs", ()))
+    event_count = len(plan.scope_ids.get("record_events", ()))
     append_security_event(
         db,
         SecurityEventIngestRequest(
@@ -255,9 +244,7 @@ def _record_purge_security_event(db: Session, plan: LifecyclePlan) -> None:
             request_method=context.request_method,
             request_path=context.request_path,
             metadata={
-                "trigger_event_rows_removed": event_count,
-                "trigger_run_rows_removed": run_count,
-                "trigger_history_rows_removed": event_count + run_count,
+                "record_event_rows_removed": event_count,
             },
         ),
     )
@@ -307,7 +294,7 @@ def _purge_instances(db: Session, plan: LifecyclePlan) -> None:
 
     _delete_department_board_children(db, plan)
     _delete_rows(db, plan, automation_dependencies.AUTOMATION_HISTORY_MODELS)
-    _delete_record_trigger_history(db, plan)
+    _delete_record_event_history(db, plan)
     for row in plan.rows:
         if row.entity_type == "sandbox_bindings":
             binding = db.get(SandboxBinding, row.entity_id)

@@ -165,7 +165,7 @@ uv run python -m tests.fullstack_runner --backend-batch --layer integration \
 # Timezone schedules, bounded execution, retries, workspace execution,
 # audit redaction, and recent-run persistence.
 uv run python -m tests.fullstack_runner --backend-batch --layer integration \
-  tests/sandbox_record_triggers
+  tests/sandbox_record_events
 
 # Complete real-browser Publish, Test, History, and all-template journey.
 uv run python -m tests.fullstack_runner --acceptance-only

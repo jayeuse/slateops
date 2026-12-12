@@ -8,16 +8,16 @@ from app.core.base_model import utc_now
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
-from app.systems.sandbox.record_triggers.models import (
-    RecordTriggerEvent,
-    TriggerEventState,
+from app.systems.sandbox.record_events.models import (
+    RecordEvent,
+    RecordEventState,
 )
 from app.systems.sandbox.records.models import Record
 
 
 def enqueue_record_event(
     db: Session, record: Record, *, previous: dict[str, object] | None
-) -> RecordTriggerEvent | None:
+) -> RecordEvent | None:
     """Attach an event to the caller's record transaction only when data changed."""
 
     if not has_feature(db, Feature.AUTOMATIONS):  # Desk runs no automation (ED-7)
@@ -40,7 +40,7 @@ def enqueue_record_event(
         if isinstance(getattr(db, "info", None), dict)
         else None
     )
-    event = RecordTriggerEvent(
+    event = RecordEvent(
         org_id=record.org_id,
         record_id=record.id,
         module_id=record.module_id,
@@ -51,7 +51,7 @@ def enqueue_record_event(
         performed_by=actor_id,
         depth=0,
         action_budget=100,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=utc_now(),
     )
     db.add(event)
@@ -63,9 +63,9 @@ def enqueue_child_field_event(
     *,
     record: Record,
     previous: dict[str, object],
-    parent: RecordTriggerEvent,
+    parent: RecordEvent,
     action_budget: int,
-) -> RecordTriggerEvent | None:
+) -> RecordEvent | None:
     """Queue one next-depth change event when a rule actually changed a record."""
 
     current = dict(record.data)
@@ -74,7 +74,7 @@ def enqueue_child_field_event(
     )
     if not changed or parent.depth >= 10 or action_budget <= 0:
         return None
-    child = RecordTriggerEvent(
+    child = RecordEvent(
         org_id=record.org_id,
         record_id=record.id,
         module_id=record.module_id,
@@ -86,7 +86,7 @@ def enqueue_child_field_event(
         root_event_id=parent.root_event_id or parent.id,
         depth=parent.depth + 1,
         action_budget=action_budget,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=utc_now(),
     )
     db.add(child)
@@ -97,15 +97,15 @@ def enqueue_child_created_event(
     db: Session,
     *,
     record: Record,
-    parent: RecordTriggerEvent,
+    parent: RecordEvent,
     action_budget: int,
-) -> RecordTriggerEvent | None:
+) -> RecordEvent | None:
     """Queue one next-depth creation event when an automation creates a record."""
 
     if parent.depth >= 10 or action_budget <= 0:
         return None
     current = dict(record.data)
-    child = RecordTriggerEvent(
+    child = RecordEvent(
         org_id=record.org_id,
         record_id=record.id,
         module_id=record.module_id,
@@ -117,7 +117,7 @@ def enqueue_child_created_event(
         root_event_id=parent.root_event_id or parent.id,
         depth=parent.depth + 1,
         action_budget=action_budget,
-        state=TriggerEventState.PENDING,
+        state=RecordEventState.PENDING,
         next_attempt_at=utc_now(),
     )
     db.add(child)

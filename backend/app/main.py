@@ -117,7 +117,7 @@ from app.systems.sandbox.fields.router import router as fields_router
 from app.systems.sandbox.lifecycle.router import router as lifecycle_router
 from app.systems.sandbox.modules.router import router as modules_router
 from app.systems.sandbox.publications.router import router as sandbox_publications_router
-from app.systems.sandbox.record_triggers.worker import TriggerWorker
+from app.systems.sandbox.record_events.worker import AutomationWorker
 from app.systems.sandbox.records.batch_router import router as record_batch_router
 from app.systems.sandbox.records.import_router import router as record_import_router
 from app.systems.sandbox.records.query_router import router as record_queries_router
@@ -143,7 +143,7 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
     invalidation_publisher = getattr(app.state, "invalidation_publisher", None)
     if invalidation_publisher is not None:
         invalidation_publisher.start()
-    app.state.trigger_worker.start()
+    app.state.automation_worker.start()
     app.state.comms_publisher.start()
     report_worker = getattr(app.state, "report_scheduling_worker", None)
     signout_worker = getattr(app.state, "provider_signout_worker", None)
@@ -162,12 +162,12 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
         signout_stopped = signout_worker.stop() if signout_worker is not None else True
         report_stopped = report_worker.stop() if report_worker is not None else True
         comms_stopped = app.state.comms_publisher.stop() if report_stopped else False
-        trigger_stopped = app.state.trigger_worker.stop()
+        automation_stopped = app.state.automation_worker.stop()
         if invalidation_publisher is not None:
             invalidation_publisher.stop()
         app.state.events_listener.stop()
         if (
-            trigger_stopped
+            automation_stopped
             and report_stopped
             and signout_stopped
             and comms_stopped
@@ -182,11 +182,11 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
                     reason_code="provider_signout_shutdown_incomplete",
                     upstream="supabase-auth",
                 )
-            if not trigger_stopped:
+            if not automation_stopped:
                 log_event(
                     "operational_attention",
-                    reason_code="sandbox_trigger_shutdown_incomplete",
-                    upstream="sandbox-triggers",
+                    reason_code="sandbox_automation_shutdown_incomplete",
+                    upstream="sandbox-automations",
                 )
             if not report_stopped:
                 log_event(
@@ -220,7 +220,7 @@ def create_app() -> FastAPI:
         events_hub, work_signals=app.state.work_signals
     )
     app.state.invalidation_publisher = InvalidationPublisher()
-    app.state.trigger_worker = TriggerWorker(settings, work_signals=app.state.work_signals)
+    app.state.automation_worker = AutomationWorker(settings, work_signals=app.state.work_signals)
     app.state.provider_signout_worker = ProviderSignoutWorker(settings)
     app.state.health_worker = SystemHealthWorker(settings)
     relaxed_development = is_relaxed_development(settings)

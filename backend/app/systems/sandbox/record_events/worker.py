@@ -18,15 +18,15 @@ from app.systems.manage.workspace.organizations import active_organization_ids
 from app.systems.platform.scheduling.work_signals import WorkSignals
 from app.systems.sandbox.automations.time_enqueue import enqueue_time_work
 from app.systems.sandbox.automations.time_run import execute_time_claim
-from app.systems.sandbox.record_triggers.execution import (
+from app.systems.sandbox.record_events.execution import (
     MAX_CLAIM_BATCH,
-    ClaimedTriggerEvent,
+    ClaimedRecordEvent,
     claim_due_events,
     mark_claim_failed,
     release_claim,
 )
-from app.systems.sandbox.record_triggers.models import TIME_EVENT_KINDS
-from app.systems.sandbox.record_triggers.runner import execute_claim
+from app.systems.sandbox.record_events.models import TIME_EVENT_KINDS
+from app.systems.sandbox.record_events.runner import execute_claim
 
 # Every interval with work, log how many events ran, their mean run time and the longest
 # wait from the record change to the run (the automation delay users see).
@@ -37,7 +37,7 @@ _STOP_SECONDS = 5.0
 _TIME_REFRESH_SECONDS = 30.0
 
 
-class TriggerWorker:
+class AutomationWorker:
     """Claim and execute durable events on several lanes, woken by work, not by a timer.
 
     Each lane is one thread. It sleeps until it is handed organizations: by a work hint
@@ -53,7 +53,7 @@ class TriggerWorker:
 
     def __init__(self, settings: Settings, *, work_signals: WorkSignals | None = None) -> None:
         self._enabled = settings.environment != "test" or settings.e2e_background_workers
-        self._lanes = settings.trigger_workers
+        self._lanes = settings.automation_workers
         self._claim_limit = max(1, MAX_CLAIM_BATCH // self._lanes)
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
@@ -73,7 +73,7 @@ class TriggerWorker:
         self._metrics_run_ms = 0
         self._metrics_max_wait_ms = 0
         if work_signals is not None:
-            work_signals.attach_triggers(self.hand, self.refresh_schedules)
+            work_signals.attach_automations(self.hand, self.refresh_schedules)
 
     @property
     def running(self) -> bool:
@@ -87,7 +87,7 @@ class TriggerWorker:
             threading.Thread(
                 target=self._run,
                 args=(lane,),
-                name=f"slateops-triggers-{lane}",
+                name=f"slateops-automations-{lane}",
                 daemon=True,
             )
             for lane in range(self._lanes)
@@ -105,8 +105,8 @@ class TriggerWorker:
         if any(thread.is_alive() for thread in self._threads):
             log_event(
                 "operational_attention",
-                reason_code="sandbox_trigger_shutdown_timeout",
-                upstream="sandbox-triggers",
+                reason_code="sandbox_automation_shutdown_timeout",
+                upstream="sandbox-automations",
             )
             return False
         self._threads = []
@@ -192,7 +192,7 @@ class TriggerWorker:
                         self._passes.pop(lane, None)
                 if lane == 0:
                     # One lane speaks for the worker; outside any organization binding.
-                    signals.beat("record_triggers")
+                    signals.beat("record_events")
                 self._report_metrics()
                 if self._stop.is_set():
                     break
@@ -244,8 +244,8 @@ class TriggerWorker:
         except Exception as error:
             log_event(
                 "operational_attention",
-                reason_code="sandbox_trigger_schedule_read_failed",
-                upstream="sandbox-triggers",
+                reason_code="sandbox_automation_schedule_read_failed",
+                upstream="sandbox-automations",
                 cause=failure_cause(error),
             )
 
@@ -260,11 +260,11 @@ class TriggerWorker:
             log_event(
                 "operational_attention",
                 reason_code="automation_time_enqueue_failed",
-                upstream="sandbox-triggers",
+                upstream="sandbox-automations",
                 cause=failure_cause(error),
             )
 
-    def _enqueue_and_claim(self, lane: int = 0) -> list[ClaimedTriggerEvent]:
+    def _enqueue_and_claim(self, lane: int = 0) -> list[ClaimedRecordEvent]:
         try:
             with AuditSession(bind=get_engine()) as db:
                 if not has_feature(db, Feature.AUTOMATIONS):
@@ -284,11 +284,11 @@ class TriggerWorker:
             self._claim_retry_seconds = min(self._claim_retry_seconds * 2, 60)
         log_event(
             "operational_attention",
-            reason_code=f"sandbox_trigger_claim_failed_{type(error).__name__.lower()}",
-            upstream="sandbox-triggers",
+            reason_code=f"sandbox_automation_claim_failed_{type(error).__name__.lower()}",
+            upstream="sandbox-automations",
         )
 
-    def _release(self, claims: list[ClaimedTriggerEvent]) -> None:
+    def _release(self, claims: list[ClaimedRecordEvent]) -> None:
         try:
             with AuditSession(bind=get_engine()) as db:
                 for claim in claims:
@@ -297,8 +297,8 @@ class TriggerWorker:
         except Exception as error:
             log_event(
                 "operational_attention",
-                reason_code=f"sandbox_trigger_release_failed_{type(error).__name__.lower()}",
-                upstream="sandbox-triggers",
+                reason_code=f"sandbox_automation_release_failed_{type(error).__name__.lower()}",
+                upstream="sandbox-automations",
             )
 
     def _report_metrics(self) -> None:
@@ -317,13 +317,13 @@ class TriggerWorker:
         if count:
             log_event(
                 "worker_metrics",
-                upstream="sandbox-triggers",
+                upstream="sandbox-automations",
                 count=count,
                 duration_ms=run_ms // count,
                 age_ms=max_wait_ms,
             )
 
-    def _execute(self, claim: ClaimedTriggerEvent) -> None:
+    def _execute(self, claim: ClaimedRecordEvent) -> None:
         waited = 0
         if claim.queued_at is not None:
             waited = int((utc_now() - claim.queued_at).total_seconds() * 1000)
@@ -337,7 +337,7 @@ class TriggerWorker:
                 self._metrics_count += 1
                 self._metrics_run_ms += run_ms
 
-    def _run_claim(self, claim: ClaimedTriggerEvent) -> None:
+    def _run_claim(self, claim: ClaimedRecordEvent) -> None:
         executor = execute_time_claim if claim.event_kind in TIME_EVENT_KINDS else execute_claim
         try:
             with AuditSession(bind=get_engine()) as db:
@@ -348,24 +348,24 @@ class TriggerWorker:
         except Exception:
             log_event(
                 "operational_attention",
-                reason_code="sandbox_trigger_execution_failed",
+                reason_code="sandbox_automation_execution_failed",
                 operation_id=claim.id,
-                upstream="sandbox-triggers",
+                upstream="sandbox-automations",
             )
             try:
                 with AuditSession(bind=get_engine()) as db:
                     if mark_claim_failed(db, claim):
                         log_event(
                             "operational_attention",
-                            reason_code="sandbox_trigger_event_failed",
+                            reason_code="sandbox_automation_event_failed",
                             operation_id=claim.id,
-                            upstream="sandbox-triggers",
+                            upstream="sandbox-automations",
                         )
                     db.commit()
             except Exception:
                 log_event(
                     "operational_attention",
-                    reason_code="sandbox_trigger_retry_failed",
+                    reason_code="sandbox_automation_retry_failed",
                     operation_id=claim.id,
-                    upstream="sandbox-triggers",
+                    upstream="sandbox-automations",
                 )
