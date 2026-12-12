@@ -42,6 +42,8 @@ export type RuleSimpleOptions = {
   /** False on the choose-first screen of a new workflow. */
   started: boolean;
   onStart: (id: RulePresetId | "blank") => void;
+  /** Back to the start cards; only a new workflow has them. */
+  onStartOver?: () => void;
   advancedOn: boolean;
   onAdvancedChange: (next: boolean) => void;
   sampleRows: readonly SampleRow[];
@@ -233,6 +235,8 @@ export function RuleSimpleBody(
         <AdvancedSwitch
           checked={simple.advancedOn}
           onChange={simple.onAdvancedChange}
+          onStartOver={simple.onStartOver}
+          disabled={saving}
         />
 
         {repairMessage ? (

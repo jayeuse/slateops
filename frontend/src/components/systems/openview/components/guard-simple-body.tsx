@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { MousePointerClick } from "lucide-react";
+import { ArrowLeft, MousePointerClick } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,8 @@ export type GuardSimpleOptions = {
   /** False on the choose-first screen of a new check. */
   started: boolean;
   onStart: (id: GuardPresetId | "blank") => void;
+  /** Back to the start cards; only a new check has them. */
+  onStartOver?: () => void;
   advancedOn: boolean;
   onAdvancedChange: (next: boolean) => void;
   sampleRows: readonly SampleRow[];
@@ -79,22 +81,44 @@ const CARDS: readonly {
 export function AdvancedSwitch({
   checked,
   onChange,
+  onStartOver,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
+  /** Adds a "Start over" button that goes back to the choose-first cards. */
+  onStartOver?: () => void;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="flex items-center justify-end gap-2">
-      <span id={id} className="text-muted-foreground text-xs font-medium">
-        Advanced
-      </span>
-      <Switch
-        size="sm"
-        aria-labelledby={id}
-        checked={checked}
-        onCheckedChange={onChange}
-      />
+    <div className="flex items-center justify-between gap-2">
+      {onStartOver ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11 text-xs xl:min-h-8"
+          disabled={disabled}
+          onClick={onStartOver}
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
+          Start over
+        </Button>
+      ) : (
+        <span />
+      )}
+      <div className="flex items-center gap-2">
+        <span id={id} className="text-muted-foreground text-xs font-medium">
+          Advanced
+        </span>
+        <Switch
+          size="sm"
+          aria-labelledby={id}
+          checked={checked}
+          onCheckedChange={onChange}
+        />
+      </div>
     </div>
   );
 }
@@ -378,6 +402,8 @@ export function GuardSimpleBody(
         <AdvancedSwitch
           checked={simple.advancedOn}
           onChange={simple.onAdvancedChange}
+          onStartOver={simple.onStartOver}
+          disabled={saving}
         />
         <BuilderBlock
           kind="if"

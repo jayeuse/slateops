@@ -72,7 +72,7 @@ function defaultOperandForKind(
   };
 }
 
-function OperandPicker({
+export function OperandPicker({
   labelPrefix,
   operand,
   catalog,
@@ -82,6 +82,7 @@ function OperandPicker({
   onRetryFields,
   disabled,
   selectRef,
+  fieldSlot,
   onChange,
 }: {
   labelPrefix: string;
@@ -93,6 +94,8 @@ function OperandPicker({
   onRetryFields?: () => void;
   disabled?: boolean;
   selectRef?: Ref<HTMLSelectElement>;
+  /** Replaces the field select when the operand is a field (the plain builder points instead). */
+  fieldSlot?: ReactNode;
   onChange: (next: BuilderOperandDraft) => void;
 }) {
   const id = useId();
@@ -163,7 +166,9 @@ function OperandPicker({
           ) : null}
         </NativeSelect>
 
-        {operand.kind === "field" ? (
+        {operand.kind === "field" && fieldSlot ? (
+          fieldSlot
+        ) : operand.kind === "field" ? (
           fieldsLoading ? (
             <Skeleton className="h-11 w-full rounded-[var(--radius)] xl:h-9" />
           ) : fieldsError ? (

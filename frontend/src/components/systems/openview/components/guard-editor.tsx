@@ -896,6 +896,30 @@ export function GuardEditor({
     handleApplyExample(preset.draft);
   };
 
+  const startOver = () => {
+    setName(initialDraft.name);
+    setMessage(initialDraft.message);
+    setSeverity(initialDraft.severity);
+    setKind(initialDraft.kind);
+    setRequiredFieldId(initialDraft.requiredFieldId);
+    setMatch(initialDraft.match);
+    setConditions(initialDraft.conditions);
+    setStatusFieldId(initialDraft.statusFieldId);
+    setMoves(initialDraft.moves);
+    setEnabled(initialDraft.enabled);
+    setNameError(null);
+    setMessageError(null);
+    setRequiredFieldError(null);
+    setConditionsError(null);
+    setStatusFieldError(null);
+    setMovesError(null);
+    setMoveRowError(null);
+    setFormError(null);
+    setPresetApplied(false);
+    setEscalated(false);
+    setStarted(false);
+  };
+
   const changeAdvanced = (next: boolean) => {
     setAdvancedPref(next);
     setEscalated(false);
@@ -1243,6 +1267,7 @@ export function GuardEditor({
           simple={{
             started,
             onStart: startFromCard,
+            onStartOver: mode === "create" ? startOver : undefined,
             advancedOn: advancedPref,
             onAdvancedChange: changeAdvanced,
             sampleRows: sample.rows,

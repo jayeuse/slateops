@@ -1,0 +1,164 @@
+import { expect, test, type Page } from "./helpers/test";
+import {
+  calculatedFieldIds,
+  installCalculatedFieldsApi,
+} from "./helpers/openview-calculated-fields-api";
+
+// docs/specs/automations-builder-ux.md UX-1..UX-4, UX-9, UX-10 for the
+// Calculation builder: a choose-first screen, a Start-with block that takes
+// fields by pointing at the sample record, Save off until the formula is
+// complete, and the Advanced switch that brings back the full form.
+
+const url = `/openview?section=views&module=${calculatedFieldIds.module}&view=${calculatedFieldIds.view}`;
+
+async function openBuilder(page: Page) {
+  const api = await installCalculatedFieldsApi(page, { plainBuilder: true });
+  await page.goto(url);
+  await page.getByRole("button", { name: "Add calculated field" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "New calculated field for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+  return { api, dialog };
+}
+
+test("UX-1 first screen shows at most seven controls and no Save bar", async ({
+  page,
+}) => {
+  const { dialog } = await openBuilder(page);
+  await expect(
+    dialog.getByRole("button", { name: /Start blank/ }),
+  ).toBeVisible();
+  const count = await dialog.evaluate((root) => {
+    const selector =
+      "button, a[href], input, select, textarea, [role='switch'], [role='radio'], [role='checkbox']";
+    return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => {
+        if (el.closest("[aria-hidden='true']")) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      },
+    ).length;
+  });
+  expect(count).toBeLessThanOrEqual(7);
+  await expect(dialog.getByRole("button", { name: "Add field" })).toHaveCount(
+    0,
+  );
+});
+
+test("UX-2 UX-3 a card fills the blocks and saves a nameless calculation with its words as the name", async ({
+  page,
+}) => {
+  const { api, dialog } = await openBuilder(page);
+  await dialog
+    .getByRole("button", { name: /Take one field from another/ })
+    .click();
+
+  await expect(
+    dialog.getByRole("region", { name: "Start with" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Result" })).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Change field Salary (First)" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Change field Tax (Step 1)" }),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Step 1 operator")).toHaveValue("-");
+  await expect(dialog.getByText("Example: Lina Ford → 17750")).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveAttribute(
+    "placeholder",
+    "Salary minus Tax",
+  );
+
+  const save = dialog.getByRole("button", { name: "Add field" });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.creates).toEqual([
+    { name: "Salary minus Tax", expression: "({Salary} - {Tax})" },
+  ]);
+});
+
+test("UX-4 UX-5 a blank calculation takes fields by pointing at the sample record and Save waits for both", async ({
+  page,
+}) => {
+  const { api, dialog } = await openBuilder(page);
+  await dialog.getByRole("button", { name: /Start blank/ }).click();
+  const save = dialog.getByRole("button", { name: "Add field" });
+  await expect(save).toBeDisabled();
+  await expect(
+    dialog.getByText("Finish the steps to see the result."),
+  ).toBeVisible();
+
+  const record = dialog.getByRole("region", { name: "Sample record" });
+  await dialog.getByRole("button", { name: "Pick a field (First)" }).click();
+  await expect(record.getByText("Choose the field to use.")).toBeVisible();
+  // Text fields are not numbers, so they cannot be picked.
+  await expect(record.getByRole("button", { name: /^Employee,/ })).toHaveCount(
+    0,
+  );
+  await record.getByRole("button", { name: /^Salary,/ }).click();
+  await expect(save).toBeDisabled();
+
+  await dialog.getByRole("button", { name: "Pick a field (Step 1)" }).click();
+  await record.getByRole("button", { name: /^Tax,/ }).click();
+  await expect(save).toBeEnabled();
+
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Take-home pay");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.creates).toEqual([
+    { name: "Take-home pay", expression: "({Salary} - {Tax})" },
+  ]);
+});
+
+test("UX-9 the Advanced switch shows the full form and keeps the draft", async ({
+  page,
+}) => {
+  const { dialog } = await openBuilder(page);
+  await dialog
+    .getByRole("button", { name: /Take one field from another/ })
+    .click();
+  await dialog.getByRole("switch", { name: "Advanced" }).click();
+
+  await expect(dialog.getByRole("button", { name: "Write" })).toBeVisible();
+  await expect(dialog.getByLabel("First field")).toHaveValue(/.+/);
+  await expect(dialog.getByLabel("Step 1 operator")).toHaveValue("-");
+
+  await dialog.getByRole("switch", { name: "Advanced" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Change field Salary (First)" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Change field Tax (Step 1)" }),
+  ).toBeVisible();
+});
+
+test("UX-10 Start over returns to the cards with a clean draft, so the type can change", async ({
+  page,
+}) => {
+  const { dialog } = await openBuilder(page);
+  await dialog
+    .getByRole("button", { name: /Take one field from another/ })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: "Change field Salary (First)" }),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Take one field from another/ }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add field" })).toHaveCount(
+    0,
+  );
+
+  await dialog.getByRole("button", { name: /Start blank/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Pick a field (First)" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Add field" }),
+  ).toBeDisabled();
+});
