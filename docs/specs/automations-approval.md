@@ -20,6 +20,7 @@ S8: a department's automation may create a record in **another** department's mo
 | A8 | Approving sends the fingerprint the approver reviewed; a mismatch is 409 `approval_stale` and writes nothing (the automation changed after the page loaded). Withdrawing also switches the automation off. |
 | A9 | What the target manager sees: the automation's name, its source department and module, and **only** its cross-department actions (target module name, link field name, the values it copies). Not its When, If or other actions. |
 | A10 | Reach checks stay: the target module must be active and in the same organization. An approval never widens what the automation's own `write` rules allow beyond "create a record in that module", and creating still goes through the guards and the target module's own write rules as the system actor (as AX-CR does today). |
+| A11 | A `schedule` or `date-reached` automation may not target another department: saving one whose create-record target is foreign is refused as `outside_department` with "Scheduled workflows can only create records in this department". `record-created`, `field-changed` and `threshold-crossed` keep the approval path. |
 
 ## API (all under the existing automations router, feature gate `AUTOMATIONS`)
 
@@ -45,6 +46,7 @@ S8: a department's automation may create a record in **another** department's mo
 | AP-9 | The Finance manager's list shows only the cross-department actions (A9). |
 | AP-10 (AC-25) | Applying an organization template creates its starter automations, off, in the new departments, once each (applying again does not duplicate them). |
 | AP-11 | The frontend: the automation row shows "Waiting for Finance approval" with the department named; the target department's Automations section lists approvals with Approve and Withdraw; at 390px the list does not scroll sideways. |
+| AP-12 | Saving a `schedule` or `date-reached` automation that creates a record in another department is refused: 422 `outside_department`, "Scheduled workflows can only create records in this department". `record-created`, `field-changed` and `threshold-crossed` still save and need approval. |
 
 ## S9 design rule
 

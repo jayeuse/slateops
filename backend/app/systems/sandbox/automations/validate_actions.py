@@ -258,6 +258,7 @@ def validate_action(
     action: AutomationActionInput,
     *,
     index: int,
+    when_kind: str,
     own_fields: Sequence[Field],
     own_fields_by_id: dict[str, Field],
     all_fields_by_id: Mapping[str, Field],
@@ -303,6 +304,16 @@ def validate_action(
             # A foreign module the saver cannot read stays hidden; answer like an unknown one.
             raise automation_invalid(
                 "Target module must be active in this organization",
+                path=f"{prefix}.module_id",
+                reason="outside_department",
+            )
+        if (
+            when_kind in {"schedule", "date-reached"}
+            and target_mod.department_id != module.department_id
+        ):
+            # A11: a time rule may create only in its own department.
+            raise automation_invalid(
+                "Scheduled workflows can only create records in this department",
                 path=f"{prefix}.module_id",
                 reason="outside_department",
             )
