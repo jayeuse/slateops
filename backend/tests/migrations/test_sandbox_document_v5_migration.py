@@ -18,6 +18,7 @@ from tests.operations.migration_support import guarded_migration_environment, ru
 pytestmark = pytest.mark.integration
 
 PREVIOUS = "968132767293"
+_REMOVED_KEYS = frozenset({"triggers", "scenarios"})
 REVISION = importlib.import_module(
     "migrations.versions.19c98a14fa93_sandbox_document_version_5_drops_"
 )
@@ -188,12 +189,14 @@ def test_upgrade_strips_only_triggers_and_scenarios_and_stamps_version_5(
                 ).all()
             )
         assert column == 5
-        expected_document = {
-            key: value for key, value in before_document.items() if key not in {"triggers", "scenarios"}
-        } | {"schemaVersion": 5}
-        expected_snapshot = {
-            key: value for key, value in before_snapshot.items() if key not in {"triggers", "scenarios"}
-        } | {"schemaVersion": 5}
+        stripped_document = {
+            key: value for key, value in before_document.items() if key not in _REMOVED_KEYS
+        }
+        stripped_snapshot = {
+            key: value for key, value in before_snapshot.items() if key not in _REMOVED_KEYS
+        }
+        expected_document = stripped_document | {"schemaVersion": 5}
+        expected_snapshot = stripped_snapshot | {"schemaVersion": 5}
         assert document == expected_document
         assert snapshot == expected_snapshot
         assert checks == {
@@ -208,12 +211,8 @@ def test_upgrade_strips_only_triggers_and_scenarios_and_stamps_version_5(
         with engine.connect() as connection:
             document, column, snapshot = _read(connection, document_id, version_id)
         assert column == 4
-        assert document == {
-            key: value for key, value in before_document.items() if key not in {"triggers", "scenarios"}
-        } | {"schemaVersion": 4}
-        assert snapshot == {
-            key: value for key, value in before_snapshot.items() if key not in {"triggers", "scenarios"}
-        } | {"schemaVersion": 4}
+        assert document == stripped_document | {"schemaVersion": 4}
+        assert snapshot == stripped_snapshot | {"schemaVersion": 4}
     finally:
         with engine.begin() as connection:
             connection.execute(
