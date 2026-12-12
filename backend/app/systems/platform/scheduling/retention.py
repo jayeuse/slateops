@@ -1,4 +1,4 @@
-"""Bounded retention sweep of finished trigger history, notifications and old runs (D3).
+"""Bounded retention sweep of finished record events, notifications and old runs (D3).
 
 The sweep runs on the scheduling thread, one organization at a time, and each batch is its
 own commit. Every delete is an individual ORM delete, so audited models keep their whole
@@ -63,31 +63,6 @@ def _session(engine: Engine) -> AuditSession:
         actor_label="Scheduled retention",
     )
     return db
-
-
-def trim_trigger_runs(db: Session, now: datetime) -> int:
-    """Delete one batch of runs whose event is finished and old enough."""
-
-    for state, age in _FINISHED_EVENT_AGES:
-        runs = list(
-            db.scalars(
-                select(RecordTriggerRun)
-                .join(RecordTriggerEvent, RecordTriggerEvent.id == RecordTriggerRun.event_id)
-                .where(
-                    RecordTriggerEvent.state == state,
-                    RecordTriggerEvent.next_attempt_at < now - age,
-                )
-                .order_by(RecordTriggerEvent.next_attempt_at, RecordTriggerEvent.id)
-                .limit(AUDITED_BATCH)
-                .with_for_update(of=RecordTriggerRun, skip_locked=True)
-            )
-        )
-        if runs:
-            for run in runs:
-                db.delete(run)
-            db.flush()
-            return 1
-    return 0
 
 
 def trim_automation_runs(db: Session, now: datetime) -> int:
@@ -270,7 +245,6 @@ def trim_test_runs(db: Session, _now: datetime) -> int:
 
 
 _STAGES: tuple[Callable[[Session, datetime], int], ...] = (
-    trim_trigger_runs,
     trim_automation_runs,
     trim_trigger_events,
     trim_notifications,

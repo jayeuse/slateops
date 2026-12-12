@@ -1,11 +1,9 @@
-"""Bounded background worker for published Sandbox triggers."""
+"""Bounded background worker for record automation events."""
 
 from __future__ import annotations
 
-import math
 import threading
 import time
-from datetime import datetime, timedelta
 from uuid import UUID
 
 from app.core.base_model import utc_now
@@ -28,12 +26,6 @@ from app.systems.sandbox.record_triggers.execution import (
     release_claim,
 )
 from app.systems.sandbox.record_triggers.models import TIME_EVENT_KINDS
-from app.systems.sandbox.record_triggers.outbox import (
-    ScheduleDefinition,
-    enqueue_due_schedules,
-    next_schedule_minute,
-    schedule_definitions,
-)
 from app.systems.sandbox.record_triggers.runner import execute_claim
 
 # Every interval with work, log how many events ran, their mean run time and the longest
@@ -41,9 +33,8 @@ from app.systems.sandbox.record_triggers.runner import execute_claim
 _METRICS_SECONDS = 10.0
 # Shutdown waits this long in total for every lane to finish its current event.
 _STOP_SECONDS = 5.0
-# Lane 0 re-reads every organization's schedule definitions at least this often.
-_DEFINITIONS_SECONDS = 30.0
-_MINUTE = timedelta(minutes=1)
+# Lane 0 re-runs every organization's time enqueue at least this often.
+_TIME_REFRESH_SECONDS = 30.0
 
 
 class TriggerWorker:
@@ -56,8 +47,8 @@ class TriggerWorker:
     starting at a different one per lane, so a burst spreads over every lane; the claim
     keeps one record's events in order. A lane that ran events hands the same
     organizations to every lane: its runs may have queued follow-up events or freed a
-    record's next event. Only lane 0 queues due schedules: it keeps each organization's
-    published schedule definitions and wakes at the next local minute in which one fires.
+    record's next event. Lane 0 also re-runs each organization's automation time
+    enqueue, so daily checks and scheduled rules queue without a separate scheduler.
     """
 
     def __init__(self, settings: Settings, *, work_signals: WorkSignals | None = None) -> None:
@@ -73,12 +64,7 @@ class TriggerWorker:
         self._targets: list[set[UUID]] = [set() for _ in range(self._lanes)]
         # The organizations of each lane's current pass; absent: every organization.
         self._passes: dict[int, frozenset[UUID]] = {}
-        self._schedule_at: datetime | None = None
-        self._definitions: dict[UUID, list[ScheduleDefinition]] = {}
-        self._stale: set[UUID] | None = None  # None: every organization
         self._refresh_at = 0.0
-        self._next_minute: datetime | None = None
-        self._handled_until: datetime | None = None
         self._failures = 0
         self._active_lanes = 0
         self._claim_retry_seconds = 1
@@ -138,13 +124,9 @@ class TriggerWorker:
             self._wake.notify_all()
 
     def refresh_schedules(self, organizations: frozenset[UUID] | None) -> None:
-        """A definition changed: lane 0 re-reads these organizations' schedules."""
+        """A definition changed: lane 0 re-runs the time enqueue early."""
 
         with self._wake:
-            if organizations is None or self._stale is None:
-                self._stale = None
-            else:
-                self._stale.update(organizations)
             self._refresh_at = 0.0
             self._wake.notify_all()
 
@@ -198,23 +180,16 @@ class TriggerWorker:
                 with self._wake:
                     has_pass, target = self._take(lane)
                     failures = self._failures
-                schedule_at = self._due_minute() if lane == 0 else None
-                if schedule_at is not None and not has_pass:
-                    has_pass = True
-                    target = frozenset(org for org, rows in self._definitions.items() if rows)
                 processed = 0
                 if has_pass:
                     if target is None:
                         self._passes.pop(lane, None)
                     else:
                         self._passes[lane] = target
-                    if lane == 0:
-                        self._schedule_at = schedule_at
                     try:
                         processed = self.run_once(lane)
                     finally:
                         self._passes.pop(lane, None)
-                        self._schedule_at = None
                 if lane == 0:
                     # One lane speaks for the worker; outside any organization binding.
                     signals.beat("record_triggers")
@@ -222,7 +197,7 @@ class TriggerWorker:
                 if self._stop.is_set():
                     break
                 if lane == 0:
-                    self._refresh_definitions()
+                    self._refresh_time_work()
                 with self._wake:
                     if processed and has_pass:
                         self._hand_locked(target)
@@ -246,58 +221,25 @@ class TriggerWorker:
 
     def _ready(self, lane: int) -> bool:
         return self._everything[lane] or bool(self._targets[lane]) or (
-            lane == 0 and self._schedule_ready()
+            lane == 0 and time.monotonic() >= self._refresh_at
         )
-
-    def _schedule_ready(self) -> bool:
-        if self._stale is None or self._stale or time.monotonic() >= self._refresh_at:
-            return True
-        return self._next_minute is not None and self._next_minute <= utc_now()
 
     def _idle_seconds(self, lane: int) -> float | None:
         if lane != 0:
             return None
-        seconds = max(0.0, self._refresh_at - time.monotonic())
-        if self._next_minute is not None:
-            seconds = min(seconds, (self._next_minute - utc_now()).total_seconds())
-        return max(0.0, seconds) if math.isfinite(seconds) else None
+        return max(0.0, self._refresh_at - time.monotonic())
 
-    def _due_minute(self) -> datetime | None:
-        """The current time when a schedule minute has come (lane 0), else None."""
-
-        now = utc_now()
-        minute = self._next_minute
-        if minute is None or minute > now:
-            return None
-        self._handled_until = minute + _MINUTE
-        self._next_minute = self._compute_next_minute(now)
-        return now
-
-    def _compute_next_minute(self, now: datetime) -> datetime | None:
-        after = now if self._handled_until is None else max(now, self._handled_until)
-        everything = [definition for rows in self._definitions.values() for definition in rows]
-        return next_schedule_minute(everything, after=after)
-
-    def _refresh_definitions(self) -> None:
-        """Lane 0: re-read stale (or, every 30 s, all) organizations' schedules."""
+    def _refresh_time_work(self) -> None:
+        """Lane 0: re-run every organization's automation time enqueue."""
 
         with self._wake:
-            stale, due = self._stale, time.monotonic() >= self._refresh_at
-            if not due and stale is not None and not stale:
+            if time.monotonic() < self._refresh_at:
                 return
-            if due:
-                stale = None
-            self._stale = set()
+            self._refresh_at = time.monotonic() + _TIME_REFRESH_SECONDS
         try:
             organizations = active_organization_ids(get_engine())
-            if stale is not None:
-                organizations = [org_id for org_id in organizations if org_id in stale]
-            else:
-                self._definitions = {}
             for org_id in organizations:
                 with worker_organization(org_id):
-                    with AuditSession(bind=get_engine()) as db:
-                        self._definitions[org_id] = schedule_definitions(db)
                     self._enqueue_org_time_work(org_id)
         except Exception as error:
             log_event(
@@ -306,9 +248,6 @@ class TriggerWorker:
                 upstream="sandbox-triggers",
                 cause=failure_cause(error),
             )
-        if due:
-            self._refresh_at = time.monotonic() + _DEFINITIONS_SECONDS
-        self._next_minute = self._compute_next_minute(utc_now())
 
     def _enqueue_org_time_work(self, org_id: UUID) -> None:
         try:
@@ -330,8 +269,6 @@ class TriggerWorker:
             with AuditSession(bind=get_engine()) as db:
                 if not has_feature(db, Feature.AUTOMATIONS):
                     return []  # Desk runs no automation; queued events wait (ED-7)
-                if lane == 0 and self._schedule_at is not None:
-                    enqueue_due_schedules(db, now=self._schedule_at)
                 claims = claim_due_events(db, limit=self._claim_limit)
                 db.commit()
                 with self._lock:
