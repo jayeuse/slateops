@@ -16,6 +16,7 @@ from app.systems.manage.licensing.editions import DESK, Edition, Limit
 from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.worksheets.models import Worksheet
+from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
 from app.systems.sandbox.record_triggers.outbox import enqueue_record_event
@@ -130,6 +131,25 @@ def test_desk_refuses_a_row_above_the_sheet_row_limit(
     )
     assert added.status_code == 403, added.text
     assert added.json()["detail"]["limit"] == "sheet_rows"
+
+
+def test_desk_refuses_a_publish_that_adds_an_automation(
+    integration_db: Session, world: SheetWorld,
+) -> None:
+    db = integration_db
+    install(db, DESK_FILE)
+    before = limits.structure_counts(db)
+    assert before.automations == 0
+    db.add(Automation(
+        org_id=world.module.org_id, module_id=world.module.id, name="Ping on create",
+        when_kind="record-created", actions=[],
+    ))
+    db.flush()
+    assert limits.structure_counts(db).automations == 1
+    with pytest.raises(HTTPException) as refused:
+        limits.require_publish_growth(db, before)
+    assert _refusal(refused) == (403, "edition_required", None)
+    assert _detail(refused)["feature"] == "automations"
 
 
 def test_desk_hides_office_features_and_runs_no_automation(

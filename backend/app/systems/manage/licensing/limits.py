@@ -19,8 +19,8 @@ from app.systems.manage.licensing import usage
 from app.systems.manage.licensing.editions import Edition, Feature, Limit
 from app.systems.manage.licensing.state import current_state, is_read_only
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.models import RecordTrigger
 
 LICENSING_PAGE = "Manage → Updates & licensing"
 _FEATURE_NAMES = {
@@ -137,7 +137,7 @@ def feature_gate(feature: Feature) -> Callable[..., Any]:
 class StructureCounts:
     departments: int
     modules: dict[UUID, int]
-    triggers: int
+    automations: int
 
 
 def structure_counts(db: Session) -> StructureCounts:
@@ -146,11 +146,11 @@ def structure_counts(db: Session) -> StructureCounts:
         .where(Module.is_deleted.is_(False))
         .group_by(Module.department_id)
     ).all()
-    triggers = db.scalar(
-        select(func.count(RecordTrigger.id)).where(RecordTrigger.is_deleted.is_(False))
+    automations = db.scalar(
+        select(func.count(Automation.id)).where(Automation.is_deleted.is_(False))
     )
     return StructureCounts(
-        usage.departments(db), {row[0]: row[1] for row in modules}, triggers or 0
+        usage.departments(db), {row[0]: row[1] for row in modules}, automations or 0
     )
 
 
@@ -159,7 +159,7 @@ def require_publish_growth(db: Session, before: StructureCounts) -> None:
 
     db.flush()
     after = structure_counts(db)
-    if after.triggers > before.triggers:
+    if after.automations > before.automations:
         require_feature(db, Feature.AUTOMATIONS)
     if after.departments > before.departments:
         require_room(db, Limit.DEPARTMENTS, used=before.departments,
