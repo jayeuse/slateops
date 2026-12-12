@@ -1881,6 +1881,250 @@
         "title": "AuthenticatedSessionResponse",
         "type": "object"
       },
+      "AutomationApprovalActionInfo": {
+        "description": "One cross-department create-record action shown to the target department (A9).",
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "link_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Field Id"
+          },
+          "link_field_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Field Name"
+          },
+          "module_id": {
+            "format": "uuid",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "module_name": {
+            "title": "Module Name",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationApprovalValueInfo"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "module_id",
+          "module_name"
+        ],
+        "title": "AutomationApprovalActionInfo",
+        "type": "object"
+      },
+      "AutomationApprovalItem": {
+        "description": "One automation in a target department's approval list (spec API table).",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationApprovalActionInfo"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Name"
+          },
+          "automation_id": {
+            "format": "uuid",
+            "title": "Automation Id",
+            "type": "string"
+          },
+          "automation_name": {
+            "title": "Automation Name",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "source_department_id": {
+            "format": "uuid",
+            "title": "Source Department Id",
+            "type": "string"
+          },
+          "source_department_name": {
+            "title": "Source Department Name",
+            "type": "string"
+          },
+          "source_module_name": {
+            "title": "Source Module Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "approved"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "automation_id",
+          "automation_name",
+          "source_department_id",
+          "source_department_name",
+          "source_module_name",
+          "state",
+          "fingerprint"
+        ],
+        "title": "AutomationApprovalItem",
+        "type": "object"
+      },
+      "AutomationApprovalListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationApprovalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AutomationApprovalListResponse",
+        "type": "object"
+      },
+      "AutomationApprovalState": {
+        "description": "One foreign target department's stance on an automation's create-record action (A2).",
+        "properties": {
+          "department_id": {
+            "format": "uuid",
+            "title": "Department Id",
+            "type": "string"
+          },
+          "department_name": {
+            "title": "Department Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "approved"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "department_id",
+          "department_name",
+          "state"
+        ],
+        "title": "AutomationApprovalState",
+        "type": "object"
+      },
+      "AutomationApprovalValueInfo": {
+        "description": "One copied value of a cross-department create-record action (A9).",
+        "properties": {
+          "field_id": {
+            "format": "uuid",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "field_name": {
+            "title": "Field Name",
+            "type": "string"
+          },
+          "source_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Field Id"
+          },
+          "source_field_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Field Name"
+          },
+          "value": {
+            "additionalProperties": true,
+            "title": "Value",
+            "type": "object"
+          }
+        },
+        "required": [
+          "field_id",
+          "field_name",
+          "value"
+        ],
+        "title": "AutomationApprovalValueInfo",
+        "type": "object"
+      },
+      "AutomationApproveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint"
+        ],
+        "title": "AutomationApproveRequest",
+        "type": "object"
+      },
       "AutomationCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2236,6 +2480,13 @@
               "type": "object"
             },
             "title": "Actions",
+            "type": "array"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationApprovalState"
+            },
+            "title": "Approvals",
             "type": "array"
           },
           "conditions": {
@@ -2655,6 +2906,15 @@
       },
       "AutomationTargetModule": {
         "properties": {
+          "department_id": {
+            "format": "uuid",
+            "title": "Department Id",
+            "type": "string"
+          },
+          "department_name": {
+            "title": "Department Name",
+            "type": "string"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/AutomationTargetField"
@@ -2682,6 +2942,8 @@
         "required": [
           "id",
           "name",
+          "department_id",
+          "department_name",
           "fields",
           "links_to_this"
         ],
@@ -7624,6 +7886,17 @@
       "CreateRecordActionInput": {
         "additionalProperties": false,
         "properties": {
+          "cross_department": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cross Department"
+          },
           "kind": {
             "const": "create_record",
             "title": "Kind",
@@ -60127,6 +60400,230 @@
         "summary": "Get Department",
         "tags": [
           "departments"
+        ]
+      }
+    },
+    "/api/departments/{department_id}/automation-approvals": {
+      "get": {
+        "description": "List foreign automations that target this department (A9, AP-9).",
+        "operationId": "list_department_automation_approvals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "department_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Department Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationApprovalListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Department Automation Approvals",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/departments/{department_id}/automation-approvals/{automation_id}": {
+      "delete": {
+        "description": "Withdraw the approval; the automation switches off (A8, AP-4).",
+        "operationId": "withdraw_department_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "department_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Department Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Automation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Withdraw Department Automation",
+        "tags": [
+          "automations"
+        ]
+      }
+    },
+    "/api/departments/{department_id}/automation-approvals/{automation_id}/approve": {
+      "post": {
+        "description": "Approve the fingerprint the manager reviewed; a mismatch is 409 approval_stale (A7, A8).",
+        "operationId": "approve_department_automation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "department_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Department Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Automation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationApprovalItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Department Automation",
+        "tags": [
+          "automations"
         ]
       }
     },

@@ -19,6 +19,8 @@ export const ruleIds = {
   group: "00000000-0000-4000-8000-000000000e24",
   receivableLink: "00000000-0000-4000-8000-000000000e25",
   mara: "00000000-0000-4000-8000-000000000e26",
+  disbursementTotal: "00000000-0000-4000-8000-000000000e27",
+  disbursementLink: "00000000-0000-4000-8000-000000000e28",
 } as const;
 
 export type SeededAutomationRule = {
@@ -64,6 +66,11 @@ export type SeededAutomationRule = {
     state: "succeeded" | "failed" | "stopped_loop" | "skipped" | "refused";
     created_at: string;
   } | null;
+  approvals?: Array<{
+    department_id: string;
+    department_name: string;
+    state: "waiting" | "approved";
+  }>;
   created_at: string;
   updated_at: string;
   performed_by: string | null;
@@ -83,16 +90,36 @@ export type SeededAutomationRun = {
   }>;
 };
 
+/** One item of a target department's approval list (S8, A9). */
+export type SeededAutomationApproval = {
+  /** The target department whose list this item belongs to. */
+  target_department_id: string;
+  target_department_name: string;
+  automation_id: string;
+  automation_name: string;
+  source_department_id: string;
+  source_department_name: string;
+  source_module_name: string;
+  state: "waiting" | "approved";
+  fingerprint: string;
+  actions: Array<Record<string, unknown>>;
+  approved_by_name: string | null;
+  approved_at: string | null;
+};
+
 export type InstallRulesApiOptions = Omit<InstallGuardsApiOptions, "viewer"> & {
   viewer?: InstallGuardsApiOptions["viewer"] | "reader";
   initialRules?: readonly SeededAutomationRule[];
   initialRunsByRule?: Readonly<Record<string, readonly SeededAutomationRun[]>>;
+  initialApprovals?: readonly SeededAutomationApproval[];
   trialResult?:
     | Record<string, unknown>
     | ((body: Record<string, unknown>) => Record<string, unknown>);
   timeZone?: string;
   createRefusal?: { status: number; detail: Record<string, unknown> } | null;
   needsRepairOnEnableRuleIds?: readonly string[];
+  /** Rule ids whose approve answers 409 `approval_stale` (A8). */
+  staleApproveOnRuleIds?: readonly string[];
 };
 
 const TIMESTAMP = "2026-12-06T09:00:00Z";
@@ -144,9 +171,46 @@ export function makeSeededRule(
       state: "stopped_loop",
       created_at: TIMESTAMP,
     },
+    approvals: [],
     created_at: TIMESTAMP,
     updated_at: TIMESTAMP,
     performed_by: ruleIds.user,
+    ...overrides,
+  };
+}
+
+/** Seed a deterministic approval list item matching `AutomationApprovalItem`. */
+export function makeSeededApproval(
+  overrides: Partial<SeededAutomationApproval> = {},
+): SeededAutomationApproval {
+  return {
+    target_department_id: ruleIds.financeDepartment,
+    target_department_name: "Finance",
+    automation_id: ruleIds.rule1,
+    automation_name: "Create disbursement",
+    source_department_id: ruleIds.department,
+    source_department_name: "Payroll",
+    source_module_name: "Paylist",
+    state: "waiting",
+    fingerprint: "a".repeat(64),
+    actions: [
+      {
+        index: 0,
+        module_id: ruleIds.financeModule,
+        module_name: "Disbursement",
+        link_field_id: ruleIds.disbursementLink,
+        link_field_name: "Paylist",
+        values: [
+          {
+            field_id: ruleIds.disbursementTotal,
+            field_name: "Total",
+            value: { literal: 500 },
+          },
+        ],
+      },
+    ],
+    approved_by_name: null,
+    approved_at: null,
     ...overrides,
   };
 }
@@ -180,6 +244,9 @@ export async function installRulesApi(
   for (const [key, value] of Object.entries(options.initialRunsByRule ?? {})) {
     runsByRule[key] = [...value];
   }
+  const approvals: SeededAutomationApproval[] = [
+    ...(options.initialApprovals ?? []),
+  ];
 
   const ruleState = {
     rules,
@@ -189,6 +256,136 @@ export async function installRulesApi(
     trialRequests: [] as Array<Record<string, unknown>>,
     departmentRuleRequests: 0,
   };
+  const approvalState = {
+    approvals,
+    approves: [] as Array<{ automationId: string; fingerprint: string }>,
+    withdraws: [] as string[],
+    listRequests: 0,
+  };
+
+  const wireApproval = (item: SeededAutomationApproval) => ({
+    automation_id: item.automation_id,
+    automation_name: item.automation_name,
+    source_department_id: item.source_department_id,
+    source_department_name: item.source_department_name,
+    source_module_name: item.source_module_name,
+    state: item.state,
+    fingerprint: item.fingerprint,
+    actions: item.actions,
+    approved_by_name: item.approved_by_name,
+    approved_at: item.approved_at,
+  });
+
+  const refreshRuleApprovals = (automationId?: string) => {
+    for (const rule of ruleState.rules) {
+      if (automationId && rule.id !== automationId) continue;
+      const seeded = approvalState.approvals.filter(
+        (item) => item.automation_id === rule.id,
+      );
+      if (seeded.length === 0) continue;
+      rule.approvals = seeded.map((item) => ({
+        department_id: item.target_department_id,
+        department_name: item.target_department_name,
+        state: item.state,
+      }));
+    }
+  };
+  refreshRuleApprovals();
+
+  await page.route(
+    "**/api/departments/*/automation-approvals**",
+    async (route: Route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const listMatch =
+        /^\/api\/departments\/([0-9a-f-]{36})\/automation-approvals$/.exec(
+          url.pathname,
+        );
+      const approveMatch =
+        /^\/api\/departments\/([0-9a-f-]{36})\/automation-approvals\/([0-9a-f-]{36})\/approve$/.exec(
+          url.pathname,
+        );
+      const withdrawMatch =
+        /^\/api\/departments\/([0-9a-f-]{36})\/automation-approvals\/([0-9a-f-]{36})$/.exec(
+          url.pathname,
+        );
+      if (listMatch && request.method() === "GET") {
+        const departmentId = listMatch[1]!;
+        approvalState.listRequests += 1;
+        return route.fulfill({
+          json: {
+            items: approvalState.approvals
+              .filter((item) => item.target_department_id === departmentId)
+              .map(wireApproval),
+          },
+        });
+      }
+      if (approveMatch && request.method() === "POST") {
+        const [, departmentId, automationId] = approveMatch;
+        const item = approvalState.approvals.find(
+          (entry) =>
+            entry.target_department_id === departmentId &&
+            entry.automation_id === automationId,
+        );
+        if (!item) {
+          return route.fulfill({
+            status: 404,
+            json: { detail: "Automation does not target this department" },
+          });
+        }
+        const body = request.postDataJSON() as { fingerprint?: string };
+        approvalState.approves.push({
+          automationId: automationId!,
+          fingerprint: String(body.fingerprint ?? ""),
+        });
+        if (
+          body.fingerprint !== item.fingerprint ||
+          options.staleApproveOnRuleIds?.includes(automationId!)
+        ) {
+          return route.fulfill({
+            status: 409,
+            json: {
+              detail: {
+                code: "approval_stale",
+                message: "The automation changed after you reviewed it",
+              },
+            },
+          });
+        }
+        item.state = "approved";
+        item.approved_by_name = "Mara";
+        item.approved_at = TIMESTAMP;
+        refreshRuleApprovals(automationId!);
+        return route.fulfill({ json: wireApproval(item) });
+      }
+      if (withdrawMatch && request.method() === "DELETE") {
+        const [, departmentId, automationId] = withdrawMatch;
+        const item = approvalState.approvals.find(
+          (entry) =>
+            entry.target_department_id === departmentId &&
+            entry.automation_id === automationId,
+        );
+        if (!item) {
+          return route.fulfill({
+            status: 404,
+            json: { detail: "Automation does not target this department" },
+          });
+        }
+        approvalState.withdraws.push(automationId!);
+        item.state = "waiting";
+        item.approved_by_name = null;
+        item.approved_at = null;
+        const rule = ruleState.rules.find((entry) => entry.id === automationId);
+        if (rule) {
+          rule.enabled = false;
+          rule.updated_at = UPDATED_TIMESTAMP;
+        }
+        refreshRuleApprovals(automationId!);
+        return route.fulfill({ status: 204 });
+      }
+      return route.fallback();
+    },
+  );
 
   await page.route("**/api/modules/*/automations*", async (route: Route) => {
     const request = route.request();
@@ -265,38 +462,69 @@ export async function installRulesApi(
       if (route.request().method() !== "GET") return route.fallback();
       return route.fulfill({
         json: {
-          modules: options.includeReceivable
-            ? [
-                {
-                  id: ruleIds.receivableModule,
-                  name: "Receivable",
-                  fields: [
-                    {
-                      id: ruleIds.receivableName,
-                      name: "Project",
-                      type: "text",
-                      required: true,
-                      options: null,
-                    },
-                    {
-                      id: ruleIds.budget,
-                      name: "Budget",
-                      type: "number",
-                      required: false,
-                      options: null,
-                    },
-                  ],
-                  links_to_this: [
-                    {
-                      id: ruleIds.receivableLink,
-                      name: "Paylist",
-                      multiple_targets: false,
-                      multiple_sources: true,
-                    },
-                  ],
-                },
-              ]
-            : [],
+          modules: [
+            ...(options.includeReceivable
+              ? [
+                  {
+                    id: ruleIds.receivableModule,
+                    name: "Receivable",
+                    department_id: ruleIds.department,
+                    department_name: "Payroll",
+                    fields: [
+                      {
+                        id: ruleIds.receivableName,
+                        name: "Project",
+                        type: "text",
+                        required: true,
+                        options: null,
+                      },
+                      {
+                        id: ruleIds.budget,
+                        name: "Budget",
+                        type: "number",
+                        required: false,
+                        options: null,
+                      },
+                    ],
+                    links_to_this: [
+                      {
+                        id: ruleIds.receivableLink,
+                        name: "Paylist",
+                        multiple_targets: false,
+                        multiple_sources: true,
+                      },
+                    ],
+                  },
+                ]
+              : []),
+            ...(options.financeDepartment
+              ? [
+                  {
+                    id: ruleIds.financeModule,
+                    name: "Disbursement",
+                    department_id: ruleIds.financeDepartment,
+                    department_name: "Finance",
+                    fields: [
+                      {
+                        id: ruleIds.disbursementTotal,
+                        name: "Total",
+                        type: "number",
+                        required: false,
+                        options: null,
+                      },
+                    ],
+                    links_to_this: [
+                      {
+                        id: ruleIds.disbursementLink,
+                        name: "Paylist",
+                        multiple_targets: false,
+                        multiple_sources: true,
+                      },
+                    ],
+                  },
+                ]
+              : []),
+          ],
           channels: [{ id: ruleIds.channel, name: "payroll" }],
           board: {
             id: ruleIds.board,
@@ -398,6 +626,26 @@ export async function installRulesApi(
       const body = request.postDataJSON() as Record<string, unknown>;
       ruleState.rulePatches.push(body);
       const current = ruleState.rules[idx]!;
+      const waiting = approvalState.approvals.filter(
+        (item) => item.automation_id === ruleId && item.state === "waiting",
+      );
+      if (body.enabled === true && waiting.length > 0) {
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: {
+              code: "approval_required",
+              message: `Waiting for ${waiting
+                .map((item) => item.target_department_name)
+                .join(", ")} approval`,
+              departments: waiting.map((item) => ({
+                id: item.target_department_id,
+                name: item.target_department_name,
+              })),
+            },
+          },
+        });
+      }
       const mustRejectRepair =
         body.enabled === true &&
         (current.repair !== null ||
@@ -465,5 +713,5 @@ export async function installRulesApi(
     return route.fallback();
   });
 
-  return { guardState, ruleState };
+  return { guardState, ruleState, approvalState };
 }

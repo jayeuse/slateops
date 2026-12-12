@@ -76,6 +76,8 @@ export const openViewKeys = {
   departmentRulesAll: ["openview", "department-rules"] as const,
   departmentRules: (departmentId: string) =>
     ["openview", "department-rules", departmentId] as const,
+  departmentApprovals: (departmentId: string) =>
+    ["openview", "department-approvals", departmentId] as const,
   moduleWorkspaces: ["openview", "module-workspace"] as const,
   moduleWorkspace: (moduleId: string) =>
     ["openview", "module-workspace", moduleId] as const,

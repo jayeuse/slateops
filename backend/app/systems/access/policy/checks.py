@@ -244,3 +244,44 @@ def require_fresh_module_access(
         db.rollback()
         raise forbidden()
     return actor
+
+
+def require_fresh_department_manage(
+    db: Session,
+    *,
+    actor_id: UUID,
+    session_id: UUID,
+    department_id: UUID,
+) -> User:
+    """Recheck the account and department-level ``manage`` under the same locks (S8 A7).
+
+    Approving or withdrawing a cross-department automation commits a protected
+    output, so a manager whose grant is revoked before that commit must not
+    complete it. The account and the rows that give its level stay locked until
+    the caller commits, exactly as :func:`require_fresh_module_access` requires.
+    """
+
+    timestamp = utc_now()
+    try:
+        actor = _lock_authority(db, actor_id)
+        if actor is None or not is_active_account(db, actor, now=timestamp):
+            db.rollback()
+            raise forbidden()
+        membership = organization_membership(db, actor.id, fresh=True)
+        if membership is None:
+            db.rollback()
+            raise forbidden()
+        access = effective_levels(db, actor, now=timestamp, membership=membership)
+        # The rows stay locked until commit, so this result holds for the transaction.
+        seed_access(db, actor.id, access)
+        granted = access.department_level(department_id)
+    except SQLAlchemyError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Authorization unavailable"
+        ) from error
+    require_live_session(db, actor_id=actor_id, session_id=session_id)
+    if granted != AccessLevel.MANAGE:
+        db.rollback()
+        raise forbidden()
+    return actor

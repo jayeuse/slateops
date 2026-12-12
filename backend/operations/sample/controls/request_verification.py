@@ -355,6 +355,12 @@ def verify_request_evidence(
         issues.append("A sample control admin-step declaration is invalid")
         return
     admin_steps = tuple(admin_steps_value)
+    actor_keys_value = action.values.get("actor_keys", [])
+    control_actors = {
+        key
+        for key in (actor_keys_value if isinstance(actor_keys_value, list) else [])
+        if isinstance(key, str) and key
+    }
     # Comms controls also act as their planned members and record planned refusals.
     comms = action.kind == "comms_controls"
     listed = action.values.get("member_keys")
@@ -445,15 +451,16 @@ def verify_request_evidence(
         if not isinstance(step, str):
             expected_actor_key, expected_actor_id = action.actor_key, None
         else:
-            expected_actor_key = (
-                manage_steps[step][0]
-                if action.kind in {"manage_controls", "backup_controls"}
-                else str(item["actor_key"])
-                if item.get("actor_key") in comms_actors
-                else "admin"
-                if step in admin_steps
-                else action.actor_key
-            )
+            if action.kind in {"manage_controls", "backup_controls"}:
+                expected_actor_key = manage_steps[step][0]
+            elif item.get("actor_key") in comms_actors:
+                expected_actor_key = str(item["actor_key"])
+            elif step in admin_steps:
+                expected_actor_key = "admin"
+            elif item.get("actor_key") in control_actors:
+                expected_actor_key = str(item["actor_key"])
+            else:
+                expected_actor_key = action.actor_key
             expected_actor_id = expected_id(expected_actor_key)
         if (
             expected_actor_id is None

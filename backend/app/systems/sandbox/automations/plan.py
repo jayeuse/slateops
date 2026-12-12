@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.common.expressions.evaluate import evaluate
 from app.common.expressions.grammar import ExpressionError, PathRef, parse_stored, references
 from app.systems.manage.licensing.limits import require_records
+from app.systems.sandbox.automations import approvals
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.automations.plan_outside import (
     OUTSIDE_KINDS,
@@ -31,9 +32,13 @@ from app.systems.sandbox.automations.plan_types import (
     PlannedRecordCreate,
     PlanRefusal,
 )
+from app.systems.sandbox.automations.plan_values import (
+    coerce_numeric_for_target,
+    refresh_working_formulas,
+)
 from app.systems.sandbox.automations.templates import LinkedTemplateEntry, load_template_context
-from app.systems.sandbox.calculated import settle, settle_effects
-from app.systems.sandbox.fields.effective import effective_type
+from app.systems.sandbox.calculated import settle_effects
+from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
 from app.systems.sandbox.modules.models import Module
@@ -82,31 +87,6 @@ def _active_link_conflict(db: Session, link_field_id: UUID, target_record_id: UU
     )
 
 
-def _coerce_numeric_for_target(target_field: Field, raw_value: Any) -> Any:
-    if raw_value is None:
-        return None
-    target_type = effective_type(target_field)
-    if target_type is FieldType.DECIMAL:
-        if isinstance(raw_value, Decimal):
-            return settle_effects.stored_decimal(raw_value)
-        if isinstance(raw_value, (int, float)) and not isinstance(raw_value, bool):
-            dec = settle_effects.operand_decimal(raw_value)
-            return settle_effects.stored_decimal(dec) if dec is not None else raw_value
-        return raw_value
-    if target_type in {FieldType.NUMBER, FieldType.INTEGER}:
-        dec = (
-            raw_value
-            if isinstance(raw_value, Decimal)
-            else settle_effects.operand_decimal(raw_value)
-            if isinstance(raw_value, str)
-            else None
-        )
-        if dec is not None:
-            return int(dec) if dec == dec.to_integral_value() else float(dec)
-        return raw_value
-    return raw_value
-
-
 def _resolve_value_spec(
     spec: Mapping[str, Any],
     target_field: Field,
@@ -134,7 +114,7 @@ def _resolve_value_spec(
             raw = working_data.get(str(src_id))
         if raw is None:
             return None, True
-        return _coerce_numeric_for_target(target_field, raw), False
+        return coerce_numeric_for_target(target_field, raw), False
 
     if "expression" in spec:
         raw_expr = spec["expression"]
@@ -179,27 +159,9 @@ def _resolve_value_spec(
         amount = evaluate(node, _operand, _no_rollup)
         if amount is None:
             return None, True
-        return _coerce_numeric_for_target(target_field, amount), False
+        return coerce_numeric_for_target(target_field, amount), False
 
     raise _PlanError("Unsupported action value specification")
-
-
-def _refresh_working_formulas(
-    fields: Sequence[Field],
-    working_data: Mapping[str, Any],
-    working_calc: dict[str, Any],
-) -> None:
-    if not any(
-        not f.is_deleted
-        and f.type == FieldType.CALCULATED
-        and f.config.get("kind") == "formula"
-        and f.config.get("repair") is None
-        for f in fields
-    ):
-        return
-    computed = settle.compute_formulas(fields, working_data, working_calc)
-    for fid, amount in computed.items():
-        working_calc[fid] = settle_effects.stored_decimal(amount)
 
 
 def _plan_set_field(
@@ -266,7 +228,7 @@ def _plan_set_field(
             detail={"field_id": key, "value": normalized},
         )
     working_data[key] = normalized
-    _refresh_working_formulas(source_fields, working_data, working_calc)
+    refresh_working_formulas(source_fields, working_data, working_calc)
     return PlannedAction(
         index=index,
         kind="set_field",
@@ -308,9 +270,21 @@ def _plan_create_record(
     ):
         raise _PlanError("Target module is closed or unavailable")
     if target_module.department_id != owner_department_id:
-        return None, PlanRefusal(
-            index=index, code="outside_department", message="Outside the department"
+        approved = source_module is not None and approvals.approved_for_department(
+            db,
+            rule.id,
+            source_module,
+            target_module.department_id,
+            rule.actions,
         )
+        if not approved:
+            department = db.get(Department, target_module.department_id)
+            name = getattr(department, "department_name", None) or "another department"
+            return None, PlanRefusal(
+                index=index,
+                code="approval_required",
+                message=f"Waiting for {name} approval",
+            )
 
     target_fields = _module_fields(db, target_module_id)
     if not any(not f.is_deleted for f in target_fields):

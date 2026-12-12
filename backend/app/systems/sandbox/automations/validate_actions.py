@@ -18,6 +18,7 @@ from app.common.expressions.grammar import (
     references,
     stored_text,
 )
+from app.systems.access.policy.checks import can_read_module
 from app.systems.access.policy.models import Group
 from app.systems.access.policy.scope import (
     effective_levels,
@@ -257,6 +258,7 @@ def validate_action(
     action: AutomationActionInput,
     *,
     index: int,
+    when_kind: str,
     own_fields: Sequence[Field],
     own_fields_by_id: dict[str, Field],
     all_fields_by_id: Mapping[str, Field],
@@ -290,13 +292,28 @@ def validate_action(
 
     if isinstance(action, CreateRecordActionInput):
         target_mod = org_modules.get(action.module_id)
-        if (
-            target_mod is None
-            or target_mod.is_deleted
-            or target_mod.department_id != module.department_id
-        ):
+        if target_mod is None or target_mod.is_deleted:
             raise automation_invalid(
-                "Target module must be active in this department",
+                "Target module must be active in this organization",
+                path=f"{prefix}.module_id",
+                reason="outside_department",
+            )
+        if target_mod.department_id != module.department_id and not can_read_module(
+            db, actor, target_mod.id
+        ):
+            # A foreign module the saver cannot read stays hidden; answer like an unknown one.
+            raise automation_invalid(
+                "Target module must be active in this organization",
+                path=f"{prefix}.module_id",
+                reason="outside_department",
+            )
+        if (
+            when_kind in {"schedule", "date-reached"}
+            and target_mod.department_id != module.department_id
+        ):
+            # A11: a time rule may create only in its own department.
+            raise automation_invalid(
+                "Scheduled workflows can only create records in this department",
                 path=f"{prefix}.module_id",
                 reason="outside_department",
             )
@@ -338,6 +355,7 @@ def validate_action(
                 path=f"{prefix}.values[{val_idx}].value",
             )
             stored_values.append({"field_id": str(target_f.id), "value": stored_val})
+        # Stored shape stays round-trippable; the response marks cross-department actions.
         return {
             "kind": "create_record",
             "module_id": str(target_mod.id),

@@ -23,7 +23,7 @@ from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
 from app.systems.sandbox.automations import models as auto_models
-from app.systems.sandbox.automations import schemas, validate
+from app.systems.sandbox.automations import schemas, validate, validate_actions
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 
@@ -156,6 +156,7 @@ def _patch_validation_queries(monkeypatch: pytest.MonkeyPatch, db: _StubDB) -> N
         ],
     )
     monkeypatch.setattr(validate, "module_reader_ids", lambda _db, _mid: db.readers)
+    monkeypatch.setattr(validate_actions, "can_read_module", lambda _db, _actor, _mid: True)
     monkeypatch.setattr(
         validate,
         "_manageable_group_ids",
@@ -210,6 +211,7 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
         config={"kind": "formula", "result_type": "decimal", "repair": {"reason": "field_closed"}},
     )
     approver_f = _field(uuid7(), "Approver", FieldType.USER)
+    review_date_f = _field(uuid7(), "Review date", FieldType.DATE)
     rec_link_f = _field(
         uuid7(),
         "Disbursement",
@@ -255,6 +257,15 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
         multiple_sources=True,
     )
     other_field_f = _field(uuid7(), "Secret", FieldType.TEXT, module_id=OTHER_MOD_ID)
+    other_link_f = _field(
+        uuid7(),
+        "Paylist",
+        FieldType.RELATIONSHIP,
+        module_id=OTHER_MOD_ID,
+        target_module_id=PAYLIST_ID,
+        multiple_targets=False,
+        multiple_sources=True,
+    )
 
     dept_channel = CommsConversation(
         id=uuid7(),
@@ -341,11 +352,12 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
                 take_home_f,
                 repaired_f,
                 approver_f,
+                review_date_f,
                 rec_link_f,
                 many_link_f,
             ],
             DISB_ID: [disb_amount_f, disb_note_f, disb_calc_f, disb_link_f, wrong_link_f],
-            OTHER_MOD_ID: [other_field_f],
+            OTHER_MOD_ID: [other_field_f, other_link_f],
         },
         conversations={
             dept_channel.id: dept_channel,
@@ -364,6 +376,7 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
         "take_home": take_home_f,
         "repaired": repaired_f,
         "approver": approver_f,
+        "review_date": review_date_f,
         "rec_link": rec_link_f,
         "many_link": many_link_f,
         "disb_amount": disb_amount_f,
@@ -371,6 +384,8 @@ def _world() -> tuple[Module, dict[str, Field], dict[str, UUID], _StubDB]:
         "disb_calc": disb_calc_f,
         "disb_link": disb_link_f,
         "wrong_link": wrong_link_f,
+        "other_link": other_link_f,
+        "other_field": other_field_f,
     }
     ids = {
         "dept_channel_id": dept_channel.id,
@@ -561,6 +576,100 @@ def test_validate_automation_normalizes_valid_rule_with_all_action_kinds(
     )
 
 
+def test_validate_automation_allows_other_department_create_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A1, A10, A11: record-based When kinds may target another department's module."""
+
+    module, f, ids, db = _world()
+    _patch_validation_queries(monkeypatch, db)
+    action = {
+        "kind": "create_record",
+        "module_id": OTHER_MOD_ID,
+        "link_field_id": f["other_link"].id,
+        "values": [{"field_id": f["other_field"].id, "value": {"literal": "note"}}],
+    }
+    cases = [
+        ("record-created", {}),
+        ("field-changed", {}),
+        (
+            "threshold-crossed",
+            {
+                "when_field_id": f["salary"].id,
+                "when_condition": {
+                    "left": "{Salary}",
+                    "operator": ">",
+                    "right": {"literal": "0"},
+                },
+            },
+        ),
+    ]
+    for when_kind, extras in cases:
+        payload = schemas.AutomationCreateRequest.model_validate(
+            {
+                "name": f"Cross-department {when_kind}",
+                "when_kind": when_kind,
+                **extras,
+                "actions": [action],
+            }
+        )
+
+        out = validate.validate_automation_definition(
+            db=cast(Session, db),
+            module=module,
+            actor=_actor(),
+            payload=payload,
+        )
+
+        assert out["when_kind"] == when_kind
+        assert out["actions"][0]["module_id"] == str(OTHER_MOD_ID)
+        # The stored action stays round-trippable; AutomationResponse adds the marker.
+        assert "cross_department" not in out["actions"][0]
+
+
+@pytest.mark.parametrize("when_kind", ["schedule", "date-reached"])
+def test_validate_automation_refuses_a_foreign_create_on_a_time_rule(
+    monkeypatch: pytest.MonkeyPatch, when_kind: str
+) -> None:
+    """A11, AP-12: a schedule or date-reached rule creates only in this department."""
+
+    module, f, _ids, db = _world()
+    _patch_validation_queries(monkeypatch, db)
+    raw: dict[str, Any] = {
+        "name": "Time rule cross create",
+        "when_kind": when_kind,
+        "actions": [
+            {
+                "kind": "create_record",
+                "module_id": OTHER_MOD_ID,
+                "link_field_id": None if when_kind == "schedule" else f["other_link"].id,
+                "values": [],
+            }
+        ],
+    }
+    if when_kind == "schedule":
+        raw["schedule"] = {"cadence": "daily", "time": "09:00"}
+    else:
+        raw["when_field_id"] = str(f["review_date"].id)
+        raw["when_offset_days"] = 0
+
+    payload = schemas.AutomationCreateRequest.model_validate(raw)
+    with pytest.raises(HTTPException) as err:
+        validate.validate_automation_definition(
+            db=cast(Session, db),
+            module=module,
+            actor=_actor(),
+            payload=payload,
+        )
+    assert err.value.status_code == 422
+    assert err.value.detail == {
+        "code": "automation_invalid",
+        "message": "Scheduled workflows can only create records in this department",
+        "path": "actions[0].module_id",
+        "reason": "outside_department",
+    }
+
+
 def _invalid_case(
     db: _StubDB,
     module: Module,
@@ -650,22 +759,6 @@ def test_validate_automation_refuses_invalid_targets_reach_and_references(
             },
             "expression_invalid",
             "actions[0].value",
-        ),
-        (
-            {
-                "name": "Create record outside dept",
-                "when_kind": "record-created",
-                "actions": [
-                    {
-                        "kind": "create_record",
-                        "module_id": OTHER_MOD_ID,
-                        "link_field_id": f["disb_link"].id,
-                        "values": [],
-                    }
-                ],
-            },
-            "outside_department",
-            "actions[0].module_id",
         ),
         (
             {

@@ -1,6 +1,6 @@
 # Automations plan
 
-> **Status: in progress (2026-12-07), PR #146, #147, #148 and #149. PR 1 to PR 3 (S0 to S7) are built and merged into this branch (#147, #148, #149); PR 4 (S8, S9) is deferred.**
+> **Status: in progress (2026-12-07), PR #146 to #149 and PR 4. PR 1 to PR 3 (S0 to S7) are built and merged into this branch (#147, #148, #149); PR 4 (S8, S9) is built, see [automations-approval](../specs/automations-approval.md).**
 
 ## Outcome
 

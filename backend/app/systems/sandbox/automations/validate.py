@@ -454,6 +454,7 @@ def validate_automation_definition(
             actor,
             action,
             index=idx,
+            when_kind=payload.when_kind,
             own_fields=own_fields,
             own_fields_by_id=own_fields_by_id,
             all_fields_by_id=all_fields_by_id,

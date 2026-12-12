@@ -17,7 +17,7 @@ Preserved:
 - Calculated recompute, D6b events and guards keep the `settle_records` seam [O: `calculated/settle.py`]. Every rule write goes through it.
 - Guards, calculated fields and links keep their routes and screens.
 
-Excluded (later PRs): date-reached and new schedules (S6), "who made the change" conditions and status paths (S7, CO-3), cross-department approval (S8: an action on another department's module, channel or Board is refused at save and refused again at run time), starter rules (S9), a "record deleted" event, webhooks and email, guard outcomes inside Try.
+Excluded (later PRs): a "record deleted" event, webhooks and email, guard outcomes inside Try. S6 to S8 are built: date-reached and new schedules, "who made the change" conditions and status paths, and cross-department approval. Since S8, a create-record action may target another department's module once that department approves it ([approval spec](automations-approval.md)); notify, post and Board actions stay department-only at save and at run time.
 
 ## 2. Data model
 
@@ -184,7 +184,7 @@ Common shape: `{"kind": "set_field"|"create_record"|"notify"|"post"|"board_card"
 
 | Rule | Detail |
 |---|---|
-| Target module | Live, in the owner department (D13; save 422 `outside_department`, run `refused`) |
+| Target module | Live, in the owner department, or another department of the same organization with a current approval (D13, D14, S8; missing or stale approval: save runs off, run `refused` "Waiting for <Department> approval") |
 | Link | `link_field_id` is a live relationship field **on the target module** whose target module is the rule's module. The new record is the edge source, the triggering record the edge target ("Disbursement → Paylist") |
 | Values | Each `field_id` is a stored, non-relationship field of the target module, at most once |
 | Write path | `require_records(db, module_id)` (edition record limit [O: `licensing/limits.py`]; over the limit = `failed`), `prepare_record_creation(db, module_id, data, fields)` [O: `mutation_validation.py`], `db.add(Record)`, flush, then `stage_edge(db, field, source=new, target=record)` |
@@ -238,7 +238,7 @@ Common shape: `{"kind": "set_field"|"create_record"|"notify"|"post"|"board_card"
 | Target | Save (422 `outside_department`) and run (`refused`) |
 |---|---|
 | AX-SF field | Field of the rule's module |
-| AX-CR module | Live module whose current department is the owner department |
+| AX-CR module | Live module whose current department is the owner department, or a foreign department with a current approval (S8) |
 | AX-NT people | Readers of the module (intersection at run time) |
 | AX-CM channel | Department-scope channel of the owner department |
 | AX-BC Board | Resolved from the owner department, never stored |

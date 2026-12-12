@@ -15,6 +15,7 @@ import type {
   AutomationTargets,
 } from "../adapters/rules-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
+import { isOtherDepartmentModule } from "../domain/approval-words";
 import { operandOptions } from "../domain/calculated-expression";
 import { defaultGuardLiteralForField } from "../domain/guard-presets";
 import {
@@ -357,6 +358,8 @@ function toggleListId(list: readonly string[], itemId: string): string[] {
 
 export type RuleActionEditorsProps = {
   moduleName: string;
+  /** The module's own department; marks target modules of other departments (A1). */
+  departmentId?: string;
   actions: readonly AutomationActionDraft[];
   allFields: readonly OpenViewDataSourceField[];
   targets?: AutomationTargets;
@@ -381,6 +384,7 @@ export type RuleActionEditorsProps = {
  */
 export function RuleActionEditors({
   moduleName,
+  departmentId,
   actions,
   allFields,
   targets,
@@ -568,6 +572,7 @@ export function RuleActionEditors({
                 <CreateRecordActionBody
                   actionPrefix={actionPrefix}
                   moduleName={moduleName}
+                  departmentId={departmentId}
                   action={action}
                   modules={targets?.modules ?? []}
                   allFields={allFields}
@@ -881,6 +886,7 @@ export function RuleActionEditors({
 function CreateRecordActionBody({
   actionPrefix,
   moduleName,
+  departmentId,
   action,
   modules,
   allFields,
@@ -894,6 +900,7 @@ function CreateRecordActionBody({
 }: {
   actionPrefix: string;
   moduleName: string;
+  departmentId?: string;
   action: Extract<AutomationActionDraft, { kind: "create_record" }>;
   modules: AutomationTargets["modules"];
   allFields: readonly OpenViewDataSourceField[];
@@ -908,6 +915,9 @@ function CreateRecordActionBody({
   ) => void;
 }) {
   const selectedModule = modules.find((mod) => mod.id === action.moduleId);
+  const selectedOtherDepartment = selectedModule
+    ? isOtherDepartmentModule(selectedModule, departmentId)
+    : false;
   const availableLinks = selectedModule?.linksToThis ?? [];
   const writableTargetFields = (selectedModule?.fields ?? []).filter(
     isWritableTargetField,
@@ -953,12 +963,21 @@ function CreateRecordActionBody({
             <NativeSelectOption value="">Select a module</NativeSelectOption>
             {modules.map((mod) => (
               <NativeSelectOption key={mod.id} value={mod.id}>
-                {mod.name}
+                {isOtherDepartmentModule(mod, departmentId) &&
+                mod.departmentName
+                  ? `${mod.name} (${mod.departmentName})`
+                  : mod.name}
               </NativeSelectOption>
             ))}
           </NativeSelect>
           {errors.moduleId ? (
             <FieldInlineAlert message={errors.moduleId} />
+          ) : null}
+          {selectedOtherDepartment && selectedModule?.departmentName ? (
+            <p className="text-muted-foreground text-xs">
+              Needs {selectedModule.departmentName} approval before it can turn
+              on.
+            </p>
           ) : null}
         </div>
 

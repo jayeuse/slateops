@@ -66,6 +66,7 @@ ORGANIZATION_TABLES = (
         "automation_runs",
         "automation_posts",
         "automation_date_marks",
+        "automation_approvals",
     }
 )
 MIXED_TABLES = frozenset(

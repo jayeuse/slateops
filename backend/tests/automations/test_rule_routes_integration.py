@@ -121,6 +121,8 @@ def automation_world(
     outsider = add_user(db, "auto-outsider", role=UserRole.MEMBER)
 
     make_group_access(db, [dept_mgr, second_dept_mgr], dept, None, level=AccessLevel.MANAGE)
+    # The cross-department editor offers a foreign module only when the saver can read it.
+    make_group_access(db, [dept_mgr], other_dept, other_mod, level=AccessLevel.READ)
     make_group_access(db, [mod_mgr], dept, paylist, level=AccessLevel.MANAGE)
     make_group_access(db, [writer], dept, paylist, level=AccessLevel.WRITE)
     make_group_access(db, [guest], dept, paylist, level=AccessLevel.READ)
@@ -423,10 +425,12 @@ def test_crud_if_match_permissions_department_index_and_desk_gate(
         targets_res = mgr.get(f"/api/modules/{w.paylist.id}/automation-targets")
         assert targets_res.status_code == 200
         targets_body = targets_res.json()
-        assert {m["id"] for m in targets_body["modules"]} == {
-            str(w.paylist.id),
-            str(w.disbursements.id),
-        }
+        modules = {m["id"]: m for m in targets_body["modules"]}
+        assert {str(w.paylist.id), str(w.disbursements.id)} <= set(modules)
+        assert modules[str(w.disbursements.id)]["department_id"] == str(w.dept.id)
+        # Cross-department create targets are offered with their department (S8).
+        assert modules[str(w.other_mod.id)]["department_id"] == str(w.other_dept.id)
+        assert modules[str(w.other_mod.id)]["department_name"] == w.other_dept.department_name
         assert str(w.channel.id) in {c["id"] for c in targets_body["channels"]}
         assert targets_body["board"] is not None
         assert str(w.stage.id) in {s["id"] for s in targets_body["board"]["stages"]}
@@ -541,9 +545,10 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
         assert calc_err.status_code == 422
         assert calc_err.json()["detail"]["reason"] == "target_not_writable"
 
-        # Cross-department module, channel, stage refused as outside_department
-        for payload in (
-            {
+        # AP-8: a cross-department create is allowed (it needs approval); its link is checked.
+        cross_mod = mgr.post(
+            f"/api/modules/{w.paylist.id}/automations",
+            json={
                 "name": "Cross mod",
                 "when_kind": "record-created",
                 "match": "all",
@@ -557,6 +562,12 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
                     }
                 ],
             },
+        )
+        assert cross_mod.status_code == 422
+        assert cross_mod.json()["detail"]["reason"] == "link_not_to_this_module"
+
+        # Cross-department channel and stage stay refused as outside_department.
+        for payload in (
             {
                 "name": "Cross chan",
                 "when_kind": "record-created",

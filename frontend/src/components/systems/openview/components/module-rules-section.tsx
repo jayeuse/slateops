@@ -27,6 +27,7 @@ import {
   type ModuleAutomation,
 } from "../adapters/rules-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
+import { waitingApprovalSentence } from "../domain/approval-words";
 import {
   AUTOMATION_RUN_STATE_LABELS,
   ruleSentenceParts,
@@ -74,12 +75,12 @@ export function formatAutomationTimestamp(
   }).format(date);
 }
 
-/** Shared status badges (On/Off, Needs repair, last run state + time) for a rule row. */
+/** Shared status badges (On/Off, Needs repair, waiting approval, last run state + time) for a rule row. */
 export function RuleRowStatusBadges({
   rule,
   region,
 }: {
-  rule: Pick<ModuleAutomation, "enabled" | "repair" | "lastRun">;
+  rule: Pick<ModuleAutomation, "enabled" | "repair" | "lastRun" | "approvals">;
   region?: WorkspaceRegion;
 }) {
   const needsRepair = rule.repair !== null;
@@ -101,6 +102,16 @@ export function RuleRowStatusBadges({
           Off
         </Badge>
       )}
+      {rule.approvals
+        .filter((approval) => approval.state === "waiting")
+        .map((approval) => (
+          <span
+            key={approval.departmentId}
+            className="text-warn-text text-xs font-medium wrap-anywhere"
+          >
+            {waitingApprovalSentence(approval.departmentName)}
+          </span>
+        ))}
       {rule.lastRun ? (
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <Badge

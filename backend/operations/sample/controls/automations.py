@@ -39,6 +39,13 @@ _AUTOMATION_RUNS_TEMPLATE = "/api/automations/{automation_id}/runs"
 _AUTOMATION_TRIALS_TEMPLATE = "/api/modules/{module_id}/automation-trials"
 _AUTOMATION_TARGETS_TEMPLATE = "/api/modules/{module_id}/automation-targets"
 _DEPARTMENT_AUTOMATIONS_TEMPLATE = "/api/departments/{department_id}/automations"
+_DEPARTMENT_APPROVALS_TEMPLATE = "/api/departments/{department_id}/automation-approvals"
+_DEPARTMENT_APPROVAL_TEMPLATE = (
+    "/api/departments/{department_id}/automation-approvals/{automation_id}"
+)
+_DEPARTMENT_APPROVE_TEMPLATE = (
+    "/api/departments/{department_id}/automation-approvals/{automation_id}/approve"
+)
 
 
 def _select_target(dataset: SampleDataset) -> tuple[ModuleSpec, FieldSpec, str, str] | None:
@@ -87,6 +94,44 @@ def _select_date_field(module: ModuleSpec) -> FieldSpec | None:
     return next((field for field in module.fields if field.type in {"Date", "Date/Time"}), None)
 
 
+def _select_cross_pair(
+    dataset: SampleDataset,
+) -> tuple[ModuleSpec, ModuleSpec, str, str, str] | None:
+    """A foreign create target and its source module, with both department managers."""
+
+    from operations.sample.phases.plan import plan_phases
+
+    pack = dataset.organization
+    modules = {module.key: module for module in pack.catalog.modules}
+    excluded = frozenset(
+        row.target_key for row in plan_phases(dataset) if row.kind in _DISRUPTED_PHASE_KINDS
+    )
+    for relation in pack.catalog.relationships:
+        if relation.key not in dataset.relationship_ids:
+            continue
+        target = modules.get(relation.source)
+        source = modules.get(relation.target)
+        if target is None or source is None or target.department == source.department:
+            continue
+        author = _manager_key(
+            pack,
+            source.department,
+            source.key,
+            department_scope=True,
+            excluded=excluded,
+        )
+        approver = _manager_key(
+            pack,
+            target.department,
+            target.key,
+            department_scope=True,
+            excluded=excluded,
+        )
+        if author and approver and author != approver:
+            return source, target, relation.key, author, approver
+    return None
+
+
 def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     """Plan one reversible module-automation lifecycle across all 9 rules routes."""
 
@@ -110,6 +155,17 @@ def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     if date_field is not None:
         values["date_field_key"] = f"{module.key}:{date_field.key}"
         values["date_rule_name"] = "Upcoming date notice"
+    cross = _select_cross_pair(dataset)
+    if cross is not None:
+        rule_module, create_module, relationship_key, author, approver = cross
+        values["cross_module_key"] = rule_module.key
+        values["cross_target_module_key"] = create_module.key
+        values["cross_link_key"] = relationship_key
+        values["cross_department_key"] = create_module.department
+        values["cross_actor_key"] = author
+        values["cross_approver_key"] = approver
+        values["cross_rule_name"] = "Cross-department notice"
+        values["actor_keys"] = [author, approver]
     return (
         PhaseAction(
             key="control:openview:automation-routes",
@@ -125,6 +181,7 @@ def plan_automation_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
                 "automation_deleted": True,
                 "date_automation_deleted": date_field is not None,
                 "scheduled_automation_deleted": True,
+                "cross_approval_deleted": cross is not None,
             },
         ),
     )
@@ -216,14 +273,21 @@ def execute_automation_control(
     routes: set[tuple[str, str]] = set()
 
     def call(
-        step: str, method: str, path: str, template: str, expected: int, **options: Any
+        step: str,
+        method: str,
+        path: str,
+        template: str,
+        expected: int,
+        *,
+        actor_key: str | None = None,
+        **options: Any,
     ) -> Any:
         routes.add((method, template))
         return _request(
             action,
             context,
             evidence,
-            actor_key=action.actor_key,
+            actor_key=actor_key or action.actor_key,
             method=method,
             path=path,
             step=step,
@@ -389,6 +453,146 @@ def execute_automation_control(
         expected_audit_rows=1,
     )
 
+    cross_module_key = values.get("cross_module_key")
+    cross_approval_deleted = False
+    if isinstance(cross_module_key, str) and cross_module_key:
+        cross_module_id = _mapped_id(context, "modules", cross_module_key, step=action.key)
+        cross_target_module_id = _mapped_id(
+            context, "modules", str(values["cross_target_module_key"]), step=action.key
+        )
+        cross_link_field_id = _mapped_id(
+            context, "relationships", str(values["cross_link_key"]), step=action.key
+        )
+        cross_department_id = _id(
+            context.department_ids,
+            str(values["cross_department_key"]),
+            label="department",
+            step=action.key,
+        )
+        cross_actor = str(values["cross_actor_key"])
+        cross_approver = str(values["cross_approver_key"])
+        cross_rule_name = str(values["cross_rule_name"])
+
+        created_res = call(
+            "create_cross_automation",
+            "POST",
+            f"/api/modules/{cross_module_id}/automations",
+            _MODULE_AUTOMATIONS_TEMPLATE,
+            201,
+            actor_key=cross_actor,
+            json_body={
+                "name": cross_rule_name,
+                "when_kind": "record-created",
+                "match": "all",
+                "conditions": [],
+                "actions": [
+                    {
+                        "kind": "create_record",
+                        "module_id": cross_target_module_id,
+                        "link_field_id": cross_link_field_id,
+                        "values": [],
+                    }
+                ],
+            },
+            primary_entity_type="automations",
+            primary_action="create",
+            expected_audit_rows=1,
+        )
+        cross_created = _read_json(
+            created_res, step="create_cross_automation", request_id=_request_id(created_res)
+        )
+        cross_rule_id = _id(
+            cross_created, "id", label="automation", step="create_cross_automation"
+        )
+        approvals_state = cross_created.get("approvals")
+        if (
+            cross_created.get("enabled") is not False
+            or not isinstance(approvals_state, list)
+            or not any(
+                isinstance(row, Mapping)
+                and row.get("department_id") == cross_department_id
+                and row.get("state") == "waiting"
+                for row in approvals_state
+            )
+        ):
+            raise SamplePhaseActionError(
+                "Cross-department automation did not start waiting for approval",
+                step="create_cross_automation",
+            )
+        evidence[-1]["primary_entity_id"] = cross_rule_id
+
+        approvals_step = "list_department_automation_approvals"
+        approvals_res = call(
+            approvals_step,
+            "GET",
+            f"/api/departments/{cross_department_id}/automation-approvals",
+            _DEPARTMENT_APPROVALS_TEMPLATE,
+            200,
+            actor_key=cross_approver,
+        )
+        approvals_body = _read_json(
+            approvals_res, step=approvals_step, request_id=_request_id(approvals_res)
+        )
+        items = approvals_body.get("items")
+        item = next(
+            (
+                row
+                for row in items
+                if isinstance(row, Mapping) and row.get("automation_id") == cross_rule_id
+            ),
+            None,
+        ) if isinstance(items, list) else None
+        if (
+            not isinstance(item, Mapping)
+            or item.get("state") != "waiting"
+            or not isinstance(item.get("fingerprint"), str)
+        ):
+            raise SamplePhaseActionError(
+                "Target department approval list is missing the waiting automation",
+                step=approvals_step,
+            )
+
+        approve_step = "approve_department_automation"
+        approved_res = call(
+            approve_step,
+            "POST",
+            f"/api/departments/{cross_department_id}/automation-approvals/"
+            f"{cross_rule_id}/approve",
+            _DEPARTMENT_APPROVE_TEMPLATE,
+            200,
+            actor_key=cross_approver,
+            json_body={"fingerprint": item["fingerprint"]},
+        )
+        approved = _read_json(
+            approved_res, step=approve_step, request_id=_request_id(approved_res)
+        )
+        if approved.get("state") != "approved" or approved.get("approved_at") is None:
+            raise SamplePhaseActionError(
+                "Approval did not record the approving manager", step=approve_step
+            )
+
+        call(
+            "withdraw_department_automation",
+            "DELETE",
+            f"/api/departments/{cross_department_id}/automation-approvals/{cross_rule_id}",
+            _DEPARTMENT_APPROVAL_TEMPLATE,
+            204,
+            actor_key=cross_approver,
+        )
+        call(
+            "close_cross_automation",
+            "DELETE",
+            f"/api/automations/{cross_rule_id}",
+            _AUTOMATION_TEMPLATE,
+            204,
+            actor_key=cross_actor,
+            primary_entity_type="automations",
+            primary_entity_id=cross_rule_id,
+            primary_action="delete",
+            expected_audit_rows=1,
+        )
+        cross_approval_deleted = True
+
     date_field_key = values.get("date_field_key")
     has_date = isinstance(date_field_key, str) and bool(date_field_key)
     if has_date:
@@ -490,5 +694,6 @@ def execute_automation_control(
             "automation_deleted": True,
             "date_automation_deleted": has_date,
             "scheduled_automation_deleted": True,
+            "cross_approval_deleted": cross_approval_deleted,
         },
     )
