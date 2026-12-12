@@ -1,3 +1,8 @@
+import {
+  chooseWhen,
+  openMoreOptions,
+  pickWhenField,
+} from "./helpers/openview-builders";
 import { expect, test } from "./helpers/test";
 import { installRulesApi, ruleIds } from "./helpers/openview-rules-api";
 
@@ -12,7 +17,6 @@ async function openBuilder(page: import("@playwright/test").Page) {
   const api = await installRulesApi(page, {
     edition: "office",
     initialRules: [],
-    plainBuilder: true,
   });
   await page.goto(url);
   await page
@@ -107,33 +111,28 @@ test("UX-9 conditions sit behind Only if and More options holds the name", async
   await expect(
     dialog.getByRole("group", { name: "Condition 1" }),
   ).toBeVisible();
-  await expect(dialog.getByLabel("Name")).toHaveCount(0);
+  await expect(dialog.getByLabel("Name")).toBeHidden();
   await dialog.getByRole("button", { name: "More options" }).click();
   await expect(dialog.getByLabel("Name")).toBeVisible();
 });
 
-test("UX-10 the Advanced switch opens the full form, keeps the draft and is remembered", async ({
+test("UX-10 comparing a limit with another field is set under More options", async ({
   page,
 }) => {
   const { dialog } = await openBuilder(page);
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
-  await expect(dialog.getByLabel("Name")).toBeVisible();
-  await dialog.getByLabel("Name").fill("Kept name");
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
-  await expect(dialog.getByRole("region", { name: "When" })).toBeVisible();
-  await dialog.getByRole("switch", { name: "Advanced" }).click();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Discard" }).click();
-  await expect(dialog).toBeHidden();
-  await page
-    .getByRole("region", { name: "Workflows" })
-    .getByRole("button", { name: "Add workflow" })
-    .click();
-  await expect(
-    page
-      .getByRole("dialog", { name: "New workflow for everyone on Paylist" })
-      .getByLabel("Name"),
-  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Start blank" }).click();
+  await chooseWhen(dialog, "threshold-crossed");
+  await pickWhenField(dialog, "Tax");
+  await expect(dialog.getByLabel("Limit value")).toBeVisible();
+  await expect(dialog.getByLabel("Compare to")).toBeHidden();
+
+  await openMoreOptions(dialog);
+  await dialog.getByLabel("Compare to").selectOption("field");
+  await expect(dialog.getByLabel("Compare field")).toBeVisible();
+  await expect(dialog.getByLabel("Limit value")).toHaveCount(0);
+
+  await dialog.getByLabel("Compare to").selectOption("literal");
+  await expect(dialog.getByLabel("Limit value")).toBeVisible();
 });
 
 test("UX-10 Start over returns to the cards, and a card works again afterwards", async ({

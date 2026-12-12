@@ -10,19 +10,6 @@ import {
   type ConditionLinkedOperandItem,
 } from "./rule-words";
 
-/**
- * Whether the plain Workflow builder can show this rule without losing
- * anything. A limit compared with another field or an expression stays in the
- * full form; every other part (conditions, actions, dates, schedules) is
- * shown by the same editors in both views.
- */
-export function ruleFitsSimple(draft: AutomationRuleDraft): boolean {
-  if (draft.whenKind !== "threshold-crossed") return true;
-  return (
-    draft.whenCondition === null || draft.whenCondition.rightMode === "literal"
-  );
-}
-
 /** A workflow that starts blank: it does nothing until a recipient is chosen. */
 export function blankRuleDraft(
   action: AutomationRuleDraft["actions"][number],

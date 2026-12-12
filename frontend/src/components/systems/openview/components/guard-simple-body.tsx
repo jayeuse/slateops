@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { ArrowLeft, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,51 +80,6 @@ const CARDS: readonly {
     hint: "Choose which status changes are allowed.",
   },
 ];
-
-export function AdvancedSwitch({
-  checked,
-  onChange,
-  onStartOver,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  /** Adds a "Start over" button that goes back to the choose-first cards. */
-  onStartOver?: () => void;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center justify-between gap-2">
-      {onStartOver ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="min-h-11 text-xs xl:min-h-8"
-          disabled={disabled}
-          onClick={onStartOver}
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" />
-          Start over
-        </Button>
-      ) : (
-        <span />
-      )}
-      <div className="flex items-center gap-2">
-        <span id={id} className="text-muted-foreground text-xs font-medium">
-          Advanced
-        </span>
-        <Switch
-          size="sm"
-          aria-labelledby={id}
-          checked={checked}
-          onCheckedChange={onChange}
-        />
-      </div>
-    </div>
-  );
-}
 
 function StartCards({
   allFields,

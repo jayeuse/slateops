@@ -1,3 +1,9 @@
+import {
+  chooseWhen,
+  startBlankWithSetField,
+  nameWorkflow,
+  startWorkflowFromCard,
+} from "./helpers/openview-builders";
 import { expect, test } from "./helpers/test";
 import {
   installRulesApi,
@@ -143,11 +149,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter c
   });
   await expect(dialog).toBeVisible();
 
-  await dialog
-    .getByRole("button", {
-      name: "Start from example: Set a field 30 days before a date",
-    })
-    .click();
+  await startWorkflowFromCard(dialog, "Set a field 30 days before a date");
 
   await expect(dialog.getByLabel("Date field")).toHaveValue(expiryId);
   await expect(dialog.getByLabel("Days", { exact: true })).toHaveValue("30");
@@ -158,7 +160,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter c
     ),
   ).toBeVisible();
 
-  await dialog.getByLabel("Name").fill("Near expiry notice");
+  await nameWorkflow(dialog, "Near expiry notice");
   const actionGroup = dialog.getByRole("group", {
     name: "Action 1: Set a field",
   });
@@ -189,16 +191,16 @@ test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter c
   });
 
   // Time-based formula field is excluded from field-changed When picker.
-  await dialog.getByRole("radio", { name: "A field changes" }).click();
+  await chooseWhen(dialog, "field-changed");
+  await dialog.getByRole("button", { name: /^Any field/ }).click();
   const whenFieldOptions = dialog
-    .getByRole("group", { name: "When" })
-    .getByLabel("Field", { exact: true })
+    .getByLabel("Or choose another field")
     .locator("option");
   await expect(
     whenFieldOptions.filter({ hasText: "Days past due" }),
   ).toHaveCount(0);
 
-  await dialog.getByRole("radio", { name: "A date is reached" }).click();
+  await chooseWhen(dialog, "date-reached");
   await dialog.getByLabel("Date field").selectOption(expiryId);
   await dialog.getByLabel("Timing").selectOption("before");
   await dialog.getByLabel("Days", { exact: true }).fill("30");
@@ -318,13 +320,14 @@ test("AC-T11 AC-T14 AC-T15 manager builds a monthly schedule rule, cleans up rec
   await expect(dialog).toBeVisible();
 
   // Add a condition and customize Set a field before switching to On a schedule.
-  await dialog.getByRole("button", { name: "Add condition" }).click();
+  await startBlankWithSetField(dialog);
+  await dialog.getByRole("button", { name: "Only if…" }).click();
   await dialog
     .getByRole("group", { name: "Action 1: Set a field" })
     .getByLabel("Value", { exact: true })
     .fill("100");
 
-  await dialog.getByRole("radio", { name: "On a schedule" }).click();
+  await chooseWhen(dialog, "schedule");
 
   const cond1 = dialog.getByRole("group", { name: "Condition 1" });
   await expect(cond1.getByText("Not available on a schedule")).toBeVisible();
@@ -336,14 +339,8 @@ test("AC-T11 AC-T14 AC-T15 manager builds a monthly schedule rule, cleans up rec
   ).toBeVisible();
 
   await cond1.getByRole("button", { name: "Remove condition 1" }).click();
-  await expect(
-    dialog.getByText(
-      "A scheduled rule runs once, not for a record, so it has no conditions.",
-    ),
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Add condition" }),
-  ).toHaveCount(0);
+  // With no conditions left, a schedule has no If block to offer.
+  await expect(dialog.getByRole("region", { name: "If" })).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Add action" }).click();
   await expect(page.getByRole("menuitem", { name: "Set a field" })).toHaveCount(
@@ -400,7 +397,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a monthly schedule rule, cleans up rec
   ).toBeVisible();
   expect(ruleState.trialRequests[0]?.record_id).toBeNull();
 
-  await dialog.getByLabel("Name").fill("Release payroll");
+  await nameWorkflow(dialog, "Release payroll");
   await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
 
@@ -455,7 +452,8 @@ test("AC-24 at 390px phone viewport date-reached and monthly schedule controls m
   });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByRole("radio", { name: "A date is reached" }).click();
+  await startBlankWithSetField(dialog);
+  await chooseWhen(dialog, "date-reached");
   await dialog.getByLabel("Timing").selectOption("after");
   for (const control of [
     dialog.getByLabel("Date field"),
@@ -466,7 +464,7 @@ test("AC-24 at 390px phone viewport date-reached and monthly schedule controls m
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
 
-  await dialog.getByRole("radio", { name: "On a schedule" }).click();
+  await chooseWhen(dialog, "schedule");
   const everyMonth = dialog.getByRole("button", { name: "Every month" });
   await everyMonth.click();
 
@@ -497,7 +495,7 @@ test("AC-24 at 390px phone viewport date-reached and monthly schedule controls m
     await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
   ).toBe(true);
 
-  await dialog.getByLabel("Name").fill("Phone schedule");
+  await nameWorkflow(dialog, "Phone schedule");
   const postGroup = dialog.getByRole("group", {
     name: "Action 1: Post in a channel",
   });

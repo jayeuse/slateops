@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { MousePointerClick } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -25,13 +25,12 @@ import { openViewEffectiveFieldType } from "../domain/record-display";
 import { getRulePresets, type RulePresetId } from "../domain/rule-presets";
 import { draftWithWhenField } from "../domain/rule-simple";
 import { timeBasedFieldIds } from "../domain/rule-words";
-import { BuilderBlock } from "./builder-blocks";
+import { BuilderBlock, MoreOptions, StartOverButton } from "./builder-blocks";
 import {
   ConditionRows,
   ConditionValueInput,
   FieldInlineAlert,
 } from "./condition-rows";
-import { AdvancedSwitch } from "./guard-simple-body";
 import type { RuleEditorBodyProps } from "./rule-editor";
 import { RuleActionsBlock } from "./rule-actions-block";
 import { RuleWhenTime } from "./rule-when-time";
@@ -44,12 +43,12 @@ export type RuleSimpleOptions = {
   onStart: (id: RulePresetId | "blank") => void;
   /** Back to the start cards; only a new workflow has them. */
   onStartOver?: () => void;
-  advancedOn: boolean;
-  onAdvancedChange: (next: boolean) => void;
   sampleRows: readonly SampleRow[];
   sampleLive: boolean;
-  /** Why the plain view cannot show this workflow, when it opened the full form. */
-  note?: string;
+  /** "Compare to" (value, another field, a formula), shown under More options. */
+  compareMode: ReactNode;
+  /** The field or formula input that replaces the limit value in the When block. */
+  compareTarget: ReactNode;
 };
 
 /** The options plus the two actions only the full form's body can build. */
@@ -161,18 +160,11 @@ export function RuleSimpleBody(
   } = props;
   const id = useId();
   const [pointing, setPointing] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [conditionsOpen, setConditionsOpen] = useState(false);
 
   if (!simple.started) {
     return (
-      <>
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-        />
-        <StartCards allFields={allFields} targets={targets} simple={simple} />
-      </>
+      <StartCards allFields={allFields} targets={targets} simple={simple} />
     );
   }
 
@@ -232,12 +224,9 @@ export function RuleSimpleBody(
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:items-start">
       <div className="order-2 flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-        <AdvancedSwitch
-          checked={simple.advancedOn}
-          onChange={simple.onAdvancedChange}
-          onStartOver={simple.onStartOver}
-          disabled={saving}
-        />
+        {simple.onStartOver ? (
+          <StartOverButton onClick={simple.onStartOver} disabled={saving} />
+        ) : null}
 
         {repairMessage ? (
           <div
@@ -348,7 +337,9 @@ export function RuleSimpleBody(
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-              {limitUnary ? null : (
+              {limitUnary ? null : limit.rightMode !== "literal" ? (
+                simple.compareTarget
+              ) : (
                 <div className="w-40 max-w-full">
                   <ConditionValueInput
                     id={`${id}-limit`}
@@ -389,7 +380,7 @@ export function RuleSimpleBody(
           ) : null}
         </BuilderBlock>
 
-        {isSchedule ? null : (
+        {isSchedule && draft.conditions.length === 0 ? null : (
           <BuilderBlock kind="if" state={showConditions ? "done" : "empty"}>
             {showConditions ? (
               <ConditionRows
@@ -422,6 +413,7 @@ export function RuleSimpleBody(
                 people={targets?.people}
                 groups={targets?.groups}
                 allowWho
+                recordless={isSchedule}
                 disabled={saving}
                 minConditions={0}
                 emptyLabel="No conditions: runs every time."
@@ -474,50 +466,50 @@ export function RuleSimpleBody(
           />
         </BuilderBlock>
 
-        <div className="flex flex-col gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-11 self-start text-xs xl:min-h-8"
-            aria-expanded={moreOpen || !!nameError}
-            onClick={() => setMoreOpen(!moreOpen)}
-          >
-            More options
-          </Button>
-          {moreOpen || nameError ? (
-            <div className="flex flex-col gap-3">
-              <div ref={nameContainerRef} className="flex flex-col gap-1.5">
-                <label htmlFor={`${id}-name`} className="text-xs font-medium">
-                  Name
-                </label>
-                <Input
-                  id={`${id}-name`}
-                  type="text"
-                  maxLength={120}
-                  value={draft.name}
-                  disabled={saving}
-                  placeholder="Named after what it does"
-                  onChange={(event) =>
-                    onDraftChange({ ...draft, name: event.target.value })
-                  }
-                  aria-invalid={nameError ? true : undefined}
-                />
-                {nameError ? <FieldInlineAlert message={nameError} /> : null}
-              </div>
-              <Toggle
-                id={`${id}-enabled`}
-                control="switch"
-                label={
-                  mode === "create" ? "Off until you turn it on" : "Enabled"
-                }
-                checked={mode === "create" ? false : enabled}
-                disabled={saving || mode === "create" || Boolean(repairMessage)}
-                onCheckedChange={onEnabledChange}
-              />
-            </div>
+        <MoreOptions
+          forceOpen={
+            !!nameError ||
+            !!repairMessage ||
+            (draft.whenKind === "threshold-crossed" &&
+              limit?.rightMode !== undefined &&
+              limit.rightMode !== "literal")
+          }
+        >
+          <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-name`} className="text-xs font-medium">
+              Name
+            </label>
+            <Input
+              id={`${id}-name`}
+              type="text"
+              maxLength={120}
+              value={draft.name}
+              disabled={saving}
+              placeholder="Named after what it does"
+              onChange={(event) =>
+                onDraftChange({ ...draft, name: event.target.value })
+              }
+              aria-invalid={nameError ? true : undefined}
+            />
+            {nameError ? <FieldInlineAlert message={nameError} /> : null}
+          </div>
+          <Toggle
+            id={`${id}-enabled`}
+            control="switch"
+            label={mode === "create" ? "Off until you turn it on" : "Enabled"}
+            checked={mode === "create" ? false : enabled}
+            disabled={saving || mode === "create" || Boolean(repairMessage)}
+            onCheckedChange={onEnabledChange}
+          />
+          {repairMessage ? (
+            <p className="text-muted-foreground text-xs">
+              Save a valid workflow before switching it on.
+            </p>
           ) : null}
-        </div>
+          {draft.whenKind === "threshold-crossed" && watched && limit
+            ? simple.compareMode
+            : null}
+        </MoreOptions>
 
         {staleConflict ? (
           <div

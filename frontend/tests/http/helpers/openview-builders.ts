@@ -47,3 +47,41 @@ export async function fillLimitCheck(
     await dialog.getByLabel("Name", { exact: true }).fill(check.name);
   }
 }
+
+/** Gives a workflow a name; the Name box sits under "More options". */
+export async function nameWorkflow(dialog: Locator, name: string) {
+  await openMoreOptions(dialog);
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+}
+
+/** Starts a workflow from the card with this label. */
+export async function startWorkflowFromCard(dialog: Locator, label: string) {
+  await dialog.getByRole("button", { name: new RegExp(`^${label}`) }).click();
+}
+
+/** Picks what starts a workflow ("field-changed", "date-reached", …). */
+export async function chooseWhen(dialog: Locator, kind: string) {
+  await dialog.locator('select[aria-label="When"]').selectOption(kind);
+}
+
+/** Points the When block at a field of the sample record. */
+export async function pickWhenField(dialog: Locator, fieldName: string) {
+  await dialog
+    .getByRole("button", { name: /^(Any field|Pick a field|Change field)/ })
+    .click();
+  await dialog
+    .getByRole("region", { name: "Sample record" })
+    .getByRole("button", { name: new RegExp(`^${fieldName},`) })
+    .click();
+}
+
+/** Starts blank with a "Set a field" action as action 1 (the old default). */
+export async function startBlankWithSetField(dialog: Locator) {
+  await dialog.getByRole("button", { name: "Start blank" }).click();
+  await dialog.getByRole("button", { name: "Add action" }).click();
+  await dialog.page().getByRole("menuitem", { name: "Set a field" }).click();
+  await dialog
+    .getByRole("group", { name: "Action 1: Notify people" })
+    .getByRole("button", { name: "Remove action 1" })
+    .click();
+}
