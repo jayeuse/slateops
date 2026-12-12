@@ -51,7 +51,7 @@ type Props = {
   disabled: boolean;
   /** The draft being reviewed, so field changes can sit under their module. */
   design: PublishReviewDesign;
-  /** Trigger settings the server cannot publish, found before the review. */
+  /** Settings the server cannot publish, found before the review. */
   localBlockers: readonly SandboxPublicationBlocker[];
   /** Closes the review and opens the thing that blocks publishing. */
   onOpenBlocker: (blocker: SandboxPublicationBlocker) => void;
@@ -441,8 +441,8 @@ export function ReviewPublishDialog({
       if (opens.current === current) setPublished({ links: [] });
     }
   }
-  // The local check names the trigger, so it replaces the server's
-  // message for the same trigger.
+  // The local check names the blocker, so it replaces the server's
+  // message for the same item.
   const locallyBlocked = new Set(
     localBlockers.map((blocker) => blocker.targetId),
   );
@@ -579,9 +579,7 @@ export function ReviewPublishDialog({
                       aria-describedby={`${blockerId}-${index}`}
                       onClick={() => onOpenBlocker(blocker)}
                     >
-                      {blocker.code.startsWith("trigger")
-                        ? "Open trigger"
-                        : "Show in Build"}
+                      Show in Build
                     </Button>
                   ) : null}
                 </li>

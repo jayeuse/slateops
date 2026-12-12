@@ -22,7 +22,6 @@ export type SandboxIssueDestination =
  */
 export function sandboxIssueDestination(
   issue: SandboxValidationIssue,
-  _triggerIds: ReadonlySet<string>,
   current: URLSearchParams,
 ): SandboxIssueDestination {
   if (!issue.targetId) return { kind: "section", section: "Build" };

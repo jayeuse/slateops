@@ -7,7 +7,6 @@ import {
   LayoutGrid,
   TableProperties,
   TriangleAlert,
-  ZapOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -25,7 +24,6 @@ import type {
 
 const attentionIcons: Record<BuildAttentionKind, ReactNode> = {
   unpublished: <CloudUpload />,
-  triggersOff: <ZapOff />,
   emptyModules: <TableProperties />,
   overlaps: <LayoutGrid />,
   issue: <TriangleAlert />,

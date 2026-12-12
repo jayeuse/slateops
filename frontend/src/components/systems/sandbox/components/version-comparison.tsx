@@ -33,8 +33,6 @@ const areas = [
   { prefix: "Module", label: "Modules" },
   { prefix: "Field", label: "Fields" },
   { prefix: "Relationship", label: "Relationships" },
-  { prefix: "Trigger", label: "Triggers" },
-  { prefix: "Scenario", label: "Scenarios" },
 ] as const;
 
 type Area = (typeof areas)[number]["label"] | "Other changes";
@@ -51,8 +49,6 @@ function areaCounts(
       0,
     ),
     Relationships: design.relationships.length,
-    Triggers: design.rules.length,
-    Scenarios: version.document.scenarios.length,
     "Other changes": null,
   };
 }
@@ -221,9 +217,8 @@ function VersionChangeTable({
       ),
     },
   ].filter(
-    // The five structure areas always show; Scenarios and Other only with
-    // changes.
-    (row, index) => index < 5 || row.entries.length > 0,
+    // The four structure areas always show; Other only with changes.
+    (row, index) => index < 4 || row.entries.length > 0,
   );
   return (
     <div className="border-border overflow-hidden rounded-lg border">

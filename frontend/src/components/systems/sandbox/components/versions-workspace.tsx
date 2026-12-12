@@ -38,7 +38,7 @@ import { Button } from "@/components/ui/button";
 import { changesFrom } from "../domain/model";
 import { projectSandboxDocument } from "../domain/document-bridge";
 import { defaultComparePair, isAutomaticSave } from "../domain/version-history";
-import type { SandboxDocumentV4 } from "../domain/document";
+import type { SandboxDocument } from "../domain/document";
 import type { SandboxCommandResult } from "../state/commands";
 import type {
   SandboxDocumentResponse,
@@ -100,44 +100,17 @@ function writeShowAutomatic(viewerId: string, show: boolean): void {
   }
 }
 
-function canonicalEntityChanges(
-  label: "Trigger" | "Scenario",
-  before: ReadonlyArray<{ id: string; name: string }>,
-  after: ReadonlyArray<{ id: string; name: string }>,
-): string[] {
-  const beforeById = new Map(before.map((item) => [item.id, item]));
-  const afterById = new Map(after.map((item) => [item.id, item]));
-  const changes: string[] = [];
-  for (const item of after) {
-    const previous = beforeById.get(item.id);
-    if (!previous) changes.push(`${label} added: ${item.name}`);
-    else if (JSON.stringify(previous) !== JSON.stringify(item))
-      changes.push(`${label} changed: ${item.name}`);
-  }
-  for (const item of before)
-    if (!afterById.has(item.id)) changes.push(`${label} removed: ${item.name}`);
-  return changes;
-}
-
 /**
- * Compares canonical v4 documents without reducing trigger content to
- * Designer rules. The projected design and the canonical triggers can
- * report the same trigger, so identical entries appear once.
+ * Compares canonical documents through the projected design.
  */
 export function canonicalVersionChanges(
-  before: SandboxDocumentV4,
-  after: SandboxDocumentV4,
+  before: SandboxDocument,
+  after: SandboxDocument,
 ): string[] {
-  return [
-    ...new Set([
-      ...changesFrom(
-        projectSandboxDocument(before),
-        projectSandboxDocument(after),
-      ),
-      ...canonicalEntityChanges("Trigger", before.triggers, after.triggers),
-      ...canonicalEntityChanges("Scenario", before.scenarios, after.scenarios),
-    ]),
-  ];
+  return changesFrom(
+    projectSandboxDocument(before),
+    projectSandboxDocument(after),
+  );
 }
 
 export function versionCompareHint(
@@ -168,7 +141,7 @@ export function VersionsWorkspace({
 }: Props) {
   const viewerId = useVerifiedWorkspaceUserId();
   const rootRef = useRef<HTMLDivElement>(null);
-  // Phones show the list or one version's detail, with Back (as Triggers).
+  // Phones show the list or one version's detail, with Back.
   const [phone, setPhone] = useState(false);
   const [phoneView, setPhoneView] = useState<"list" | "detail">("list");
   useEffect(() => {

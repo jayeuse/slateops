@@ -1,11 +1,13 @@
 import { dateTimeInstant, dateValueInRange } from "./date-values";
 import type {
-  SandboxComparisonOperator,
   SandboxDocumentDesign,
   SandboxDocumentField,
   SandboxDocumentModule,
   SandboxFieldValue,
 } from "./document";
+
+/** A comparison between two field values, as the Test evaluator reads it. */
+export type SandboxComparisonOperator = ">" | ">=" | "<" | "<=" | "=" | "!=";
 
 // Example values for Test (docs/specs/sandbox-ux-redesign.md TEST-3, N7,
 // UXD-11). Every value is valid for its field and for each field that a
