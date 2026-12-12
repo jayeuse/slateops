@@ -138,6 +138,11 @@ def approve_department_automation(
         rule, _module, crossed = _targeted_automation(
             db, department, automation_id, lock=True
         )
+        if rule.repair is not None:
+            raise conflict(
+                "automation_needs_repair",
+                "Repair this automation before enabling it",
+            )
         current = approvals.fingerprint(crossed)
         if payload.fingerprint != current:
             raise conflict(
@@ -167,7 +172,16 @@ def approve_department_automation(
             row.approved_at = utc_now()
         db.commit()
         items = approvals.department_approval_items(db, department)
-        return next(item for item in items if item.automation_id == rule.id)
+        item = next(
+            (entry for entry in items if entry.automation_id == rule.id), None
+        )
+        if item is None:
+            # A concurrent save removed the cross action after the review (A8).
+            raise conflict(
+                "approval_stale",
+                "The automation changed after you reviewed it",
+            )
+        return item
 
 
 @router.delete(

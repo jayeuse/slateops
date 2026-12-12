@@ -375,6 +375,7 @@ def department_approval_items(
             Automation.org_id == department.org_id,
             Automation.is_deleted.is_(False),
             Module.org_id == department.org_id,
+            Module.is_deleted.is_(False),
             Module.department_id != department.id,
         )
         .order_by(Automation.name, Automation.id)
