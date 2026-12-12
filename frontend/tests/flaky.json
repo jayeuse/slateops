@@ -35,6 +35,13 @@
       "added": "2026-12-06",
       "expires": "2026-12-20",
       "reason": "First CI attempt did not show the 'Live usage could not be refreshed' alert within 5 s; the retry passed. The PR changes no Manage source file and not this spec, and it is the second test of this spec to flake on this branch (see the Logs & details entry); the spec passed 35 of 35 whole-file runs locally without retries. Both depend on the live-usage poll timing under a loaded CI shard. Find the race and remove both entries."
+    },
+    {
+      "test": "http/comms-refactor-journeys.spec.ts › a deleted message can be put back from the visible Undo notice",
+      "owner": "Claude (found on PR #146)",
+      "added": "2026-12-12",
+      "expires": "2026-12-26",
+      "reason": "First CI attempt hit a strict-mode violation on getByText('Message deleted.'): two success toasts were on screen at once; the retry passed. The PR changes no Comms source file and not this spec. Find the race (a stale toast from the earlier parametrized delete) and remove this entry."
     }
   ]
 }
