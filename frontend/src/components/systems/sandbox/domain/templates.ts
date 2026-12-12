@@ -3,7 +3,7 @@ import type {
   SandboxDocumentField,
   SandboxDocumentModule,
   SandboxRelationship,
-  SandboxDocumentV4,
+  SandboxDocument,
 } from "./document-types";
 import { SANDBOX_DOCUMENT_SCHEMA_VERSION } from "./document-types";
 import {
@@ -21,8 +21,8 @@ export type SandboxOrganizationTemplate = {
   description: string;
   recommendedFor: string[];
   highlights: string[];
-  document: SandboxDocumentV4;
-  createDocument: () => SandboxDocumentV4;
+  document: SandboxDocument;
+  createDocument: () => SandboxDocument;
 };
 
 const fieldId = (moduleId: string, key: string) => `${moduleId}-${key}`;
@@ -144,7 +144,7 @@ function relationship([
 function layoutFor(
   departments: SandboxDocumentDepartment[],
   modules: SandboxDocumentModule[],
-): SandboxDocumentV4["design"]["layout"] {
+): SandboxDocument["design"]["layout"] {
   return Object.fromEntries(
     departments.flatMap((item, departmentIndex) => {
       const children = modules.filter(
@@ -188,7 +188,7 @@ function buildTemplate(
   }));
   const modules = definition.modules.map(buildModule);
   const relationships = definition.relationships.map(relationship);
-  const document: SandboxDocumentV4 = {
+  const document: SandboxDocument = {
     kind: "slateops-sandbox",
     schemaVersion: SANDBOX_DOCUMENT_SCHEMA_VERSION,
     design: {
@@ -197,9 +197,6 @@ function buildTemplate(
       relationships,
       layout: layoutFor(departments, modules),
     },
-    // Triggers retire (AC-2): an organization template creates none.
-    triggers: [],
-    scenarios: [],
   };
   return {
     id: definition.id,

@@ -12,25 +12,14 @@ import {
 import {
   SANDBOX_DOCUMENT_LIMITS,
   type SandboxDocumentParseResult,
-  type SandboxComparisonOperator,
   type SandboxLayoutBox,
   type SandboxFieldMapping,
-  type SandboxScenarioLink,
-  type SandboxDocumentV4,
-  type SandboxFieldValue,
+  type SandboxDocument,
   type SandboxDocumentField,
   type SandboxDocumentDesign,
   type SandboxDocumentDepartment,
   type SandboxDocumentModule,
   type SandboxRelationship,
-  type SandboxFieldReference,
-  type SandboxValueSource,
-  type SandboxTriggerEvent,
-  type SandboxTriggerAction,
-  type SandboxTriggerCondition,
-  type SandboxTrigger,
-  type SandboxScenarioTemplate,
-  type SandboxSyntheticRecord,
   type SandboxVersionSnapshot,
   SANDBOX_DOCUMENT_SCHEMA_VERSION,
   SANDBOX_OLDER_FORMAT_MESSAGE,
@@ -103,16 +92,6 @@ function optionalFiniteNumber(
   return value === undefined || value === null
     ? undefined
     : finiteNumber(value, label);
-}
-
-function comparisonOperator(
-  value: unknown,
-  label: string,
-): SandboxComparisonOperator {
-  const parsed = string(value, label);
-  if (![">", ">=", "<", "<=", "=", "!="].includes(parsed))
-    throw new Error(`${label} is invalid`);
-  return parsed as SandboxComparisonOperator;
 }
 
 function parseFieldConfig(value: unknown): FieldConfig {
@@ -317,13 +296,6 @@ function parseField(value: unknown): SandboxDocumentField {
   )
     throw new Error("field config defaultValue does not match its field");
   return field;
-}
-
-function parseFieldValue(value: unknown, label: string): SandboxFieldValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean")
-    return value;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  throw new Error(`${label} must be a string, number, boolean, or null`);
 }
 
 function validDate(value: string): boolean {
@@ -811,584 +783,13 @@ function validateRelationship(
   }
 }
 
-function parseFieldReference(
-  value: unknown,
-  label: string,
-): SandboxFieldReference {
-  const source = record(value, label);
-  exactKeys(source, ["moduleId", "fieldId", "relationshipId"], label);
-  const relationshipId =
-    source.relationshipId === undefined || source.relationshipId === null
-      ? undefined
-      : boundedString(source.relationshipId, `${label} relationshipId`);
-  return {
-    moduleId: boundedString(source.moduleId, `${label} moduleId`),
-    fieldId: boundedString(source.fieldId, `${label} fieldId`),
-    ...(relationshipId === undefined ? {} : { relationshipId }),
-  };
-}
-
-function parseValueSource(value: unknown): SandboxValueSource {
-  const source = record(value, "value source");
-  const kind = string(source.kind, "value source kind");
-  if (kind === "literal") {
-    exactKeys(source, ["kind", "value"], "value source");
-    return { kind, value: parseFieldValue(source.value, "literal value") };
-  }
-  if (kind === "field-reference") {
-    exactKeys(
-      source,
-      ["kind", "moduleId", "fieldId", "relationshipId"],
-      "value source",
-    );
-    return {
-      kind,
-      ...parseFieldReference(
-        {
-          moduleId: source.moduleId,
-          fieldId: source.fieldId,
-          ...(source.relationshipId === undefined ||
-          source.relationshipId === null
-            ? {}
-            : { relationshipId: source.relationshipId }),
-        },
-        "value source",
-      ),
-    };
-  }
-  throw new Error("value source kind is invalid");
-}
-
-function parseTriggerEvent(value: unknown): SandboxTriggerEvent {
-  const source = record(value, "trigger event");
-  const kind = string(source.kind, "trigger event kind");
-  if (kind === "record-created") {
-    exactKeys(source, ["kind", "moduleId"], "trigger event");
-    return {
-      kind,
-      moduleId: boundedString(source.moduleId, "trigger moduleId"),
-    };
-  }
-  if (kind === "field-changed") {
-    exactKeys(source, ["kind", "moduleId", "fieldId"], "trigger event");
-    return {
-      kind,
-      moduleId: boundedString(source.moduleId, "trigger moduleId"),
-      fieldId: boundedString(source.fieldId, "trigger fieldId"),
-    };
-  }
-  if (kind === "threshold-crossed") {
-    exactKeys(
-      source,
-      ["kind", "moduleId", "fieldId", "operator", "value"],
-      "trigger event",
-    );
-    return {
-      kind,
-      moduleId: boundedString(source.moduleId, "trigger moduleId"),
-      fieldId: boundedString(source.fieldId, "trigger fieldId"),
-      operator: comparisonOperator(source.operator, "trigger operator"),
-      value: parseValueSource(source.value),
-    };
-  }
-  if (kind === "schedule") {
-    exactKeys(
-      source,
-      ["kind", "moduleId", "frequency", "time", "weekday"],
-      "trigger event",
-    );
-    const frequency = string(source.frequency, "schedule frequency");
-    const weekday =
-      source.weekday === undefined || source.weekday === null
-        ? undefined
-        : finiteNumber(source.weekday, "schedule weekday");
-    if (
-      !["daily", "weekly"].includes(frequency) ||
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(string(source.time, "schedule time")) ||
-      (frequency === "weekly" &&
-        (!Number.isInteger(weekday) ||
-          (weekday ?? 0) < 1 ||
-          (weekday ?? 0) > 7))
-    )
-      throw new Error("schedule trigger is invalid");
-    return {
-      kind,
-      ...(source.moduleId === undefined || source.moduleId === null
-        ? {}
-        : { moduleId: boundedString(source.moduleId, "schedule moduleId") }),
-      frequency: frequency as "daily" | "weekly",
-      time: string(source.time, "schedule time"),
-      ...(weekday === undefined ? {} : { weekday }),
-    };
-  }
-  throw new Error("trigger event kind is invalid");
-}
-
-function parseTriggerAction(value: unknown): SandboxTriggerAction {
-  const source = record(value, "trigger action");
-  const id = boundedString(source.id, "trigger action id");
-  const kind = string(source.kind, "trigger action kind");
-  if (kind === "notification") {
-    exactKeys(source, ["id", "kind", "message"], "trigger action");
-    return {
-      id,
-      kind,
-      message: boundedString(source.message, "notification message"),
-    };
-  }
-  if (kind === "channel-message") {
-    exactKeys(source, ["id", "kind", "channel"], "trigger action");
-    return {
-      id,
-      kind,
-      channel: boundedString(source.channel, "channel message channel"),
-    };
-  }
-  if (kind === "assign-task") {
-    exactKeys(source, ["id", "kind", "assignee"], "trigger action");
-    return {
-      id,
-      kind,
-      assignee: boundedString(source.assignee, "task assignee"),
-    };
-  }
-  if (kind === "set-field") {
-    exactKeys(source, ["id", "kind", "target", "value"], "trigger action");
-    return {
-      id,
-      kind,
-      target: parseFieldReference(source.target, "action target"),
-      value: parseValueSource(source.value),
-    };
-  }
-  if (kind === "create-record") {
-    exactKeys(source, ["id", "kind", "moduleId", "values"], "trigger action");
-    const values = array(source.values, "create record values").map((item) => {
-      const source = record(item, "create record value");
-      exactKeys(source, ["fieldId", "value"], "create record value");
-      return {
-        fieldId: boundedString(source.fieldId, "create record fieldId"),
-        value: parseValueSource(source.value),
-      };
-    });
-    return {
-      id,
-      kind,
-      moduleId: boundedString(source.moduleId, "create record moduleId"),
-      values,
-    };
-  }
-  throw new Error("trigger action kind is invalid");
-}
-
-function fieldForReference(
-  reference: SandboxFieldReference,
-  design: SandboxDocumentDesign,
-): SandboxDocumentField {
-  const sandboxModule = design.modules.find(
-    (item) => item.id === reference.moduleId,
-  );
-  const field = sandboxModule?.fields.find(
-    (item) => item.id === reference.fieldId,
-  );
-  if (!sandboxModule || !field)
-    throw new Error("field reference does not exist");
-  if (reference.relationshipId !== undefined) {
-    const relationship = design.relationships.find(
-      (item) => item.id === reference.relationshipId,
-    );
-    if (
-      !relationship ||
-      ![relationship.sourceModuleId, relationship.targetModuleId].includes(
-        sandboxModule.id,
-      )
-    )
-      throw new Error("field reference relationship does not exist");
-  }
-  return field;
-}
-
-function validateValueSource(
-  source: SandboxValueSource,
-  design: SandboxDocumentDesign,
-  target?: SandboxDocumentField,
-): void {
-  if (source.kind === "field-reference") {
-    const sourceField = fieldForReference(source, design);
-    if (target && !compatibleFields(sourceField, target))
-      throw new Error("field reference does not match its target field");
-  } else if (target && !valueMatchesField(source.value, target))
-    throw new Error("literal value does not match its field");
-}
-
-type TriggerReference = {
-  moduleId: string;
-  relationshipId?: string;
-  fieldId?: string;
-};
-
-function triggerReferences(recordTrigger: SandboxTrigger): TriggerReference[] {
-  const references: TriggerReference[] = [];
-  const addField = (reference: SandboxFieldReference) =>
-    references.push(reference);
-  const addValue = (source: SandboxValueSource) => {
-    if (source.kind === "field-reference") addField(source);
-  };
-  if (recordTrigger.trigger.kind === "threshold-crossed")
-    addValue(recordTrigger.trigger.value);
-  for (const condition of recordTrigger.conditionGroup.conditions) {
-    addField(condition.field);
-    addValue(condition.value);
-  }
-  for (const action of recordTrigger.actions) {
-    if (action.kind === "set-field") {
-      addField(action.target);
-      addValue(action.value);
-    }
-    if (action.kind === "create-record") {
-      for (const value of action.values) addValue(value.value);
-    }
-  }
-  return references;
-}
-
-function validateTriggerReachability(
-  recordTrigger: SandboxTrigger,
-  design: SandboxDocumentDesign,
-): void {
-  const references = triggerReferences(recordTrigger);
-  const directModules = [
-    ...new Set(
-      references
-        .filter((reference) => reference.relationshipId === undefined)
-        .map((reference) => reference.moduleId),
-    ),
-  ];
-  const origin =
-    recordTrigger.trigger.kind === "schedule"
-      ? directModules.length === 0
-        ? undefined
-        : directModules.length === 1
-          ? directModules[0]
-          : (() => {
-              throw new Error("schedule trigger references multiple modules");
-            })()
-      : recordTrigger.trigger.moduleId;
-  for (const reference of references) {
-    if (reference.fieldId !== undefined)
-      fieldForReference(reference as SandboxFieldReference, design);
-    if (reference.relationshipId === undefined) {
-      if (origin !== undefined && reference.moduleId !== origin)
-        throw new Error("trigger direct reference is not reachable");
-      continue;
-    }
-    if (origin === undefined || reference.moduleId === origin)
-      throw new Error("trigger relationship reference has no remote module");
-    const relationship = design.relationships.find(
-      (item) => item.id === reference.relationshipId,
-    );
-    if (
-      !relationship ||
-      !(
-        (relationship.sourceModuleId === origin &&
-          relationship.targetModuleId === reference.moduleId) ||
-        (relationship.targetModuleId === origin &&
-          relationship.sourceModuleId === reference.moduleId)
-      )
-    )
-      throw new Error("trigger relationship reference is not reachable");
-  }
-}
-
-function parseTriggers(
-  value: unknown,
-  design: SandboxDocumentDesign,
-  semantic = true,
-): SandboxTrigger[] {
-  const items = array(value, "triggers");
-  if (items.length > SANDBOX_DOCUMENT_LIMITS.triggers)
-    throw new Error("Trigger limit exceeded");
-  const triggers = items.map((item): SandboxTrigger => {
-    const source = record(item, "trigger");
-    exactKeys(
-      source,
-      [
-        "id",
-        "name",
-        "enabled",
-        "priority",
-        "trigger",
-        "conditionGroup",
-        "actions",
-      ],
-      "trigger",
-    );
-    const conditionGroup = record(source.conditionGroup, "condition group");
-    exactKeys(conditionGroup, ["operator", "conditions"], "condition group");
-    const operator = string(
-      conditionGroup.operator,
-      "condition group operator",
-    );
-    if (operator !== "all" && operator !== "any")
-      throw new Error("condition group operator is invalid");
-    const conditions = array(
-      conditionGroup.conditions,
-      "trigger conditions",
-    ).map((item): SandboxTriggerCondition => {
-      const source = record(item, "trigger condition");
-      exactKeys(
-        source,
-        ["id", "field", "operator", "value"],
-        "trigger condition",
-      );
-      return {
-        id: boundedString(source.id, "trigger condition id"),
-        field: parseFieldReference(source.field, "condition field"),
-        operator: comparisonOperator(source.operator, "condition operator"),
-        value: parseValueSource(source.value),
-      };
-    });
-    const actions = array(source.actions, "trigger actions").map(
-      parseTriggerAction,
-    );
-    if (
-      conditions.length > SANDBOX_DOCUMENT_LIMITS.conditionsPerTrigger ||
-      actions.length === 0 ||
-      actions.length > SANDBOX_DOCUMENT_LIMITS.actionsPerTrigger
-    )
-      throw new Error("trigger condition or action limit exceeded");
-    const priority = finiteNumber(source.priority, "trigger priority");
-    if (!Number.isInteger(priority) || priority < -10_000 || priority > 10_000)
-      throw new Error("trigger priority is invalid");
-    return {
-      id: boundedString(source.id, "trigger id"),
-      name: boundedString(
-        source.name,
-        "trigger name",
-        SANDBOX_DOCUMENT_LIMITS.nameCharacters,
-      ),
-      enabled: boolean(source.enabled, "trigger enabled"),
-      priority,
-      trigger: parseTriggerEvent(source.trigger),
-      conditionGroup: { operator, conditions },
-      actions,
-    };
-  });
-  if (semantic)
-    assertUnique(
-      triggers.map((item) => item.id),
-      "trigger IDs",
-    );
-  if (semantic)
-    for (const recordTrigger of triggers)
-      validateTrigger(recordTrigger, design);
-  return triggers;
-}
-
-function validateTrigger(
-  recordTrigger: SandboxTrigger,
-  design: SandboxDocumentDesign,
-): void {
-  const trigger = recordTrigger.trigger;
-  if (trigger.kind !== "schedule") {
-    const triggerField =
-      "fieldId" in trigger
-        ? { moduleId: trigger.moduleId, fieldId: trigger.fieldId }
-        : undefined;
-    if (
-      !design.modules.some((item) => item.id === trigger.moduleId) ||
-      (triggerField && !fieldForReference(triggerField, design))
-    )
-      throw new Error("trigger event reference does not exist");
-    if (trigger.kind === "threshold-crossed")
-      validateValueSource(
-        trigger.value,
-        design,
-        fieldForReference(triggerField!, design),
-      );
-  }
-  for (const condition of recordTrigger.conditionGroup.conditions) {
-    const field = fieldForReference(condition.field, design);
-    validateValueSource(condition.value, design, field);
-  }
-  assertUnique(
-    recordTrigger.conditionGroup.conditions.map((item) => item.id),
-    "trigger condition IDs",
-  );
-  assertUnique(
-    recordTrigger.actions.map((item) => item.id),
-    "trigger action IDs",
-  );
-  for (const action of recordTrigger.actions) {
-    if (action.kind === "set-field")
-      validateValueSource(
-        action.value,
-        design,
-        fieldForReference(action.target, design),
-      );
-    if (action.kind === "create-record") {
-      const targetModule = design.modules.find(
-        (item) => item.id === action.moduleId,
-      );
-      if (!targetModule) throw new Error("create record module does not exist");
-      assertUnique(
-        action.values.map((item) => item.fieldId),
-        "create record field IDs",
-      );
-      for (const value of action.values) {
-        const field = targetModule.fields.find(
-          (item) => item.id === value.fieldId,
-        );
-        if (!field) throw new Error("create record field does not exist");
-        validateValueSource(value.value, design, field);
-      }
-    }
-  }
-  validateTriggerReachability(recordTrigger, design);
-}
-
-function parseScenarios(
-  value: unknown,
-  design: SandboxDocumentDesign,
-  semantic = true,
-): SandboxScenarioTemplate[] {
-  const items = array(value, "scenarios");
-  if (items.length > SANDBOX_DOCUMENT_LIMITS.scenarios)
-    throw new Error("Scenario limit exceeded");
-  const scenarios = items.map((item): SandboxScenarioTemplate => {
-    const source = record(item, "scenario");
-    exactKeys(source, ["id", "name", "records", "links"], "scenario");
-    const records = array(source.records, "scenario records").map(
-      (item): SandboxSyntheticRecord => {
-        const source = record(item, "scenario record");
-        exactKeys(source, ["id", "moduleId", "values"], "scenario record");
-        const values = record(source.values, "scenario record values");
-        return {
-          id: boundedString(source.id, "scenario record id"),
-          moduleId: boundedString(source.moduleId, "scenario record moduleId"),
-          values: Object.fromEntries(
-            Object.entries(values).map(([id, item]) => [
-              boundedString(id, "scenario field ID"),
-              parseFieldValue(item, "scenario field value"),
-            ]),
-          ),
-        };
-      },
-    );
-    if (records.length > SANDBOX_DOCUMENT_LIMITS.recordsPerScenario)
-      throw new Error("Scenario record limit exceeded");
-    const links = array(source.links, "scenario links").map(
-      (item): SandboxScenarioLink => {
-        const source = record(item, "scenario link");
-        exactKeys(
-          source,
-          ["relationshipId", "sourceRecordId", "targetRecordId"],
-          "scenario link",
-        );
-        return {
-          relationshipId: boundedString(
-            source.relationshipId,
-            "scenario relationshipId",
-          ),
-          sourceRecordId: boundedString(
-            source.sourceRecordId,
-            "scenario sourceRecordId",
-          ),
-          targetRecordId: boundedString(
-            source.targetRecordId,
-            "scenario targetRecordId",
-          ),
-        };
-      },
-    );
-    return {
-      id: boundedString(source.id, "scenario id"),
-      name: boundedString(
-        source.name,
-        "scenario name",
-        SANDBOX_DOCUMENT_LIMITS.nameCharacters,
-      ),
-      records,
-      links,
-    };
-  });
-  if (semantic)
-    assertUnique(
-      scenarios.map((item) => item.id),
-      "scenario IDs",
-    );
-  if (semantic)
-    for (const scenario of scenarios) validateScenario(scenario, design);
-  return scenarios;
-}
-
-function validateScenario(
-  scenario: SandboxScenarioTemplate,
-  design: SandboxDocumentDesign,
-): void {
-  assertUnique(
-    scenario.records.map((item) => item.id),
-    "scenario record IDs",
-  );
-  for (const record of scenario.records) {
-    const recordModule = design.modules.find(
-      (item) => item.id === record.moduleId,
-    );
-    if (!recordModule) throw new Error("scenario record module does not exist");
-    for (const [fieldId, value] of Object.entries(record.values)) {
-      const field = recordModule.fields.find((item) => item.id === fieldId);
-      if (!field || !valueMatchesField(value, field))
-        throw new Error("scenario field value is invalid");
-    }
-  }
-  const linkKeys = new Set<string>();
-  const sourceLinkCounts = new Map<string, number>();
-  const targetLinkCounts = new Map<string, number>();
-  for (const link of scenario.links) {
-    const relationship = design.relationships.find(
-      (item) => item.id === link.relationshipId,
-    );
-    const source = scenario.records.find(
-      (item) => item.id === link.sourceRecordId,
-    );
-    const target = scenario.records.find(
-      (item) => item.id === link.targetRecordId,
-    );
-    if (
-      !relationship ||
-      !source ||
-      !target ||
-      source.moduleId !== relationship.sourceModuleId ||
-      target.moduleId !== relationship.targetModuleId
-    )
-      throw new Error("scenario link is invalid");
-    const key = `${link.relationshipId}\u0000${link.sourceRecordId}\u0000${link.targetRecordId}`;
-    if (linkKeys.has(key)) throw new Error("scenario links must be unique");
-    linkKeys.add(key);
-    const sourceKey = `${link.relationshipId}\u0000${link.sourceRecordId}`;
-    const targetKey = `${link.relationshipId}\u0000${link.targetRecordId}`;
-    const sourceCount = (sourceLinkCounts.get(sourceKey) ?? 0) + 1;
-    const targetCount = (targetLinkCounts.get(targetKey) ?? 0) + 1;
-    if (
-      relationship.cardinality === "one-to-one" &&
-      (sourceCount > 1 || targetCount > 1)
-    )
-      throw new Error("one-to-one scenario cardinality is invalid");
-    if (relationship.cardinality === "one-to-many" && targetCount > 1)
-      throw new Error("one-to-many scenario cardinality is invalid");
-    sourceLinkCounts.set(sourceKey, sourceCount);
-    targetLinkCounts.set(targetKey, targetCount);
-  }
-}
 
 function parseDocumentContents(
   source: UnknownRecord,
   semantic = true,
-): Omit<SandboxDocumentV4, "kind" | "schemaVersion" | "versions"> {
+): Omit<SandboxDocument, "kind" | "schemaVersion" | "versions"> {
   return {
     design: parseDesign(source.design, semantic),
-    triggers: [],
-    scenarios: [],
   };
 }
 
@@ -1403,22 +804,8 @@ function parseVersion(value: unknown, semantic = true): SandboxVersionSnapshot {
   if (!["checkpoint", "published", "imported"].includes(kind))
     throw new Error("version snapshot kind is invalid");
   const documentSource = record(source.document, "version document");
-  exactKeys(
-    documentSource,
-    ["design", "triggers", "scenarios"],
-    "version document",
-  );
+  exactKeys(documentSource, ["design"], "version document");
   const contents = parseDocumentContents(documentSource, semantic);
-  contents.triggers = parseTriggers(
-    documentSource.triggers,
-    contents.design,
-    semantic,
-  );
-  contents.scenarios = parseScenarios(
-    documentSource.scenarios,
-    contents.design,
-    semantic,
-  );
   const note =
     source.note === undefined || source.note === null
       ? undefined
@@ -1444,7 +831,7 @@ function parseDocument(
   value: unknown,
   semantic = true,
   enforceImportHistoryLimit = true,
-): SandboxDocumentV4 {
+): SandboxDocument {
   const source = record(value, "sandbox document");
   if (
     typeof source.schemaVersion === "number" &&
@@ -1453,7 +840,7 @@ function parseDocument(
     throw new Error(SANDBOX_OLDER_FORMAT_MESSAGE);
   exactKeys(
     source,
-    ["kind", "schemaVersion", "design", "triggers", "scenarios", "versions"],
+    ["kind", "schemaVersion", "design", "versions"],
     "sandbox document",
   );
   if (source.kind !== "slateops-sandbox")
@@ -1461,12 +848,6 @@ function parseDocument(
   if (source.schemaVersion !== SANDBOX_DOCUMENT_SCHEMA_VERSION)
     throw new Error("Sandbox schema version is not supported");
   const contents = parseDocumentContents(source, semantic);
-  contents.triggers = parseTriggers(source.triggers, contents.design, semantic);
-  contents.scenarios = parseScenarios(
-    source.scenarios,
-    contents.design,
-    semantic,
-  );
   const versions =
     source.versions === undefined || source.versions === null
       ? undefined
@@ -1491,7 +872,7 @@ function parseDocument(
 export function parseSandboxDocumentValue(
   value: unknown,
   semantic = true,
-): SandboxDocumentV4 {
+): SandboxDocument {
   return parseDocument(value, semantic);
 }
 

@@ -1,11 +1,8 @@
 import {
   canonicalFieldType,
   normalizeField,
-  normalizeRule,
   relationshipFieldTypesAreCompatible,
   type Design,
-  type Rule,
-  type RuleConfig,
 } from "./model";
 import {
   fieldDefaultMatches,
@@ -61,173 +58,6 @@ function duplicateIds(ids: string[], kind: string): SandboxValidationIssue[] {
   return issues;
 }
 
-function validateRuleDependency(
-  design: Design,
-  rule: Rule,
-  moduleId: string,
-  fieldId?: string,
-): SandboxValidationIssue[] {
-  const sandboxModule = design.modules.find((item) => item.id === moduleId);
-  if (!sandboxModule)
-    return [
-      issue(
-        "rule.module_missing",
-        `${rule.name} references a missing module`,
-        rule.id,
-      ),
-    ];
-  if (sandboxModule.closed)
-    return [
-      issue(
-        "rule.module_closed",
-        `${rule.name} references the closed module ${sandboxModule.name}`,
-        rule.id,
-      ),
-    ];
-  if (fieldId === undefined) return [];
-  const field = sandboxModule.fields.find((item) => item.id === fieldId);
-  if (!field)
-    return [
-      issue(
-        "rule.field_missing",
-        `${rule.name} references a missing field in ${sandboxModule.name}`,
-        rule.id,
-      ),
-    ];
-  return field.closed
-    ? [
-        issue(
-          "rule.field_closed",
-          `${rule.name} references the closed field ${field.name}`,
-          rule.id,
-        ),
-      ]
-    : [];
-}
-
-function validateRuleConfig(
-  design: Design,
-  rule: Rule,
-  config: RuleConfig,
-): SandboxValidationIssue[] {
-  const issues: SandboxValidationIssue[] = [];
-  const trigger = config.trigger;
-  if (trigger.kind === "schedule") {
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trigger.time))
-      issues.push(
-        issue(
-          "rule.schedule_time_invalid",
-          `${rule.name} has an invalid schedule time`,
-          rule.id,
-        ),
-      );
-    if (
-      trigger.frequency === "weekly" &&
-      (!Number.isInteger(trigger.weekday) ||
-        (trigger.weekday ?? 0) < 1 ||
-        (trigger.weekday ?? 0) > 7)
-    )
-      issues.push(
-        issue(
-          "rule.schedule_weekday_invalid",
-          `${rule.name} must choose a schedule weekday`,
-          rule.id,
-        ),
-      );
-  } else {
-    issues.push(
-      ...validateRuleDependency(
-        design,
-        rule,
-        trigger.moduleId,
-        "fieldId" in trigger ? trigger.fieldId : undefined,
-      ),
-    );
-    if (trigger.kind === "threshold") {
-      const field = design.modules
-        .find((item) => item.id === trigger.moduleId)
-        ?.fields.find((item) => item.id === trigger.fieldId);
-      const config = field ? normalizeField(field).config : null;
-      const message = field
-        ? config?.kind === "number" || config?.kind === "integer"
-          ? validateFieldValue(field, trigger.value, true)
-          : `${field.name} must be numeric for a threshold`
-        : null;
-      if (message)
-        issues.push(issue("rule.threshold_value_invalid", message, rule.id));
-    }
-  }
-  const condition = config.condition;
-  if (condition.kind === "field-comparison") {
-    issues.push(
-      ...validateRuleDependency(
-        design,
-        rule,
-        condition.moduleId,
-        condition.fieldId,
-      ),
-    );
-    if (!condition.value.trim())
-      issues.push(
-        issue(
-          "rule.condition_value_required",
-          `${rule.name} must provide a comparison value`,
-          rule.id,
-        ),
-      );
-    else {
-      const field = design.modules
-        .find((item) => item.id === condition.moduleId)
-        ?.fields.find((item) => item.id === condition.fieldId);
-      const message = field
-        ? validateFieldValue(field, condition.value, true)
-        : null;
-      if (message)
-        issues.push(issue("rule.condition_value_invalid", message, rule.id));
-    }
-  }
-  const action = config.action;
-  if (action.kind === "create-record" || action.kind === "update-field") {
-    issues.push(
-      ...validateRuleDependency(design, rule, action.moduleId, action.fieldId),
-    );
-    if (!action.value.trim())
-      issues.push(
-        issue(
-          "rule.action_value_required",
-          `${rule.name} must provide an action value`,
-          rule.id,
-        ),
-      );
-    else {
-      const field = design.modules
-        .find((item) => item.id === action.moduleId)
-        ?.fields.find((item) => item.id === action.fieldId);
-      const message = field
-        ? validateFieldValue(field, action.value, true)
-        : null;
-      if (message)
-        issues.push(issue("rule.action_value_invalid", message, rule.id));
-    }
-  } else {
-    const value =
-      action.kind === "notification"
-        ? action.message
-        : action.kind === "channel-message"
-          ? action.channel
-          : action.assignee;
-    if (!value.trim())
-      issues.push(
-        issue(
-          "rule.action_parameter_required",
-          `${rule.name} must configure its action`,
-          rule.id,
-        ),
-      );
-  }
-  return issues;
-}
-
 export function validateSandboxDesign(
   design: Design,
 ): SandboxValidationIssue[] {
@@ -243,8 +73,6 @@ export function validateSandboxDesign(
     issues.push(
       issue("design.relationship_limit", "Relationship limit exceeded"),
     );
-  if (design.rules.length > SANDBOX_LIMITS.rules)
-    issues.push(issue("design.rule_limit", "Trigger limit exceeded"));
 
   issues.push(
     ...duplicateIds(
@@ -262,12 +90,6 @@ export function validateSandboxDesign(
     ...duplicateIds(
       design.relationships.map((item) => item.id),
       "relationship",
-    ),
-  );
-  issues.push(
-    ...duplicateIds(
-      design.rules.map((item) => item.id),
-      "rule",
     ),
   );
 
@@ -516,18 +338,6 @@ export function validateSandboxDesign(
         );
       mappingKeys.add(mappingKey);
     }
-  }
-  for (const rule of design.rules) {
-    issues.push(...validateId(rule.id, "rule"));
-    issues.push(...validateName(rule.name, rule.id, "rule"));
-    for (const value of [rule.trigger, rule.condition, rule.action])
-      if (value.length > SANDBOX_LIMITS.textCharacters)
-        issues.push(
-          issue("rule.text_too_long", "Trigger text is too long", rule.id),
-        );
-    issues.push(
-      ...validateRuleConfig(design, rule, normalizeRule(rule, design).config),
-    );
   }
   for (const [targetId, box] of Object.entries(design.layout ?? {})) {
     for (const value of [box.x, box.y, box.width, box.height])
