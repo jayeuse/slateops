@@ -121,6 +121,14 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
     }),
   ).toBeChecked();
   await expect(rulesList.getByText("On", { exact: true })).toBeVisible();
+  // TOAST-5: with reduced motion the notice neither moves nor shows its life bar.
+  const turnedOn = page
+    .getByLabel("Status messages")
+    .getByRole("dialog")
+    .filter({ hasText: "Notify manager on create turned on." });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(turnedOn.locator('[data-slot="toast-lifespan"]')).toBeHidden();
+  await expect(turnedOn).toHaveCSS("transition-property", "none");
   expect(ruleState.rulePatches).toEqual([{ enabled: true }]);
 });
 

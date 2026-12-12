@@ -184,7 +184,7 @@ function ToastList() {
               inert={obsolete}
               aria-hidden={obsolete || undefined}
               className={cn(
-                "border-border bg-card text-card-foreground relative rounded-[var(--radius)] border p-4 shadow-lg transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-300 data-ending-style:ease-in data-limited:hidden data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:data-ending-style:translate-0 motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:translate-0 motion-reduce:data-starting-style:scale-100 data-ending-style:max-sm:-translate-y-[calc(100%+1rem)] data-starting-style:max-sm:-translate-y-3 data-ending-style:sm:-translate-x-[calc(100%+1rem)] data-starting-style:sm:-translate-x-8",
+                "border-border bg-card text-card-foreground relative rounded-[var(--radius)] border p-4 shadow-lg transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-300 data-ending-style:ease-in data-limited:hidden data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none data-ending-style:max-sm:-translate-y-[calc(100%+1rem)] data-starting-style:max-sm:-translate-y-3 data-ending-style:sm:-translate-x-[calc(100%+1rem)] data-starting-style:sm:-translate-x-8",
                 !tinted &&
                   item.type === "error" &&
                   "border-danger-rule bg-danger-tint",
@@ -251,14 +251,14 @@ function ToastList() {
                   <X className="size-4" />
                 </Toast.Close>
               </Toast.Content>
-              {/* The notice's remaining life; a linear drain, kept smooth with reduced motion because it is a timer, not decoration. Hovering or focusing the stack
+              {/* The notice's remaining life; a linear drain, hidden with reduced motion (device or Appearance). Hovering or focusing the stack
                   pauses Base UI's timer, so the bar pauses with it. An error
                   stays until dismissed and shows none. */}
               {item.timeout && item.timeout > 0 ? (
                 <span
                   aria-hidden="true"
                   data-slot="toast-lifespan"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-[var(--radius)] bg-current/15"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-[var(--radius)] bg-current/15 motion-reduce:hidden"
                 >
                   <span
                     className={cn(
