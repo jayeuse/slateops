@@ -116,6 +116,74 @@ export function projectSandboxDocument(document: SandboxDocument): Design {
   return { ...designWithoutRules, rules: [] };
 }
 
+function layoutFor(nextDesign: Design): Record<string, SandboxLayoutBox> {
+  const layout = nextDesign.layout ?? {};
+  const next: Record<string, SandboxLayoutBox> = {};
+  for (const [index, department] of nextDesign.departments.entries()) {
+    next[department.id] = layout[department.id] ?? {
+      x: index * 360,
+      y: 0,
+      width: 336,
+      height: 240,
+    };
+  }
+  for (const [index, sandboxModule] of nextDesign.modules.entries()) {
+    next[sandboxModule.id] = layout[sandboxModule.id] ?? {
+      x: sandboxModule.x ?? index * 320,
+      y: sandboxModule.y ?? 48,
+      width: 280,
+      height: 64 + Math.max(1, sandboxModule.fields.length) * 28,
+    };
+  }
+  return next;
+}
+
+function documentDesign(nextDesign: Design): SandboxDocumentDesign {
+  return {
+    departments: nextDesign.departments.map((department) => ({
+      id: department.id,
+      name: department.name,
+      closed: department.closed,
+      // Absent stays absent (BE-SD5): a save without a toggle writes none.
+      ...(department.setup === undefined
+        ? {}
+        : { setup: { ...department.setup } }),
+    })),
+    modules: nextDesign.modules.map((sandboxModule) => ({
+      id: sandboxModule.id,
+      departmentId: sandboxModule.department,
+      name: sandboxModule.name,
+      closed: sandboxModule.closed,
+      titleFieldId: sandboxModule.titleFieldId ?? null,
+      fields: sandboxModule.fields.map((field) => {
+        const normalized = normalizeField(field);
+        return {
+          id: normalized.id,
+          name: normalized.name,
+          type: canonicalFieldType(normalized.type) ?? "Text",
+          required: normalized.required,
+          closed: normalized.closed,
+          ...(normalized.description === undefined
+            ? {}
+            : { description: normalized.description }),
+          config: structuredClone(normalized.config),
+        };
+      }),
+    })),
+    relationships: nextDesign.relationships.map((relationship) => ({
+      id: relationship.id,
+      name: relationship.name,
+      sourceModuleId: relationship.source,
+      targetModuleId: relationship.target,
+      cardinality: documentCardinality(relationship.cardinality),
+      fieldMappings: relationship.fieldMappings.map((mapping) => ({
+        ...mapping,
+      })),
+    })),
+    layout: layoutFor(nextDesign),
+  };
+}
+
 /**
  * Applies Designer edits to the persisted document. The document holds
  * structure only: designing never reads or writes triggers.

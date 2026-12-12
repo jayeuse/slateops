@@ -12,6 +12,7 @@ import {
 import {
   SANDBOX_DOCUMENT_LIMITS,
   type SandboxDocumentParseResult,
+  type SandboxFieldValue,
   type SandboxLayoutBox,
   type SandboxFieldMapping,
   type SandboxDocument,
@@ -782,7 +783,6 @@ function validateRelationship(
     mappingKeys.add(key);
   }
 }
-
 
 function parseDocumentContents(
   source: UnknownRecord,

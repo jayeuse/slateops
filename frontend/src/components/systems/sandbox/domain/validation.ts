@@ -4,11 +4,7 @@ import {
   relationshipFieldTypesAreCompatible,
   type Design,
 } from "./model";
-import {
-  fieldDefaultMatches,
-  validateFieldConfig,
-  validateFieldValue,
-} from "./field-validation";
+import { fieldDefaultMatches, validateFieldConfig } from "./field-validation";
 import {
   issue,
   SANDBOX_LIMITS,
