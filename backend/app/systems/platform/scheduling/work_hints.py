@@ -2,7 +2,7 @@
 
 ``scheduled_work`` and ``record_trigger_events`` are not audited, and the audited
 ``report_schedules`` publishes no invalidation, so no event announces their changes. This
-listener adds one invalidation, ``work_scheduled`` or ``work_triggers`` with the
+listener adds one invalidation, ``work_scheduled`` or ``work_events`` with the
 organization only, to the transaction's post-commit buffer (``audit/listeners.py``). The
 publisher thread sends it after commit on its own connection, so the request runs no extra
 statement (DBI-8); a rolled back transaction or savepoint drops it with the other events.

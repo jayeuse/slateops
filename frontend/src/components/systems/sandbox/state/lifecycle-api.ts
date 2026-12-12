@@ -13,7 +13,7 @@ import {
 
 const bindingSchema = z
   .strictObject({
-    kind: z.enum(["department", "module", "field", "relationship", "trigger"]),
+    kind: z.enum(["department", "module", "field", "relationship"]),
     sandbox_id: z.string().min(1),
     parent_sandbox_id: z.string().min(1).nullable(),
     live_id: z.string().uuid(),

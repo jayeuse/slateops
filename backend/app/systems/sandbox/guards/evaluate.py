@@ -479,7 +479,7 @@ def evaluate_settle_step(
 
 
 def guard_refusal_message(db: Session, error: GuardRefused) -> str:
-    """Format ``Refused by guard <name>`` (joined with ``, ``) for trigger and rule runs."""
+    """Format ``Refused by guard <name>`` (joined with ``, ``) for automation runs."""
 
     ordered_ids = list(dict.fromkeys(item.guard_id for item in error.errors))
     if not ordered_ids:

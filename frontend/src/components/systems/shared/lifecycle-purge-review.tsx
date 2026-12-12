@@ -37,9 +37,6 @@ const entityLabels: Record<string, readonly [string, string]> = {
   report_run_rows: ["report result", "report results"],
   dashboard_widgets: ["Dashboard widget", "Dashboard widgets"],
   charts: ["chart", "charts"],
-  record_triggers: ["trigger", "triggers"],
-  record_trigger_conditions: ["trigger condition", "trigger conditions"],
-  record_trigger_actions: ["trigger action", "trigger actions"],
   record_trigger_history: [
     "automation history entry",
     "automation history entries",

@@ -46,7 +46,7 @@ def _signals() -> tuple[WorkSignals, _Lanes]:
 
 
 def test_work_hints_parse_with_their_organization_only() -> None:
-    assert WORK_ENTITIES == frozenset({"work_scheduled", "work_triggers"})
+    assert WORK_ENTITIES == frozenset({"work_scheduled", "work_events"})
     for entity in sorted(WORK_ENTITIES):
         event = parse_invalidation_payload(_hint(entity))
         assert (event.entity, event.org_id) == (entity, ORGANIZATION)
@@ -81,8 +81,8 @@ def test_no_subscriber_receives_a_work_hint_not_even_an_administrator() -> None:
     [
         pytest.param(_hint("work_scheduled"), True, False, [], [], id="scheduled-work"),
         pytest.param(
-            _hint("work_triggers"), True, False, [frozenset({ORGANIZATION})], [],
-            id="trigger-event",
+            _hint("work_events"), True, False, [frozenset({ORGANIZATION})], [],
+            id="record-event",
         ),
         pytest.param(
             _hint("board_events", board_id=BOARD), True, True, [], [], id="event-or-reminder",
@@ -171,7 +171,7 @@ def test_the_listener_hands_each_notification_to_the_workers_and_wakes_all_on_co
         def notifies(self, **_kwargs: object):
             calls.append(1)
             if len(calls) == 1:
-                yield SimpleNamespace(payload=_hint("work_triggers"))
+                yield SimpleNamespace(payload=_hint("work_events"))
             else:
                 # The listener asked again, so it handled the first notification.
                 delivered.set()
@@ -242,7 +242,7 @@ def test_a_failing_work_signal_never_stops_the_listener(monkeypatch: pytest.Monk
         def notifies(self, **_kwargs: object):
             calls.append(1)
             if len(calls) == 1:
-                yield SimpleNamespace(payload=_hint("work_triggers"))
+                yield SimpleNamespace(payload=_hint("work_events"))
             else:
                 # The listener asked again, so the failed wake did not end it.
                 asked.set()
@@ -262,7 +262,7 @@ def test_a_failing_work_signal_never_stops_the_listener(monkeypatch: pytest.Monk
     finally:
         assert listener.stop()
 
-    assert published == ["resync", _hint("work_triggers")]
+    assert published == ["resync", _hint("work_events")]
     # The exception's class only (NB5), never its message.
     assert reasons == [
         ("work_signal_failed", "RuntimeError"), ("work_signal_failed", "RuntimeError")

@@ -10,7 +10,7 @@ const PLACEHOLDER_MESSAGE = "Your message appears here";
 
 /**
  * Renders a plain-language sentence with bolded names/values and dashed
- * underline on missing parts (matching Sandbox `TriggerSentence`).
+ * underline on missing parts.
  */
 export function SentencePartsText({
   id,

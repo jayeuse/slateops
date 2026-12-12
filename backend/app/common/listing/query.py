@@ -35,7 +35,7 @@ class ListQuerySpec[SortFieldT: StrEnum]:
     deleted_field: ColumnElement[bool] | None = None
     # Records lists keep their exact count (D1, K61). Never a request field.
     exact_total: bool = False
-    # D1 keyset lists (audit, relationships, trigger runs) accept a cursor on their default
+    # D1 keyset lists (audit, relationships) accept a cursor on their default
     # order, the creation time with the id as tie breaker. Never a request field.
     keyset: bool = False
 

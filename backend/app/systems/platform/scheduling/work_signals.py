@@ -20,7 +20,9 @@ from app.systems.platform.events.models import RESYNC_ENTITY, parse_invalidation
 Handoff = Callable[[frozenset[UUID] | None], None]
 
 WORK_SCHEDULED = "work_scheduled"
-WORK_TRIGGERS = "work_triggers"
+# The reported entity is ``work_events`` (D-T8); the constant keeps its name until T6
+# renames the worker package and its identifiers.
+WORK_TRIGGERS = "work_events"
 # Audited entities whose change can make scheduled work due: posts publish through
 # ``scheduled_work``; an event or reminder (``board_event_reminders`` publishes as
 # ``board_events``) needs its next reminder occurrence materialized.
