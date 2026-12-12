@@ -1,5 +1,7 @@
 # Sandbox Manual Acceptance Guide
 
+> **Note (2026-12-13, PR #156):** the Triggers and Test steps below no longer exist: PR #156 removed record triggers and the Sandbox Test section ([trigger removal](plans/trigger-removal.md)). The Build, History, publish, template, import and export steps still stand.
+
 ## Purpose
 
 Use this guide to verify the complete low-tech Sandbox journey: **Build →
