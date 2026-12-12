@@ -53,7 +53,7 @@ test("manager views Rules section, toggles rule, opens editor and runs panel, an
 
   await page.goto(paylistAutomationsUrl);
 
-  const rulesRegion = page.getByRole("region", { name: "Rules" });
+  const rulesRegion = page.getByRole("region", { name: "Workflows" });
   await expect(rulesRegion).toBeVisible();
   await expect(rulesRegion.getByText("Flag high tax")).toBeVisible();
 
@@ -107,12 +107,12 @@ test("manager views Rules section, toggles rule, opens editor and runs panel, an
   // Phone viewport (390px): opens the tab, editor, and runs panel cleanly without overflow.
   await page.setViewportSize({ width: 390, height: 844 });
   await indexRow.click();
-  await expect(page.getByRole("region", { name: "Rules" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Workflows" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add workflow" }).click();
   const addSheet = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(addSheet).toBeVisible();
   await expectNoHorizontalScroll(page);

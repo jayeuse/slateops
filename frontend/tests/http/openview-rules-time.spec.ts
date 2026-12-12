@@ -122,7 +122,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter c
 
   await page.goto(paylistAutomationsUrl);
 
-  const rulesList = page.getByRole("list", { name: "Paylist rules" });
+  const rulesList = page.getByRole("list", { name: "Paylist workflows" });
   await expect(
     rulesList.getByText(
       "When a Paylist's Expiry date is 1 day past → set Status to Expired",
@@ -137,9 +137,9 @@ test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter c
   await runsSheet.getByRole("button", { name: "Close" }).last().click();
   await expect(runsSheet).toBeHidden();
 
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -203,7 +203,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter c
   await dialog.getByLabel("Timing").selectOption("before");
   await dialog.getByLabel("Days", { exact: true }).fill("30");
 
-  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
 
   expect(ruleState.ruleCreates).toHaveLength(1);
@@ -296,7 +296,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a monthly schedule rule, cleans up rec
 
   await page.goto(paylistAutomationsUrl);
 
-  const rulesList = page.getByRole("list", { name: "Paylist rules" });
+  const rulesList = page.getByRole("list", { name: "Paylist workflows" });
   await expect(
     rulesList.getByText(
       "On the 15th and the last day of each month at 08:00 → post in #payroll",
@@ -311,9 +311,9 @@ test("AC-T11 AC-T14 AC-T15 manager builds a monthly schedule rule, cleans up rec
   await runsSheet.getByRole("button", { name: "Close" }).last().click();
   await expect(runsSheet).toBeHidden();
 
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -401,7 +401,7 @@ test("AC-T11 AC-T14 AC-T15 manager builds a monthly schedule rule, cleans up rec
   expect(ruleState.trialRequests[0]?.record_id).toBeNull();
 
   await dialog.getByLabel("Name").fill("Release payroll");
-  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
 
   expect(ruleState.ruleCreates).toHaveLength(1);
@@ -449,9 +449,9 @@ test("AC-24 at 390px phone viewport date-reached and monthly schedule controls m
 
   await page.goto(paylistAutomationsUrl);
 
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add workflow" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New rule for everyone on Paylist",
+    name: "New workflow for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
 
@@ -503,7 +503,7 @@ test("AC-24 at 390px phone viewport date-reached and monthly schedule controls m
   });
   await postGroup.getByLabel("Channel").selectOption(ruleIds.channel);
   await postGroup.getByLabel("Message").fill("Daily summary");
-  await dialog.getByRole("button", { name: "Add rule" }).click();
+  await dialog.getByRole("button", { name: "Add workflow" }).click();
   await expect(dialog).toBeHidden();
   expect(ruleState.ruleCreates).toHaveLength(1);
 });

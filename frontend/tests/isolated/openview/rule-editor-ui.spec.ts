@@ -584,7 +584,7 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
   expect(createHtml).toContain("disabled");
   expect(createHtml).toContain(`value="${takeHomeId}"`);
   expect(createHtml).toContain("Posts in #payroll as you");
-  expect(createHtml).toContain("Add rule");
+  expect(createHtml).toContain("Add workflow");
 
   const editHtml = staticMarkup(RuleEditorBody, {
     mode: "edit",
@@ -648,9 +648,9 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
   expect(editHtml).toContain("Go to broken part");
   expect(editHtml).toContain("Name already exists");
   expect(editHtml).toContain(
-    "Someone changed this rule. Reload it to see their version.",
+    "Someone changed this workflow. Reload it to see their version.",
   );
-  expect(editHtml).toContain("Reload rule");
+  expect(editHtml).toContain("Reload workflow");
   expect(editHtml).toContain("Save changes");
   expect(editHtml).not.toContain("Start from an example:");
 });

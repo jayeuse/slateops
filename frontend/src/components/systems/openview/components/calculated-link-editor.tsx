@@ -17,13 +17,20 @@ import {
   type DepartmentLinkField,
   type DepartmentModuleSummary,
 } from "../adapters/calculated-links-api";
+import { connectionPlan, type ConnectionShape } from "../domain/link-simple";
 import { linkSentenceParts, linkWhereItShowsParts } from "../domain/link-words";
 import {
   AutomationSheet,
   AutomationSheetFrame,
   useAutomationSheetPresence,
 } from "./automation-sheet";
+import {
+  ConnectionSimpleFields,
+  type ConnectionSimpleOptions,
+} from "./calculated-link-simple-body";
 import { SentencePartsText } from "./guard-message-preview";
+import { AdvancedSwitch } from "./guard-simple-body";
+import { useBuilderAdvanced } from "./use-builder-advanced";
 
 export type CalculatedLinkEditorProps = {
   moduleId: string;
@@ -61,6 +68,10 @@ export type CalculatedLinkEditorBodyProps = {
   onCancel: () => void;
   onSubmit: () => void;
   titleAsPlainHeading?: boolean;
+  /** Plain-builder options; with `simpleView` the plain Connection builder shows. */
+  simple?: ConnectionSimpleOptions;
+  simpleView?: boolean;
+  simpleComplete?: boolean;
 };
 
 /** Presentational form body inside the right-side link panel. */
@@ -84,6 +95,9 @@ export function CalculatedLinkEditorBody({
   onCancel,
   onSubmit,
   titleAsPlainHeading = false,
+  simple,
+  simpleView = false,
+  simpleComplete = false,
 }: CalculatedLinkEditorBodyProps) {
   const id = useId();
   const nameId = `${id}-name`;
@@ -99,7 +113,7 @@ export function CalculatedLinkEditorBody({
   const firstHalfLegend = `Each ${moduleName} record picks`;
   const secondHalfLegend = `A ${targetSingular} record can have`;
 
-  const titleText = `New link on ${moduleName}`;
+  const titleText = `New connection on ${moduleName}`;
   const sentenceParts = linkSentenceParts({
     sourceModuleName: moduleName,
     targetModuleName: selectedTargetName,
@@ -128,6 +142,12 @@ export function CalculatedLinkEditorBody({
 
   const formFields = (
     <>
+      {simple ? (
+        <AdvancedSwitch
+          checked={simple.advancedOn}
+          onChange={simple.onAdvancedChange}
+        />
+      ) : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor={nameId} className="text-xs font-medium">
           Name
@@ -271,13 +291,49 @@ export function CalculatedLinkEditorBody({
     </>
   );
 
+  if (simple && simpleView) {
+    return (
+      <AutomationSheetFrame
+        titleText={titleText}
+        description={descriptionNode}
+        closeDisabled={saving}
+        saving={saving}
+        primaryLabel="Add connection"
+        pendingLabel="Adding…"
+        primaryDisabled={!simpleComplete}
+        hideFooter={!simple.picked}
+        onCancel={onCancel}
+        onSubmit={onSubmit}
+        titleAsPlainHeading={titleAsPlainHeading}
+      >
+        <ConnectionSimpleFields
+          simple={simple}
+          moduleName={moduleName}
+          name={name}
+          onNameChange={onNameChange}
+          nameError={nameError}
+          targetModuleId={targetModuleId}
+          onTargetModuleChange={onTargetModuleChange}
+          targetModules={targetModules}
+          modulesLoading={modulesLoading}
+          modulesError={modulesError}
+          onRetryModules={onRetryModules}
+          multipleTargets={multipleTargets}
+          multipleSources={multipleSources}
+          formError={formError}
+          saving={saving}
+        />
+      </AutomationSheetFrame>
+    );
+  }
+
   return (
     <AutomationSheetFrame
       titleText={titleText}
       description={descriptionNode}
       closeDisabled={saving}
       saving={saving}
-      primaryLabel="Add link"
+      primaryLabel="Add connection"
       pendingLabel="Adding…"
       onCancel={onCancel}
       onSubmit={onSubmit}
@@ -368,7 +424,7 @@ export function CalculatedLinkAddedBody({
 
   return (
     <AutomationSheetFrame
-      titleText="Link added"
+      titleText="Connection added"
       description={descriptionNode}
       closeDisabled={closing}
       onCancel={onDone}
@@ -439,19 +495,53 @@ export function CalculatedLinkEditor({
   const [createdLink, setCreatedLink] = useState<DepartmentLinkField | null>(
     null,
   );
+  const [createdOwnerName, setCreatedOwnerName] = useState(moduleName);
+  const [advancedPref, setAdvancedPref] = useBuilderAdvanced();
+  const [picked, setPicked] = useState(false);
 
   const effectiveTargetId =
     selectedTargetId ||
     (availableTargets.length === 1 ? availableTargets[0]!.id : "");
+
+  const targetName = availableTargets.find(
+    (mod) => mod.id === effectiveTargetId,
+  )?.name;
+  // The plain view stores the link on the module that holds the "many".
+  const plan = advancedPref
+    ? { ownerIsOpened: true, multipleTargets, multipleSources }
+    : connectionPlan(multipleTargets, multipleSources);
+  const ownerModuleId = plan.ownerIsOpened ? moduleId : effectiveTargetId;
+  const ownerName = plan.ownerIsOpened ? moduleName : (targetName ?? "");
+  const linkTargetId = plan.ownerIsOpened ? effectiveTargetId : moduleId;
+  const linkTargetName = plan.ownerIsOpened ? targetName : moduleName;
+  const autoName = linkTargetName ?? "";
+  const simpleComplete = !advancedPref && picked && effectiveTargetId !== "";
+
+  const pickShape = (shape: ConnectionShape) => {
+    setPicked(true);
+    if (shape === "one-to-one") {
+      setMultipleTargets(false);
+      setMultipleSources(false);
+    } else if (shape === "many-to-many") {
+      setMultipleTargets(true);
+      setMultipleSources(true);
+    } else {
+      // Keep the side already chosen; the first pick has the opened module
+      // as the "many" (each of its records points at one record).
+      setMultipleTargets(multipleTargets && !multipleSources);
+      setMultipleSources(!(multipleTargets && !multipleSources));
+    }
+    if (formError) setFormError(null);
+  };
 
   const submit = async () => {
     if (submitLock.current || saving || closing || createdLink) return;
     setNameError(null);
     setFormError(null);
 
-    const trimmedName = name.trim();
+    const trimmedName = name.trim() || (advancedPref ? "" : autoName);
     if (!trimmedName) {
-      setNameError("Enter a link name.");
+      setNameError("Enter a connection name.");
       return;
     }
     if (!effectiveTargetId) {
@@ -463,13 +553,14 @@ export function CalculatedLinkEditor({
     setSaving(true);
     try {
       const created = await createDepartmentLink({
-        moduleId,
+        moduleId: ownerModuleId,
         name: trimmedName,
-        targetModuleId: effectiveTargetId,
-        multipleTargets,
-        multipleSources,
+        targetModuleId: linkTargetId,
+        multipleTargets: plan.multipleTargets,
+        multipleSources: plan.multipleSources,
       });
       onSaved(created);
+      setCreatedOwnerName(ownerName);
       setCreatedLink(created);
     } catch (error) {
       const refusal = getDepartmentLinkRefusal(error);
@@ -487,10 +578,15 @@ export function CalculatedLinkEditor({
   };
 
   const createdTargetName = createdLink?.targetModuleId
-    ? (availableTargets.find((mod) => mod.id === createdLink.targetModuleId)
-        ?.name ?? "target module")
+    ? createdLink.targetModuleId === moduleId
+      ? moduleName
+      : (availableTargets.find((mod) => mod.id === createdLink.targetModuleId)
+          ?.name ?? "target module")
     : "target module";
+  // The "Add a total" jump reads the opened module's fields, so it is offered
+  // only when the link sits on the opened module.
   const allowAddTotal = Boolean(
+    createdLink?.moduleId === moduleId &&
     createdLink?.targetModuleId &&
     onAddTotal &&
     (canAddTotal ? canAddTotal(createdLink.targetModuleId) : true),
@@ -508,7 +604,7 @@ export function CalculatedLinkEditor({
     >
       {createdLink ? (
         <CalculatedLinkAddedBody
-          sourceModuleName={moduleName}
+          sourceModuleName={createdOwnerName}
           targetModuleName={createdTargetName}
           linkName={createdLink.name}
           multipleTargets={createdLink.multipleTargets}
@@ -553,6 +649,20 @@ export function CalculatedLinkEditor({
             if (!saving) closeSheet();
           }}
           onSubmit={() => void submit()}
+          simpleView={!advancedPref}
+          simpleComplete={simpleComplete}
+          simple={{
+            advancedOn: advancedPref,
+            onAdvancedChange: setAdvancedPref,
+            picked,
+            onPick: pickShape,
+            onSwap: () => {
+              setMultipleTargets(!multipleTargets);
+              setMultipleSources(!multipleSources);
+            },
+            autoName,
+            ownerName,
+          }}
         />
       )}
     </AutomationSheet>

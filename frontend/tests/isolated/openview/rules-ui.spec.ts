@@ -156,9 +156,9 @@ test("AC-20 ModuleRulesSection renders sorted rules, sentences, state badges, sw
     onViewRuns: () => {},
   });
 
-  expect(html).toContain("Rules");
-  expect(html).toContain("Do something when a record changes");
-  expect(html).toContain('aria-label="Add rule"');
+  expect(html).toContain("Workflows");
+  expect(html).toContain("When something happens, does something for you");
+  expect(html).toContain('aria-label="Add workflow"');
 
   const firstIdx = html.indexOf("Create disbursement");
   const secondIdx = html.indexOf("Clear salary");
@@ -195,8 +195,8 @@ test("ModuleRulesSection renders empty, delayed loading, Desk Available in Offic
     onToggleEnabled: () => {},
     onViewRuns: () => {},
   });
-  expect(emptyHtml).toContain("No rules yet");
-  expect(emptyHtml).toContain('aria-label="Add rule"');
+  expect(emptyHtml).toContain("No workflows yet");
+  expect(emptyHtml).toContain('aria-label="Add workflow"');
 
   const loadingHtml = staticMarkup(ModuleRulesSection, {
     moduleName: "Paylist",
@@ -230,7 +230,7 @@ test("ModuleRulesSection renders empty, delayed loading, Desk Available in Offic
     onViewRuns: () => {},
   });
   expect(deskHtml).toContain("Available in Office");
-  expect(deskHtml).not.toContain('aria-label="Add rule"');
+  expect(deskHtml).not.toContain('aria-label="Add workflow"');
 
   const errorHtml = staticMarkup(ModuleRulesSection, {
     moduleName: "Paylist",
@@ -253,7 +253,7 @@ test("ModuleRulesSection renders empty, delayed loading, Desk Available in Offic
     onViewRuns: () => {},
   });
   expect(errorHtml).toContain('role="alert"');
-  expect(errorHtml).toContain("Rules could not load.");
+  expect(errorHtml).toContain("Workflows could not load.");
   expect(errorHtml).toContain("Try again");
   expect(errorHtml).toContain("req-rule-500");
 });
@@ -433,10 +433,10 @@ test("DepartmentAutomationsBody lists every module, with or without rules, and a
     onRetry: () => {},
   });
 
-  expect(html).toContain("Add a rule in Paylist");
-  expect(html).toContain("Add a rule in Receivable");
+  expect(html).toContain("Add a workflow in Paylist");
+  expect(html).toContain("Add a workflow in Receivable");
   expect(html).toContain(
     `/openview?section=views&amp;module=${moduleId}&amp;tab=automations&amp;add=rule`,
   );
-  expect(html).not.toContain("No rules in this department yet");
+  expect(html).not.toContain("No workflows in this department yet");
 });

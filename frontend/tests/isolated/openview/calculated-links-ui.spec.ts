@@ -358,11 +358,9 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onDeleteLink: () => {},
   });
 
-  expect(automationsHtml).toContain(">Links</h2>");
-  expect(automationsHtml).toContain(
-    "Connect two modules so one can total or show the other",
-  );
-  expect(automationsHtml).toContain('aria-label="Add link"');
+  expect(automationsHtml).toContain(">Connections</h2>");
+  expect(automationsHtml).toContain("Connect records of two modules");
+  expect(automationsHtml).toContain('aria-label="Add connection"');
   expect(automationsHtml).toContain(">Receivable<");
   expect(automationsHtml).toContain(
     "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
@@ -430,7 +428,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     titleAsPlainHeading: true,
   });
 
-  expect(linkEditorHtml).toContain("New link on Paylist");
+  expect(linkEditorHtml).toContain("New connection on Paylist");
   expect(linkEditorHtml).not.toContain(
     "Connects Paylist to another module in Payroll.",
   );
@@ -441,7 +439,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
   expect(linkEditorHtml).toContain(
     "Department links must target a module in the same department",
   );
-  expect(linkEditorHtml).toContain(">Add link</span>");
+  expect(linkEditorHtml).toContain(">Add connection</span>");
   expect(linkEditorHtml).toContain("Each Paylist record picks");
   expect(linkEditorHtml).toContain("one Receivable record");
   expect(linkEditorHtml).toContain("several Receivable records");
@@ -500,7 +498,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onDone: () => {},
     titleAsPlainHeading: true,
   });
-  expect(linkAddedHtml).toContain("Link added");
+  expect(linkAddedHtml).toContain("Connection added");
   expect(markupText(linkAddedHtml)).toContain(
     "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
   );
@@ -518,7 +516,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onDone: () => {},
     titleAsPlainHeading: true,
   });
-  expect(linkAddedNoAccessHtml).toContain("Link added");
+  expect(linkAddedNoAccessHtml).toContain("Connection added");
   expect(linkAddedNoAccessHtml).not.toContain("Add a total on Receivable");
   expect(linkAddedNoAccessHtml).toContain(">Done</button>");
 

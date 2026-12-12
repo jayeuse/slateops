@@ -85,7 +85,8 @@ export function CalculatedFieldDeleteContent({
     kind === "link"
       ? `${fieldName} leaves ${moduleName} and stops linking its records for everyone.`
       : `${fieldName} leaves every view and record on ${moduleName} for everyone.`;
-  const buttonLabel = kind === "link" ? "Delete link" : "Delete field";
+  const buttonLabel =
+    kind === "link" ? "Delete connection" : "Delete calculation";
 
   const titleNode = titleAsPlainHeading ? (
     <h2 className="text-base font-semibold">Delete {fieldName}?</h2>

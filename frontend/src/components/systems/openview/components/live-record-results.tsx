@@ -546,7 +546,7 @@ export function LiveRecordResults({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label="Add calculated field"
+                      aria-label="Add calculation"
                       className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs font-medium whitespace-nowrap"
                       onClick={() => onAddCalculated(addCalculatedRef.current)}
                     >

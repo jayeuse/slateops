@@ -540,7 +540,7 @@ export function GuardEditorBody({
           className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
         >
           <span>
-            Someone changed this guard. Reload it to see their version.
+            Someone changed this check. Reload it to see their version.
           </span>
           <Button
             type="button"
@@ -551,7 +551,7 @@ export function GuardEditorBody({
             pendingLabel="Reloading…"
             onClick={onReloadGuard}
           >
-            Reload guard
+            Reload check
           </Button>
         </div>
       ) : null}
@@ -560,7 +560,7 @@ export function GuardEditorBody({
     </>
   );
 
-  const primaryLabel = mode === "create" ? "Add guard" : "Save changes";
+  const primaryLabel = mode === "create" ? "Add check" : "Save changes";
 
   if (simple && simpleView) {
     const complete = simpleGuardComplete(
@@ -963,7 +963,7 @@ export function GuardEditor({
       }
       setStaleConflict(false);
     } catch {
-      setFormError("The guard could not be reloaded. Try again.");
+      setFormError("The check could not be reloaded. Try again.");
     } finally {
       setReloading(false);
     }
@@ -990,7 +990,7 @@ export function GuardEditor({
           )
         : "");
     if (!trimmedName) {
-      setNameError("Enter a guard name.");
+      setNameError("Enter a check name.");
       focusNameInput()?.focus();
       return;
     }
@@ -1235,7 +1235,7 @@ export function GuardEditor({
 
   const titleText =
     mode === "create"
-      ? `New guard for everyone on ${moduleName}`
+      ? `New check for everyone on ${moduleName}`
       : `Edit ${activeGuard?.name ?? ""} for everyone on ${moduleName}`;
   const descriptionText = `Checks run whenever anyone saves a ${moduleName} record.`;
 
@@ -1544,7 +1544,7 @@ export function GuardDeleteContent({
           pendingLabel="Deleting…"
           onClick={onConfirm}
         >
-          Delete guard
+          Delete check
         </Button>
       </AlertDialogFooter>
     </>

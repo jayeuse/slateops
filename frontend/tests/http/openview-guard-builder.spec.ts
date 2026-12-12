@@ -15,9 +15,9 @@ async function openBuilder(page: import("@playwright/test").Page) {
     plainBuilder: true,
   });
   await page.goto(url);
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
   return { api, dialog };
@@ -42,7 +42,7 @@ test("UX-1 first screen shows at most seven controls and no Save bar", async ({
     ).length;
   });
   expect(count).toBeLessThanOrEqual(7);
-  await expect(dialog.getByRole("button", { name: "Add guard" })).toHaveCount(
+  await expect(dialog.getByRole("button", { name: "Add check" })).toHaveCount(
     0,
   );
   await expect(
@@ -56,7 +56,7 @@ test("UX-2 UX-3 UX-4 a card fills real fields, Save waits for a value and a mess
   const { api, dialog } = await openBuilder(page);
   await dialog.getByRole("button", { name: /Limit a number/ }).click();
 
-  const save = dialog.getByRole("button", { name: "Add guard" });
+  const save = dialog.getByRole("button", { name: "Add check" });
   await expect(save).toBeDisabled();
   await expect(dialog.getByRole("region", { name: "If" })).toBeVisible();
   await expect(dialog.getByRole("region", { name: "Then" })).toBeVisible();
@@ -109,13 +109,13 @@ test("UX-9 the Advanced switch opens the full form and is remembered", async ({
   const { dialog } = await openBuilder(page);
   await dialog.getByRole("switch", { name: "Advanced" }).click();
   await expect(dialog.getByLabel("Name")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Add guard" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add check" })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Add guard" }).click();
+  await page.getByRole("button", { name: "Add check" }).click();
   const again = page.getByRole("dialog", {
-    name: "New guard for everyone on Paylist",
+    name: "New check for everyone on Paylist",
   });
   await expect(again.getByLabel("Name")).toBeVisible();
 });
@@ -147,8 +147,8 @@ test("UX-6 a select field shows option names on the sample, not ids", async ({
   });
   void api;
   await page.goto(url);
-  await page.getByRole("button", { name: "Add guard" }).click();
-  const dialog = page.getByRole("dialog", { name: /New guard/ });
+  await page.getByRole("button", { name: "Add check" }).click();
+  const dialog = page.getByRole("dialog", { name: /New check/ });
   await dialog.getByRole("button", { name: "Start blank" }).click();
   const record = dialog.getByRole("region", { name: "Sample record" });
   await record.getByRole("button", { name: /^Status,/ }).click();
@@ -190,7 +190,7 @@ test("UX-10 editing a plain check keeps its name, match and switch; a two-condit
     ],
   });
   await page.goto(url);
-  const list = page.getByRole("list", { name: "Paylist guards" });
+  const list = page.getByRole("list", { name: "Paylist checks" });
 
   await list.getByRole("button", { name: "Edit Tax limit" }).click();
   const plain = page.getByRole("dialog", { name: /Edit Tax limit/ });
@@ -223,7 +223,7 @@ test("UX-10 Start over returns to the cards, and a card works again afterwards",
   await expect(
     dialog.getByRole("button", { name: /Limit a number/ }),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Add guard" })).toHaveCount(
+  await expect(dialog.getByRole("button", { name: "Add check" })).toHaveCount(
     0,
   );
 

@@ -1,6 +1,6 @@
 # Automations: builders for non-technical users (UX)
 
-> **Status: in progress (2026-12-12). UX1 (Check builder, #150), UX2 (Workflow builder, #151) and UX3 (Calculation builder) built.**
+> **Status: in progress (2026-12-12). UX1 (Check builder, #150), UX2 (Workflow builder, #151), UX3 (Calculation builder, #152) and UX4 (Connection builder, names everywhere) built.**
 
 Presentation redesign of the four Automations builders (calculated field, link, guard, rule) so a person with weak tech skills finishes a common setup alone. The engine, payloads, `rule-words.ts`, `guard-words.ts` and the Build to Write round trip (AC-B2, AC-B3 of [automations-calculated-fields-ui](automations-calculated-fields-ui.md)) do not change.
 

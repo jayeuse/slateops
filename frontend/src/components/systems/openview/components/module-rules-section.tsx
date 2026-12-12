@@ -222,23 +222,23 @@ export function ModuleRulesSection({
             data-slot="section-title"
             className="text-base font-semibold"
           >
-            Rules
+            Workflows
           </h2>
           {!isDeskRules ? (
             <Button
               type="button"
               variant="outline"
               className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-              aria-label="Add rule"
+              aria-label="Add workflow"
               onClick={(event) => onAdd(event.currentTarget)}
             >
               <Plus aria-hidden="true" />
-              Rule
+              Workflow
             </Button>
           ) : null}
         </div>
         <p className="text-muted-foreground text-xs">
-          Do something when a record changes
+          When something happens, does something for you
         </p>
       </div>
 
@@ -253,7 +253,7 @@ export function ModuleRulesSection({
       ) : (
         <LoadingRegion
           loading={loading}
-          label="Loading rules…"
+          label="Loading workflows…"
           skeleton={<RulesSkeleton />}
         >
           {error ? (
@@ -263,7 +263,7 @@ export function ModuleRulesSection({
               reference={apiErrorReference(error)}
               className="flex flex-wrap items-center justify-between gap-3"
             >
-              <span>Rules could not load.</span>
+              <span>Workflows could not load.</span>
               <Button
                 type="button"
                 variant="outline"
@@ -279,12 +279,18 @@ export function ModuleRulesSection({
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="font-medium">No rules yet</span>
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium">No workflows yet</span>
+                <span className="text-muted-foreground text-xs">
+                  Add one to tell someone or change a field when a record
+                  changes.
+                </span>
+              </span>
             </div>
           ) : (
             <Card className="w-full min-w-0 self-auto overflow-hidden">
               <ul
-                aria-label={`${moduleName} rules`}
+                aria-label={`${moduleName} workflows`}
                 className="divide-border flex min-w-0 flex-col divide-y"
               >
                 {sortedRules.map((rule) => {
@@ -441,7 +447,7 @@ function RuleDeleteContent({
           pendingLabel="Deleting…"
           onClick={onConfirm}
         >
-          Delete rule
+          Delete workflow
         </Button>
       </AlertDialogFooter>
     </>

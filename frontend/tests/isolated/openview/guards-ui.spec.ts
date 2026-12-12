@@ -180,9 +180,9 @@ function baseAutomationsProps(
 test("AC-U12-1 AC-L3 ModuleAutomations Guards section renders sorted rows, sentence, Shows message, severity & Needs repair badges, and Edit/Delete labels", () => {
   const html = staticMarkup(ModuleAutomations, baseAutomationsProps());
 
-  expect(html).toContain(">Guards</h2>");
-  expect(html).toContain("Refuse or warn when a save breaks a rule");
-  expect(html).toContain('aria-label="Add guard"');
+  expect(html).toContain(">Checks</h2>");
+  expect(html).toContain("Stops or warns when a save looks wrong");
+  expect(html).toContain('aria-label="Add check"');
 
   // Position 0 ("Non-negative budget") renders before position 3 ("Action check").
   const firstIdx = html.indexOf("Non-negative budget");
@@ -211,8 +211,8 @@ test("AC-U12-1 ModuleAutomations Guards section renders empty, delayed loading, 
     ModuleAutomations,
     baseAutomationsProps({ guards: [] }),
   );
-  expect(emptyHtml).toContain("No guards yet");
-  expect(emptyHtml).toContain('aria-label="Add guard"');
+  expect(emptyHtml).toContain("No checks yet");
+  expect(emptyHtml).toContain('aria-label="Add check"');
 
   const loadingHtml = staticMarkup(
     ModuleAutomations,
@@ -221,7 +221,7 @@ test("AC-U12-1 ModuleAutomations Guards section renders empty, delayed loading, 
   expect(loadingHtml).toContain('aria-busy="true"');
   expect(loadingHtml).toContain('data-slot="loading-region"');
   expect(loadingHtml).toContain("invisible");
-  expect(loadingHtml).not.toContain("No guards yet");
+  expect(loadingHtml).not.toContain("No checks yet");
 
   const errorHtml = staticMarkup(
     ModuleAutomations,
@@ -238,7 +238,7 @@ test("AC-U12-1 ModuleAutomations Guards section renders empty, delayed loading, 
     }),
   );
   expect(errorHtml).toContain('role="alert"');
-  expect(errorHtml).toContain("Guards could not load.");
+  expect(errorHtml).toContain("Checks could not load.");
   expect(errorHtml).toContain("Try again");
   expect(errorHtml).toContain("req-guard-123");
 
@@ -249,10 +249,10 @@ test("AC-U12-1 ModuleAutomations Guards section renders empty, delayed loading, 
       guardsEditionRequired: true,
     }),
   );
-  expect(deskHtml).toContain(">Guards</h2>");
+  expect(deskHtml).toContain(">Checks</h2>");
   expect(deskHtml).toContain("Available in Office");
-  expect(deskHtml).not.toContain('aria-label="Add guard"');
-  expect(deskHtml).not.toContain("No guards yet");
+  expect(deskHtml).not.toContain('aria-label="Add check"');
+  expect(deskHtml).not.toContain("No checks yet");
   expect(deskHtml).not.toContain("Try again");
 });
 
@@ -354,7 +354,7 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   const warnBlankHtml = staticMarkup(GuardEditorBody, {
     mode: "create",
     moduleName: "Receivable",
-    titleText: "New guard for everyone on Receivable",
+    titleText: "New check for everyone on Receivable",
     descriptionText: "Checks run whenever anyone saves a Receivable record.",
     name: "",
     onNameChange: () => {},
@@ -417,7 +417,7 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
     titleAsPlainHeading: true,
   });
   expect(deleteHtml).toContain("Delete Non-negative budget?");
-  expect(deleteHtml).toContain("Delete guard");
+  expect(deleteHtml).toContain("Delete check");
   expect(deleteHtml).toContain("Cancel");
 });
 
@@ -472,7 +472,7 @@ test("AC-N3 GuardEditorBody renders Start from an example chips when create mode
   const emptyCreateHtml = staticMarkup(GuardEditorBody, {
     mode: "create",
     moduleName: "Receivable",
-    titleText: "New guard for everyone on Receivable",
+    titleText: "New check for everyone on Receivable",
     descriptionText: "Checks run whenever anyone saves a Receivable record.",
     name: "",
     onNameChange: () => {},
@@ -534,7 +534,7 @@ test("AC-N3 GuardEditorBody renders Start from an example chips when create mode
   const dirtyHtml = staticMarkup(GuardEditorBody, {
     mode: "create",
     moduleName: "Receivable",
-    titleText: "New guard for everyone on Receivable",
+    titleText: "New check for everyone on Receivable",
     descriptionText: "Checks run whenever anyone saves a Receivable record.",
     name: "My guard",
     onNameChange: () => {},
