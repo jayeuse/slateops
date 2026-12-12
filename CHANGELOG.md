@@ -44,6 +44,10 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the frontend development toolchain uses a patched dependency release. (#143)
 - Internal: a second frontend development dependency uses a patched release. (#144)
 
+### Removed
+
+- The old record trigger feature is gone: every record rule is now a workflow, and the Sandbox keeps Build and History only. (#157)
+
 ## [1.0.1] - 2026-11-25
 
 This is the first published release. It is the same product as 1.0.0. The 1.0.0 release build stopped before it published (see 1.0.0 below), so 1.0.1 is the first version that customers can install.
