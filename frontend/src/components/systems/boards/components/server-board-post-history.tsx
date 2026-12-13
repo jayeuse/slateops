@@ -193,7 +193,7 @@ function PostHistoryContent({
                 aria-current={selected ? "true" : undefined}
                 onClick={() => setChosen(item.id)}
                 className={
-                  "focus-visible:outline-ring flex min-h-11 w-full flex-col items-start rounded-md px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 " +
+                  "focus-visible:outline-ring flex min-h-11 w-full flex-col items-start rounded-lg px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 " +
                   (selected
                     ? "bg-tint-selected font-medium"
                     : "hover:bg-tint-hover")
@@ -259,7 +259,7 @@ export function ServerBoardPostHistory({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-3xl p-5 sm:p-7">
+      <DialogContent className="max-w-3xl p-6">
         <DialogHeader className="pr-10">
           <DialogTitle className="text-xl leading-snug break-words">
             Edit history

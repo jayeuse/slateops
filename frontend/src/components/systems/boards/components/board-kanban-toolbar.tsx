@@ -147,9 +147,9 @@ export function KanbanToolbar({
                   name={person.name}
                   avatarUrl={person.avatarUrl}
                   className={cn(
-                    "size-7 text-xs shadow-[0_0_0_2px_var(--background)]",
+                    "size-7 text-xs ring-2 ring-[var(--background)]",
                     on &&
-                      "shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--action)]",
+                      "ring-2 ring-[var(--action)] ring-offset-2 ring-offset-[var(--background)]",
                   )}
                 />
               </button>
@@ -343,7 +343,7 @@ function PhoneFilters({
         {count > 0 ? (
           <span
             aria-hidden="true"
-            className="bg-action-tint text-action-text inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs font-semibold tabular-nums"
+            className="bg-action-tint text-action-text inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold tabular-nums"
           >
             {count}
           </span>
@@ -675,9 +675,9 @@ function LabelRow({
             <span
               aria-hidden="true"
               className={cn(
-                "size-[18px] rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)]",
+                "size-4 rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)]",
                 label.color === color &&
-                  "shadow-[0_0_0_2px_var(--popover),0_0_0_4px_var(--ink)]",
+                  "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--popover)]",
               )}
               style={{ background: chartVar(color) }}
             />
@@ -744,7 +744,7 @@ export function StageSwitcher({
           aria-label={`${stage.name}, ${stage.label}`}
           data-pill-option=""
           className={cn(
-            "text-muted-foreground relative inline-flex h-11 flex-none items-center gap-2 rounded-sm px-3 font-medium whitespace-nowrap",
+            "text-muted-foreground relative inline-flex h-11 flex-none items-center gap-2 rounded-lg px-3 font-medium whitespace-nowrap",
             stage.id === current && "text-action-text font-semibold",
           )}
           onClick={() => onSelect(stage.id)}

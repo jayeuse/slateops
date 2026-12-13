@@ -52,7 +52,7 @@ export function BoardCalendarUpcoming({
   return (
     <section
       aria-labelledby="board-calendar-upcoming"
-      className="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border xl:min-h-0 xl:flex-1"
+      className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
     >
       <div className="flex h-11 shrink-0 items-center justify-between border-b px-4">
         <h3
@@ -149,7 +149,7 @@ export function UpcomingGroupList({
 }) {
   return groups.map((group) => (
     <section key={group.date} aria-label={dayLabel(group.date, region)}>
-      <h4 className="text-muted-foreground bg-muted/40 border-b px-4 py-2 text-xs font-medium">
+      <h4 className="text-muted-foreground bg-accent/50 rounded-concentric flex min-h-8 items-center rounded-b-none border-b px-4 py-1 text-xs font-medium [--r-border:1px] [--r-inset:0px] [--r-parent:var(--radius-container)]">
         {dayLabel(group.date, region)}
         {group.date === today ? " · Today" : ""}
       </h4>

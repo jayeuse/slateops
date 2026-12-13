@@ -172,7 +172,7 @@ function CalendarListItem({
   const failed = status === "error";
   const shown = !actions.hidden.has(row.id);
   return (
-    <li className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-md px-1 xl:min-h-8">
+    <li className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-lg px-1 xl:min-h-8">
       <Checkbox
         id={checkboxId}
         checked={shown}
@@ -396,7 +396,7 @@ export function MiniMonth({
             onKeyDown={(event) => moveFocus(event, date)}
             onFocus={() => setFocusDay(date)}
             className={cn(
-              "hover:over-tint-hover focus-visible:outline-ring grid h-[26px] place-items-center rounded-sm outline-none focus-visible:outline-2",
+              "hover:over-tint-hover focus-visible:outline-ring grid h-6 place-items-center rounded-sm outline-none focus-visible:outline-2",
               monthOf(date) !== monthOf(shown) && "text-muted-foreground",
               highlight.includes(date) && "bg-accent rounded-none",
               date === today &&
@@ -442,7 +442,7 @@ export function CalendarsPopover({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-3"
+            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-2"
             aria-label={name}
             title={name}
           />
@@ -453,7 +453,7 @@ export function CalendarsPopover({
         {hidden ? (
           <span
             aria-hidden="true"
-            className="bg-action-tint text-action-text inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums"
+            className="bg-action-tint text-action-text inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums"
           >
             {hidden}
           </span>

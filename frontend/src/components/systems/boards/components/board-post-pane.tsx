@@ -55,7 +55,7 @@ export type PostPaneState =
 const backButton = "min-h-11 self-start px-2 lg:hidden";
 // The pane is a card, so each look skins it (the Skin Place Rule).
 const paneCard =
-  "border-card-edge bg-card text-card-foreground shadow-card min-w-0 rounded-[var(--radius)] border";
+  "border-card-edge bg-card text-card-foreground shadow-card rounded-container min-w-0 border";
 
 /**
  * The reading pane (BR12, BR38): the title, one meta line, a quiet Edit and

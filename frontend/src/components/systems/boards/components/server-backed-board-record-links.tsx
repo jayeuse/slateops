@@ -372,7 +372,7 @@ export function ServerBoardRecordLinks(props: Props) {
           </ul>
         ))}
       {editable && !editable.locked && items.length < 20 && (
-        <div className="space-y-3 rounded-md border p-3">
+        <div className="space-y-3 rounded-lg border p-3">
           <p className="text-sm font-medium">Link an existing record</p>
           {/* "Module", the word the rest of the product uses (C5). */}
           <Field>
@@ -425,7 +425,7 @@ export function ServerBoardRecordLinks(props: Props) {
               <label className="block space-y-1 text-sm">
                 <span>Search records</span>
                 <Input
-                  className="bg-background text-foreground min-h-11 rounded-md"
+                  className="bg-background text-foreground min-h-11 rounded-lg"
                   maxLength={240}
                   value={search}
                   onChange={(event) => {

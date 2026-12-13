@@ -178,7 +178,7 @@ export function BoardDirectory({
         label="Loading boards…"
         className="flex min-w-0 flex-col *:flex *:min-w-0 *:flex-col *:gap-3 xl:min-h-0 xl:flex-1 xl:*:min-h-0 xl:*:flex-1"
         skeleton={
-          <div className="flex flex-col gap-px rounded-md border">
+          <div className="bg-card border-card-edge shadow-card rounded-container flex flex-col gap-px overflow-hidden border">
             {[0, 1, 2, 3].map((row) => (
               <Skeleton key={row} className="h-10" />
             ))}
@@ -217,7 +217,7 @@ export function BoardDirectory({
             ) : null}
           </BoardEmpty>
         ) : (
-          <div className="bg-card relative min-w-0 overflow-y-auto overscroll-contain rounded-md border xl:min-h-0 xl:flex-initial">
+          <div className="border-card-edge bg-card text-card-foreground shadow-card rounded-container relative min-w-0 overflow-y-auto overscroll-contain border xl:min-h-0 xl:flex-initial">
             <ul aria-label="All boards" className="divide-y">
               {boards.map((board) => {
                 const index = board.departmentId

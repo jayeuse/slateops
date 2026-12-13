@@ -114,7 +114,7 @@ function HeaderReasonChip({
             <button
               type="button"
               aria-describedby={id}
-              className="focus-visible:outline-ring -m-1 inline-flex shrink-0 rounded-md p-1 outline-none focus-visible:outline-2 max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center"
+              className="focus-visible:outline-ring -m-1 inline-flex shrink-0 rounded-lg p-1 outline-none focus-visible:outline-2 max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center"
               onClick={() => setOpen(true)}
             />
           }

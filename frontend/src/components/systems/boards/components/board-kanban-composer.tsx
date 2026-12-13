@@ -263,7 +263,7 @@ function RecordFinder({
               <button
                 type="button"
                 aria-label={`${item.title}, ${item.context_label}`}
-                className="hover:bg-tint-hover flex min-h-11 w-full min-w-0 items-center gap-2 rounded-sm px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:min-h-8"
+                className="hover:bg-tint-hover flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:min-h-8"
                 onClick={() => setPicked(item)}
               >
                 <FileText

@@ -57,7 +57,7 @@ function ReadOnlyValue({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="bg-muted min-h-10 rounded-lg px-3 py-2 text-sm break-words xl:min-h-8 xl:py-1">
+      <p className="bg-muted shadow-well border-border min-h-10 rounded-lg border px-3 py-2 text-sm break-words xl:min-h-8 xl:py-1">
         {children}
       </p>
       {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}
@@ -438,7 +438,7 @@ export function ServerBoardManagementDisplay({
             </Button>
             {errorBeside("purge")}
             {purgePreview ? (
-              <div className="border-border flex flex-col gap-4 rounded-lg border p-4">
+              <div className="bg-muted shadow-well border-border flex flex-col gap-4 rounded-lg border p-4">
                 <LifecyclePurgeReview preview={purgePreview} region={region} />
                 {purgePreview.impact.blockers.length > 0 ? null : (
                   <form

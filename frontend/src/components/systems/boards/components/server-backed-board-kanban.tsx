@@ -386,7 +386,7 @@ export function ServerBackedBoardKanban({
             {stages.length === 0 ? (
               <div
                 data-skin="board-surface"
-                className="relative min-w-0 overflow-hidden rounded-lg border xl:min-h-0 xl:flex-1"
+                className="border-card-edge shadow-card rounded-container relative min-w-0 overflow-hidden border xl:min-h-0 xl:flex-1"
               >
                 <section aria-label="Kanban board" className="relative h-full">
                   <KanbanSetup
@@ -509,7 +509,7 @@ export function ServerBackedBoardKanban({
 
 function KanbanSkeleton() {
   return (
-    <div className="rounded-container grid h-[40rem] grid-cols-1 gap-3 border p-3 md:grid-cols-3 xl:h-full xl:grid-cols-4">
+    <div className="border-card-edge bg-card shadow-card rounded-container grid h-[40rem] grid-cols-1 gap-3 border p-3 md:grid-cols-3 xl:h-full xl:grid-cols-4">
       {[0, 1, 2, 3].map((index) => (
         <div
           key={index}

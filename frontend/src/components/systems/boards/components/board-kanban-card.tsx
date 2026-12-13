@@ -39,14 +39,14 @@ export const chartVar = (color: string | null) =>
 export function LabelChip({ label }: { label: KanbanLabel }) {
   return (
     <span
-      className="text-foreground inline-flex h-5 items-center gap-2 rounded-full pr-2 pl-2 text-xs font-medium whitespace-nowrap"
+      className="text-foreground inline-flex h-5 items-center gap-2 rounded-full px-2 text-xs font-medium whitespace-nowrap"
       style={{
-        background: `color-mix(in oklab, ${chartVar(label.color)} 22%, var(--card))`,
+        background: `color-mix(in oklab, ${chartVar(label.color)} 22%, var(--popover))`,
       }}
     >
       <span
         aria-hidden="true"
-        className="size-[7px] rounded-full"
+        className="size-2 rounded-full"
         style={{ background: chartVar(label.color) }}
       />
       {label.name}
@@ -101,9 +101,9 @@ function CardFace({
         </span>
       ) : null}
       {hasFacts ? (
-        <span className="text-muted-foreground flex min-h-[22px] items-center gap-2 text-xs tabular-nums">
+        <span className="text-muted-foreground flex min-h-6 items-center gap-2 text-xs tabular-nums">
           {record?.status ? (
-            <span className="bg-muted text-foreground inline-flex h-5 items-center rounded-sm px-2 font-medium">
+            <span className="bg-accent text-accent-foreground inline-flex h-5 items-center rounded-sm px-2 font-medium">
               {record.status.value}
             </span>
           ) : null}
@@ -123,7 +123,7 @@ function CardFace({
               <PersonAvatar
                 name={person.name}
                 avatarUrl={person.avatarUrl}
-                className="size-[22px] text-xs"
+                className="size-6 text-xs"
               />
             </span>
           ) : null}
@@ -135,7 +135,7 @@ function CardFace({
 
 /** The note body, shared by the board and the lifted copy under the pointer. */
 export const noteClass =
-  "bg-card text-foreground border-[var(--card-edge,var(--border))] flex min-w-0 flex-col gap-2 rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px] border px-3 py-2 text-left text-sm shadow-[var(--card-lift,none)]";
+  "bg-popover text-foreground border-[var(--card-edge,var(--border))] flex min-w-0 flex-col gap-2 rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px] [--r-border:1px] border px-3 py-2 text-left text-sm shadow-xs";
 
 export type CardDragState = "idle" | "lifted" | "source";
 
@@ -151,7 +151,7 @@ export function KanbanCardOverlay(props: {
     <div
       className={cn(
         noteClass,
-        "w-full -rotate-[1.5deg] border-[var(--focus)] shadow-[var(--lift-raised)]",
+        "w-full -rotate-[1.5deg] border-[var(--focus)] shadow-md",
       )}
     >
       <LockedFace />
@@ -160,7 +160,7 @@ export function KanbanCardOverlay(props: {
     <div
       className={cn(
         noteClass,
-        "w-full -rotate-[1.5deg] cursor-grabbing border-[var(--focus)] shadow-[var(--lift-raised)]",
+        "w-full -rotate-[1.5deg] cursor-grabbing border-[var(--focus)] shadow-md",
       )}
     >
       <CardFace {...props} />
@@ -218,8 +218,7 @@ export function KanbanCardNote(props: KanbanCardProps) {
   const frame = cn(
     noteClass,
     "hover:border-[var(--rule-strong)]",
-    lifted &&
-      "border-[var(--focus)] shadow-[var(--lift-raised)] ring-2 ring-[var(--focus)]",
+    lifted && "shadow-md border-[var(--focus)] ring-2 ring-[var(--focus)]",
     drag === "source" && "border-dashed opacity-30",
     pending && "opacity-70",
   );

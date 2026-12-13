@@ -152,7 +152,7 @@ export function BoardPostList({
     <section
       aria-label="Posts"
       data-slot="card"
-      className="border-card-edge bg-card text-card-foreground shadow-card flex min-w-0 flex-col overflow-hidden rounded-[var(--radius)] border lg:min-h-0 xl:flex-1"
+      className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border lg:min-h-0 xl:flex-1"
     >
       <span role="status" className="sr-only">
         {status}
@@ -191,7 +191,7 @@ export function BoardPostList({
               {chips.length ? (
                 <span
                   aria-hidden="true"
-                  className="bg-action-tint text-action-text absolute top-0 right-0 inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums xl:-top-1.5 xl:-right-1.5"
+                  className="bg-action-tint text-action-text absolute top-0 right-0 inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums xl:-top-1.5 xl:-right-1.5"
                 >
                   {chips.length}
                 </span>

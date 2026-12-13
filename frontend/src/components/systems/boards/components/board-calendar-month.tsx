@@ -114,7 +114,7 @@ export function BoardCalendarMonth(props: MonthProps) {
     // scrolls instead of hiding every bar behind "+n more".
     <section
       aria-label={`${label} calendar`}
-      className="bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:flex-1"
+      className="border-card-edge bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:flex-1"
     >
       <div className="text-muted-foreground grid h-6 shrink-0 grid-cols-7 items-center border-b text-xs font-medium">
         {weekdayNames(grid[0], region).map(({ date, name }) => (
@@ -144,7 +144,7 @@ export function BoardCalendarMonth(props: MonthProps) {
         ))}
         {props.empty ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">
-            <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm shadow-xs">
+            <div className="bg-popover rounded-container pointer-events-auto flex flex-wrap items-center justify-center gap-2 border px-4 py-2 text-sm shadow-md">
               {props.empty}
             </div>
           </div>
@@ -430,9 +430,9 @@ export function BoardCalendarDayList({
   return (
     <section
       aria-label="Selected day"
-      className="bg-card overflow-hidden rounded-lg border"
+      className="border-card-edge bg-card shadow-card rounded-container overflow-hidden border"
     >
-      <h3 className="text-muted-foreground bg-muted/40 border-b px-4 py-2 text-xs font-medium">
+      <h3 className="text-muted-foreground bg-accent/50 rounded-concentric flex min-h-8 items-center rounded-b-none border-b px-4 py-1 text-xs font-medium [--r-border:1px] [--r-inset:0px] [--r-parent:var(--radius-container)]">
         {/* An empty day says so once, in the list below. */}
         {[
           dayLabel(date, region),

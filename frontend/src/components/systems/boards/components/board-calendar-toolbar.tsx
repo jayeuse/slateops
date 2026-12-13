@@ -122,7 +122,7 @@ export function BoardCalendarToolbar({
         Today
       </Button>
       <span className="hidden flex-1 md:block" />
-      <label className="relative block min-w-0 max-md:order-95 max-md:flex-1 md:w-32 min-[90rem]:w-40">
+      <label className="relative block min-w-0 max-md:order-95 max-md:flex-1 md:w-28 min-[90rem]:w-40">
         <span className="sr-only">Search events</span>
         <Search
           aria-hidden="true"
@@ -152,7 +152,7 @@ export function BoardCalendarToolbar({
           <ToggleGroupItem
             key={option.value}
             value={option.value}
-            className="px-3 text-sm whitespace-nowrap md:flex-none xl:px-3"
+            className="px-3 text-sm whitespace-nowrap md:flex-none xl:px-2"
           >
             {option.label}
           </ToggleGroupItem>

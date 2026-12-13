@@ -82,11 +82,11 @@ export function BoardCalendarWeek({
   return (
     <section
       aria-label={`${label} calendar`}
-      className="bg-card shadow-card rounded-container relative flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
+      className="border-card-edge bg-card shadow-card rounded-container relative flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
     >
       {empty ? (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center p-4">
-          <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm shadow-xs">
+          <div className="bg-popover rounded-container pointer-events-auto flex flex-wrap items-center justify-center gap-2 border px-4 py-2 text-sm shadow-md">
             {empty}
           </div>
         </div>
@@ -171,7 +171,7 @@ export function BoardCalendarWeek({
             )}
             {nowMinute !== null && days.includes(today ?? "") ? (
               <span
-                className="bg-foreground text-background absolute right-1 z-10 -translate-y-1/2 rounded-[3px] px-1 text-xs font-semibold whitespace-nowrap tabular-nums"
+                className="bg-foreground text-background absolute right-1 z-10 -translate-y-1/2 rounded-sm px-1 text-xs font-semibold whitespace-nowrap tabular-nums"
                 style={{ top: minuteTop(nowMinute) }}
               >
                 {compactTime(nowMinute, region)}
@@ -222,8 +222,7 @@ function DayColumn({
       role="group"
       className={cn(
         "relative border-l bg-[linear-gradient(var(--rule)_1px,transparent_1px)] bg-[length:100%_48px]",
-        isWeekend(date) &&
-          "bg-[color-mix(in_oklab,var(--surface-sunken)_45%,transparent)]",
+        isWeekend(date) && "bg-tint-hover/60",
       )}
     >
       {placed.map((segment) => {
@@ -311,7 +310,7 @@ export function BoardCalendarPhoneWeek({
               aria-current={date === today ? "date" : undefined}
               onClick={() => onSelect(date)}
               className={cn(
-                "focus-visible:outline-ring grid min-h-15 justify-items-center gap-1 rounded-md py-2 outline-none focus-visible:outline-2",
+                "focus-visible:outline-ring grid min-h-15 justify-items-center gap-1 rounded-lg py-2 outline-none focus-visible:outline-2",
                 date === selected && "bg-accent",
               )}
             >

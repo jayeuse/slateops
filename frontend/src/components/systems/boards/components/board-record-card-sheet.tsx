@@ -149,7 +149,7 @@ export function RecordCardSheetBody({
         <LabelsRow context={context} labels={labels} labelMap={labelMap} />
         <AssigneeRow context={context} people={people} />
       </div>
-      <p className="bg-muted text-muted-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-sm">
+      <p className="bg-muted text-muted-foreground shadow-well border-border flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
         <Lock aria-hidden="true" className="mt-0 size-4 shrink-0" />
         Moving this card changes only the board, never the{" "}
         {record.moduleName.toLocaleLowerCase()} record.

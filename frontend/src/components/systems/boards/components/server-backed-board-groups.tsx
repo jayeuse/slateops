@@ -392,7 +392,7 @@ export function ServerBackedBoardGroups({
       {saved && (
         <>
           {entries.length === 0 ? (
-            <p className="text-muted-foreground rounded-md border border-dashed p-4 text-sm">
+            <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
               No groups yet. Only admins open this board.
             </p>
           ) : (

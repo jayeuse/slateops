@@ -96,7 +96,7 @@ function BoardsLoadingHeader({
           placeholders ? (
             <span
               aria-hidden="true"
-              className="bg-foreground/10 inline-block h-4 w-48 animate-pulse rounded-[var(--radius)] align-middle motion-reduce:animate-none"
+              className="bg-foreground/10 inline-block h-4 w-48 animate-pulse rounded-lg align-middle motion-reduce:animate-none"
             />
           ) : undefined
         }
@@ -119,11 +119,11 @@ function BoardsSkeleton({ section }: { section: BoardSection | null }) {
     <div className="flex min-w-0 flex-col gap-6">
       <Skeleton className="h-11 w-48" />
       {section === "calendar" || section === "kanban" || section === "gantt" ? (
-        <Skeleton className="h-[28rem] rounded-xl" />
+        <Skeleton className="rounded-container h-[28rem]" />
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="rounded-container h-32" />
+          <Skeleton className="rounded-container h-32" />
         </div>
       )}
     </div>
@@ -638,7 +638,10 @@ function ServerBackedBoardsContent() {
             {/* An empty workspace has its first step in view. The server
                 still decides who may create. */}
             {!unavailable && !resource.list.error && noBoards && isAdmin && (
-              <Button className="min-h-11" onClick={() => setCreating(true)}>
+              <Button
+                className="min-h-11 xl:min-h-8"
+                onClick={() => setCreating(true)}
+              >
                 New project board
               </Button>
             )}
@@ -658,7 +661,7 @@ function ServerBackedBoardsContent() {
                   </span>
                   <Button
                     variant="outline"
-                    className="min-h-11"
+                    className="min-h-11 xl:min-h-8"
                     onClick={() => void workspaceCalendar.refetch()}
                   >
                     Retry regional settings

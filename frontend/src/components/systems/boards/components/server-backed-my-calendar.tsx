@@ -642,7 +642,7 @@ export function ServerBackedMyCalendar({
               {wide ? (
                 <aside
                   aria-label="Calendars"
-                  className="bg-card flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain rounded-lg border p-3"
+                  className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain border p-3"
                 >
                   {region && anchorDate ? (
                     <MiniMonth

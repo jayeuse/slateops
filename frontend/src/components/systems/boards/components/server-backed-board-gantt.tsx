@@ -363,7 +363,7 @@ export function ServerBackedBoardGantt({
           </Alert>
         ) : null}
         {count > 0 ? (
-          <div className="bg-popover rounded-container flex flex-wrap items-center gap-3 border py-2 pr-3 pl-4 shadow-[var(--shadow-lg)]">
+          <div className="bg-popover rounded-container flex flex-wrap items-center gap-3 border py-2 pr-3 pl-4 shadow-md">
             <span className="mr-auto flex items-center gap-2 font-semibold">
               <span
                 aria-hidden="true"
@@ -447,7 +447,7 @@ export function ServerBackedBoardGantt({
 
 function GanttSkeleton() {
   return (
-    <div className="flex h-[38rem] flex-col gap-2 rounded-lg border p-3 xl:h-full">
+    <div className="border-card-edge bg-card shadow-card rounded-container flex h-[38rem] flex-col gap-2 border p-3 xl:h-full">
       <Skeleton className="h-10" />
       {[0, 1, 2, 3, 4, 5].map((index) => (
         <Skeleton key={index} className="h-8" />

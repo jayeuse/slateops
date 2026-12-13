@@ -70,7 +70,7 @@ function CheckRow({
       <span
         aria-hidden="true"
         className={cn(
-          "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-[4px] border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 xl:size-3.5",
+          "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 xl:size-3.5",
           checked
             ? "border-primary bg-primary text-primary-foreground"
             : "border-input dark:bg-input/30",
@@ -809,7 +809,7 @@ export function ServerBoardEventEditorForm({
               {draft.links.map((link, index) => (
                 <div
                   key={index}
-                  className="grid min-w-0 gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto]"
+                  className="grid min-w-0 gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
                   <Field className="gap-2">
                     <FieldLabel

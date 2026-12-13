@@ -70,16 +70,6 @@ const barEdge = (color: ChartColor | null) =>
       ? "color-mix(in oklab, var(--chart-2) 80%, var(--ink))"
       : `var(--${color})`;
 
-/** The edge, the staged warn ring and the drag lift share one shadow. */
-const barShadow = (edge: string, staged: boolean, lifted: boolean) =>
-  [
-    `inset 0 0 0 1px ${edge}`,
-    staged ? "0 0 0 2px var(--warn)" : null,
-    lifted ? "var(--shadow-lg)" : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
 type Drag = {
   cardId: string;
   mode: "move" | "resize";
@@ -315,11 +305,7 @@ export function GanttChart({
       background: color
         ? `color-mix(in oklab, ${chartVar(color)} 52%, var(--card))`
         : "color-mix(in oklab, var(--ink-muted) 14%, var(--card))",
-      boxShadow: barShadow(
-        barEdge(color),
-        change !== undefined,
-        drag?.cardId === card.id,
-      ),
+      borderColor: barEdge(color),
     };
     const barStyle: CSSProperties = place
       ? {
@@ -331,12 +317,11 @@ export function GanttChart({
     const inner = (
       <>
         {progress ? (
-          // Inside the 1px edge, so the edge stays whole.
           <span
             aria-hidden="true"
-            className="absolute inset-y-px left-px"
+            className="absolute inset-y-0 left-0"
             style={{
-              width: `calc(${Math.round(progress * 100)}% - 1px)`,
+              width: `${Math.round(progress * 100)}%`,
               background: chartVar(color),
             }}
           />
@@ -345,14 +330,16 @@ export function GanttChart({
           <span
             aria-hidden="true"
             data-gantt-resize=""
-            className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize rounded-r-[3px] bg-[color-mix(in_oklab,var(--ink)_70%,transparent)] opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100 data-[staged]:opacity-100"
+            className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize rounded-r-sm bg-[color-mix(in_oklab,var(--ink)_70%,transparent)] opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100 data-[staged]:opacity-100"
             data-staged={change ? "" : undefined}
           />
         ) : null}
       </>
     );
     const barClass = cn(
-      "group/bar absolute top-1/2 z-[1] h-6 -translate-y-1/2 overflow-hidden rounded-[4px]",
+      "group/bar shadow-xs rounded-sm absolute top-1/2 z-[1] h-6 -translate-y-1/2 overflow-hidden border",
+      change !== undefined && "ring-2 ring-[var(--warn)]",
+      drag?.cardId === card.id && "shadow-lg",
       place?.clippedStart && "rounded-l-none",
       place?.clippedEnd && "rounded-r-none",
     );
@@ -386,7 +373,7 @@ export function GanttChart({
             <span
               aria-hidden="true"
               data-testid="gantt-was"
-              className="pointer-events-none absolute top-1/2 z-[1] h-6 -translate-y-1/2 rounded-[4px] border border-dashed border-[var(--ink-muted)]"
+              className="pointer-events-none absolute top-1/2 z-[1] h-6 -translate-y-1/2 rounded-sm border border-dashed border-[var(--ink-muted)]"
               style={{ left: x(wasPlace.from), width: x(wasPlace.length) }}
             />
           ) : null}
@@ -401,7 +388,7 @@ export function GanttChart({
               )}
             >
               <span
-                className="text-muted-foreground bg-card sticky z-[1] px-2 text-xs whitespace-nowrap tabular-nums"
+                className="text-muted-foreground bg-muted sticky z-[1] px-2 text-xs whitespace-nowrap tabular-nums"
                 style={away.side === "end" ? { right: 0 } : { left: names }}
               >
                 {away.text}
@@ -490,7 +477,7 @@ export function GanttChart({
                   ? ""
                   : `, ${Math.round(group.progress * 100)}% of the checklist done`
               }`}
-              className="absolute top-1/2 z-[2] flex h-[26px] -translate-y-1/2 items-center overflow-hidden rounded-[4px] bg-[color-mix(in_oklab,var(--ink-muted)_28%,var(--card))] shadow-[inset_0_0_0_1px_var(--ink-muted)]"
+              className="absolute top-1/2 z-[2] flex h-[26px] -translate-y-1/2 items-center overflow-hidden rounded-sm border border-[var(--ink-muted)] bg-[color-mix(in_oklab,var(--ink-muted)_28%,var(--card))] shadow-xs"
               style={{
                 left: x(place.from),
                 width: Math.max(4, x(place.length)),
@@ -498,15 +485,15 @@ export function GanttChart({
             >
               {group.progress ? (
                 <span
-                  className="absolute inset-y-px left-px bg-[color-mix(in_oklab,var(--ink-muted)_60%,var(--card))]"
+                  className="absolute inset-y-0 left-0 bg-[color-mix(in_oklab,var(--ink-muted)_60%,var(--card))]"
                   style={{
-                    width: `calc(${Math.round(group.progress * 100)}% - 1px)`,
+                    width: `${Math.round(group.progress * 100)}%`,
                   }}
                 />
               ) : null}
               {/* The name keeps the body's 28% behind it: ink on the 60%
                   segment is under 4.5:1 in three dark looks. */}
-              <span className="text-foreground relative mx-1 rounded-[3px] bg-[color-mix(in_oklab,var(--ink-muted)_28%,var(--card))] px-2 text-xs font-semibold whitespace-nowrap">
+              <span className="text-foreground relative mx-1 rounded-sm bg-[color-mix(in_oklab,var(--ink-muted)_28%,var(--card))] px-2 text-xs font-semibold whitespace-nowrap">
                 {group.name}
               </span>
             </span>
@@ -621,6 +608,12 @@ export function GanttChart({
               </span>
             ) : null}
           </div>
+          {/* Recessed timeline track behind rows and lines. */}
+          <div
+            aria-hidden="true"
+            className="bg-muted shadow-well pointer-events-none absolute bottom-0 border-l"
+            style={{ top: axisHeight, left: names, width: track }}
+          />
           {/* The today line runs under the rows: bars and summaries cover
               it, so it never crosses a summary's name. */}
           {today !== null ? (
@@ -714,7 +707,7 @@ export function GanttChart({
                       }
                     >
                       <span
-                        className="text-muted-foreground bg-card sticky z-[1] flex h-full w-max items-center gap-3 pr-2 pl-3 text-xs"
+                        className="text-muted-foreground bg-muted sticky z-[1] flex h-full w-max items-center gap-3 pr-2 pl-3 text-xs"
                         style={{ left: names }}
                       >
                         <span>No dates</span>

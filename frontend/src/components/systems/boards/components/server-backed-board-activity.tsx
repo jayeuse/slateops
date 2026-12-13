@@ -33,7 +33,7 @@ export function ServerBoardActivityDisplay({
   const now = new Date();
   if (page.items.length === 0)
     return (
-      <div className="flex flex-col gap-1 rounded-lg border border-dashed p-5 text-sm">
+      <div className="bg-muted shadow-well border-border flex flex-col gap-1 rounded-lg border border-dashed p-5 text-sm">
         <p data-slot="empty-title" className="font-medium">
           {page.pagination.total === 0
             ? "No activity yet"

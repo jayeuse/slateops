@@ -81,7 +81,7 @@ export function ServerArchivedBoardEventsDisplay({
               {
                 key: event.id,
                 className:
-                  "border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3",
+                  "border-card-edge bg-card shadow-card rounded-container flex flex-wrap items-center justify-between gap-3 border p-3",
               },
               createElement(
                 "span",
