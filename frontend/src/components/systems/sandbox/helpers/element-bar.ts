@@ -178,8 +178,8 @@ export type ItemMenuEntry = {
 /**
  * The item menu of a department, module, or field: the same in the
  * Structure tree and on the canvas (FIND-6). A module adds "Connect…";
- * a new open department adds "Setup…". Triggers retire, so no module
- * offers a New trigger (AC-1).
+ * a new open department adds "Setup…". No module offers rule creation here
+ * (AC-1).
  */
 export function itemMenuEntries(
   kind: ItemMenuKind,

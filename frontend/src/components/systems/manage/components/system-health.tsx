@@ -55,7 +55,7 @@ import {
   type BackupState,
   type BackupsRow,
   type CheckSuffix,
-  type CheckTrigger,
+  type CheckSource,
   type HeadlineTone,
   type InstallationRows,
   type PartStatus,
@@ -210,7 +210,7 @@ export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
     suffix: CheckSuffix;
     announcement: string;
   }>({ check: null, at: 0, suffix: null, announcement: "" });
-  const [trigger, setTrigger] = useState<CheckTrigger>("background");
+  const [source, setSource] = useState<CheckSource>("background");
   // The status span's text; each announcement empties it first (D4 answer 10).
   const [spoken, setSpoken] = useState("");
   const announcer = useRef<ReturnType<typeof createAnnouncer> | null>(null);
@@ -240,17 +240,17 @@ export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
       suffix: nextCheckSuffix({
         previous: current.check,
         next,
-        trigger,
+        source,
         suffix: current.suffix,
       }),
       announcement: checkAnnouncement({
         previous: current.check,
         next,
-        trigger,
+        source,
         time: checkTime(next.checked_at, region),
       }),
     }));
-    setTrigger("background");
+    setSource("background");
   }, [status.data, status.dataUpdatedAt]);
 
   // The focus refresh belongs to this read only; the global one stays off.
@@ -266,7 +266,7 @@ export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
   const checkAgain = async () => {
     if (personCheck) return;
     setPersonCheck(true);
-    setTrigger("person");
+    setSource("person");
     try {
       await client.fetchQuery({
         ...manageSystemStatusOptions(),
@@ -275,7 +275,7 @@ export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
       });
     } catch {
       // The query keeps the error; the page shows it below the headline.
-      setTrigger("background");
+      setSource("background");
     } finally {
       setPersonCheck(false);
     }

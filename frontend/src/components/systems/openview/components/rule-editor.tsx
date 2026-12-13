@@ -266,7 +266,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
   const nextCondId = useRef(1);
   const whenSelectableFields = allFields.filter(isGuardConditionField);
   const timeBasedIds = timeBasedFieldIds(allFields);
-  const whenTriggerFields = whenSelectableFields.filter(
+  const whenEventFields = whenSelectableFields.filter(
     (field) => !timeBasedIds.has(field.id),
   );
   const whenDateFields = whenSelectableFields.filter(
@@ -411,10 +411,10 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         : undefined;
     const targetField =
       candidateWhenField ??
-      whenTriggerFields.find((f) =>
+      whenEventFields.find((f) =>
         NUMERIC_TYPES.has(openViewEffectiveFieldType(f)),
       ) ??
-      whenTriggerFields[0];
+      whenEventFields[0];
     const targetEffective = targetField
       ? openViewEffectiveFieldType(targetField)
       : "decimal";
@@ -727,7 +727,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                       : "Time-based field"}
                   </NativeSelectOption>
                 ) : null}
-                {whenTriggerFields.map((field) => (
+                {whenEventFields.map((field) => (
                   <NativeSelectOption key={field.id} value={field.id}>
                     {field.name}
                   </NativeSelectOption>
@@ -869,7 +869,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           emptyLabel={
             isSchedule
               ? "A scheduled workflow runs once, not for a record, so it has no conditions."
-              : "No conditions — runs every time the trigger fires."
+              : "No conditions — runs every time the event fires."
           }
           firstConditionFieldRef={firstConditionFieldRef}
         />

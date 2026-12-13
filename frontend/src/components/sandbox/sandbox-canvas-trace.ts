@@ -26,13 +26,12 @@ export function tracedCellIds(
 }
 
 export type TraceMark = "on" | "dim" | null;
-export type FieldMarks = Readonly<Record<string, string>>;
 
 /**
  * Hovering a module or relationship marks its connections `data-trace="on"`
  * and fades other modules and relationships (`data-trace="dim"`). Department
  * frames stay as context. A pinned cell ("Show on canvas") traces the same
- * way whenever nothing is hovered. Field marks show a Test run on the rows.
+ * way whenever nothing is hovered.
  *
  * Nodes read their own mark through `useTraceMark`, so a hover re-renders
  * only the nodes whose mark changes.
@@ -43,7 +42,6 @@ export class SandboxCanvasTraceStore {
   private hovered: string | null = null;
   private pinnedId: string | null = null;
   private traced: Set<string> | null = null;
-  private marks: FieldMarks | null = null;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -57,8 +55,6 @@ export class SandboxCanvasTraceStore {
       ? null
       : "dim";
   }
-
-  fieldMarks = (): FieldMarks | null => this.marks;
 
   get pinned(): string | null {
     return this.pinnedId;
@@ -87,20 +83,13 @@ export class SandboxCanvasTraceStore {
     this.update();
   }
 
-  markFields(marks: FieldMarks | null): void {
-    this.marks = marks;
-    this.emit();
-  }
-
-  /** A click on empty canvas: drop the hover, the pin, and the marks.
+  /** A click on empty canvas: drop the hover and the pin.
    * Returns whether a pin was cleared. */
   clear(): boolean {
     const wasPinned = this.pinnedId !== null;
-    if (this.hovered === null && !wasPinned && this.marks === null)
-      return false;
+    if (this.hovered === null && !wasPinned) return false;
     this.hovered = null;
     this.pinnedId = null;
-    this.marks = null;
     this.update();
     return wasPinned;
   }
@@ -128,20 +117,4 @@ export function useTraceMark(
     () => store.traceOf(cellId),
     () => null,
   );
-}
-
-export function useFieldMarks(
-  store: SandboxCanvasTraceStore,
-): FieldMarks | null {
-  return useSyncExternalStore(store.subscribe, store.fieldMarks, () => null);
-}
-
-/** Says a Test mark, not only shows it. */
-export function fieldMarkDescription(mark: string): string {
-  return [
-    mark.includes("trigger") ? "started the test" : "",
-    mark.includes("changed") ? "changed in the test" : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
 }

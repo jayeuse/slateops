@@ -149,10 +149,8 @@ export interface SandboxCanvasApi {
    * the design no longer has), it fits the whole design, as Fit does.
    */
   start: (options?: { focusId?: string | null; trace?: boolean }) => void;
-  /** Clears a trace pinned by `start({ trace: true })`, and its field marks. */
+  /** Clears a trace pinned by `start({ trace: true })`. */
   clearTrace: () => void;
-  /** Marks field rows (canvas field id → "trigger" | "changed") for a Test run. */
-  markFields: (marks: Readonly<Record<string, string>> | null) => void;
   center: () => void;
   /**
    * Pans, at the current zoom, so a department or module is in view, centred;
@@ -1069,9 +1067,7 @@ function SandboxFlowCanvas({
       },
       clearTrace: () => {
         trace.pin(null);
-        trace.markFields(null);
       },
-      markFields: (fieldMarks) => trace.markFields(fieldMarks),
     };
     return () => {
       graphRef.current = null;

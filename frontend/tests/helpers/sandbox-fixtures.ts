@@ -127,16 +127,7 @@ export const configuredSandboxDesign: Design = {
       fieldMappings: [],
     },
   ],
-  rules: [
-    {
-      id: "sample-urgent",
-      name: "Urgent request alert",
-      trigger: "New record",
-      condition: "Priority is urgent",
-      action: "Send a notification",
-      enabled: true,
-    },
-  ],
+  rules: [],
 };
 
 /**

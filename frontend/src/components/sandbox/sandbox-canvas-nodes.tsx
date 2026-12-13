@@ -34,8 +34,6 @@ import type {
   RelationshipFlowEdge,
 } from "./sandbox-flow-model";
 import {
-  fieldMarkDescription,
-  useFieldMarks,
   useTraceMark,
   type SandboxCanvasTraceStore,
   type TraceMark,
@@ -356,7 +354,6 @@ const TYPE_INK = "var(--canvas-type-ink)";
 function ModuleNodeView({ id, data }: NodeProps<ModuleFlowNode>) {
   const actions = useCanvasActions();
   const trace = useTraceMark(actions.trace, id);
-  const marks = useFieldMarks(actions.trace);
   const created = useCanvasMarks(actions.marks);
   const { name, rows, tone, selected, selectedFieldId, feedback } = data;
   const moduleSaving = created.saving.has(id);
@@ -483,8 +480,6 @@ function ModuleNodeView({ id, data }: NodeProps<ModuleFlowNode>) {
           const last = index === rowCount - 1;
           const fieldSelected =
             field !== undefined && field.id === selectedFieldId;
-          const mark =
-            field === undefined ? undefined : marks?.[field.id] || undefined;
           const fieldSaving =
             field !== undefined && created.saving.has(field.id);
           const newest = field !== undefined && created.newest === field.id;
@@ -512,12 +507,8 @@ function ModuleNodeView({ id, data }: NodeProps<ModuleFlowNode>) {
                 data-field-id={field?.id ?? ""}
                 data-selected={fieldSelected ? "true" : "false"}
                 data-feedback={fieldSelected ? "selected" : ""}
-                data-test-mark={mark}
                 data-saving={fieldSaving ? "true" : undefined}
                 aria-busy={fieldSaving ? "true" : undefined}
-                aria-description={
-                  mark === undefined ? undefined : fieldMarkDescription(mark)
-                }
                 aria-pressed={
                   field === undefined
                     ? undefined

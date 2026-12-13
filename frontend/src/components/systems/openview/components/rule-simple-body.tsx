@@ -173,7 +173,7 @@ export function RuleSimpleBody(
     draft.whenKind === "field-changed" ||
     draft.whenKind === "threshold-crossed";
   const timeBasedIds = timeBasedFieldIds(allFields);
-  const triggerFields = allFields
+  const whenFields = allFields
     .filter(isGuardConditionField)
     .filter((field) => !timeBasedIds.has(field.id));
   const watched = allFields.find((field) => field.id === draft.whenFieldId);
@@ -187,12 +187,12 @@ export function RuleSimpleBody(
   const target =
     watchesField &&
     (pointing || (draft.whenKind === "threshold-crossed" && !watched));
-  const triggerIds = new Set(triggerFields.map((field) => field.id));
+  const whenFieldIds = new Set(whenFields.map((field) => field.id));
   const rowIds = new Set(simple.sampleRows.map((row) => row.fieldId));
-  const withoutRow = triggerFields.filter((field) => !rowIds.has(field.id));
+  const withoutRow = whenFields.filter((field) => !rowIds.has(field.id));
 
   const pick = (fieldId: string) => {
-    onDraftChange(draftWithWhenField(draft, fieldId, triggerFields));
+    onDraftChange(draftWithWhenField(draft, fieldId, whenFields));
     setPointing(false);
   };
 
@@ -545,7 +545,7 @@ export function RuleSimpleBody(
           invalidFieldIds={
             new Set(
               simple.sampleRows
-                .filter((row) => !triggerIds.has(row.fieldId))
+                .filter((row) => !whenFieldIds.has(row.fieldId))
                 .map((row) => row.fieldId),
             )
           }

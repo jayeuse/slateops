@@ -42,7 +42,7 @@ export type SandboxOptions = {
   ) => Array<Record<string, string>>;
   previewBlockers?: Array<{ code: string; message: string; targetId: string }>;
   bindings?: Array<{
-    kind: "department" | "module" | "field" | "relationship" | "trigger";
+    kind: "department" | "module" | "field" | "relationship";
     sandbox_id: string;
     parent_sandbox_id: string | null;
     live_id: string;
@@ -664,7 +664,7 @@ export function historyRegions(page: Page) {
 
 /** The collapsed header inside a field row (`<name> field settings`). Its
  * name is what the row shows: the field name, its type, and ", required". */
-export function fieldRowTrigger(row: Locator, fieldName: string) {
+export function fieldRowOpener(row: Locator, fieldName: string) {
   const escaped = fieldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return row.getByRole("button", {
     name: new RegExp(`^${escaped}\\b`),

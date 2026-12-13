@@ -30,27 +30,6 @@ const kinds: Readonly<Record<string, Kind>> = {
   departments: { noun: "Department", plural: "Departments", area: "Sandbox" },
   modules: { noun: "Module", plural: "Modules", area: "Sandbox" },
   fields: { noun: "Field", plural: "Fields", area: "Sandbox" },
-  record_triggers: { noun: "Trigger", plural: "Triggers", area: "Sandbox" },
-  record_trigger_actions: {
-    noun: "Trigger action",
-    plural: "Trigger actions",
-    area: "Sandbox",
-  },
-  record_trigger_conditions: {
-    noun: "Trigger condition",
-    plural: "Trigger conditions",
-    area: "Sandbox",
-  },
-  record_trigger_events: {
-    noun: "Trigger event",
-    plural: "Trigger events",
-    area: "Sandbox",
-  },
-  record_trigger_runs: {
-    noun: "Trigger run",
-    plural: "Trigger runs",
-    area: "Sandbox",
-  },
   sandbox_bindings: {
     noun: "Live item link",
     plural: "Live item links",
@@ -360,13 +339,13 @@ export function auditKindLabel(entityType: string): string {
 
 /**
  * Tables the server writes as a side effect of something else: delivering or
- * reading a notification, running a trigger or a report, checking for an
+ * reading a notification, running an automation or a report, checking for an
  * update. Folding them keeps a person's own changes in view (M-F5).
  */
 const systemKinds: ReadonlySet<string> = new Set([
   "in_app_notifications",
-  "record_trigger_events",
-  "record_trigger_runs",
+  "record_events",
+  "automation_runs",
   "report_run_rows",
   "update_statuses",
 ]);
@@ -700,7 +679,6 @@ const REFERENCE_LABELS: Readonly<Record<string, string>> = {
   field_id: "Field",
   target_field_id: "Target field",
   value_field_id: "Value field",
-  trigger_field_id: "Trigger field",
   board_id: "Board",
   record_id: "Record",
   target_record_id: "Target record",
@@ -708,7 +686,6 @@ const REFERENCE_LABELS: Readonly<Record<string, string>> = {
   dashboard_id: "Dashboard",
   chart_id: "Chart",
   report_id: "Report",
-  trigger_id: "Trigger",
   parent_id: "Parent",
   reply_to_id: "Reply to",
   message_id: "Message",

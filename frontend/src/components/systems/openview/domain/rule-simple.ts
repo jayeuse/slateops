@@ -58,7 +58,7 @@ export function autoRuleName(
 
 /**
  * The draft after a person chooses the field a "field changes" or "crosses a
- * limit" trigger watches. A limit keeps its operator when the new field allows
+ * limit" event watches. A limit keeps its operator when the new field allows
  * it and resets a value that no longer fits.
  */
 export function draftWithWhenField(
