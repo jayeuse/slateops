@@ -204,16 +204,27 @@ export function OrganizationPanel({
                   onSetupDefaultChange={onSetupDefaultChange}
                 />
               </div>
-              <OrganizationFooter
-                unsavedCount={unsavedCount}
-                checkingSaved={checkingSaved}
-                saveLabel={staleRevision ? "Save again" : "Save settings"}
-                saving={saving}
-                saveError={saveError}
-                saveErrorReference={saveErrorReference}
-                disabled={editDisabled}
-                onDiscard={() => clearDraft("organization")}
-              />
+              {workspaceLoading && !workspace ? (
+                // No state chip or Save before the settings are known: the
+                // footer keeps its frame and height only.
+                <div
+                  aria-hidden="true"
+                  className="bg-card border-border sticky bottom-0 z-10 rounded-b-[var(--radius-container)] border-t px-4 py-3 sm:px-6"
+                >
+                  <span className="block min-h-11" />
+                </div>
+              ) : (
+                <OrganizationFooter
+                  unsavedCount={unsavedCount}
+                  checkingSaved={checkingSaved}
+                  saveLabel={staleRevision ? "Save again" : "Save settings"}
+                  saving={saving}
+                  saveError={saveError}
+                  saveErrorReference={saveErrorReference}
+                  disabled={editDisabled}
+                  onDiscard={() => clearDraft("organization")}
+                />
+              )}
             </form>
           )}
         </section>
