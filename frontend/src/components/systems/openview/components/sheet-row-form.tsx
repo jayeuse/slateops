@@ -126,7 +126,7 @@ function ReadOnlyBox({
       role="textbox"
       aria-readonly="true"
       aria-labelledby={labelId}
-      className="bg-muted text-foreground flex min-h-11 items-center rounded-md border px-3 text-base break-words"
+      className="bg-muted shadow-well text-foreground flex min-h-11 items-center rounded-lg border px-3 text-base break-words"
     >
       {children}
     </div>
@@ -451,7 +451,7 @@ export function SheetRowForm({
               role={notice.kind === "conflict" ? "status" : "alert"}
               className={
                 notice.kind === "conflict"
-                  ? "bg-warn-tint text-foreground rounded-md p-3 text-sm"
+                  ? "bg-warn-tint border-warn-rule text-foreground rounded-lg border p-3 text-sm"
                   : "text-danger-text text-sm"
               }
             >

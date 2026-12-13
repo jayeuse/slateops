@@ -70,7 +70,7 @@ export function GuardMessagePreview({
   return (
     <p
       className={cn(
-        "flex items-start gap-2 rounded-[var(--radius)] border px-3 py-3 text-sm",
+        "flex min-h-12 items-start gap-2 rounded-[var(--radius)] border px-3 py-3 text-sm",
         warn
           ? "bg-warn-tint text-warn-text border-[color:var(--warn-rule)]"
           : "bg-danger-tint text-danger-text border-[color:var(--danger-rule)]",

@@ -4903,7 +4903,7 @@ export default function ServerBackedViewsWorkspace({
                     ) : rowPageLoading && pageRows.length === 0 ? (
                       <div
                         role="status"
-                        className="text-muted-foreground rounded-[var(--radius)] border px-4 py-12 text-center"
+                        className="bg-card border-card-edge shadow-card rounded-container text-muted-foreground border px-4 py-12 text-center"
                       >
                         {generalGroupedView
                           ? "Loading records in the selected group…"
@@ -5696,7 +5696,7 @@ export default function ServerBackedViewsWorkspace({
                     {archivedViews.map((view) => (
                       <li
                         key={view.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                        className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
                       >
                         <div>
                           <p className="font-medium">{view.name}</p>

@@ -83,7 +83,7 @@ function Avatar({ group, name }: { group: boolean; name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="bg-muted text-muted-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+      className="bg-accent text-accent-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
     >
       {group ? <Users className="size-4" /> : initials(name)}
     </span>
@@ -298,7 +298,7 @@ export default function SheetShareDialog({
         ) : null}
         <ul
           aria-label="People and groups with access"
-          className="divide-border flex flex-col divide-y rounded-md border"
+          className="bg-popover divide-border rounded-container flex flex-col divide-y border shadow-xs"
         >
           <li className="flex min-h-14 items-center gap-3 px-3 py-2">
             <Avatar group={false} name={sheet.owner.displayName} />
@@ -387,11 +387,11 @@ export default function SheetShareDialog({
           </div>
         ) : null}
         <div className="flex flex-col gap-2">
-          <p className="bg-muted rounded-container flex items-start gap-3 p-3 text-sm">
+          <p className="bg-muted shadow-well rounded-container flex items-start gap-3 border p-3 text-sm">
             <Lock aria-hidden="true" className="mt-0 size-4 shrink-0" />
             <span>{peopleLine}</span>
           </p>
-          <p className="bg-muted rounded-container flex items-start gap-3 p-3 text-sm">
+          <p className="bg-muted shadow-well rounded-container flex items-start gap-3 border p-3 text-sm">
             <Eye aria-hidden="true" className="mt-0 size-4 shrink-0" />
             <span>{leaveLine}</span>
           </p>

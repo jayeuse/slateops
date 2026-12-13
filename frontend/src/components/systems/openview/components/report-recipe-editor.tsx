@@ -784,7 +784,7 @@ export function ReportRecipeEditor({
                       return (
                         <div
                           key={filter.key}
-                          className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-2"
+                          className="bg-popover rounded-container border-border grid gap-3 border p-3 shadow-xs sm:grid-cols-2"
                         >
                           <Field>
                             <FieldLabel
@@ -878,7 +878,7 @@ export function ReportRecipeEditor({
                                 </Select>
                               ) : filter.expectedType === "select" &&
                                 filter.operator === "in" ? (
-                                <fieldset className="min-w-0 rounded-md border p-3">
+                                <fieldset className="bg-muted shadow-well rounded-concentric min-w-0 border p-3 [--r-inset:12px] [--r-parent:var(--radius-container)]">
                                   <legend className="px-1 text-sm font-medium">
                                     Value
                                   </legend>

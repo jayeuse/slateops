@@ -186,7 +186,7 @@ export function LiveRecordCards({
           <li key={row.id} className="min-w-0">
             <article
               aria-labelledby={`openview-card-title-${row.id}`}
-              className={`bg-background flex h-full min-w-0 flex-col rounded-[var(--radius)] border ${cardSize === "compact" ? "min-h-28 gap-3 p-3" : "min-h-36 gap-4 p-4"} ${layout === "gallery" && cardSize === "comfortable" ? "sm:p-5" : ""}`}
+              className={`bg-popover rounded-concentric flex h-full min-w-0 flex-col border shadow-xs [--r-border:1px] [--r-parent:var(--radius-container)] ${cardSize === "compact" ? "min-h-28 gap-3 p-3 [--r-inset:8px]" : "min-h-36 gap-4 p-4 [--r-inset:12px]"} ${layout === "gallery" && cardSize === "comfortable" ? "sm:p-5" : ""}`}
             >
               <header className="min-w-0">
                 {newRecordIds?.has(row.id) ? (

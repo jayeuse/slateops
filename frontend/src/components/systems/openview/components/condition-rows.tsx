@@ -445,7 +445,7 @@ export function ConditionRows({
                 key={cond.id}
                 role="group"
                 aria-label={`Condition ${index + 1}`}
-                className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3"
+                className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                   <div className="flex flex-col gap-1">
@@ -622,7 +622,7 @@ export function ConditionRows({
               key={cond.id}
               role="group"
               aria-label={`Condition ${index + 1}`}
-              className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3"
+              className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <div className="flex flex-col gap-1">

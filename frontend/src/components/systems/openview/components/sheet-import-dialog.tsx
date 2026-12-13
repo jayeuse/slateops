@@ -894,7 +894,7 @@ export default function SheetImportDialog({
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <span
           aria-hidden="true"
-          className="bg-muted text-muted-foreground inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums"
+          className="bg-accent text-accent-foreground inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums"
         >
           {number}
         </span>
@@ -951,7 +951,7 @@ export default function SheetImportDialog({
             1,
             "File",
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-3 rounded-md border p-3">
+              <div className="bg-popover rounded-container flex flex-wrap items-center gap-3 border p-3 shadow-xs">
                 <FileText
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
@@ -1365,12 +1365,12 @@ export default function SheetImportDialog({
                           ))}
                         </div>
                       ) : null}
-                      <div className="max-h-72 overflow-auto rounded-md border">
+                      <div className="bg-popover rounded-container max-h-72 overflow-auto border shadow-xs">
                         <table
                           aria-label="Rows to add"
                           className="w-full text-sm"
                         >
-                          <thead className="bg-card sticky top-0">
+                          <thead className="bg-popover sticky top-0">
                             <tr className="text-muted-foreground text-left text-xs">
                               <th
                                 scope="col"

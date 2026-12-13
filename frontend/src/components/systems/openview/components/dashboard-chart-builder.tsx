@@ -530,10 +530,10 @@ function BuilderBody({
                             onClick={() => changeKind(option.kind)}
                             onKeyDown={(event) => moveKind(event, index)}
                             className={cn(
-                              "flex h-14 flex-col items-center justify-center gap-1 rounded-md border text-xs",
+                              "flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-xs shadow-xs",
                               checked
                                 ? "border-primary bg-action-tint text-action-text font-medium"
-                                : "bg-card hover:over-tint-hover",
+                                : "bg-popover hover:over-tint-hover",
                               reason && "text-muted-foreground opacity-55",
                             )}
                           >
@@ -642,11 +642,11 @@ function BuilderBody({
             </div>
             <section
               aria-label="Preview"
-              className="bg-muted/40 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
+              className="bg-muted shadow-well flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
             >
               <div className="flex items-center gap-2">
                 <h3 className="font-semibold">Preview</h3>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-muted-foreground flex-1 text-xs">
                   {size ? `as it shows at ${sizeText(size)}` : null}
                 </span>
                 <DisabledReason
@@ -661,7 +661,7 @@ function BuilderBody({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="ml-auto min-h-11"
+                    className="min-h-11"
                     onClick={() => {
                       if (compiled)
                         void updatePreview(

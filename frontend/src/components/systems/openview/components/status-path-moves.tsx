@@ -231,7 +231,7 @@ export function StatusPathMoves({
               key={move.id}
               role="group"
               aria-label={`Move ${index + 1}`}
-              className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3"
+              className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <div className="flex flex-col gap-1">
@@ -593,7 +593,7 @@ export function StatusPathMoves({
         <FieldInlineAlert id={movesErrorId} message={movesError} />
       ) : null}
 
-      <div className="bg-background/40 rounded-[var(--radius)] border px-3 py-2">
+      <div className="bg-muted shadow-well rounded-lg border px-3 py-2">
         <SentencePartsText
           parts={statusPathSentenceParts(
             { statusFieldId, moves: wireMoves },

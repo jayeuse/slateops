@@ -870,7 +870,7 @@ export function SheetGridView({
       ref={pane}
       role="region"
       aria-label={`${sheet.title} rows`}
-      className="bg-card relative min-h-0 flex-1 overflow-auto rounded-md border"
+      className="border-card-edge bg-card shadow-card rounded-container relative min-h-0 flex-1 overflow-auto border"
       style={{
         scrollPaddingTop: headerHeight,
         scrollPaddingBottom: totalKeys.length > 0 ? 48 : 0,

@@ -94,7 +94,7 @@ export function ListChangeActions({
                 <li key={record.recordId}>
                   <button
                     type="button"
-                    className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full flex-col items-start justify-center rounded-sm px-2 py-1 text-left focus-visible:outline-2 xl:min-h-8"
+                    className="hover:bg-tint-hover focus-visible:outline-ring rounded-concentric flex min-h-11 w-full flex-col items-start justify-center px-2 py-1 text-left [--r-inset:4px] [--r-parent:var(--radius-container)] focus-visible:outline-2 xl:min-h-8"
                     onClick={() => onOpenRecord(record.recordId)}
                   >
                     <span className="font-medium">{record.title}</span>
@@ -163,7 +163,7 @@ function ChangePanel({
         {options.map((option) => (
           <label
             key={optionKey(option.value)}
-            className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8"
+            className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm xl:min-h-8"
           >
             <RadioGroupItem value={optionKey(option.value)} />
             {option.label}
@@ -240,7 +240,7 @@ export function RecordSelectionBar({
       role="toolbar"
       aria-label="Selected records"
       aria-disabled={busy || undefined}
-      className="flex min-h-11 flex-wrap items-center gap-2"
+      className="bg-popover rounded-container ring-border flex min-h-11 flex-wrap items-center gap-2 px-3 shadow-md ring-1"
     >
       <span className="text-sm font-medium tabular-nums">
         {rows.length} selected

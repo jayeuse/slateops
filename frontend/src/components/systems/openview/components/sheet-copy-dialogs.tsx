@@ -195,7 +195,7 @@ export function SheetCopyDialog({ sheet, onClose }: Props) {
                 : `On ${sheet.moduleName}, the same module.`}
             </p>
           </div>
-          <p className="bg-muted rounded-container flex items-start gap-3 p-3 text-sm">
+          <p className="bg-muted shadow-well rounded-container flex items-start gap-3 border p-3 text-sm">
             <Copy aria-hidden="true" className="mt-0 size-4 shrink-0" />
             <span>
               You get the same columns, rows and links. Only you can see the

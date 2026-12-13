@@ -689,7 +689,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
 
         {draft.whenKind === "field-changed" ||
         draft.whenKind === "threshold-crossed" ? (
-          <div className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3">
+          <div className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs">
             <div className="flex flex-col gap-1">
               <label
                 htmlFor={whenFieldId}

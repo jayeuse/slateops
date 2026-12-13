@@ -337,7 +337,7 @@ function WidgetCardFrame(
       className={cn(
         "bg-card border-card-edge shadow-card relative flex min-h-0 min-w-0 flex-col overflow-hidden border",
         edit
-          ? "rounded-concentric [--r-inset:4px] [--r-parent:var(--radius-container)]"
+          ? "rounded-concentric [--r-inset:12px] [--r-parent:var(--radius-container)]"
           : "rounded-container",
         props.stacked && stackedHeight(kind),
         edit && "ring-1 ring-(--rule-strong)",
@@ -543,7 +543,7 @@ function WidgetBody({
                   query?.aggregation === "count",
                   links,
                 )}
-                className="-my-1.75 inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline xl:my-0 xl:min-h-0"
+                className="-my-2 inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline xl:my-0 xl:min-h-0"
               >
                 {value.toLocaleString()}
               </Link>

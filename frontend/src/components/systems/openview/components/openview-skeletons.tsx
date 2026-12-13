@@ -20,7 +20,7 @@ function FieldSkeleton({ className }: { className?: string }) {
 /** The data-source and saved-view toolbar card in Views. */
 export function ViewsToolbarSkeleton() {
   return (
-    <div className="bg-card border-card-edge shadow-card flex flex-wrap items-end justify-between gap-3 rounded-[var(--radius)] border p-4 sm:p-5">
+    <div className="bg-card border-card-edge shadow-card rounded-container flex flex-wrap items-end justify-between gap-3 border p-4 sm:p-5">
       <div className="min-w-0 flex-1 sm:max-w-sm">
         <FieldSkeleton />
         <Skeleton className="mt-2 h-3 w-40" />
@@ -56,7 +56,7 @@ export function ViewsWorkspaceSkeleton() {
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-4 w-48" />
         </div>
-        <div className="bg-muted/50 grid grid-cols-4 gap-4 border-b px-4 py-3">
+        <div className="bg-card grid grid-cols-4 gap-4 border-b px-4 py-3">
           {COLUMNS.map((column) => (
             <Skeleton key={column} className="h-4 w-20" />
           ))}

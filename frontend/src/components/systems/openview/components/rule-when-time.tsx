@@ -130,7 +130,7 @@ export function RuleWhenTime({
     };
 
     return (
-      <div className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3">
+      <div className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs">
         <div className="flex flex-col gap-1">
           <label
             htmlFor={dateFieldId}
@@ -269,7 +269,7 @@ export function RuleWhenTime({
     };
 
     return (
-      <div className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3">
+      <div className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs">
         <div className="flex flex-col gap-1">
           <span className="text-muted-foreground text-xs">Repeat</span>
           <ToggleGroup
@@ -353,7 +353,7 @@ export function RuleWhenTime({
                       "focus-visible:outline-ring min-h-11 min-w-11 rounded-[var(--radius)] border px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-50 xl:min-h-8 xl:min-w-8",
                       selected
                         ? "border-primary bg-action-tint text-action-text font-semibold"
-                        : "border-input bg-card text-foreground hover:bg-tint-hover",
+                        : "border-input bg-popover text-foreground hover:bg-tint-hover shadow-xs",
                     )}
                     onClick={() =>
                       updateSchedule({

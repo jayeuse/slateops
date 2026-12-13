@@ -604,7 +604,7 @@ function LinkPicker({
     );
   };
   return (
-    <div className="bg-muted/40 flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border p-3">
+    <div className="bg-muted shadow-well rounded-concentric flex min-w-0 flex-col gap-3 border p-3 [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]">
       <form
         className="flex min-w-0 flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -859,7 +859,7 @@ function LinkPicker({
         <div
           role="group"
           aria-label="Selected records"
-          className="bg-card sticky bottom-0 flex flex-wrap items-center gap-2 rounded-[var(--radius)] border p-2"
+          className="bg-popover rounded-concentric sticky bottom-0 flex flex-wrap items-center gap-2 border p-2 shadow-md [--r-border:1px] [--r-inset:12px] [--r-parent:var(--radius-min)]"
         >
           <span className="text-sm" aria-live="polite">
             {picked.length} selected

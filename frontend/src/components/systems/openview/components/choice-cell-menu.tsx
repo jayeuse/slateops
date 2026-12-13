@@ -60,7 +60,7 @@ export function ChoiceCellMenu({
         className={cn(
           "focus-visible:outline-ring relative z-10 inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default aria-busy:opacity-70",
           variant === "chip"
-            ? "border-border bg-card min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium"
+            ? "border-border bg-popover min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium shadow-xs"
             : "min-h-11 hover:underline hover:underline-offset-4 xl:min-h-8",
         )}
       >

@@ -34,7 +34,7 @@ export function SampleRecord({
   return (
     <section
       aria-label="Sample record"
-      className="bg-card flex flex-col gap-2 rounded-[var(--radius)] border p-3"
+      className="bg-popover rounded-container flex flex-col gap-2 border p-3 shadow-xs"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Sample record</h3>

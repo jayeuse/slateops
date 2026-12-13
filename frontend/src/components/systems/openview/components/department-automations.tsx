@@ -204,7 +204,7 @@ export function DepartmentAutomationsBody({
                 </Button>
               </Alert>
             ) : groups.length === 0 ? (
-              <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+              <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                 <Zap
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
@@ -249,7 +249,7 @@ export function DepartmentAutomationsBody({
                       </div>
 
                       {group.rules.length === 0 ? (
-                        <p className="bg-card/50 border-border text-muted-foreground rounded-[var(--radius)] border border-dashed px-4 py-3 text-sm">
+                        <p className="bg-muted shadow-well border-border text-muted-foreground rounded-container flex min-h-12 items-center border border-dashed px-4 py-3 text-sm">
                           No workflows yet
                         </p>
                       ) : (

@@ -241,7 +241,7 @@ export function DashboardSavedCharts(props: {
                     }
                     className={cn(
                       tintRowClassName,
-                      "flex items-center gap-1 rounded-md pr-1",
+                      "flex items-center gap-1 rounded-lg pr-1",
                     )}
                   >
                     <button
@@ -250,7 +250,7 @@ export function DashboardSavedCharts(props: {
                         chart.id === selectedId ? "true" : undefined
                       }
                       onClick={() => setSelectedId(chart.id)}
-                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md px-2 py-1 text-left xl:min-h-10"
+                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-2 py-1 text-left xl:min-h-10"
                     >
                       <span className="truncate text-sm font-medium">
                         {chart.name}
@@ -300,7 +300,7 @@ export function DashboardSavedCharts(props: {
         </div>
         <section
           aria-label="Preview"
-          className="bg-muted/40 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
+          className="bg-muted shadow-well flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
         >
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{selected?.name ?? "Preview"}</h3>

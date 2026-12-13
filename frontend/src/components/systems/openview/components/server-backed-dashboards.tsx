@@ -725,7 +725,7 @@ export default function ServerBackedDashboards() {
         <div
           role="toolbar"
           aria-label="Edit layout"
-          className="bg-popover rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border px-3 py-2"
+          className="bg-popover rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border px-3 py-2 shadow-md"
         >
           <span className="text-muted-foreground mr-auto text-sm">
             Drag a chart to move it, drag its corner to resize it, or use its
@@ -858,7 +858,7 @@ export default function ServerBackedDashboards() {
       {unplaced.length ? (
         <section
           aria-label="Not on the grid"
-          className="rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border border-dashed px-3 py-2 text-sm"
+          className="bg-card border-card-edge shadow-card rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border border-dashed px-3 py-2 text-sm"
         >
           <span className="font-medium">Not on the grid</span>
           {unplaced.map((widget) => {
@@ -1243,7 +1243,7 @@ function EmptyDashboard(props: {
             >
               <span
                 aria-hidden="true"
-                className="bg-muted/60 rounded-concentric grid aspect-[4/3] grid-cols-4 grid-rows-5 gap-1 p-2 [--r-inset:8px] [--r-parent:var(--radius-container)]"
+                className="bg-muted shadow-well rounded-concentric grid aspect-[4/3] grid-cols-4 grid-rows-5 gap-1 p-2 [--r-border:1px] [--r-inset:12px] [--r-parent:var(--radius-container)]"
               >
                 {preset.spaces.map((space, index) => (
                   <span
@@ -1252,7 +1252,7 @@ function EmptyDashboard(props: {
                       gridColumn: `${space.placement.column + 1} / span ${space.placement.columnSpan}`,
                       gridRow: `${space.placement.row + 1} / span ${space.placement.rowSpan}`,
                     }}
-                    className="bg-card rounded-sm border"
+                    className="bg-card rounded-sm border shadow-xs"
                   />
                 ))}
               </span>
@@ -1267,7 +1267,7 @@ function EmptyDashboard(props: {
             >
               <span
                 aria-hidden="true"
-                className="bg-muted/30 grid aspect-[4/3] place-items-center rounded-md"
+                className="bg-muted shadow-well rounded-concentric grid aspect-[4/3] place-items-center [--r-border:1px] [--r-inset:12px] [--r-parent:var(--radius-container)]"
               >
                 <Plus className="text-muted-foreground size-5" />
               </span>

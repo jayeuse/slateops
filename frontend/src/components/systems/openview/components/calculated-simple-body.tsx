@@ -52,7 +52,7 @@ function StartCards({
   simple: CalculatedSimpleOptions;
 }) {
   const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2";
+    "hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border p-3 text-left focus-visible:outline-2";
   const presets = getCalculatedBuilderPresets(catalog).filter(
     (preset) => preset.id !== "a-minus-b" || catalog.localOperands.length >= 2,
   );
@@ -67,7 +67,7 @@ function StartCards({
             <button
               key={preset.id}
               type="button"
-              className={cn(cardClass, "bg-card")}
+              className={cn(cardClass, "bg-popover shadow-xs")}
               onClick={() => simple.onStart(preset.id)}
             >
               <span className="text-sm font-semibold">
@@ -80,7 +80,7 @@ function StartCards({
           ))}
           <button
             type="button"
-            className={cn(cardClass, "border-dashed")}
+            className={cn(cardClass, "bg-popover border-dashed shadow-xs")}
             onClick={() => simple.onStart("blank")}
           >
             <span className="text-sm font-semibold">Start blank</span>
@@ -134,7 +134,7 @@ function FieldSlot({
         className={cn(
           "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
           field
-            ? "bg-card font-semibold"
+            ? "bg-popover font-semibold shadow-xs"
             : "text-action-text border-dashed font-medium",
           pointing && "ring-action-text/60 ring-2",
         )}

@@ -105,7 +105,7 @@ function StartCards({
           <button
             key={card.id}
             type="button"
-            className="hover:bg-tint-hover bg-card focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2"
+            className="bg-popover hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border p-3 text-left shadow-xs focus-visible:outline-2"
             onClick={() => simple.onStart(card.id)}
           >
             <span className="text-sm font-semibold">{card.title}</span>
@@ -114,7 +114,7 @@ function StartCards({
         ))}
         <button
           type="button"
-          className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-[var(--radius)] border border-dashed p-3 text-left focus-visible:outline-2"
+          className="bg-popover hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border border-dashed p-3 text-left shadow-xs focus-visible:outline-2"
           onClick={() => simple.onStart("blank")}
         >
           <span className="text-sm font-semibold">Start blank</span>
@@ -281,11 +281,11 @@ export function GuardSimpleBody(
           <GuardMessagePreview severity={severity} message={message} />
         </>
       ) : verdict === "passes" ? (
-        <p className="text-muted-foreground bg-muted rounded-[var(--radius)] px-3 py-2 text-xs">
+        <p className="text-muted-foreground bg-muted shadow-well rounded-lg border px-3 py-2 text-xs">
           Nothing happens. This record saves normally.
         </p>
       ) : (
-        <p className="text-muted-foreground bg-muted rounded-[var(--radius)] px-3 py-2 text-xs">
+        <p className="text-muted-foreground bg-muted shadow-well rounded-lg border px-3 py-2 text-xs">
           {!conditionDone
             ? "Finish the check to see what it does to this record."
             : want
@@ -335,7 +335,7 @@ export function GuardSimpleBody(
       className={cn(
         "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
         chosen
-          ? "bg-card font-semibold"
+          ? "bg-popover font-semibold shadow-xs"
           : "text-action-text border-dashed font-medium",
         target === which && "ring-action-text/60 ring-2",
       )}

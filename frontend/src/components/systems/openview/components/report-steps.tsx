@@ -49,7 +49,7 @@ export function ReportSteps({
           <>
             <span
               aria-hidden="true"
-              className="bg-card text-muted-foreground row-span-3 grid size-7 place-items-center rounded-md"
+              className="bg-accent text-accent-foreground row-span-3 grid size-7 place-items-center rounded-lg"
             >
               <Icon className="size-4" />
             </span>
@@ -74,8 +74,10 @@ export function ReportSteps({
           </>
         );
         const card = cn(
-          "grid h-full w-full min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] content-start gap-x-3 gap-y-1 rounded-container border p-3 text-left",
-          dashed ? "border-dashed" : "bg-muted",
+          "rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:16px] grid h-full w-full min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] content-start gap-x-3 gap-y-1 border p-3 text-left",
+          dashed
+            ? "bg-muted shadow-well border-dashed"
+            : "bg-popover shadow-xs",
         );
         return (
           <Fragment key={step.label}>

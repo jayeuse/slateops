@@ -266,7 +266,7 @@ function Entry({
 function AppearsSkeleton() {
   return (
     <div
-      className="flex flex-col gap-2 rounded-md border p-3"
+      className="bg-popover rounded-container flex flex-col gap-2 border p-3 shadow-xs"
       aria-hidden="true"
     >
       <Skeleton className="h-4 w-1/2" />
@@ -421,7 +421,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
             <ul
               ref={list}
               aria-labelledby={id}
-              className="divide-border divide-y rounded-md border"
+              className="bg-popover divide-border rounded-container divide-y border shadow-xs"
             >
               {items.map((appearance) => (
                 <Entry
@@ -437,7 +437,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
           ) : (
             <ul
               aria-labelledby={id}
-              className="rounded-md border border-dashed"
+              className="bg-muted shadow-well rounded-container border border-dashed"
             >
               <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3">
                 <Link2

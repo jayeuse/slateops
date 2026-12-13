@@ -47,7 +47,7 @@ const ACTION_KIND_LABELS: Record<AutomationActionDraft["kind"], string> = {
 };
 
 const CHIP_BUTTON_CLASS =
-  "bg-muted hover:bg-accent focus-visible:outline-ring min-h-11 min-w-11 rounded-sm px-3 text-xs outline-offset-1 focus-visible:outline-2 xl:min-h-6 xl:min-w-0 xl:px-2";
+  "bg-accent text-accent-foreground hover:over-tint-hover focus-visible:outline-ring min-h-11 min-w-11 rounded-md px-3 text-xs outline-offset-1 focus-visible:outline-2 xl:min-h-6 xl:min-w-0 xl:px-2";
 
 export type ActionFieldErrors = {
   fieldId?: string;
@@ -423,7 +423,7 @@ export function RuleActionEditors({
             key={`${action.kind}-${index}`}
             role="group"
             aria-label={label}
-            className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3"
+            className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold">
@@ -1034,7 +1034,7 @@ function CreateRecordActionBody({
             return (
               <div
                 key={`${entry.fieldId}-${valIndex}`}
-                className="bg-background/60 rounded-container flex flex-col gap-2 border p-3"
+                className="bg-muted shadow-well rounded-concentric flex flex-col gap-2 border p-3 [--r-inset:12px] [--r-parent:var(--radius-container)]"
               >
                 <div className="flex items-end gap-2">
                   <div className="flex flex-1 flex-col gap-1">

@@ -100,7 +100,7 @@ export function SheetPresenceAvatars({
           >
             <span
               aria-hidden="true"
-              className="bg-muted text-muted-foreground ring-background relative flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ring-2"
+              className="bg-accent text-accent-foreground ring-background relative flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ring-2"
             >
               +{rest.length}
             </span>

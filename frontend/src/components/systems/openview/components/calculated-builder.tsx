@@ -513,7 +513,7 @@ export function CalculatedBuilder({
             {moduleName} has no single-valued linked records yet.
           </p>
         ) : (
-          <div className="bg-muted/30 grid grid-cols-1 gap-2 rounded-[var(--radius)] border p-3 sm:grid-cols-2">
+          <div className="bg-popover rounded-container grid grid-cols-1 gap-2 border p-3 shadow-xs sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label
                 htmlFor={`${id}-lookup-link`}
@@ -580,7 +580,7 @@ export function CalculatedBuilder({
           <div
             role="group"
             aria-label="Start with"
-            className="bg-muted/30 flex flex-col gap-2 rounded-[var(--radius)] border p-3"
+            className="bg-popover rounded-container flex flex-col gap-2 border p-3 shadow-xs"
           >
             <span className="text-muted-foreground text-xs font-medium">
               Start with
@@ -604,7 +604,7 @@ export function CalculatedBuilder({
               key={step.key}
               role="group"
               aria-label={`Step ${index + 1}`}
-              className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3"
+              className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
             >
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
                 <div className="flex flex-col gap-1">

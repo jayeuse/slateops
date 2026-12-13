@@ -240,8 +240,8 @@ export function NewSheetDialog({
               <label
                 key={value}
                 className={cn(
-                  "has-focus-visible:outline-ring flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 has-focus-visible:outline-2",
-                  start === value && "border-action-text bg-tint-hover",
+                  "bg-popover rounded-container has-focus-visible:outline-ring flex min-h-11 cursor-pointer items-start gap-3 border p-3 shadow-xs has-focus-visible:outline-2",
+                  start === value && "border-action-text bg-action-tint",
                 )}
               >
                 <input
@@ -416,7 +416,7 @@ function SheetSection({
         {read.data && read.data.items.length > 0 ? (
           <>
             {table ? (
-              <div className="bg-card hidden min-h-0 flex-1 overflow-auto overscroll-contain rounded-md border md:block">
+              <div className="border-card-edge bg-card shadow-card rounded-container hidden min-h-0 flex-1 overflow-auto overscroll-contain border md:block">
                 <SheetsTable
                   label={heading}
                   columns={moduleColumns}
@@ -437,8 +437,10 @@ function SheetSection({
             <ul
               aria-labelledby={id}
               className={cn(
-                "divide-border divide-y rounded-md border",
-                table && "md:hidden",
+                "divide-border rounded-container divide-y border",
+                table
+                  ? "border-card-edge bg-card shadow-card md:hidden"
+                  : "bg-popover shadow-xs",
               )}
             >
               {read.data.items.map((sheet) => (
@@ -449,7 +451,7 @@ function SheetSection({
         ) : (
           <ul
             aria-labelledby={id}
-            className="rounded-container border border-dashed"
+            className="bg-muted shadow-well rounded-container border border-dashed"
           >
             <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3">
               <SheetIcon

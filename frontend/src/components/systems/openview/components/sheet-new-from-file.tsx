@@ -200,7 +200,7 @@ export default function SheetNewFromFile({
       />
       <div
         className={cn(
-          "flex flex-wrap items-center gap-3 rounded-md border p-3",
+          "bg-popover rounded-container flex flex-wrap items-center gap-3 border p-3 shadow-xs",
           problem && "border-danger-rule bg-danger-tint",
         )}
       >

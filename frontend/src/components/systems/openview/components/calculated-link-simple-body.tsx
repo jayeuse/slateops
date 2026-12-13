@@ -46,7 +46,7 @@ function Picture({
   const side = (name: string, count: "one" | "many") => (
     <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
       <span className="text-muted-foreground text-xs">{count}</span>
-      <span className="bg-muted max-w-full rounded-sm px-2 py-1 text-center text-xs font-medium wrap-anywhere">
+      <span className="bg-accent text-accent-foreground max-w-full rounded-md px-2 py-1 text-center text-xs font-medium wrap-anywhere">
         {name}
       </span>
     </span>
@@ -179,7 +179,7 @@ export function ConnectionSimpleFields({
                 aria-checked={checked}
                 disabled={!target || saving}
                 className={cn(
-                  "hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 flex-col items-start gap-2 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2 disabled:opacity-60",
+                  "bg-popover hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-11 flex-col items-start gap-2 border p-3 text-left shadow-xs focus-visible:outline-2 disabled:opacity-60",
                   checked && "bg-action-tint border-action-text",
                 )}
                 onClick={() => onPick(item.shape)}

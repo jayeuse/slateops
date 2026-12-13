@@ -372,7 +372,7 @@ export function RuleTryPanelBody({
   return (
     <section
       aria-labelledby={headingId}
-      className="bg-background/40 rounded-container flex min-w-0 flex-col gap-3 border p-4"
+      className="bg-popover rounded-container flex min-w-0 flex-col gap-3 border p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={headingId} className="text-xs font-semibold">

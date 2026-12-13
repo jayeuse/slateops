@@ -211,7 +211,7 @@ function AccessChip({
         "inline-flex min-h-6 items-center gap-2 rounded-full px-3 text-xs font-medium",
         role === "open"
           ? "bg-warn-tint text-warn-text"
-          : "bg-muted text-muted-foreground",
+          : "bg-accent text-accent-foreground",
       )}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />

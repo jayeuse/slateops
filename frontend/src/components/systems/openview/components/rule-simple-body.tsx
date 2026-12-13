@@ -93,7 +93,7 @@ function StartCards({
           <button
             key={preset.id}
             type="button"
-            className={cn(cardClass, "bg-card")}
+            className={cn(cardClass, "bg-popover shadow-xs")}
             onClick={() => simple.onStart(preset.id)}
           >
             <span className="text-sm font-semibold">{preset.label}</span>
@@ -104,7 +104,7 @@ function StartCards({
         ))}
         <button
           type="button"
-          className={cn(cardClass, "border-dashed")}
+          className={cn(cardClass, "bg-popover border-dashed shadow-xs")}
           onClick={() => simple.onStart("blank")}
         >
           <span className="text-sm font-semibold">Start blank</span>
@@ -206,7 +206,7 @@ export function RuleSimpleBody(
       className={cn(
         "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
         watched
-          ? "bg-card font-semibold"
+          ? "bg-popover font-semibold shadow-xs"
           : "text-action-text border-dashed font-medium",
         target && "ring-action-text/60 ring-2",
       )}

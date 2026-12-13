@@ -7,7 +7,6 @@ import { RefreshCw } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   NativeSelect,
@@ -53,9 +52,9 @@ const RUN_STATES: readonly AutomationRunState[] = [
 
 function RunsListSkeleton() {
   return (
-    <Card
+    <div
       aria-hidden="true"
-      className="w-full min-w-0 self-auto overflow-hidden"
+      className="bg-popover text-popover-foreground rounded-container w-full min-w-0 overflow-hidden border shadow-xs"
     >
       <ul className="divide-border flex min-w-0 flex-col divide-y">
         {RUN_SKELETON_ROWS.map((row) => (
@@ -69,7 +68,7 @@ function RunsListSkeleton() {
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 
@@ -236,14 +235,14 @@ export function RuleRunsPanelBody({
             </Button>
           </Alert>
         ) : runs.length === 0 ? (
-          <div className="bg-card/50 border-border flex min-h-14 items-center rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+          <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center border border-dashed px-4 py-5 text-sm">
             <span className="font-medium">
               {stateFilter ? "No matching runs" : "No runs yet"}
             </span>
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-3">
-            <Card className="w-full min-w-0 self-auto overflow-hidden">
+            <div className="bg-popover text-popover-foreground rounded-container w-full min-w-0 overflow-hidden border shadow-xs">
               <ul
                 aria-label={`${ruleName} runs`}
                 className="divide-border flex min-w-0 flex-col divide-y"
@@ -304,7 +303,7 @@ export function RuleRunsPanelBody({
                   );
                 })}
               </ul>
-            </Card>
+            </div>
 
             {loadMoreError ? (
               <Alert
