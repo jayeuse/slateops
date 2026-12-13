@@ -177,14 +177,13 @@ export function ConversationRow({
       >
         <Button
           type="button"
-          variant="ghost"
+          variant={selected ? "secondary" : "ghost"}
           aria-label={rowLabel(row)}
           aria-current={selected && !navigation.threadId ? "page" : undefined}
           disabled={actions.isPending(`sidebar:${id}`)}
           onClick={() => select(id)}
           className={cn(
             "h-auto min-h-11 w-full justify-start gap-2 py-2 pr-12 pl-3 text-left sm:pr-10",
-            selected && "bg-tint-selected hover:bg-tint-selected",
             row.unread ? "font-semibold" : "text-muted-foreground font-medium",
           )}
         >
@@ -221,18 +220,18 @@ export function ConversationRow({
                     render={
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant={
+                          navigation.threadId === thread.id
+                            ? "secondary"
+                            : "ghost"
+                        }
                         size="sm"
                         aria-label={`Thread: ${title}`}
                         aria-current={
                           navigation.threadId === thread.id ? "page" : undefined
                         }
                         onClick={() => openThread(thread, id)}
-                        className={cn(
-                          "h-auto min-h-11 min-w-0 justify-start pr-2 pl-0 text-left sm:min-h-9",
-                          navigation.threadId === thread.id &&
-                            "bg-tint-selected hover:bg-tint-selected",
-                        )}
+                        className="h-auto min-h-11 min-w-0 justify-start pr-2 pl-0 text-left sm:min-h-9"
                       />
                     }
                   >

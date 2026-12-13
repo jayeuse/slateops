@@ -117,8 +117,8 @@ export function DirectDialog({
         </DialogDescription>
         <div className="my-4 flex gap-2">
           <Button
-            className={`min-h-11 xl:min-h-0 ${!group ? "bg-tint-selected hover:bg-tint-selected" : ""}`}
-            variant="ghost"
+            className="min-h-11 xl:min-h-0"
+            variant={!group ? "secondary" : "ghost"}
             onClick={() => {
               setGroup(false);
               setSelected([]);
@@ -128,8 +128,8 @@ export function DirectDialog({
             Direct message
           </Button>
           <Button
-            className={`min-h-11 xl:min-h-0 ${group ? "bg-tint-selected hover:bg-tint-selected" : ""}`}
-            variant="ghost"
+            className="min-h-11 xl:min-h-0"
+            variant={group ? "secondary" : "ghost"}
             onClick={() => {
               setGroup(true);
               setSelected([]);

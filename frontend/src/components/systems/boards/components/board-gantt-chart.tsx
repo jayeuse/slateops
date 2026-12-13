@@ -638,7 +638,9 @@ export function GanttChart({
               >
                 No dated cards
               </div>
-              <div className={cn("border-b border-dotted", rowHeight)} />
+              <div
+                className={cn("relative border-b border-dotted", rowHeight)}
+              />
               <Gap />
             </>
           ) : null}
@@ -661,7 +663,7 @@ export function GanttChart({
               </div>
               <div
                 className={cn(
-                  "border-b border-solid border-[var(--rule-strong)]",
+                  "relative border-b border-solid border-[var(--rule-strong)]",
                   rowHeight,
                 )}
               />

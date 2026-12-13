@@ -187,12 +187,8 @@ export function ConversationList({
         ).map(([view, label]) => (
           <Button
             key={view}
-            variant="ghost"
-            className={cn(
-              "h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8",
-              navigation.view === view &&
-                "bg-tint-selected hover:bg-tint-selected",
-            )}
+            variant={navigation.view === view ? "secondary" : "ghost"}
+            className="h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8"
             onClick={() => navigation.showView(view)}
             aria-current={navigation.view === view ? "page" : undefined}
           >
@@ -459,12 +455,12 @@ export function ConversationList({
                     <li key={record.id}>
                       <Button
                         type="button"
-                        variant="ghost"
-                        className={cn(
-                          "h-auto min-h-11 w-full justify-start gap-2 px-2 py-2 text-left font-normal",
-                          navigation.recordId === record.id &&
-                            "bg-tint-selected hover:bg-tint-selected",
-                        )}
+                        variant={
+                          navigation.recordId === record.id
+                            ? "secondary"
+                            : "ghost"
+                        }
+                        className="h-auto min-h-11 w-full justify-start gap-2 px-2 py-2 text-left font-normal"
                         onClick={() => navigation.setRecordId(record.id)}
                       >
                         <Table

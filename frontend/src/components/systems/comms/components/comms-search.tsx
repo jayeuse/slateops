@@ -269,7 +269,7 @@ export default function CommsSearch({
               <Button
                 key={chip}
                 type="button"
-                variant="outline"
+                variant={editor === chip ? "secondary" : "outline"}
                 aria-expanded={chip === "What" ? undefined : editor === chip}
                 aria-controls={chip === "What" ? `${id}-what` : `${id}-filter`}
                 onClick={() =>
@@ -277,7 +277,7 @@ export default function CommsSearch({
                     ? document.getElementById(`${id}-what`)?.focus()
                     : setEditor(editor === chip ? null : chip)
                 }
-                className={`min-h-11 max-w-full px-3 text-xs sm:min-h-8 ${editor === chip ? "bg-tint-selected hover:bg-tint-selected" : ""}`}
+                className="min-h-11 max-w-full px-3 text-xs sm:min-h-8"
               >
                 <span className="truncate">
                   <span className="font-semibold">{chip}:</span> {labels[chip]}
