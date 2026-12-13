@@ -189,9 +189,11 @@ export function IdentitySection({
               );
             })}
           </form>
-          <SettingsRow label="Email">{email}</SettingsRow>
         </>
       </LoadingRegion>
+      {/* Outside the region, so the email control stays mounted while the
+          profile reads: it holds its own session and read state. */}
+      <SettingsRow label="Email">{email}</SettingsRow>
     </SettingsSection>
   );
 }

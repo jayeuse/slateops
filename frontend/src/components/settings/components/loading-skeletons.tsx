@@ -72,23 +72,6 @@ export function IdentityFieldsSkeleton({ seed = 11 }: { seed?: number }) {
           </div>
         </div>
       </SettingsRow>
-      <SettingsRow label="Email">
-        <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 xl:min-h-8">
-          <span className="min-w-0 flex-1">
-            <SkeletonText size="label" width={skeletonWidth(15, 0, 120, 200)} />
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Change email"
-            className="min-h-11 xl:min-h-8"
-            disabled
-            tabIndex={-1}
-          >
-            Change…
-          </Button>
-        </div>
-      </SettingsRow>
     </div>
   );
 }
