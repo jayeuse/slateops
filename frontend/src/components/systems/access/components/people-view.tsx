@@ -12,7 +12,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, Settings2, UserRoundPlus, UsersRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Empty,
   EmptyContent,
@@ -425,22 +424,23 @@ export function PeopleView() {
         People directory
       </h2>
       <AccessHeaderActions>
-        <Button
-          variant="outline"
-          className="min-h-11"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <Settings2 aria-hidden="true" />
-          Invitation settings
-        </Button>
-        <DisabledReason
-          reason={rows === null ? "Wait for the people to load." : null}
-        >
-          <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
-            <UserRoundPlus aria-hidden="true" />
-            Invite person
-          </Button>
-        </DisabledReason>
+        {/* Actions appear with the people: a loading header holds data bars only. */}
+        {rows === null ? null : (
+          <>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <Settings2 aria-hidden="true" />
+              Invitation settings
+            </Button>
+            <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
+              <UserRoundPlus aria-hidden="true" />
+              Invite person
+            </Button>
+          </>
+        )}
       </AccessHeaderActions>
       <AccessToolbar
         searchLabel="Search people"

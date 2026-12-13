@@ -254,22 +254,17 @@ test("controls that wait for a list say why", async ({ page }) => {
   await page.goto("/access?view=people");
   await people.entered;
   const invite = page.getByRole("button", { name: "Invite person" });
-  await expect(invite).toHaveAttribute("aria-disabled", "true");
-  await expect(invite).toHaveAccessibleDescription(
-    "Wait for the people to load.",
-  );
+  // The action waits with the people: no disabled button in the loading header.
+  await expect(invite).toHaveCount(0);
   people.release();
-  await expect(invite).not.toHaveAttribute("aria-disabled", "true");
+  await expect(invite).toBeEnabled();
 
   await page.goto("/access?view=groups");
   await groups.entered;
   const create = page.getByRole("button", { name: "Create group" });
-  await expect(create).toHaveAttribute("aria-disabled", "true");
-  await expect(create).toHaveAccessibleDescription(
-    "Wait for the groups to load.",
-  );
+  await expect(create).toHaveCount(0);
   groups.release();
-  await expect(create).not.toHaveAttribute("aria-disabled", "true");
+  await expect(create).toBeEnabled();
 });
 
 test("departments carry their marks and levels use the level chip", async ({

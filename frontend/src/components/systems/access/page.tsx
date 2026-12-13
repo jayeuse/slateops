@@ -435,6 +435,8 @@ function AccessFrame({
     <div className="access-ui slim-ui flex h-full min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain p-3 sm:px-5 sm:py-4 xl:overflow-hidden">
       <div className="shrink-0">
         <PageHeader
+          // The actions arrive with the data; the row keeps their height.
+          className="sm:min-h-11"
           title={title}
           description={description}
           actions={

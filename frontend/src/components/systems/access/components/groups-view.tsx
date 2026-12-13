@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Search, UsersRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Empty,
   EmptyContent,
@@ -378,15 +377,11 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             ? " "
             : `${groupTotal} ${groupTotal === 1 ? "group" : "groups"}`}
         </p>
-        {admin ? (
-          <DisabledReason
-            reason={rows === null ? "Wait for the groups to load." : null}
-          >
-            <Button className="min-h-11" onClick={() => setCreateOpen(true)}>
-              <Plus aria-hidden="true" />
-              Create group
-            </Button>
-          </DisabledReason>
+        {admin && rows !== null ? (
+          <Button className="min-h-11" onClick={() => setCreateOpen(true)}>
+            <Plus aria-hidden="true" />
+            Create group
+          </Button>
         ) : null}
       </AccessHeaderActions>
       <AccessToolbar
