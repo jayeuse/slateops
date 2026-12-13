@@ -15,7 +15,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import {
   accessNavigationFor,
@@ -91,10 +91,20 @@ function AdministratorContacts({ userId }: { userId: string }) {
       loading={!contacts}
       label="Loading administrator contacts…"
       skeleton={
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-3/4" />
-          <Skeleton className="h-5 w-1/2" />
-        </div>
+        <dl aria-hidden="true" className="space-y-3 text-sm">
+          {(["Email", "Phone"] as const).map((label, index) => (
+            <div key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="mt-1">
+                <SkeletonText
+                  size="label"
+                  seed={7 + index}
+                  width={skeletonWidth(7 + index, 0, 120, 200)}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
       }
     >
       {contacts && !email && !phone ? (

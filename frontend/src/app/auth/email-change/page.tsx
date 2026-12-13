@@ -178,7 +178,7 @@ export default function EmailChangePage() {
           </p>
           <div className="mt-6 space-y-4">
             {context === "checking" && (
-              <p role="status" className="text-muted-foreground text-sm">
+              <p role="status" className="sr-only text-sm">
                 Checking browser sign-in context…
               </p>
             )}

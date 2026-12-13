@@ -35,6 +35,11 @@ import { RecordLinksPanel } from "@/components/systems/openview/components/recor
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  SkeletonFieldRow,
+  SkeletonText,
+  skeletonWidth,
+} from "@/components/ui/skeleton-parts";
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -162,6 +167,43 @@ export function recordTitle(
   return primaryField
     ? readableValue(openViewRecordFieldValue(record, primaryField))
     : `Record ${record.id.slice(0, 8)}`;
+}
+
+/**
+ * The Details tab while the record reads: the real field labels (the
+ * module's names, already known) with skeleton values at the real row
+ * heights. Without field metadata it falls back to labelled bars.
+ */
+function RecordDetailsSkeleton({
+  fields,
+  seed = 7,
+}: {
+  fields: readonly OpenViewDataSourceField[];
+  seed?: number;
+}) {
+  const stored = fields.filter((field) => field.type !== "calculated");
+  if (stored.length === 0) return <SkeletonFieldRow rows={8} seed={seed} />;
+  return (
+    <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+      <dl className="divide-y">
+        {stored.slice(0, 8).map((field, index) => (
+          <div
+            key={field.id}
+            className="grid min-h-10 min-w-0 gap-1 py-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+          >
+            <dt className="text-muted-foreground text-sm">{field.name}</dt>
+            <dd className="min-w-0 text-sm">
+              <SkeletonText
+                size="label"
+                seed={seed + index}
+                width={skeletonWidth(seed + index, 0, 40, 85)}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 /**
@@ -489,9 +531,12 @@ export function LiveRecordInspector({
           </Button>
         </div>
       ) : recordLoading ? (
-        <p role="status" className="text-muted-foreground px-5 py-6 text-sm">
-          Loading linked record…
-        </p>
+        <div className={panelClassName}>
+          <span role="status" className="sr-only">
+            Loading record…
+          </span>
+          <RecordDetailsSkeleton fields={fields} />
+        </div>
       ) : (
         <Empty className="px-5 py-6">
           <EmptyHeader>
