@@ -120,6 +120,12 @@
   --dept-4-stripe: var(--dept-4-sheet);
   --tp-paper-rule: #e3e5ea;
   --tp-perforation: #8e96aa;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #e0e2e3;
+  --skeleton-highlight: #ecedec;
+  --skeleton-well-base: #dfdfdf;
+  --skeleton-well-highlight: #ebebe9;
 }
 
 .dark[data-theme="triplicate"],
@@ -230,6 +236,12 @@
   --dept-4-stripe: var(--dept-4-sheet);
   --tp-paper-rule: #1b2140;
   --tp-perforation: #414a73;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #2c3148;
+  --skeleton-highlight: #32374e;
+  --skeleton-well-base: #1d2031;
+  --skeleton-well-highlight: #252839;
 }
 
 /* Motion: crisp paper, a little quicker than Slate. */

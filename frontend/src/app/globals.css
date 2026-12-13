@@ -221,6 +221,12 @@
      bg-tint-selected), so the step is the same on every base. */
   --tint-hover: 10%;
   --tint-selected: 18%;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #dddfe1;
+  --skeleton-highlight: #f7f8fa;
+  --skeleton-well-base: #cdd0d4;
+  --skeleton-well-highlight: #f1f2f5;
 }
 
 .dark,
@@ -295,6 +301,12 @@
   --canvas-grid-major: color-mix(in srgb, #525252 55%, transparent);
   --tint-hover: 9%;
   --tint-selected: 14%;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #303030;
+  --skeleton-highlight: #3d3d3d;
+  --skeleton-well-base: #1e1e1e;
+  --skeleton-well-highlight: #292929;
 }
 
 @theme inline {
@@ -1560,4 +1572,24 @@ html {
 
 [data-skin="canvas-frame"] .rounded {
   border-radius: calc(0.25rem / var(--device-text-scale));
+}
+
+/* Loading placeholders (react-loading-skeleton). The SkeletonTheme in the root
+   layout wires the --skeleton-* tokens; a recessed track sets
+   data-skeleton-well and its bars take the well pair. The Appearance Reduce
+   motion switch stops the sheen (the library handles the device setting). */
+[data-skeleton-well] {
+  --skeleton-base: var(--skeleton-well-base);
+  --skeleton-highlight: var(--skeleton-well-highlight);
+}
+[data-slot="skeleton"] .react-loading-skeleton {
+  vertical-align: top;
+}
+[data-motion="reduced"] .react-loading-skeleton {
+  --pseudo-element-display: none;
+}
+@media (forced-colors: active) {
+  .react-loading-skeleton {
+    forced-color-adjust: none;
+  }
 }
