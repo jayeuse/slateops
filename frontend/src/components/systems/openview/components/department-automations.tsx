@@ -69,6 +69,8 @@ function DepartmentRulesSkeleton() {
 
 export type DepartmentAutomationsBodyProps = {
   departmentName: string;
+  /** The department's name is still being read: the title shows a bar. */
+  departmentPending?: boolean;
   /** Every module of the department, listed whether or not it has a rule. */
   modules?: readonly { id: string; name: string }[];
   rules: readonly ModuleAutomation[];
@@ -88,6 +90,7 @@ export type DepartmentAutomationsBodyProps = {
 /** Presentational OpenView department Automations index grouped by module (D3, AC-E12). */
 export function DepartmentAutomationsBody({
   departmentName,
+  departmentPending = false,
   modules = [],
   rules,
   fieldsByModule = {},
@@ -154,6 +157,7 @@ export function DepartmentAutomationsBody({
       <div className="shrink-0">
         <PageHeader
           title={`${departmentName} automations`}
+          titleLoading={departmentPending}
           description={description}
         />
       </div>
@@ -530,6 +534,10 @@ export default function DepartmentAutomations() {
   return (
     <DepartmentAutomationsBody
       departmentName={departmentName}
+      departmentPending={
+        departmentsQuery.isPending &&
+        !departmentNames.has(effectiveDepartmentId)
+      }
       modules={
         readable?.find((dept) => dept.id === effectiveDepartmentId)?.modules
       }

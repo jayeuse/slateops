@@ -3958,6 +3958,7 @@ export default function ServerBackedViewsWorkspace({
       <div className="shrink-0">
         <PageHeader
           title={moduleName ?? "Records"}
+          titleLoading={!moduleName && headerPends}
           // The actions sit on the title's line, never over the meta line,
           // where a status lies over the meta text from 1280px (DR-6.1).
           className="sm:items-start"

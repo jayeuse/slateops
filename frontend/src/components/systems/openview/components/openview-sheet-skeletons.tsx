@@ -589,14 +589,8 @@ export function DepartmentAutomationsSkeleton({
         <section key={group} className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Skeleton height={12} width={skeletonWidth(seed, group, 72, 110)} />
-            <Button
-              variant="outline"
-              disabled
-              tabIndex={-1}
-              className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-            >
-              Add a workflow
-            </Button>
+            {/* Add a workflow is permission-gated: only its row height stays. */}
+            <span aria-hidden="true" className="min-h-11 shrink-0 xl:min-h-8" />
           </div>
           <div className="bg-card w-full min-w-0 self-auto overflow-hidden rounded-[var(--radius-container)] border shadow-[var(--shadow-card)]">
             <ul className="divide-border flex min-w-0 flex-col divide-y">
