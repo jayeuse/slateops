@@ -19,6 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
@@ -65,6 +66,7 @@ import {
 import { useWorkspaceRegion } from "./backup-time";
 import { SupportFile } from "./system-health-support-file";
 import { SystemHealthTimeline } from "./system-health-timeline";
+import { ManageHeadlineSkeleton } from "./manage-loading-skeletons";
 import { CardHeader, cardClassName, paneClassName } from "./panel-ui";
 
 const CONNECTION_MESSAGE =
@@ -417,7 +419,11 @@ function PartList({ rows }: { rows: ReturnType<typeof partRows> | null }) {
               ) : (
                 <span className="flex items-center gap-2">
                   <Skeleton className="size-4 rounded-full" />
-                  <Skeleton className="h-3.5 w-16" />
+                  <SkeletonText
+                    size="label"
+                    width={skeletonWidth(11, index, 48, 96)}
+                    className="min-w-0 flex-1"
+                  />
                 </span>
               )}
             </dd>
@@ -458,11 +464,18 @@ function OrganizationList({
   linkTo: (href: Route, label: string) => ReactNode;
 }) {
   const values = typeof cells === "string" ? null : cells;
-  const placeholder = (withIcon: boolean) =>
+  const placeholder = (
+    withIcon: boolean,
+    width: number | string,
+    detail = false,
+  ) =>
     cells === "skeleton" ? (
-      <span className="flex items-center gap-2">
-        {withIcon ? <Skeleton className="size-4 rounded-full" /> : null}
-        <Skeleton className="h-3.5 w-40" />
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex items-center gap-2">
+          {withIcon ? <Skeleton className="size-4 rounded-full" /> : null}
+          <SkeletonText size="label" width={width} />
+        </span>
+        {detail ? <SkeletonText size="label" lines={2.6} seed={21} /> : null}
       </span>
     ) : (
       <span className="font-medium">—</span>
@@ -506,24 +519,26 @@ function OrganizationList({
             ) : null}
           </>
         ) : (
-          placeholder(true)
+          placeholder(true, 160, true)
         )}
       </OrganizationRow>
       <OrganizationRow label="Failed jobs">
         {values ? (
           <span className="font-medium tabular-nums">{values.failedJobs}</span>
         ) : (
-          placeholder(false)
+          placeholder(false, 190)
         )}
-        {links ? linkTo("/manage?view=jobs", "Open Jobs") : null}
+        {links || cells === "skeleton"
+          ? linkTo("/manage?view=jobs", "Open Jobs")
+          : null}
       </OrganizationRow>
       <OrganizationRow label="Sign-in activity">
         {values ? (
           <span className="font-medium tabular-nums">{values.signIns}</span>
         ) : (
-          placeholder(false)
+          placeholder(false, 210)
         )}
-        {links
+        {links || cells === "skeleton"
           ? linkTo("/access?view=security", "Open Security in Access")
           : null}
       </OrganizationRow>
@@ -533,9 +548,9 @@ function OrganizationList({
         {values ? (
           <span className="font-medium tabular-nums">{values.storage}</span>
         ) : (
-          placeholder(false)
+          placeholder(false, 96)
         )}
-        {links ? (
+        {links || cells === "skeleton" ? (
           <span className="text-muted-foreground">
             Storage limit: not set yet
           </span>
@@ -586,11 +601,11 @@ function InstallationList({
   cells: InstallationRows | "skeleton" | "dash";
 }) {
   const values = typeof cells === "string" ? null : cells;
-  const placeholder = (withIcon: boolean) =>
+  const placeholder = (withIcon: boolean, width: number | string) =>
     cells === "skeleton" ? (
       <span className="flex items-center gap-2">
         {withIcon ? <Skeleton className="size-4 rounded-full" /> : null}
-        <Skeleton className="h-3.5 w-30" />
+        <SkeletonText size="label" width={width} />
       </span>
     ) : (
       <span className="font-medium">—</span>
@@ -601,7 +616,7 @@ function InstallationList({
         {values ? (
           <span className="font-medium tabular-nums">{values.database}</span>
         ) : (
-          placeholder(false)
+          placeholder(false, 96)
         )}
       </OrganizationRow>
       {WORKER_LABELS.map(([key, label]) => {
@@ -625,7 +640,7 @@ function InstallationList({
                 ) : null}
               </>
             ) : (
-              placeholder(true)
+              placeholder(true, 120)
             )}
           </OrganizationRow>
         );
@@ -713,12 +728,7 @@ export function SystemHealthView({
             <LoadingRegion
               loading={loading}
               label="Loading system status"
-              skeleton={
-                <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:gap-3">
-                  <Skeleton className="h-[1.125rem] w-3/5" />
-                  <Skeleton className="h-3.5 w-24" />
-                </div>
-              }
+              skeleton={<ManageHeadlineSkeleton lineWidth={160} inline />}
             >
               <div className="flex flex-col xl:flex-row xl:flex-wrap xl:items-baseline xl:gap-x-3">
                 {/* `self-baseline` gives this row the sentence's baseline, not
@@ -845,7 +855,7 @@ export function SystemHealthView({
                   <LoadingRegion
                     loading={loading}
                     label="Loading system status"
-                    skeleton={<Skeleton className="h-3.5 w-12" />}
+                    skeleton={<SkeletonText size="label" width={96} />}
                   >
                     <span className="flex flex-wrap items-baseline gap-x-1">
                       <span>{result ? result.status.version : "—"}</span>

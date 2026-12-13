@@ -223,9 +223,9 @@ export default function Manage() {
   return (
     <Suspense
       fallback={
-        <div role="status" className="flex flex-col gap-4">
+        <div role="status" className="flex min-w-0 flex-col gap-4">
           <span className="sr-only">Opening management settings…</span>
-          <Skeleton className="h-9 w-40" />
+          <Skeleton className="h-9 w-56" />
           <Skeleton className="h-48 w-full" />
         </div>
       }
@@ -1453,8 +1453,9 @@ function ManageContent() {
                 : {})}
             />
           ) : !sectionDecided ? (
-            <div role="status" className="flex flex-col gap-4">
+            <div role="status" className="flex min-w-0 flex-col gap-4">
               <span className="sr-only">Checking your access…</span>
+              <Skeleton className="h-9 w-56" />
               <Skeleton className="h-48 w-full" />
             </div>
           ) : null}

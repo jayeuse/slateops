@@ -18,6 +18,10 @@ import {
   licenseStateWords,
   limitRows,
 } from "../domain/license-rules";
+import {
+  FactRowsSkeleton,
+  LicenseLimitsSkeleton,
+} from "./manage-loading-skeletons";
 
 const rowClassName =
   "grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]";
@@ -105,9 +109,17 @@ export function LicensePanel() {
             The edition could not be loaded. Try again.
           </Alert>
         ) : !status ? (
-          <p role="status" className="text-muted-foreground py-2 text-sm">
-            Loading the edition…
-          </p>
+          <div className="py-2">
+            <span role="status" className="sr-only">
+              Loading the edition…
+            </span>
+            <FactRowsSkeleton
+              labels={["Edition", "License"]}
+              seed={251}
+              rowClassName={rowClassName}
+            />
+            <LicenseLimitsSkeleton />
+          </div>
         ) : (
           <>
             <dl className="grid min-w-0 text-sm">
