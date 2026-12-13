@@ -38,9 +38,10 @@ python3 scripts/notebook-sync/sync_notebook.py --changed-only --base-ref <sha> #
 
 1. Create one empty Google Doc per slice in `slices.json` and add them as sources in the notebook.
 2. In Apps Script, paste `apps_script_receiver.gs`. In Project Settings, set Script properties `SYNC_SECRET` (a long random string) and `ALLOWED_DOC_IDS` (the Doc IDs, comma-separated).
-3. Deploy as a web app: execute as you, access "Anyone". Copy the web app URL.
-4. In GitHub, add repository secrets: `GDRIVE_SYNC_URL` (the web app URL), `GDRIVE_SYNC_SECRET` (the same value as `SYNC_SECRET`), and one secret per `doc_id_env` in `slices.json` holding that slice's Doc ID.
-5. Run the workflow once by hand with `slices` set to `all`.
+3. In the Apps Script editor, click **+** next to **Services**, add **Google Docs API** (identifier `Docs`). The receiver writes through it, because `DocumentApp` `setText` takes minutes on a large Doc and hits the 6-minute script limit.
+4. Deploy as a web app: execute as you, access "Anyone". Copy the web app URL.
+5. In GitHub, add repository secrets: `GDRIVE_SYNC_URL` (the web app URL), `GDRIVE_SYNC_SECRET` (the same value as `SYNC_SECRET`), and one secret per `doc_id_env` in `slices.json` holding that slice's Doc ID.
+6. Run the workflow once by hand with `slices` set to `all`.
 
 After you edit the receiver, create a new deployment version; the old version keeps running until you do.
 
@@ -54,7 +55,7 @@ After you edit the receiver, create a new deployment version; the old version ke
 
 - The tool never prints the URL, the secret or a Doc ID. Network errors print only the error class or the HTTP status.
 - A response counts only if its body is JSON with `ok` true and the right `docId`. Apps Script answers HTTP 200 with an HTML page on a script or sign-in error; that fails the run.
-- Timeouts, HTTP 5xx and 429, and a busy lock retry up to 4 attempts with growing delays. Each request waits at most 60 seconds.
+- Timeouts, HTTP 5xx and 429, and a busy lock retry up to 4 attempts with growing delays. Each request waits at most 120 seconds.
 - Runs queue one after another (`cancel-in-progress: false`). GitHub keeps only the newest waiting run, so if three pushes arrive during one run, the middle push's changes are skipped by `--changed-only`. After a burst of pushes, or after a failed run that you cannot re-run, start the workflow by hand with `all`.
 - A new top-level folder (for example `backend/app/systems/<new>/`) is in no slice until you add it to `slices.json`. Compare `git ls-files` with the slice `include` lists when you add one.
 - Until the Docs and secrets exist, every run fails on "missing environment variables". Do the one-time setup first.

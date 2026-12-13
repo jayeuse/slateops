@@ -6,6 +6,10 @@
  *   SYNC_SECRET       a long random string; the same value as the GDRIVE_SYNC_SECRET secret
  *   ALLOWED_DOC_IDS   comma-separated Google Doc IDs this script may overwrite
  *
+ * Also add the Google Docs API under Services (+ next to "Services"): the write below
+ * uses it, because DocumentApp's setText takes minutes on a 700k-character body and
+ * hits the 6-minute script limit.
+ *
  * Deploy: Execute as "Me", who has access "Anyone". The secret and the Doc ID allowlist
  * guard the endpoint. Nothing in this file is a secret or an ID.
  *
@@ -53,9 +57,7 @@ function doPost(e) {
       return reply_({ ok: false, error: 'busy' });
     }
 
-    var doc = DocumentApp.openById(docId);
-    doc.getBody().setText(payload.content);
-    doc.saveAndClose();
+    writeDoc_(docId, payload.content);
 
     return reply_({
       ok: true,
@@ -72,6 +74,22 @@ function doPost(e) {
       lock.releaseLock();
     }
   }
+}
+
+// Replace the whole body in one batch: delete what is there, then insert the new text.
+function writeDoc_(docId, text) {
+  var doc = Docs.Documents.get(docId, { fields: 'body/content/endIndex' });
+  var content = doc.body.content;
+  var endIndex = content[content.length - 1].endIndex;
+  var requests = [];
+  // Index 1 is the start of the body; the last character is the paragraph end, which stays.
+  if (endIndex > 2) {
+    requests.push({
+      deleteContentRange: { range: { startIndex: 1, endIndex: endIndex - 1 } },
+    });
+  }
+  requests.push({ insertText: { location: { index: 1 }, text: text } });
+  Docs.Documents.batchUpdate({ requests: requests }, docId);
 }
 
 function parsePayload_(e) {
