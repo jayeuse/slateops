@@ -463,11 +463,17 @@ test("settings content comes first with one phone footer in light and dark", asy
         dialog.getByLabel("Channel name", { exact: true }),
       ).toBeVisible();
       if (width === 390) {
-        expect(
-          (await dialog
-            .getByLabel("Channel name", { exact: true })
-            .boundingBox())!.y,
-        ).toBeLessThan(844 * 0.6);
+        // Polled: the field can be swapped from its loading row after it shows.
+        await expect
+          .poll(
+            async () =>
+              (
+                await dialog
+                  .getByLabel("Channel name", { exact: true })
+                  .boundingBox()
+              )?.y ?? Infinity,
+          )
+          .toBeLessThan(844 * 0.6);
         await expect(
           dialog.getByRole("combobox", {
             name: "Settings section",
