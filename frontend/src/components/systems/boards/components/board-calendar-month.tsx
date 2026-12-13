@@ -222,7 +222,7 @@ function MonthWeekRow({
     (date) => new Date(`${date}T12:00:00Z`).getUTCDay() === 1,
   );
   return (
-    <div className="relative min-h-0 overflow-hidden border-b last:border-b-0">
+    <div className="relative min-h-0 overflow-hidden border-b contain-size last:border-b-0">
       <div aria-hidden="true" className="absolute inset-0 grid grid-cols-7">
         {days.map((date) => (
           <span
