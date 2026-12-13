@@ -1590,6 +1590,33 @@ html {
 [data-slot="skeleton"] > span {
   border-radius: inherit;
 }
+/* One sweep for the whole screen, not one per bar: the library moves each
+   bar's sheen across its own width, so bars of different widths shimmer out
+   of step and the page looks mottled. A viewport-fixed gradient gives every
+   bar the same slice of one band, as the platforms people already know do. */
+[data-slot="skeleton"] .react-loading-skeleton::after {
+  transform: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-highlight) 50%,
+    transparent 100%
+  );
+  background-size: 40vw 100vh;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation-name: skeleton-sweep;
+  animation-duration: 1.8s;
+  animation-timing-function: linear;
+}
+@keyframes skeleton-sweep {
+  from {
+    background-position: -40vw 0;
+  }
+  to {
+    background-position: 100vw 0;
+  }
+}
 [data-motion="reduced"] .react-loading-skeleton {
   --pseudo-element-display: none;
 }

@@ -531,8 +531,7 @@ function LifecycleTools({
                   restrictionHours={restrictionHours}
                 />
               ) : view ===
-                "retention" ? // The retention form renders from local state and disables
-              // itself until its read resolves — no placeholder needed.
+                "retention" ? // itself until its read resolves — no placeholder needed. // The retention form renders from local state and disables
               null : view === "history" ? (
                 <CommsHistorySkeleton />
               ) : view === "outbox" ? (
