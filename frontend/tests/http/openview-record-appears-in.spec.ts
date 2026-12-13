@@ -472,7 +472,8 @@ test("a person cell shows nothing while the name loads, and Unknown person when 
     "Passed",
     "18",
     "No access",
-    "",
+    // The loading name is a skeleton bar, whose only text is a zero-width mark.
+    /^\u200c?$/,
   ]);
   await expect.poll(() => answer !== undefined).toBe(true);
   await answer?.();
