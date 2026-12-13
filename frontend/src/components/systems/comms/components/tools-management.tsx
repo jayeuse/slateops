@@ -353,7 +353,7 @@ export function ManagementTools({
           onChange={(event) => setFieldSearch(event.target.value)}
         />
       </Field>
-      <FieldSet className="grid max-h-56 grid-cols-1 gap-2 overflow-auto rounded-md border p-3 sm:grid-cols-2">
+      <FieldSet className="bg-popover rounded-container grid max-h-56 grid-cols-1 gap-2 overflow-auto border p-3 shadow-xs sm:grid-cols-2">
         <FieldLegend>Fields to apply</FieldLegend>
         {fields.map((key) => (
           <Field key={key} className="flex-row items-center gap-2">
@@ -552,7 +552,10 @@ export function ManagementTools({
           </Button>
         </DisabledReason>
         {preview && (
-          <Card aria-label="Change preview" className="w-full">
+          <Card
+            aria-label="Change preview"
+            className="bg-popover w-full shadow-xs"
+          >
             <CardHeader>
               <CardTitle>Change preview</CardTitle>
               <CardDescription>

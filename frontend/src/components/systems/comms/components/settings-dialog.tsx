@@ -875,7 +875,7 @@ function LoadedCommsSettingsDialog({
         )}
         <TabsList
           aria-label="Settings sections"
-          className="bg-muted/20 hidden max-w-full items-stretch justify-start rounded-none p-2 sm:sticky sm:top-0 sm:flex sm:flex-col sm:self-start sm:border-r"
+          className="hidden max-w-full items-stretch justify-start sm:sticky sm:top-0 sm:my-4 sm:ml-6 sm:flex sm:flex-col sm:self-start"
         >
           {sections.map((item) => (
             <TabsTrigger
@@ -883,7 +883,7 @@ function LoadedCommsSettingsDialog({
               value={item.id}
               type="button"
               onClick={() => setQuery("")}
-              className="min-h-11 shrink-0 justify-start whitespace-nowrap sm:whitespace-normal"
+              className="shrink-0 justify-start whitespace-nowrap sm:whitespace-normal"
             >
               {item.label}
             </TabsTrigger>

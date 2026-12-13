@@ -218,7 +218,7 @@ function CommsScreen({
           <Empty
             role="region"
             aria-label="No conversation open"
-            className="h-full"
+            className="bg-card shadow-card h-full rounded-none"
           >
             <h2 className="text-sm font-semibold">No conversation open</h2>
             <EmptyDescription>

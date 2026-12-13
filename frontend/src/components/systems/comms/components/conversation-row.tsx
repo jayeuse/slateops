@@ -29,7 +29,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
       <Badge
         variant="secondary"
         aria-label={`${countLabel(row.mention_count)} ${row.mention_count === 1 ? "mention" : "mentions"}`}
-        className="ml-auto"
+        className="bg-accent ml-auto"
       >
         {countLabel(row.mention_count)}
       </Badge>
@@ -39,7 +39,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
     <Badge
       variant="secondary"
       aria-label={`${countLabel(row.unread_count)} unread`}
-      className="ml-auto"
+      className="bg-accent ml-auto"
     >
       {countLabel(row.unread_count)}
     </Badge>
@@ -177,13 +177,14 @@ export function ConversationRow({
       >
         <Button
           type="button"
-          variant={selected ? "secondary" : "ghost"}
+          variant="ghost"
           aria-label={rowLabel(row)}
           aria-current={selected && !navigation.threadId ? "page" : undefined}
           disabled={actions.isPending(`sidebar:${id}`)}
           onClick={() => select(id)}
           className={cn(
             "h-auto min-h-11 w-full justify-start gap-2 py-2 pr-12 pl-3 text-left sm:pr-10",
+            selected && "bg-tint-selected hover:bg-tint-selected",
             row.unread ? "font-semibold" : "text-muted-foreground font-medium",
           )}
         >
@@ -220,18 +221,18 @@ export function ConversationRow({
                     render={
                       <Button
                         type="button"
-                        variant={
-                          navigation.threadId === thread.id
-                            ? "secondary"
-                            : "ghost"
-                        }
+                        variant="ghost"
                         size="sm"
                         aria-label={`Thread: ${title}`}
                         aria-current={
                           navigation.threadId === thread.id ? "page" : undefined
                         }
                         onClick={() => openThread(thread, id)}
-                        className="h-auto min-h-11 min-w-0 justify-start pr-2 pl-0 text-left sm:min-h-9"
+                        className={cn(
+                          "h-auto min-h-11 min-w-0 justify-start pr-2 pl-0 text-left sm:min-h-9",
+                          navigation.threadId === thread.id &&
+                            "bg-tint-selected hover:bg-tint-selected",
+                        )}
                       />
                     }
                   >
@@ -241,7 +242,10 @@ export function ConversationRow({
                     />
                     <span className="truncate">{title}</span>
                     {thread.resolved && (
-                      <Badge variant="secondary" className="ml-auto shrink-0">
+                      <Badge
+                        variant="secondary"
+                        className="bg-accent ml-auto shrink-0"
+                      >
                         Resolved
                       </Badge>
                     )}

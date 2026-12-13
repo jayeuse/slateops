@@ -604,7 +604,10 @@ function LifecycleTools({
                 </Button>
               </DisabledReason>
               {restore && (
-                <Card aria-label="Restoration preview" className="w-full">
+                <Card
+                  aria-label="Restoration preview"
+                  className="bg-popover w-full shadow-xs"
+                >
                   <CardHeader>
                     <CardTitle>
                       Restore {restore.entry.scope.kind} settings

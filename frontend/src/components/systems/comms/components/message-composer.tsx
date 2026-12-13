@@ -581,7 +581,7 @@ export function MessageComposer({
         </Alert>
       )}
       {replyingTo && (
-        <div className="bg-muted/50 rounded-container mb-2 flex items-center gap-2 px-3 py-2 text-xs">
+        <div className="bg-muted shadow-well rounded-container mb-2 flex items-center gap-2 border px-3 py-2 text-xs">
           <Reply className="size-3 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">
@@ -598,6 +598,7 @@ export function MessageComposer({
             type="button"
             variant="ghost"
             size="icon"
+            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
             aria-label="Cancel reply"
             onClick={onCancelReply}
             disabled={isPending}
@@ -688,7 +689,7 @@ export function MessageComposer({
           role="listbox"
           aria-label="Mention members"
           id={`mentions-${fileInputId}`}
-          className="rounded-container mb-2 max-h-40 overflow-y-auto border p-1"
+          className="bg-popover rounded-container mb-2 max-h-40 overflow-y-auto border p-1 shadow-md"
         >
           {options.map((person, index) => (
             <Button
@@ -698,8 +699,8 @@ export function MessageComposer({
               role="option"
               aria-label={person.name}
               aria-selected={index === choice}
-              variant={index === choice ? "secondary" : "ghost"}
-              className="rounded-concentric min-h-11 w-full justify-start [--r-inset:4px] [--r-parent:var(--radius-container)]"
+              variant="ghost"
+              className={`rounded-concentric min-h-11 w-full justify-start [--r-inset:4px] [--r-parent:var(--radius-container)] ${index === choice ? "bg-accent" : ""}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseMention(person)}
             >
@@ -711,8 +712,12 @@ export function MessageComposer({
       {(files.length > 0 || recordId) && (
         <AttachmentGroup className="mb-2 max-h-40 flex-wrap gap-2 overflow-y-auto">
           {files.map((file) => (
-            <Attachment key={file.id} size="sm" className="bg-muted/20">
-              <AttachmentMedia>
+            <Attachment
+              key={file.id}
+              size="sm"
+              className="bg-popover rounded-container shadow-xs"
+            >
+              <AttachmentMedia className="bg-muted shadow-well">
                 {file.previewUrl &&
                 settings.filePreviews &&
                 preferences.previews ? (
@@ -768,7 +773,7 @@ export function MessageComposer({
           )}
         </AttachmentGroup>
       )}
-      <InputGroup className="bg-muted/30 has-disabled:bg-muted/30 dark:has-disabled:bg-muted/30 rounded-container has-disabled:opacity-100">
+      <InputGroup className="bg-muted shadow-well has-disabled:bg-muted dark:has-disabled:bg-muted rounded-container has-disabled:opacity-100">
         <InputGroupTextarea
           id={`composer-${id}`}
           ref={textarea}

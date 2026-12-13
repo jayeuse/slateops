@@ -70,7 +70,7 @@ export function CommsSearchResults({
       ) : (
         <ul
           aria-label="Search results"
-          className="rounded-container max-h-[42dvh] overflow-y-auto border"
+          className="bg-popover rounded-container max-h-[42dvh] overflow-y-auto border shadow-xs"
         >
           {page.items.map((hit) => (
             <li key={hit.message_id} className="border-b last:border-b-0">

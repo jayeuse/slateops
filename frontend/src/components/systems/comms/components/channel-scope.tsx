@@ -327,8 +327,8 @@ export function ChannelScopeChoice({
                   className={cn(
                     "rounded-container h-auto min-h-11 w-full items-start justify-start gap-3 border p-3 text-left",
                     selected
-                      ? "border-primary bg-action-tint text-action-text"
-                      : "border-border text-foreground hover:bg-tint-hover",
+                      ? "border-primary bg-action-tint text-action-text shadow-xs"
+                      : "border-border bg-popover text-foreground hover:over-tint-hover shadow-xs",
                     reason &&
                       "text-muted-foreground cursor-not-allowed hover:bg-transparent",
                   )}
@@ -560,7 +560,7 @@ export function DepartmentsLoadError({
 /** A saved channel's scope: read-only text, visibly different from a disabled control. */
 export function ChannelScopeSummary({ channel }: { channel: Channel }) {
   return (
-    <div className="bg-muted rounded-container max-w-prose px-3 py-3">
+    <div className="bg-muted shadow-well rounded-container max-w-prose border px-3 py-3">
       <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
         <span className="font-medium">Who can use this channel:</span>
         <ScopeLabel channel={channel} />
@@ -594,7 +594,7 @@ function AccessRows({
   return (
     <dl
       aria-label={label}
-      className="bg-muted rounded-container grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 px-3 py-3 text-sm"
+      className="bg-muted shadow-well rounded-container grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 border px-3 py-3 text-sm"
     >
       {rows.map(([subject, outcome]) => (
         <div key={subject} className="contents">

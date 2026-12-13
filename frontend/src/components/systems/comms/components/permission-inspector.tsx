@@ -256,6 +256,7 @@ export function PermissionInspector({
                       </h3>
                       <Badge
                         variant={decision.allowed ? "secondary" : "outline"}
+                        className={decision.allowed ? "bg-accent" : undefined}
                       >
                         {decision.allowed ? "Allowed" : "Denied"}
                       </Badge>

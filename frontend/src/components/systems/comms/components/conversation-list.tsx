@@ -146,7 +146,7 @@ export function ConversationList({
     <aside
       id="comms-channels"
       aria-label="Conversations"
-      className="bg-muted/25 flex h-full min-h-0 w-full flex-col border-r"
+      className="bg-card shadow-card flex h-full min-h-0 w-full flex-col border-r"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
         <CommsMenu
@@ -187,8 +187,12 @@ export function ConversationList({
         ).map(([view, label]) => (
           <Button
             key={view}
-            variant={navigation.view === view ? "secondary" : "ghost"}
-            className="min-h-11 justify-start px-2 text-xs"
+            variant="ghost"
+            className={cn(
+              "h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8",
+              navigation.view === view &&
+                "bg-tint-selected hover:bg-tint-selected",
+            )}
             onClick={() => navigation.showView(view)}
             aria-current={navigation.view === view ? "page" : undefined}
           >
@@ -455,12 +459,12 @@ export function ConversationList({
                     <li key={record.id}>
                       <Button
                         type="button"
-                        variant={
-                          navigation.recordId === record.id
-                            ? "secondary"
-                            : "ghost"
-                        }
-                        className="h-auto min-h-11 w-full justify-start gap-2 px-2 py-2 text-left font-normal"
+                        variant="ghost"
+                        className={cn(
+                          "h-auto min-h-11 w-full justify-start gap-2 px-2 py-2 text-left font-normal",
+                          navigation.recordId === record.id &&
+                            "bg-tint-selected hover:bg-tint-selected",
+                        )}
                         onClick={() => navigation.setRecordId(record.id)}
                       >
                         <Table

@@ -69,7 +69,7 @@ export function ModerationFields({
   const controls = (
     <FieldSet
       disabled={pending}
-      className="flex flex-col gap-3 rounded-md border p-4"
+      className="bg-popover rounded-container flex flex-col gap-3 border p-4 shadow-xs"
     >
       <FieldLegend className="px-1">Channel moderation</FieldLegend>
       <Field>
@@ -169,7 +169,11 @@ export function ModerationFields({
         </Empty>
       )}
       {reports.map((report) => (
-        <Card key={report.id} role="article" className="w-full">
+        <Card
+          key={report.id}
+          role="article"
+          className="bg-popover w-full shadow-xs"
+        >
           <CardHeader>
             <CardTitle>{report.reason}</CardTitle>
             <CardDescription>{report.status}</CardDescription>
@@ -211,7 +215,7 @@ export function ModerationFields({
         </Empty>
       )}
       {removed.map((message) => (
-        <Card key={message.id} className="w-full">
+        <Card key={message.id} className="bg-popover w-full shadow-xs">
           <CardHeader>
             <CardTitle>
               {people.find((person) => person.id === message.author_id)?.name ??

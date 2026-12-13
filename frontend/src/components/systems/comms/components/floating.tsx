@@ -172,7 +172,7 @@ export function EmojiPicker({
             variant="ghost"
             aria-label="Use emotes"
             disabled={disabled}
-            className="min-h-10"
+            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
           />
         }
       >
@@ -280,7 +280,7 @@ export function ProfilePopover({
         finalFocus={() => (activeId === null ? trigger.current : false)}
         className="w-[min(280px,calc(100vw-24px))] gap-0 p-0 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
-        <div className="bg-muted h-14" />
+        <div className="bg-muted shadow-well h-14 border-b" />
         <div className="flex flex-col gap-3 px-4 pb-4">
           <div className="border-popover -mt-8 w-fit rounded-full border-4">
             <Avatar name={person.name} large presence={presence} />
@@ -289,7 +289,7 @@ export function ProfilePopover({
             <PopoverTitle className="font-semibold">{person.name}</PopoverTitle>
             <p className="text-muted-foreground mt-1 text-xs">{presence}</p>
           </div>
-          <div className="bg-muted/50 rounded-md p-3 text-sm">
+          <div className="bg-muted shadow-well rounded-container border p-3 text-sm">
             <p className="font-medium">{roleName}</p>
             <p className="text-muted-foreground mt-1">{person.title}</p>
             <p className="text-muted-foreground mt-1 text-xs">
@@ -431,7 +431,7 @@ export function MessageMenu({
           aria-label={`Message actions: ${label}`}
           aria-haspopup="menu"
           aria-expanded={open}
-          className="bg-card absolute top-1 right-1 size-8 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+          className="bg-popover absolute top-1 right-1 size-8 border opacity-100 shadow-xs sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
           onClick={(event) => {
             event.stopPropagation();
             onOpen?.();

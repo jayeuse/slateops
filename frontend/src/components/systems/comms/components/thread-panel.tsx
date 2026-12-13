@@ -253,7 +253,7 @@ export function ThreadPanel({
           <X className="size-4" />
         </Action>
       </header>
-      <div className="bg-muted/20 shrink-0 border-b px-4 py-3">
+      <div className="bg-muted shadow-well shrink-0 border-b px-4 py-3">
         <p className="text-xs font-medium">
           {message?.author === "You"
             ? identity.people.find((person) => person.id === identity.viewerId)

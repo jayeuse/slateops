@@ -43,7 +43,11 @@ export function MessageHistoryFields({
         </Empty>
       )}
       {history.map((message, index) => (
-        <Card key={message.id} role="article" className="w-full">
+        <Card
+          key={message.id}
+          role="article"
+          className="bg-popover w-full shadow-xs"
+        >
           <CardHeader>
             <CardTitle>Version {index + 1}</CardTitle>
             <CardDescription>
@@ -56,7 +60,7 @@ export function MessageHistoryFields({
         </Card>
       ))}
       {currentMessage && (
-        <Card role="article" className="w-full">
+        <Card role="article" className="bg-popover w-full shadow-xs">
           <CardHeader>
             <CardTitle>Current message</CardTitle>
           </CardHeader>
@@ -87,7 +91,11 @@ export function ConfigurationHistoryFields({
         </Empty>
       )}
       {history.map((entry) => (
-        <Card key={entry.id} role="article" className="w-full">
+        <Card
+          key={entry.id}
+          role="article"
+          className="bg-popover w-full shadow-xs"
+        >
           <CardHeader>
             <CardTitle>Changed {entry.scope.kind} settings</CardTitle>
             <CardDescription>

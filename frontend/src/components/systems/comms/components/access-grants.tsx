@@ -170,7 +170,7 @@ export function AccessGrantsEditor({
       ) : (
         <ul
           aria-label="Groups and people with extra access"
-          className="divide-border rounded-container flex flex-col divide-y border"
+          className="bg-popover divide-border rounded-container flex flex-col divide-y border shadow-xs"
         >
           {inherited.map((grant) => (
             <GrantRow
@@ -433,7 +433,7 @@ function GiveAccessPanel({
     }
   }
   return (
-    <div className="bg-muted rounded-container flex flex-col gap-3 p-3">
+    <div className="bg-muted shadow-well rounded-container flex flex-col gap-3 border p-3">
       <SearchSelect
         label="Group or person"
         value={chosen?.value ?? ""}

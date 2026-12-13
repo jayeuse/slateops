@@ -161,7 +161,10 @@ export function CommsDestinations({
           : "Browse channels";
   const unread = rows.filter((row) => row.unread);
   return (
-    <section aria-label={title} className="flex h-full min-h-0 flex-col">
+    <section
+      aria-label={title}
+      className="bg-card shadow-card flex h-full min-h-0 flex-col"
+    >
       <header className="flex min-h-14 items-center gap-3 border-b px-4">
         <Button
           variant="ghost"

@@ -101,7 +101,7 @@ function AccessChip({
     </span>
   );
   const chip =
-    "bg-muted text-muted-foreground hidden h-7 max-w-64 shrink-0 items-center gap-2 rounded-[var(--radius)] px-2 text-xs shadow-[inset_0_0_0_1px_var(--border)] sm:inline-flex";
+    "bg-muted text-muted-foreground shadow-well hidden h-7 max-w-64 shrink-0 items-center gap-2 rounded-[var(--radius)] border px-2 text-xs sm:inline-flex";
   return onOpen ? (
     <button
       type="button"

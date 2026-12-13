@@ -47,7 +47,7 @@ export function CommsSkeleton({
     >
       <div
         className={cn(
-          "bg-muted/25 min-h-0 w-full shrink-0 flex-col border-r md:flex md:w-(--comms-channel-width)",
+          "bg-card shadow-card min-h-0 w-full shrink-0 flex-col border-r md:flex md:w-(--comms-channel-width)",
           conversationFirst ? "hidden" : "flex",
         )}
       >
@@ -101,7 +101,7 @@ export function CommsSkeleton({
       {members && (
         <>
           <div className="bg-border hidden w-px shrink-0 xl:block" />
-          <div className="bg-muted/15 hidden min-h-0 shrink-0 flex-col gap-4 border-l p-4 xl:flex xl:w-(--comms-member-width)">
+          <div className="bg-card shadow-card hidden min-h-0 shrink-0 flex-col gap-4 border-l p-4 xl:flex xl:w-(--comms-member-width)">
             <Skeleton className="h-4 w-24" />
             {["one", "two", "three", "four"].map((id) => (
               <div key={id} className="flex items-center gap-3">
@@ -177,7 +177,7 @@ export function CommsLayout({
     <ProfilePopoverProvider>
       <div
         ref={container}
-        className="bg-card relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <ConnectionBanner />
         {resource.data && resource.error && !resource.refreshing && (
@@ -216,7 +216,7 @@ export function CommsLayout({
           className="flex min-h-0 min-w-0 flex-1 *:flex *:min-h-0 *:min-w-0 *:flex-1"
         >
           {resource.hydrated && !resource.data && (
-            <div className="bg-card absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6">
+            <div className="bg-background absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6">
               {resource.status === "error" ? (
                 <>
                   <Alert role="alert" variant="destructive">
@@ -327,7 +327,7 @@ export function CommsLayout({
                             ? "Record"
                             : "Channel members"
                       }
-                      className="bg-muted/15 h-full min-h-0 overflow-hidden border-l"
+                      className="bg-card shadow-card h-full min-h-0 overflow-hidden border-l"
                     >
                       {right}
                     </aside>

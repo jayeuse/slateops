@@ -257,7 +257,10 @@ export function SettingsFields({
                 ))}
               </Choice>
             ) : key === "recordCardFields" || key === "allowedRecordModules" ? (
-              <FieldSet disabled={disabled} className="rounded-md border px-3">
+              <FieldSet
+                disabled={disabled}
+                className="bg-popover rounded-container border px-3 shadow-xs"
+              >
                 <FieldLegend className="px-1 text-sm font-medium">
                   {label}
                 </FieldLegend>
@@ -283,7 +286,10 @@ export function SettingsFields({
                 ))}
               </FieldSet>
             ) : key === "restrictedPersonIds" ? (
-              <FieldSet disabled={disabled} className="rounded-md border px-3">
+              <FieldSet
+                disabled={disabled}
+                className="bg-popover rounded-container border px-3 shadow-xs"
+              >
                 <FieldLegend className="px-1 text-sm font-medium">
                   {label}
                 </FieldLegend>

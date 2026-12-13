@@ -133,7 +133,10 @@ export function PersonalFields({
   return (
     <FieldGroup>
       {section === "appearance" && tier === "advanced" && (
-        <Card aria-label="Appearance preview" className="w-full">
+        <Card
+          aria-label="Appearance preview"
+          className="bg-popover w-full shadow-xs"
+        >
           <CardHeader className="p-4">
             <CardTitle>Appearance preview</CardTitle>
           </CardHeader>
@@ -189,22 +192,25 @@ export function PersonalFields({
         </Card>
       )}
       {section === "navigation" && tier === "advanced" && (
-        <Card aria-label="Panel layout preview" className="w-full">
+        <Card
+          aria-label="Panel layout preview"
+          className="bg-popover w-full shadow-xs"
+        >
           <CardHeader className="p-4">
             <CardTitle>Panel layout preview</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-4">
             <div className="flex h-12 gap-1" aria-hidden="true">
               <div
-                className="bg-muted rounded"
+                className="bg-muted shadow-well rounded-sm"
                 style={{ flex: preferences.channelWidth }}
               />
               <div
-                className="bg-background rounded border"
+                className="bg-background rounded-sm border"
                 style={{ flex: 360 }}
               />
               <div
-                className="bg-muted rounded"
+                className="bg-muted shadow-well rounded-sm"
                 style={{ flex: preferences.threadWidth }}
               />
             </div>
@@ -303,7 +309,10 @@ export function PersonalFields({
           (section === "all" && /favorite|hidden|channel/.test(search))) && (
           <>
             {["favorites", "hiddenChannels"].map((key) => (
-              <FieldSet key={key} className="rounded-md border px-3">
+              <FieldSet
+                key={key}
+                className="bg-popover rounded-container border px-3 shadow-xs"
+              >
                 <FieldLegend className="px-1 text-sm font-medium">
                   {key === "favorites"
                     ? "Favorite channels"

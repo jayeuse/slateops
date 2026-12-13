@@ -43,13 +43,13 @@ export function SettingsAdvanced({
           /* Saving settings does not depend on a layout preference. */
         }
       }}
-      className="border-card-edge rounded-md border"
+      className="bg-popover border-card-edge rounded-container border shadow-xs"
     >
       <CollapsibleTrigger
         render={
           <Button
             variant="ghost"
-            className="min-h-11 w-full justify-start px-3"
+            className="rounded-concentric flex min-h-11 w-full justify-start px-3 [--r-inset:0px] [--r-parent:var(--radius-container)] xl:h-8"
           />
         }
       >
