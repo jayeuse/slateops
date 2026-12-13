@@ -32,8 +32,11 @@ test("a clicked field shows no focus mark, also while typing; Tab shows the mark
   await expect(title).toBeFocused();
   await page.mouse.move(4, 4);
   await expect
-    .poll(async () => [await marks(title), await marks(phone)])
-    .toEqual([await marks(phone), await marks(phone)]);
+    .poll(async () => {
+      const [clicked, resting] = [await marks(title), await marks(phone)];
+      return JSON.stringify(clicked) === JSON.stringify(resting);
+    })
+    .toBe(true);
   await expect.poll(() => marks(title)).toMatchObject({ outline: "none" });
   await page.keyboard.type("Lead");
   await expect
@@ -41,7 +44,12 @@ test("a clicked field shows no focus mark, also while typing; Tab shows the mark
       async () => (await marks(title)).border === (await marks(phone)).border,
     )
     .toBe(true);
-  expect(await marks(title)).toMatchObject({ outline: "none", shadow: "none" });
+  // A resting Slate field carries the inset well shadow, so "no mark" means
+  // the same shadow as the unfocused field, not no shadow at all.
+  expect(await marks(title)).toMatchObject({
+    outline: "none",
+    shadow: (await marks(phone)).shadow,
+  });
 
   // Tab is keyboard focus: the next control shows the mark.
   await page.keyboard.press("Tab");
