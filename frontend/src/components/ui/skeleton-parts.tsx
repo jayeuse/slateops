@@ -19,14 +19,21 @@ export function skeletonUnit(seed: number, index: number): number {
   return x - Math.floor(x);
 }
 
-/** A width in [min, max] percent, stable for a seed and an index. */
+/**
+ * A width in [min, max] percent, stable for a seed and an index. A range that
+ * runs past 100 is read as a relative spread and scaled to end at 100, so a
+ * bar never clips to the same full width as its neighbours.
+ */
 export function skeletonWidth(
   seed: number,
   index: number,
   min = 40,
   max = 100,
 ): string {
-  return `${Math.round(min + skeletonUnit(seed, index) * (max - min))}%`;
+  const scale = max > 100 ? 100 / max : 1;
+  const low = min * scale;
+  const high = max * scale;
+  return `${Math.round(low + skeletonUnit(seed, index) * (high - low))}%`;
 }
 
 const TEXT = {
