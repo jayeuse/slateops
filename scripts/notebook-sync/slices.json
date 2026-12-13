@@ -1,0 +1,78 @@
+{
+  "common_ignore": ["**/.env", "**/.env.local", "**/.env.*.local", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/package-lock.json", "**/uv.lock", "**/*.lock", "**/pnpm-lock.yaml", "**/yarn.lock", "**/node_modules/**", "**/dist/**", "**/build/**", "**/.next/**", "**/out/**", "**/coverage/**", "**/htmlcov/**", "**/__pycache__/**", "**/*.pyc", "**/.mypy_cache/**", "**/.ruff_cache/**", "**/.pytest_cache/**", "**/.venv/**", "**/test-results/**", "**/playwright-report/**", "**/tests/**", "**/__tests__/**", "**/*.spec.*", "**/*.test.*", "**/__snapshots__/**", "**/*.snap", "**/fixtures/**", "**/snapshots/**", "**/*.woff", "**/*.woff2", "**/*.ttf", "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.ico", "**/*.svg", "**/*.pdf", "**/*.zip", "**/*.gz", "**/*.tar", "**/*.exe", "**/*.msi", "**/*.dll", "**/*.mp4", "**/*.mov", "**/*.sqlite", "**/*.db", ".ai-context/**", ".agent-runtime/**", ".agents/**", ".claude/**", ".codex/**", ".opencode/**", ".impeccable/**", ".playwright-mcp/**", ".todo/**", ".tavily/**"],
+  "slices": [
+    {
+      "id": "02a-docs-core-and-tree",
+      "title": "Root guides, configuration, architecture docs and the repository tree",
+      "doc_id_env": "GDOC_ID_02A_DOCS_CORE_AND_TREE",
+      "compress": false,
+      "include": ["PRODUCT.md", "DESIGN.md", "DESIGN-RULES.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "README.md", "compose.yaml", ".env.example", "docs/architecture/**", "docs/*.md", "docs/reviews/**"],
+      "ignore": [],
+      "watch_paths": ["**"],
+      "repo_tree": true
+    },
+    {
+      "id": "02b-docs-active-specs-plans",
+      "title": "Active feature specs and plans",
+      "doc_id_env": "GDOC_ID_02B_DOCS_ACTIVE_SPECS_PLANS",
+      "compress": false,
+      "include": ["docs/specs/**", "docs/plans/**"],
+      "ignore": ["docs/plans/test-ledger.md", "docs/plans/mutation-baseline.json", "docs/plans/mutation-survivors.md", "docs/specs/access-ui-ux-pass.md", "docs/specs/automations-approval.md", "docs/specs/boards-relayout.md", "docs/specs/editions.md", "docs/specs/manage-relayout.md", "docs/specs/opencomms-department-access.md", "docs/specs/openview-department-pages.md", "docs/specs/openview-relayout.md", "docs/specs/openview-reports-in-modules.md", "docs/specs/profile-sidebar-relayout.md", "docs/specs/sample-pack-realism.md", "docs/specs/sandbox-department-setup.md", "docs/specs/sandbox-followup-pass.md", "docs/specs/sandbox-relayout.md", "docs/specs/sandbox-ui-ux-pass.md", "docs/specs/sandbox-ux-redesign.md", "docs/specs/schema-redesign.md", "docs/specs/sheets.md", "docs/specs/signed-out-pages.md", "docs/specs/subtle-interactions.md", "docs/specs/system-health.md", "docs/specs/ux-friction-pass.md", "docs/specs/windows-installer-wizard.md", "docs/plans/ci-speed.md", "docs/plans/ci-stability.md", "docs/plans/database-improvements.md", "docs/plans/opencomms.md", "docs/plans/product-concurrency-fixes.md", "docs/plans/sample-organization-packs.md", "docs/plans/schema-redesign-plan.md", "docs/plans/system-completion-tier-1.md", "docs/plans/system-completion-tier-2.md", "docs/plans/test-suite-tier-2-5.md", "docs/plans/*-removal.md", "docs/plans/ui-equivalent-sample-data-plan.md\n", "docs/plans/cloud-pilot.md", "docs/plans/sample-pack-contract.md"],
+      "watch_paths": ["docs/specs/", "docs/plans/"]
+    },
+    {
+      "id": "03-contracts",
+      "title": "Contracts, database migrations and the frontend route manifest",
+      "doc_id_env": "GDOC_ID_03_CONTRACTS",
+      "compress": false,
+      "include": ["contracts/**", "backend/migrations/**", "frontend/api-route-manifest.json"],
+      "ignore": ["contracts/openapi.json"],
+      "watch_paths": ["contracts/", "backend/migrations/", "frontend/api-route-manifest.json"]
+    },
+    {
+      "id": "04a-code-backend-core-sandbox-comms-openview",
+      "title": "Code map: backend core, Sandbox, Comms, OpenView and operations",
+      "doc_id_env": "GDOC_ID_04A_CODE_BACKEND_CORE_SANDBOX_COMMS_OPENVIEW",
+      "compress": true,
+      "include": ["backend/app/core/**", "backend/app/common/**", "backend/app/*.py", "backend/app/systems/*.py", "backend/app/systems/sandbox/**", "backend/app/systems/comms/**", "backend/app/systems/openview/**", "backend/operations/**", "backend/*.toml", "backend/*.ini", "backend/*.md"],
+      "ignore": ["backend/operations/sample/**"],
+      "watch_paths": ["backend/app/core/", "backend/app/common/", "backend/app/*.py", "backend/app/systems/*.py", "backend/app/systems/sandbox/", "backend/app/systems/comms/", "backend/app/systems/openview/", "backend/operations/", "backend/*.toml", "backend/*.ini", "backend/*.md"]
+    },
+    {
+      "id": "04b-code-backend-domains-frontend-sandbox-access",
+      "title": "Code map: backend Access, Manage, Boards, Platform; frontend Sandbox and Access",
+      "doc_id_env": "GDOC_ID_04B_CODE_BACKEND_DOMAINS_FRONTEND_SANDBOX_ACCESS",
+      "compress": true,
+      "include": ["backend/app/systems/access/**", "backend/app/systems/manage/**", "backend/app/systems/boards/**", "backend/app/systems/platform/**", "frontend/src/components/systems/sandbox/**", "frontend/src/components/systems/access/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/access/", "backend/app/systems/manage/", "backend/app/systems/boards/", "backend/app/systems/platform/", "frontend/src/components/systems/sandbox/", "frontend/src/components/systems/access/"]
+    },
+    {
+      "id": "04c-code-frontend-openview-ui",
+      "title": "Code map: frontend OpenView, routes, lib, UI kit, settings and config",
+      "doc_id_env": "GDOC_ID_04C_CODE_FRONTEND_OPENVIEW_UI",
+      "compress": true,
+      "include": ["frontend/src/components/systems/openview/**", "frontend/src/app/**", "frontend/src/lib/**", "frontend/src/*.*", "frontend/*.*", "frontend/tooling/**", "frontend/eslint-rules/**", "frontend/src/components/ui/**", "frontend/src/components/settings/**"],
+      "ignore": ["frontend/api-route-manifest.json"],
+      "watch_paths": ["frontend/src/components/systems/openview/", "frontend/src/app/", "frontend/src/lib/", "frontend/src/*.*", "frontend/*.*", "frontend/tooling/", "frontend/eslint-rules/", "frontend/src/components/ui/", "frontend/src/components/settings/"]
+    },
+    {
+      "id": "04d-code-frontend-boards-comms-manage",
+      "title": "Code map: frontend Boards, Comms, Manage, Platform and shell",
+      "doc_id_env": "GDOC_ID_04D_CODE_FRONTEND_BOARDS_COMMS_MANAGE",
+      "compress": true,
+      "include": ["frontend/src/components/systems/boards/**", "frontend/src/components/systems/comms/**", "frontend/src/components/systems/manage/**", "frontend/src/components/systems/platform/**", "frontend/src/components/systems/shared/**", "frontend/src/components/systems/*.*", "frontend/src/components/*.*", "frontend/src/components/sandbox/**", "frontend/src/components/profile/**", "frontend/src/components/signed-out/**", "frontend/src/components/help/**", "frontend/src/components/brand/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/boards/", "frontend/src/components/systems/comms/", "frontend/src/components/systems/manage/", "frontend/src/components/systems/platform/", "frontend/src/components/systems/shared/", "frontend/src/components/systems/*.*", "frontend/src/components/*.*", "frontend/src/components/sandbox/", "frontend/src/components/profile/", "frontend/src/components/signed-out/", "frontend/src/components/help/", "frontend/src/components/brand/"]
+    },
+    {
+      "id": "06a-ops-infra-packaging-ci",
+      "title": "Infrastructure, packaging, CI workflows and repository scripts",
+      "doc_id_env": "GDOC_ID_06A_OPS_INFRA_PACKAGING_CI",
+      "compress": true,
+      "include": ["infra/**", "packaging/**", ".github/**", "scripts/**"],
+      "ignore": ["infra/windows/**"],
+      "watch_paths": ["infra/", "packaging/", ".github/", "scripts/"]
+    }
+  ]
+}

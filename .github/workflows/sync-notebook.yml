@@ -1,0 +1,63 @@
+name: Sync notebook
+
+# Packs the repository into slices (scripts/notebook-sync/slices.json) and overwrites one
+# fixed Google Doc per slice, so a linked Gemini notebook reads the latest main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      slices:
+        description: "Slice ids, comma-separated, or 'all'"
+        required: false
+        default: all
+        type: string
+
+# Overlapping runs queue instead of cancelling, so two syncs never interleave one document.
+concurrency:
+  group: sync-notebook-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: sync
+    # A manual run from another branch would overwrite the Docs with unmerged content.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Sync slices to Google Docs
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before }}
+          SLICES_INPUT: ${{ inputs.slices }}
+          GDRIVE_SYNC_URL: ${{ secrets.GDRIVE_SYNC_URL }}
+          GDRIVE_SYNC_SECRET: ${{ secrets.GDRIVE_SYNC_SECRET }}
+          GDOC_ID_02A_DOCS_CORE_AND_TREE: ${{ secrets.GDOC_ID_02A_DOCS_CORE_AND_TREE }}
+          GDOC_ID_02B_DOCS_ACTIVE_SPECS_PLANS: ${{ secrets.GDOC_ID_02B_DOCS_ACTIVE_SPECS_PLANS }}
+          GDOC_ID_03_CONTRACTS: ${{ secrets.GDOC_ID_03_CONTRACTS }}
+          GDOC_ID_04A_CODE_BACKEND_CORE_SANDBOX_COMMS_OPENVIEW: ${{ secrets.GDOC_ID_04A_CODE_BACKEND_CORE_SANDBOX_COMMS_OPENVIEW }}
+          GDOC_ID_04B_CODE_BACKEND_DOMAINS_FRONTEND_SANDBOX_ACCESS: ${{ secrets.GDOC_ID_04B_CODE_BACKEND_DOMAINS_FRONTEND_SANDBOX_ACCESS }}
+          GDOC_ID_04C_CODE_FRONTEND_OPENVIEW_UI: ${{ secrets.GDOC_ID_04C_CODE_FRONTEND_OPENVIEW_UI }}
+          GDOC_ID_04D_CODE_FRONTEND_BOARDS_COMMS_MANAGE: ${{ secrets.GDOC_ID_04D_CODE_FRONTEND_BOARDS_COMMS_MANAGE }}
+          GDOC_ID_06A_OPS_INFRA_PACKAGING_CI: ${{ secrets.GDOC_ID_06A_OPS_INFRA_PACKAGING_CI }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            python3 scripts/notebook-sync/sync_notebook.py --changed-only --base-ref "$BASE_SHA"
+          else
+            python3 scripts/notebook-sync/sync_notebook.py --slices "${SLICES_INPUT:-all}"
+          fi

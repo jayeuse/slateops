@@ -14,6 +14,10 @@ operator commands belong in `backend/operations/`; frontend launch helpers
 belong in `frontend/tooling/`; repository-command tests belong in
 `tests/tooling/`. Do not create another product directory named `scripts`.
 
+## Notebook sync
+
+`notebook-sync/` packs the repository into Markdown slices and overwrites fixed Google Docs on each push to `main`, so a linked Gemini notebook stays current. Setup, limits and commands: [notebook-sync/README.md](notebook-sync/README.md).
+
 ## Local Supabase development
 
 The public development entry point is `dev.py`. It reads the owner-only root
