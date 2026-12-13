@@ -440,6 +440,18 @@ for (const [mode, tokens] of Object.entries(modes)) {
       `--${bar} on --${surface} is a soft, legible step: ${ratio.toFixed(2)}:1 (1.10 to 1.70)`,
     );
   }
+  // The sheen sweeps over bars, so at its peak a bar must still read on its
+  // surface: a light-mode sheen that matches the card erases the bar.
+  for (const [sheen, surface] of [
+    ["skeleton-highlight", "card"],
+    ["skeleton-well-highlight", "muted"],
+  ]) {
+    const ratio = contrast(resolve(tokens, sheen), resolve(tokens, surface));
+    check(
+      ratio >= 1.08,
+      `--${sheen} peak still reads on --${surface}: ${ratio.toFixed(2)}:1 (min 1.08)`,
+    );
+  }
   for (const [bar, sheen] of [
     ["skeleton-base", "skeleton-highlight"],
     ["skeleton-well-base", "skeleton-well-highlight"],
