@@ -9,7 +9,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  SkeletonAvatar,
+  SkeletonFieldRow,
+  SkeletonParagraphs,
+  SkeletonText,
+} from "@/components/ui/skeleton-parts";
 import { avatarThumbnailUrl, personInitials } from "@/components/person-avatar";
 import {
   GuardedWorkspaceLink,
@@ -175,10 +180,30 @@ function ProfileFrame({ children }: { children?: ReactNode }) {
 
 function ProfileSkeleton() {
   return (
-    <div className="flex flex-col gap-3 px-4 sm:px-5 xl:px-7">
-      <Skeleton className="-mt-12 size-24 rounded-full" />
-      <Skeleton className="h-7 w-48" />
-      <Skeleton className="h-4 w-36" />
+    <div className="slim-ui flex min-h-0 flex-1 flex-col gap-5 px-4 pb-6 text-sm sm:px-5 xl:grid xl:grid-cols-[18.75rem_minmax(0,1fr)] xl:gap-8 xl:px-7">
+      <section
+        aria-hidden="true"
+        aria-label="Profile"
+        className="-mt-12 flex min-w-0 flex-col items-start"
+      >
+        <SkeletonAvatar size={96} className="ring-background ring-4" />
+        <div className="mt-3 w-full">
+          <SkeletonText size="title" width={192} />
+        </div>
+        <div className="mt-1">
+          <SkeletonText size="label" width={144} seed={3} />
+        </div>
+      </section>
+      <div className="flex min-h-0 max-w-[47.5rem] flex-col gap-4 xl:overflow-y-auto xl:pt-6">
+        <ProfilePanel id="profile-about" title="About">
+          <SkeletonFieldRow rows={2} seed={7} />
+        </ProfilePanel>
+        <ProfilePanel id="profile-bio" title="Bio">
+          <div className="max-w-[65ch] px-4 pt-3 pb-4">
+            <SkeletonParagraphs paragraphs={[3.75, 2.55]} seed={11} />
+          </div>
+        </ProfilePanel>
+      </div>
     </div>
   );
 }

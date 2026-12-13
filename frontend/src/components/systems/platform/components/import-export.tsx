@@ -7,6 +7,7 @@ import { requestSessionRecheck } from "@/lib/auth-api";
 import type { WorkspaceNavigationGuard } from "@/components/workspace-navigation-guard";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   Table,
   TableBody,
@@ -25,6 +26,11 @@ import {
 } from "@/components/ui/dialog";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Action, Choice, Panel, Toggle } from "../../shared/components/ui";
+import {
+  ExportPreviewTableSkeleton,
+  ImportMappingSkeleton,
+  ImportPreviewTableSkeleton,
+} from "./platform-loading-skeletons";
 import { RecordFormFields } from "../../openview/components/record-form-fields";
 import {
   encodeFormValue,
@@ -424,43 +430,55 @@ export default function ImportExport({
               </p>
             </div>
           ) : null}
-          {moduleId && workspace.isPending ? (
+          {moduleId && workspace.isPending && !importer.csv ? (
             <p role="status" className="text-muted-foreground text-sm">
               Loading module fields…
             </p>
           ) : null}
           {importer.csv && !denied ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {importer.csv.headers.map((header, index) => (
-                <Choice
-                  key={index}
-                  label={`Map column ${index + 1} · ${header || "Unnamed"}`}
-                  value={mapping[index] ?? ""}
-                  disabled={locked || workspace.isPending || workspace.isError}
-                  onChange={(event) => {
-                    setMapping((previous) => ({
-                      ...previous,
-                      [index]: event.target.value,
-                    }));
-                    importer.invalidatePreview();
-                  }}
-                >
-                  <option value="">Unmapped</option>
-                  {importFields.map((field) => (
-                    <option
-                      key={field.id}
-                      value={field.id}
-                      disabled={Object.entries(mapping).some(
-                        ([other, id]) =>
-                          Number(other) !== index && id === field.id,
-                      )}
-                    >
-                      {field.name} · {field.type}
-                    </option>
-                  ))}
-                </Choice>
-              ))}
-            </div>
+            <LoadingRegion
+              loading={workspace.isPending}
+              label="Loading module fields…"
+              skeleton={
+                <ImportMappingSkeleton
+                  columns={Math.min(importer.csv.headers.length, 4)}
+                />
+              }
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                {importer.csv.headers.map((header, index) => (
+                  <Choice
+                    key={index}
+                    label={`Map column ${index + 1} · ${header || "Unnamed"}`}
+                    value={mapping[index] ?? ""}
+                    disabled={
+                      locked || workspace.isPending || workspace.isError
+                    }
+                    onChange={(event) => {
+                      setMapping((previous) => ({
+                        ...previous,
+                        [index]: event.target.value,
+                      }));
+                      importer.invalidatePreview();
+                    }}
+                  >
+                    <option value="">Unmapped</option>
+                    {importFields.map((field) => (
+                      <option
+                        key={field.id}
+                        value={field.id}
+                        disabled={Object.entries(mapping).some(
+                          ([other, id]) =>
+                            Number(other) !== index && id === field.id,
+                        )}
+                      >
+                        {field.name} · {field.type}
+                      </option>
+                    ))}
+                  </Choice>
+                ))}
+              </div>
+            </LoadingRegion>
           ) : null}
           {!denied && workspace.data?.fieldsHasMore ? (
             <>
@@ -544,6 +562,19 @@ export default function ImportExport({
               ? "Validating rows…"
               : "Preview import"}
           </Action>
+          {importer.operation === "preview" && !importer.preview ? (
+            <LoadingRegion
+              loading
+              label="Validating rows…"
+              skeleton={
+                <ImportPreviewTableSkeleton
+                  columns={Math.max(previewColumns.length, 2)}
+                />
+              }
+            >
+              {null}
+            </LoadingRegion>
+          ) : null}
           {importer.preview && !denied ? (
             <div className="space-y-4">
               <h3 className="font-medium">Import validation</h3>
@@ -746,6 +777,15 @@ export default function ImportExport({
           </Action>
           {preparing ? (
             <Action onClick={clearExport}>Cancel export</Action>
+          ) : null}
+          {preparing && !exportRows ? (
+            <LoadingRegion
+              loading
+              label="Preparing export…"
+              skeleton={<ExportPreviewTableSkeleton />}
+            >
+              {null}
+            </LoadingRegion>
           ) : null}
           {exportError ? (
             <div>

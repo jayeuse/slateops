@@ -13,7 +13,6 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   extendsRead,
   readStamp,
@@ -28,6 +27,7 @@ import { cn } from "@/lib/utils";
 
 import { signInEventWords, type SignInEventWords } from "../domain/sessions";
 import type { SettingsRegion } from "../hooks/use-settings-region";
+import { SignInHistorySkeleton } from "./loading-skeletons";
 
 /** The older pages after the first: "none" when no older event exists. */
 export type OlderEvents =
@@ -174,13 +174,7 @@ export function SignInHistoryView({
       <LoadingRegion
         loading={state.kind === "loading"}
         label="Loading sign-in history…"
-        skeleton={
-          <div aria-hidden="true" className="grid gap-1">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        }
+        skeleton={<SignInHistorySkeleton rows={3} />}
       >
         {state.kind === "waiting" ? (
           // One cause, one error, one retry: the sessions block above
