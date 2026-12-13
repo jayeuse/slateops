@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
@@ -48,11 +47,11 @@ export function LibraryStorageSkeleton({ seed = 21 }: { seed?: number }) {
 /**
  * Department file rows while the library loads: the real FileList row shell
  * (border, popover, concentric radius) with the filename + size line, the
- * uploader + date meta, and real disabled Download / Archive buttons so the
+ * uploader + date meta, and a spacer for the row's actions, so the
  * row keeps its height. No row opens anything while loading.
  */
 export function LibraryFilesSkeleton({
-  rows = 5,
+  rows = 3,
   seed = 23,
 }: {
   rows?: number;
@@ -83,26 +82,8 @@ export function LibraryFilesSkeleton({
               />
             </span>
           </span>
-          <span className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled
-              tabIndex={-1}
-            >
-              Download
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 max-md:hidden"
-              disabled
-              tabIndex={-1}
-            >
-              Archive
-            </Button>
-          </span>
+          {/* Download and Archive follow the file; only the row height stays. */}
+          <span aria-hidden="true" className="min-h-11" />
         </li>
       ))}
     </ul>

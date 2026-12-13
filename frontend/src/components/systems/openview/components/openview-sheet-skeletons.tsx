@@ -574,10 +574,10 @@ export function AutomationCardSkeleton({
 
 /**
  * The department automations index while its rules read: group titles with
- * the real disabled add-workflow button over rule cards that open elsewhere.
+ * a spacer where the add-workflow button goes, over rule cards that open elsewhere.
  */
 export function DepartmentAutomationsSkeleton({
-  groups = 3,
+  groups = 2,
   seed = 0,
 }: {
   groups?: number;

@@ -170,19 +170,26 @@ export function SandboxPageHeader({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2 max-md:col-start-2 max-md:row-start-1">
-        {history ? (
-          <div className="flex gap-2 max-md:hidden">{history}</div>
-        ) : null}
-        <DisabledReason stable reason={review.reason}>
-          <Button
-            className="min-h-11 max-md:px-3"
-            disabled={review.disabled}
-            onClick={review.open}
-          >
-            Review &amp; Publish
-          </Button>
-        </DisabledReason>
-        {menu}
+        {chip === null ? (
+          // The draft is still loading: no actions yet, only their height.
+          <span aria-hidden="true" className="min-h-11" />
+        ) : (
+          <>
+            {history ? (
+              <div className="flex gap-2 max-md:hidden">{history}</div>
+            ) : null}
+            <DisabledReason stable reason={review.reason}>
+              <Button
+                className="min-h-11 max-md:px-3"
+                disabled={review.disabled}
+                onClick={review.open}
+              >
+                Review &amp; Publish
+              </Button>
+            </DisabledReason>
+            {menu}
+          </>
+        )}
       </div>
     </header>
   );
