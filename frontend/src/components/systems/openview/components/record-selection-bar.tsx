@@ -240,7 +240,7 @@ export function RecordSelectionBar({
       role="toolbar"
       aria-label="Selected records"
       aria-disabled={busy || undefined}
-      className="bg-popover rounded-container ring-border flex min-h-11 flex-wrap items-center gap-2 px-3 shadow-md ring-1"
+      className="bg-popover rounded-container ring-border flex min-h-11 flex-wrap items-center gap-1 px-1 shadow-md ring-1 sm:gap-2 sm:px-3"
     >
       <span className="text-sm font-medium tabular-nums">
         {rows.length} selected
