@@ -1060,6 +1060,10 @@ test("Organization on a phone stacks labels above fields and keeps the footer at
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/manage?view=organization");
   const settings = settingsPanel(page);
+  // boundingBox does not wait: the form replaces its loading rows first.
+  await expect(
+    settings.getByRole("textbox", { name: "Organization name" }),
+  ).toBeVisible();
   const labelBox = (await settings
     .locator("label")
     .getByText("Name", { exact: true })
