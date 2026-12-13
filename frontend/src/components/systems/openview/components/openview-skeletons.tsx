@@ -1,14 +1,13 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
   SkeletonBadge,
   SkeletonChart,
-  SkeletonRows,
   SkeletonText,
+  skeletonUnit,
   skeletonWidth,
-  type SkeletonCell,
 } from "@/components/ui/skeleton-parts";
 import {
   Table,
@@ -20,15 +19,23 @@ import {
 } from "@/components/ui/table";
 import type { Route } from "next";
 import Link from "next/link";
-import { Columns3, MoreHorizontal } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  MoreHorizontal,
+} from "lucide-react";
 import { AccessToolbar } from "@/components/systems/access/components/access-toolbar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { TablePagination } from "@/components/ui/table-pagination";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { TABLE_PAGE_SIZE_OPTIONS } from "@/components/ui/table-pagination";
 import type { OpenViewDataSourceField } from "../adapters/views-api";
 import { GROUP_BUTTON_BASE, GROUP_GRID } from "./live-grouped-results";
 import { recordCardGridClass, recordCardShellClass } from "./live-record-cards";
-import { LayoutMenu } from "./layout-menu";
 import { cn } from "@/lib/utils";
 
 // Layout-matched placeholders for OpenView's cold loads. Each mirrors the
@@ -36,15 +43,12 @@ import { cn } from "@/lib/utils";
 // it), and row rhythm of the content it stands in for, so the swap to real
 // data does not move the page.
 
-/** The real table head: 36px tall, muted 12px labels. */
-const HEAD_CELL = "text-muted-foreground h-9 px-4 text-xs font-medium";
-
 /**
  * The module workspace while its metadata reads: the real toolbar, inert
  * with no options yet, over a card of data rows and the real pager at zero.
  * No control is faked: headers and chips wait for the fields that name them.
  */
-export function ViewsWorkspaceSkeleton() {
+export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
   const noop = () => {};
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -73,94 +77,169 @@ export function ViewsWorkspaceSkeleton() {
               <Columns3 aria-hidden="true" />
               Columns
             </Button>
-            <LayoutMenu
-              layout="table"
-              disabled
-              onLayoutChange={noop}
-              onOpenSettings={noop}
-            />
           </div>
         }
       >
         {null}
       </AccessToolbar>
-      <Card className="min-w-0 self-auto overflow-hidden p-0">
-        <SkeletonRows
-          cells={[
-            { kind: "avatar-name" },
-            { kind: "text" },
-            { kind: "badge" },
-            { kind: "number" },
-          ]}
-          rows={6}
-        />
-        <TablePagination
-          ariaLabel="Record result pages"
-          total={0}
-          offset={0}
-          rowCount={0}
-          pageSize={25}
-          onPageIndexChange={noop}
-          onPageSizeChange={noop}
-          disabled
-        />
+      <Card
+        aria-label="Record results"
+        className="min-w-0 self-auto overflow-hidden p-0"
+      >
+        <div className="access-fill access-scroll-table max-md:hidden">
+          <Table className={TABLE_CLASS}>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                {["Name", "Details", "Status", "Value"].map((label, column) => (
+                  <TableHead key={label} scope="col" className={HEAD_CELL}>
+                    <SkeletonText
+                      size="label"
+                      seed={column + 2}
+                      width={skeletonPx(column + 2, column, 48, 96)}
+                    />
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.from({ length: 25 }, (_, row) => (
+                <TableRow key={row} className="h-11 xl:h-10">
+                  <TableCell className="max-w-80 overflow-hidden px-4 py-0 align-middle whitespace-nowrap">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <SkeletonAvatar size={24} />
+                      <SkeletonText
+                        size="label"
+                        seed={row}
+                        className="min-w-0 flex-1"
+                        width={skeletonWidth(row, 0, 50, 85)}
+                      />
+                    </span>
+                  </TableCell>
+                  <TableCell className="max-w-80 overflow-hidden px-4 py-0 align-middle whitespace-nowrap">
+                    {row % 6 === 5 ? null : (
+                      <SkeletonText
+                        size="label"
+                        seed={row}
+                        width={skeletonWidth(row, 2, 50, 90)}
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell className="max-w-80 overflow-hidden px-4 py-0 align-middle whitespace-nowrap">
+                    <WorkspacePills row={row} seed={seed} />
+                  </TableCell>
+                  <TableCell className="max-w-80 overflow-hidden px-4 py-0 align-middle whitespace-nowrap">
+                    <SkeletonText
+                      size="label"
+                      seed={row}
+                      width={skeletonWidth(row, 1, 32, 56)}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        <ul aria-label="Records" className="divide-border divide-y md:hidden">
+          {Array.from({ length: 25 }, (_, row) => (
+            <li key={row} className="flex min-h-14 items-center px-4 py-2">
+              <span className="flex min-w-0 flex-1 flex-col justify-center">
+                <SkeletonText
+                  size="body"
+                  seed={seed + row}
+                  width={skeletonWidth(seed, row, 45, 75)}
+                />
+                <SkeletonText
+                  size="caption"
+                  seed={seed + row + 40}
+                  width={skeletonWidth(seed, row + 40, 35, 60)}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <ResultsPager />
       </Card>
     </div>
   );
 }
 
-/** The real results pager at zero: inert until the read names its pages. */
+/**
+ * The results pager while the read pends: the real pager frame — a bar
+ * where the range will read, the static "Rows per page" label with the real
+ * disabled page-size select (a known setting, not fetched data), and inert
+ * prev/next buttons. The page number arrives with the data.
+ */
 export function ResultsPager({
   pageSize = 25,
   onPageSize = true,
 }: {
   pageSize?: number;
-  /** The read offers a page size; the groups read does not. */
+  /** The groups read offers no page size; record reads do. */
   onPageSize?: boolean;
 }) {
   const noop = () => {};
   return (
-    <TablePagination
-      ariaLabel="Record result pages"
-      total={0}
-      offset={0}
-      rowCount={0}
-      pageSize={pageSize}
-      onPageIndexChange={noop}
-      onPageSizeChange={onPageSize ? noop : undefined}
-      disabled
-    />
+    <div className="bg-card flex flex-col gap-3 border-t p-4 lg:flex-row lg:items-center lg:justify-between">
+      <SkeletonText size="label" width={144} />
+      <div className="flex min-w-0 flex-wrap items-center gap-3 lg:justify-end">
+        {onPageSize ? (
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-muted-foreground text-sm">
+              Rows per page
+            </span>
+            <NativeSelect
+              aria-label="Rows per page"
+              className="w-20 [&_select]:min-h-11"
+              value={String(pageSize)}
+              disabled
+              onChange={noop}
+            >
+              {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
+                <NativeSelectOption key={size} value={String(size)}>
+                  {size}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </span>
+        ) : null}
+        <span className="flex items-center gap-2 max-sm:basis-full">
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            className="size-11"
+            aria-label="Go to previous page"
+            disabled
+          >
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            className="size-11"
+            aria-label="Go to next page"
+            disabled
+          >
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </span>
+      </div>
+    </div>
   );
-}
-
-/** A table column's skeleton cell from its field type (as the table shows). */
-export function cellForField(field: OpenViewDataSourceField): SkeletonCell {
-  switch (field.type) {
-    case "user":
-      return { kind: "avatar-name" };
-    case "select":
-      return { kind: "badge", shape: "tag" };
-    case "number":
-    case "decimal":
-    case "int":
-      return { kind: "number" };
-    case "boolean":
-      return { kind: "text", width: 32 };
-    case "date":
-    case "datetime":
-      return { kind: "text", width: 96 };
-    default:
-      return { kind: "text" };
-  }
 }
 
 const TABLE_CLASS = "min-w-[36rem] text-left text-sm";
 
+/** The real table head: 36px tall, muted 12px labels. */
+const HEAD_CELL = "text-muted-foreground h-9 px-4 text-xs font-medium";
+
 /**
  * The record results while the rows read, in the layout mode the view
  * already knows: one real table with the column headers and data-typed
- * cells on desktop, the two-line 56px rows on phones, and the pager shell.
+ * cells on desktop, the two-line 56px rows on phones, and the real pager.
  * Headers come from the module metadata, so they never wait for the rows.
+ * While a record sheet is open the list holds exactly that record: one row.
  */
 export function RecordTableSkeleton({
   fields,
@@ -287,7 +366,10 @@ export function RecordTableSkeleton({
             </span>
             {showChip ? (
               <span className="ml-auto pl-2">
-                <Skeleton className="block h-11 w-20 rounded-full" />
+                <Skeleton
+                  className="block h-11 rounded-full"
+                  width={skeletonPx(seed, row + 60, 64, 112)}
+                />
               </span>
             ) : null}
           </li>
@@ -298,7 +380,34 @@ export function RecordTableSkeleton({
   );
 }
 
-/** One desktop body cell from the column's field type. */
+//** A width in whole pixels on the 4-point grid, stable for a seed and an index. */
+function skeletonPx(
+  seed: number,
+  index: number,
+  min: number,
+  max: number,
+): number {
+  return Math.round((min + skeletonUnit(seed, index) * (max - min)) / 4) * 4;
+}
+
+/** The workspace placeholder's pill cell: no chip, one, or two (R3). */
+function WorkspacePills({ row, seed }: { row: number; seed: number }) {
+  const count = row % 4 === 0 ? 0 : row % 4 === 1 ? 1 : 2;
+  if (count === 0) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      {Array.from({ length: count }, (_, pill) => (
+        <SkeletonBadge
+          key={pill}
+          shape="pill"
+          width={skeletonPx(seed, row * 2 + pill, 48, 72)}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** One desktop body cell from the column's field type, widths varied. */
 function RecordTableCell({
   field,
   seed,
@@ -306,9 +415,8 @@ function RecordTableCell({
   field: OpenViewDataSourceField;
   seed: number;
 }) {
-  const cell = cellForField(field);
-  switch (cell.kind) {
-    case "avatar-name":
+  switch (field.type) {
+    case "user":
       return (
         <span className="flex min-w-0 items-center gap-2">
           <SkeletonAvatar size={24} />
@@ -320,9 +428,11 @@ function RecordTableCell({
           />
         </span>
       );
-    case "badge":
-      return <SkeletonBadge shape="tag" width={64} />;
+    case "select":
+      return <SkeletonBadge shape="tag" width={skeletonPx(seed, 6, 52, 76)} />;
     case "number":
+    case "decimal":
+    case "int":
       return (
         <SkeletonText
           size="label"
@@ -330,16 +440,29 @@ function RecordTableCell({
           width={skeletonWidth(seed, 1, 32, 56)}
         />
       );
+    case "boolean":
+      return (
+        <SkeletonText
+          size="label"
+          seed={seed}
+          width={skeletonPx(seed, 3, 24, 40)}
+        />
+      );
+    case "date":
+    case "datetime":
+      return (
+        <SkeletonText
+          size="label"
+          seed={seed}
+          width={skeletonPx(seed, 4, 72, 112)}
+        />
+      );
     default:
       return (
         <SkeletonText
           size="label"
           seed={seed}
-          width={
-            cell.kind === "text" && typeof cell.width === "number"
-              ? cell.width
-              : skeletonWidth(seed, 2, 50, 90)
-          }
+          width={skeletonWidth(seed, 2, 50, 90)}
         />
       );
   }
@@ -423,7 +546,8 @@ export function RecordCardsSkeleton({
                 </dl>
                 <SkeletonText
                   size="caption"
-                  width={96}
+                  seed={seed + row + 80}
+                  width={skeletonPx(seed, row + 80, 96, 140)}
                   className="mt-auto w-fit"
                 />
               </article>
@@ -510,19 +634,25 @@ export function HistoryTimelineSkeleton({
           <SkeletonText
             size="caption"
             seed={seed + row + 10}
-            width={skeletonWidth(seed, row + 10, 96, 160)}
+            width={skeletonPx(seed, row + 10, 96, 160)}
           />
           <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2">
-            <SkeletonText
-              size="label"
-              seed={seed + row + 20}
-              width={skeletonWidth(seed, row + 20, 48, 80)}
-            />
-            <SkeletonText
-              size="label"
-              seed={seed + row + 30}
-              width={skeletonWidth(seed, row + 30, 64, 112)}
-            />
+            {(seed + row) % 3 === 0 ? null : (
+              <>
+                <SkeletonText
+                  size="label"
+                  seed={seed + row + 20}
+                  width={skeletonPx(seed, row + 20, 48, 80)}
+                />
+                {(seed + row) % 3 === 2 ? (
+                  <SkeletonText
+                    size="label"
+                    seed={seed + row + 30}
+                    width={skeletonPx(seed, row + 30, 48, 96)}
+                  />
+                ) : null}
+              </>
+            )}
           </span>
         </li>
       ))}
@@ -568,7 +698,7 @@ export function LinksPanelSkeleton({
                 <SkeletonText
                   size="label"
                   seed={seed + section}
-                  width={skeletonWidth(seed, section, 80, 144)}
+                  width={skeletonPx(seed, section, 80, 144)}
                 />
               )}
               {showActions ? (
@@ -624,7 +754,7 @@ export function LinksPanelSkeleton({
                     <SkeletonText
                       size="label"
                       seed={seed + row + 50}
-                      width={skeletonWidth(seed, row + 50, 96, 192)}
+                      width={skeletonPx(seed, row + 50, 96, 192)}
                     />
                     <SkeletonText
                       size="caption"
@@ -675,18 +805,18 @@ export function FilesPanelSkeleton({
                 size="label"
                 seed={seed + row}
                 className="min-w-0 flex-1"
-                width={skeletonWidth(seed, row, 96, 200)}
+                width={skeletonPx(seed, row, 96, 200)}
               />
               <SkeletonText
                 size="label"
                 seed={seed + row + 10}
-                width={skeletonWidth(seed, row + 10, 40, 64)}
+                width={skeletonPx(seed, row + 10, 40, 64)}
               />
             </span>
             <SkeletonText
               size="caption"
               seed={seed + row + 20}
-              width={skeletonWidth(seed, row + 20, 80, 128)}
+              width={skeletonPx(seed, row + 20, 80, 128)}
             />
           </span>
           <span className="flex flex-wrap gap-2">
@@ -730,14 +860,14 @@ export function CalculatedDetailsSkeleton({
       <SkeletonText
         size="caption"
         seed={seed}
-        width={skeletonWidth(seed, 0, 120, 240)}
+        width={skeletonPx(seed, 0, 120, 240)}
       />
       <span className="flex flex-col gap-1 pl-3">
         <SkeletonText size="caption" seed={seed + 1} width={144} />
         <SkeletonText
           size="caption"
           seed={seed + 2}
-          width={skeletonWidth(seed, 2, 80, 128)}
+          width={skeletonPx(seed, 2, 80, 128)}
         />
       </span>
     </span>
@@ -771,12 +901,12 @@ export function SavedChartsSkeleton({
             <SkeletonText
               size="label"
               seed={seed + row}
-              width={skeletonWidth(seed, row, 96, 192)}
+              width={skeletonPx(seed, row, 96, 192)}
             />
             <SkeletonText
               size="caption"
               seed={seed + row + 10}
-              width={skeletonWidth(seed, row + 10, 80, 144)}
+              width={skeletonPx(seed, row + 10, 80, 144)}
             />
           </span>
           <Button
@@ -974,41 +1104,93 @@ function WidgetTableSkeleton({
   );
 }
 
-/** A dashboard card shell while the dashboard reads (kinds still unknown). */
-export function DashboardCardSkeleton({
+/**
+ * The dashboard grid while the resource reads and the widget list is still
+ * unknown: a plausible default composition in the real card shells — a row
+ * of four KPI tiles (title over a large number), a wide line chart beside a
+ * group table, and a records table below. Titles are data, so they stay
+ * bars. Once the read lands the real widgets render in their own order and
+ * sizes with kind-matched bodies.
+ */
+export function DashboardLoadingGrid({ seed = 97 }: { seed?: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="grid h-full grid-cols-4 grid-rows-[repeat(5,7rem)] gap-3 max-md:flex max-md:flex-col xl:grid-rows-[repeat(5,minmax(7rem,1fr))]"
+    >
+      {[0, 1, 2, 3].map((index) => (
+        <DashboardLoadingCard
+          key={`kpi-${index}`}
+          seed={seed + index * 5}
+          style={{ gridColumn: `${index + 1} / span 1`, gridRow: "1 / span 1" }}
+          className="max-md:h-32"
+        >
+          <WidgetBodySkeleton kind="number" seed={seed + index * 5} />
+        </DashboardLoadingCard>
+      ))}
+      <DashboardLoadingCard
+        seed={seed + 20}
+        style={{ gridColumn: "1 / span 2", gridRow: "2 / span 2" }}
+        className="max-md:h-72"
+      >
+        <WidgetBodySkeleton kind="line" seed={seed + 20} />
+      </DashboardLoadingCard>
+      <DashboardLoadingCard
+        seed={seed + 30}
+        style={{ gridColumn: "3 / span 2", gridRow: "2 / span 2" }}
+      >
+        <WidgetBodySkeleton
+          kind="table"
+          headers={["", ""]}
+          rows={4}
+          seed={seed + 30}
+        />
+      </DashboardLoadingCard>
+      <DashboardLoadingCard
+        seed={seed + 40}
+        style={{ gridColumn: "3 / span 2", gridRow: "4 / span 2" }}
+      >
+        <WidgetBodySkeleton
+          kind="records"
+          headers={["", "", ""]}
+          rows={4}
+          openLabel="Open the records"
+          seed={seed + 40}
+        />
+      </DashboardLoadingCard>
+    </div>
+  );
+}
+
+/** One card shell of the loading grid: the real frame, a title bar inside. */
+function DashboardLoadingCard({
+  seed,
   style,
-  seed = 97,
   className,
+  children,
 }: {
+  seed: number;
   style?: CSSProperties;
-  seed?: number;
   className?: string;
+  children: ReactNode;
 }) {
   return (
     <article
-      aria-hidden="true"
       style={style}
       className={cn(
         "bg-card border-card-edge shadow-card rounded-container flex min-h-0 min-w-0 flex-col overflow-hidden border",
         className,
       )}
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 px-4 xl:h-9">
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 xl:h-9">
         <SkeletonText
           size="label"
           seed={seed}
           className="min-w-0 flex-1"
-          width={skeletonWidth(seed, 0, 64, 128)}
+          width={skeletonPx(seed, 0, 64, 128)}
         />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-3">
-        <SkeletonText size="body" seed={seed + 1} />
-        <SkeletonText
-          size="body"
-          seed={seed + 2}
-          width={skeletonWidth(seed, 2, 40, 70)}
-        />
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">{children}</div>
     </article>
   );
 }

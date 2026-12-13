@@ -3590,7 +3590,11 @@ export default function ServerBackedViewsWorkspace({
   // While a record is open the list reads that record only, so its count
   // would read "1 record"; the count waits for the list.
   const recordTotal =
-    currentRecordPage && !generalGroupedView && !isUuid(requestedRecord)
+    currentRecordPage &&
+    !generalGroupedView &&
+    !isUuid(requestedRecord) &&
+    // The first read has no rows yet: its zero is not a count.
+    !(currentRecordPage.loading && pageRows.length === 0)
       ? currentRecordPage.total
       : null;
   // Refreshes report here, in the meta line, so the page never shifts.
