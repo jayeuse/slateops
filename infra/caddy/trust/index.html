@@ -42,7 +42,10 @@
         --warn-tint: #fcf2de;
         --warn-rule: #f2d3a0;
         --focus: #2563eb;
-        --lift: 0 1px 2px rgb(16 24 40 / 0.06);
+        --edge-highlight: transparent;
+        --lift:
+          inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(16 24 40 / 0.06),
+          0 1px 4px rgb(16 24 40 / 0.03);
         --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Roboto Mono", monospace;
       }
@@ -50,7 +53,7 @@
         :root {
           --ground: #121212;
           --surface: #1b1b1b;
-          --surface-sunken: #1e1e1e;
+          --surface-sunken: #0c0c0c;
           --ink: #ededed;
           --ink-muted: #a6a6a6;
           --rule: #2d2d2d;
@@ -66,7 +69,10 @@
           --warn-tint: #2b1d0c;
           --warn-rule: #5a3d14;
           --focus: #6ea2ff;
-          --lift: 0 1px 2px rgb(0 0 0 / 0.4);
+          --edge-highlight: rgb(255 255 255 / 0.06);
+          --lift:
+            inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(0 0 0 / 0.4),
+            0 1px 4px rgb(0 0 0 / 0.2);
         }
       }
 

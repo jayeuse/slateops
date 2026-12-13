@@ -46,6 +46,7 @@
   --ground: #eceef1;
   --surface: #f7f8fa;
   --surface-raised: #f9fafb;
+  --surface-overlay: #f9fafb;
   --surface-sunken: #e2e5e9;
   --surface-hover: #d3d8de;
   --ink: #0f1115;
@@ -73,11 +74,22 @@
   --danger-rule: #fecdca;
   --danger-ink: #ffffff;
   --focus: #2563eb;
-  --lift: 0 1px 2px rgb(16 24 40 / 0.06);
+  /* Depth is three layers: a top edge catch-light, a tight contact shadow
+     and a soft ambient shadow. Slate resting cards stay flat in light, so the
+     catch-light is clear here and shows only in dark. */
+  --edge-highlight: transparent;
+  --lift:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(16 24 40 / 0.06),
+    0 1px 4px rgb(16 24 40 / 0.03);
   /* The edge shadow of a scrolling panel body while more waits below. */
   --edge-shadow: 0 0 10px 3px rgb(16 24 40 / 0.16);
   --lift-raised:
-    0 2px 4px rgb(16 24 40 / 0.04), 0 12px 32px rgb(16 24 40 / 0.1);
+    inset 0 1px 0 var(--edge-highlight), 0 2px 4px rgb(16 24 40 / 0.04),
+    0 12px 32px rgb(16 24 40 / 0.1);
+  /* Dialogs, sheets and toasts: the highest surface in the ladder. */
+  --lift-overlay:
+    inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(16 24 40 / 0.06),
+    0 20px 48px rgb(16 24 40 / 0.16);
   /* --lift-raised as SVG filter steps, for canvas nodes. */
   --lift-filter: drop-shadow(0 2px 3px rgb(16 24 40 / 0.06))
     drop-shadow(0 8px 18px rgb(16 24 40 / 0.12));
@@ -118,7 +130,12 @@
   --canvas-grid: #d2d7dd;
   --canvas-grid-major: #b9c0c9;
   --sandbox-node-border: var(--rule-strong);
+  /* Concentric radius: a card or menu is one step above --radius, an
+     overlay two steps, and --radius-min is the floor for tight children. */
   --radius: 0.5rem;
+  --radius-container: 0.75rem;
+  --radius-overlay: 1rem;
+  --radius-min: 0.25rem;
   /* Motion. Durations name the job, not a speed: fast for feedback, base
      for routine state, slow for layout and authored moments. Each look sets
      its own timing. Pages swap at once; nothing animates a navigation. */
@@ -205,7 +222,8 @@
   --ground: #121212;
   --surface: #1b1b1b;
   --surface-raised: #222222;
-  --surface-sunken: #1e1e1e;
+  --surface-overlay: #2a2a2a;
+  --surface-sunken: #0c0c0c;
   --surface-hover: #313131;
   --ink: #ededed;
   --ink-muted: #a6a6a6;
@@ -232,9 +250,17 @@
   --danger-rule: #5c2320;
   --danger-ink: #2a0703;
   --focus: #6ea2ff;
-  --lift: 0 1px 2px rgb(0 0 0 / 0.4);
+  --edge-highlight: rgb(255 255 255 / 0.06);
+  --lift:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(0 0 0 / 0.4),
+    0 1px 4px rgb(0 0 0 / 0.2);
   --edge-shadow: 0 0 10px 3px rgb(0 0 0 / 0.6);
-  --lift-raised: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.45);
+  --lift-raised:
+    inset 0 1px 0 var(--edge-highlight), 0 2px 4px rgb(0 0 0 / 0.3),
+    0 12px 32px rgb(0 0 0 / 0.45);
+  --lift-overlay:
+    inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(0 0 0 / 0.35),
+    0 20px 48px rgb(0 0 0 / 0.55);
   --lift-filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3))
     drop-shadow(0 8px 18px rgb(0 0 0 / 0.45));
   --chart-1: #89a6d0;
@@ -291,6 +317,7 @@
     var(--ink) var(--tint-selected),
     transparent
   );
+  --color-surface-overlay: var(--surface-overlay);
   --color-card-edge: var(--card-edge, var(--border));
   --shadow-card: var(--card-lift);
   --color-action-text: var(--action-text);
@@ -328,9 +355,27 @@
   --shadow-xs: var(--lift);
   --shadow-sm: var(--lift);
   --shadow-md: var(--lift-raised);
-  --shadow-lg: var(--lift-raised);
-  --shadow-xl: var(--lift-raised);
-  --shadow-2xl: var(--lift-raised);
+  --shadow-lg: var(--lift-overlay);
+  --shadow-xl: var(--lift-overlay);
+  --shadow-2xl: var(--lift-overlay);
+}
+
+/* Concentric corners. A card or menu uses --radius-container and an overlay
+   --radius-overlay; the rounded-concentric utility rounds a child that sits
+   inside a parent by an inset: `[--r-parent:var(--radius-container)]
+   [--r-inset:4px]` on the child (or an ancestor), parent radius minus inset,
+   never under --radius-min. */
+@utility rounded-container {
+  border-radius: var(--radius-container);
+}
+@utility rounded-overlay {
+  border-radius: var(--radius-overlay);
+}
+@utility rounded-concentric {
+  border-radius: max(
+    var(--radius-min),
+    calc(var(--r-parent, var(--radius-container)) - var(--r-inset, 4px))
+  );
 }
 
 /* Layered so border-color utilities (border-input, border-primary, …) win. */

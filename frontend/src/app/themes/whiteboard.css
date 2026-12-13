@@ -10,6 +10,7 @@
   --ground: #e4e8eb;
   --surface: #f8f9fa;
   --surface-raised: #f9fafb;
+  --surface-overlay: #f9fafb;
   --surface-sunken: #eef1f3;
   --surface-hover: #dce1e5;
   --ink: #1b1f23;
@@ -39,8 +40,16 @@
   --danger-rule: #f0b8b3;
   --danger-ink: #ffffff;
   --focus: #1d5fb8;
-  --lift: 0 1px 0 rgb(27 31 35 / 0.3);
-  --lift-raised: 0 1px 0 rgb(27 31 35 / 0.3), 0 6px 14px rgb(27 31 35 / 0.1);
+  --edge-highlight: rgb(255 255 255 / 0.25);
+  --lift:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(27 31 35 / 0.3),
+    0 2px 6px rgb(27 31 35 / 0.06);
+  --lift-raised:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(27 31 35 / 0.3),
+    0 6px 14px rgb(27 31 35 / 0.1);
+  --lift-overlay:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(27 31 35 / 0.3),
+    0 14px 32px rgb(27 31 35 / 0.18);
   --lift-filter: drop-shadow(0 1px 0 rgb(27 31 35 / 0.3))
     drop-shadow(0 6px 10px rgb(27 31 35 / 0.12));
   --sidebar: #f3f5f6;
@@ -48,6 +57,9 @@
   --canvas-grid: #e3e7ea;
   --canvas-grid-major: #cfd5da;
   --radius: 0.375rem;
+  --radius-container: 0.5rem;
+  --radius-overlay: 0.75rem;
+  --radius-min: 0.25rem;
   --font-ui: var(--font-atkinson), system-ui, sans-serif;
   --font-code: var(--font-geist-mono);
   --font-display: var(--font-ui);
@@ -113,7 +125,8 @@
   --ground: #1b2224;
   --surface: #222a2d;
   --surface-raised: #283135;
-  --surface-sunken: #1e2629;
+  --surface-overlay: #2f3a3f;
+  --surface-sunken: #141a1c;
   --surface-hover: #354145;
   --ink: #eff2ee;
   --ink-muted: #aeb9b8;
@@ -142,8 +155,16 @@
   --danger-rule: #6e2a25;
   --danger-ink: #2a0906;
   --focus: #86b5f2;
-  --lift: 0 1px 0 rgb(0 0 0 / 0.45);
-  --lift-raised: 0 1px 0 rgb(0 0 0 / 0.45), 0 6px 14px rgb(0 0 0 / 0.35);
+  --edge-highlight: rgb(255 255 255 / 0.05);
+  --lift:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(0 0 0 / 0.45),
+    0 2px 6px rgb(0 0 0 / 0.25);
+  --lift-raised:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(0 0 0 / 0.45),
+    0 6px 14px rgb(0 0 0 / 0.35);
+  --lift-overlay:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(0 0 0 / 0.5),
+    0 14px 32px rgb(0 0 0 / 0.5);
   --lift-filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.45))
     drop-shadow(0 6px 10px rgb(0 0 0 / 0.4));
   --sidebar: #192022;
@@ -151,6 +172,9 @@
   --canvas-grid: color-mix(in srgb, #3a4745 55%, transparent);
   --canvas-grid-major: color-mix(in srgb, #4f5f5d 60%, transparent);
   --radius: 0.375rem;
+  --radius-container: 0.5rem;
+  --radius-overlay: 0.75rem;
+  --radius-min: 0.25rem;
   --font-ui: var(--font-atkinson), system-ui, sans-serif;
   --font-code: var(--font-geist-mono);
   --font-display: var(--font-ui);

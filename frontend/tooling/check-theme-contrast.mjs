@@ -10,6 +10,11 @@ const THEMES = ["whiteboard", "triplicate", "stockroom"];
 const PAIRS = [
   ["foreground", "background", 4.5],
   ["foreground", "card", 4.5],
+  // Dialogs, sheets and toasts sit on the overlay surface.
+  ["foreground", "surface-overlay", 4.5],
+  ["muted-foreground", "surface-overlay", 4.5],
+  ["action-text", "surface-overlay", 4.5],
+  ["danger-text", "surface-overlay", 4.5],
   ["muted-foreground", "background", 4.5],
   ["muted-foreground", "card", 4.5],
   ["muted-foreground", "muted", 4.5],
@@ -352,6 +357,7 @@ const LIGHT_FILLS = [
   "background",
   "card",
   "popover",
+  "surface-overlay",
   "muted",
   "accent",
   "sidebar",
@@ -428,6 +434,34 @@ for (const [mode, tokens] of Object.entries(modes)) {
     check(
       y <= luminance(card),
       `--${tint} is not lighter than --card: ${y.toFixed(3)} vs ${luminance(card).toFixed(3)}`,
+    );
+  }
+  // Elevation ladder (dark): each step up is lighter, so a sunken well reads
+  // as a recess and an overlay as the highest surface. Light looks keep the
+  // brightness cap above and lift with shadow instead.
+  if (!light) {
+    const [sunken, surface, raised, overlay] = [
+      "surface-sunken",
+      "surface",
+      "surface-raised",
+      "surface-overlay",
+    ].map((name) => luminance(resolve(tokens, name)));
+    check(
+      sunken < surface && surface < raised && raised <= overlay,
+      `elevation ladder sunken < surface < raised <= overlay: ${[sunken, surface, raised, overlay].map((y) => y.toFixed(4)).join(" < ")}`,
+    );
+    const well = contrast(
+      resolve(tokens, "surface-sunken"),
+      resolve(tokens, "surface"),
+    );
+    check(
+      well >= 1.1,
+      `--surface-sunken is a visible step under --surface: ${well.toFixed(2)} (needs 1.1)`,
+    );
+    check(
+      resolve(tokens, "surface-sunken").toLowerCase() !==
+        resolve(tokens, "ground").toLowerCase(),
+      "--surface-sunken differs from --ground",
     );
   }
   const ink = resolve(tokens, "ink");
