@@ -133,12 +133,17 @@ function CanvasToolbarSkeleton() {
   );
 }
 
-/** One department frame with two module tables, as the canvas draws them. */
+/** One department frame with module tables, as the canvas draws them. Each
+ *  department names how many field lines each of its module cards holds, so
+ *  departments never read as copies of each other. */
 function CanvasDepartmentSkeleton({
   seed = 0,
+  modules = [4, 3],
   className,
 }: {
   seed?: number;
+  /** Field-line counts, one per module card. */
+  modules?: readonly number[];
   className?: string;
 }) {
   return (
@@ -155,25 +160,25 @@ function CanvasDepartmentSkeleton({
           width={skeletonWidth(seed, 0, 30, 55)}
           className="flex-1"
         />
-        <SkeletonText size="caption" width={40} />
+        <SkeletonText size="caption" width={skeletonWidth(seed, 9, 32, 48)} />
       </div>
       <div className="grid gap-2 p-3">
-        {[0, 1].map((module) => (
+        {modules.map((lines, module) => (
           <div
             key={module}
             className="bg-popover rounded-concentric grid gap-2 border p-2"
           >
             <SkeletonText
               size="label"
-              seed={seed + module * 7 + 1}
-              width={skeletonWidth(seed, module * 7 + 1, 40, 70)}
+              seed={seed + module * 11 + 1}
+              width={skeletonWidth(seed, module * 11 + 1, 35, 70)}
             />
-            {[0, 1, 2, 3].map((line) => (
+            {Array.from({ length: lines }, (_, line) => (
               <SkeletonText
                 key={line}
                 size="caption"
-                seed={seed + module * 7 + line + 2}
-                width={skeletonWidth(seed, module * 7 + line + 2, 55, 95)}
+                seed={seed + module * 11 + line + 2}
+                width={skeletonWidth(seed, module * 11 + line + 2, 50, 95)}
               />
             ))}
           </div>
@@ -183,26 +188,13 @@ function CanvasDepartmentSkeleton({
   );
 }
 
-/** One "Needs attention" row: the toned mark, the words, one quiet verb. */
-function AttentionRowSkeleton({
-  seed = 0,
-  verb,
-}: {
-  seed?: number;
-  verb: string;
-}) {
+/** One "Needs attention" row: stalled mark, words and action, never words. */
+function AttentionRowSkeleton({ seed = 0 }: { seed?: number }) {
   return (
     <div className="grid min-h-14 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-3 py-1 text-sm xl:min-h-10">
       <Skeleton className="size-7 rounded-lg" />
       <SkeletonText size="label" width={skeletonWidth(seed, 0, 55, 90)} />
-      <Button
-        type="button"
-        variant="ghost"
-        disabled
-        className="min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2"
-      >
-        {verb}
-      </Button>
+      <Skeleton className="h-8 w-16" />
     </div>
   );
 }
@@ -227,13 +219,13 @@ function InspectorSummarySkeleton() {
         </h3>
         <ul className="divide-border divide-y border-y">
           <li>
-            <AttentionRowSkeleton seed={11} verb="Review" />
+            <AttentionRowSkeleton seed={11} />
           </li>
           <li>
-            <AttentionRowSkeleton seed={23} verb="Show" />
+            <AttentionRowSkeleton seed={23} />
           </li>
           <li>
-            <AttentionRowSkeleton seed={37} verb="Auto-arrange" />
+            <AttentionRowSkeleton seed={37} />
           </li>
         </ul>
       </section>
@@ -360,8 +352,12 @@ export function SandboxBuildSkeleton() {
               className="relative h-[420px] overflow-hidden xl:h-auto xl:min-h-0 xl:flex-1"
             >
               <div className="flex h-full flex-wrap content-start gap-6 overflow-hidden p-6">
-                <CanvasDepartmentSkeleton seed={3} />
-                <CanvasDepartmentSkeleton seed={41} className="max-sm:hidden" />
+                <CanvasDepartmentSkeleton seed={3} modules={[5, 3, 4]} />
+                <CanvasDepartmentSkeleton
+                  seed={41}
+                  modules={[4, 6]}
+                  className="max-sm:hidden"
+                />
               </div>
             </div>
           </div>
