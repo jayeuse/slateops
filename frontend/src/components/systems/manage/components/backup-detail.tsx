@@ -61,7 +61,7 @@ export function BackupDetail({
     return (
       <div
         className={cn(
-          "bg-card border-border rounded-container @container/detail flex min-w-0 flex-col gap-4 border xl:min-h-0 xl:overflow-y-auto",
+          "bg-card shadow-card border-border rounded-container @container/detail flex min-w-0 flex-col gap-4 border xl:min-h-0 xl:overflow-y-auto",
           hidden && "hidden",
         )}
       >
@@ -110,7 +110,7 @@ export function BackupDetail({
     <section
       aria-label="Selected backup"
       className={cn(
-        "bg-card border-border rounded-container @container/detail flex min-w-0 flex-col border xl:min-h-0 xl:overflow-clip",
+        "bg-card shadow-card border-border rounded-container @container/detail flex min-w-0 flex-col border xl:min-h-0 xl:overflow-clip",
         hidden && "hidden",
       )}
     >

@@ -114,7 +114,7 @@ export function BoardCalendarMonth(props: MonthProps) {
     // scrolls instead of hiding every bar behind "+n more".
     <section
       aria-label={`${label} calendar`}
-      className="bg-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:flex-1"
+      className="bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:flex-1"
     >
       <div className="text-muted-foreground grid h-6 shrink-0 grid-cols-7 items-center border-b text-xs font-medium">
         {weekdayNames(grid[0], region).map(({ date, name }) => (
@@ -345,7 +345,7 @@ export function BoardCalendarPhoneMonth({
     <>
       <section
         aria-label={`${label} calendar`}
-        className="bg-card rounded-container overflow-hidden border"
+        className="bg-card shadow-card rounded-container overflow-hidden border"
       >
         <div className="text-muted-foreground grid h-8 grid-cols-7 items-center border-b text-center text-xs font-medium">
           {weekdayNames(grid[0], region).map(({ date, name }) => (

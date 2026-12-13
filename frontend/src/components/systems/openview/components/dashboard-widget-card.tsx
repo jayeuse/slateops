@@ -335,7 +335,7 @@ function WidgetCardFrame(
           : undefined
       }
       className={cn(
-        "bg-card border-card-edge relative flex min-h-0 min-w-0 flex-col overflow-hidden border",
+        "bg-card border-card-edge shadow-card relative flex min-h-0 min-w-0 flex-col overflow-hidden border",
         edit
           ? "rounded-concentric [--r-inset:4px] [--r-parent:var(--radius-container)]"
           : "rounded-container",

@@ -75,7 +75,7 @@ export function UpdatesPanel({
   return (
     <section
       aria-labelledby="manage-updates-heading"
-      className="bg-card border-border rounded-container min-w-0 shrink-0 border"
+      className="bg-card shadow-card border-border rounded-container min-w-0 shrink-0 border"
     >
       <div className="border-border flex min-h-14 flex-wrap items-center gap-x-2 border-b px-4 py-2">
         <h2

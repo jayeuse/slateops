@@ -107,7 +107,7 @@ function Panel({
     <section
       aria-labelledby={id}
       data-overview-area={area}
-      className="bg-card rounded-container flex min-h-0 min-w-0 flex-col overflow-hidden border"
+      className="bg-card shadow-card rounded-container flex min-h-0 min-w-0 flex-col overflow-hidden border"
     >
       <div className="flex min-h-11 shrink-0 items-center gap-3 border-b px-4 py-2">
         <h2 id={id} className="text-[0.9375rem] leading-tight font-semibold">

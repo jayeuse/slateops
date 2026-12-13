@@ -82,7 +82,7 @@ export function BoardCalendarWeek({
   return (
     <section
       aria-label={`${label} calendar`}
-      className="bg-card rounded-container relative flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
+      className="bg-card shadow-card rounded-container relative flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
     >
       {empty ? (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center p-4">

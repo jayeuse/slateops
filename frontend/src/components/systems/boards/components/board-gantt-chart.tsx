@@ -520,7 +520,7 @@ export function GanttChart({
   return (
     <section
       aria-label="Gantt"
-      className="bg-card rounded-container flex min-w-0 flex-col overflow-hidden border max-md:max-h-[calc(100dvh-var(--app-top-height,3.5rem))] xl:min-h-0 xl:flex-1"
+      className="bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border max-md:max-h-[calc(100dvh-var(--app-top-height,3.5rem))] xl:min-h-0 xl:flex-1"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
         <span className="text-muted-foreground text-xs tabular-nums">

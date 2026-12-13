@@ -303,7 +303,7 @@ function ProfilePanel({
   return (
     <section
       aria-labelledby={id}
-      className="bg-card border-border rounded-container shrink-0 border"
+      className="bg-card shadow-card border-border rounded-container shrink-0 border"
     >
       <div className="border-border flex min-h-10 items-center border-b px-4 py-2">
         <h2

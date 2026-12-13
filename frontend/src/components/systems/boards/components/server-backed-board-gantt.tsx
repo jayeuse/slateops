@@ -242,7 +242,7 @@ export function ServerBackedBoardGantt({
           stages.length === 0 ? (
             <section
               aria-label="Gantt"
-              className="bg-card rounded-container min-w-0 border xl:min-h-0 xl:flex-1"
+              className="bg-card shadow-card rounded-container min-w-0 border xl:min-h-0 xl:flex-1"
             >
               <KanbanSetup
                 manage={manage}
@@ -255,7 +255,7 @@ export function ServerBackedBoardGantt({
           ) : allCards.length === 0 ? (
             <section
               aria-label="Gantt"
-              className="bg-card rounded-container grid min-h-60 min-w-0 place-content-center gap-1 border p-6 text-center xl:min-h-0 xl:flex-1"
+              className="bg-card shadow-card rounded-container grid min-h-60 min-w-0 place-content-center gap-1 border p-6 text-center xl:min-h-0 xl:flex-1"
             >
               <p data-slot="empty-title" className="font-semibold">
                 No cards yet

@@ -193,7 +193,7 @@ export function VersionList({
     <section
       aria-label="Version timeline"
       className={cn(
-        "bg-card border-border rounded-container flex min-w-0 flex-col overflow-clip border xl:h-full xl:min-h-0",
+        "bg-card shadow-card border-border rounded-container flex min-w-0 flex-col overflow-clip border xl:h-full xl:min-h-0",
         hidden && "hidden",
       )}
     >

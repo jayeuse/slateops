@@ -1239,7 +1239,7 @@ function EmptyDashboard(props: {
               key={preset.id}
               type="button"
               onClick={() => props.onPreset(preset)}
-              className="bg-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+              className="bg-card shadow-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
             >
               <span
                 aria-hidden="true"
@@ -1263,7 +1263,7 @@ function EmptyDashboard(props: {
             <button
               type="button"
               onClick={props.onEmpty}
-              className="bg-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border border-dashed p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+              className="bg-card shadow-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border border-dashed p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
             >
               <span
                 aria-hidden="true"

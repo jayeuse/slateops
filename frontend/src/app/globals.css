@@ -253,9 +253,10 @@
   --danger-rule: #5c2320;
   --danger-ink: #2a0703;
   --focus: #6ea2ff;
-  --edge-highlight: rgb(255 255 255 / 0.06);
-  /* Slate cards stay flat in light; in dark they take the top catch-light. */
-  --card-lift: inset 0 1px 0 var(--edge-highlight);
+  --edge-highlight: rgb(255 255 255 / 0.08);
+  /* Slate cards stay flat in light; in dark they take the full resting lift:
+     the top catch-light, a contact shadow and an ambient shadow. */
+  --card-lift: var(--lift);
   /* Sunken is darker than the ground in dark, so a secondary button steps up
      from the card instead of sinking below it. */
   --secondary: var(--surface-hover);

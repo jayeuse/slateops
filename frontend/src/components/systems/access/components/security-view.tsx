@@ -896,7 +896,7 @@ export function SecurityView({
         disabled={livePending}
         className="access-fill flex min-w-0 flex-col gap-5"
       >
-        <div className="bg-card rounded-container flex flex-wrap items-center gap-x-4 gap-y-3 border px-5 py-4">
+        <div className="bg-card shadow-card rounded-container flex flex-wrap items-center gap-x-4 gap-y-3 border px-5 py-4">
           <LockKeyhole
             aria-hidden="true"
             className="text-muted-foreground hidden size-6 shrink-0 sm:block"

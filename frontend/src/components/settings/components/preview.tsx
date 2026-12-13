@@ -32,7 +32,7 @@ export function SettingsPreview({
   return (
     <aside
       aria-label="Preview"
-      className="bg-card border-border rounded-container min-w-0 border text-sm xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
+      className="bg-card shadow-card border-border rounded-container min-w-0 border text-sm xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
     >
       <div className="border-border border-b px-4 py-3">
         <h2 data-slot="section-title" className="text-base font-semibold">

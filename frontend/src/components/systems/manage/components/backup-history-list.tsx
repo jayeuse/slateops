@@ -137,7 +137,7 @@ export function BackupHistoryList({
     <section
       aria-labelledby={`${id}-title`}
       className={cn(
-        "bg-card border-border rounded-container flex min-w-0 flex-col overflow-clip border xl:min-h-0",
+        "bg-card shadow-card border-border rounded-container flex min-w-0 flex-col overflow-clip border xl:min-h-0",
         hidden && "hidden",
       )}
     >

@@ -441,7 +441,7 @@ export function SecurityEventsView({
               ) : null}
             </Empty>
           ) : page ? (
-            <div className="manage-fill bg-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+            <div className="manage-fill bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
               <div className="manage-scroll">
                 <div
                   aria-hidden="true"

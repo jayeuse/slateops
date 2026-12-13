@@ -254,7 +254,7 @@ export function MySheets() {
       ) : (
         <section
           aria-label="Sheets"
-          className="bg-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
+          className="bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
         >
           <LoadingRegion
             loading={read.isPending}

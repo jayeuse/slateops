@@ -76,7 +76,7 @@ export function VersionDetail({
     <section
       aria-label="Selected version"
       className={cn(
-        "bg-card border-border rounded-container @container/detail flex min-w-0 flex-col border xl:h-full xl:min-h-0 xl:overflow-clip",
+        "bg-card shadow-card border-border rounded-container @container/detail flex min-w-0 flex-col border xl:h-full xl:min-h-0 xl:overflow-clip",
         hidden && "hidden",
       )}
     >

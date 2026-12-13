@@ -477,7 +477,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             ) : null}
           </Empty>
         ) : (
-          <div className="access-fill bg-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+          <div className="access-fill bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
             <div className="access-fill access-scroll-table hidden md:block">
               <Table aria-label="Groups" className="table-fixed">
                 <colgroup>
