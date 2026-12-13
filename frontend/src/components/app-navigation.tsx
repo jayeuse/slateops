@@ -151,10 +151,10 @@ const groupActiveInk = `${noActiveFill} data-active:not-data-panel-open:text-act
 
 /**
  * The guide line of a group's pages: 1px down the left, turning into the last
- * page, as a tree line does. The gap between pages (2px) is bridged.
+ * page, as a tree line does. The gap between pages (4px) is bridged.
  */
 const guideLine =
-  "before:pointer-events-none before:absolute before:top-0 before:-bottom-0.5 before:-left-2.5 before:w-px before:bg-(--sidebar-border) last:before:bottom-auto last:before:h-[calc(50%+0.5px)] last:before:w-2 last:before:rounded-bl-md last:before:border-b last:before:border-l last:before:border-(--sidebar-border) last:before:bg-transparent";
+  "before:pointer-events-none before:absolute before:top-0 before:-bottom-1 before:-left-2 before:w-px before:bg-(--sidebar-border) last:before:bottom-auto last:before:h-[calc(50%+0.5px)] last:before:w-2 last:before:rounded-bl-md last:before:border-b last:before:border-l last:before:border-(--sidebar-border) last:before:bg-transparent";
 
 interface AppNavigationProps {
   pathname: string;
@@ -392,7 +392,7 @@ export function AppNavigation({
                 navigationRowSize(surface),
                 navigationIconStroke,
                 groupActiveInk,
-                showDescription && "h-auto py-1.5",
+                showDescription && "h-auto py-1",
               )}
             />
           }
@@ -422,7 +422,7 @@ export function AppNavigation({
         </CollapsibleTrigger>
         <CollapsibleContent className="h-(--collapsible-panel-height) overflow-clip transition-[height] duration-(--motion-base) ease-(--ease-out) data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
           <SidebarMenuSub
-            className="mr-0 gap-0.5 border-l-0 pr-0"
+            className="mr-0 gap-1 border-l-0 pr-0"
             aria-label={group.listLabel}
           >
             {group.items.map((item) => (
@@ -506,7 +506,7 @@ export function AppNavigation({
             navigationActiveInk,
             navigationIconStroke,
             navigationNoActiveFill,
-            showDescription && "h-auto py-1.5",
+            showDescription && "h-auto py-1",
           )}
         >
           {row.icon}
@@ -535,7 +535,7 @@ export function AppNavigation({
       >
         {departments.length > 0 && collapsed ? (
           // One rail button for every department (DA6); it opens the sidebar.
-          <SidebarMenu className="gap-0.5">
+          <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               <SidebarMenuButton
                 aria-label="Departments"
@@ -575,7 +575,7 @@ export function AppNavigation({
               Departments
             </div>
             <SidebarMenu
-              className="gap-0.5"
+              className="gap-1"
               aria-labelledby={`${descriptionIdPrefix}-departments`}
             >
               {departments.map((department) =>
@@ -634,7 +634,7 @@ export function AppNavigation({
             </div>
           </>
         ) : null}
-        <SidebarMenu className="gap-0.5">
+        <SidebarMenu className="gap-1">
           {tools.map((tool) => {
             if (tool.kind === "row") {
               const Icon = rowIcons[tool.itemId as keyof typeof rowIcons];

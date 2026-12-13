@@ -10,7 +10,7 @@ export const pillRailClass =
   "rounded-[var(--radius)] bg-[var(--surface-sunken)] p-1 shadow-[inset_0_0_0_1px_var(--rule)]";
 
 export const pillClass =
-  "rounded-[calc(var(--radius)*0.75)] bg-[var(--surface-raised)] shadow-[var(--lift),inset_0_0_0_1px_var(--rule)]";
+  "rounded-concentric [--r-parent:var(--radius)] [--r-inset:4px] bg-[var(--surface-raised)] shadow-[var(--lift),inset_0_0_0_1px_var(--rule)]";
 
 /** The option's height: the 44px touch floor below 1280px, 28px from it. */
 export const pillOptionHeightClass = "min-h-11 xl:min-h-7";

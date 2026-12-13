@@ -113,10 +113,10 @@ export function OrganizationMenu({
             disabled={suspended || switching}
             title={name}
             className={cn(
-              "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-1.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
+              "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
               iconOnly
                 ? "min-w-11 shrink-0 justify-center xl:min-h-8 xl:min-w-8"
-                : "min-w-0 flex-1 pr-1 pl-1.5 xl:min-h-10",
+                : "min-w-0 flex-1 pr-1 pl-2 xl:min-h-10",
             )}
           />
         }
@@ -171,7 +171,7 @@ export function OrganizationMenu({
           </>
         ) : null}
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+          <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-xs font-medium">
             Organizations
           </DropdownMenuLabel>
           {identity.isPending ? (

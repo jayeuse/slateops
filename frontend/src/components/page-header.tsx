@@ -43,7 +43,7 @@ export function PageHeader({
         {leading || badges ? (
           // On phones a long title wraps, so the row aligns to its start and
           // the mark and chips sit on the title's first line (30px).
-          <div className="flex min-w-0 items-center gap-2.5 max-sm:items-start">
+          <div className="flex min-w-0 items-center gap-2 max-sm:items-start">
             {leading ? (
               <span className="flex shrink-0 items-center max-sm:h-[1.875rem]">
                 {leading}
@@ -51,7 +51,7 @@ export function PageHeader({
             ) : null}
             {heading}
             {badges ? (
-              <span className="flex shrink-0 items-center gap-2.5 max-sm:h-[1.875rem]">
+              <span className="flex shrink-0 items-center gap-2 max-sm:h-[1.875rem]">
                 {badges}
               </span>
             ) : null}
@@ -60,7 +60,7 @@ export function PageHeader({
           heading
         )}
         {description && (
-          <p className="text-muted-foreground mt-1.5 max-w-2xl text-sm leading-6">
+          <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
             {description}
           </p>
         )}

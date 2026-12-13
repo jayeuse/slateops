@@ -29,7 +29,7 @@ export function SignedOutFrame({
       >
         <a
           href="/"
-          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md text-sm font-semibold xl:min-h-8"
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm font-semibold xl:min-h-8"
         >
           <ProductMark />
           Slate Operations

@@ -392,10 +392,14 @@
 }
 
 [data-theme="stockroom"]
-  :is([data-slot="dialog-content"], [data-slot="sheet-content"]) {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"]
+  ) {
   box-shadow:
     inset 0 5px 0 var(--sr-steel),
-    var(--lift-raised);
+    var(--lift-overlay);
 }
 
 /* The canvas frame carries steel uprights on both sides. */

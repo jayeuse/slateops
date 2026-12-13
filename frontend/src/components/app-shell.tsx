@@ -465,7 +465,7 @@ export function AppShell({
               failed={logoFailed}
               onRetry={retryLogo}
             />
-            <SidebarContent className="app-sidebar-scroll px-2 pt-1 pb-2 group-data-[collapsible=icon]:px-1.5 xl:group-data-[collapsible=icon]:px-3">
+            <SidebarContent className="app-sidebar-scroll px-2 pt-1 pb-2 group-data-[collapsible=icon]:px-1 xl:group-data-[collapsible=icon]:px-3">
               <AppNavigation
                 pathname={pathname}
                 searchParams={navigationSearchParams}
@@ -633,7 +633,7 @@ export function AppShell({
                 data-skin="topbar"
                 className="border-border bg-card flex h-14 items-center justify-between gap-3 border-b px-4 sm:px-5"
               >
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -718,10 +718,10 @@ function AppSidebarHeader({
     />
   );
   return (
-    <SidebarHeader className="shrink-0 gap-1 px-2 pt-2 pb-1 group-data-[collapsible=icon]:px-1.5 xl:group-data-[collapsible=icon]:px-3">
+    <SidebarHeader className="shrink-0 gap-1 px-2 pt-2 pb-1 group-data-[collapsible=icon]:px-1 xl:group-data-[collapsible=icon]:px-3">
       <div
         className={cn(
-          "flex min-h-11 min-w-0 items-center gap-0.5 xl:min-h-10",
+          "flex min-h-11 min-w-0 items-center gap-1 xl:min-h-10",
           collapsed && "flex-col",
         )}
       >
@@ -830,7 +830,7 @@ function AppMySheetsLink({ surface, collapsed }: ShellRowProps) {
             navigationActiveInk,
             navigationIconStroke,
             navigationNoActiveFill,
-            drawer && "h-auto py-1.5",
+            drawer && "h-auto py-1",
           )}
         >
           <SheetIcon aria-hidden="true" />
@@ -891,7 +891,7 @@ function AppCommsLink({ surface, collapsed }: ShellRowProps) {
             navigationActiveInk,
             navigationIconStroke,
             navigationNoActiveFill,
-            drawer && "h-auto py-1.5",
+            drawer && "h-auto py-1",
           )}
         >
           <MessageSquare aria-hidden="true" />
@@ -993,7 +993,7 @@ function AppAccountRow({ surface, collapsed }: ShellRowProps) {
 
 function AppSidebarFooter({ surface, collapsed }: ShellRowProps) {
   return (
-    <SidebarFooter className="shrink-0 gap-0.5 border-t border-(--sidebar-border) px-2 py-2 group-data-[collapsible=icon]:px-1.5 xl:group-data-[collapsible=icon]:px-3">
+    <SidebarFooter className="shrink-0 gap-1 border-t border-(--sidebar-border) px-2 py-2 group-data-[collapsible=icon]:px-1 xl:group-data-[collapsible=icon]:px-3">
       <AppMySheetsLink surface={surface} collapsed={collapsed} />
       <AppCommsLink surface={surface} collapsed={collapsed} />
       <AppAccountRow surface={surface} collapsed={collapsed} />

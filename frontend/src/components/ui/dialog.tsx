@@ -58,7 +58,7 @@ export function DialogCloseButton({ disabled }: { disabled?: boolean }) {
     <DialogPrimitive.Close
       aria-label="Close"
       disabled={disabled}
-      className="text-muted-foreground hover:text-foreground hover:bg-tint-hover focus-visible:outline-ring absolute top-3 right-3 z-10 inline-flex size-11 items-center justify-center rounded-md outline-none focus-visible:outline-2 disabled:opacity-50 xl:size-8"
+      className="text-muted-foreground hover:text-foreground hover:bg-tint-hover focus-visible:outline-ring rounded-concentric absolute top-3 right-3 z-10 inline-flex size-11 items-center justify-center outline-none [--r-inset:12px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2 disabled:opacity-50 xl:size-8"
     >
       <X aria-hidden="true" className="size-4" />
     </DialogPrimitive.Close>
@@ -78,13 +78,13 @@ export function DialogContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop
         data-testid="dialog-backdrop"
-        className="bg-foreground/20 fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+        className="bg-scrim fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
       />
       <DialogPrimitive.Viewport className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(
-            "border-border bg-card text-card-foreground pointer-events-auto relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[var(--radius)] border p-5 shadow-lg transition-opacity duration-150 outline-none data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+            "border-border bg-card text-card-foreground rounded-overlay pointer-events-auto relative max-h-[90dvh] w-full max-w-md overflow-y-auto border p-5 shadow-lg transition-opacity duration-150 outline-none data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
             className,
           )}
           {...props}
@@ -100,7 +100,7 @@ export function DialogHeader({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-2", className)} {...props} />;
 }
 export function DialogTitle({
   className,

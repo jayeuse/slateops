@@ -463,7 +463,11 @@
 
 /* Dialogs and sheets are carbon slips with a torn, perforated top edge. */
 [data-theme="triplicate"]
-  :is([data-slot="dialog-content"], [data-slot="sheet-content"]) {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"]
+  ) {
   border-color: var(--ink);
   border-top: 2px dashed var(--ink);
   border-radius: 0;

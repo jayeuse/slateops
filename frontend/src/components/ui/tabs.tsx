@@ -62,7 +62,7 @@ export function TabsTrigger({
       data-slot="tabs-trigger"
       className={cn(
         pillOptionHeightClass,
-        "focus-visible:outline-ring data-active:text-action-text relative z-[1] inline-flex items-center justify-center rounded-sm px-3 py-1 text-sm font-medium transition-colors duration-(--motion-fast) outline-none focus-visible:outline-2 disabled:opacity-50 data-active:font-semibold",
+        "focus-visible:outline-ring data-active:text-action-text rounded-concentric relative z-[1] inline-flex items-center justify-center px-3 py-1 text-sm font-medium transition-colors duration-(--motion-fast) outline-none [--r-inset:4px] [--r-parent:var(--radius)] focus-visible:outline-2 disabled:opacity-50 data-active:font-semibold",
         className,
       )}
       {...props}

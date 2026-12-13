@@ -376,11 +376,15 @@
 }
 
 [data-theme="whiteboard"]
-  :is([data-slot="dialog-content"], [data-slot="sheet-content"]) {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"]
+  ) {
   border: 3px solid var(--wb-frame);
   box-shadow:
     inset 0 0 0 1px var(--wb-frame-hi),
-    var(--lift-raised);
+    var(--lift-overlay);
 }
 
 /* The canvas is the board inside its frame. */

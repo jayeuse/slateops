@@ -6,8 +6,8 @@ import { installProfileApi } from "./helpers/profile-api";
 // One selection pill (Human Owner, 2026-11-14). Every rail of choices (tabs,
 // link tabs, segmented filters, the phone stage switcher and Color mode) has
 // the tab look: a sunken rail with an inset --rule hairline and a 4px pad,
-// a raised pill with --lift and an inset --rule hairline at 0.75 of the
-// radius, the chosen label in --action-text at weight 600, and one height.
+// a raised pill with --lift and an inset --rule hairline, concentric with
+// the rail (the rail's radius less its 4px pad, never under --radius-min), the chosen label in --action-text at weight 600, and one height.
 
 const contacts = `/openview?section=views&module=${listIds.module}&view=${listIds.view}`;
 
@@ -73,7 +73,7 @@ const spec = (page: Page) =>
     const pill = read({
       backgroundColor: "var(--surface-raised)",
       boxShadow: "var(--lift), inset 0 0 0 1px var(--rule)",
-      borderRadius: "calc(var(--radius) * 0.75)",
+      borderRadius: "max(var(--radius-min), calc(var(--radius) - 4px))",
     });
     const ink = read({ color: "var(--action-text)" }).ink;
     probe.remove();
@@ -84,7 +84,11 @@ const spec = (page: Page) =>
         corner: rail.corner,
         pad: rail.pad,
       },
-      pill: { fill: pill.fill, edge: pill.edge, corner: pill.corner },
+      pill: {
+        fill: pill.fill,
+        edge: pill.edge,
+        corner: pill.corner,
+      },
       chosen: { ink, weight: "600" },
     };
   });
@@ -95,7 +99,11 @@ async function expectTabLook(
   pill: Locator,
   chosen: Locator,
 ) {
-  const want = await spec(page);
+  const wanted = await spec(page);
+  const want = {
+    ...wanted,
+    pill: { ...wanted.pill, edge: visibleShadow(wanted.pill.edge) },
+  };
   const got = { rail: await railLook(rail), pill: await pillLook(pill) };
   expect({
     rail: { ...got.rail, edge: visibleShadow(got.rail.edge) },

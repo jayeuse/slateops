@@ -7,7 +7,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     <section
       data-slot="card"
       className={cn(
-        "border-card-edge bg-card text-card-foreground shadow-card self-start rounded-[var(--radius)] border",
+        "border-card-edge bg-card text-card-foreground shadow-card rounded-container self-start border",
         className,
       )}
       {...props}
@@ -22,7 +22,7 @@ export function CardHeader({
     <div
       data-slot="card-header"
       className={cn(
-        "border-border flex flex-col gap-1.5 border-b p-5",
+        "border-border flex flex-col gap-2 border-b p-5",
         className,
       )}
       {...props}

@@ -184,7 +184,7 @@ function ToastList() {
               inert={obsolete}
               aria-hidden={obsolete || undefined}
               className={cn(
-                "border-border bg-card text-card-foreground relative rounded-[var(--radius)] border p-4 shadow-lg transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-300 data-ending-style:ease-in data-limited:hidden data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none data-ending-style:max-sm:-translate-y-[calc(100%+1rem)] data-starting-style:max-sm:-translate-y-3 data-ending-style:sm:-translate-x-[calc(100%+1rem)] data-starting-style:sm:-translate-x-8",
+                "border-border bg-card text-card-foreground rounded-overlay [&_[data-slot=button]]:rounded-concentric relative border p-4 shadow-lg transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-300 data-ending-style:ease-in data-limited:hidden data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none data-ending-style:max-sm:-translate-y-[calc(100%+1rem)] data-starting-style:max-sm:-translate-y-3 data-ending-style:sm:-translate-x-[calc(100%+1rem)] data-starting-style:sm:-translate-x-8 [&_[data-slot=button]]:[--r-inset:16px] [&_[data-slot=button]]:[--r-parent:var(--radius-overlay)]",
                 !tinted &&
                   item.type === "error" &&
                   "border-danger-rule bg-danger-tint",
@@ -196,7 +196,7 @@ function ToastList() {
               <Toast.Content className="flex items-start gap-3">
                 <Icon
                   className={cn(
-                    "mt-0.5 shrink-0",
+                    "shrink-0 translate-y-0.5",
                     tinted ? "size-4" : "size-4",
                     !tinted && item.type === "error" && "text-destructive",
                   )}
@@ -223,7 +223,7 @@ function ToastList() {
                 {item.actionProps && (
                   <Toast.Action
                     className={cn(
-                      "focus-visible:outline-ring -my-1 min-h-8 shrink-0 rounded-[var(--radius)] px-2.5 text-sm font-semibold outline-none focus-visible:outline-2",
+                      "focus-visible:outline-ring rounded-concentric -my-1 min-h-8 shrink-0 px-3 text-sm font-semibold outline-none [--r-inset:12px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2",
                       tinted
                         ? "hover:bg-current/10 focus-visible:outline-current"
                         : "text-action-text hover:bg-tint-hover",
@@ -242,7 +242,7 @@ function ToastList() {
                   aria-hidden={false}
                   aria-label="Dismiss notification"
                   className={cn(
-                    "focus-visible:outline-ring rounded-sm p-1 outline-none focus-visible:outline-2",
+                    "focus-visible:outline-ring rounded-concentric p-1 outline-none [--r-inset:16px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2",
                     tinted
                       ? "hover:bg-current/10 focus-visible:outline-current"
                       : "text-muted-foreground hover:bg-tint-hover",
@@ -258,7 +258,7 @@ function ToastList() {
                 <span
                   aria-hidden="true"
                   data-slot="toast-lifespan"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-[var(--radius)] bg-current/15 motion-reduce:hidden"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-[var(--radius-overlay)] bg-current/15 motion-reduce:hidden"
                 >
                   <span
                     className={cn(

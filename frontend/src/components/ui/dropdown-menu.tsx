@@ -32,7 +32,7 @@ export function DropdownMenuContent({
         <Menu.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "border-border bg-popover text-popover-foreground overlay-motion min-w-40 rounded-[var(--radius)] border p-1 shadow-md outline-none",
+            "border-border bg-popover text-popover-foreground overlay-motion rounded-container min-w-40 border p-1 shadow-md outline-none",
             className,
           )}
           {...props}
@@ -52,7 +52,7 @@ export function DropdownMenuItem({
   return (
     <Menu.Item
       className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground rounded-concentric flex min-h-8 cursor-default items-center gap-2 px-2 py-1 text-sm outline-none [--r-inset:4px] [--r-parent:var(--radius-container)] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
         variant === "destructive" && "text-destructive",
         className,
       )}
@@ -85,7 +85,7 @@ export function DropdownMenuSubTrigger({
   return (
     <Menu.SubmenuTrigger
       className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-popup-open:bg-accent flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-popup-open:bg-accent rounded-concentric flex min-h-8 cursor-default items-center gap-2 px-2 py-1 text-sm outline-none [--r-inset:4px] [--r-parent:var(--radius-container)] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
         className,
       )}
       {...props}

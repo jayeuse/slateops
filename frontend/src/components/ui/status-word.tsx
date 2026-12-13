@@ -35,7 +35,7 @@ export function StatusWord({
   return (
     <span
       className={cn(
-        "inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap",
+        "inline-flex min-w-0 items-center gap-2 whitespace-nowrap",
         className,
       )}
     >

@@ -319,7 +319,7 @@ function BoundPersonCard({
             <GuardedWorkspaceLink
               href={`/profile?person=${encodeURIComponent(personId)}` as Route}
               onAcceptedNavigate={() => setOpen(false)}
-              className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               View profile
               <ChevronRight aria-hidden="true" className="size-4" />

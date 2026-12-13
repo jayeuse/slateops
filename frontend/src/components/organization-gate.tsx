@@ -75,7 +75,7 @@ export function PendingInvitationList({
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-medium wrap-anywhere">{invitation.name}</p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 {roleLabels[invitation.role]} ·{" "}
                 {expiryLabel(invitation.expiresAt)}
               </p>
@@ -250,7 +250,10 @@ export function OrganizationGate({
           />
         ) : (
           <div className="border-border text-muted-foreground flex items-start gap-3 rounded-lg border border-dashed px-4 py-3 text-sm">
-            <MailOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <MailOpen
+              aria-hidden="true"
+              className="size-4 shrink-0 translate-y-0.5"
+            />
             <p>
               No pending invitations. When an organization invites this account,
               the invitation appears here.
