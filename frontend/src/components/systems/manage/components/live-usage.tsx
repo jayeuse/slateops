@@ -308,7 +308,7 @@ function Tile({
   warn?: boolean;
 }) {
   return (
-    <div className="border-border bg-card rounded-concentric min-w-0 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
+    <div className="border-border bg-popover rounded-concentric min-w-0 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
       <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
       <p
         className={cn(
@@ -327,7 +327,7 @@ function Tile({
 
 function TileSkeleton() {
   return (
-    <div className="border-border bg-card rounded-concentric border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
+    <div className="border-border bg-popover rounded-concentric border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
       <Skeleton className="h-3 w-16" />
       <Skeleton className="mt-2 h-7 w-20" />
       <Skeleton className="mt-2 h-3 w-24" />
@@ -928,7 +928,7 @@ function ProcessRow({
           CPU {percentText(process.cpu_percent)}
         </span>
       </div>
-      <div className="bg-muted mt-2 h-1.5 min-w-0 overflow-hidden rounded-full">
+      <div className="bg-muted shadow-well mt-2 h-2 min-w-0 overflow-hidden rounded-full">
         <div
           className="bg-chart-1 h-full rounded-full"
           style={{ width: `${Math.max(share, share > 0 ? 1.5 : 0)}%` }}

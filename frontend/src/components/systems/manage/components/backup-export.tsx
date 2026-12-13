@@ -87,7 +87,7 @@ export function BackupExportPanel({
   return (
     <section
       aria-label="Encrypted backup"
-      className="border-border rounded-concentric min-w-0 overflow-hidden border [--r-inset:16px] [--r-parent:var(--radius-container)]"
+      className="border-border bg-popover rounded-concentric min-w-0 overflow-hidden border shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]"
     >
       <header className="border-border border-b px-4 py-3">
         <h3 data-slot="section-title" className="font-semibold">

@@ -69,7 +69,7 @@ export function LicensePanel() {
   return (
     <section
       aria-labelledby="manage-license-heading"
-      className="bg-card shadow-card border-border rounded-container min-w-0 shrink-0 border"
+      className="bg-card border-card-edge shadow-card rounded-container min-w-0 shrink-0 border"
     >
       <div className="border-border flex min-h-14 flex-wrap items-center gap-x-2 border-b px-4 py-2">
         <h2
@@ -175,7 +175,7 @@ export function LicensePanel() {
                   aria-current={
                     edition.edition === status.edition ? "true" : undefined
                   }
-                  className="border-border aria-[current=true]:border-primary rounded-concentric border p-3 text-sm"
+                  className="border-border bg-popover aria-[current=true]:border-primary rounded-concentric border p-3 text-sm shadow-xs"
                 >
                   <p className="font-medium">
                     {edition.name}

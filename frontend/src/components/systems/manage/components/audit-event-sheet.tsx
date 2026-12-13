@@ -226,7 +226,7 @@ export function AuditEventSheet({
                   <div>
                     <dt className="text-muted-foreground mb-1">Before</dt>
                     <dd>
-                      <pre className="bg-muted overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
+                      <pre className="bg-muted shadow-well overflow-x-auto rounded-md border p-3 text-xs whitespace-pre-wrap">
                         {rawValues(log.before, "No earlier value")}
                       </pre>
                     </dd>
@@ -234,7 +234,7 @@ export function AuditEventSheet({
                   <div>
                     <dt className="text-muted-foreground mb-1">After</dt>
                     <dd>
-                      <pre className="bg-muted overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
+                      <pre className="bg-muted shadow-well overflow-x-auto rounded-md border p-3 text-xs whitespace-pre-wrap">
                         {rawValues(log.after, "No new value")}
                       </pre>
                     </dd>

@@ -199,7 +199,7 @@ export function OrganizationEditor({
                           name={organizationName}
                           mark={current.logo}
                           hidden={logo.concealed}
-                          className="size-8 rounded-md"
+                          className="size-8 rounded-[var(--radius)]"
                         />
                       </span>
                       <FilePickerButton
@@ -275,7 +275,7 @@ export function OrganizationEditor({
                     {logo.cleanupPending ? (
                       <div
                         role="status"
-                        className="bg-muted/50 rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 text-sm"
+                        className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 text-sm shadow-xs"
                       >
                         <p className="min-w-0 flex-1">
                           Logo saved. The old logo will be removed shortly.

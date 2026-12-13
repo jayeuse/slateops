@@ -58,7 +58,7 @@ function ExternalTextLink({
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
     <li className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] items-baseline gap-x-2">
-      <span className="bg-muted text-muted-foreground grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums">
+      <span className="bg-accent text-accent-foreground grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums">
         {number}
       </span>
       <div className="min-w-0">{children}</div>

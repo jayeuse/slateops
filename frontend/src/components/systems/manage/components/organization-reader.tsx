@@ -69,7 +69,7 @@ export function OrganizationReader({
                     blob={logo.blob}
                     name={organizationName}
                     mark={saved.logo}
-                    className="size-8 rounded-md"
+                    className="size-8 rounded-[var(--radius)]"
                   />
                 ) : null}
               </ReaderRow>

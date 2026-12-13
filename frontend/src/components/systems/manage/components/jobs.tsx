@@ -378,7 +378,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
           onRefresh={() => void freshRead()}
         />
       </div>
-      <div className="bg-card shadow-card border-border manage-fill rounded-container flex min-w-0 flex-col overflow-clip border">
+      <div className="bg-card border-card-edge shadow-card manage-fill rounded-container flex min-w-0 flex-col overflow-clip border">
         {error ? (
           <Alert
             role="alert"

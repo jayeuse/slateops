@@ -158,7 +158,7 @@ export function OrganizationPanel({
       <div className="grid min-w-0 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-rows-[minmax(0,1fr)]">
         <section
           aria-label="Organization settings"
-          className="bg-card shadow-card border-border rounded-container flex min-w-0 flex-col border xl:min-h-0"
+          className="bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col border xl:min-h-0"
         >
           {readOnly ? (
             <div className="@container/org relative min-w-0 px-4 pb-2 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
@@ -262,7 +262,7 @@ function OrganizationPreview({
     <div
       role="region"
       aria-labelledby="manage-organization-preview-title"
-      className="bg-card shadow-card border-border rounded-container min-w-0 border"
+      className="bg-card border-card-edge shadow-card rounded-container min-w-0 border"
     >
       <div className="border-border flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b px-4 py-3">
         <h2

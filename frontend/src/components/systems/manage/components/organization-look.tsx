@@ -92,7 +92,7 @@ function LookChip({ theme }: { theme: OrganizationTheme }) {
 /** The look's name in its own span, so it reads as the name alone. */
 function LookName({ theme }: { theme: OrganizationTheme }) {
   return (
-    <span className="min-w-0 truncate text-sm font-medium">
+    <span className="min-w-0 truncate text-xs font-medium">
       {LOOKS[theme].name}
     </span>
   );
@@ -125,7 +125,7 @@ export function OrganizationLook({
         <label
           key={id}
           className={cn(
-            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring flex min-w-0 items-center gap-2 rounded-[var(--radius)] border p-2 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
+            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring flex min-w-0 items-center gap-1 rounded-[var(--radius)] border p-1 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
             disabled ? "cursor-default" : "hover:bg-tint-hover cursor-pointer",
           )}
         >
@@ -139,7 +139,7 @@ export function OrganizationLook({
             className="sr-only"
           />
           <LookChip theme={id} />
-          <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-1">
             <LookName theme={id} />
             {/* The chip shows the look; its words stay for screen readers. */}
             <span className="sr-only">{LOOKS[id].description}</span>

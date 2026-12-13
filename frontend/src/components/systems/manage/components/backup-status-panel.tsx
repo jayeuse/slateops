@@ -48,7 +48,7 @@ export function BackupStatusPanel({
   return (
     <section
       aria-label="Backup status"
-      className="bg-card shadow-card border-border rounded-container min-w-0 shrink-0 border"
+      className="bg-card border-card-edge shadow-card rounded-container min-w-0 shrink-0 border"
     >
       <div className="border-border flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-2">
         <h2 data-slot="section-title" className="mr-auto font-semibold">

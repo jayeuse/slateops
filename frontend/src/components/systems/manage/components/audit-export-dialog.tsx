@@ -187,7 +187,7 @@ export function AuditExportDialog({
               label="Preparing audit export…"
               skeleton={<Skeleton className="m-4 h-60 w-[calc(100%-2rem)]" />}
             >
-              <pre className="bg-muted rounded-md p-4 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">
+              <pre className="bg-muted shadow-well rounded-md border p-4 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">
                 {auditCsv(logs.slice(0, 10))}
               </pre>
             </LoadingRegion>
