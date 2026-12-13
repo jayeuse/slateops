@@ -680,13 +680,16 @@ class ReceiverTests(unittest.TestCase):
     def test_receiver_checks_the_secret_and_allowlist_before_opening_a_document(self):
         order = [
             self.source.index(marker)
-            for marker in ("unauthorized", "doc_not_allowed", "DocumentApp.openById")
+            for marker in ("unauthorized", "doc_not_allowed", "Docs.Documents.get")
         ]
 
         self.assertEqual(order, sorted(order))
         self.assertIn("LockService.getScriptLock()", self.source)
-        self.assertIn("setText(payload.content)", self.source)
-        self.assertIn("saveAndClose()", self.source)
+        self.assertIn("Docs.Documents.batchUpdate", self.source)
+        self.assertIn("insertText", self.source)
+        self.assertIn("deleteContentRange", self.source)
+        # setText on a 700k-character body exceeds the 6-minute Apps Script limit.
+        self.assertNotIn("setText(", self.source)
 
 
 if __name__ == "__main__":

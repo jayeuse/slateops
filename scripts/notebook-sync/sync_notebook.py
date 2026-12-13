@@ -36,7 +36,7 @@ from pathlib import Path
 REPOMIX_VERSION = "1.19.0"
 MAX_CHARS = 900_000  # Hard fail. A Google Doc holds about 1.02M characters.
 WARN_CHARS = 750_000  # Split a slice before it reaches this size.
-REQUEST_TIMEOUT_SECONDS = 60
+REQUEST_TIMEOUT_SECONDS = 120
 MAX_ATTEMPTS = 4
 RETRY_BASE_DELAY_SECONDS = 2.0
 MAX_RESPONSE_BYTES = 1_000_000
