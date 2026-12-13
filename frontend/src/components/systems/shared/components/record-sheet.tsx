@@ -175,7 +175,7 @@ export function RecordGuardWarnings({
 }) {
   if (warnings.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {warnings.map((warning, index) => (
         <p
           key={`${warning.guardId}:${index}`}
@@ -184,7 +184,7 @@ export function RecordGuardWarnings({
         >
           <AlertTriangle
             aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
+            className="mt-0 size-3.5 shrink-0"
           />
           <span>Warning: {warning.message}</span>
         </p>
@@ -269,7 +269,7 @@ export function LiveRecordInspector({
             return (
               <div
                 key={field.id}
-                className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+                className="grid min-h-10 min-w-0 gap-1 py-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
               >
                 <dt id={labelId} className="text-muted-foreground text-sm">
                   {field.name}

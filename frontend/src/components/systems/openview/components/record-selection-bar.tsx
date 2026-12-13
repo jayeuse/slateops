@@ -38,7 +38,7 @@ import {
 
 /** A quiet link button on the page meta line, as item 6's "Open record". */
 export const statusLinkClassName =
-  "text-action-text relative h-auto min-h-0! shrink-0 px-1.5 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1";
+  "text-action-text relative h-auto min-h-0! shrink-0 px-2 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1";
 
 const optionKey = (value: ChangeOption["value"]) => JSON.stringify(value);
 
@@ -163,7 +163,7 @@ function ChangePanel({
         {options.map((option) => (
           <label
             key={optionKey(option.value)}
-            className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8"
+            className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8"
           >
             <RadioGroupItem value={optionKey(option.value)} />
             {option.label}

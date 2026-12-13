@@ -32,9 +32,9 @@ function Row({
   htmlFor?: string;
   children: ReactNode;
 }) {
-  const labelClass = "text-muted-foreground text-sm sm:pt-2.5 xl:pt-1.5";
+  const labelClass = "text-muted-foreground text-sm sm:pt-2";
   return (
-    <div className="grid min-w-0 gap-1.5 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+    <div className="grid min-w-0 gap-2 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
       {htmlFor ? (
         <label htmlFor={htmlFor} className={labelClass}>
           {label}
@@ -57,7 +57,7 @@ function ReadOnlyValue({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="bg-muted min-h-10 rounded-lg px-3 py-2.5 text-sm break-words xl:min-h-8 xl:py-1.5">
+      <p className="bg-muted min-h-10 rounded-lg px-3 py-2 text-sm break-words xl:min-h-8 xl:py-1">
         {children}
       </p>
       {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}

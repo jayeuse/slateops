@@ -252,7 +252,7 @@ export function SheetRowForm({
       }}
     >
       <DialogContent className="-m-4 flex max-h-[88dvh] w-[calc(100%+2rem)] max-w-none flex-col gap-0 self-end rounded-b-none p-0">
-        <header className="flex items-center gap-1 border-b py-1.5 pr-1 pl-4">
+        <header className="flex items-center gap-1 border-b py-2 pr-1 pl-4">
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-base">{title}</DialogTitle>
             <DialogDescription className="text-xs tabular-nums">

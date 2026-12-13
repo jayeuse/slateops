@@ -125,7 +125,7 @@ export function CardChecklist({ context }: { context: CardFieldContext }) {
                   onBlur={() => setRenaming(null)}
                 />
               ) : (
-                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-sm xl:min-h-8">
+                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-sm xl:min-h-8">
                   <input
                     type="checkbox"
                     className="accent-foreground size-4 shrink-0"

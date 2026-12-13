@@ -149,7 +149,7 @@ export function ExpressionEditor({
   const describedBy = refusal ? `${id}-result ${id}-refusal` : `${id}-result`;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={`${id}-expression`} className="text-xs font-medium">
         {label}
       </label>
@@ -190,12 +190,9 @@ export function ExpressionEditor({
         <p
           id={`${id}-refusal`}
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{refusal}</span>
         </p>
       ) : null}

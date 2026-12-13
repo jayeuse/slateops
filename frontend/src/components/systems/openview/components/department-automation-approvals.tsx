@@ -114,7 +114,7 @@ function ApprovalRow({
         {/* One button for both states, so keyboard focus stays on it after a change. */}
         <Button
           type="button"
-          variant={waiting ? "default" : "outline"}
+          variant={waiting ? "secondary" : "outline"}
           className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
           aria-label={`${waiting ? "Approve" : "Withdraw"} ${item.automationName}`}
           pending={busy}

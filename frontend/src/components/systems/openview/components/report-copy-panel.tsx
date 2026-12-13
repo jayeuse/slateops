@@ -220,7 +220,7 @@ function CopyTable({
                   key={column}
                   data-slot="table-cell"
                   title={cell}
-                  className="h-10 max-w-80 px-4 py-1.5 align-top"
+                  className="h-10 max-w-80 px-4 py-2 align-top"
                 >
                   {/* Two lines at most; the whole text is in the title. */}
                   <span className="line-clamp-2 whitespace-normal">{cell}</span>

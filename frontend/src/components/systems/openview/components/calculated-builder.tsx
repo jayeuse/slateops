@@ -430,7 +430,7 @@ export function CalculatedBuilder({
         <div
           role="group"
           aria-labelledby={examplesLabelId}
-          className="flex flex-col gap-1.5"
+          className="flex flex-col gap-2"
         >
           <span
             id={examplesLabelId}
@@ -438,7 +438,7 @@ export function CalculatedBuilder({
           >
             Start from an example:
           </span>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {examplePresets.map((preset) => (
               <Button
                 key={preset.id}
@@ -447,7 +447,7 @@ export function CalculatedBuilder({
                 size="sm"
                 disabled={disabled}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -576,7 +576,7 @@ export function CalculatedBuilder({
           </div>
         )
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           <div
             role="group"
             aria-label="Start with"
@@ -604,7 +604,7 @@ export function CalculatedBuilder({
               key={step.key}
               role="group"
               aria-label={`Step ${index + 1}`}
-              className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
+              className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3"
             >
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
                 <div className="flex flex-col gap-1">
@@ -713,12 +713,9 @@ export function CalculatedBuilder({
         <p
           id={`${id}-refusal`}
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{refusal}</span>
         </p>
       ) : null}

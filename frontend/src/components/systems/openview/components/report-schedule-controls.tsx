@@ -137,7 +137,7 @@ function ScheduleRow({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-1.5 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)] md:items-center md:gap-3">
+    <div className="grid min-w-0 gap-2 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)] md:items-center md:gap-3">
       {htmlFor ? (
         <label
           htmlFor={htmlFor}

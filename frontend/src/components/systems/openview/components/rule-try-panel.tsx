@@ -133,7 +133,7 @@ function PlannedActionItem({
           <li className="flex items-start gap-2 text-xs">
             <CircleSlash
               aria-hidden="true"
-              className="text-muted-foreground mt-0.5 size-3.5 shrink-0"
+              className="text-muted-foreground mt-0 size-3.5 shrink-0"
             />
             <span className="min-w-0 wrap-anywhere">
               {fieldName} skipped
@@ -147,7 +147,7 @@ function PlannedActionItem({
           <li className="flex items-start gap-2 text-xs">
             <CircleSlash
               aria-hidden="true"
-              className="text-muted-foreground mt-0.5 size-3.5 shrink-0"
+              className="text-muted-foreground mt-0 size-3.5 shrink-0"
             />
             <span className="min-w-0 wrap-anywhere">
               {fieldName} unchanged (
@@ -160,7 +160,7 @@ function PlannedActionItem({
         <li className="flex items-start gap-2 text-xs">
           <CircleCheck
             aria-hidden="true"
-            className="text-flow-text mt-0.5 size-3.5 shrink-0"
+            className="text-flow-text mt-0 size-3.5 shrink-0"
           />
           <span className="min-w-0 wrap-anywhere">
             Would set <span className="font-semibold">{fieldName}</span>{" "}
@@ -188,7 +188,7 @@ function PlannedActionItem({
         <li className="flex items-start gap-2 text-xs">
           <CircleCheck
             aria-hidden="true"
-            className="text-flow-text mt-0.5 size-3.5 shrink-0"
+            className="text-flow-text mt-0 size-3.5 shrink-0"
           />
           <div className="min-w-0 wrap-anywhere">
             <p>
@@ -200,7 +200,7 @@ function PlannedActionItem({
               {linkField ? ` linked via ${linkField.name}` : ""}
             </p>
             {entries.length > 0 ? (
-              <ul className="text-muted-foreground mt-0.5 flex flex-col gap-0.5">
+              <ul className="text-muted-foreground mt-1 flex flex-col gap-1">
                 {entries.map(([fid, val]) => {
                   const tf = targetMod?.fields.find((f) => f.id === fid);
                   return (
@@ -233,7 +233,7 @@ function PlannedActionItem({
         <li className="flex items-start gap-2 text-xs">
           <CircleCheck
             aria-hidden="true"
-            className="text-flow-text mt-0.5 size-3.5 shrink-0"
+            className="text-flow-text mt-0 size-3.5 shrink-0"
           />
           <div className="min-w-0 wrap-anywhere">
             <p>
@@ -243,7 +243,7 @@ function PlannedActionItem({
               </span>
               {names ? ` (${names})` : ""}
             </p>
-            <p className="text-muted-foreground mt-0.5">{action.message}</p>
+            <p className="text-muted-foreground mt-1">{action.message}</p>
           </div>
         </li>
       );
@@ -254,14 +254,14 @@ function PlannedActionItem({
         <li className="flex items-start gap-2 text-xs">
           <CircleCheck
             aria-hidden="true"
-            className="text-flow-text mt-0.5 size-3.5 shrink-0"
+            className="text-flow-text mt-0 size-3.5 shrink-0"
           />
           <div className="min-w-0 wrap-anywhere">
             <p>
               Would post in{" "}
               <span className="font-semibold">#{action.channelName}</span>
             </p>
-            <p className="text-muted-foreground mt-0.5">{action.message}</p>
+            <p className="text-muted-foreground mt-1">{action.message}</p>
           </div>
         </li>
       );
@@ -271,7 +271,7 @@ function PlannedActionItem({
         <li className="flex items-start gap-2 text-xs">
           <CircleCheck
             aria-hidden="true"
-            className="text-flow-text mt-0.5 size-3.5 shrink-0"
+            className="text-flow-text mt-0 size-3.5 shrink-0"
           />
           <div className="min-w-0 wrap-anywhere">
             <p>
@@ -280,9 +280,7 @@ function PlannedActionItem({
               <span className="font-semibold">{action.title}</span>
             </p>
             {action.description ? (
-              <p className="text-muted-foreground mt-0.5">
-                {action.description}
-              </p>
+              <p className="text-muted-foreground mt-1">{action.description}</p>
             ) : null}
           </div>
         </li>
@@ -374,7 +372,7 @@ export function RuleTryPanelBody({
   return (
     <section
       aria-labelledby={headingId}
-      className="bg-background/40 flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border p-3.5"
+      className="bg-background/40 rounded-container flex min-w-0 flex-col gap-3 border p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={headingId} className="text-xs font-semibold">
@@ -470,7 +468,7 @@ export function RuleTryPanelBody({
       ) : null}
 
       {result ? (
-        <div className="border-border flex flex-col gap-2.5 border-t pt-3">
+        <div className="border-border flex flex-col gap-3 border-t pt-3">
           {result.date
             ? (() => {
                 const dateFieldName =
@@ -505,7 +503,7 @@ export function RuleTryPanelBody({
             <div className="flex flex-col gap-1 text-xs">
               <p className="font-medium">Next runs ({orgTimeZone})</p>
               {result.nextRuns.length > 0 ? (
-                <ul className="text-muted-foreground flex flex-col gap-0.5 tabular-nums">
+                <ul className="text-muted-foreground flex flex-col gap-1 tabular-nums">
                   {result.nextRuns.map((iso) => (
                     <li key={iso}>
                       {formatScheduleRunTime(iso, orgTimeZone, region)}
@@ -525,7 +523,7 @@ export function RuleTryPanelBody({
                   ? "Conditions met"
                   : "Conditions not met — no actions would run"}
               </p>
-              <ul className="text-muted-foreground flex flex-col gap-0.5">
+              <ul className="text-muted-foreground flex flex-col gap-1">
                 {result.conditions.map((cond) => (
                   <li key={cond.index}>
                     Condition {cond.index + 1}: {cond.met ? "met" : "not met"}
@@ -559,7 +557,7 @@ export function RuleTryPanelBody({
           ) : null}
 
           {result.refusals.length > 0 ? (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-2">
               {result.refusals.map((refusal) => (
                 <li
                   key={`${refusal.index}-${refusal.code}`}
@@ -567,7 +565,7 @@ export function RuleTryPanelBody({
                 >
                   <CircleAlert
                     aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0"
+                    className="mt-0 size-3.5 shrink-0"
                   />
                   <span>
                     Action {refusal.index + 1} refused: {refusal.message}

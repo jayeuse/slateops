@@ -101,7 +101,7 @@ function AccessChip({
     </span>
   );
   const chip =
-    "bg-muted text-muted-foreground hidden h-7 max-w-64 shrink-0 items-center gap-1.5 rounded-[var(--radius)] px-2 text-xs shadow-[inset_0_0_0_1px_var(--border)] sm:inline-flex";
+    "bg-muted text-muted-foreground hidden h-7 max-w-64 shrink-0 items-center gap-2 rounded-[var(--radius)] px-2 text-xs shadow-[inset_0_0_0_1px_var(--border)] sm:inline-flex";
   return onOpen ? (
     <button
       type="button"
@@ -165,7 +165,7 @@ export function ConversationHeader({
     if (channel) dialogs.setEditor({ kind: "channel", value: channel, opener });
   };
   return (
-    <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
       <Action
         className="md:hidden"
         size="icon"
@@ -206,7 +206,7 @@ export function ConversationHeader({
       <div
         id="comms-details"
         className={cn(
-          "w-full flex-wrap items-center gap-1.5 sm:contents",
+          "w-full flex-wrap items-center gap-2 sm:contents",
           detailsFor === selected ? "flex" : "hidden",
         )}
       >
@@ -223,7 +223,7 @@ export function ConversationHeader({
             </p>
           )}
           {channel && (
-            <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs sm:hidden">
+            <p className="text-muted-foreground flex min-w-0 items-center gap-2 text-xs sm:hidden">
               <span className="truncate">
                 <ScopeLabel channel={channel} />
               </span>

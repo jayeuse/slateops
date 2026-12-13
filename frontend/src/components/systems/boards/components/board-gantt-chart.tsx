@@ -283,7 +283,7 @@ export function GanttChart({
 
   const rowHeight = phone ? "h-11" : "h-11 xl:h-10";
   const nameCell =
-    "sticky left-0 z-[3] flex min-w-0 items-center gap-1.5 border-b border-dotted bg-card pr-3 pl-3 text-sm text-muted-foreground focus-within:z-[4] md:pl-5";
+    "sticky left-0 z-[3] flex min-w-0 items-center gap-2 border-b border-dotted bg-card pr-3 pl-3 text-sm text-muted-foreground focus-within:z-[4] md:pl-5";
 
   function cardRow(card: KanbanCard) {
     const locked = card.record?.locked === true;
@@ -362,7 +362,7 @@ export function GanttChart({
           {nameIsControl ? (
             <button
               type="button"
-              className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus)]"
+              className="flex h-full min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus)]"
               aria-label={label}
               onClick={() => onOpen(card)}
             >
@@ -432,7 +432,7 @@ export function GanttChart({
               >
                 {inner}
               </TooltipTrigger>
-              <TooltipContent className="flex-col items-start gap-0.5">
+              <TooltipContent className="flex-col items-start gap-1">
                 <span>{label}</span>
                 {canMove ? (
                   <span className="opacity-80">{GANTT_KEYS_HINT}</span>
@@ -466,7 +466,7 @@ export function GanttChart({
             "text-foreground border-b border-solid border-[var(--rule-strong)] pl-3 md:pl-3",
           )}
         >
-          <h3 className="flex min-w-0 items-baseline gap-1.5 font-semibold">
+          <h3 className="flex min-w-0 items-baseline gap-2 font-semibold">
             <span className="truncate">{group.name}</span>{" "}
             <span className="text-muted-foreground text-xs font-medium tabular-nums">
               {group.cards.length}
@@ -506,7 +506,7 @@ export function GanttChart({
               ) : null}
               {/* The name keeps the body's 28% behind it: ink on the 60%
                   segment is under 4.5:1 in three dark looks. */}
-              <span className="text-foreground relative mx-0.5 rounded-[3px] bg-[color-mix(in_oklab,var(--ink-muted)_28%,var(--card))] px-1.5 text-xs font-semibold whitespace-nowrap">
+              <span className="text-foreground relative mx-1 rounded-[3px] bg-[color-mix(in_oklab,var(--ink-muted)_28%,var(--card))] px-2 text-xs font-semibold whitespace-nowrap">
                 {group.name}
               </span>
             </span>
@@ -520,9 +520,9 @@ export function GanttChart({
   return (
     <section
       aria-label="Gantt"
-      className="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border max-md:max-h-[calc(100dvh-var(--app-top-height,3.5rem))] xl:min-h-0 xl:flex-1"
+      className="bg-card rounded-container flex min-w-0 flex-col overflow-hidden border max-md:max-h-[calc(100dvh-var(--app-top-height,3.5rem))] xl:min-h-0 xl:flex-1"
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
         <span className="text-muted-foreground text-xs tabular-nums">
           {facts}
         </span>
@@ -584,7 +584,7 @@ export function GanttChart({
                   "text-muted-foreground absolute grid text-xs whitespace-nowrap tabular-nums",
                   zoom === "quarter"
                     ? "place-items-center"
-                    : "items-center justify-items-start pl-1.5",
+                    : "items-center justify-items-start pl-2",
                 )}
                 style={{
                   left: x(week.offset),
@@ -659,7 +659,7 @@ export function GanttChart({
                   "text-foreground border-b border-solid border-[var(--rule-strong)] pl-3 md:pl-3",
                 )}
               >
-                <h3 className="flex items-baseline gap-1.5 font-semibold">
+                <h3 className="flex items-baseline gap-2 font-semibold">
                   Unscheduled{" "}
                   <span className="text-muted-foreground text-xs font-medium tabular-nums">
                     {unscheduled.length}
@@ -684,7 +684,7 @@ export function GanttChart({
                       {opens ? (
                         <button
                           type="button"
-                          className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus)]"
+                          className="flex h-full min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus)]"
                           aria-label={`${name}, no dates`}
                           onClick={() => onOpen(card)}
                         >
@@ -714,7 +714,7 @@ export function GanttChart({
                       }
                     >
                       <span
-                        className="text-muted-foreground bg-card sticky z-[1] flex h-full w-max items-center gap-2.5 pr-2 pl-2.5 text-xs"
+                        className="text-muted-foreground bg-card sticky z-[1] flex h-full w-max items-center gap-3 pr-2 pl-3 text-xs"
                         style={{ left: names }}
                       >
                         <span>No dates</span>

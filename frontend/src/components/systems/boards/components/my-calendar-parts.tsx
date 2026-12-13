@@ -56,7 +56,7 @@ export function MyCalendarBoardField({
 }) {
   const hintId = useId();
   return (
-    <Field className="gap-1.5">
+    <Field className="gap-2">
       <FieldLabel htmlFor={BOARD_FIELD_ID}>Board</FieldLabel>
       <NativeSelect
         id={BOARD_FIELD_ID}

@@ -250,10 +250,10 @@ export function CalculatedLinkAddedBody({
       footer={footer}
       titleAsPlainHeading={titleAsPlainHeading}
     >
-      <div className="bg-muted/30 flex items-start gap-2.5 rounded-[var(--radius)] border p-3.5 text-sm">
+      <div className="bg-muted/30 flex items-start gap-3 rounded-[var(--radius)] border p-4 text-sm">
         <CheckCircle2
           aria-hidden="true"
-          className="text-success-text mt-0.5 size-4 shrink-0"
+          className="text-success-text mt-0 size-4 shrink-0"
         />
         <div className="flex min-w-0 flex-col gap-1">
           <p className="font-medium wrap-anywhere">{linkName}</p>

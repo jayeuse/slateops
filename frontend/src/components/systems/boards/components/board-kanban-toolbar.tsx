@@ -55,7 +55,7 @@ import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
 
 const control = "min-h-11 xl:min-h-8";
-const pick = cn(control, "gap-1.5 px-2.5 font-normal");
+const pick = cn(control, "gap-2 px-3 font-normal");
 const DUE_NAMES: Record<KanbanDue, string> = {
   overdue: "Overdue",
   week: "This week",
@@ -101,7 +101,7 @@ export function KanbanToolbar({
     <div
       role="group"
       aria-label="Kanban filters"
-      className="flex min-w-0 flex-wrap items-center gap-1.5"
+      className="flex min-w-0 flex-wrap items-center gap-2"
     >
       <label className="relative block min-w-0 max-md:flex-1 md:w-48">
         <span className="sr-only">Search cards</span>
@@ -139,7 +139,7 @@ export function KanbanToolbar({
                 aria-label={person.name}
                 title={person.name}
                 className={cn(
-                  "-ml-1.5 grid size-11 place-items-center rounded-full first:ml-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:size-8",
+                  "-ml-2 grid size-11 place-items-center rounded-full first:ml-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:size-8",
                 )}
                 onClick={() => togglePerson(person.id)}
               >
@@ -164,7 +164,7 @@ export function KanbanToolbar({
                     variant="ghost"
                     className={cn(
                       control,
-                      "text-muted-foreground px-1.5 text-xs",
+                      "text-muted-foreground px-2 text-xs",
                     )}
                     aria-label={`${rest.length} more people`}
                   />
@@ -215,7 +215,7 @@ export function KanbanToolbar({
             </DropdownMenuTrigger>
             <DropdownMenuContent className="slim-ui min-w-52">
               {labels.length === 0 ? (
-                <p className="text-muted-foreground px-2 py-1.5 text-sm">
+                <p className="text-muted-foreground px-2 py-2 text-sm">
                   No labels yet
                 </p>
               ) : (
@@ -334,7 +334,7 @@ function PhoneFilters({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11 shrink-0 gap-1.5 px-3"
+        className="min-h-11 shrink-0 gap-2 px-3"
         aria-describedby={`${id}-count`}
         onClick={() => setOpen(true)}
       >
@@ -356,11 +356,9 @@ function PhoneFilters({
         aria-label="Filters"
         className="slim-ui -mx-4 -mb-4 w-[calc(100%+2rem)] max-w-none self-end rounded-b-none p-0"
       >
-        <DialogTitle className="px-3.5 pt-4 pb-1 text-base">
-          Filters
-        </DialogTitle>
+        <DialogTitle className="px-4 pt-4 pb-1 text-base">Filters</DialogTitle>
         <DialogCloseButton />
-        <div className="grid gap-3 px-3.5 py-3">
+        <div className="grid gap-3 px-4 py-3">
           <fieldset className="flex min-w-0 flex-col">
             <legend
               data-slot="field-label"
@@ -376,7 +374,7 @@ function PhoneFilters({
                 return (
                   <label
                     key={label.id}
-                    className="flex min-h-11 items-center gap-2.5"
+                    className="flex min-h-11 items-center gap-3"
                   >
                     {/* The 44px row is the target; the box is drawn from
                         the label, so the native box is not a 16px target. */}
@@ -432,7 +430,7 @@ function PhoneFilters({
             </NativeSelect>
           </Field>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t px-2.5 py-2">
+        <div className="flex items-center justify-between gap-3 border-t px-3 py-2">
           <Button
             type="button"
             variant="ghost"
@@ -746,7 +744,7 @@ export function StageSwitcher({
           aria-label={`${stage.name}, ${stage.label}`}
           data-pill-option=""
           className={cn(
-            "text-muted-foreground relative inline-flex h-11 flex-none items-center gap-1.5 rounded-sm px-3 font-medium whitespace-nowrap",
+            "text-muted-foreground relative inline-flex h-11 flex-none items-center gap-2 rounded-sm px-3 font-medium whitespace-nowrap",
             stage.id === current && "text-action-text font-semibold",
           )}
           onClick={() => onSelect(stage.id)}

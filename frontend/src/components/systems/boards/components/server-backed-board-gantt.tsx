@@ -178,7 +178,7 @@ export function ServerBackedBoardGantt({
   const count = staging.staged.size;
 
   return (
-    <div className="slim-ui flex min-w-0 flex-col gap-2.5 xl:min-h-0 xl:flex-1">
+    <div className="slim-ui flex min-w-0 flex-col gap-3 xl:min-h-0 xl:flex-1">
       {window && stages.length > 0 ? (
         <GanttToolbar
           title={ganttTitle(zoom, currentAnchor, weekStart, region, phone)}
@@ -242,7 +242,7 @@ export function ServerBackedBoardGantt({
           stages.length === 0 ? (
             <section
               aria-label="Gantt"
-              className="bg-card min-w-0 rounded-lg border xl:min-h-0 xl:flex-1"
+              className="bg-card rounded-container min-w-0 border xl:min-h-0 xl:flex-1"
             >
               <KanbanSetup
                 manage={manage}
@@ -255,7 +255,7 @@ export function ServerBackedBoardGantt({
           ) : allCards.length === 0 ? (
             <section
               aria-label="Gantt"
-              className="bg-card grid min-h-60 min-w-0 place-content-center gap-1 rounded-lg border p-6 text-center xl:min-h-0 xl:flex-1"
+              className="bg-card rounded-container grid min-h-60 min-w-0 place-content-center gap-1 border p-6 text-center xl:min-h-0 xl:flex-1"
             >
               <p data-slot="empty-title" className="font-semibold">
                 No cards yet
@@ -299,12 +299,12 @@ export function ServerBackedBoardGantt({
                 legendLabels.length > 0 ? (
                   <ul
                     aria-label="Labels in use"
-                    className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm md:ml-auto"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm md:ml-auto"
                   >
                     {legendLabels.map((label) => (
                       <li
                         key={label.id}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                        className="inline-flex items-center gap-2 whitespace-nowrap"
                       >
                         <span
                           aria-hidden="true"
@@ -354,7 +354,7 @@ export function ServerBackedBoardGantt({
             variant="destructive"
             reference={staging.failure ? staging.failureReference : undefined}
           >
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-1">
               {staging.problems.map((problem) => (
                 <li key={problem.cardId}>{problem.text}</li>
               ))}
@@ -363,7 +363,7 @@ export function ServerBackedBoardGantt({
           </Alert>
         ) : null}
         {count > 0 ? (
-          <div className="bg-popover flex flex-wrap items-center gap-2.5 rounded-lg border py-2 pr-2.5 pl-3.5 shadow-[var(--shadow-lg)]">
+          <div className="bg-popover rounded-container flex flex-wrap items-center gap-3 border py-2 pr-3 pl-4 shadow-[var(--shadow-lg)]">
             <span className="mr-auto flex items-center gap-2 font-semibold">
               <span
                 aria-hidden="true"
@@ -401,7 +401,7 @@ export function ServerBackedBoardGantt({
         ) : null}
         <div
           className={cn(
-            "text-muted-foreground flex min-h-11 items-center gap-1.5 px-1 text-sm xl:min-h-8",
+            "text-muted-foreground flex min-h-11 items-center gap-2 px-1 text-sm xl:min-h-8",
             (count > 0 || !staging.notice) && "sr-only",
           )}
         >

@@ -435,7 +435,7 @@ const TimelineRow = memo(function TimelineRow({
         highlighted={highlightedId === message.id}
         className={cn(
           "hover:bg-tint-hover px-3 max-sm:pr-14",
-          preferences.density === "compact" ? "py-0.5" : "py-1.5",
+          preferences.density === "compact" ? "py-0" : "py-1",
           !grouped && "mt-3",
         )}
         label={`${authorName}, ${timeLabel}`}
@@ -754,7 +754,7 @@ const TimelineRow = memo(function TimelineRow({
                 return (
                   // The top edge of a canvas module card, neutral: Comms reads
                   // no record department.
-                  <div className="border-card-edge bg-card mt-2 max-w-md overflow-hidden rounded-[calc(var(--radius)*1.25)] border shadow-[inset_0_3px_0_var(--rule-strong)]">
+                  <div className="border-card-edge bg-card rounded-container mt-2 max-w-md overflow-hidden border shadow-[inset_0_3px_0_var(--rule-strong)]">
                     <div className="flex flex-col gap-1 border-b sm:flex-row sm:items-center sm:gap-2 sm:pr-3">
                       <button
                         type="button"
@@ -842,7 +842,7 @@ const TimelineRow = memo(function TimelineRow({
                         if (error) setNotice(error);
                       })
                     }
-                    className="mt-2 min-h-8 gap-1.5 rounded-full text-xs"
+                    className="mt-2 min-h-8 gap-2 rounded-full text-xs"
                   >
                     <span>{emoji}</span>
                     <span>{users.length}</span>

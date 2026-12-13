@@ -180,7 +180,9 @@ export function ExportTools({
                 ? "Exports could not be loaded."
                 : "Only organization administrators can export.")}
             {resource.error && (
-              <Button onClick={resource.reload}>Try again</Button>
+              <Button variant="outline" onClick={resource.reload}>
+                Try again
+              </Button>
             )}
           </Alert>
         )}

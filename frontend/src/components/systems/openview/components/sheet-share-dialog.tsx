@@ -387,12 +387,12 @@ export default function SheetShareDialog({
           </div>
         ) : null}
         <div className="flex flex-col gap-2">
-          <p className="bg-muted flex items-start gap-2.5 rounded-md p-3 text-sm">
-            <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="bg-muted rounded-container flex items-start gap-3 p-3 text-sm">
+            <Lock aria-hidden="true" className="mt-0 size-4 shrink-0" />
             <span>{peopleLine}</span>
           </p>
-          <p className="bg-muted flex items-start gap-2.5 rounded-md p-3 text-sm">
-            <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="bg-muted rounded-container flex items-start gap-3 p-3 text-sm">
+            <Eye aria-hidden="true" className="mt-0 size-4 shrink-0" />
             <span>{leaveLine}</span>
           </p>
         </div>

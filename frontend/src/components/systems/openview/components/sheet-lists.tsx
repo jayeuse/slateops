@@ -251,11 +251,11 @@ export function NewSheetDialog({
                   checked={start === value}
                   disabled={pending}
                   onChange={() => setStart(value)}
-                  className="mt-0.5 size-4 shrink-0 accent-[var(--action)]"
+                  className="mt-0 size-4 shrink-0 accent-[var(--action)]"
                 />
                 <Icon
                   aria-hidden="true"
-                  className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                  className="text-muted-foreground mt-0 size-4 shrink-0"
                 />
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm font-medium">{title}</span>
@@ -319,7 +319,7 @@ export function NewSheetDialog({
 function SheetRow({ sheet }: { sheet: WorksheetSummary }) {
   const region = useWorkspaceDisplayRegion();
   return (
-    <li className="hover:bg-tint-hover has-[a:focus-visible]:bg-tint-hover relative grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3 py-2">
+    <li className="hover:bg-tint-hover has-[a:focus-visible]:bg-tint-hover relative grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2">
       <SheetIcon
         aria-hidden="true"
         className="text-muted-foreground row-span-2 size-4 shrink-0"
@@ -447,8 +447,11 @@ function SheetSection({
             </ul>
           </>
         ) : (
-          <ul aria-labelledby={id} className="rounded-md border border-dashed">
-            <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 px-3 py-3">
+          <ul
+            aria-labelledby={id}
+            className="rounded-container border border-dashed"
+          >
+            <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3">
               <SheetIcon
                 aria-hidden="true"
                 className="text-muted-foreground row-span-2 size-4"
@@ -507,7 +510,7 @@ export function RecordSheetsTabLabel({ recordId }: { recordId: string }) {
         <>
           {/* The space names the tab "Sheets 3"; the trigger is a flex
               row, so the margin draws it. */}{" "}
-          <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">
+          <span className="text-muted-foreground ml-2 font-normal tabular-nums">
             {count}
           </span>
         </>

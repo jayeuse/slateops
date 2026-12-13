@@ -211,9 +211,9 @@ export function SheetHeaderActions({
                   onClick={() => void runExport(item.format)}
                 >
                   {item.format === "template" ? (
-                    <FileJson aria-hidden="true" className="mt-0.5" />
+                    <FileJson aria-hidden="true" className="mt-0" />
                   ) : (
-                    <Download aria-hidden="true" className="mt-0.5" />
+                    <Download aria-hidden="true" className="mt-0" />
                   )}
                   <span className="flex min-w-0 flex-col">
                     <span>{item.label}</span>
@@ -292,7 +292,7 @@ export function SheetHeaderActions({
               className="items-start py-2"
               onClick={() => setOpen("structure")}
             >
-              <SheetIcon aria-hidden="true" className="mt-0.5" />
+              <SheetIcon aria-hidden="true" className="mt-0" />
               <span className="flex min-w-0 flex-col">
                 <span>New sheet from this structure</span>
                 <span className="text-muted-foreground text-xs">

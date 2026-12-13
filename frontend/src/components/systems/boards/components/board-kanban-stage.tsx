@@ -61,7 +61,7 @@ const SORT_NAMES: Record<CardSort, string> = {
 };
 
 const headerClass =
-  "flex h-11 w-full min-w-0 items-center gap-2 rounded-t-sm px-1.5 text-left text-sm shadow-[inset_0_-2px_0_var(--stage-color)] xl:h-8 data-[over]:shadow-[inset_0_-2px_0_var(--warn)]";
+  "flex h-11 w-full min-w-0 items-center gap-2 rounded-t-sm px-2 text-left text-sm shadow-[inset_0_-2px_0_var(--stage-color)] xl:h-8 data-[over]:shadow-[inset_0_-2px_0_var(--warn)]";
 
 function HeaderFace({ stage, count }: { stage: KanbanStage; count: number }) {
   const shown = stageCount(count, stage.wipLimit);
@@ -157,7 +157,7 @@ export function StageHeader({
       <PopoverContent
         align="start"
         aria-labelledby={`${titleId}-title`}
-        className="slim-ui w-72 gap-1 p-1.5"
+        className="slim-ui w-72 gap-1 p-2"
       >
         <StageSettings
           titleId={`${titleId}-title`}
@@ -233,7 +233,7 @@ function StageSettings({
   };
   const over = stage.wipLimit !== null && count > stage.wipLimit;
   const row =
-    "grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-0.5";
+    "grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-1";
   const action =
     "min-h-11 w-full justify-start gap-2 px-2 font-normal xl:min-h-8";
   return (
@@ -568,7 +568,7 @@ export function AddStage({
       <button
         type="button"
         className={cn(
-          "text-muted-foreground hover:text-foreground flex h-11 items-center justify-center gap-1.5 self-start rounded-md border-[1.5px] border-dashed border-[var(--rule-strong)] bg-[color-mix(in_oklab,var(--card)_40%,transparent)] px-3 text-sm hover:border-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:h-8",
+          "text-muted-foreground hover:text-foreground flex h-11 items-center justify-center gap-2 self-start rounded-md border-[1.5px] border-dashed border-[var(--rule-strong)] bg-[color-mix(in_oklab,var(--card)_40%,transparent)] px-3 text-sm hover:border-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:h-8",
           className,
         )}
         onClick={() => setOpen(true)}
@@ -645,7 +645,7 @@ export function KanbanSetup({
   return (
     <div className="flex h-full min-h-60 flex-col gap-4 p-3">
       <div
-        className="grid min-h-0 flex-1 grid-cols-[repeat(3,minmax(0,17rem))] gap-2.5"
+        className="grid min-h-0 flex-1 grid-cols-[repeat(3,minmax(0,17rem))] gap-3"
         aria-hidden="true"
       >
         {STARTER_STAGES.map(({ name, color }) => (

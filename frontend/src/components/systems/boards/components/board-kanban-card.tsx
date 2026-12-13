@@ -39,7 +39,7 @@ export const chartVar = (color: string | null) =>
 export function LabelChip({ label }: { label: KanbanLabel }) {
   return (
     <span
-      className="text-foreground inline-flex h-5 items-center gap-1.5 rounded-full pr-2 pl-1.5 text-xs font-medium whitespace-nowrap"
+      className="text-foreground inline-flex h-5 items-center gap-2 rounded-full pr-2 pl-2 text-xs font-medium whitespace-nowrap"
       style={{
         background: `color-mix(in oklab, ${chartVar(label.color)} 22%, var(--card))`,
       }}
@@ -82,7 +82,7 @@ function CardFace({
   return (
     <>
       {record ? (
-        <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground flex items-center gap-2 text-xs">
           <FileText aria-hidden="true" className="size-3.5" />
           {record.moduleName}
         </span>
@@ -103,7 +103,7 @@ function CardFace({
       {hasFacts ? (
         <span className="text-muted-foreground flex min-h-[22px] items-center gap-2 text-xs tabular-nums">
           {record?.status ? (
-            <span className="bg-muted text-foreground inline-flex h-5 items-center rounded-sm px-1.5 font-medium">
+            <span className="bg-muted text-foreground inline-flex h-5 items-center rounded-sm px-2 font-medium">
               {record.status.value}
             </span>
           ) : null}
@@ -135,7 +135,7 @@ function CardFace({
 
 /** The note body, shared by the board and the lifted copy under the pointer. */
 export const noteClass =
-  "bg-card text-foreground border-[var(--card-edge,var(--border))] flex min-w-0 flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left text-sm shadow-[var(--card-lift,none)]";
+  "bg-card text-foreground border-[var(--card-edge,var(--border))] flex min-w-0 flex-col gap-2 rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px] border px-3 py-2 text-left text-sm shadow-[var(--card-lift,none)]";
 
 export type CardDragState = "idle" | "lifted" | "source";
 
@@ -170,7 +170,7 @@ export function KanbanCardOverlay(props: {
 
 function LockedFace() {
   return (
-    <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
+    <span className="text-muted-foreground flex items-center gap-2 text-sm">
       <Lock aria-hidden="true" className="size-3.5" />
       No access to this record
     </span>
@@ -349,7 +349,7 @@ function CardMenu({
         data-card-menu={card.id}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+          <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
             Move to stage
           </DropdownMenuLabel>
           {stages.map((stage) => (
@@ -374,7 +374,7 @@ function CardMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+              <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
                 Labels
               </DropdownMenuLabel>
               {labels.map((label) => (
@@ -415,7 +415,7 @@ export function DropSlot({ stageName }: { stageName: string }): ReactNode {
   return (
     <div
       aria-hidden="true"
-      className="text-action-text grid min-h-16 place-content-center rounded-md border-[1.5px] border-dashed border-[var(--action)] text-xs font-medium"
+      className="text-action-text rounded-concentric grid min-h-16 place-content-center border-[1.5px] border-dashed border-[var(--action)] text-xs font-medium [--r-inset:4px] [--r-parent:var(--radius-container)]"
     >
       Drops here · {stageName}
     </div>

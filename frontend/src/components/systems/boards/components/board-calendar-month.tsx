@@ -114,7 +114,7 @@ export function BoardCalendarMonth(props: MonthProps) {
     // scrolls instead of hiding every bar behind "+n more".
     <section
       aria-label={`${label} calendar`}
-      className="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border xl:flex-1"
+      className="bg-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:flex-1"
     >
       <div className="text-muted-foreground grid h-6 shrink-0 grid-cols-7 items-center border-b text-xs font-medium">
         {weekdayNames(grid[0], region).map(({ date, name }) => (
@@ -144,7 +144,7 @@ export function BoardCalendarMonth(props: MonthProps) {
         ))}
         {props.empty ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">
-            <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-sm shadow-xs">
+            <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm shadow-xs">
               {props.empty}
             </div>
           </div>
@@ -160,12 +160,12 @@ export function BoardCalendarMonth(props: MonthProps) {
           anchor={moreDay?.anchor}
           finalFocus={moreRef}
           align="start"
-          className="slim-ui w-64 gap-1.5"
+          className="slim-ui w-64 gap-2"
         >
           <PopoverTitle className="text-sm">
             {moreDay ? dayLabel(moreDay.date, region) : ""}
           </PopoverTitle>
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-1">
             {moreItems.map((item) => (
               <CalendarChip
                 key={item.key}
@@ -241,7 +241,7 @@ function MonthWeekRow({
             onFocus={() => onDayFocus(date)}
             style={{ gridColumn: column + 1, gridRow: 1 }}
             className={cn(
-              "hover:bg-tint-hover focus-visible:outline-ring ml-1 grid h-6 min-w-6 place-items-center justify-self-start rounded-full px-1.5 text-xs font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+              "hover:bg-tint-hover focus-visible:outline-ring ml-1 grid h-6 min-w-6 place-items-center justify-self-start rounded-full px-2 text-xs font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
               monthOf(date) !== month && "text-muted-foreground",
               date === today &&
                 "bg-foreground text-background hover:bg-foreground font-semibold",
@@ -309,7 +309,7 @@ function MonthWeekRow({
                 gridColumn: cell.column + 1,
                 gridRow: cell.more.lane + 2,
               }}
-              className="text-muted-foreground hover:bg-tint-hover hover:text-foreground focus-visible:outline-ring mx-[3px] h-6 justify-self-start rounded-sm px-1.5 text-xs leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="text-muted-foreground hover:bg-tint-hover hover:text-foreground focus-visible:outline-ring mx-[3px] h-6 justify-self-start rounded-sm px-2 text-xs leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               +{cell.more.count} more
             </button>
@@ -345,7 +345,7 @@ export function BoardCalendarPhoneMonth({
     <>
       <section
         aria-label={`${label} calendar`}
-        className="bg-card overflow-hidden rounded-lg border"
+        className="bg-card rounded-container overflow-hidden border"
       >
         <div className="text-muted-foreground grid h-8 grid-cols-7 items-center border-b text-center text-xs font-medium">
           {weekdayNames(grid[0], region).map(({ date, name }) => (
@@ -364,7 +364,7 @@ export function BoardCalendarPhoneMonth({
                 aria-current={date === today ? "date" : undefined}
                 onClick={() => onSelect(date)}
                 className={cn(
-                  "focus-visible:outline-ring flex min-h-12 flex-col items-center gap-1 border-t pt-1.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+                  "focus-visible:outline-ring flex min-h-12 flex-col items-center gap-1 border-t pt-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
                   date === selected && "bg-accent",
                 )}
               >

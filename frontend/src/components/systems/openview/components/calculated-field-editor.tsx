@@ -429,12 +429,9 @@ export function CalculatedFieldEditorBody({
       {formError ? (
         <p
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{formError}</span>
         </p>
       ) : null}
@@ -442,7 +439,7 @@ export function CalculatedFieldEditorBody({
   );
 
   const formulaModeControl = onEditorViewChange ? (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <ToggleGroup
         aria-label="Formula mode"
         variant="segmented"
@@ -483,7 +480,7 @@ export function CalculatedFieldEditorBody({
 
   const formFields = (
     <>
-      <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+      <div ref={nameContainerRef} className="flex flex-col gap-2">
         <label htmlFor={nameId} className="text-xs font-medium">
           Name
         </label>
@@ -501,11 +498,11 @@ export function CalculatedFieldEditorBody({
           <p
             id={nameErrorId}
             role="alert"
-            className="text-danger-text flex items-start gap-1.5 text-xs"
+            className="text-danger-text flex items-start gap-2 text-xs"
           >
             <AlertCircle
               aria-hidden="true"
-              className="mt-0.5 size-3.5 shrink-0"
+              className="mt-0 size-3.5 shrink-0"
             />
             <span>{nameError}</span>
           </p>
@@ -1148,8 +1145,8 @@ export function CalculatedFieldEditor({
   let resultLine: ReactNode = null;
   if (localProblem) {
     resultLine = (
-      <span className="text-danger-text flex items-start gap-1.5">
-        <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="text-danger-text flex items-start gap-2">
+        <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
         <span>{localProblem.words}</span>
       </span>
     );

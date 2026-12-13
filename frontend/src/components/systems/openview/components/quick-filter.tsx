@@ -132,7 +132,7 @@ export function QuickFilter({
     >
       <ToggleGroupItem
         value={ALL}
-        className="flex-none gap-1.5 text-sm whitespace-nowrap"
+        className="flex-none gap-2 text-sm whitespace-nowrap"
       >
         All
         {total === null ? null : (
@@ -145,7 +145,7 @@ export function QuickFilter({
         <ToggleGroupItem
           key={choice.id}
           value={choice.id}
-          className="flex-none gap-1.5 text-sm whitespace-nowrap"
+          className="flex-none gap-2 text-sm whitespace-nowrap"
         >
           {choice.label}
           <span className="text-muted-foreground font-normal tabular-nums">

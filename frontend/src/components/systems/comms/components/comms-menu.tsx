@@ -162,10 +162,7 @@ export function CommsMenu({
   };
   return (
     <div
-      className={cn(
-        "flex min-w-0 items-center gap-0.5",
-        compact && "md:hidden",
-      )}
+      className={cn("flex min-w-0 items-center gap-1", compact && "md:hidden")}
     >
       <h1
         className={cn(
@@ -186,7 +183,7 @@ export function CommsMenu({
         >
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-60 max-w-[calc(100vw-32px)] p-1.5">
+        <DropdownMenuContent className="w-60 max-w-[calc(100vw-32px)] p-2">
           {groups.map((group, index) => (
             <DropdownMenuGroup key={group[0].id}>
               {index > 0 && <DropdownMenuSeparator />}
@@ -235,12 +232,12 @@ export function CommsMenu({
                 <DropdownMenuContent
                   side="right"
                   sideOffset={6}
-                  className="w-56 max-w-[calc(100vw-32px)] p-1.5"
+                  className="w-56 max-w-[calc(100vw-32px)] p-2"
                 >
                   {adminGroups.map((group, index) => (
                     <DropdownMenuGroup key={group.label}>
                       {index > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuLabel className="text-muted-foreground px-2 pt-1.5 pb-1 text-xs font-semibold">
+                      <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">
                         {group.label}
                       </DropdownMenuLabel>
                       {group.tools.map(({ id, label }) => (

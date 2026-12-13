@@ -75,7 +75,7 @@ export function BuilderBlock({
       <div className="flex items-center gap-2">
         <span
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
+            "inline-flex items-center gap-1 rounded-full px-2 py-0 text-xs font-semibold",
             chip,
           )}
         >

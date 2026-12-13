@@ -109,7 +109,7 @@ function ReportListSkeleton() {
   return (
     <ul aria-hidden="true" className="flex flex-col">
       {["a", "b", "c"].map((row) => (
-        <li key={row} className="flex flex-col gap-1.5 border-b px-4 py-3">
+        <li key={row} className="flex flex-col gap-2 border-b px-4 py-3">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
         </li>

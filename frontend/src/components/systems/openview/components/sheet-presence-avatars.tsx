@@ -65,7 +65,7 @@ export function SheetPresenceAvatars({
     <div
       role="group"
       aria-label="On this sheet now"
-      className="flex items-center gap-1.5"
+      className="flex items-center gap-2"
     >
       {peers.slice(0, SHOWN).map((peer, index) => (
         <Tooltip key={peer.userId}>

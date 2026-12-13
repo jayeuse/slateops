@@ -105,18 +105,18 @@ function Value({
   if (view.kind === "unlinked") return <>{view.text}</>;
   if (view.kind === "state")
     return (
-      <span className="text-muted-foreground inline-flex items-center gap-1.5 italic">
+      <span className="text-muted-foreground inline-flex items-center gap-2 italic">
         {view.state === "no_access" ? (
           <Lock aria-hidden="true" className="size-3.5 shrink-0" />
         ) : view.state === "deleted" ? (
           <Trash2 aria-hidden="true" className="size-3.5 shrink-0" />
         ) : null}
-        <span className="pr-0.5">{view.words}</span>
+        <span className="pr-1">{view.words}</span>
       </span>
     );
   if (view.kind === "error")
     return (
-      <span className="text-warn-text inline-flex items-center gap-1.5">
+      <span className="text-warn-text inline-flex items-center gap-2">
         <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
         {view.words}
       </span>
@@ -126,8 +126,8 @@ function Value({
 }
 
 // Values line up with the entry's title: the row's padding, its icon and the
-// gap after it (px-3, size-4, gap-x-2.5).
-const VALUES_INSET = "pr-3 pl-[2.375rem]";
+// gap after it (px-3, size-4, gap-x-3).
+const VALUES_INSET = "pr-3 pl-10";
 
 function Values({
   recordId,
@@ -178,7 +178,7 @@ function Values({
   return (
     <>
       <dl
-        className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm ${VALUES_INSET}`}
+        className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm ${VALUES_INSET}`}
       >
         {columns.map((column) => (
           <div key={column.key} className="contents">
@@ -196,7 +196,7 @@ function Values({
       <div className={`pt-1 pb-3 ${VALUES_INSET}`}>
         <GuardedWorkspaceLink
           href={`${sheetHref(appearance.sheetId)}&${query}` as Route}
-          className="text-action-text inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
+          className="text-action-text inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
         >
           Open the sheet at this row
           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -237,7 +237,7 @@ function Entry({
         aria-expanded={open}
         aria-controls={`${id}-values`}
         onClick={() => setOpen((value) => !value)}
-        className="hover:bg-tint-hover focus-visible:outline-ring grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3 py-2 text-left outline-offset-[-2px] focus-visible:outline-2"
+        className="hover:bg-tint-hover focus-visible:outline-ring grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 text-left outline-offset-[-2px] focus-visible:outline-2"
       >
         <SheetIcon
           aria-hidden="true"
@@ -439,7 +439,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
               aria-labelledby={id}
               className="rounded-md border border-dashed"
             >
-              <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 px-3 py-3">
+              <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3">
                 <Link2
                   aria-hidden="true"
                   className="text-muted-foreground row-span-2 size-4"

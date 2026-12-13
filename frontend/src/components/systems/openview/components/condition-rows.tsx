@@ -52,9 +52,9 @@ export function FieldInlineAlert({
     <p
       id={id}
       role="alert"
-      className="text-danger-text flex items-start gap-1.5 text-xs"
+      className="text-danger-text flex items-start gap-2 text-xs"
     >
-      <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
       <span>{message}</span>
     </p>
   );
@@ -429,7 +429,7 @@ export function ConditionRows({
         <p className="text-muted-foreground text-xs">{emptyLabel}</p>
       ) : null}
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         {conditions.map((cond, index) => {
           const fieldSelectId = `${id}-cond-${cond.id}-field`;
           const opSelectId = `${id}-cond-${cond.id}-op`;
@@ -445,7 +445,7 @@ export function ConditionRows({
                 key={cond.id}
                 role="group"
                 aria-label={`Condition ${index + 1}`}
-                className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
+                className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                   <div className="flex flex-col gap-1">
@@ -622,7 +622,7 @@ export function ConditionRows({
               key={cond.id}
               role="group"
               aria-label={`Condition ${index + 1}`}
-              className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
+              className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3"
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <div className="flex flex-col gap-1">

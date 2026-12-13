@@ -110,7 +110,7 @@ export function RuleExpressionInput({
   };
 
   return (
-    <div ref={containerRef} className="flex flex-col gap-1.5">
+    <div ref={containerRef} className="flex flex-col gap-2">
       <label htmlFor={id} className="text-muted-foreground text-xs">
         {label}
       </label>
@@ -469,7 +469,7 @@ export function RuleActionEditors({
             </div>
 
             {action.kind === "set_field" ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${actionPrefix}-field`}
@@ -590,7 +590,7 @@ export function RuleActionEditors({
             {action.kind === "notify" ? (
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <fieldset className="flex flex-col gap-1.5">
+                  <fieldset className="flex flex-col gap-2">
                     <legend className="text-muted-foreground text-xs font-medium">
                       People
                     </legend>
@@ -633,7 +633,7 @@ export function RuleActionEditors({
 
                   <div className="flex flex-col gap-3">
                     {targets?.groups.length ? (
-                      <fieldset className="flex flex-col gap-1.5">
+                      <fieldset className="flex flex-col gap-2">
                         <legend className="text-muted-foreground text-xs font-medium">
                           Groups
                         </legend>
@@ -667,7 +667,7 @@ export function RuleActionEditors({
 
                     {userFields.length > 0 &&
                     (!recordless || action.userFieldIds.length > 0) ? (
-                      <fieldset className="flex flex-col gap-1.5">
+                      <fieldset className="flex flex-col gap-2">
                         <legend className="text-muted-foreground text-xs font-medium">
                           Person fields on this record
                         </legend>
@@ -725,7 +725,7 @@ export function RuleActionEditors({
             ) : null}
 
             {action.kind === "post" ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${actionPrefix}-channel`}
@@ -789,7 +789,7 @@ export function RuleActionEditors({
             ) : null}
 
             {action.kind === "board_card" ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${actionPrefix}-stage`}
@@ -925,7 +925,7 @@ function CreateRecordActionBody({
   const usedTargetIds = new Set(action.values.map((entry) => entry.fieldId));
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       <div
         className={
           recordless
@@ -1034,7 +1034,7 @@ function CreateRecordActionBody({
             return (
               <div
                 key={`${entry.fieldId}-${valIndex}`}
-                className="bg-background/60 flex flex-col gap-2 rounded-[var(--radius)] border p-2.5"
+                className="bg-background/60 rounded-container flex flex-col gap-2 border p-3"
               >
                 <div className="flex items-end gap-2">
                   <div className="flex flex-1 flex-col gap-1">

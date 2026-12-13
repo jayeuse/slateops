@@ -79,7 +79,7 @@ export function CommsSkeleton({
           conversationFirst ? "flex" : "hidden md:flex",
         )}
       >
-        <div className="flex min-h-14 shrink-0 items-center gap-1.5 border-b px-3 py-2">
+        <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3 py-2">
           <Skeleton className="size-5" />
           <Skeleton className="h-5 w-40" />
         </div>

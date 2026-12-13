@@ -105,7 +105,7 @@ function StartCards({
           <button
             key={card.id}
             type="button"
-            className="hover:bg-tint-hover bg-card focus-visible:outline-ring flex min-h-16 flex-col items-start gap-0.5 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2"
+            className="hover:bg-tint-hover bg-card focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2"
             onClick={() => simple.onStart(card.id)}
           >
             <span className="text-sm font-semibold">{card.title}</span>
@@ -114,7 +114,7 @@ function StartCards({
         ))}
         <button
           type="button"
-          className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-0.5 rounded-[var(--radius)] border border-dashed p-3 text-left focus-visible:outline-2"
+          className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-[var(--radius)] border border-dashed p-3 text-left focus-visible:outline-2"
           onClick={() => simple.onStart("blank")}
         >
           <span className="text-sm font-semibold">Start blank</span>
@@ -270,7 +270,7 @@ export function GuardSimpleBody(
     ) : null;
 
   const banner = (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {verdict === "fires" ? (
         <>
           <p className="text-muted-foreground text-xs">
@@ -293,7 +293,7 @@ export function GuardSimpleBody(
               : "Choose a record below to see what the check does."}
         </p>
       )}
-      <div className={cn("flex flex-wrap gap-1.5", !conditionDone && "hidden")}>
+      <div className={cn("flex flex-wrap gap-2", !conditionDone && "hidden")}>
         {(
           [
             [
@@ -333,7 +333,7 @@ export function GuardSimpleBody(
       type="button"
       aria-label={chosen ? `Change field: ${label}` : "Pick a field"}
       className={cn(
-        "focus-visible:outline-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 text-sm xl:min-h-9",
+        "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
         chosen
           ? "bg-card font-semibold"
           : "text-action-text border-dashed font-medium",
@@ -456,17 +456,17 @@ export function GuardSimpleBody(
                   onSeverityChange(value as typeof severity)
                 }
               >
-                <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                   <RadioGroupItem value="refuse" />
                   <span>Don&apos;t allow saving</span>
                 </label>
-                <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                   <RadioGroupItem value="warn" />
                   <span>Just warn</span>
                 </label>
               </RadioGroup>
             </fieldset>
-            <div ref={messageContainerRef} className="flex flex-col gap-1.5">
+            <div ref={messageContainerRef} className="flex flex-col gap-2">
               <label htmlFor={`${id}-message`} className="text-xs font-medium">
                 Message people see
               </label>
@@ -488,7 +488,7 @@ export function GuardSimpleBody(
         )}
 
         <MoreOptions forceOpen={!!nameError}>
-          <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+          <div ref={nameContainerRef} className="flex flex-col gap-2">
             <label htmlFor={`${id}-name`} className="text-xs font-medium">
               Name
             </label>
@@ -504,7 +504,7 @@ export function GuardSimpleBody(
             />
             {nameError ? <FieldInlineAlert message={nameError} /> : null}
           </div>
-          <label className="flex min-h-11 items-center gap-2.5 text-sm xl:min-h-8">
+          <label className="flex min-h-11 items-center gap-3 text-sm xl:min-h-8">
             <Switch
               size="sm"
               checked={enabled}
@@ -521,15 +521,15 @@ export function GuardSimpleBody(
               className="gap-1"
               onValueChange={(value) => onKindChange(value as typeof kind)}
             >
-              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                 <RadioGroupItem value="condition" />
                 <span>Check a condition</span>
               </label>
-              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                 <RadioGroupItem value="required_when" />
                 <span>Require a field</span>
               </label>
-              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                 <RadioGroupItem
                   value="status_path"
                   disabled={saving || mode === "edit"}

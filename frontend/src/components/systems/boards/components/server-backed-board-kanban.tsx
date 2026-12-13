@@ -311,7 +311,7 @@ export function ServerBackedBoardKanban({
   });
 
   return (
-    <div className="slim-ui flex min-w-0 flex-col gap-2.5 xl:min-h-0 xl:flex-1">
+    <div className="slim-ui flex min-w-0 flex-col gap-3 xl:min-h-0 xl:flex-1">
       {/* Filters need stages to filter; the setup state stands alone. */}
       {stages.length > 0 ? (
         <KanbanToolbar
@@ -509,7 +509,7 @@ export function ServerBackedBoardKanban({
 
 function KanbanSkeleton() {
   return (
-    <div className="grid h-[40rem] grid-cols-1 gap-2.5 rounded-lg border p-3 md:grid-cols-3 xl:h-full xl:grid-cols-4">
+    <div className="rounded-container grid h-[40rem] grid-cols-1 gap-3 border p-3 md:grid-cols-3 xl:h-full xl:grid-cols-4">
       {[0, 1, 2, 3].map((index) => (
         <div
           key={index}

@@ -84,7 +84,7 @@ function StartCards({
 }) {
   const presets = getRulePresets({ fields: allFields, targets });
   const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-0.5 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2";
+    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-container border p-3 text-left focus-visible:outline-2";
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">What should this workflow do?</p>
@@ -204,7 +204,7 @@ export function RuleSimpleBody(
       type="button"
       aria-label={watched ? `Change field: ${watched.name}` : "Pick a field"}
       className={cn(
-        "focus-visible:outline-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 text-sm xl:min-h-9",
+        "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
         watched
           ? "bg-card font-semibold"
           : "text-action-text border-dashed font-medium",
@@ -476,7 +476,7 @@ export function RuleSimpleBody(
               limit.rightMode !== "literal")
           }
         >
-          <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+          <div ref={nameContainerRef} className="flex flex-col gap-2">
             <label htmlFor={`${id}-name`} className="text-xs font-medium">
               Name
             </label>

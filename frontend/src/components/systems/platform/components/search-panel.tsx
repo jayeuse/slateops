@@ -62,7 +62,7 @@ import {
   type PanelRow,
 } from "../helpers/search-panel";
 
-const GROUP_CLASS = "border-border py-1.5 not-first:border-t";
+const GROUP_CLASS = "border-border py-2 not-first:border-t";
 
 const ICONS: Record<PanelGroupKind, LucideIcon> = {
   record: Table,
@@ -136,7 +136,7 @@ export function SearchPanel({
         finalFocus={() => (picked.current ? false : returnFocus.current)}
         className={cn(
           "fixed inset-0 flex h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 p-0",
-          "md:inset-auto md:top-24 md:left-1/2 md:h-auto md:max-h-[calc(100dvh-160px)] md:w-160 md:-translate-x-1/2 md:rounded-[var(--radius)] md:border",
+          "md:rounded-overlay md:inset-auto md:top-24 md:left-1/2 md:h-auto md:max-h-[calc(100dvh-160px)] md:w-160 md:-translate-x-1/2 md:border",
         )}
       >
         <DialogTitle className="sr-only">Search workspace</DialogTitle>
@@ -287,7 +287,7 @@ function PanelBody({
   );
   return (
     <>
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b pr-1.5 pl-4 md:h-13">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-2 pl-4 md:h-13">
         <SearchIcon
           aria-hidden="true"
           className="text-muted-foreground size-4 shrink-0"
@@ -341,14 +341,14 @@ function PanelBody({
         {PANEL_SCOPE}
       </p>
       {nothingMatches ? (
-        <div className="px-4 pt-4.5 pb-5.5 text-sm">
+        <div className="px-4 pt-4 pb-6 text-sm">
           <p>Nothing matches &ldquo;{settled}&rdquo;.</p>
           <p className="text-muted-foreground mt-1">
             Check the spelling, or try fewer words.
           </p>
         </div>
       ) : settled ? (
-        <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto py-2">
           {groups.map((group, index) => (
             <PanelGroup
               key={group.kind}
@@ -366,7 +366,7 @@ function PanelBody({
         </div>
       ) : null}
       {text && !nothingMatches ? (
-        <div className="flex shrink-0 items-center border-t px-2 py-1.5">
+        <div className="flex shrink-0 items-center border-t px-2 py-2">
           <GuardedWorkspaceLink
             href={showAllHref(text)}
             // As a picked row: the panel closes, then the guard runs.
@@ -374,7 +374,7 @@ function PanelBody({
               rememberAddressWords("q", wordsScope, text);
               onPick();
             }}
-            className="text-primary focus-visible:outline-ring inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium hover:underline focus-visible:outline-2 md:w-auto md:justify-start xl:min-h-8"
+            className="text-primary focus-visible:outline-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-2 text-sm font-medium hover:underline focus-visible:outline-2 md:w-auto md:justify-start xl:min-h-8"
           >
             Show all results for &ldquo;{text}&rdquo;
             <ArrowRight aria-hidden="true" className="size-4" />
@@ -414,7 +414,7 @@ function PanelGroup({
   const heading = (text: string) => (
     <h3
       id={headingId}
-      className="text-muted-foreground px-4 pt-1.5 pb-1 text-xs font-semibold"
+      className="text-muted-foreground px-4 pt-2 pb-1 text-xs font-semibold"
     >
       {text}
     </h3>
@@ -423,7 +423,7 @@ function PanelGroup({
     return (
       <section aria-labelledby={headingId} className={GROUP_CLASS}>
         {heading(title)}
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pb-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-sm">
           <span className="text-destructive">
             {title} could not be searched.
           </span>
@@ -453,12 +453,9 @@ function PanelGroup({
           Searching {title.toLowerCase()}…
         </p>
         {[0, 1].map((row) => (
-          <div
-            key={row}
-            className="flex min-h-11 items-start gap-2.5 px-4 py-2"
-          >
-            <Skeleton className="mt-0.5 size-4 shrink-0" />
-            <div className="flex-1 space-y-1.5">
+          <div key={row} className="flex min-h-11 items-start gap-3 px-4 py-2">
+            <Skeleton className="mt-0 size-4 shrink-0" />
+            <div className="flex-1 space-y-1">
               <Skeleton className="h-4 w-2/3" />
               <Skeleton className="h-3 w-1/3" />
             </div>
@@ -474,7 +471,7 @@ function PanelGroup({
     <>
       <Icon
         aria-hidden="true"
-        className="text-muted-foreground mt-0.5 size-4 shrink-0"
+        className="text-muted-foreground mt-0 size-4 shrink-0"
       />
       <div className="min-w-0 flex-1">
         <div className={cn("truncate", row.href && "font-medium")} dir="auto">
@@ -516,7 +513,7 @@ function PanelGroup({
                 if (row.id !== active) onActivate(row.id);
               }}
               className={cn(
-                "flex min-h-11 cursor-pointer items-start gap-2.5 px-4 py-2 text-sm",
+                "flex min-h-11 cursor-pointer items-start gap-3 px-4 py-2 text-sm",
                 row.id === active && "bg-accent",
               )}
             >
@@ -530,7 +527,7 @@ function PanelGroup({
           {plain.map((row) => (
             <li
               key={row.id}
-              className="text-muted-foreground flex min-h-11 items-start gap-2.5 px-4 py-2 text-sm"
+              className="text-muted-foreground flex min-h-11 items-start gap-3 px-4 py-2 text-sm"
             >
               {text(row)}
             </li>

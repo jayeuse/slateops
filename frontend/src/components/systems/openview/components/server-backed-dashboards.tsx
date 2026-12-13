@@ -725,7 +725,7 @@ export default function ServerBackedDashboards() {
         <div
           role="toolbar"
           aria-label="Edit layout"
-          className="bg-popover mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
+          className="bg-popover rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border px-3 py-2"
         >
           <span className="text-muted-foreground mr-auto text-sm">
             Drag a chart to move it, drag its corner to resize it, or use its
@@ -858,7 +858,7 @@ export default function ServerBackedDashboards() {
       {unplaced.length ? (
         <section
           aria-label="Not on the grid"
-          className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm"
+          className="rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border border-dashed px-3 py-2 text-sm"
         >
           <span className="font-medium">Not on the grid</span>
           {unplaced.map((widget) => {
@@ -911,7 +911,7 @@ export default function ServerBackedDashboards() {
                     gridColumn: `${space.placement.column + 1} / span ${space.placement.columnSpan}`,
                     gridRow: `${space.placement.row + 1} / span ${space.placement.rowSpan}`,
                   }}
-                  className="rounded-lg max-md:h-32"
+                  className="rounded-container max-md:h-32"
                 />
               ))}
             </div>
@@ -1156,7 +1156,7 @@ function DashboardMenu(props: {
           <>
             {props.canManage ? <DropdownMenuSeparator /> : null}
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-xs font-medium">
+              <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium">
                 Other dashboards
               </DropdownMenuLabel>
               {links.map((dashboard) => (
@@ -1239,11 +1239,11 @@ function EmptyDashboard(props: {
               key={preset.id}
               type="button"
               onClick={() => props.onPreset(preset)}
-              className="bg-card focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+              className="bg-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
             >
               <span
                 aria-hidden="true"
-                className="bg-muted/60 grid aspect-[4/3] grid-cols-4 grid-rows-5 gap-1 rounded-md p-1.5"
+                className="bg-muted/60 rounded-concentric grid aspect-[4/3] grid-cols-4 grid-rows-5 gap-1 p-2 [--r-inset:8px] [--r-parent:var(--radius-container)]"
               >
                 {preset.spaces.map((space, index) => (
                   <span
@@ -1263,7 +1263,7 @@ function EmptyDashboard(props: {
             <button
               type="button"
               onClick={props.onEmpty}
-              className="bg-card focus-visible:ring-ring flex flex-col gap-2 rounded-lg border border-dashed p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+              className="bg-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border border-dashed p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
             >
               <span
                 aria-hidden="true"

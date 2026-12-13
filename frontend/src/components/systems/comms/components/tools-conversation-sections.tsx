@@ -215,6 +215,7 @@ export function OutboxFields({
                 }
               >
                 <Button
+                  variant="outline"
                   disabled={dirty || !region || schedule.status !== "pending"}
                   onClick={() => {
                     onSelectSchedule(schedule);

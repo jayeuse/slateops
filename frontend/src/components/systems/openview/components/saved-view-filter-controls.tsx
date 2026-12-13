@@ -221,7 +221,7 @@ export function SavedViewFilterControls({
         return (
           <div
             key={rowKeyFor(filter, index)}
-            className="bg-muted/40 grid min-w-0 gap-2 rounded-md p-2.5"
+            className="bg-muted/40 rounded-container grid min-w-0 gap-2 p-3"
           >
             <Field>
               <FieldLabel htmlFor={`openview-filter-field-${index}`}>

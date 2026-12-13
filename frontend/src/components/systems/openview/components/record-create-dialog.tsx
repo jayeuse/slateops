@@ -189,7 +189,7 @@ function CreateForm({
           <div className="mb-4 flex flex-col gap-2">
             <Alert
               variant="success"
-              className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2"
             >
               <span>{createdWords(titleOf(lastCreated))}</span>
               <Button

@@ -103,7 +103,9 @@ function BrowseView({ select }: { select: (id: string) => void }) {
           reference={resource.reference}
         >
           {resource.error}
-          <Button onClick={resource.reload}>Retry</Button>
+          <Button variant="outline" onClick={resource.reload}>
+            Retry
+          </Button>
         </Alert>
       ) : !channels ? (
         <p role="status">Loading channels…</p>

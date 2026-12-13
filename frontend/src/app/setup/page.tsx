@@ -29,7 +29,7 @@ export default function SetupPage() {
           deployment, then return here to sign in.
         </p>
         <Alert variant="warning" className="mt-8 flex gap-3">
-          <CircleAlert className="mt-0.5 shrink-0" size={18} />
+          <CircleAlert className="mt-1 shrink-0" size={18} />
           <div>
             <p className="font-semibold">This is a deployment prerequisite</p>
             <p className="mt-1">

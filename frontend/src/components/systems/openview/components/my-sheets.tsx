@@ -157,7 +157,7 @@ export function MySheets() {
         >
           My sheets
         </h1>
-        <p className="text-muted-foreground mt-1.5 text-sm tabular-nums">
+        <p className="text-muted-foreground mt-2 text-sm tabular-nums">
           {total === 0
             ? "Sheets you own and sheets shared with you show here."
             : total === undefined
@@ -210,7 +210,7 @@ export function MySheets() {
             <ToggleGroupItem
               key={option.value}
               value={option.value}
-              className="min-w-11 flex-none gap-1.5 px-2 text-sm whitespace-nowrap xl:min-w-0"
+              className="min-w-11 flex-none gap-2 px-2 text-sm whitespace-nowrap xl:min-w-0"
             >
               {option.label}
               {counts[option.value] === undefined ? null : (
@@ -254,7 +254,7 @@ export function MySheets() {
       ) : (
         <section
           aria-label="Sheets"
-          className="bg-card flex min-w-0 flex-col overflow-hidden rounded-md border xl:min-h-0 xl:flex-1"
+          className="bg-card rounded-container flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
         >
           <LoadingRegion
             loading={read.isPending}
@@ -314,7 +314,7 @@ export function MySheets() {
                   <li
                     key={sheet.id}
                     className={cn(
-                      "relative grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2",
+                      "relative grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2",
                       !isDeleted && "hover:bg-tint-hover",
                     )}
                   >

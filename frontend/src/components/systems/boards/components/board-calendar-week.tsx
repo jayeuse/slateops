@@ -82,11 +82,11 @@ export function BoardCalendarWeek({
   return (
     <section
       aria-label={`${label} calendar`}
-      className="bg-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border xl:min-h-0 xl:flex-1"
+      className="bg-card rounded-container relative flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
     >
       {empty ? (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center p-4">
-          <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-sm shadow-xs">
+          <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm shadow-xs">
             {empty}
           </div>
         </div>
@@ -96,7 +96,7 @@ export function BoardCalendarWeek({
         {days.map((date) => (
           <span
             key={date}
-            className="text-muted-foreground flex items-baseline gap-1.5 px-2 text-xs font-medium"
+            className="text-muted-foreground flex items-baseline gap-2 px-2 text-xs font-medium"
           >
             {formatWorkspaceDate(date, region, { weekday: "short" })}
             <b
@@ -104,7 +104,7 @@ export function BoardCalendarWeek({
               className={cn(
                 "text-foreground text-base leading-none font-semibold tabular-nums",
                 date === today &&
-                  "bg-foreground text-background rounded-full px-1.5 py-0.5",
+                  "bg-foreground text-background rounded-full px-2 py-1",
               )}
             >
               {Number(date.slice(8))}
@@ -247,7 +247,7 @@ function DayColumn({
             }}
             className={cn(
               chipClass(item, false),
-              "absolute flex-col gap-0 px-1.5 py-1 pl-2.5",
+              "absolute flex-col gap-0 px-2 py-1 pl-3",
               // Hover rings the block: a darker fill would drop the muted
               // time below AA.
               item.kind === "event" &&
@@ -298,7 +298,7 @@ export function BoardCalendarPhoneWeek({
       <div
         role="group"
         aria-label="Days of this week"
-        className="grid grid-cols-7 gap-0.5"
+        className="grid grid-cols-7 gap-1"
       >
         {days.map((date) => {
           const onDay = itemsOnDay(items, date);
@@ -311,7 +311,7 @@ export function BoardCalendarPhoneWeek({
               aria-current={date === today ? "date" : undefined}
               onClick={() => onSelect(date)}
               className={cn(
-                "focus-visible:outline-ring grid min-h-15 justify-items-center gap-0.5 rounded-md py-1.5 outline-none focus-visible:outline-2",
+                "focus-visible:outline-ring grid min-h-15 justify-items-center gap-1 rounded-md py-2 outline-none focus-visible:outline-2",
                 date === selected && "bg-accent",
               )}
             >

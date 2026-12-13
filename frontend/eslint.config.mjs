@@ -3,6 +3,15 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import playwright from "eslint-plugin-playwright";
 import fieldPartsInRoot from "./eslint-rules/field-parts-in-root.mts";
+import spacingScale from "./eslint-rules/spacing-scale.mts";
+
+// One plugin object: ESLint refuses to redefine a plugin name across blocks.
+const slateops = {
+  rules: {
+    "field-parts-in-root": fieldPartsInRoot,
+    "spacing-scale": spacingScale,
+  },
+};
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -19,10 +28,24 @@ const eslintConfig = defineConfig([
     // Base UI throws at render for a Field part without a Field root; this
     // catches it at edit time (tests/isolated/eslint/field-parts-in-root.spec.ts).
     files: ["src/**/*.tsx"],
-    plugins: {
-      slateops: { rules: { "field-parts-in-root": fieldPartsInRoot } },
-    },
+    plugins: { slateops },
     rules: { "slateops/field-parts-in-root": "error" },
+  },
+  {
+    // Spacing stays on the 4pt grid (DESIGN.md). The rule is registered for
+    // all of src/ (tests/isolated/eslint/spacing-scale.spec.ts).
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { slateops },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "slateops/spacing-scale": [
+        "error",
+        // A Badge is a 20px chip: its 2px vertical padding is the one half step.
+        { allow: [{ file: "components/ui/badge.", classes: ["py-0.5"] }] },
+      ],
+    },
   },
   {
     // Test-quality guards from item 10 of docs/plans/test-suite-tier-2-5.md.

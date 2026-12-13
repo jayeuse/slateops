@@ -52,7 +52,7 @@ function StartCards({
   simple: CalculatedSimpleOptions;
 }) {
   const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-0.5 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2";
+    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2";
   const presets = getCalculatedBuilderPresets(catalog).filter(
     (preset) => preset.id !== "a-minus-b" || catalog.localOperands.length >= 2,
   );
@@ -132,7 +132,7 @@ function FieldSlot({
             : `Pick a field (${labelPrefix})`
         }
         className={cn(
-          "focus-visible:outline-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 text-sm xl:min-h-9",
+          "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
           field
             ? "bg-card font-semibold"
             : "text-action-text border-dashed font-medium",
@@ -487,16 +487,16 @@ export function CalculatedSimpleBody({
             {refusal ? (
               <p
                 role="alert"
-                className="text-danger-text flex items-start gap-1.5 text-xs"
+                className="text-danger-text flex items-start gap-2 text-xs"
               >
                 <AlertCircle
                   aria-hidden="true"
-                  className="mt-0.5 size-3.5 shrink-0"
+                  className="mt-0 size-3.5 shrink-0"
                 />
                 <span>{refusal}</span>
               </p>
             ) : null}
-            <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+            <div ref={nameContainerRef} className="flex flex-col gap-2">
               <label htmlFor={`${id}-name`} className="text-xs font-medium">
                 Name
               </label>
@@ -513,11 +513,11 @@ export function CalculatedSimpleBody({
               {nameError ? (
                 <p
                   role="alert"
-                  className="text-danger-text flex items-start gap-1.5 text-xs"
+                  className="text-danger-text flex items-start gap-2 text-xs"
                 >
                   <AlertCircle
                     aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0"
+                    className="mt-0 size-3.5 shrink-0"
                   />
                   <span>{nameError}</span>
                 </p>

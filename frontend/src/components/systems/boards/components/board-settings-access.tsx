@@ -30,7 +30,7 @@ function AccessSummary({
   const rows = boardAccessSummary(board);
   const moduleOnly = `Write on some ${board.name} modules`;
   return (
-    <dl className="bg-muted grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg px-3 py-2.5 text-sm">
+    <dl className="bg-muted grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-lg px-3 py-3 text-sm">
       {rows.map((row) => (
         <div key={row.who} className="contents">
           <dt className="font-medium break-words">{row.who}</dt>
@@ -42,7 +42,7 @@ function AccessSummary({
             {isAdmin &&
             board.scope === "department" &&
             row.who === moduleOnly ? (
-              <span className="mt-0.5 block">
+              <span className="mt-1 block">
                 Give this group a department-level Write row.
               </span>
             ) : null}
@@ -154,7 +154,7 @@ function CheckPerson({
           {check.selected && result && shown ? (
             <dl
               aria-label={`${check.selected.displayName} on this board`}
-              className="bg-muted grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 rounded-lg px-3 py-2.5 text-sm"
+              className="bg-muted grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-lg px-3 py-3 text-sm"
             >
               <dt className="font-medium">Level</dt>
               <dd>

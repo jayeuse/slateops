@@ -208,7 +208,7 @@ function AccessChip({
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium",
+        "inline-flex min-h-6 items-center gap-2 rounded-full px-3 text-xs font-medium",
         role === "open"
           ? "bg-warn-tint text-warn-text"
           : "bg-muted text-muted-foreground",
@@ -224,7 +224,7 @@ function AccessChip({
 function OpenLine({ sheet }: { sheet: WorksheetDetail }) {
   const organization = useSheetOrganizationName();
   return (
-    <p className="mt-1.5 max-w-3xl text-sm">{openLine(sheet, organization)}</p>
+    <p className="mt-2 max-w-3xl text-sm">{openLine(sheet, organization)}</p>
   );
 }
 
@@ -869,7 +869,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         {!canEdit ? null : conflict ? (
           <span
             role="status"
-            className="text-warn-text ml-auto inline-flex items-center gap-1.5 text-sm"
+            className="text-warn-text ml-auto inline-flex items-center gap-2 text-sm"
           >
             <AlertTriangle aria-hidden="true" className="size-4" />1 change not
             saved
@@ -877,7 +877,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         ) : (
           <span
             role="status"
-            className="text-muted-foreground ml-auto inline-flex items-center gap-1.5 text-sm max-sm:hidden"
+            className="text-muted-foreground ml-auto inline-flex items-center gap-2 text-sm max-sm:hidden"
           >
             <Check aria-hidden="true" className="size-4" />
             {savingCount > 0 ? "Saving…" : "Saved"}

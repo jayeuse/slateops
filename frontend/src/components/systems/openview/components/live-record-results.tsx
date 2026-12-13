@@ -264,7 +264,7 @@ function CalculatedColumnHeader({
 
   if (items.length === 0) {
     return (
-      <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-2">
         <span>{field.name}</span>
         {icon}
         {repairBadge}
@@ -273,7 +273,7 @@ function CalculatedColumnHeader({
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -423,7 +423,7 @@ export function LiveRecordResults({
                   className={cn(
                     openRowClassName,
                     tintRowClassName,
-                    "flex min-h-14 flex-col justify-center px-4 py-1.5",
+                    "flex min-h-14 flex-col justify-center px-4 py-2",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2">
@@ -461,7 +461,7 @@ export function LiveRecordResults({
                 className={cn(
                   openRowClassName,
                   tintRowClassName,
-                  "flex min-h-14 items-center px-4 py-1.5",
+                  "flex min-h-14 items-center px-4 py-2",
                 )}
               >
                 {selection ? (
@@ -613,8 +613,8 @@ export function LiveRecordResults({
                             ? cn(
                                 "break-words whitespace-normal",
                                 presentation.density === "compact"
-                                  ? "py-1.5"
-                                  : "py-2.5",
+                                  ? "py-1"
+                                  : "py-2",
                               )
                             : "py-0 whitespace-nowrap",
                           field.id === pinnedFieldId &&

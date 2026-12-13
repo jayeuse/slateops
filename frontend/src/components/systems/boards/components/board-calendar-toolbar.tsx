@@ -142,7 +142,7 @@ export function BoardCalendarToolbar({
         variant="segmented"
         multiple={false}
         value={[view]}
-        className="gap-0.5 p-0.5 max-md:order-90 max-md:w-full md:w-auto"
+        className="gap-1 p-1 max-md:order-90 max-md:w-full md:w-auto"
         onValueChange={(selection) => {
           const next = VIEWS.find((option) => option.value === selection[0]);
           if (next) onView(next.value);
@@ -152,7 +152,7 @@ export function BoardCalendarToolbar({
           <ToggleGroupItem
             key={option.value}
             value={option.value}
-            className="px-3 text-sm whitespace-nowrap md:flex-none xl:px-2.5"
+            className="px-3 text-sm whitespace-nowrap md:flex-none xl:px-3"
           >
             {option.label}
           </ToggleGroupItem>

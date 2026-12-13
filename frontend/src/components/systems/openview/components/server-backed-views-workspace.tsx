@@ -4023,7 +4023,7 @@ export default function ServerBackedViewsWorkspace({
                     // Sized to the line (h-auto leaves the slim 32px rule;
                     // min-h-0! the phone 44px floor); the hit area still
                     // reaches 44px, and 32px from 1280px.
-                    className="text-action-text relative h-auto min-h-0! shrink-0 px-1.5 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1"
+                    className="text-action-text relative h-auto min-h-0! shrink-0 px-2 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1"
                     // Opens the record without clearing the status
                     // (fromList false): DR-6.1 clears it only when a record is
                     // opened from the list.
@@ -4654,7 +4654,7 @@ export default function ServerBackedViewsWorkspace({
                           "absolute inset-x-0 top-0 z-10",
                           // A phone: the bar sits on the search row's input line,
                           // under the row's "Search" label.
-                          narrowList && "pt-[1.625rem]",
+                          narrowList && "pt-6",
                         )}
                       >
                         <RecordSelectionBar
@@ -5157,7 +5157,7 @@ export default function ServerBackedViewsWorkspace({
                                 : "Record unavailable"}
                           </h2>
                           {linkedRecord || recordGoneMessage ? (
-                            <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+                            <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                               {linkedRecord ? (
                                 <>
                                   <span>
@@ -5211,7 +5211,7 @@ export default function ServerBackedViewsWorkspace({
                                   ref={recordUndoRef}
                                   type="button"
                                   variant="ghost"
-                                  className="text-action-text min-h-11 px-1.5 underline-offset-4 hover:bg-transparent hover:underline xl:h-8 xl:min-h-8"
+                                  className="text-action-text min-h-11 px-2 underline-offset-4 hover:bg-transparent hover:underline xl:h-8 xl:min-h-8"
                                   onClick={recordInPlaceStatus.undo}
                                 >
                                   Undo

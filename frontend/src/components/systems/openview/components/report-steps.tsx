@@ -74,7 +74,7 @@ export function ReportSteps({
           </>
         );
         const card = cn(
-          "grid h-full w-full min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] content-start gap-x-2.5 gap-y-0.5 rounded-lg border p-3 text-left",
+          "grid h-full w-full min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] content-start gap-x-3 gap-y-1 rounded-container border p-3 text-left",
           dashed ? "border-dashed" : "bg-muted",
         );
         return (

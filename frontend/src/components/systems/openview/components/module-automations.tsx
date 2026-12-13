@@ -365,12 +365,12 @@ export function ModuleAutomations({
               </Button>
             </Alert>
           ) : sortedFields.length === 0 ? (
-            <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+            <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Calculator
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="font-medium">No calculations yet</span>
                 <span className="text-muted-foreground text-xs">
                   Add one to work out a number, like Salary minus Tax.
@@ -516,12 +516,12 @@ export function ModuleAutomations({
                 ) : null}
               </Alert>
             ) : managerLinks.length === 0 ? (
-              <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+              <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                 <Link2
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
                 />
-                <span className="flex flex-col gap-0.5">
+                <span className="flex flex-col gap-1">
                   <span className="font-medium">No connections yet</span>
                   <span className="text-muted-foreground text-xs">
                     Connect the records of two modules, like a payslip and its
@@ -634,7 +634,7 @@ export function ModuleAutomations({
           </div>
 
           {isDeskGuards ? (
-            <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+            <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Lock
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
@@ -667,12 +667,12 @@ export function ModuleAutomations({
                   ) : null}
                 </Alert>
               ) : sortedGuards.length === 0 ? (
-                <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+                <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                   <ShieldCheck
                     aria-hidden="true"
                     className="text-muted-foreground size-4 shrink-0"
                   />
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="font-medium">No checks yet</span>
                     <span className="text-muted-foreground text-xs">
                       Add one to stop or warn when a save looks wrong.

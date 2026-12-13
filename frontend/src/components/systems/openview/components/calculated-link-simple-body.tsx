@@ -44,7 +44,7 @@ function Picture({
     openedHoldsOne,
   );
   const side = (name: string, count: "one" | "many") => (
-    <span className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
+    <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
       <span className="text-muted-foreground text-xs">{count}</span>
       <span className="bg-muted max-w-full rounded-sm px-2 py-1 text-center text-xs font-medium wrap-anywhere">
         {name}
@@ -211,7 +211,7 @@ export function ConnectionSimpleFields({
       </BuilderBlock>
 
       {picked && target ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label htmlFor={`${id}-name`} className="text-xs font-medium">
             Name
           </label>
@@ -232,11 +232,11 @@ export function ConnectionSimpleFields({
           {nameError ? (
             <p
               role="alert"
-              className="text-danger-text flex items-start gap-1.5 text-xs"
+              className="text-danger-text flex items-start gap-2 text-xs"
             >
               <AlertCircle
                 aria-hidden="true"
-                className="mt-0.5 size-3.5 shrink-0"
+                className="mt-0 size-3.5 shrink-0"
               />
               <span>{nameError}</span>
             </p>
@@ -247,12 +247,9 @@ export function ConnectionSimpleFields({
       {formError ? (
         <p
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{formError}</span>
         </p>
       ) : null}

@@ -113,7 +113,7 @@ export function RuleRowStatusBadges({
           </span>
         ))}
       {rule.lastRun ? (
-        <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex flex-wrap items-center gap-2">
           <Badge
             variant={automationRunBadgeVariant(rule.lastRun.state)}
             className="shrink-0"
@@ -254,7 +254,7 @@ export function ModuleRulesSection({
       </div>
 
       {isDeskRules ? (
-        <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+        <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
           <Lock
             aria-hidden="true"
             className="text-muted-foreground size-4 shrink-0"
@@ -285,12 +285,12 @@ export function ModuleRulesSection({
               </Button>
             </Alert>
           ) : sortedRules.length === 0 ? (
-            <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+            <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Zap
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="font-medium">No workflows yet</span>
                 <span className="text-muted-foreground text-xs">
                   Add one to tell someone or change a field when a record

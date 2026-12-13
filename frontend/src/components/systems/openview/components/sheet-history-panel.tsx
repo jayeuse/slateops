@@ -89,7 +89,7 @@ function Entry({
       : ACTION_WORDS[entry.action];
   const region = { locale: format.locale, timezone: format.timezone };
   return (
-    <li className="flex flex-col gap-1.5 py-3">
+    <li className="flex flex-col gap-2 py-3">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
         <span className="font-medium">
           {entry.author?.displayName ?? "Unknown person"}

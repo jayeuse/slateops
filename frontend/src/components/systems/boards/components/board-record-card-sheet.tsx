@@ -149,8 +149,8 @@ export function RecordCardSheetBody({
         <LabelsRow context={context} labels={labels} labelMap={labelMap} />
         <AssigneeRow context={context} people={people} />
       </div>
-      <p className="bg-muted text-muted-foreground flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm">
-        <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <p className="bg-muted text-muted-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-sm">
+        <Lock aria-hidden="true" className="mt-0 size-4 shrink-0" />
         Moving this card changes only the board, never the{" "}
         {record.moduleName.toLocaleLowerCase()} record.
       </p>
@@ -172,14 +172,14 @@ export function RecordCardSheetBody({
     <>
       <header className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b p-5 pr-3 sm:flex-nowrap">
         <div className="order-2 min-w-0 flex-1 basis-full sm:order-none sm:basis-auto">
-          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <FileText aria-hidden="true" className="size-3.5" />
             {record.moduleName} · record card
           </p>
           <SheetTitle className="mt-1 text-lg leading-tight font-semibold wrap-anywhere">
             {name}
           </SheetTitle>
-          <SheetDescription className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+          <SheetDescription className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             {record.status ? (
               <Badge variant="secondary">{record.status.value}</Badge>
             ) : null}

@@ -57,7 +57,7 @@ function CheckRow({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50 xl:min-h-8"
+      className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50 xl:min-h-8"
     >
       <input
         id={id}
@@ -503,7 +503,7 @@ export function ServerBoardEventEditorForm({
     >
       <FieldGroup className="gap-4">
         {leading}
-        <Field className="gap-1.5">
+        <Field className="gap-2">
           <FieldLabel htmlFor="live-board-event-title">Event title</FieldLabel>
           <Input
             className={field}
@@ -538,7 +538,7 @@ export function ServerBoardEventEditorForm({
             All day
           </CheckRow>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field className="gap-1.5">
+            <Field className="gap-2">
               <FieldLabel htmlFor="live-board-event-start">
                 {draft.allDay ? "Start date" : "Starts"}
               </FieldLabel>
@@ -558,7 +558,7 @@ export function ServerBoardEventEditorForm({
                 {draft.allDay ? null : zone}
               </div>
             </Field>
-            <Field className="gap-1.5">
+            <Field className="gap-2">
               <FieldLabel htmlFor="live-board-event-end">
                 {draft.allDay ? "End date" : "Ends"}
               </FieldLabel>
@@ -580,7 +580,7 @@ export function ServerBoardEventEditorForm({
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field className="gap-1.5">
+            <Field className="gap-2">
               <FieldLabel htmlFor="live-board-event-repeat">Repeats</FieldLabel>
               <NativeSelect
                 id="live-board-event-repeat"
@@ -602,7 +602,7 @@ export function ServerBoardEventEditorForm({
               </NativeSelect>
             </Field>
             {draft.recurrence !== "none" && (
-              <Field className="gap-1.5">
+              <Field className="gap-2">
                 <FieldLabel htmlFor="live-board-event-until">
                   Repeat until
                 </FieldLabel>
@@ -621,7 +621,7 @@ export function ServerBoardEventEditorForm({
             )}
           </div>
         </FieldSet>
-        <Field className="gap-1.5">
+        <Field className="gap-2">
           <FieldLabel htmlFor="live-board-event-location">Location</FieldLabel>
           <Input
             className={field}
@@ -632,7 +632,7 @@ export function ServerBoardEventEditorForm({
             onChange={(event) => onChange({ location: event.target.value })}
           />
         </Field>
-        <Field className="gap-1.5">
+        <Field className="gap-2">
           <FieldLabel htmlFor="live-board-event-details">Details</FieldLabel>
           <Textarea
             id="live-board-event-details"
@@ -725,7 +725,7 @@ export function ServerBoardEventEditorForm({
         forceOpen={offsetsNeeded}
       >
         <div className="flex min-w-0 flex-col gap-4">
-          <Field className="gap-1.5">
+          <Field className="gap-2">
             <FieldLabel htmlFor="live-board-event-timezone">
               Event timezone
             </FieldLabel>
@@ -751,7 +751,7 @@ export function ServerBoardEventEditorForm({
           {!draft.allDay && offsetsNeeded && (
             <div className="grid gap-3 sm:grid-cols-2">
               {startOffsets.length > 1 && (
-                <Field className="gap-1.5">
+                <Field className="gap-2">
                   <FieldLabel htmlFor="live-board-event-start-offset">
                     Start UTC offset
                   </FieldLabel>
@@ -775,7 +775,7 @@ export function ServerBoardEventEditorForm({
                 </Field>
               )}
               {endOffsets.length > 1 && (
-                <Field className="gap-1.5">
+                <Field className="gap-2">
                   <FieldLabel htmlFor="live-board-event-end-offset">
                     End UTC offset
                   </FieldLabel>
@@ -800,7 +800,7 @@ export function ServerBoardEventEditorForm({
               )}
             </div>
           )}
-          <Field className="gap-1.5">
+          <Field className="gap-2">
             <FieldLabel>External links</FieldLabel>
             <FieldDescription>
               Up to 20 HTTP or HTTPS links. They open outside Slate Operations.
@@ -811,7 +811,7 @@ export function ServerBoardEventEditorForm({
                   key={index}
                   className="grid min-w-0 gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
-                  <Field className="gap-1.5">
+                  <Field className="gap-2">
                     <FieldLabel
                       htmlFor={`live-board-event-link-label-${index}`}
                     >
@@ -835,7 +835,7 @@ export function ServerBoardEventEditorForm({
                       }
                     />
                   </Field>
-                  <Field className="gap-1.5">
+                  <Field className="gap-2">
                     <FieldLabel htmlFor={`live-board-event-link-url-${index}`}>
                       Link URL
                     </FieldLabel>

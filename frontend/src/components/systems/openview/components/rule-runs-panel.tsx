@@ -268,7 +268,7 @@ export function RuleRunsPanelBody({
                   return (
                     <li
                       key={run.id}
-                      className="flex min-w-0 flex-col gap-1.5 px-4 py-3"
+                      className="flex min-w-0 flex-col gap-2 px-4 py-3"
                     >
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <Badge variant={automationRunBadgeVariant(run.state)}>
@@ -291,7 +291,7 @@ export function RuleRunsPanelBody({
                         </p>
                       ) : null}
                       {run.posts.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        <div className="flex flex-wrap gap-2 pt-0">
                           {run.posts.map((post, idx) => (
                             <PostDeliveryLabel
                               key={`${run.id}-post-${idx}`}

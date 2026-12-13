@@ -376,7 +376,7 @@ export function DashboardLayout(props: LayoutProps) {
           props.stacked
             ? "flex flex-col gap-3"
             : "grid min-w-0 grid-cols-4 grid-rows-[repeat(5,7rem)] gap-3 xl:min-h-0 xl:flex-1 xl:grid-rows-[repeat(5,minmax(7rem,1fr))] xl:overflow-auto xl:overscroll-contain",
-          editing && "bg-muted/50 rounded-lg p-3",
+          editing && "bg-muted/50 rounded-container p-3",
         )}
       >
         {props.stacked
@@ -395,7 +395,7 @@ export function DashboardLayout(props: LayoutProps) {
                       <div
                         key={space.key}
                         style={area(space.placement)}
-                        className="bg-card relative flex min-h-0 items-center justify-center rounded-lg border border-dashed border-(--rule-strong)"
+                        className="bg-card rounded-concentric relative flex min-h-0 items-center justify-center border border-dashed border-(--rule-strong) [--r-inset:4px] [--r-parent:var(--radius-container)]"
                       >
                         <Button
                           type="button"
@@ -431,7 +431,7 @@ export function DashboardLayout(props: LayoutProps) {
                         style={area({ column, row, columnSpan: 1, rowSpan: 1 })}
                         aria-label={`Add a widget at column ${column + 1}, row ${row + 1}`}
                         onClick={() => props.edit?.onAddAt(column, row)}
-                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring bg-card flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-dashed border-(--rule-strong) text-sm font-medium hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring bg-card rounded-concentric flex min-h-11 items-center justify-center gap-2 border border-dashed border-(--rule-strong) text-sm font-medium [--r-inset:4px] [--r-parent:var(--radius-container)] hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
                       >
                         <Plus aria-hidden="true" className="size-4" />
                         Add
@@ -457,7 +457,7 @@ export function DashboardLayout(props: LayoutProps) {
                 : undefined
             }
             className={cn(
-              "pointer-events-none z-10 rounded-lg border-2",
+              "rounded-concentric pointer-events-none z-10 border-2 [--r-inset:4px] [--r-parent:var(--radius-container)]",
               preview.fits
                 ? "border-primary bg-action-tint/40"
                 : "border-destructive bg-danger-tint/40",

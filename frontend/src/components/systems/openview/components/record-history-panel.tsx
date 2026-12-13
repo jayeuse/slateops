@@ -159,10 +159,10 @@ export function RecordHistoryView({
               {item.changes.map((change) => (
                 <li
                   key={change.key}
-                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
                 >
                   <span className="text-muted-foreground">{change.label}</span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 wrap-anywhere">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 wrap-anywhere">
                     {change.before === null ? (
                       // A reference without a loaded name says what
                       // happened, never its id (MD20).

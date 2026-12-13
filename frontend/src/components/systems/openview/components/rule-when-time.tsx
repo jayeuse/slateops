@@ -130,7 +130,7 @@ export function RuleWhenTime({
     };
 
     return (
-      <div className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3">
+      <div className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3">
         <div className="flex flex-col gap-1">
           <label
             htmlFor={dateFieldId}
@@ -334,12 +334,12 @@ export function RuleWhenTime({
         ) : null}
 
         {schedule.cadence === "monthly" ? (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <span className="text-muted-foreground text-xs">Days of month</span>
             <div
               role="group"
               aria-label="Days of month"
-              className="flex flex-wrap gap-1.5"
+              className="flex flex-wrap gap-2"
             >
               {MONTH_DAYS.map((day) => {
                 const selected = schedule.monthDays.includes(day);
@@ -352,7 +352,7 @@ export function RuleWhenTime({
                     className={cn(
                       "focus-visible:outline-ring min-h-11 min-w-11 rounded-[var(--radius)] border px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-50 xl:min-h-8 xl:min-w-8",
                       selected
-                        ? "border-primary bg-primary text-primary-foreground font-semibold"
+                        ? "border-primary bg-action-tint text-action-text font-semibold"
                         : "border-input bg-card text-foreground hover:bg-tint-hover",
                     )}
                     onClick={() =>

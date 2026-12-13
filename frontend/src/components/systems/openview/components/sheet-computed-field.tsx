@@ -187,8 +187,8 @@ export default function SheetComputedField({
   let line: ReactNode = null;
   if (problem)
     line = (
-      <span className="text-danger-text flex items-start gap-1.5">
-        <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="text-danger-text flex items-start gap-2">
+        <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
         <span>{problem.words}</span>
       </span>
     );

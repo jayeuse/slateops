@@ -111,7 +111,7 @@ export function CalendarList({
             <Button
               type="button"
               variant="ghost"
-              className="text-muted-foreground min-h-11 justify-start self-start px-1.5 xl:min-h-7"
+              className="text-muted-foreground min-h-11 justify-start self-start px-2 xl:min-h-7"
               onClick={actions.onAddSource}
             >
               <Plus data-icon="inline-start" /> Add record source
@@ -138,7 +138,7 @@ function CalendarGroup({
 }) {
   const headingId = useId();
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       <h2
         id={headingId}
         className="text-muted-foreground flex items-center justify-between px-1 pb-1 text-xs font-medium"
@@ -442,7 +442,7 @@ export function CalendarsPopover({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-2.5"
+            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-3"
             aria-label={name}
             title={name}
           />

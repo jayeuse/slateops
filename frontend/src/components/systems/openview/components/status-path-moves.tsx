@@ -156,7 +156,7 @@ export function StatusPathMoves({
         </p>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <label htmlFor={statusFieldSelectId} className="text-xs font-medium">
           Status field
         </label>
@@ -199,7 +199,7 @@ export function StatusPathMoves({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         {moves.map((move, index) => {
           const fromSelectId = `${id}-move-${move.id}-from`;
           const toSelectId = `${id}-move-${move.id}-to`;
@@ -231,7 +231,7 @@ export function StatusPathMoves({
               key={move.id}
               role="group"
               aria-label={`Move ${index + 1}`}
-              className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
+              className="bg-muted/30 rounded-container flex flex-col gap-3 border p-3"
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <div className="flex flex-col gap-1">
@@ -345,11 +345,11 @@ export function StatusPathMoves({
                     });
                   }}
                 >
-                  <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                  <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                     <RadioGroupItem value="anyone" />
                     <span>Anyone who can edit records</span>
                   </label>
-                  <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+                  <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                     <RadioGroupItem value="only" />
                     <span>Only</span>
                   </label>
@@ -386,7 +386,7 @@ export function StatusPathMoves({
                       <div
                         role="group"
                         aria-label={`Allowed for move ${index + 1}`}
-                        className="flex flex-wrap gap-1.5"
+                        className="flex flex-wrap gap-2"
                       >
                         {groups.map((group) => {
                           const selected = move.who.groupIds.includes(group.id);
@@ -398,7 +398,7 @@ export function StatusPathMoves({
                               size="sm"
                               aria-pressed={selected}
                               disabled={disabled}
-                              className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                              className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                               onClick={() =>
                                 onMoveChange(index, {
                                   ...move,
@@ -424,7 +424,7 @@ export function StatusPathMoves({
                             size="sm"
                             aria-pressed={true}
                             disabled={disabled}
-                            className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                            className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                             onClick={() =>
                               onMoveChange(index, {
                                 ...move,
@@ -451,7 +451,7 @@ export function StatusPathMoves({
                                   size="sm"
                                   aria-pressed={selected}
                                   disabled={disabled}
-                                  className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                                  className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                                   onClick={() =>
                                     onMoveChange(index, {
                                       ...move,
@@ -479,7 +479,7 @@ export function StatusPathMoves({
                                 size="sm"
                                 aria-pressed={true}
                                 disabled={disabled}
-                                className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                                className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                                 onClick={() =>
                                   onMoveChange(index, {
                                     ...move,
@@ -505,7 +505,7 @@ export function StatusPathMoves({
                       <div
                         role="group"
                         aria-label={`Excluded for move ${index + 1}`}
-                        className="flex flex-wrap gap-1.5"
+                        className="flex flex-wrap gap-2"
                       >
                         {userFields.map((field) => {
                           const selected = move.who.exceptUserFieldIds.includes(
@@ -519,7 +519,7 @@ export function StatusPathMoves({
                               size="sm"
                               aria-pressed={selected}
                               disabled={disabled}
-                              className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                              className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                               onClick={() =>
                                 onMoveChange(index, {
                                   ...move,
@@ -545,7 +545,7 @@ export function StatusPathMoves({
                             size="sm"
                             aria-pressed={true}
                             disabled={disabled}
-                            className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                            className="h-auto min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                             onClick={() =>
                               onMoveChange(index, {
                                 ...move,

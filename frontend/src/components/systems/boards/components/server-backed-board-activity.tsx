@@ -59,7 +59,7 @@ export function ServerBoardActivityDisplay({
         return (
           <li
             key={item.id}
-            className="flex min-h-14 min-w-0 items-start gap-1.5 px-3 py-2 text-sm xl:min-h-10 xl:items-center xl:py-0"
+            className="flex min-h-14 min-w-0 items-start gap-2 px-3 py-2 text-sm xl:min-h-10 xl:items-center xl:py-0"
           >
             <span className="flex h-lh shrink-0 items-center xl:h-auto">
               <StatusDot tone={tone} />

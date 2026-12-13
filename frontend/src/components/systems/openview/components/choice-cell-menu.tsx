@@ -83,7 +83,7 @@ export function ChoiceCellMenu({
           <>
             {onShowOnly ? <DropdownMenuSeparator /> : null}
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-xs font-medium">
+              <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium">
                 Change {fieldName} to
               </DropdownMenuLabel>
               {/* Plain items marked as radios, as the Layout menu does: the

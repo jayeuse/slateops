@@ -231,16 +231,16 @@ export function HelpPanel() {
                 {/* For everyone: the header search panel (DR-9.6). */}
                 <div className="space-y-1">
                   <dt className="font-medium">{searchWorkspace.label}</dt>
-                  <dd className="text-muted-foreground flex flex-wrap items-center gap-1.5">
-                    <kbd className="bg-muted rounded border px-1.5 py-0.5 text-xs">
+                  <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
+                    <kbd className="bg-muted rounded border px-2 py-0 text-xs">
                       {`${searchWorkspace.modifier} + ${searchWorkspace.key.toUpperCase()}`}
                     </kbd>
                   </dd>
                 </div>
                 <div className="space-y-1">
                   <dt className="font-medium">{switchConversation.label}</dt>
-                  <dd className="text-muted-foreground flex flex-wrap items-center gap-1.5">
-                    <kbd className="bg-muted rounded border px-1.5 py-0.5 text-xs">
+                  <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
+                    <kbd className="bg-muted rounded border px-2 py-0 text-xs">
                       {`${switchConversation.modifier} + ${switchConversation.key.toUpperCase()}`}
                     </kbd>
                     <span className="text-xs">in OpenComms</span>
@@ -260,11 +260,11 @@ export function HelpPanel() {
                     .map((shortcut) => (
                       <div key={shortcut.label} className="space-y-1">
                         <dt className="font-medium">{shortcut.label}</dt>
-                        <dd className="text-muted-foreground flex flex-wrap gap-1.5">
+                        <dd className="text-muted-foreground flex flex-wrap gap-2">
                           {sandboxShortcutKeys(shortcut).map((keys) => (
                             <kbd
                               key={keys}
-                              className="bg-muted rounded border px-1.5 py-0.5 text-xs"
+                              className="bg-muted rounded border px-2 py-0 text-xs"
                             >
                               {keys}
                             </kbd>

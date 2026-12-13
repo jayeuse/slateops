@@ -581,7 +581,7 @@ export function MessageComposer({
         </Alert>
       )}
       {replyingTo && (
-        <div className="bg-muted/50 mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-xs">
+        <div className="bg-muted/50 rounded-container mb-2 flex items-center gap-2 px-3 py-2 text-xs">
           <Reply className="size-3 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">
@@ -688,7 +688,7 @@ export function MessageComposer({
           role="listbox"
           aria-label="Mention members"
           id={`mentions-${fileInputId}`}
-          className="mb-2 max-h-40 overflow-y-auto rounded-md border p-1"
+          className="rounded-container mb-2 max-h-40 overflow-y-auto border p-1"
         >
           {options.map((person, index) => (
             <Button
@@ -699,7 +699,7 @@ export function MessageComposer({
               aria-label={person.name}
               aria-selected={index === choice}
               variant={index === choice ? "secondary" : "ghost"}
-              className="min-h-11 w-full justify-start"
+              className="rounded-concentric min-h-11 w-full justify-start [--r-inset:4px] [--r-parent:var(--radius-container)]"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseMention(person)}
             >
@@ -768,7 +768,7 @@ export function MessageComposer({
           )}
         </AttachmentGroup>
       )}
-      <InputGroup className="bg-muted/30 has-disabled:bg-muted/30 dark:has-disabled:bg-muted/30 has-disabled:opacity-100">
+      <InputGroup className="bg-muted/30 has-disabled:bg-muted/30 dark:has-disabled:bg-muted/30 rounded-container has-disabled:opacity-100">
         <InputGroupTextarea
           id={`composer-${id}`}
           ref={textarea}
@@ -908,6 +908,7 @@ export function MessageComposer({
             type="button"
             size="icon-sm"
             variant="ghost"
+            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
             aria-label="Choose files"
             disabled={!canAttach || isPending}
             onClick={() => document.getElementById(fileInputId)?.click()}
@@ -922,6 +923,7 @@ export function MessageComposer({
             type="button"
             size="icon-sm"
             variant="ghost"
+            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
             aria-label="Attach record"
             disabled={
               !canPost || isPending || !capabilities?.linkRecords.allowed
@@ -936,6 +938,7 @@ export function MessageComposer({
               type="button"
               size="icon-sm"
               variant="ghost"
+              className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
               aria-label="Schedule send"
               aria-expanded={scheduleOpen}
               disabled={isPending}
@@ -953,6 +956,7 @@ export function MessageComposer({
             type="submit"
             size="icon-sm"
             variant="default"
+            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
             aria-label={scheduleOpen ? "Schedule message" : sendLabel}
             disabled={
               !canPost ||

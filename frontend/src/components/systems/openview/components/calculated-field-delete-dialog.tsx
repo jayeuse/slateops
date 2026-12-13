@@ -109,7 +109,7 @@ export function CalculatedFieldDeleteContent({
       {dependents !== null ? (
         <div className="mt-4 flex flex-col gap-2">
           <p className="text-sm font-medium">{fieldName} is used by:</p>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-2">
             {dependents.map((dependent) => (
               <li key={dependent.id}>
                 <Button
@@ -129,12 +129,9 @@ export function CalculatedFieldDeleteContent({
       {error ? (
         <p
           role="alert"
-          className="text-danger-text mt-3 flex items-start gap-1.5 text-xs"
+          className="text-danger-text mt-3 flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{error}</span>
         </p>
       ) : null}
