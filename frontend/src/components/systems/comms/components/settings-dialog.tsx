@@ -67,6 +67,10 @@ import {
   type ConfirmActionRequest,
 } from "./confirm-action-dialog";
 import {
+  CommsAccessSkeleton,
+  CommsAppearanceSkeleton,
+} from "./comms-loading-panels";
+import {
   messageFromCommsError,
   useCommsCommands,
   useCommsRead,
@@ -97,6 +101,124 @@ export interface CommsSettingsDialogProps {
   unsavedChannel?: boolean;
   initialSubject?: string;
   initialTab?: string;
+}
+
+/**
+ * What the settings dialog shows while admission, locks or the baseline are
+ * still read: the real frame (title, search, section tabs) with every
+ * control inert, and data-shaped placeholders only where fetched values or
+ * rows will land. The editor draft renders for real but inert: its labels
+ * are static and its values are the local draft.
+ */
+function SettingsLoadingPanel({
+  personal,
+  initialTab,
+  overview,
+}: {
+  personal: boolean;
+  initialTab?: string;
+  overview?: ReactNode;
+}) {
+  const sections = personal
+    ? [
+        { id: "appearance", label: "Appearance" },
+        { id: "notifications", label: "Notifications" },
+        { id: "navigation", label: "Navigation & panels" },
+        { id: "shortcuts", label: "Shortcuts" },
+      ]
+    : [...SETTINGS_SECTIONS, { id: "permissions", label: "Access" }];
+  const section =
+    initialTab === "permissions"
+      ? "permissions"
+      : (initialTab ?? (personal ? "appearance" : "overview"));
+  const current = SETTINGS_SECTIONS.find((item) => item.id === section);
+  return (
+    <>
+      <span role="status" className="sr-only">
+        Loading settings data
+      </span>
+      <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <TextField
+            label="Search settings"
+            type="search"
+            value=""
+            placeholder="Find a setting…"
+            disabled
+            onChange={() => undefined}
+          />
+        </div>
+        <Toggle
+          label="Modified only"
+          checked={false}
+          disabled
+          onCheckedChange={() => undefined}
+        />
+      </div>
+      <Separator />
+      <Tabs
+        value={section}
+        onValueChange={() => undefined}
+        className="gap-0 sm:grid sm:grid-cols-[190px_minmax(0,1fr)]"
+      >
+        <div className="px-5 pt-3 sm:hidden">
+          <Choice
+            label="Settings section"
+            value={section}
+            disabled
+            onChange={() => undefined}
+          >
+            {sections.map((item) => (
+              <NativeSelectOption key={item.id} value={item.id}>
+                {item.label}
+              </NativeSelectOption>
+            ))}
+          </Choice>
+        </div>
+        <TabsList
+          aria-label="Settings sections"
+          className="hidden max-w-full items-stretch justify-start sm:sticky sm:top-0 sm:my-4 sm:ml-6 sm:flex sm:flex-col sm:self-start"
+        >
+          {sections.map((item) => (
+            <TabsTrigger
+              key={item.id}
+              value={item.id}
+              disabled
+              className="shrink-0 justify-start whitespace-nowrap sm:whitespace-normal"
+            >
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <div className="min-w-0 px-5 py-4 sm:px-6">
+          {overview ? (
+            <div inert>{overview}</div>
+          ) : section === "permissions" && !personal ? (
+            <CommsAccessSkeleton />
+          ) : section === "appearance" && personal ? (
+            <>
+              <h3 className="text-sm font-semibold">Appearance</h3>
+              <div className="mt-3">
+                <CommsAppearanceSkeleton />
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className="text-sm font-semibold">
+                {sections.find((item) => item.id === section)?.label ??
+                  "Settings"}
+              </h3>
+              {current && (
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {current.description}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </Tabs>
+    </>
+  );
 }
 
 export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
@@ -171,31 +293,41 @@ export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
         onClose={props.onClose}
       >
         <div className="p-5">
-          <Alert
-            role={error || admission.data === false ? "alert" : "status"}
-            variant={
-              error || admission.data === false ? "destructive" : "default"
-            }
-          >
-            {error
-              ? "Settings data could not be loaded. Try again."
-              : admission.data === false
-                ? "You cannot manage these settings."
-                : "Loading settings data…"}
-          </Alert>
-          {error && (
-            <Action
-              onClick={() => {
-                admission.reload();
-                if (detail.isError) void detail.refetch();
-                if (!personal && admission.data) {
-                  if (locks.error) locks.reload();
-                  if (catalogStatus === "error") retryCatalog?.();
-                }
-              }}
-            >
-              Try again
-            </Action>
+          {error || admission.data === false ? (
+            <>
+              <Alert role="alert" variant="destructive">
+                {error
+                  ? "Settings data could not be loaded. Try again."
+                  : "You cannot manage these settings."}
+              </Alert>
+              {error && (
+                <Action
+                  onClick={() => {
+                    admission.reload();
+                    if (detail.isError) void detail.refetch();
+                    if (!personal && admission.data) {
+                      if (locks.error) locks.reload();
+                      if (catalogStatus === "error") retryCatalog?.();
+                    }
+                  }}
+                >
+                  Try again
+                </Action>
+              )}
+            </>
+          ) : props.overview ? (
+            <>
+              <span role="status" className="sr-only">
+                Loading settings data
+              </span>
+              <div inert>{props.overview}</div>
+            </>
+          ) : (
+            <SettingsLoadingPanel
+              personal={personal}
+              initialTab={props.initialTab}
+              overview={props.overview}
+            />
           )}
         </div>
       </ConfigurationFrame>

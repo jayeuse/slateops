@@ -16,7 +16,9 @@ import {
   useCommsRead,
 } from "../state/runtime";
 import { ConfigurationFrame } from "./configuration-frame";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { ToolAdvanced } from "./tool-advanced";
+import { CommsExportJobsSkeleton } from "./comms-skeletons";
 import { TextField } from "./message-shared";
 import type { CommsToolsDialogProps } from "./tools-dialog";
 import { useErrorText } from "@/lib/use-error-text";
@@ -255,29 +257,37 @@ export function ExportTools({
             Start export
           </Button>
         </DisabledReason>
-        {resource.data?.map((job) => (
-          <section
-            key={job.id}
-            aria-label="Export job"
-            className="flex flex-wrap items-center gap-3 border-t py-3"
-          >
-            <p className="text-sm">
-              Requested {job.request.format.toUpperCase()} · {job.status}
-            </p>
-            {job.status === "succeeded" && (
-              <Button
-                variant="outline"
-                disabled={isPending()}
-                onClick={() => void download(job.id)}
-              >
-                Download export
-              </Button>
-            )}
-            <p role="status" className="text-muted-foreground text-sm">
-              {waitingExport === job.id ? "Waiting for the server…" : ""}
-            </p>
-          </section>
-        ))}
+        <LoadingRegion
+          loading={
+            resource.status === "loading" && !resource.data && !resource.error
+          }
+          label="Loading exports"
+          skeleton={<CommsExportJobsSkeleton seed={91} />}
+        >
+          {resource.data?.map((job) => (
+            <section
+              key={job.id}
+              aria-label="Export job"
+              className="flex flex-wrap items-center gap-3 border-t py-3"
+            >
+              <p className="text-sm">
+                Requested {job.request.format.toUpperCase()} · {job.status}
+              </p>
+              {job.status === "succeeded" && (
+                <Button
+                  variant="outline"
+                  disabled={isPending()}
+                  onClick={() => void download(job.id)}
+                >
+                  Download export
+                </Button>
+              )}
+              <p role="status" className="text-muted-foreground text-sm">
+                {waitingExport === job.id ? "Waiting for the server…" : ""}
+              </p>
+            </section>
+          ))}
+        </LoadingRegion>
         <ToolAdvanced tool="export">
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">

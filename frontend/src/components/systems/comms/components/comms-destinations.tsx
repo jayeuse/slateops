@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { useCommsRead } from "../state/runtime";
 import { complete } from "../state/workspace-view";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
@@ -11,6 +12,7 @@ import type { NavigationState } from "../state/use-comms-navigation";
 import type { Thread } from "../domain/view-model";
 import { ConversationCounts } from "./conversation-row";
 import { CommsThreadList } from "./thread-list";
+import { CommsThreadRowsSkeleton } from "./comms-skeletons";
 
 function ActivityView({ navigation }: { navigation: NavigationState }) {
   const { rows } = useCommsSidebar();
@@ -31,7 +33,16 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
         </Button>
       </Alert>
     );
-  if (!activity.data) return <p role="status">Loading activity…</p>;
+  if (!activity.data)
+    return (
+      <LoadingRegion
+        loading
+        label="Loading activity"
+        skeleton={<CommsThreadRowsSkeleton rows={5} seed={11} />}
+      >
+        <span />
+      </LoadingRegion>
+    );
   const visible = activity.data.filter((notice) =>
     rows.some((row) => row.conversation.id === notice.conversation_id),
   );
@@ -108,7 +119,13 @@ function BrowseView({ select }: { select: (id: string) => void }) {
           </Button>
         </Alert>
       ) : !channels ? (
-        <p role="status">Loading channels…</p>
+        <LoadingRegion
+          loading
+          label="Loading channels"
+          skeleton={<CommsThreadRowsSkeleton rows={6} seed={21} />}
+        >
+          <span />
+        </LoadingRegion>
       ) : (
         <div className="flex flex-col gap-2">
           {channels.map((channel) => (

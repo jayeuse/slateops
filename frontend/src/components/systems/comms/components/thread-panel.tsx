@@ -26,8 +26,10 @@ import {
 import { z } from "zod";
 import { useCommsDraftValue } from "../state/draft-values";
 import { Action, Toggle } from "../../shared/components/ui";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { MessageTimeline } from "./message-timeline";
 import { MessageComposer } from "./message-composer";
+import { CommsTimelineSkeleton } from "./comms-skeletons";
 import type {
   CommsAsyncResult,
   MessageDraft,
@@ -271,11 +273,6 @@ export function ThreadPanel({
         <MessageScroller className="min-h-0 flex-1">
           <MessageScrollerViewport ref={list} aria-label="Thread messages">
             <MessageScrollerContent className="gap-0 pb-4">
-              {history.loading && (
-                <p role="status" className="p-3 text-sm">
-                  Loading replies…
-                </p>
-              )}
               {history.error && (
                 <Alert variant="destructive" reference={history.reference}>
                   {history.error}
@@ -285,30 +282,38 @@ export function ThreadPanel({
               {history.page?.pagination.has_older && (
                 <Action onClick={history.older}>Load older replies</Action>
               )}
-              <MessageTimeline
-                editRequest={editRequest}
-                visibleMessages={replies}
-                allMessages={[...allMessages, ...replies, ...history.quotes]}
-                records={loadedRecords}
-                threads={[]}
-                highlightedId={highlightedId}
-                mutable={canPost && !pending}
-                {...identity}
-                onMessageTool={onMessageTool}
-                onChange={(id, patch) =>
-                  messageOperations().changeMessage(id, patch)
+              <LoadingRegion
+                loading={history.loading && !replies.length && !history.error}
+                label="Loading replies"
+                skeleton={
+                  <CommsTimelineSkeleton rows={4} seed={41} className="px-2" />
                 }
-                onDelete={(id) => messageOperations().deleteMessage(id)}
-                onReply={(item) => {
-                  setReplyingTo(item);
-                  requestAnimationFrame(() =>
-                    document.getElementById(`composer-${thread.id}`)?.focus(),
-                  );
-                }}
-                onThread={onThread}
-                onJump={onJump}
-                onDirect={onDirect}
-              />
+              >
+                <MessageTimeline
+                  editRequest={editRequest}
+                  visibleMessages={replies}
+                  allMessages={[...allMessages, ...replies, ...history.quotes]}
+                  records={loadedRecords}
+                  threads={[]}
+                  highlightedId={highlightedId}
+                  mutable={canPost && !pending}
+                  {...identity}
+                  onMessageTool={onMessageTool}
+                  onChange={(id, patch) =>
+                    messageOperations().changeMessage(id, patch)
+                  }
+                  onDelete={(id) => messageOperations().deleteMessage(id)}
+                  onReply={(item) => {
+                    setReplyingTo(item);
+                    requestAnimationFrame(() =>
+                      document.getElementById(`composer-${thread.id}`)?.focus(),
+                    );
+                  }}
+                  onThread={onThread}
+                  onJump={onJump}
+                  onDirect={onDirect}
+                />
+              </LoadingRegion>
               {history.page?.pagination.has_newer && (
                 <Action onClick={history.newer}>Load newer replies</Action>
               )}

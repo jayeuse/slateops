@@ -20,6 +20,7 @@ import {
   type ConfirmActionRequest,
 } from "./confirm-action-dialog";
 import { CommsThreadList } from "./thread-list";
+import { SkeletonInput } from "@/components/ui/skeleton-parts";
 import type { ChannelDialog as ChannelEditor } from "./channel-dialog";
 import type { CommsSettingsDialog as SettingsEditor } from "./settings-dialog";
 import {
@@ -55,19 +56,23 @@ export function preloadChannelEditor() {
   void loadChannelEditor().catch(() => undefined);
 }
 
-/** The dialog frame shown at once while a dialog's code loads. */
+/** The dialog frame shown at once while a dialog's code loads: the real title
+ *  plus the editor's static labels with real disabled field shells. Labels
+ *  stay honest because the editor kind is known before its chunk arrives. */
 function DialogLoading({
   title,
   status,
   opener,
   onClose,
   className,
+  editor,
 }: {
   title: string;
   status: string;
   opener?: HTMLElement | null;
   onClose: () => void;
   className?: string;
+  editor?: "channel" | "category";
 }) {
   return (
     <Dialog
@@ -84,9 +89,41 @@ function DialogLoading({
         <DialogTitle className="border-b px-5 py-4 sm:px-6">
           {title}
         </DialogTitle>
-        <p role="status" className="text-muted-foreground px-5 py-4 text-sm">
+        <span role="status" className="sr-only">
           {status}
-        </p>
+        </span>
+        <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-6">
+          {editor ? (
+            <>
+              <div className="flex min-w-0 flex-col gap-2">
+                <span className="text-sm font-medium">
+                  {editor === "channel" ? "Channel name" : "Category name"}
+                </span>
+                <SkeletonInput width="55%" />
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <span className="text-sm font-medium">Department</span>
+                <SkeletonInput width="40%" />
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <span className="text-sm font-medium">Category</span>
+                <SkeletonInput width="45%" />
+              </div>
+              {editor === "channel" && (
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span className="text-sm font-medium">Channel topic</span>
+                  <SkeletonInput width="70%" />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <SkeletonInput width="50%" />
+              <SkeletonInput width="65%" />
+              <SkeletonInput width="45%" />
+            </>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -306,6 +343,7 @@ export function CommsDialogs({
               opener={state.editor.opener}
               onClose={() => state.setEditor(null)}
               className={largeDialog}
+              editor={state.editor.kind}
             />
           }
         >

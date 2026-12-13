@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CommsSearchSkeleton } from "./comms-skeletons";
 import { searchRequestSchema } from "../contract/schemas";
 import type { SearchHit, SearchRequest } from "../contract/types";
 import { useCommsClient } from "../state/client-context";
@@ -426,10 +426,8 @@ export default function CommsSearch({
           loading={!!activeRequest && results.status === "loading"}
           label="Searching messages"
           skeleton={
-            <div className="flex flex-col gap-4 py-3">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
+            <div className="flex flex-col gap-2 py-3">
+              <CommsSearchSkeleton rows={4} seed={5} />
             </div>
           }
         >

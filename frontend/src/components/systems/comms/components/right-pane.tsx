@@ -1,5 +1,9 @@
 "use client";
+import { X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { LoadingRegion } from "@/components/ui/loading-region";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -10,6 +14,7 @@ import { Action } from "../../shared/components/ui";
 import dynamic from "next/dynamic";
 import { MembersPanel } from "./ui";
 import { RecordPanel } from "./record-panel";
+import { CommsComposerFrame, CommsTimelineSkeleton } from "./comms-skeletons";
 import type { CommsDialogsState } from "./comms-dialogs";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import type { NavigationState } from "../state/use-comms-navigation";
@@ -105,9 +110,40 @@ export function RightPane({
     );
   if (threadLoading)
     return (
-      <p role="status" className="text-muted-foreground p-4 text-sm">
-        Loading thread…
-      </p>
+      <LoadingRegion
+        loading
+        label="Loading thread"
+        skeleton={
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">
+              <Skeleton className="size-4 shrink-0" />
+              <Skeleton className="h-4 min-w-0 flex-1" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Back to messages"
+                onClick={() => navigation.setThreadId("")}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
+            <div className="bg-muted shadow-well shrink-0 border-b px-4 py-3">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="mt-2 h-4 w-full" />
+            </div>
+            <div className="min-h-0 flex-1 px-2">
+              <CommsTimelineSkeleton rows={4} seed={51} />
+            </div>
+            <div className="shrink-0 border-t p-3">
+              <CommsComposerFrame />
+            </div>
+          </div>
+        }
+        className="h-full min-h-0"
+      >
+        <span />
+      </LoadingRegion>
     );
   if (navigation.recordId && (!record || !canView))
     return (

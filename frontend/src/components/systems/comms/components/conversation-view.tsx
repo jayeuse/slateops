@@ -15,7 +15,9 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Alert } from "@/components/ui/alert";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { Action } from "../../shared/components/ui";
+import { CommsTimelineSkeleton } from "./comms-skeletons";
 import { MessageTimeline, MessageComposer } from "./ui";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import type { NavigationState } from "../state/use-comms-navigation";
@@ -303,6 +305,14 @@ export function ConversationView({
                 Retry history
               </Action>
             </Empty>
+          ) : history.loading && !history.messages.length && !history.error ? (
+            <LoadingRegion
+              loading
+              label="Loading messages"
+              skeleton={<CommsTimelineSkeleton rows={7} seed={31} />}
+            >
+              <span />
+            </LoadingRegion>
           ) : (
             <MessageTimeline
               header={

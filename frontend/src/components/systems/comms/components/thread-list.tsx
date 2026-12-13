@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LoadingRegion } from "@/components/ui/loading-region";
 
 import { Action } from "../../shared/components/ui";
+import { CommsThreadRowsSkeleton } from "./comms-skeletons";
 
 export type CommsThreadFilter = "active" | "inactive";
 
@@ -60,30 +62,32 @@ export function CommsThreadList({
         <ToggleGroupItem value="active">Active</ToggleGroupItem>
         <ToggleGroupItem value="inactive">Resolved</ToggleGroupItem>
       </ToggleGroup>
-      <div className="flex flex-col gap-1">
-        {visibleItems.map((item) => (
-          <Action
-            type="button"
-            key={item.id}
-            className="h-auto w-full flex-col items-start gap-1 p-3 text-left whitespace-normal"
-            onClick={() => onSelect(item)}
-          >
-            <span className="line-clamp-2 text-sm">{item.title}</span>
-            <span className="text-muted-foreground text-xs">
-              {item.metadata}
-            </span>
-          </Action>
-        ))}
-        {visibleItems.length === 0 && loading ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            Loading threads…
-          </p>
-        ) : visibleItems.length === 0 ? (
-          <Empty>
-            <EmptyDescription>{emptyDescription}</EmptyDescription>
-          </Empty>
-        ) : null}
-      </div>
+      <LoadingRegion
+        loading={visibleItems.length === 0 && !!loading}
+        label="Loading threads"
+        skeleton={<CommsThreadRowsSkeleton rows={4} seed={2} />}
+      >
+        <div className="flex flex-col gap-1">
+          {visibleItems.map((item) => (
+            <Action
+              type="button"
+              key={item.id}
+              className="h-auto w-full flex-col items-start gap-1 p-3 text-left whitespace-normal"
+              onClick={() => onSelect(item)}
+            >
+              <span className="line-clamp-2 text-sm">{item.title}</span>
+              <span className="text-muted-foreground text-xs">
+                {item.metadata}
+              </span>
+            </Action>
+          ))}
+          {visibleItems.length === 0 && (
+            <Empty>
+              <EmptyDescription>{emptyDescription}</EmptyDescription>
+            </Empty>
+          )}
+        </div>
+      </LoadingRegion>
     </>
   );
 }
