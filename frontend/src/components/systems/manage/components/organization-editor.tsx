@@ -318,7 +318,7 @@ export function OrganizationEditor({
                         <SkeletonMark size={32} />
                         <FilePickerButton
                           id="organization-logo-file"
-                          aria-label="Organization logo"
+                          aria-label="Organization logo, loading"
                           accept=".png,.jpg,.jpeg,image/png,image/jpeg"
                           disabled
                           onFiles={() => undefined}
