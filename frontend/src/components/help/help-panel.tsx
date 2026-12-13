@@ -282,7 +282,7 @@ export function HelpPanel() {
             <GuardedWorkspaceLink
               href="/settings#look"
               onAcceptedNavigate={() => setOpen(false)}
-              className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center rounded-md text-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
+              className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center rounded-md text-sm underline underline-offset-4 focus-visible:outline-2"
             >
               Open Account settings
             </GuardedWorkspaceLink>
