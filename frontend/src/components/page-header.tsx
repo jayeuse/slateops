@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function PageHeader({
   title,
@@ -8,8 +9,12 @@ export function PageHeader({
   leading,
   badges,
   className,
+  titleLoading = false,
 }: {
+  /** Ignored while `titleLoading`. */
   title: string;
+  /** The title is data still on its way: a bar holds the heading's line. */
+  titleLoading?: boolean;
   description?: ReactNode;
   actions?: ReactNode;
   /** A mark before the title, such as a department's color. */
@@ -18,7 +23,19 @@ export function PageHeader({
   badges?: ReactNode;
   className?: string;
 }) {
-  const heading = (
+  const heading = titleLoading ? (
+    // The invisible character gives the bar the heading's real line height.
+    <h1
+      data-slot="page-title"
+      aria-hidden="true"
+      className="relative text-2xl leading-tight sm:text-[1.875rem]"
+    >
+      <span className="invisible">&nbsp;</span>
+      <span className="absolute inset-x-0 inset-y-1 block">
+        <Skeleton className="h-full w-64 max-w-full" />
+      </span>
+    </h1>
+  ) : (
     <h1
       data-slot="page-title"
       className={cn(

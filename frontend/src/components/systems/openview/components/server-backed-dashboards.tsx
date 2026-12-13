@@ -646,11 +646,16 @@ export default function ServerBackedDashboards() {
   });
   const hasArchived = (archivedList.data?.items.length ?? 0) > 0;
 
+  // While the dashboard is unknown the header shows data placeholders only:
+  // no title, no actions.
+  const headerLoading = !shown && !edit && resource.loading;
   const headerActions = edit ? null : !shown ? (
-    <Button type="button" variant="ghost" className="min-h-11" disabled>
-      <RefreshCw aria-hidden="true" />
-      Refresh
-    </Button>
+    headerLoading ? null : (
+      <Button type="button" variant="ghost" className="min-h-11" disabled>
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </Button>
+    )
   ) : (
     <>
       <Button
@@ -720,6 +725,7 @@ export default function ServerBackedDashboards() {
       <div className="shrink-0">
         <PageHeader
           title={title}
+          titleLoading={headerLoading}
           description={
             meta ? (
               <span className="tabular-nums">{meta}</span>

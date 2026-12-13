@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/page-header";
 import {
   SkeletonAvatar,
   SkeletonBadge,
@@ -1159,6 +1160,30 @@ export function DashboardLoadingGrid({ seed = 97 }: { seed?: number }) {
           seed={seed + 40}
         />
       </DashboardLoadingCard>
+    </div>
+  );
+}
+
+/**
+ * The dashboard page while its edition is read: the header's title and
+ * subtitle as bars (both are data), no actions, then the card grid.
+ */
+export function DashboardPendingFrame() {
+  return (
+    <div
+      aria-hidden="true"
+      className="openview-ui slim-ui flex min-h-0 min-w-0 flex-col xl:flex-1"
+    >
+      <div className="shrink-0">
+        <PageHeader
+          title=""
+          titleLoading
+          description={<Skeleton className="h-5 w-72 max-w-full" />}
+        />
+      </div>
+      <div className="flex min-h-0 flex-col xl:flex-1 [&>div]:xl:flex-1">
+        <DashboardLoadingGrid />
+      </div>
     </div>
   );
 }

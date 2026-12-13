@@ -1,7 +1,7 @@
 "use client";
 
 import { EditionGate } from "../../shared/components/edition-gate";
-import { DashboardLoadingGrid } from "./openview-skeletons";
+import { DashboardPendingFrame } from "./openview-skeletons";
 import { lazy, Suspense } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
@@ -51,7 +51,7 @@ function OpenViewRouteContent() {
     content = (
       <EditionGate
         feature="dashboards"
-        pending={<DashboardLoadingGrid />}
+        pending={<DashboardPendingFrame />}
         pendingLabel="Loading the dashboard…"
       >
         <ServerBackedDashboards />
