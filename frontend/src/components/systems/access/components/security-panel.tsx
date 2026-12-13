@@ -7,7 +7,7 @@ import { type MouseEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { AccessToolbar, FilterSelect } from "./access-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import { SessionsTableSkeleton } from "./table-skeleton";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -361,7 +361,7 @@ export function SecurityPanel({
       <LoadingRegion
         loading={sessions.status === "loading"}
         label="Loading sessions…"
-        skeleton={<TableSkeleton columns={4} rows={4} />}
+        skeleton={<SessionsTableSkeleton />}
         className="access-fill"
       >
         {page ? (

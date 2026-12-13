@@ -35,7 +35,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { usePeopleSearch } from "../hooks/use-people-search";
 import { ApiError } from "@/lib/api";
 import { type WorkspaceRegion } from "@/lib/date-time";
@@ -69,7 +68,10 @@ import {
   initialSecurityEventFilters as initialFilters,
   type SecurityEventFilters as Filters,
 } from "./security-events-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import {
+  SecurityEventFactsSkeleton,
+  SecurityEventsTableSkeleton,
+} from "./table-skeleton";
 import { apiErrorReference } from "@/lib/api-errors";
 
 type Detail =
@@ -407,7 +409,7 @@ export function SecurityEventsView({
         <LoadingRegion
           loading={!denied && events.isPending}
           label="Loading security events…"
-          skeleton={<TableSkeleton columns={3} />}
+          skeleton={<SecurityEventsTableSkeleton />}
           className="manage-fill"
         >
           {page && page.items.length === 0 ? (
@@ -565,12 +567,7 @@ export function SecurityEventsView({
               <LoadingRegion
                 loading={detail?.status === "loading"}
                 label="Loading event details…"
-                skeleton={
-                  <div className="space-y-3 py-4">
-                    <Skeleton className="h-8 w-2/3" />
-                    <Skeleton className="h-36 w-full" />
-                  </div>
-                }
+                skeleton={<SecurityEventFactsSkeleton />}
               >
                 {selectedEvent ? (
                   <SecurityEventFacts

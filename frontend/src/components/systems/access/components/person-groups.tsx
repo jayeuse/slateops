@@ -7,6 +7,8 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Skeleton } from "@/components/ui/skeleton";
+import { skeletonWidth } from "@/components/ui/skeleton-parts";
 import { SearchSelect } from "@/components/ui/search-select";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 
@@ -199,9 +201,27 @@ export function PersonGroups({
         Groups
       </h3>
       {!membership || membership.loading ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading groups…
-        </p>
+        <>
+          <span role="status" className="sr-only">
+            Loading groups…
+          </span>
+          <ul
+            aria-hidden="true"
+            className="divide-border rounded-concentric bg-popover divide-y border px-3 shadow-xs"
+          >
+            {Array.from({ length: 2 }, (_, row) => (
+              <li
+                key={row}
+                className="flex min-h-15 min-w-0 items-center gap-3 py-2"
+              >
+                <Skeleton
+                  className="h-4 min-w-0 flex-1"
+                  style={{ width: skeletonWidth(17, row, 96, 168) }}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : !listed ? null : groups.length ? (
         <ul
           aria-label="Groups"

@@ -6,6 +6,8 @@ import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { skeletonWidth } from "@/components/ui/skeleton-parts";
 
 import {
   GROUP_MEMBER_LIMIT,
@@ -233,7 +235,35 @@ export function GroupMemberPicker({
             A group can have up to {GROUP_MEMBER_LIMIT} members.
           </p>
         ) : null}
-        {matches.length ? (
+        {remote.loading ? (
+          <>
+            <span role="status" className="sr-only">
+              Loading people…
+            </span>
+            <ul
+              aria-hidden="true"
+              className="rounded-concentric bg-popover divide-y border shadow-xs"
+            >
+              {Array.from({ length: 3 }, (_, row) => (
+                <li
+                  key={row}
+                  className="flex min-h-14 min-w-0 items-center gap-3 px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton
+                      className="h-4"
+                      style={{ width: skeletonWidth(121, row, 96, 168) }}
+                    />
+                    <Skeleton
+                      className="h-3"
+                      style={{ width: skeletonWidth(122, row, 120, 200) }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : matches.length ? (
           <ul
             aria-label="People to add"
             className="rounded-concentric bg-popover divide-y border shadow-xs"
@@ -270,11 +300,6 @@ export function GroupMemberPicker({
               : "Everyone who can join is already in this group."}
           </p>
         )}
-        {remote.loading ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            Loading people…
-          </p>
-        ) : null}
         {remote.error ? (
           <div role="alert" className="space-y-2 text-sm">
             <p>{remote.error}</p>

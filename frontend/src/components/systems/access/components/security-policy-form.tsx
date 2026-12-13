@@ -75,11 +75,12 @@ const hideNumberSpinners =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 /**
  * Label-left rows (Access slim controls): from 768px a muted label column
- * and the control on the right; phones stack the label above.
+ * and the control on the right; phones stack the label above. Exported for
+ * the loading frame, which mirrors these rows while the policy loads.
  */
-const rowClassName =
+export const rowClassName =
   "min-w-0 md:grid md:min-h-10 md:grid-cols-[13rem_minmax(0,1fr)] md:items-center md:gap-x-4 md:gap-y-1";
-const rowLabelClassName = "md:text-muted-foreground";
+export const rowLabelClassName = "md:text-muted-foreground";
 const rowNoteClassName = "md:col-start-2";
 /** A group note or list that sits in the field column (label + gap). */
 const fieldColumnClassName = "md:pl-56";

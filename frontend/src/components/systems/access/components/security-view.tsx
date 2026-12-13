@@ -12,8 +12,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Dialog,
   DialogContent,
@@ -70,7 +79,11 @@ import {
   type ConfirmState,
 } from "./security-dialogs";
 import { SecurityPanel } from "./security-panel";
-import { SecurityPolicyForm } from "./security-policy-form";
+import {
+  rowClassName,
+  rowLabelClassName,
+  SecurityPolicyForm,
+} from "./security-policy-form";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { useErrorText } from "@/lib/use-error-text";
@@ -916,17 +929,26 @@ export function SecurityView({
               ) : null}
             </div>
             <p className="text-muted-foreground mt-1 text-sm tabular-nums">
-              {summary
-                ? summary.map((part, index) => (
-                    // Each part stays whole, so a phone wraps between parts.
-                    <span key={part}>
-                      {index > 0 ? " · " : null}
-                      <span className="whitespace-nowrap">{part}</span>
-                    </span>
-                  ))
-                : securityQuery.isPending && !securityDenied
-                  ? "Loading policy…"
-                  : "Account policy unavailable"}
+              {summary ? (
+                summary.map((part, index) => (
+                  // Each part stays whole, so a phone wraps between parts.
+                  <span key={part}>
+                    {index > 0 ? " · " : null}
+                    <span className="whitespace-nowrap">{part}</span>
+                  </span>
+                ))
+              ) : securityQuery.isPending && !securityDenied ? (
+                <span
+                  className="flex flex-wrap items-center gap-x-2"
+                  aria-hidden="true"
+                >
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-5 w-24" />
+                </span>
+              ) : (
+                "Account policy unavailable"
+              )}
             </p>
             {/* Inline text, so a phone wraps between words and keeps the
                 action with its separator. */}
@@ -1062,7 +1084,99 @@ export function SecurityView({
               </Alert>
             ) : null}
             {securityQuery.isPending && !securityDenied ? (
-              <p role="status">Loading account policy…</p>
+              <>
+                <span role="status" className="sr-only">
+                  Loading account policy…
+                </span>
+                {/* The form's shells while its values load: real labels and
+                    real disabled controls, no Save until there is a draft. */}
+                <div aria-hidden="true" className="flex min-w-0 flex-col gap-3">
+                  <div
+                    role="group"
+                    aria-label="Two-step required"
+                    className={rowClassName}
+                  >
+                    <span
+                      data-slot="field-label"
+                      className={cn("text-sm font-medium", rowLabelClassName)}
+                    >
+                      Two-step required
+                    </span>
+                    <div className="flex min-w-0 flex-wrap gap-x-5">
+                      {["Administrators", "Members", "Guests"].map((role) => (
+                        <Field key={role}>
+                          <FieldLabel
+                            htmlFor={`policy-skeleton-${role}`}
+                            className="flex min-h-11 items-center gap-2 font-normal xl:min-h-8"
+                          >
+                            <Checkbox
+                              id={`policy-skeleton-${role}`}
+                              defaultChecked={false}
+                              disabled
+                              tabIndex={-1}
+                            />
+                            <span>{role}</span>
+                          </FieldLabel>
+                        </Field>
+                      ))}
+                    </div>
+                    <p className="text-muted-foreground text-sm md:col-start-2">
+                      Roles that must use an authenticator app.
+                    </p>
+                  </div>
+                  <Field className={rowClassName}>
+                    <FieldLabel
+                      htmlFor="policy-skeleton-grace"
+                      className={rowLabelClassName}
+                    >
+                      Days to set up two-step
+                    </FieldLabel>
+                    <Input
+                      id="policy-skeleton-grace"
+                      type="number"
+                      defaultValue=""
+                      disabled
+                      tabIndex={-1}
+                      className="min-h-11 w-full md:w-28"
+                    />
+                    <p className="text-muted-foreground text-sm md:col-start-2">
+                      0 means right away.
+                    </p>
+                  </Field>
+                  <Field className={rowClassName}>
+                    <FieldLabel
+                      htmlFor="policy-skeleton-timeout"
+                      className={rowLabelClassName}
+                    >
+                      Session timeout
+                    </FieldLabel>
+                    <NativeSelect
+                      id="policy-skeleton-timeout"
+                      defaultValue=""
+                      disabled
+                      tabIndex={-1}
+                      className="w-full md:w-48 [&_select]:min-h-11"
+                    >
+                      <NativeSelectOption value="">Loading…</NativeSelectOption>
+                    </NativeSelect>
+                  </Field>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    onClick={closePolicy}
+                  >
+                    Cancel
+                  </Button>
+                  <DisabledReason stable reason="No changes to save.">
+                    <Button type="button" className="min-h-11" disabled>
+                      Save settings
+                    </Button>
+                  </DisabledReason>
+                </div>
+              </>
             ) : null}
             {securityDenied ||
             securityQuery.isError ||

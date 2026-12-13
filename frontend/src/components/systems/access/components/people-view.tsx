@@ -57,7 +57,7 @@ import {
 import type { AccessDirectoryUser } from "../state/api";
 import { AccessHeaderActions } from "./access-header-actions";
 import { AccessToolbar } from "./access-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import { PeopleTableSkeleton } from "./table-skeleton";
 import { hasKeptInvitation, InvitePersonDialog } from "./invite-person-dialog";
 import {
   hasKeptInvitationSettings,
@@ -482,7 +482,7 @@ export function PeopleView() {
       <LoadingRegion
         loading={loading}
         label="Loading people…"
-        skeleton={<TableSkeleton columns={columns.length} />}
+        skeleton={<PeopleTableSkeleton columns={columns} />}
         className="access-fill"
       >
         {page.items.length === 0 ? (

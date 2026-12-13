@@ -8,13 +8,14 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonBadge } from "@/components/ui/skeleton-parts";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -334,8 +335,35 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
       ) : null}
       {!data ? (
         query.isError ? null : (
-          <div aria-busy="true" aria-label="Loading person security">
-            <Skeleton className="h-24 w-full" />
+          <div
+            aria-busy="true"
+            aria-label="Loading person security"
+            className="space-y-5"
+          >
+            <SkeletonBadge width={180} />
+            <section className="space-y-2 border-t pt-4">
+              <h4 className="font-medium">Recovery email</h4>
+              <Skeleton className="h-4" style={{ width: 200 }} />
+              <Skeleton className="h-4" style={{ width: 160 }} />
+            </section>
+            <section className="space-y-2 border-t pt-4">
+              <h4 className="font-medium">Temporary password</h4>
+              <p className="text-muted-foreground mt-1 text-sm">
+                For when they cannot use email. Their sessions end, and at the
+                next sign-in they choose their own password.
+              </p>
+              <div className="mt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full sm:w-auto"
+                  disabled
+                >
+                  <KeyRound aria-hidden="true" />
+                  Set a temporary password
+                </Button>
+              </div>
+            </section>
             {!query.isFetching && !error ? (
               <Button
                 variant="outline"

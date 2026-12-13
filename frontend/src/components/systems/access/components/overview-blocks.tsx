@@ -31,6 +31,13 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  SkeletonAvatar,
+  SkeletonStatus,
+  SkeletonText,
+  skeletonUnit,
+  skeletonWidth,
+} from "@/components/ui/skeleton-parts";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { cn } from "@/lib/utils";
 
@@ -144,14 +151,190 @@ function Panel({
   );
 }
 
-function RowsSkeleton({ rows, height }: { rows: number; height: string }) {
+// Who's here: the summary sentence, the segmented activity bar on its
+// recessed track, and the legend. The bar's segments and the roster depend on
+// the data, so the bar draws as chart marks and the whole roster block stays
+// hidden until it is known. The legend's seven items are fixed: real swatches
+// and words, with skeleton counts, which are the data.
+function WhoSkeleton() {
+  const segments = [14, 22, 12, 26, 10, 16];
+  const legend: { id: SignInSegmentId; count: number }[] = [
+    { id: "now", count: Math.round(8 + skeletonUnit(6, 0) * 16) },
+    { id: "today", count: Math.round(8 + skeletonUnit(6, 1) * 16) },
+    { id: "week", count: Math.round(8 + skeletonUnit(6, 2) * 16) },
+    { id: "month", count: Math.round(8 + skeletonUnit(6, 3) * 16) },
+    { id: "older", count: Math.round(8 + skeletonUnit(6, 4) * 24) },
+    { id: "never", count: Math.round(8 + skeletonUnit(6, 5) * 16) },
+    { id: "invited", count: Math.round(8 + skeletonUnit(6, 6) * 16) },
+  ];
   return (
-    <div className="divide-y">
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className={cn("flex items-center px-4", height)}>
-          <Skeleton className="h-4 w-full" />
+    <div className="flex min-w-0 flex-col gap-2" aria-hidden="true">
+      <div className="flex min-w-0 flex-col gap-2 xl:min-h-8 xl:flex-row xl:items-center xl:justify-between xl:gap-8">
+        <SkeletonText
+          size="label"
+          lines={1.6}
+          seed={5}
+          className="min-w-0 flex-1 md:hidden"
+        />
+        <SkeletonText
+          size="body"
+          seed={5}
+          width={skeletonWidth(5, 0, 70, 92)}
+          className="hidden min-w-0 flex-1 md:block"
+        />
+      </div>
+      <div className="bg-muted shadow-well flex h-3.5 gap-1 overflow-hidden rounded-sm">
+        {segments.map((share, index) => (
+          <Skeleton
+            key={index}
+            className="h-full rounded-[2px]"
+            style={{ width: `${share}%` }}
+          />
+        ))}
+      </div>
+      <ul className="-mt-1 -ml-2 grid grid-cols-2 gap-x-1 sm:flex sm:flex-wrap">
+        {legend.map((item) => (
+          <li
+            key={item.id}
+            className="flex min-h-11 items-center gap-2 rounded-sm px-2 text-sm whitespace-nowrap xl:min-h-7"
+          >
+            <Swatch id={item.id} className="size-2.5 rounded-[2px]" />
+            <span>{signInSegmentWords[item.id]}</span>{" "}
+            <Skeleton className="h-4 shrink-0" style={{ width: item.count }} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Recent sign-ins: time (day over time), avatar and name, address, and the
+// result dot and word, on the feed's grid.
+function FeedSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="divide-y" aria-hidden="true">
+      {Array.from({ length: rows }, (_, row) => (
+        <div
+          key={row}
+          className="grid min-h-13 grid-cols-[4.5rem_minmax(0,1fr)_6rem] items-center gap-3 px-4 text-sm sm:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_6rem] xl:min-h-10"
+        >
+          <div className="space-y-1 leading-tight">
+            <Skeleton className="h-3 w-10" />
+            <Skeleton
+              className="h-4"
+              style={{ width: skeletonWidth(12, row, 40, 52) }}
+            />
+          </div>
+          <span className="flex min-w-0 items-center gap-2">
+            <SkeletonAvatar size={32} />
+            <Skeleton
+              className="h-4 min-w-0 flex-1"
+              style={{ width: skeletonWidth(13, row, 50, 85) }}
+            />
+          </span>
+          <span className="hidden min-w-0 sm:block">
+            <Skeleton
+              className="h-4"
+              style={{ width: skeletonWidth(14, row, 55, 90) }}
+            />
+          </span>
+          <SkeletonStatus width={skeletonWidth(15, row, 44, 64)} />
         </div>
       ))}
+    </div>
+  );
+}
+
+// Needs attention: the bold count and words, on the row's grid. The toned
+// icon and the ghost verb depend on each item, so those tracks stay empty
+// until the items are known; the "All clear" footer is data text with the
+// real check icon.
+function AttentionSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <ul className="divide-y">
+        {Array.from({ length: 3 }, (_, row) => (
+          <li
+            key={row}
+            className="grid min-h-14 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-1 text-sm xl:min-h-10"
+          >
+            <span />
+            <Skeleton
+              className="h-4 min-w-0"
+              style={{ width: skeletonWidth(25, row, 55, 90) }}
+            />
+            <span />
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-start gap-2 border-t px-4 py-2 text-sm">
+        <Check
+          aria-hidden="true"
+          className="mt-1 size-4 shrink-0 text-[var(--flow-text)]"
+        />
+        <SkeletonText
+          size="label"
+          lines={1.6}
+          seed={27}
+          className="hidden min-w-0 flex-1 md:block"
+        />
+        <SkeletonText
+          size="label"
+          lines={3}
+          seed={27}
+          className="min-w-0 flex-1 md:hidden"
+        />
+      </div>
+    </div>
+  );
+}
+
+// Access by department: the mark and name, the people count, and the level
+// bar on its recessed track, on the department row's grid, with the notes line.
+function DepartmentSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <ul className="divide-y">
+        {Array.from({ length: 6 }, (_, row) => (
+          <li key={row}>
+            <div className="grid min-h-12 grid-cols-[minmax(0,1fr)_3rem_7rem] items-center gap-3 px-4 text-sm sm:grid-cols-[minmax(0,1fr)_4rem_7.5rem] xl:min-h-9">
+              <span className="flex min-w-0 items-center gap-2">
+                <Skeleton className="size-2 shrink-0 rounded-xs" />
+                <Skeleton
+                  className="h-4 min-w-0 flex-1"
+                  style={{ width: skeletonWidth(35, row, 40, 75) }}
+                />
+              </span>
+              <Skeleton
+                className="h-4 tabular-nums"
+                style={{ width: skeletonWidth(36, row, 24, 40) }}
+              />
+              <span
+                className="relative flex h-5 items-center"
+                aria-hidden="true"
+              >
+                <span className="bg-muted shadow-well flex h-2 w-full gap-1 overflow-hidden rounded-[2px]">
+                  {[46, 31, 23].map((share, segment) => (
+                    <Skeleton
+                      key={segment}
+                      className="h-full"
+                      style={{
+                        width: `${Math.round(share * (0.7 + skeletonUnit(37, row * 3 + segment) * 0.4))}%`,
+                      }}
+                    />
+                  ))}
+                </span>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground border-t px-4 py-2 text-xs">
+        <Skeleton
+          className="h-4"
+          style={{ width: skeletonWidth(38, 0, 160, 240) }}
+        />
+      </p>
     </div>
   );
 }
@@ -240,13 +423,7 @@ export function WhoIsHere({
         <LoadingRegion
           loading={state.status === "loading"}
           label="Loading who's here…"
-          skeleton={
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-6 w-full max-w-md xl:h-8" />
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="-mt-1 h-11 w-full xl:h-7" />
-            </div>
-          }
+          skeleton={<WhoSkeleton />}
         >
           {state.status === "ready" ? <Presence data={state.data} /> : null}
         </LoadingRegion>
@@ -540,7 +717,7 @@ export function RecentSignIns({
         <LoadingRegion
           loading={state.status === "loading"}
           label="Loading recent sign-ins…"
-          skeleton={<RowsSkeleton rows={rows} height="h-13 xl:h-10" />}
+          skeleton={<FeedSkeleton rows={rows} />}
         >
           {state.status === "ready" ? (
             state.data.length ? (
@@ -668,14 +845,7 @@ export function NeedsAttention({
         <LoadingRegion
           loading={state.status === "loading"}
           label="Loading what needs attention…"
-          skeleton={
-            <>
-              <RowsSkeleton rows={4} height="h-14 xl:h-10" />
-              <div className="flex h-8 items-center border-t px-4">
-                <Skeleton className="h-4 w-2/3" />
-              </div>
-            </>
-          }
+          skeleton={<AttentionSkeleton />}
         >
           {state.status === "ready" ? (
             <>
@@ -872,7 +1042,7 @@ export function AccessByDepartment({
         <LoadingRegion
           loading={state.status === "loading"}
           label="Loading access by department…"
-          skeleton={<RowsSkeleton rows={4} height="h-12 xl:h-9" />}
+          skeleton={<DepartmentSkeleton />}
         >
           {ready ? (
             ready.rows.length ? (

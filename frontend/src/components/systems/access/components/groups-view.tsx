@@ -47,7 +47,7 @@ import {
 } from "../helpers/groups";
 import { AccessHeaderActions } from "./access-header-actions";
 import { AccessToolbar, FilterSelect } from "./access-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import { GroupsTableSkeleton } from "./table-skeleton";
 import { CreateGroupDialog, hasKeptNewGroup } from "./create-group-dialog";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { AccessLevelBadge } from "./access-level-badge";
@@ -427,7 +427,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
       <LoadingRegion
         loading={loading}
         label="Loading groups…"
-        skeleton={<TableSkeleton columns={3} />}
+        skeleton={<GroupsTableSkeleton columns={columns} />}
         className="access-fill"
       >
         {filtered.length === 0 ? (
