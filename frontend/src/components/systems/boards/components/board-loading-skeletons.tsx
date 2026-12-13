@@ -1,16 +1,37 @@
 "use client";
 
+import { useRef } from "react";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
   SkeletonBadge,
   SkeletonText,
   SkeletonMark,
+  SkeletonFileCard,
+  SkeletonIconButton,
+  SkeletonInput,
+  SkeletonParagraphs,
   skeletonUnit,
   skeletonWidth,
 } from "@/components/ui/skeleton-parts";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { CalendarItem } from "../domain/calendar-items";
+import { NO_FILTERS } from "../domain/kanban";
+import { useCalendarPhone } from "../hooks/use-calendar-media";
+import { SheetRow } from "./board-card-fields";
+import { KanbanToolbar } from "./board-kanban-toolbar";
+import { GanttToolbar } from "./board-gantt-toolbar";
+import { BoardCalendarToolbar } from "./board-calendar-toolbar";
+
+/** Nothing to do: the surrounding skeleton is inert while loading. */
+function ignoreAction(): void {
+  /* skeleton chrome is inert */
+}
 
 /**
  * Shared loading silhouettes for the Boards area. Every skeleton mirrors the
@@ -85,18 +106,24 @@ function KanbanCardSkeleton({ seed, index }: { seed: number; index: number }) {
 }
 
 /**
- * The Kanban board while stages and cards load: the slim toolbar row, then
- * recessed stage columns (the well pair) holding nested task cards. The
- * first column holds the most cards; phones show only it.
+ * The Kanban board while stages and cards load: the real filter toolbar
+ * (inert), then recessed stage columns (the well pair) holding nested task
+ * cards. The first column holds the most cards; phones show only it.
  */
 export function KanbanBoardSkeleton() {
+  const phone = useCalendarPhone();
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <Skeleton className="h-11 w-full sm:w-64 xl:h-8" />
-        <Skeleton className="h-11 w-24 shrink-0 max-sm:hidden xl:h-8" />
-        <Skeleton className="h-11 w-20 shrink-0 max-sm:hidden xl:h-8" />
-        <Skeleton className="ml-auto h-11 w-28 shrink-0 xl:h-8" />
+      <div inert>
+        <KanbanToolbar
+          filters={NO_FILTERS}
+          onFilters={ignoreAction}
+          people={[]}
+          labels={[]}
+          manage={false}
+          phone={phone}
+          onEditLabels={ignoreAction}
+        />
       </div>
       <div className="border-card-edge shadow-card rounded-container grid h-[40rem] grid-cols-1 gap-3 border p-3 md:grid-cols-3 xl:h-full xl:grid-cols-4">
         {KANBAN_CARDS.map((cards, column) => (
@@ -141,16 +168,26 @@ const GANTT_BARS = [
 ];
 
 /**
- * The Gantt panel while cards load: the facts and legend row, the axis, then
- * grouped task rows — a name cell beside a recessed track with staggered
- * timeline bars. Keeps the real grid geometry and row heights.
+ * The Gantt panel while cards load: the real toolbar (inert; only the period
+ * title is data), the facts and legend row, then grouped task rows — a name
+ * cell beside a recessed track with staggered timeline bars. Keeps the real
+ * grid geometry and row heights.
  */
 export function GanttBoardSkeleton() {
+  const phone = useCalendarPhone();
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <SkeletonText size="label" width={120} />
-        <Skeleton className="ml-auto h-11 w-48 xl:h-8" />
+      <div inert>
+        <GanttToolbar
+          title={<SkeletonText size="heading" width={140} />}
+          zoom={phone ? "month" : "quarter"}
+          group="stage"
+          onPrevious={ignoreAction}
+          onNext={ignoreAction}
+          onToday={ignoreAction}
+          onZoom={ignoreAction}
+          onGroup={ignoreAction}
+        />
       </div>
       <section
         aria-label="Gantt"
@@ -255,11 +292,10 @@ export function PostsBoardSkeleton() {
         >
           <div className="flex shrink-0 flex-col gap-2 border-b p-3">
             <div className="flex min-w-0 items-center gap-1">
-              <Skeleton className="h-11 min-w-0 flex-1 xl:h-8" />
-              <Skeleton className="size-11 shrink-0 xl:size-8" />
-              <Skeleton className="size-11 shrink-0 xl:size-8" />
+              <SkeletonInput width="35%" className="min-w-0 flex-1" />
+              <SkeletonIconButton />
+              <SkeletonIconButton />
             </div>
-            <Skeleton className="h-9 w-full" />
           </div>
           <PostListRowsSkeleton />
           <nav
@@ -268,8 +304,26 @@ export function PostsBoardSkeleton() {
           >
             <SkeletonText size="caption" width={64} />
             <span className="flex items-center gap-1">
-              <Skeleton className="size-11 xl:size-8" />
-              <Skeleton className="size-11 xl:size-8" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 xl:size-8"
+                disabled
+                aria-label="Previous page"
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 xl:size-8"
+                disabled
+                aria-label="Next page"
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
             </span>
           </nav>
         </section>
@@ -299,11 +353,10 @@ export function PostPaneSkeleton() {
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6 px-5 py-5">
-        <SkeletonText size="body" lines={5.6} seed={43} />
-        <div className="flex max-w-2xl flex-col gap-2">
-          <SkeletonText size="label" width={48} />
-          <Skeleton className="h-11 w-2/3 xl:h-8" />
-          <Skeleton className="h-11 w-1/2 xl:h-8" />
+        <SkeletonParagraphs paragraphs={[3.75, 2.55]} seed={43} />
+        <div className="flex max-w-2xl flex-col gap-3">
+          <SkeletonFileCard seed={44} />
+          <SkeletonFileCard seed={47} />
         </div>
       </div>
     </article>
@@ -520,14 +573,30 @@ export function CalendarRailSkeleton({
  * The Calendar tab while the workspace date or events load: the toolbar row
  * (title, view switch, search), the rail beside the month grid on wide
  * screens, and a day list on phones.
- */ export function CalendarBoardSkeleton() {
+ */
+export function CalendarBoardSkeleton() {
+  const todayRef = useRef<HTMLButtonElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   return (
     <div className="flex min-w-0 flex-col gap-3 xl:min-h-0 xl:flex-1">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <SkeletonText size="heading" width={160} />
-        <Skeleton className="ml-auto h-11 w-28 xl:h-8" />
-        <Skeleton className="h-11 w-40 max-md:hidden xl:h-8" />
-        <Skeleton className="h-11 w-40 xl:h-8" />
+      <div inert>
+        <BoardCalendarToolbar
+          calendars={null}
+          title={<SkeletonText size="heading" width={160} />}
+          view="month"
+          show="all"
+          showOptions={["all"]}
+          search=""
+          navigation={{ previous: "Previous month", next: "Next month" }}
+          todayRef={todayRef}
+          titleRef={titleRef}
+          onPrevious={ignoreAction}
+          onNext={ignoreAction}
+          onToday={ignoreAction}
+          onView={ignoreAction}
+          onShow={ignoreAction}
+          onSearch={ignoreAction}
+        />
       </div>
       <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:flex-1 min-[90rem]:grid min-[90rem]:grid-cols-[232px_minmax(0,1fr)] min-[90rem]:grid-rows-[minmax(0,1fr)]">
         <aside
@@ -553,7 +622,7 @@ export function CalendarRailSkeleton({
   );
 }
 
-/** The event sheet while an event loads: facts, details, links. */
+/** The event sheet while an event loads: facts, details, attachments. */
 export function EventSheetSkeleton() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -569,23 +638,29 @@ export function EventSheetSkeleton() {
         ))}
       </dl>
       <SkeletonText size="body" lines={3.6} seed={83} />
-      <div className="flex flex-col gap-2">
-        <SkeletonText size="label" width={48} />
-        <Skeleton className="h-11 w-2/3 xl:h-8" />
-        <Skeleton className="h-11 w-1/2 xl:h-8" />
+      <div className="flex flex-col gap-3">
+        <SkeletonFileCard seed={84} />
+        <SkeletonFileCard seed={86} />
       </div>
     </div>
   );
 }
 
-const SHEET_ROW =
-  "grid min-w-0 gap-1 border-b py-2 last:border-b-0 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-4";
-
 /**
- * A card sheet while the card loads: the header, the tab row, then the
- * Details fields, a description block, checklist rows, and activity rows.
+ * A card sheet while the card loads: the header, the real tab row (by card
+ * kind when the board drew it, else the objective tabs), then the Details
+ * fields in real labelled shells, a description, and checklist rows.
  */
-export function CardSheetSkeleton() {
+export function CardSheetSkeleton({
+  kind = "objective",
+}: {
+  /** The card's kind when the board already drew it; else objective tabs. */
+  kind?: "record" | "objective";
+}) {
+  const tabs =
+    kind === "record"
+      ? ["On this board", "Details", "Linked records", "Files", "History"]
+      : ["Details", "Files", "Linked records", "Activity"];
   return (
     <>
       <header className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b p-5 pr-3 sm:flex-nowrap">
@@ -596,61 +671,83 @@ export function CardSheetSkeleton() {
         </div>
       </header>
       <div className="shrink-0 border-b px-5 py-3">
-        <div className="flex max-w-full flex-nowrap gap-1 overflow-hidden">
-          {[96, 64, 110, 72].map((width, tab) => (
-            <Skeleton
-              key={tab}
-              className="h-9 w-24 shrink-0"
-              style={{ width }}
-            />
-          ))}
-        </div>
+        <Tabs defaultValue={tabs[0]}>
+          <TabsList
+            aria-label="Card sections"
+            className="max-w-full flex-nowrap justify-start overflow-x-auto overflow-y-hidden"
+          >
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab} value={tab} disabled className="shrink-0">
+                {tab}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
         <div className="flex flex-col gap-5">
           <div>
-            {["Assignee", "Start", "Due", "Labels"].map((label, row) => (
-              <div key={label} className={SHEET_ROW}>
-                <span className="text-muted-foreground text-sm">{label}</span>
-                <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-                  {row === 0 ? (
-                    <>
-                      <SkeletonAvatar size={24} />
-                      <SkeletonText size="label" width={120} />
-                    </>
-                  ) : row === 3 ? (
-                    <>
-                      <SkeletonBadge shape="pill" width={64} />
-                      <Skeleton className="h-11 w-20 xl:h-8" />
-                    </>
-                  ) : (
-                    <Skeleton className="h-11 w-full max-w-48 xl:h-8" />
-                  )}
-                </div>
-              </div>
-            ))}
+            {kind === "record" ? (
+              <SheetRow label="Stage">
+                <SkeletonInput width="30%" className="w-full max-w-48" />
+              </SheetRow>
+            ) : null}
+            <SheetRow label="Assignee">
+              <SkeletonAvatar size={24} />
+              <SkeletonText size="label" width={120} />
+            </SheetRow>
+            <SheetRow label="Start">
+              <SkeletonInput width="40%" className="w-full max-w-48" />
+            </SheetRow>
+            <SheetRow label="Due">
+              <SkeletonInput width="40%" className="w-full max-w-48" />
+            </SheetRow>
+            <SheetRow label="Labels">
+              <SkeletonBadge shape="pill" width={64} />
+              <SkeletonBadge shape="pill" width={48} />
+            </SheetRow>
           </div>
-          <section aria-label="Description" className="flex flex-col gap-2">
-            <SkeletonText size="label" width={88} />
-            <Skeleton className="min-h-20" />
-          </section>
-          <section aria-label="Checklist" className="flex flex-col gap-2">
-            <SkeletonText size="label" width={120} />
-            {[0, 1, 2].map((item) => (
-              <div
-                key={item}
-                className="flex min-h-11 items-center gap-3 xl:min-h-8"
-              >
-                <Skeleton className="size-4 shrink-0 rounded" />
-                <SkeletonText
-                  size="label"
-                  seed={97}
-                  width={skeletonWidth(97, item, 45, 80)}
-                  className="min-w-0 flex-1"
-                />
-              </div>
-            ))}
-          </section>
+          {kind === "objective" ? (
+            <>
+              <section aria-label="Description" className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">Description</h3>
+                <div className="relative min-w-0">
+                  <Textarea
+                    disabled
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    className="min-h-20"
+                  />
+                  <div className="pointer-events-none absolute inset-0 px-3 py-2">
+                    <SkeletonText size="body" lines={2.6} seed={93} />
+                  </div>
+                </div>
+              </section>
+              <section aria-label="Checklist" className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">Checklist</h3>
+                {[0, 1, 2].map((item) => (
+                  <div
+                    key={item}
+                    className="flex min-h-11 items-center gap-3 xl:min-h-8"
+                  >
+                    <input
+                      type="checkbox"
+                      disabled
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="accent-foreground size-4 shrink-0"
+                    />
+                    <SkeletonText
+                      size="label"
+                      seed={97}
+                      width={skeletonWidth(97, item, 45, 80)}
+                      className="min-w-0 flex-1"
+                    />
+                  </div>
+                ))}
+              </section>
+            </>
+          ) : null}
         </div>
       </div>
     </>
@@ -665,19 +762,30 @@ export function SettingsDetailsSkeleton() {
   return (
     <div className="flex min-w-0 flex-col gap-5" aria-hidden="true">
       <div className="flex flex-col gap-1">
-        {["Name", "Description"].map((label) => (
-          <div
-            key={label}
-            className="grid min-w-0 gap-2 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4"
-          >
-            <span className="text-muted-foreground text-sm sm:pt-2">
-              {label}
-            </span>
-            <Skeleton className="h-11" />
+        <div className="grid min-w-0 gap-2 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+          <span className="text-muted-foreground text-sm sm:pt-2">Name</span>
+          <SkeletonInput width="45%" />
+        </div>
+        <div className="grid min-w-0 gap-2 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+          <span className="text-muted-foreground text-sm sm:pt-2">
+            Description
+          </span>
+          <div className="relative min-w-0">
+            <Textarea
+              disabled
+              aria-hidden="true"
+              tabIndex={-1}
+              className="min-h-20"
+            />
+            <div className="pointer-events-none absolute inset-0 px-3 py-2">
+              <SkeletonText size="body" lines={2.4} seed={95} />
+            </div>
           </div>
-        ))}
+        </div>
         <div className="flex flex-wrap items-center gap-2 pt-2 sm:pl-36">
-          <Skeleton className="h-11 w-32 xl:h-8" />
+          <Button type="button" className="min-h-11 xl:min-h-8" disabled>
+            Save changes
+          </Button>
         </div>
       </div>
     </div>
@@ -704,8 +812,7 @@ export function BoardGroupsSkeleton({
               className="min-w-0 flex-1"
             />
             <span className="flex items-center gap-2">
-              <Skeleton className="h-11 w-28 xl:h-8" />
-              <Skeleton className="h-11 w-20 xl:h-8" />
+              <SkeletonInput width="50%" className="w-28" />
             </span>
           </div>
         </li>

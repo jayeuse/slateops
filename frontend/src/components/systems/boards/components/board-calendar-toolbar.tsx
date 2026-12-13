@@ -55,7 +55,8 @@ export function BoardCalendarToolbar({
   onSearch,
 }: {
   calendars: ReactNode;
-  title: string;
+  /** The period title; a skeleton bar while the date is unknown. */
+  title: ReactNode;
   view: CalendarView;
   show: CalendarShow;
   showOptions: CalendarShow[];

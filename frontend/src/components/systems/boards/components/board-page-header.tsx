@@ -38,7 +38,7 @@ import {
 import { postingReason } from "../domain/post-list";
 
 /** A board's views, in order, each with its icon (BR50). */
-const BOARD_TABS: readonly {
+export const BOARD_TABS: readonly {
   id: BoardSection;
   label: string;
   icon: LucideIcon;

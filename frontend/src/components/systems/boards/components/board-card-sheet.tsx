@@ -155,7 +155,9 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
                 </Button>
               </div>
             ) : state.kind === "loading" ? (
-              <CardSheetSkeleton />
+              <CardSheetSkeleton
+                kind={listed?.kind === "record" ? "record" : "objective"}
+              />
             ) : null}
           </>
         )}

@@ -28,7 +28,11 @@ import {
 } from "../../shared/adapters/invalidation-events";
 import { useInvalidationRefresh } from "../../shared/adapters/use-invalidation-refresh";
 import { Skeleton } from "@/components/ui/skeleton";
-import { linkTabsListClass } from "@/components/ui/link-tabs";
+import {
+  linkTabsIndicatorClass,
+  linkTabsListClass,
+  linkTabsTriggerClass,
+} from "@/components/ui/link-tabs";
 import { cn } from "@/lib/utils";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
@@ -55,7 +59,11 @@ import {
   type BoardGanttParams,
 } from "./server-backed-board-gantt";
 import { BoardDirectory } from "./board-directory";
-import { BoardPageHeader, boardPageTitle } from "./board-page-header";
+import {
+  BoardPageHeader,
+  boardPageTitle,
+  BOARD_TABS,
+} from "./board-page-header";
 import {
   CalendarBoardSkeleton,
   GanttBoardSkeleton,
@@ -105,19 +113,41 @@ function BoardsLoadingHeader({
             </span>
           ) : undefined
         }
-        actions={
-          placeholders ? (
-            <span aria-hidden="true" className="contents">
-              <Skeleton className="h-11 w-28 xl:h-8" />
-              <Skeleton className="h-11 w-24 xl:h-8" />
-            </span>
-          ) : undefined
-        }
       />
       {placeholders ? (
-        <div aria-hidden="true" className={cn(linkTabsListClass, "mb-3")}>
-          <Skeleton className="min-h-11 w-40 xl:min-h-7" />
-        </div>
+        <nav
+          aria-label="Board views"
+          data-slot="tabs-list"
+          className={cn(linkTabsListClass, "mb-3")}
+        >
+          {BOARD_TABS.map((tab) => {
+            // Posts opens by default; the board is still unknown, so the
+            // rail is real but inert until the board arrives.
+            const current = tab.id === "posts";
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled
+                aria-current={current ? "page" : undefined}
+                data-slot="tabs-trigger"
+                data-active={current ? "" : undefined}
+                className={linkTabsTriggerClass}
+              >
+                {current ? (
+                  <span
+                    aria-hidden="true"
+                    data-slot="tabs-indicator"
+                    className={linkTabsIndicatorClass}
+                  />
+                ) : null}
+                <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
       ) : null}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -42,7 +43,8 @@ export function GanttToolbar({
   onZoom,
   onGroup,
 }: {
-  title: string;
+  /** The period title; a skeleton bar while the window is unknown. */
+  title: ReactNode;
   zoom: GanttZoom;
   group: GanttGroup;
   onPrevious: () => void;
