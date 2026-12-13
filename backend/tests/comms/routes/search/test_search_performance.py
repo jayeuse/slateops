@@ -288,7 +288,7 @@ def test_another_organizations_matches_do_not_change_a_search_and_its_pages_are_
 ):
     """D22-1: the search index has no `org_id`, so another organization's matches for the
     same word add pages to this search. The results must not change; the pages are recorded
-    for the trigger (a second client organization in one production installation)."""
+    for the two-organization setup (a second client organization in one production installation)."""
     case, org, other = message_routes, message_routes.world.first, message_routes.world.second
     with case.world.owner.begin() as connection:
         _add_selective_rows(connection, org, FOREIGN_TERM)

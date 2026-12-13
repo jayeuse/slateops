@@ -515,7 +515,7 @@ def _save_while_session_held(client, owner, session_id: UUID, payload: dict):
 
 
 def test_security_save_waits_for_a_refresh_that_holds_the_actor_session(security_workspace):
-    # Real trigger: the owner's other tab refreshes the session while the owner saves.
+    # Real cause: the owner's other tab refreshes the session while the owner saves.
     client, _actor_id, owner = security_workspace
     initial = client.get("/api/workspace/security").json()
     current = UUID(
@@ -530,7 +530,7 @@ def test_security_save_waits_for_a_refresh_that_holds_the_actor_session(security
 
 
 def test_timeout_save_waits_for_and_clamps_a_session_a_publication_holds(security_workspace):
-    # Real trigger (School sample run): another administrator publishes the Sandbox, which
+    # Real cause (School sample run): another administrator publishes the Sandbox, which
     # holds their session row, while the installation owner shortens the session timeout.
     client, actor_id, owner = security_workspace
     initial = client.get("/api/workspace/security").json()

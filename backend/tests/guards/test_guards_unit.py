@@ -284,7 +284,7 @@ def test_required_when_and_match_all_any_and_empty_not_empty() -> None:
             {"left": f"{{f:{action_id}}}", "operator": "empty", "right": None},
             {"left": f"{{f:{count_id}}}", "operator": "not_empty", "right": None},
         ],
-        message="Triggered",
+        message="Missing value",
     )
     errors, _ = evaluate_mod.evaluate_guards_for_record(
         [empty_guard], rec_id, {}, {}, fields_by_id

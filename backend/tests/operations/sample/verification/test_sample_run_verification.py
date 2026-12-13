@@ -438,7 +438,7 @@ def test_verifier_requires_exact_foundation_readback(
     elif changed == "sandbox_document":
         payloads["/api/sandbox/document"]["document"] = {
             **payloads["/api/sandbox/document"]["document"],
-            "triggers": [],
+            "scenarios": [],
         }
     elif changed == "field_config":
         next(row for row in payloads["/api/fields"] if row["type"] == "number")["config"] = {

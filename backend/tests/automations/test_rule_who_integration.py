@@ -65,9 +65,9 @@ class _WhoWorld:
     requested_by: Field
     notes: Field
     audit_note: Field
-    trigger_flag: Field
+    go_flag: Field
     salary: Field
-    auto_trigger: Field
+    bump_flag: Field
     link_field: Field
     budget: Field
     remaining: Field
@@ -211,10 +211,10 @@ def who_world(
         position=4,
         config={},
     )
-    trigger_flag = Field(
+    go_flag = Field(
         org_id=requests.org_id,
         module_id=requests.id,
-        name="Trigger flag",
+        name="Go flag",
         type=FieldType.TEXT,
         required=False,
         position=5,
@@ -230,10 +230,10 @@ def who_world(
         position=0,
         config={},
     )
-    auto_trigger = Field(
+    bump_flag = Field(
         org_id=paylist.org_id,
         module_id=paylist.id,
-        name="Auto trigger",
+        name="Bump flag",
         type=FieldType.TEXT,
         required=False,
         position=1,
@@ -277,9 +277,9 @@ def who_world(
             requested_by,
             notes,
             audit_note,
-            trigger_flag,
+            go_flag,
             salary,
-            auto_trigger,
+            bump_flag,
             link_field,
             budget,
             recv_flag,
@@ -317,9 +317,9 @@ def who_world(
         requested_by=requested_by,
         notes=notes,
         audit_note=audit_note,
-        trigger_flag=trigger_flag,
+        go_flag=go_flag,
         salary=salary,
-        auto_trigger=auto_trigger,
+        bump_flag=bump_flag,
         link_field=link_field,
         budget=budget,
         remaining=remaining,
@@ -431,9 +431,9 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
             {
                 "name": "Auto approve",
                 "when_kind": "field-changed",
-                "when_field_id": str(w.trigger_flag.id),
+                "when_field_id": str(w.go_flag.id),
                 "conditions": [
-                    {"left": "{Trigger flag}", "operator": "=", "right": {"literal": "go"}}
+                    {"left": "{Go flag}", "operator": "=", "right": {"literal": "go"}}
                 ],
                 "actions": [
                     {
@@ -538,17 +538,17 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
     )
     assert all(r.state == "skipped" and r.message == "Conditions not met" for r in b_runs)
 
-    # Rule-caused Status change: B sets trigger_flag = "go" -> Auto approve sets Status = approved.
+    # Rule-caused Status change: B sets go_flag = "go" -> Auto approve sets Status = approved.
     # The child event has performed_by=None, so both is_field and is_not_field skip with no-person.
     with w.client(w.member_b) as client_b:
         rec = w.db.get(Record, rec_id)
         assert rec is not None
-        trigger_save = client_b.patch(
+        cause_save = client_b.patch(
             f"/api/records/{rec_id}",
-            json={"data": {**rec.data, str(w.trigger_flag.id): "go"}},
+            json={"data": {**rec.data, str(w.go_flag.id): "go"}},
             headers={"If-Match": record_version(w.db, rec_id)},
         )
-        assert trigger_save.status_code == 200, trigger_save.text
+        assert cause_save.status_code == 200, cause_save.text
     _drain_claims(w.db)
 
     child_ev = w.db.scalar(
@@ -616,9 +616,9 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
             {
                 "name": "Auto bump salary",
                 "when_kind": "field-changed",
-                "when_field_id": str(w.auto_trigger.id),
+                "when_field_id": str(w.bump_flag.id),
                 "conditions": [
-                    {"left": "{Auto trigger}", "operator": "=", "right": {"literal": "bump"}}
+                    {"left": "{Bump flag}", "operator": "=", "right": {"literal": "bump"}}
                 ],
                 "actions": [
                     {
@@ -721,7 +721,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
         assert pay_rec is not None
         edit_auto = client_a.patch(
             f"/api/records/{pay_id}",
-            json={"data": {**pay_rec.data, str(w.auto_trigger.id): "bump"}},
+            json={"data": {**pay_rec.data, str(w.bump_flag.id): "bump"}},
             headers={"If-Match": record_version(w.db, pay_id)},
         )
         assert edit_auto.status_code == 200, edit_auto.text

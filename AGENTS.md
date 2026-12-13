@@ -98,7 +98,7 @@ Agents load the instruction files on every task, so their size has a budget.
 - Word limits: this file 3,000; `CLAUDE.md` 1,200; each scoped `AGENTS.md` 1,500; `DESIGN-RULES.md` 600. Check with `wc -w`.
 - A new rule merges with or replaces an existing rule. When a file is at its limit, remove or merge text before you add.
 - Write each rule once. Other files link to it; they do not restate it.
-- A procedure for one kind of task (a release, a hands-on pass) lives in a tracked document under `docs/`, with one trigger line here or in `CLAUDE.md`.
+- A procedure for one kind of task (a release, a hands-on pass) lives in a tracked document under `docs/`, with one routing line here or in `CLAUDE.md`.
 - Name skills, never skill file paths (section Skills).
 
 Correct: "Added the rate-limit rule to `backend/AGENTS.md` and merged two older bullets on headers into it; the file stays at 1,420 words."

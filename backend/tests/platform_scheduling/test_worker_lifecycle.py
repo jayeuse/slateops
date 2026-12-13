@@ -434,8 +434,8 @@ def test_lifespan_joins_report_worker_before_database_disposal(monkeypatch) -> N
         start=lambda: order.append("smtp_start"), stop=lambda: order.append("smtp_stop")
     )
     app.state.automation_worker = SimpleNamespace(
-        start=lambda: order.append("trigger_start"),
-        stop=lambda: order.append("trigger_stop") or True,
+        start=lambda: order.append("automation_start"),
+        stop=lambda: order.append("automation_stop") or True,
     )
     app.state.report_scheduling_worker = SimpleNamespace(
         start=lambda: order.append("report_start"),
@@ -474,7 +474,7 @@ def test_failed_report_thread_start_still_cleans_up_lifespan(monkeypatch) -> Non
         start=lambda: None, stop=lambda: order.append("smtp_stop")
     )
     app.state.automation_worker = SimpleNamespace(
-        start=lambda: None, stop=lambda: order.append("trigger_stop") or True
+        start=lambda: None, stop=lambda: order.append("automation_stop") or True
     )
     app.state.report_scheduling_worker = module.ReportSchedulingWorker(
         SimpleNamespace(environment="development")
@@ -498,7 +498,7 @@ def test_failed_report_thread_start_still_cleans_up_lifespan(monkeypatch) -> Non
         asyncio.run(exercise())
 
     failed_thread.join.assert_not_called()
-    assert order == ["trigger_stop", "events_stop", "readiness", "database"]
+    assert order == ["automation_stop", "events_stop", "readiness", "database"]
 
 
 def test_lifespan_does_not_dispose_pool_when_report_worker_remains_alive(monkeypatch) -> None:

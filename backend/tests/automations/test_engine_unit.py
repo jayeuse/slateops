@@ -405,7 +405,7 @@ def test_terminalize_automations_writes_failed_for_matched_only(
     assert runs[0].message == "Stopped after 5 failed attempts"
 
 
-def test_engine_sql_loaders_child_created_settle_and_trigger_savepoint(
+def test_engine_sql_loaders_child_created_settle_and_rule_savepoint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     target_mod_id = uuid7()

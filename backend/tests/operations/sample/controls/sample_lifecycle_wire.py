@@ -138,7 +138,6 @@ class _LifecycleWire:
                         "modules": 1,
                         "fields": 2,
                         "relationships": 0,
-                        "triggers": 0,
                     },
                     "warnings": [],
                     "blockers": [],

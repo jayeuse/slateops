@@ -345,14 +345,14 @@ def _assert_post_schema_and_privileges(connection: Connection) -> None:
                     )
                     is False
                 ), f"Supabase database role {role} must not access {table}"
-    trigger = connection.scalar(
+    db_trigger = connection.scalar(
         text(
             "SELECT count(*) FROM pg_trigger WHERE tgrelid = "
             "'public.board_post_revisions'::regclass "
             "AND tgname = 'trg_board_post_revisions_immutable' AND NOT tgisinternal"
         )
     )
-    assert trigger == 1
+    assert db_trigger == 1
 
 
 @pytest.mark.integration

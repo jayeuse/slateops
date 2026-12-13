@@ -92,7 +92,7 @@ def _guard(
     )
 
 
-def _triggers(
+def _fires(
     condition: dict[str, Any],
     data: dict[str, Any],
     calculated: dict[str, Any],
@@ -241,30 +241,30 @@ def test_compare_condition_evaluates_numeric_operators_and_malformed_values() ->
     left = f"{{f:{amount.id}}}"
     data = {str(amount.id): "10", str(other.id): "4"}
 
-    assert _triggers({"left": left, "operator": "<=", "right": {"literal": "10"}}, data, {}, fields)
-    assert _triggers({"left": left, "operator": ">", "right": {"literal": "5"}}, data, {}, fields)
-    assert _triggers({"left": left, "operator": ">=", "right": {"literal": "10"}}, data, {}, fields)
-    assert _triggers({"left": left, "operator": "=", "right": {"literal": "10"}}, data, {}, fields)
-    assert not _triggers(
+    assert _fires({"left": left, "operator": "<=", "right": {"literal": "10"}}, data, {}, fields)
+    assert _fires({"left": left, "operator": ">", "right": {"literal": "5"}}, data, {}, fields)
+    assert _fires({"left": left, "operator": ">=", "right": {"literal": "10"}}, data, {}, fields)
+    assert _fires({"left": left, "operator": "=", "right": {"literal": "10"}}, data, {}, fields)
+    assert not _fires(
         {"left": left, "operator": "!=", "right": {"literal": "10"}}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": left, "operator": "<", "right": {"literal": "not-a-number"}}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": left, "operator": "<", "right": {"literal": "10"}},
         {str(amount.id): "not-a-number"},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": left, "operator": "<", "right": {"literal": "10"}}, {}, {}, fields
     )
-    assert not _triggers({"left": left, "operator": "<", "right": 5}, data, {}, fields)
-    assert not _triggers(
+    assert not _fires({"left": left, "operator": "<", "right": 5}, data, {}, fields)
+    assert not _fires(
         {"left": left, "operator": "<", "right": f"{{f:{uuid7()}}}"}, data, {}, fields
     )
-    assert _triggers(
+    assert _fires(
         {"left": left, "operator": ">", "right": f"{{f:{other.id}}}"}, data, {}, fields
     )
 
@@ -281,61 +281,61 @@ def test_compare_condition_handles_date_datetime_boolean_select_and_type_errors(
     at_left = f"{{f:{at.id}}}"
     flag_left = f"{{f:{flag.id}}}"
 
-    assert _triggers(
+    assert _fires(
         {"left": due_left, "operator": "<", "right": {"literal": "2026-12-07"}},
         {str(due.id): "2026-12-06"},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": due_left, "operator": "<", "right": {"literal": "2026-12-07"}},
         {str(due.id): "not-a-date"},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": due_left, "operator": "<", "right": {"literal": 5}}, {str(due.id): 5}, {}, fields
     )
-    assert _triggers(
+    assert _fires(
         {"left": at_left, "operator": "<", "right": {"literal": "2026-12-07T00:00:00+00:00"}},
         {str(at.id): "2026-12-06T00:00:00+00:00"},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": at_left, "operator": "<", "right": {"literal": 5}}, {str(at.id): 5}, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": at_left, "operator": "<", "right": {"literal": "2026-12-07"}},
         {str(at.id): "not-a-datetime"},
         {},
         fields,
     )
-    assert _triggers(
+    assert _fires(
         {"left": flag_left, "operator": "!=", "right": {"literal": False}},
         {str(flag.id): True},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": flag_left, "operator": "=", "right": {"literal": True}},
         {str(flag.id): 1},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": flag_left, "operator": "<", "right": {"literal": True}},
         {str(flag.id): False},
         {},
         fields,
     )
-    assert _triggers(
+    assert _fires(
         {"left": f"{{f:{status.id}}}", "operator": "<", "right": {"literal": "b"}},
         {str(status.id): "a"},
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": f"{{f:{status.id}}}", "operator": "<", "right": {"literal": 5}},
         {str(status.id): {"malformed": True}},
         {},
@@ -364,7 +364,7 @@ def test_compare_condition_reads_expressions_paths_and_refuses_malformed_shapes(
     data = {str(amount.id): "10", str(other.id): "3"}
     left = f"{{f:{amount.id}}}"
 
-    assert _triggers(
+    assert _fires(
         {
             "left": f"{{f:{amount.id}}} + {{f:{other.id}}}",
             "operator": ">",
@@ -374,51 +374,51 @@ def test_compare_condition_reads_expressions_paths_and_refuses_malformed_shapes(
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": f"{{f:{uuid7()}}}", "operator": "=", "right": {"literal": "1"}}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": f"{{f:{repaired.id}}}", "operator": "=", "right": {"literal": "1"}},
         data,
         {},
         fields,
     )
-    assert _triggers(
+    assert _fires(
         {"left": f"{{f:{calc.id}}}", "operator": ">", "right": {"literal": "4"}},
         data,
         {str(calc.id): "5"},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": left, "operator": "~", "right": {"literal": "1"}}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": "{" + f"l:{uuid7()}:in" + "}", "operator": ">", "right": {"literal": "0"}},
         data,
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": "COUNT({" + f"l:{uuid7()}:in" + "})", "operator": ">", "right": {"literal": "0"}},
         data,
         {},
         fields,
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": "{broken", "operator": "=", "right": {"literal": "1"}}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": left, "operator": "=", "right": "{broken"}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": None, "operator": "=", "right": {"literal": "1"}}, data, {}, fields
     )
-    assert not _triggers(
+    assert not _fires(
         {"left": left, "operator": None, "right": {"literal": "1"}}, data, {}, fields
     )
-    assert not _triggers({"left": left}, data, {}, fields)
-    assert _triggers({"left": left, "operator": "empty", "right": None}, {}, {}, fields)
-    assert _triggers({"left": left, "operator": "not_empty", "right": None}, data, {}, fields)
+    assert not _fires({"left": left}, data, {}, fields)
+    assert _fires({"left": left, "operator": "empty", "right": None}, {}, {}, fields)
+    assert _fires({"left": left, "operator": "not_empty", "right": None}, data, {}, fields)
 
 
 def test_active_module_guards_groups_by_module_and_filters_severity() -> None:

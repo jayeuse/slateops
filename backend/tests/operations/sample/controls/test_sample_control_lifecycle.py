@@ -63,8 +63,6 @@ def _route(request: httpx.Request) -> tuple[str, str]:
     path = request.url.path
     if re.fullmatch(r"/api/sandbox/versions/[0-9a-f-]{36}", path):
         path = "/api/sandbox/versions/{version_id}"
-    if re.fullmatch(r"/api/sandbox/tests/[0-9a-f-]{36}", path):
-        path = "/api/sandbox/tests/{run_id}"
     for resource, parameter in (
         ("fields", "field"),
         ("modules", "module"),

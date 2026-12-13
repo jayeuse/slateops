@@ -395,7 +395,7 @@ const typeRows: {
     label: "Record deleted forever",
     patch: {
       subject_id: operation,
-      metadata: { trigger_history_rows_removed: 3 },
+      metadata: { automation_history_rows_removed: 3 },
     },
     success: "Mara deleted a record forever.",
     unfinished: {

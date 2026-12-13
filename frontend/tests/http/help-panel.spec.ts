@@ -158,9 +158,9 @@ const contact = (page: Page) =>
 const shortcuts = (page: Page) =>
   sheet(page).getByRole("region", { name: "Keyboard shortcuts", exact: true });
 async function openHelp(page: Page) {
-  const trigger = page.getByRole("button", { name: "Help", exact: true });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
+  const opener = page.getByRole("button", { name: "Help", exact: true });
+  await expect(opener).toBeVisible();
+  await opener.click();
   await expect(sheet(page)).toBeVisible();
   await openedSheet(sheet(page));
 }
@@ -205,8 +205,8 @@ test("Help keyboard opening traps focus and Escape returns to the header without
 }) => {
   const api = await installHelpApi(page);
   await visitPlatform(page);
-  const trigger = page.getByRole("button", { name: "Help", exact: true });
-  await trigger.focus();
+  const opener = page.getByRole("button", { name: "Help", exact: true });
+  await opener.focus();
   await page.keyboard.press("Enter");
   await expect(sheet(page)).toBeVisible();
   await expect
@@ -224,7 +224,7 @@ test("Help keyboard opening traps focus and Escape returns to the header without
   }
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect(opener).toBeFocused();
   await page.keyboard.press("Space");
   await expect(sheet(page)).toBeVisible();
   expect(api.writes).toEqual([]);

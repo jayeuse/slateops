@@ -159,7 +159,7 @@ function evaluateCondition(
   }
 }
 
-function guardTriggered(
+function guardFires(
   guard: SeededGuard,
   data: Record<string, unknown>,
 ): boolean {
@@ -191,7 +191,7 @@ function evaluateGuards(
   const warnings: SeededGuardWarning[] = [];
 
   for (const guard of guards) {
-    if (!guardTriggered(guard, data)) continue;
+    if (!guardFires(guard, data)) continue;
     if (guard.severity === "refuse") {
       errors.push({
         code: "guard_refused",

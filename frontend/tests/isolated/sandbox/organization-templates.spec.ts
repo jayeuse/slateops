@@ -5,7 +5,7 @@ import {
   sandboxTemplateStats,
 } from "../../../src/components/systems/sandbox/domain/templates";
 
-test("AC-2: organization templates are detailed valid v5 baselines without triggers", () => {
+test("AC-2: organization templates are detailed valid v5 structure baselines", () => {
   expect(SANDBOX_ORGANIZATION_TEMPLATES.map((template) => template.id)).toEqual(
     [
       "inventory-procurement",
@@ -74,9 +74,9 @@ test("template documents are isolated from consumer mutations", () => {
   expect(first.createDocument().design.departments[0]?.name).toBe(originalName);
 });
 
-// AC-2: the template dialog's counts come from these stats, so no trigger
-// count exists to show.
-test("AC-2: organization template stats count no triggers", () => {
+// AC-2: the template dialog's counts come from these stats, which carry
+// structure counts only.
+test("AC-2: organization template stats carry structure counts only", () => {
   for (const template of SANDBOX_ORGANIZATION_TEMPLATES) {
     const stats = sandboxTemplateStats(template);
     expect(stats, template.name).not.toHaveProperty("triggers");

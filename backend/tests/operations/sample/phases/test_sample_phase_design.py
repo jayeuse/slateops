@@ -368,7 +368,6 @@ def test_restore_published_version_uses_checkpoint_restore_preview_publish_and_r
                         "modules": 0,
                         "fields": 0,
                         "relationships": 0,
-                        "triggers": 0,
                     },
                 },
             )

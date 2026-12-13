@@ -366,7 +366,7 @@ test("a failed save retains the confirmed mode and Retry reloads without repeati
 });
 
 for (const fault of ["identity", "denied", "unauthorized"] as const) {
-  test(`a ${fault} save response triggers the existing session check and never applies or resubmits`, async ({
+  test(`a ${fault} save response starts the existing session check and never applies or resubmits`, async ({
     page,
   }) => {
     const identity = await installIdentity(page);

@@ -416,7 +416,7 @@ def test_failed_claim_retries_exactly_five_times(integration_owner_db: Session) 
 def test_an_unmatched_schedule_event_terminalizes_with_no_runs(
     integration_owner_db: Session,
 ) -> None:
-    # Drained trigger schedules finish: automations skip them, terminal state writes no runs.
+    # Drained schedule rows finish: automations skip them, terminal state writes no runs.
     db = integration_owner_db
     actor, _published = publish_structure(db)
     module = bound_module(db, "sample-requests")

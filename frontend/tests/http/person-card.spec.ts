@@ -22,7 +22,7 @@ import { boardId } from "./helpers/boards-api";
 
 const card = (page: Page) =>
   page.getByRole("dialog", { name: "Person card", exact: true });
-const trigger = (scope: Page | Locator, name = "Ana Santos") =>
+const opener = (scope: Page | Locator, name = "Ana Santos") =>
   scope.getByRole("button", { name: `Person card: ${name}`, exact: true });
 async function visit(
   page: Page,
@@ -48,7 +48,7 @@ async function visit(
       .first()
       .getByRole("button")
       .click();
-  await expect(trigger(page).first()).toBeVisible();
+  await expect(opener(page).first()).toBeVisible();
 }
 async function expectMemberCard(page: Page) {
   await expect(card(page)).toBeVisible();
@@ -73,7 +73,7 @@ test("Person card intent loads one target, keyboard opens and Escape restores fo
   const hold = heldResponse();
   api.hold = hold;
   try {
-    await trigger(page).focus();
+    await opener(page).focus();
     await hold.entered;
     await page.keyboard.press("Enter");
     await expect(card(page)).toBeVisible();
@@ -84,7 +84,7 @@ test("Person card intent loads one target, keyboard opens and Escape restores fo
     expect(api.reads).toEqual([{ viewer: cardViewer, target: cardTarget }]);
     await page.keyboard.press("Escape");
     await expect(card(page)).toHaveCount(0);
-    await expect(trigger(page)).toBeFocused();
+    await expect(opener(page)).toBeFocused();
     await page.keyboard.press("Space");
     await expectMemberCard(page);
     expect(api.reads).toHaveLength(1);
@@ -99,7 +99,7 @@ test("Person card View profile opens that person's profile and closes the card",
 }) => {
   const api = await installPersonCardApi(page);
   await visit(page, api);
-  await trigger(page).click();
+  await opener(page).click();
   await expectMemberCard(page);
   const link = card(page).getByRole("link", {
     name: "View profile",
@@ -118,7 +118,7 @@ test("Person card guest DTO omits private keys and nullable member values remain
   const api = await installPersonCardApi(page, "platform", "guest");
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, api);
-  await trigger(page).click();
+  await opener(page).click();
   await expect(card(page)).toContainText("Equipment coordinator");
   await expect(card(page).getByText(/Email|Phone|Bio/)).toHaveCount(0);
   expect(Object.keys(api.cards.get(cardTarget) as object).sort()).toEqual([
@@ -143,8 +143,8 @@ test("Person card guest DTO omits private keys and nullable member values remain
     page.getByRole("searchbox", { name: "Search workspace" }),
   ).toHaveValue("");
   await page.getByRole("searchbox", { name: "Search workspace" }).fill("Ana");
-  await expect(trigger(page)).toBeVisible();
-  await trigger(page).click();
+  await expect(opener(page)).toBeVisible();
+  await opener(page).click();
   await expect(
     card(page).getByText("Not provided", { exact: true }),
   ).toHaveCount(4);
@@ -195,7 +195,7 @@ for (const fault of [
       body.avatar_url = `/api/users/${secondViewer}/avatar`;
     api.cards.set(cardTarget, body);
     await visit(page, api);
-    await trigger(page).click();
+    await opener(page).click();
     await expect(card(page).getByRole("alert")).toContainText(
       "Person unavailable",
     );
@@ -216,7 +216,7 @@ for (const status of [401, 403, 500]) {
     const api = await installPersonCardApi(page);
     api.status = status;
     await visit(page, api);
-    await trigger(page).click();
+    await opener(page).click();
     await expect(card(page).getByRole("alert")).toContainText(
       "Person unavailable",
     );
@@ -257,7 +257,7 @@ test("Person card result with no Open destination is still read-only and cannot 
     }),
   );
   await visit(page, api);
-  await trigger(page).click();
+  await opener(page).click();
   await expectMemberCard(page);
   await page.keyboard.press("Escape");
   await expect(
@@ -273,7 +273,7 @@ test("Person card cached metadata disappears after current 404 and only explicit
 }) => {
   const api = await installPersonCardApi(page);
   await visit(page, api);
-  await trigger(page).click();
+  await opener(page).click();
   await expectMemberCard(page);
   api.status = 404;
   await card(page)
@@ -289,7 +289,7 @@ test("Person card cached metadata disappears after current 404 and only explicit
     page.getByText("Private source exception must not be shown"),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await trigger(page).click();
+  await opener(page).click();
   await expect(card(page).getByRole("alert")).toBeVisible();
   expect(api.reads).toHaveLength(2);
   api.status = 200;
@@ -308,20 +308,20 @@ test("Person card ignores a late removed target and a late previous-account repl
   const hold = heldResponse();
   api.hold = hold;
   try {
-    await trigger(page).click();
+    await opener(page).click();
     await hold.entered;
     await page.keyboard.press("Escape");
     await page.getByRole("searchbox", { name: "Search workspace" }).fill("Ben");
-    await expect(trigger(page, "Ben Cruz")).toBeVisible();
+    await expect(opener(page, "Ben Cruz")).toBeVisible();
     hold.release();
-    await trigger(page, "Ben Cruz").click();
+    await opener(page, "Ben Cruz").click();
     await expect(card(page)).toContainText("ben@example.test");
     await expect(card(page).getByText("ana@example.test")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.getByRole("searchbox", { name: "Search workspace" }).fill("Ana");
-    await expect(trigger(page)).toBeVisible();
+    await expect(opener(page)).toBeVisible();
     const accountHold = heldResponse();
-    await trigger(page).click();
+    await opener(page).click();
     await expectMemberCard(page);
     api.hold = accountHold;
     await card(page)
@@ -341,9 +341,9 @@ test("Person card ignores a late removed target and a late previous-account repl
       page.getByRole("searchbox", { name: "Search workspace" }),
     ).toHaveValue("");
     await page.getByRole("searchbox", { name: "Search workspace" }).fill("Ana");
-    await expect(trigger(page)).toBeVisible();
+    await expect(opener(page)).toBeVisible();
     accountHold.release();
-    await trigger(page).click();
+    await opener(page).click();
     await expect(card(page)).toContainText("second-viewer@example.test");
     await expect(card(page).getByText("ana@example.test")).toHaveCount(0);
   } finally {
@@ -362,7 +362,7 @@ test("Person card private avatar is target-bound, revoked on close and unavailab
     avatar_url: `/api/users/${cardTarget}/avatar`,
   });
   await visit(page, api);
-  await trigger(page).click();
+  await opener(page).click();
   const photo = card(page).getByRole("img", {
     name: "Ana Santos photo",
     exact: true,
@@ -378,7 +378,7 @@ test("Person card private avatar is target-bound, revoked on close and unavailab
   const hold = heldResponse();
   api.holdAvatar = hold;
   try {
-    await trigger(page).click();
+    await opener(page).click();
     await hold.entered;
     api.status = 404;
     hold.release();
@@ -404,7 +404,7 @@ test("Person card accepts current text and drops bytes when the avatar disappear
   api.holdAvatar = hold;
   try {
     await visit(page, api);
-    await trigger(page).click();
+    await opener(page).click();
     await hold.entered;
     api.cards.set(cardTarget, {
       ...memberCard,
@@ -432,7 +432,7 @@ test("Person card rejects mime avatar bytes and keeps accepted text with explici
   });
   api.avatarFault = "mime";
   await visit(page, api);
-  await trigger(page).click();
+  await opener(page).click();
   await expectMemberCard(page);
   await expect(card(page).getByRole("alert")).toContainText(
     "Photo unavailable",
@@ -468,14 +468,14 @@ test("Person card calendar resolves visible author ids once and never requests a
     ).toHaveCount(1);
     await expect(page.getByText(cardTarget, { exact: true })).toHaveCount(0);
     hold.release();
-    await expect(trigger(page)).toHaveCount(1);
+    await expect(opener(page)).toHaveCount(1);
     expect(api.reads).toEqual([{ viewer: cardViewer, target: cardTarget }]);
-    await trigger(page).first().click();
+    await opener(page).first().click();
     await expectMemberCard(page);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Close event" }).click();
     await page.getByRole("button", { name: /^Workshop briefing,/ }).click();
-    await trigger(
+    await opener(
       page.getByRole("dialog", { name: "Workshop briefing" }),
     ).click();
     await expectMemberCard(page);
@@ -509,7 +509,7 @@ test("Person card selected assignee remains inspectable without changing the rec
   });
   await expect(assignee).toHaveValue(cardTarget);
   const form = inspector.locator("form");
-  await trigger(form).click();
+  await opener(form).click();
   await expectMemberCard(page);
   await page.keyboard.press("Escape");
   await expect(assignee).toHaveValue(cardTarget);
@@ -526,8 +526,8 @@ for (const layout of ["Table", "Grid"] as const) {
     await page
       .getByRole("menuitemradio", { name: layout, exact: true })
       .click();
-    await expect(trigger(page).first()).toBeVisible();
-    await trigger(page).first().click();
+    await expect(opener(page).first()).toBeVisible();
+    await opener(page).first().click();
     await expectMemberCard(page);
     await page.keyboard.press("Escape");
     await page
@@ -552,7 +552,7 @@ for (const surface of [
   }) => {
     const api = await installPersonCardApi(page, surface, "admin");
     await visit(page, api, surface);
-    await trigger(page).first().click();
+    await opener(page).first().click();
     await expectMemberCard(page);
     expect(api.writes).toEqual([]);
     await page.keyboard.press("Escape");
@@ -596,7 +596,7 @@ for (const surface of [
         name: "Edit history",
         exact: true,
       });
-      await trigger(history).first().click();
+      await opener(history).first().click();
       await expectMemberCard(page);
     } else {
       await page.goto(
@@ -606,7 +606,7 @@ for (const surface of [
         name: "Equipment handover",
         exact: true,
       });
-      await trigger(reader).click();
+      await opener(reader).click();
       await expectMemberCard(page);
     }
     expect(api.writes).toEqual([]);
@@ -628,7 +628,7 @@ for (const surface of ["posts", "openview", "calendar", "platform"] as const) {
         api.theme = theme;
         await page.setViewportSize(viewport);
         await visit(page, api, surface);
-        await trigger(page).first().click();
+        await opener(page).first().click();
         await expectMemberCard(page);
         await expect
           .poll(() =>
@@ -663,7 +663,7 @@ test("the event sheet names its author in plain ink, as the post pane does", asy
     name: "Equipment handover",
     exact: true,
   });
-  const author = trigger(sheet);
+  const author = opener(sheet);
   await expect(author).toBeVisible();
   expect(
     await author.evaluate((node) => ({

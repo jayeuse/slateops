@@ -287,7 +287,7 @@ def test_failure_fields_and_worker_metrics_are_bounded_and_metrics_stay_info() -
             org_id="org-id", cause="database_deadlock",
         )
         observability.log_event(
-            "worker_metrics", upstream="sandbox-triggers", count=3, duration_ms=40, age_ms=2100,
+            "worker_metrics", upstream="sandbox-automations", count=3, duration_ms=40, age_ms=2100,
         )
     finally:
         logger.removeHandler(handler)

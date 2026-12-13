@@ -166,8 +166,8 @@ test("saving marks name only elements the design has, fields by their canvas id"
 });
 
 // FIND-6: the canvas and the tree show the same item menu; a module adds
-// Connect… and, since triggers retire (AC-1), never New trigger.
-test("AC-1: the item menu holds the tree items, and a module adds Connect but no New trigger", () => {
+// Connect… and never rule creation (AC-1).
+test("AC-1: the item menu holds the tree items, and a module adds Connect but no rule creation", () => {
   const labels = (entries: ReturnType<typeof itemMenuEntries>) =>
     entries.map((entry) => entry.label);
   const base = {
@@ -190,7 +190,7 @@ test("AC-1: the item menu holds the tree items, and a module adds Connect but no
     "Connect…",
     "Delete module",
   ]);
-  // T8-C1: a closed module takes no new trigger; Connect leaves closed
+  // T8-C1: a closed module takes no rule creation; Connect leaves closed
   // modules out of its targets, and a closed module connects to nothing
   // either (QA D-3).
   expect(
@@ -216,9 +216,9 @@ test("AC-1: the item menu holds the tree items, and a module adds Connect but no
   ]);
 });
 
-// AC-1: nobody creates a new trigger, so the module item menu offers no way
-// to start one, whatever the module's state.
-test("AC-1: no module item menu offers New trigger", () => {
+// AC-1: the module item menu offers no way to start a rule,
+// whatever the module's state.
+test("AC-1: no module item menu offers rule creation", () => {
   for (const closed of [false, true]) {
     const labels = itemMenuEntries("module", {
       closed,

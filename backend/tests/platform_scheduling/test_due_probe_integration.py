@@ -71,7 +71,7 @@ def test_the_probe_follows_a_report_from_schedule_to_lease_to_retry(scheduled_re
 
 SMALL, LARGE = 20, 2000
 # One insert for each `min` that can read another organization's rows: queued and leased
-# work, queued and leased trigger events, schedules. The busy organization's rows are all
+# work, queued and leased record events, schedules. The busy organization's rows are all
 # due a day from now; the idle one holds as many finished rows and nothing due, so reading
 # its own rows by `org_id` costs as much as its history.
 _ROWS = (

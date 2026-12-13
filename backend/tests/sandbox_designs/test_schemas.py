@@ -79,7 +79,7 @@ def test_document_typed_values_reject_non_finite_json_numbers() -> None:
         SandboxDocument.model_validate_json(raw)
 
 
-def test_v5_document_has_no_triggers_or_scenarios() -> None:
+def test_v5_document_has_no_rule_or_scenario_keys() -> None:
     document = SandboxDocument.model_validate(
         {
             "kind": "slateops-sandbox",
@@ -116,7 +116,7 @@ def test_v4_file_is_refused_with_the_older_format_message() -> None:
         )
 
 
-def test_v5_document_rejects_trigger_and_scenario_keys() -> None:
+def test_v5_document_rejects_rule_and_scenario_keys() -> None:
     with pytest.raises(ValidationError):
         SandboxDocument.model_validate(
             {

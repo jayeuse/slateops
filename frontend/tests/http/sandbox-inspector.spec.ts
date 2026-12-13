@@ -3,7 +3,7 @@ import {
   clickBesideBox,
   createEntry,
   elementBar,
-  fieldRowTrigger,
+  fieldRowOpener,
   openAuthenticatedSandbox,
 } from "./helpers/sandbox-api";
 import type { Design } from "../../src/components/systems/sandbox/domain/model";
@@ -82,7 +82,7 @@ test("Delete is reachable from Properties for a module and a field", async ({
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   await field.getByRole("button", { name: /^Advanced/ }).click();
   await field
     .getByRole("button", { name: "Delete field", exact: true })
@@ -103,7 +103,7 @@ test("on a phone the Required checkbox toggles from beside its box", async ({
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   const required = field.getByRole("checkbox", { name: "Required" });
   await expect(required).not.toBeChecked();
   await clickBesideBox(page, required);
@@ -115,7 +115,7 @@ test("on a phone the Required checkbox toggles from beside its box", async ({
 });
 
 // Critique D4 (S26): a field nothing else uses deletes at once with Undo,
-// as a trigger does; a field a trigger uses still asks first (above).
+// as an unused field does; a field another rule uses still asks first (above).
 test("a field nothing uses deletes at once, and Undo brings it back", async ({
   page,
 }) => {
@@ -128,7 +128,7 @@ test("a field nothing uses deletes at once, and Undo brings it back", async ({
     name: "Email field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Email").click();
+  await fieldRowOpener(field, "Email").click();
   await field.getByRole("button", { name: /^Advanced/ }).click();
   await field
     .getByRole("button", { name: "Delete field", exact: true })
@@ -154,7 +154,7 @@ test("collapsing a field row keeps its unsaved edit and says so", async ({
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   await field
     .getByLabel("Priority field type", { exact: true })
     .selectOption("Long text");
@@ -195,7 +195,7 @@ test("changing a published field's type warns at once and Keep sets it back with
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   const type = field.getByLabel("Priority field type", { exact: true });
   await expect(type).toHaveValue("Number");
   await expect(field.getByText(/^Published as/)).toBeHidden();
@@ -247,7 +247,7 @@ for (const viewport of [
       name: "Status field settings",
       exact: true,
     });
-    await fieldRowTrigger(field, "Status").click();
+    await fieldRowOpener(field, "Status").click();
     await expect(
       field.getByLabel("Status description", { exact: true }),
     ).toBeVisible();
@@ -988,7 +988,7 @@ test("Build shows one Add department plus the selected element's create controls
   ]);
 
   // Field expanded: the bar of its module, nothing more.
-  await fieldRowTrigger(
+  await fieldRowOpener(
     properties.getByLabel("Number field settings"),
     "Number",
   ).click();

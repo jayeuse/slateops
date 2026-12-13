@@ -1,4 +1,4 @@
-"""The claim locks one event and runs automations only, with no trigger phase."""
+"""The claim locks one event and runs automations only."""
 
 from types import SimpleNamespace
 from typing import Any

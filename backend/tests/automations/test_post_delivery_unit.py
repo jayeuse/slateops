@@ -290,7 +290,7 @@ def test_delivery_marks_sent_handles_refusals_and_backs_off_retries(
     assert post.failure is None
     assert published == [[{"type": "message"}]]
 
-    # Missing author triggers permanent refusal failure.
+    # Missing author causes permanent refusal failure.
     no_author_post = make_post()
     no_author_db = _FakeDeliveryDB(no_author_post, None, conv)
     monkeypatch.setattr(delivery_mod, "_session", lambda *_a, **_kw: no_author_db)

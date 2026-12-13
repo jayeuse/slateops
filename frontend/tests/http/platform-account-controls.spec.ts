@@ -996,16 +996,16 @@ test("failed current-session revocation keeps drafts active and restores focus a
     else await route.fulfill({ status: 503, json: { detail: "Unavailable" } });
   });
   await openAccount(page);
-  const trigger = page
+  const opener = page
     .getByRole("listitem")
     .filter({ hasText: "This device" })
     .getByRole("button", { name: /^Session actions, / });
-  await expect(trigger).toBeEnabled();
+  await expect(opener).toBeEnabled();
   await page.evaluate((keys) => {
     for (const key of keys)
       sessionStorage.setItem(key, "Retained before rejection");
   }, cleanupKeys);
-  await trigger.click();
+  await opener.click();
   await chooseEndSession(page);
   const dialog = page.getByRole("alertdialog", {
     name: "End the session on Chrome, macOS?",
@@ -1017,7 +1017,7 @@ test("failed current-session revocation keeps drafts active and restores focus a
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect(opener).toBeFocused();
   // Enter opens the row menu again; End session opens the confirmation.
   await page.keyboard.press("Enter");
   await chooseEndSession(page);
@@ -1026,7 +1026,7 @@ test("failed current-session revocation keeps drafts active and restores focus a
     .getByRole("button", { name: "End session and sign out", exact: true })
     .click();
   await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect(opener).toBeFocused();
   await expect(
     page
       .getByRole("alert")

@@ -160,7 +160,7 @@ def test_sandbox_page_readers_refuse_incomplete_serialized_pages(
         action = plan_sandbox_controls(dataset)[3]
         with pytest.raises(SamplePhaseActionError, match="version list was incomplete"):
             _version_list(action, context, [], step="read_versions", on_substep=None)
-        for path in ("/api/sandbox/versions", "/api/sandbox/tests"):
+        for path in ("/api/sandbox/versions",):
             assert _read_final_page(context.clients["admin"], path) is None
     finally:
         context.clients["admin"].close()

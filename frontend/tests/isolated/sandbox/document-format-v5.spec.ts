@@ -420,7 +420,7 @@ test("older format files are refused with one clear message and are not converte
     schemaVersion: 1,
     design: structuredClone(configuredSandboxDesign),
   };
-  // A version 4 file (structure plus triggers and scenarios) is refused with
+  // A version 4 file (structure plus rule and scenario keys) is refused with
   // the older-format message, not converted.
   const versionFour = {
     ...documentFixture(),

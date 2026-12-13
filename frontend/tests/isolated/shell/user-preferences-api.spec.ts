@@ -13,7 +13,7 @@ import { installFetch } from "../platform/fixtures";
 // never starts an auth refresh. The http journeys keep one example of each
 // class with its exact wire body: "strict preferences refuse malformed shape
 // ..." (one shape), "a identity read never applies and can be explicitly
-// retried" and "a ${fault} save response triggers the existing session check
+// retried" and "a ${fault} save response starts the existing session check
 // and never applies or resubmits" (identity, denied, unauthorized).
 
 const userA = "00000000-0000-4000-8000-000000000001";

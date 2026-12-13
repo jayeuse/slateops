@@ -191,10 +191,10 @@ def test_published_integer_default_creates_a_valid_operational_record(
     assert type(default) is int
 
 
-def test_field_closure_has_no_trigger_dependencies(
+def test_field_closure_has_no_automation_dependencies(
     integration_owner_db: Session,
 ) -> None:
-    # Triggers are dropped (T6), so no trigger row can block closure.
+    # The old tables are dropped (T6), so no old row can block closure.
     _publisher, document = publish_structure(integration_owner_db)
     legacy_field_key = "sample-requests:sample-field-requests-priority"
     field_key = _field_key("sample-requests", "sample-field-requests-priority")
@@ -286,10 +286,10 @@ def test_removing_a_field_frees_its_position_and_restores_its_label_after_closur
     assert [field.position for field in active] == list(range(len(active)))
 
 
-def test_module_closure_has_no_trigger_dependencies(
+def test_module_closure_has_no_automation_dependencies(
     integration_owner_db: Session,
 ) -> None:
-    # Triggers are dropped (T6), so no trigger row can block closure.
+    # The old tables are dropped (T6), so no old row can block closure.
     _publisher, published = publish_structure(integration_owner_db)
     bound_module(integration_owner_db, "sample-requests")
     closing = published.model_copy(deep=True)

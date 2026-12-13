@@ -268,8 +268,6 @@ class VersionPruneWire:
             row = self.create(request, request_id, body, kind="published")
             self.phase, self.document_reads = "published", 0
             return httpx.Response(201, json={"version": row})
-        if path == "/api/sandbox/tests":
-            return httpx.Response(201, json={"id": identifier("test:" + str(len(self.requests)))})
         if path == "/api/sandbox/versions/prune":
             self.prune_calls += 1
             if self.fault == "stale_prune" or body["expectedRevision"] != self.revision:
