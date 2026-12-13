@@ -705,7 +705,11 @@ function ServerBackedBoardsContent() {
             )}
 
             {section === "gantt" ? (
-              <EditionGate feature="gantt">
+              <EditionGate
+                feature="gantt"
+                pending={<GanttBoardSkeleton />}
+                pendingLabel="Loading the Gantt chart…"
+              >
                 <ServerBackedBoardGantt
                   key={board.id}
                   board={board}

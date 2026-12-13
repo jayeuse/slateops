@@ -1,6 +1,7 @@
 "use client";
 
 import { EditionGate } from "../../shared/components/edition-gate";
+import { DashboardLoadingGrid } from "./openview-skeletons";
 import { lazy, Suspense } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
@@ -48,7 +49,11 @@ function OpenViewRouteContent() {
   // with the builder's saved-chart list.
   else if (section === "dashboards" || section === "charts")
     content = (
-      <EditionGate feature="dashboards">
+      <EditionGate
+        feature="dashboards"
+        pending={<DashboardLoadingGrid />}
+        pendingLabel="Loading the dashboard…"
+      >
         <ServerBackedDashboards />
       </EditionGate>
     );
