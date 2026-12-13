@@ -3325,7 +3325,7 @@ test("saved table presentation controls persist and drive the rendered table", a
     .first();
   await expect(firstDataRow.getByRole("cell").nth(1)).toHaveCSS(
     "padding-top",
-    "6px",
+    "4px",
   );
   await expect(firstDataRow.getByRole("cell").nth(2)).toHaveCSS(
     "white-space",

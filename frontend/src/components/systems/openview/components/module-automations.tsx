@@ -365,7 +365,7 @@ export function ModuleAutomations({
               </Button>
             </Alert>
           ) : sortedFields.length === 0 ? (
-            <div className="bg-card shadow-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+            <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Calculator
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
@@ -516,7 +516,7 @@ export function ModuleAutomations({
                 ) : null}
               </Alert>
             ) : managerLinks.length === 0 ? (
-              <div className="bg-card shadow-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+              <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                 <Link2
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
@@ -634,7 +634,7 @@ export function ModuleAutomations({
           </div>
 
           {isDeskGuards ? (
-            <div className="bg-card shadow-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+            <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Lock
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
@@ -667,7 +667,7 @@ export function ModuleAutomations({
                   ) : null}
                 </Alert>
               ) : sortedGuards.length === 0 ? (
-                <div className="bg-card shadow-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+                <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                   <ShieldCheck
                     aria-hidden="true"
                     className="text-muted-foreground size-4 shrink-0"

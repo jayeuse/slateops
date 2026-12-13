@@ -254,7 +254,7 @@ export function ModuleRulesSection({
       </div>
 
       {isDeskRules ? (
-        <div className="bg-card shadow-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+        <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
           <Lock
             aria-hidden="true"
             className="text-muted-foreground size-4 shrink-0"
@@ -285,7 +285,7 @@ export function ModuleRulesSection({
               </Button>
             </Alert>
           ) : sortedRules.length === 0 ? (
-            <div className="bg-card shadow-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
+            <div className="bg-card/50 border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Zap
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"

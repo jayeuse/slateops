@@ -94,6 +94,11 @@
     inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(16 24 40 / 0.06),
     0 20px 48px rgb(16 24 40 / 0.16);
   /* --lift-raised as SVG filter steps, for canvas nodes. */
+  /* A recessed well (field, tab rail, lane, track): an inner contact shadow, an
+     inner ambient shadow, and a catch-light on the lower lip. */
+  --inset-well:
+    inset 0 1px 2px rgb(16 24 40 / 0.1), inset 0 2px 6px rgb(16 24 40 / 0.05),
+    inset 0 -1px 0 rgb(255 255 255 / 0.3);
   --lift-filter: drop-shadow(0 2px 3px rgb(16 24 40 / 0.06))
     drop-shadow(0 8px 18px rgb(16 24 40 / 0.12));
 
@@ -159,7 +164,7 @@
   /* Card material. Themes set these instead of overriding Card, so a card's
      own border or ring classes still win. Slate leaves --card-edge unset;
      it falls back to --border where it is read. */
-  --card-lift: 0 0 #0000;
+  --card-lift: var(--lift);
   /* Canvas skin. Departments, module cards, field rows, lines, and line
      labels; themes restyle the canvas here, not with new markup. */
   --canvas-dept-fill: var(--surface);
@@ -270,6 +275,9 @@
   --lift-overlay:
     inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(0 0 0 / 0.35),
     0 20px 48px rgb(0 0 0 / 0.55);
+  --inset-well:
+    inset 0 1px 2px rgb(0 0 0 / 0.5), inset 0 2px 6px rgb(0 0 0 / 0.25),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
   --lift-filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3))
     drop-shadow(0 8px 18px rgb(0 0 0 / 0.45));
   --chart-1: #89a6d0;
@@ -328,6 +336,7 @@
   );
   --color-surface-overlay: var(--surface-overlay);
   --color-scrim: var(--scrim);
+  --shadow-well: var(--inset-well);
   --color-card-edge: var(--card-edge, var(--border));
   --shadow-card: var(--card-lift);
   --color-action-text: var(--action-text);
@@ -373,7 +382,8 @@
 /* Concentric corners. A card or menu uses --radius-container and an overlay
    --radius-overlay; the rounded-concentric utility rounds a child that sits
    inside a parent by an inset: `[--r-parent:var(--radius-container)]
-   [--r-inset:4px]` on the child (or an ancestor), parent radius minus inset,
+   [--r-inset:4px]` on the child (or an ancestor), parent radius minus inset
+   (and `--r-border` for the parent's border width),
    never under --radius-min. */
 @utility rounded-container {
   border-radius: var(--radius-container);
@@ -384,7 +394,10 @@
 @utility rounded-concentric {
   border-radius: max(
     var(--radius-min),
-    calc(var(--r-parent, var(--radius-container)) - var(--r-inset, 4px))
+    calc(
+      var(--r-parent, var(--radius-container)) - var(--r-inset, 4px) -
+        var(--r-border, 0px)
+    )
   );
 }
 
@@ -1339,6 +1352,7 @@ html[data-density="spacious"]
   /* A panel that is already sunken sets --slim-well to the card surface
      (data-slim-well), so the well still reads; the rule stays the edge. */
   background-color: var(--slim-well, var(--surface-sunken));
+  box-shadow: var(--inset-well);
   border-color: transparent;
   border-bottom-color: var(--control-edge);
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
@@ -1463,6 +1477,16 @@ html[data-density="spacious"]
   )[data-variant="outline"] {
   border-color: transparent;
   background-color: var(--surface-sunken);
+}
+/* In dark the sunken fill is darker than the ground, so a quiet button would
+   read as a hole; it takes the hover surface instead. */
+:root:not([data-theme]).dark
+  .slim-ui
+  :is(
+    [data-slot="button"],
+    [data-slot="tooltip-trigger"]
+  )[data-variant="outline"] {
+  background-color: var(--surface-hover);
 }
 
 /* Shared page switches retain a balanced track and thumb at every density. */
