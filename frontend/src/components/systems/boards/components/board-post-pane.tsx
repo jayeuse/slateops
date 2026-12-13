@@ -10,8 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import { PostPaneSkeleton } from "./board-loading-skeletons";
 import { cn } from "@/lib/utils";
 import type { BoardPost } from "../adapters/board-posts-api";
 import type { PostMenuAction } from "../domain/post-list";
@@ -131,55 +131,39 @@ export function BoardPostPane({
     );
 
   if (state.kind !== "post")
-    return (
+    return state.kind === "loading" ? (
+      <PostPaneSkeleton />
+    ) : (
       <article
         aria-labelledby={titleId}
-        aria-busy={state.kind === "loading"}
         data-slot="card"
         className={cn(paneCard, "flex flex-col gap-3 p-5 lg:min-h-0 xl:flex-1")}
       >
         {back}
-        {state.kind === "loading" ? (
-          <>
-            <h2
-              ref={titleRef}
-              id={titleId}
-              tabIndex={-1}
-              data-slot="card-title"
-              className="sr-only"
+        <>
+          <h2
+            ref={titleRef}
+            id={titleId}
+            tabIndex={-1}
+            data-slot="card-title"
+            className="text-lg font-semibold outline-none"
+          >
+            This post is not available.
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            It may have been removed, or you may not have access.
+          </p>
+          {state.retry ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 self-start xl:min-h-8"
+              onClick={state.retry}
             >
-              Opening post
-            </h2>
-            <Skeleton className="h-6 w-2/3" />
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-24 w-full max-w-2xl" />
-          </>
-        ) : (
-          <>
-            <h2
-              ref={titleRef}
-              id={titleId}
-              tabIndex={-1}
-              data-slot="card-title"
-              className="text-lg font-semibold outline-none"
-            >
-              This post is not available.
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              It may have been removed, or you may not have access.
-            </p>
-            {state.retry ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 self-start xl:min-h-8"
-                onClick={state.retry}
-              >
-                Retry
-              </Button>
-            ) : null}
-          </>
-        )}
+              Retry
+            </Button>
+          ) : null}
+        </>
       </article>
     );
 

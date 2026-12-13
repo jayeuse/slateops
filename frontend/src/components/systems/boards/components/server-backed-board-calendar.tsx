@@ -84,6 +84,10 @@ import { BoardCalendarToolbar } from "./board-calendar-toolbar";
 import { CalendarViews, useCalendarEmpty } from "./board-calendar-views";
 import { UpcomingGroupList } from "./board-calendar-upcoming";
 import {
+  MonthGridSkeleton,
+  UpcomingListSkeleton,
+} from "./board-loading-skeletons";
+import {
   CalendarList,
   CalendarsPopover,
   MiniMonth,
@@ -808,11 +812,7 @@ export function ServerBackedBoardCalendar({
       </div>
     );
   } else if (!calendarWindow || !region || !workspaceToday) {
-    main = workspaceDateError ? null : (
-      <p role="status" className="text-muted-foreground py-8 text-sm">
-        Loading today’s date…
-      </p>
-    );
+    main = workspaceDateError ? null : <MonthGridSkeleton />;
   } else if (
     !calendarPage &&
     (accessDenied ||
@@ -1181,9 +1181,9 @@ function LaterWindow({
     );
   if (!data.eventsReady)
     return (
-      <p role="status" className="text-muted-foreground px-4 py-3 text-sm">
-        Loading later events…
-      </p>
+      <div className="px-4 py-3">
+        <UpcomingListSkeleton groups={1} rowsPerGroup={2} />
+      </div>
     );
   return (
     <UpcomingGroupList

@@ -26,6 +26,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import type { CalendarSource } from "../adapters/board-calendar-sources-api";
 import {
   monthGrid,
@@ -170,6 +171,7 @@ function CalendarListItem({
   const checkboxId = `board-calendar-toggle-${row.id.replace(/[^a-z0-9-]/gi, "-")}`;
   const status = actions.statuses.get(row.id);
   const failed = status === "error";
+  const loading = status === "loading" || status === undefined;
   const shown = !actions.hidden.has(row.id);
   return (
     <li className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-lg px-1 xl:min-h-8">
@@ -184,7 +186,16 @@ function CalendarListItem({
         title={row.name}
       >
         <CalendarSwatch color={row.color} outlined={row.kind !== "events"} />
-        <span className="truncate">{row.name}</span>
+        {loading && !failed ? (
+          <span aria-hidden="true" className="min-w-0 flex-1">
+            <SkeletonText
+              size="label"
+              width={skeletonWidth(71, row.id.length, 45, 80)}
+            />
+          </span>
+        ) : (
+          <span className="truncate">{row.name}</span>
+        )}
       </label>
       {failed ? (
         // A failed read is a request failure (Request feedback).

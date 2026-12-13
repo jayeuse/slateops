@@ -37,8 +37,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PostListRowsSkeleton } from "./board-loading-skeletons";
 import { cn } from "@/lib/utils";
 import type { BoardPostPage } from "../adapters/board-posts-api";
 import { POST_STATE_LABELS, type PostListState } from "../domain/post-list";
@@ -306,12 +306,7 @@ export function BoardPostList({
         ) : null}
         {!page && loading ? (
           <div aria-hidden="true" className="flex flex-col">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="flex flex-col gap-2 border-b px-4 py-3">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-3 w-1/2" />
-              </div>
-            ))}
+            <PostListRowsSkeleton seed={31} />
           </div>
         ) : null}
         {page && rows.length === 0 ? empty : null}

@@ -16,6 +16,7 @@ import { boardConsequence, type MyCalendarBoard } from "../domain/my-calendar";
 import { useMyCalendarWindow } from "../hooks/use-my-calendar-data";
 import type { CalendarInfo, OpenCalendarItem } from "./board-calendar-chips";
 import { UpcomingGroupList } from "./board-calendar-upcoming";
+import { UpcomingListSkeleton } from "./board-loading-skeletons";
 import type { WorkspaceRegion } from "@/lib/date-time";
 
 export const BOARD_FIELD_ID = "my-calendar-event-board";
@@ -135,9 +136,9 @@ export function MyLaterWindow({
     );
   if (!data.eventsReady)
     return (
-      <p role="status" className="text-muted-foreground px-4 py-3 text-sm">
-        Loading later events…
-      </p>
+      <div className="px-4 py-3">
+        <UpcomingListSkeleton groups={1} rowsPerGroup={2} />
+      </div>
     );
   return (
     <UpcomingGroupList

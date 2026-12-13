@@ -8,7 +8,6 @@ import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 import type { KanbanCard } from "../adapters/board-kanban-schemas";
@@ -41,6 +40,7 @@ import { useGanttStaging } from "../hooks/use-gantt-staging";
 import { useKanbanBoardData } from "../hooks/use-kanban-board-data";
 import { useKanbanCommands } from "../hooks/use-kanban-commands";
 import { KanbanCardSheet } from "./board-card-sheet";
+import { GanttBoardSkeleton } from "./board-loading-skeletons";
 import { GANTT_KEYS_HINT, GanttChart } from "./board-gantt-chart";
 import { GanttToolbar } from "./board-gantt-toolbar";
 import { chartVar } from "./board-kanban-card";
@@ -446,12 +446,5 @@ export function ServerBackedBoardGantt({
 }
 
 function GanttSkeleton() {
-  return (
-    <div className="border-card-edge bg-card shadow-card rounded-container flex h-[38rem] flex-col gap-2 border p-3 xl:h-full">
-      <Skeleton className="h-10" />
-      {[0, 1, 2, 3, 4, 5].map((index) => (
-        <Skeleton key={index} className="h-8" />
-      ))}
-    </div>
-  );
+  return <GanttBoardSkeleton />;
 }

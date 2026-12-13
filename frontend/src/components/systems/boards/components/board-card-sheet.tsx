@@ -23,8 +23,9 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
+import { CardSheetSkeleton } from "./board-loading-skeletons";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { reportDone, reportError } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
@@ -142,8 +143,8 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
               </div>
               <CloseCard onClose={onClose} />
             </header>
-            <div className="p-5">
-              {state.kind === "error" ? (
+            {state.kind === "error" ? (
+              <div className="p-5">
                 <Button
                   type="button"
                   variant="outline"
@@ -152,13 +153,10 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
                 >
                   Retry
                 </Button>
-              ) : state.kind === "loading" ? (
-                <div className="flex flex-col gap-3">
-                  <Skeleton className="h-8 w-2/3" />
-                  <Skeleton className="h-24" />
-                </div>
-              ) : null}
-            </div>
+              </div>
+            ) : state.kind === "loading" ? (
+              <CardSheetSkeleton />
+            ) : null}
           </>
         )}
       </SheetContent>
@@ -461,7 +459,10 @@ function ReadySheet({
                 onBusyChange={() => undefined}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">Loading files…</p>
+              <div className="flex flex-col gap-2" aria-hidden="true">
+                <SkeletonText size="label" width="60%" />
+                <SkeletonText size="label" width="40%" />
+              </div>
             )
           ) : (
             <ServerBoardAttachments
@@ -483,9 +484,10 @@ function ReadySheet({
                 refreshVersions={model.refreshVersions}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">
-                Loading linked records…
-              </p>
+              <div className="flex flex-col gap-2" aria-hidden="true">
+                <SkeletonText size="label" width="55%" />
+                <SkeletonText size="label" width="45%" />
+              </div>
             )
           ) : (
             <ServerBoardRecordLinks

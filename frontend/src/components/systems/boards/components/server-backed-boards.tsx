@@ -56,6 +56,12 @@ import {
 } from "./server-backed-board-gantt";
 import { BoardDirectory } from "./board-directory";
 import { BoardPageHeader, boardPageTitle } from "./board-page-header";
+import {
+  CalendarBoardSkeleton,
+  GanttBoardSkeleton,
+  KanbanBoardSkeleton,
+  PostsBoardSkeleton,
+} from "./board-loading-skeletons";
 import { BoardEmpty, ConfirmAction } from "./ui";
 import {
   BOARD_UNAVAILABLE,
@@ -94,16 +100,23 @@ function BoardsLoadingHeader({
         title="Boards"
         description={
           placeholders ? (
-            <span
-              aria-hidden="true"
-              className="bg-foreground/10 inline-block h-4 w-48 animate-pulse rounded-lg align-middle motion-reduce:animate-none"
-            />
+            <span aria-hidden="true" className="inline-block align-middle">
+              <Skeleton className="h-4 w-48 rounded-lg" />
+            </span>
+          ) : undefined
+        }
+        actions={
+          placeholders ? (
+            <span aria-hidden="true" className="contents">
+              <Skeleton className="h-11 w-28 xl:h-8" />
+              <Skeleton className="h-11 w-24 xl:h-8" />
+            </span>
           ) : undefined
         }
       />
       {placeholders ? (
         <div aria-hidden="true" className={cn(linkTabsListClass, "mb-3")}>
-          <span className="min-h-11 w-40 xl:min-h-7" />
+          <Skeleton className="min-h-11 w-40 xl:min-h-7" />
         </div>
       ) : null}
     </div>
@@ -112,22 +125,13 @@ function BoardsLoadingHeader({
 
 /**
  * Matches the section a loaded Board opens on: the section in the link when
- * there is one, otherwise Posts.
+ * there is one, otherwise Posts. Each branch mirrors its tab's own skeleton.
  */
 function BoardsSkeleton({ section }: { section: BoardSection | null }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <Skeleton className="h-11 w-48" />
-      {section === "calendar" || section === "kanban" || section === "gantt" ? (
-        <Skeleton className="rounded-container h-[28rem]" />
-      ) : (
-        <div className="flex min-w-0 flex-col gap-4">
-          <Skeleton className="rounded-container h-32" />
-          <Skeleton className="rounded-container h-32" />
-        </div>
-      )}
-    </div>
-  );
+  if (section === "kanban") return <KanbanBoardSkeleton />;
+  if (section === "gantt") return <GanttBoardSkeleton />;
+  if (section === "calendar") return <CalendarBoardSkeleton />;
+  return <PostsBoardSkeleton />;
 }
 
 function ServerBackedBoardsLoading() {

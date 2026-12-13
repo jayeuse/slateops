@@ -18,15 +18,18 @@ import {
   type WeekStart,
 } from "../domain/calendar-dates";
 import { itemsOnDay, type CalendarItem } from "../domain/calendar-items";
+import { fallbackSkeletonItems } from "./board-loading-skeletons";
 import { layoutMonthWeek } from "../domain/calendar-month-layout";
 import {
   CalendarChip,
   CalendarRow,
+  SkeletonCalendarChip,
   colorStyle,
   dayLabel,
   type CalendarInfo,
   type OpenCalendarItem,
 } from "./board-calendar-chips";
+import { SKELETON_CALENDAR_ID } from "./board-loading-skeletons";
 
 /**
  * One lane is a 24px target (WCAG 2.5.8); the day number takes the first.
@@ -107,7 +110,12 @@ export function BoardCalendarMonth(props: MonthProps) {
     return () => observer.disconnect();
   }, []);
 
-  const moreItems = moreDay ? itemsOnDay(props.items, moreDay.date) : [];
+  const moreItems = moreDay
+    ? itemsOnDay(
+        props.items.filter((item) => item.calendarId !== SKELETON_CALENDAR_ID),
+        moreDay.date,
+      )
+    : [];
   return (
     // A week row never drops below a day number and two 24px lanes (73px
     // with its rule): when an alert above shortens the page, the panel
@@ -259,45 +267,74 @@ function MonthWeekRow({
             <span className="sr-only">Week {isoWeek(days[monday])}</span>
           </span>
         ) : null}
-        {layout.bars.map((bar) => (
-          <CalendarChip
-            key={`${bar.item.key}:bar`}
-            item={bar.item}
-            calendar={calendars.get(bar.item.calendarId)}
-            region={region}
-            bar
-            continuesBefore={bar.continuesBefore}
-            continuesAfter={bar.continuesAfter}
-            onOpen={onOpen}
-            className={cn(
-              "mx-[3px]",
-              bar.continuesBefore && "ml-0",
-              bar.continuesAfter && "mr-0",
-            )}
-            style={{
-              gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
-              gridRow: bar.lane + 2,
-            }}
-          />
-        ))}
-        {layout.cells.flatMap((cell) => [
-          ...cell.chips.map((chip) => (
-            <CalendarChip
-              key={`${cell.date}:${chip.item.key}`}
-              item={chip.item}
-              calendar={calendars.get(chip.item.calendarId)}
-              region={region}
-              lines={chip.lines}
-              // A one-day all-day event keeps its pill (BR54).
-              bar={chip.item.kind === "event" && chip.item.allDay}
-              onOpen={onOpen}
-              className="mx-[3px]"
+        {layout.bars.map((bar) =>
+          bar.item.calendarId === SKELETON_CALENDAR_ID ? (
+            <SkeletonCalendarChip
+              key={`${bar.item.key}:bar`}
+              bar
+              className={cn(
+                "mx-[3px]",
+                bar.continuesBefore && "ml-0",
+                bar.continuesAfter && "mr-0",
+              )}
               style={{
-                gridColumn: cell.column + 1,
-                gridRow: `${chip.lane + 2} / span ${chip.lines}`,
+                gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
+                gridRow: bar.lane + 2,
               }}
             />
-          )),
+          ) : (
+            <CalendarChip
+              key={`${bar.item.key}:bar`}
+              item={bar.item}
+              calendar={calendars.get(bar.item.calendarId)}
+              region={region}
+              bar
+              continuesBefore={bar.continuesBefore}
+              continuesAfter={bar.continuesAfter}
+              onOpen={onOpen}
+              className={cn(
+                "mx-[3px]",
+                bar.continuesBefore && "ml-0",
+                bar.continuesAfter && "mr-0",
+              )}
+              style={{
+                gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
+                gridRow: bar.lane + 2,
+              }}
+            />
+          ),
+        )}
+        {layout.cells.flatMap((cell) => [
+          ...cell.chips.map((chip) =>
+            chip.item.calendarId === SKELETON_CALENDAR_ID ? (
+              <SkeletonCalendarChip
+                key={`${cell.date}:${chip.item.key}`}
+                bar={chip.item.kind === "event" && chip.item.allDay}
+                lines={chip.lines}
+                className="mx-[3px]"
+                style={{
+                  gridColumn: cell.column + 1,
+                  gridRow: `${chip.lane + 2} / span ${chip.lines}`,
+                }}
+              />
+            ) : (
+              <CalendarChip
+                key={`${cell.date}:${chip.item.key}`}
+                item={chip.item}
+                calendar={calendars.get(chip.item.calendarId)}
+                region={region}
+                lines={chip.lines}
+                // A one-day all-day event keeps its pill (BR54).
+                bar={chip.item.kind === "event" && chip.item.allDay}
+                onOpen={onOpen}
+                className="mx-[3px]"
+                style={{
+                  gridColumn: cell.column + 1,
+                  gridRow: `${chip.lane + 2} / span ${chip.lines}`,
+                }}
+              />
+            ),
+          ),
           cell.more ? (
             <button
               key={`${cell.date}:more`}
@@ -330,6 +367,7 @@ export function BoardCalendarPhoneMonth({
   today,
   label,
   items,
+  skeleton = false,
   calendars,
   region,
   selected,
@@ -338,6 +376,8 @@ export function BoardCalendarPhoneMonth({
 }: Omit<MonthProps, "onShowDay" | "weekStart"> & {
   selected: string;
   onSelect: (date: string) => void;
+  /** The reads are pending: the day list falls back to skeleton rows. */
+  skeleton?: boolean;
 }) {
   const month = monthOf(anchor);
   const dayItems = itemsOnDay(items, selected);
@@ -403,6 +443,7 @@ export function BoardCalendarPhoneMonth({
         date={selected}
         today={today}
         items={dayItems}
+        skeleton={skeleton}
         calendars={calendars}
         region={region}
         onOpen={onOpen}
@@ -416,6 +457,7 @@ export function BoardCalendarDayList({
   date,
   today,
   items,
+  skeleton = false,
   calendars,
   region,
   onOpen,
@@ -423,10 +465,17 @@ export function BoardCalendarDayList({
   date: string;
   today: string | null;
   items: readonly CalendarItem[];
+  /** The reads are pending: an empty day shows skeleton rows, not "Nothing". */
+  skeleton?: boolean;
   calendars: ReadonlyMap<string, CalendarInfo>;
   region: WorkspaceRegion;
   onOpen: OpenCalendarItem;
 }) {
+  const realItems = items.filter(
+    (item) => item.calendarId !== SKELETON_CALENDAR_ID,
+  );
+  const shown =
+    items.length > 0 ? items : skeleton ? fallbackSkeletonItems(date) : [];
   return (
     <section
       aria-label="Selected day"
@@ -437,14 +486,16 @@ export function BoardCalendarDayList({
         {[
           dayLabel(date, region),
           ...(date === today ? ["Today"] : []),
-          ...(items.length
-            ? [`${items.length} ${items.length === 1 ? "item" : "items"}`]
+          ...(realItems.length
+            ? [
+                `${realItems.length} ${realItems.length === 1 ? "item" : "items"}`,
+              ]
             : []),
         ].join(" · ")}
       </h3>
-      {items.length ? (
+      {shown.length ? (
         <ul>
-          {items.map((item) => (
+          {shown.map((item) => (
             <CalendarRow
               key={item.key}
               item={item}
