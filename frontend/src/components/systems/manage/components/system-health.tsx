@@ -378,7 +378,7 @@ const linkClassName =
 // query cannot see the sidebar. The container variants stay behind `xl:`, or
 // a phone card would lose its stacked rows.
 const rowClassName =
-  "grid min-w-0 gap-0.5 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-3 sm:py-1.5 xl:grid-cols-[minmax(0,1fr)] xl:gap-0.5 xl:@min-[20rem]:grid-cols-[7.5rem_minmax(0,1fr)] xl:@min-[20rem]:gap-3";
+  "grid min-w-0 gap-1 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-3 sm:py-1 xl:grid-cols-[minmax(0,1fr)] xl:gap-1 xl:@min-[20rem]:grid-cols-[7.5rem_minmax(0,1fr)] xl:@min-[20rem]:gap-3";
 
 /** The four parts in R1 order; with no rows, a skeleton beside each name. */
 function PartList({ rows }: { rows: ReturnType<typeof partRows> | null }) {
@@ -728,7 +728,7 @@ export function SystemHealthView({
                     <headlineIcon.icon
                       aria-hidden="true"
                       className={cn(
-                        "mt-0.5 size-5 shrink-0",
+                        "mt-1 size-5 shrink-0",
                         headlineIcon.className,
                       )}
                     />
@@ -839,7 +839,7 @@ export function SystemHealthView({
           >
             <CardHeader id="system-health-about">About this system</CardHeader>
             <dl className="grid min-w-0 px-4 py-2 text-sm">
-              <div className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] xl:grid-cols-[6rem_minmax(0,1fr)]">
+              <div className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)] xl:grid-cols-[6rem_minmax(0,1fr)]">
                 <dt className="text-muted-foreground">Version</dt>
                 <dd className="min-w-0 tabular-nums">
                   <LoadingRegion

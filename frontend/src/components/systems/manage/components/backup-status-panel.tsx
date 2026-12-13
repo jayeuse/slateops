@@ -48,7 +48,7 @@ export function BackupStatusPanel({
   return (
     <section
       aria-label="Backup status"
-      className="bg-card border-border min-w-0 shrink-0 rounded-[var(--radius)] border"
+      className="bg-card border-border rounded-container min-w-0 shrink-0 border"
     >
       <div className="border-border flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-2">
         <h2 data-slot="section-title" className="mr-auto font-semibold">
@@ -103,7 +103,7 @@ export function BackupStatusPanel({
             ).map(([label, value]) => (
               <div
                 key={label}
-                className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
+                className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
               >
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd className="min-w-0 tabular-nums">{value}</dd>
@@ -113,9 +113,9 @@ export function BackupStatusPanel({
           {facts.warning ? (
             <p
               data-testid="backup-service-warning"
-              className="text-warn-text flex items-start gap-2 pt-1 pb-1.5 text-sm"
+              className="text-warn-text flex items-start gap-2 pt-1 pb-2 text-sm"
             >
-              <AlertTriangle aria-hidden="true" className="mt-0.5 size-4" />
+              <AlertTriangle aria-hidden="true" className="mt-1 size-4" />
               {facts.warning}
             </p>
           ) : null}

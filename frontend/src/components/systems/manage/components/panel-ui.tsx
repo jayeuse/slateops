@@ -13,7 +13,7 @@ import type { ManageSection, ManageSettings } from "../state/model";
 // Live usage share (D23): from 1280px each pane scrolls alone and its last
 // card takes the free height, so no pane shows bare ground under a card.
 export const cardClassName =
-  "bg-card border-border min-w-0 rounded-[var(--radius)] border";
+  "bg-card border-border min-w-0 rounded-container border";
 
 export const paneClassName =
   "relative flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:[&>:last-child]:flex-1";

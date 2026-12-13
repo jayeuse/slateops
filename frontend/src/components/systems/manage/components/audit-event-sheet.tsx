@@ -51,7 +51,7 @@ function rawValues(
 }
 
 const rowClassName =
-  "grid min-w-0 gap-x-3 gap-y-0.5 py-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-baseline";
+  "grid min-w-0 gap-x-3 gap-y-1 py-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-baseline";
 
 /**
  * One audit event as a side sheet (MD6): what changed as old → new rows for
@@ -146,7 +146,7 @@ export function AuditEventSheet({
                         <span className="text-muted-foreground">
                           {change.label}
                         </span>{" "}
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 break-words">
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 break-words">
                           {change.before === null ? (
                             // A reference without a loaded name says what
                             // happened, never its id (MD20).

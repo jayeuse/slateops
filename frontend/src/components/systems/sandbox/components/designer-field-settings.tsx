@@ -499,11 +499,11 @@ export function FieldSettings({
         {publishedTypeChanged && publishedType ? (
           <Alert
             variant="warning"
-            className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 px-3 py-2.5"
+            className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 gap-y-2 px-3 py-2"
           >
             <TriangleAlert
               aria-hidden="true"
-              className="text-warn-text mt-0.5 size-4"
+              className="text-warn-text mt-1 size-4"
             />
             <p id={controlId("published-type")}>
               {`Published as ${publishedWords}; publish will refuse this change.`}
@@ -865,7 +865,7 @@ export function FieldRow({
         if (next) setOpened(true);
       }}
     >
-      <CollapsibleTrigger className="hover:bg-tint-hover focus-visible:outline-ring group-data-[selected=true]:bg-tint-selected group-data-[selected=true]:hover:bg-tint-selected flex min-h-11 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9">
+      <CollapsibleTrigger className="hover:bg-tint-hover focus-visible:outline-ring group-data-[selected=true]:bg-tint-selected group-data-[selected=true]:hover:bg-tint-selected flex min-h-11 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9">
         <span
           aria-hidden="true"
           className={cn(

@@ -275,7 +275,7 @@ export function OrganizationEditor({
                     {logo.cleanupPending ? (
                       <div
                         role="status"
-                        className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border p-3 text-sm"
+                        className="bg-muted/50 rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 text-sm"
                       >
                         <p className="min-w-0 flex-1">
                           Logo saved. The old logo will be removed shortly.
@@ -580,7 +580,7 @@ function SetupDefaultsRow({
               />
               <label
                 htmlFor={itemId}
-                className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-sm xl:min-h-8"
+                className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm xl:min-h-8"
               >
                 {label}
                 {detail ? (
@@ -593,7 +593,7 @@ function SetupDefaultsRow({
             {note ? (
               <p
                 id={noteId}
-                className="text-warn-text -mt-1 ml-6 flex items-start gap-1.5 pb-1 text-xs"
+                className="text-warn-text -mt-1 ml-6 flex items-start gap-2 pb-1 text-xs"
               >
                 <TriangleAlert
                   aria-hidden="true"

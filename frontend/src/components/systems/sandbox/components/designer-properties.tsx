@@ -51,7 +51,7 @@ export function PropertyRow({
     <Field
       data-invalid={error ? true : undefined}
       className={cn(
-        "min-w-0 gap-1.5 xl:grid xl:grid-cols-[6rem_minmax(0,1fr)] xl:items-start xl:gap-x-3",
+        "min-w-0 gap-2 xl:grid xl:grid-cols-[6rem_minmax(0,1fr)] xl:items-start xl:gap-x-3",
         inline &&
           "max-xl:flex-row-reverse max-xl:items-center max-xl:justify-end",
         className,
@@ -223,7 +223,7 @@ export function LifecycleActions({
     <div
       role="group"
       aria-label={`${kind === "module" ? "Module" : "Department"} lifecycle`}
-      className="flex flex-col gap-1.5"
+      className="flex flex-col gap-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <DisabledReason stable reason={disabled ? reason : null}>

@@ -90,7 +90,7 @@ export function SetupPopoverBody({
   const value = departmentSetup({ setup });
   const row = phone ? "min-h-11" : "min-h-11 xl:min-h-8";
   return (
-    <div className="grid gap-1 px-3.5 pt-3 pb-3" aria-busy={held || undefined}>
+    <div className="grid gap-1 px-4 pt-3 pb-3" aria-busy={held || undefined}>
       <p className="flex items-center gap-2 pb-1 text-sm font-semibold">
         <DepartmentMark departmentIndex={departmentIndex} />
         Created at publish
@@ -118,7 +118,7 @@ export function SetupPopoverBody({
               <label htmlFor={itemId} className="text-sm">
                 {label}
                 {detail ? (
-                  <span className="text-muted-foreground ml-1.5 text-xs">
+                  <span className="text-muted-foreground ml-2 text-xs">
                     · {detail}
                   </span>
                 ) : null}
@@ -127,7 +127,7 @@ export function SetupPopoverBody({
             {note ? (
               <p
                 id={noteId}
-                className="text-warn-text -mt-1 ml-6 flex items-center gap-1.5 pb-1 text-xs"
+                className="text-warn-text -mt-1 ml-6 flex items-center gap-2 pb-1 text-xs"
               >
                 <TriangleAlert aria-hidden="true" className="size-3.5" />
                 {note}
@@ -227,7 +227,7 @@ export function SetupControl({
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          "aria-expanded:bg-tint-selected h-11 gap-1.5 px-2.5 text-[13px] font-medium sm:h-7",
+          "aria-expanded:bg-tint-selected h-11 gap-1 px-2 text-[13px] font-medium sm:h-7",
         )}
         onClick={(event) => {
           setAnchor(event.currentTarget);

@@ -137,11 +137,11 @@ export function BackupHistoryList({
     <section
       aria-labelledby={`${id}-title`}
       className={cn(
-        "bg-card border-border flex min-w-0 flex-col overflow-clip rounded-[var(--radius)] border xl:min-h-0",
+        "bg-card border-border rounded-container flex min-w-0 flex-col overflow-clip border xl:min-h-0",
         hidden && "hidden",
       )}
     >
-      <div className="border-border flex min-h-12 items-center gap-2.5 border-b px-4 py-2">
+      <div className="border-border flex min-h-12 items-center gap-2 border-b px-4 py-2">
         <h2
           ref={headingRef}
           id={`${id}-title`}

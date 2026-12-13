@@ -210,7 +210,7 @@ export function SignInHistoryView({
         ) : state.kind === "rows" ? (
           <ol
             aria-label="Your sign-in history"
-            className="border-border @container min-w-0 rounded-[var(--radius)] border"
+            className="border-border rounded-concentric @container min-w-0 border"
           >
             {state.rows.map((row) => (
               <HistoryRow
@@ -276,13 +276,13 @@ function HistoryRow({
     <li
       ref={rowRef}
       tabIndex={-1}
-      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2.5 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset md:min-h-10 md:items-center md:py-1.5"
+      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset md:min-h-10 md:items-center md:py-1"
     >
       <Icon
         aria-hidden="true"
-        className={cn("mt-0.5 size-4 shrink-0 md:mt-0", TONES[row.tone])}
+        className={cn("mt-1 size-4 shrink-0 md:mt-0", TONES[row.tone])}
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2">
         <span className="font-medium md:shrink-0">{row.sentence}</span>
         <span className="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-[0.8125rem] tabular-nums md:ml-auto md:justify-end">
           <span className="whitespace-nowrap">

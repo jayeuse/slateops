@@ -75,7 +75,7 @@ export function UpdatesPanel({
   return (
     <section
       aria-labelledby="manage-updates-heading"
-      className="bg-card border-border min-w-0 shrink-0 rounded-[var(--radius)] border"
+      className="bg-card border-border rounded-container min-w-0 shrink-0 border"
     >
       <div className="border-border flex min-h-14 flex-wrap items-center gap-x-2 border-b px-4 py-2">
         <h2
@@ -120,7 +120,7 @@ export function UpdatesPanel({
           <Alert
             role="alert"
             variant="destructive"
-            className="my-1.5"
+            className="my-2"
             reference={
               maintenance.versionRefused
                 ? null
@@ -132,7 +132,7 @@ export function UpdatesPanel({
               : "Version status could not be loaded. Try again."}
           </Alert>
         ) : !version && maintenance.version.isPending ? (
-          <p role="status" className="text-muted-foreground py-1.5 text-sm">
+          <p role="status" className="text-muted-foreground py-2 text-sm">
             Loading version status…
           </p>
         ) : null}
@@ -140,7 +140,7 @@ export function UpdatesPanel({
           {rows.map(([label, value]) => (
             <div
               key={label}
-              className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
+              className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
             >
               <dt className="text-muted-foreground">{label}</dt>
               <dd className="min-w-0 tabular-nums">{value}</dd>

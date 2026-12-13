@@ -97,7 +97,7 @@ export default function AccountSettings() {
         <section
           aria-label="Settings"
           data-slot="card"
-          className="slim-ui bg-card border-border flex min-w-0 flex-col rounded-[var(--radius)] border xl:min-h-0"
+          className="slim-ui bg-card border-border rounded-container flex min-w-0 flex-col border xl:min-h-0"
         >
           <div
             data-settings-scroll

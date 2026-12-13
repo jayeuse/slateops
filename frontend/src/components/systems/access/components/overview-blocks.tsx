@@ -107,9 +107,9 @@ function Panel({
     <section
       aria-labelledby={id}
       data-overview-area={area}
-      className="bg-card flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border"
+      className="bg-card rounded-container flex min-h-0 min-w-0 flex-col overflow-hidden border"
     >
-      <div className="flex min-h-11 shrink-0 items-center gap-3 border-b px-4 py-1.5">
+      <div className="flex min-h-11 shrink-0 items-center gap-3 border-b px-4 py-2">
         <h2 id={id} className="text-[0.9375rem] leading-tight font-semibold">
           {title}
         </h2>
@@ -219,9 +219,9 @@ export function WhoIsHere({
     <section
       aria-labelledby="overview-who"
       data-overview-area="who"
-      className="flex min-w-0 flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-2"
     >
-      <div className="flex flex-wrap items-baseline gap-x-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-3">
         <h2
           id="overview-who"
           className="text-[0.9375rem] leading-tight font-semibold"
@@ -241,7 +241,7 @@ export function WhoIsHere({
           loading={state.status === "loading"}
           label="Loading who's here…"
           skeleton={
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               <Skeleton className="h-6 w-full max-w-md xl:h-[33px]" />
               <Skeleton className="h-3.5 w-full" />
               <Skeleton className="-mt-1 h-11 w-full xl:h-7" />
@@ -260,7 +260,7 @@ function Presence({ data }: { data: Presence }) {
   const more = roster.length - ROSTER_SHOWN;
   const visible = bar.segments.filter((segment) => segment.count > 0);
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between xl:gap-8">
         <p className="text-muted-foreground [&_b]:text-foreground text-[0.9375rem] [&_b]:font-semibold [&_b]:tabular-nums">
           <b>
@@ -277,7 +277,7 @@ function Presence({ data }: { data: Presence }) {
             <span className="text-muted-foreground shrink-0 text-sm">Now</span>
             <ul
               aria-label="Signed in now"
-              className="flex min-w-0 items-center gap-1.5"
+              className="flex min-w-0 items-center gap-2"
             >
               {roster.slice(0, ROSTER_SHOWN).map((person, index) => (
                 <li
@@ -308,7 +308,7 @@ function Presence({ data }: { data: Presence }) {
                     <GuardedWorkspaceLink
                       href="/access?view=security"
                       aria-label={`${count} more signed in: open Security`}
-                      className="flex min-h-11 min-w-11 items-center justify-center rounded-sm px-1.5 text-sm text-[var(--action-text)] tabular-nums hover:underline xl:min-h-8"
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-sm text-[var(--action-text)] tabular-nums hover:underline xl:min-h-8"
                     >
                       +{count}
                     </GuardedWorkspaceLink>
@@ -322,7 +322,7 @@ function Presence({ data }: { data: Presence }) {
       <div
         role="img"
         aria-label={bar.label}
-        className="bg-muted flex h-3.5 gap-0.5 overflow-hidden rounded-sm"
+        className="bg-muted flex h-3.5 gap-1 overflow-hidden rounded-sm"
       >
         {visible.map((segment) => (
           <Swatch
@@ -475,7 +475,7 @@ export function RecentSignIns({
     if (active && active !== document.body) return;
     button.focus();
   });
-  const pageButton = "min-h-11 gap-1 px-2.5 text-xs xl:h-8 xl:min-h-8 xl:px-2";
+  const pageButton = "min-h-11 gap-1 px-3 text-xs xl:h-8 xl:min-h-8 xl:px-2";
   return (
     <Panel
       id="overview-signins"
@@ -523,7 +523,7 @@ export function RecentSignIns({
       end={
         <GuardedWorkspaceLink
           href="/manage?view=audit&audit=security-events"
-          className="flex min-h-11 items-center gap-1.5 font-medium text-[var(--action-text)] hover:underline xl:min-h-8"
+          className="flex min-h-11 items-center gap-2 font-medium text-[var(--action-text)] hover:underline xl:min-h-8"
         >
           All security events
           <ArrowRight aria-hidden="true" className="size-4" />
@@ -582,7 +582,7 @@ function SignInLine({ row }: { row: FeedRow }) {
         ) : null}
         <span className="block">{row.time}</span>
       </time>
-      <span className="flex min-w-0 items-center gap-2.5">
+      <span className="flex min-w-0 items-center gap-2">
         {row.person ? (
           row.person.online ? (
             <OnlineAvatar name={row.name} url={row.person.avatarUrl} />
@@ -604,7 +604,7 @@ function SignInLine({ row }: { row: FeedRow }) {
       </span>
       <span
         className={cn(
-          "inline-flex items-center gap-1.5 whitespace-nowrap",
+          "inline-flex items-center gap-2 whitespace-nowrap",
           tone.text,
         )}
       >
@@ -710,13 +710,13 @@ export function NeedsAttention({
               ) : null}
               <p
                 className={cn(
-                  "text-muted-foreground flex items-start gap-2.5 px-4 py-1.5 text-sm",
+                  "text-muted-foreground flex items-start gap-2 px-4 py-2 text-sm",
                   total && "border-t",
                 )}
               >
                 <Check
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-[var(--flow-text)]"
+                  className="mt-1 size-4 shrink-0 text-[var(--flow-text)]"
                 />
                 <span>
                   All clear
@@ -761,7 +761,7 @@ function AttentionLine({
   onCreateGroup?: () => void;
 }) {
   const label = `${verb}: ${bold} ${text}`;
-  const verbClass = "min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2.5";
+  const verbClass = "min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2";
   return (
     <li
       data-tone={tone}
@@ -844,7 +844,7 @@ export function AccessByDepartment({
         <>
           <span className="flex items-center gap-3">
             {(["read", "write", "manage"] as const).map((level) => (
-              <span key={level} className="inline-flex items-center gap-1.5">
+              <span key={level} className="inline-flex items-center gap-2">
                 <span
                   aria-hidden="true"
                   data-level={level}
@@ -934,7 +934,7 @@ function DepartmentLine({
       aria-label={`${row.name}, ${people} with access: ${row.read} Read, ${row.write} Write, ${row.manage} Manage`}
       className="access-department-row hover:bg-tint-hover grid min-h-12 grid-cols-[minmax(0,1fr)_3rem_7rem] items-center gap-3 px-4 text-sm outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-[var(--ring)] sm:grid-cols-[minmax(0,1fr)_4rem_7.5rem] xl:min-h-9"
     >
-      <span className="flex min-w-0 items-center gap-2.5 font-medium">
+      <span className="flex min-w-0 items-center gap-2 font-medium">
         <DepartmentMark departmentIndex={row.index} />
         <span className="truncate">{row.name}</span>
       </span>
@@ -942,7 +942,7 @@ function DepartmentLine({
       {/* The bar by default; the counts under the pointer, on focus, and on
           touch screens, so the levels never rest on the bar alone. */}
       <span aria-hidden="true" className="relative flex h-5 items-center">
-        <span className="access-level-bar bg-muted flex h-2 w-full gap-0.5 overflow-hidden rounded-[2px]">
+        <span className="access-level-bar bg-muted flex h-2 w-full gap-1 overflow-hidden rounded-[2px]">
           {(["read", "write", "manage"] as const).map((level) =>
             row[level] ? (
               <span

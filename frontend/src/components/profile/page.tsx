@@ -165,7 +165,7 @@ function ProfileFrame({ children }: { children?: ReactNode }) {
         data-slot="profile-band"
         className={cn(
           "border-border h-24 shrink-0 bg-(--surface-sunken) md:h-30",
-          inShell ? "border-b" : "rounded-[var(--radius)] border",
+          inShell ? "border-b" : "rounded-container border",
         )}
       />
       {children}
@@ -207,12 +207,12 @@ function ProfileDetails({
         <h1
           id="profile-name"
           data-slot="page-title"
-          className="mt-3.5 text-2xl leading-8 font-semibold tracking-[-0.02em] wrap-anywhere"
+          className="mt-3 text-2xl leading-8 font-semibold tracking-[-0.02em] wrap-anywhere"
         >
           {profile.displayName}
         </h1>
         {profile.jobTitle?.trim() ? (
-          <p className="text-muted-foreground mt-0.5 wrap-anywhere">
+          <p className="text-muted-foreground mt-1 wrap-anywhere">
             {profile.jobTitle}
           </p>
         ) : null}
@@ -233,14 +233,14 @@ function ProfileDetails({
                 {about.map((row) => (
                   <div
                     key={row.label}
-                    className="border-border grid min-h-14 grid-cols-1 content-center gap-y-0.5 border-b px-4 py-2 last:border-b-0 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)] md:items-center md:gap-x-4 md:py-1"
+                    className="border-border grid min-h-14 grid-cols-1 content-center gap-y-1 border-b px-4 py-2 last:border-b-0 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)] md:items-center md:gap-x-4 md:py-1"
                   >
                     <dt className="text-muted-foreground text-sm">
                       {row.label}
                     </dt>
                     <dd className="min-w-0 wrap-anywhere">
                       {"groups" in row ? (
-                        <ul className="flex flex-wrap gap-1.5 py-1">
+                        <ul className="flex flex-wrap gap-2 py-1">
                           {row.groups.map((group) => (
                             <li key={group.id}>
                               <Badge variant="secondary">{group.name}</Badge>
@@ -280,7 +280,7 @@ function ProfileDetails({
           ) : null}
           {bio ? (
             <ProfilePanel id="profile-bio" title="Bio">
-              <p className="max-w-[65ch] px-4 pt-3 pb-3.5 wrap-anywhere whitespace-pre-wrap">
+              <p className="max-w-[65ch] px-4 pt-3 pb-4 wrap-anywhere whitespace-pre-wrap">
                 {bio}
               </p>
             </ProfilePanel>
@@ -303,7 +303,7 @@ function ProfilePanel({
   return (
     <section
       aria-labelledby={id}
-      className="bg-card border-border shrink-0 rounded-[var(--radius)] border"
+      className="bg-card border-border rounded-container shrink-0 border"
     >
       <div className="border-border flex min-h-10 items-center border-b px-4 py-2">
         <h2

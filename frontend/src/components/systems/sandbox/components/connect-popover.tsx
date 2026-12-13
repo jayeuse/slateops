@@ -313,8 +313,8 @@ export function ConnectPopoverBody({
         aria-disabled={choosable ? undefined : true}
         data-active={item.id === activeId ? "" : undefined}
         className={cn(
-          "flex min-h-11 items-center gap-2 pr-2.5 text-sm",
-          flat ? "pl-2.5" : "pl-6.5",
+          "flex min-h-11 items-center gap-2 pr-3 text-sm",
+          flat ? "pl-3" : "pl-6.5",
           choosable
             ? "cursor-pointer hover:bg-(--surface-hover) data-active:bg-(--surface-hover)"
             : "text-muted-foreground cursor-default",
@@ -350,11 +350,11 @@ export function ConnectPopoverBody({
         void connect();
       }}
     >
-      <Title className="flex items-center gap-2 px-3.5 pt-3 text-sm font-semibold">
+      <Title className="flex items-center gap-2 px-4 pt-3 text-sm font-semibold">
         <DepartmentMark departmentIndex={sourceIndex} />
         Connect {source.name} to
       </Title>
-      <div className="grid min-h-0 gap-2.5 px-3.5 pt-2.5 pb-3">
+      <div className="grid min-h-0 gap-3 px-4 pt-3 pb-3">
         <div
           ref={listRef}
           role="listbox"
@@ -362,7 +362,7 @@ export function ConnectPopoverBody({
           tabIndex={0}
           aria-activedescendant={activeId ? optionId(activeId) : undefined}
           onKeyDown={onListKeyDown}
-          className="ring-border focus-visible:outline-ring max-h-64 overflow-y-auto rounded-md py-0.5 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-1"
+          className="ring-border focus-visible:outline-ring max-h-64 overflow-y-auto rounded-md py-1 ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-1"
         >
           {flat
             ? targets.flatMap((group) => group.modules.map(option))
@@ -374,7 +374,7 @@ export function ConnectPopoverBody({
                 >
                   <div
                     aria-hidden="true"
-                    className="text-muted-foreground flex h-7 items-center gap-2 px-2.5 text-xs font-semibold"
+                    className="text-muted-foreground flex h-7 items-center gap-2 px-3 text-xs font-semibold"
                   >
                     <DepartmentMark departmentIndex={group.departmentIndex} />
                     {group.departmentName}
@@ -411,7 +411,7 @@ export function ConnectPopoverBody({
       </div>
       <div
         className={cn(
-          "border-border flex items-center justify-end gap-1.5 border-t px-3.5 py-2.5",
+          "border-border flex items-center justify-end gap-2 border-t px-4 py-3",
           phone && "pb-4 [&>*]:flex-1",
         )}
       >

@@ -83,7 +83,7 @@ export function Sessions({
         ) : (
           <ul
             aria-label="Active sessions"
-            className="border-border @container min-w-0 rounded-[var(--radius)] border"
+            className="border-border rounded-concentric @container min-w-0 border"
           >
             {sessions.list.map((session) => (
               <SessionRow
@@ -195,12 +195,12 @@ function SessionRow({
       ? "Loading organization date settings…"
       : words.active;
   return (
-    <li className="border-border flex min-h-14 min-w-0 items-center gap-2.5 border-b py-1.5 pr-1.5 pl-3 last:border-b-0 md:min-h-10 md:py-0">
+    <li className="border-border flex min-h-14 min-w-0 items-center gap-2 border-b py-2 pr-2 pl-3 last:border-b-0 md:min-h-10 md:py-0">
       <Icon
         aria-hidden="true"
         className="text-muted-foreground size-4 shrink-0"
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium" title={userAgent ?? undefined}>
             {words.device}

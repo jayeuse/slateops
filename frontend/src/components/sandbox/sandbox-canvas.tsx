@@ -1596,12 +1596,12 @@ function SandboxFlowCanvas({
         >
           {/* A slim control from 1280px, with the 44px floor below (S16);
               the Key itself keeps the canvas look. */}
-          <summary className="border-border bg-card text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer list-none items-center rounded-md border px-2.5 text-xs shadow-sm xl:min-h-8 [&::-webkit-details-marker]:hidden">
+          <summary className="border-border bg-card text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer list-none items-center rounded-md border px-3 text-xs shadow-sm xl:min-h-8 [&::-webkit-details-marker]:hidden">
             Key
           </summary>
           <ul
             aria-label="Canvas key"
-            className="border-border bg-card text-muted-foreground absolute bottom-full left-0 mb-1 grid w-max grid-cols-2 gap-x-4 gap-y-1 rounded-md border px-2.5 py-2 text-xs shadow-sm"
+            className="border-border bg-card text-muted-foreground absolute bottom-full left-0 mb-1 grid w-max grid-cols-2 gap-x-4 gap-y-1 rounded-md border px-3 py-2 text-xs shadow-sm"
           >
             {(
               [

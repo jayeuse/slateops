@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * grid, so a value sits in the same place in both.
  */
 const rowGrid =
-  "grid min-w-0 gap-1.5 md:grid-cols-[var(--row-label,10rem)_minmax(0,1fr)] md:gap-x-4";
+  "grid min-w-0 gap-2 md:grid-cols-[var(--row-label,10rem)_minmax(0,1fr)] md:gap-x-4";
 const labelText = "text-sm md:text-muted-foreground";
 
 /**
@@ -71,7 +71,7 @@ export function SettingsGroup({
       aria-labelledby={titleId}
       className={cn("border-border min-w-0 border-b py-5", className)}
     >
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h2 id={titleId} className="text-base font-semibold">
           {title}
         </h2>
@@ -107,7 +107,7 @@ export function SettingsRow({
       >
         {label}
       </label>
-      <div className="grid min-w-0 gap-1.5">{children}</div>
+      <div className="grid min-w-0 gap-2">{children}</div>
     </div>
   );
 }
@@ -178,7 +178,7 @@ export function ReaderRow({
     children === null ||
     (typeof children === "string" && !children.trim());
   return (
-    <div className={cn(rowGrid, "gap-0.5 md:min-h-9 md:items-center")}>
+    <div className={cn(rowGrid, "gap-1 md:min-h-9 md:items-center")}>
       <dt className="text-muted-foreground text-sm">{label}</dt>
       <dd
         className={cn(

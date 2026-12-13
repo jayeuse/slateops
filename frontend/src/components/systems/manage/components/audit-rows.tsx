@@ -56,7 +56,7 @@ function Sentence({
   const { verb, fields, target } = auditSentence(log, fieldNames, names);
   return (
     // Below 1280px the sentence wraps, so the dot sits on its first line.
-    <span className="flex min-w-0 items-start gap-1.5 xl:items-center">
+    <span className="flex min-w-0 items-start gap-2 xl:items-center">
       <span className="flex h-lh shrink-0 items-center xl:h-auto">
         <StatusDot tone={dotTone[log.action]} />
       </span>
@@ -257,7 +257,7 @@ export function AuditRows({
             return (
               <li
                 key="system"
-                className="text-muted-foreground flex min-h-14 items-center gap-2 px-3 py-1.5 text-sm"
+                className="text-muted-foreground flex min-h-14 items-center gap-2 px-3 py-2 text-sm"
               >
                 <Info aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1">
@@ -275,7 +275,7 @@ export function AuditRows({
               className={cn(
                 openRowClassName,
                 tintRowClassName,
-                "flex min-h-14 min-w-0 flex-col justify-center gap-0.5 px-3 py-1.5",
+                "flex min-h-14 min-w-0 flex-col justify-center gap-1 px-3 py-2",
               )}
             >
               <span className="flex min-w-0 items-center justify-between gap-3">
@@ -293,7 +293,7 @@ export function AuditRows({
                   {text.time}
                 </time>
               </span>
-              <span className="text-muted-foreground truncate pl-3.5 text-xs">
+              <span className="text-muted-foreground truncate pl-4 text-xs">
                 {text.person} · {text.area}
               </span>
             </li>

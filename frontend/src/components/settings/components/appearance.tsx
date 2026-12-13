@@ -76,7 +76,7 @@ export function AppearanceSection({
               value={id}
               data-pill-option=""
               className={cn(
-                "text-muted-foreground hover:text-foreground relative size-auto gap-1.5 rounded-sm border-0 px-3 text-sm font-medium whitespace-nowrap",
+                "text-muted-foreground hover:text-foreground relative size-auto gap-2 rounded-sm border-0 px-3 text-sm font-medium whitespace-nowrap",
                 pillOptionHeightClass,
                 "data-checked:text-action-text data-checked:font-semibold",
               )}
@@ -222,7 +222,7 @@ function SwitchRow({
 }) {
   return (
     <SettingsRow label={row}>
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2">
         <Switch
           id={id}
           aria-labelledby={`${id}-label`}

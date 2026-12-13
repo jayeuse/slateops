@@ -651,7 +651,7 @@ export function SandboxInspectorOutline({
               else onAddField(parentId, event.currentTarget);
             }}
             className={cn(
-              "focus-visible:outline-ring hover:bg-tint-hover flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-[var(--radius)] px-2 text-xs outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-xl:pl-5 xl:min-h-9",
+              "focus-visible:outline-ring hover:bg-tint-hover flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 text-xs outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-xl:pl-5 xl:min-h-9",
               addItemInk,
             )}
           >
@@ -671,7 +671,7 @@ export function SandboxInspectorOutline({
         onClick={(event) => onAddDepartment(event.currentTarget)}
         disabled={pending}
         className={cn(
-          "mt-1 h-11 w-full justify-start gap-1.5 px-2 text-xs font-normal xl:h-9",
+          "mt-1 h-11 w-full justify-start gap-2 px-2 text-xs font-normal xl:h-9",
           addItemInk,
         )}
       >
@@ -845,7 +845,7 @@ export function SandboxInspectorOutline({
         role="none"
         data-testid="inspector-outline-department"
       >
-        <div className="flex min-w-0 items-center gap-0.5">
+        <div className="flex min-w-0 items-center gap-1">
           {chevron(departmentItem.id, departmentExpanded)}
           <div className="min-w-0 flex-1">
             {itemRow(
@@ -877,7 +877,7 @@ export function SandboxInspectorOutline({
                   role="none"
                   data-testid="inspector-outline-module"
                 >
-                  <div className="flex min-w-0 items-center gap-0.5">
+                  <div className="flex min-w-0 items-center gap-1">
                     {chevron(moduleItem.id, moduleExpanded)}
                     <div className="min-w-0 flex-1">
                       {itemRow(

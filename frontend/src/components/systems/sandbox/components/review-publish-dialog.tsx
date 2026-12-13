@@ -173,12 +173,12 @@ function PublishedRecords({
       <h3 id={headingId} data-slot="section-title" className="font-medium">
         Open records
       </h3>
-      <ul className="mt-2 grid gap-1.5">
+      <ul className="mt-2 grid gap-2">
         {links.map((link) => (
           <li key={link.id}>
             <Link
               href={link.href as Route}
-              className="border-border hover:bg-tint-hover focus-visible:outline-ring grid min-h-11 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md border px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-8"
+              className="border-border hover:bg-tint-hover focus-visible:outline-ring grid min-h-11 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-8"
             >
               {link.departmentIndex >= 0 ? (
                 <DepartmentMark departmentIndex={link.departmentIndex} />
@@ -665,7 +665,7 @@ export function ReviewPublishDialog({
             {blocked ? null : (
               <>
                 {/* Label-left, like the password row below. */}
-                <Field className="grid gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-start sm:gap-3">
+                <Field className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-start sm:gap-3">
                   <FieldLabel htmlFor={noteId} className="sm:pt-2">
                     Note (optional)
                   </FieldLabel>
@@ -697,7 +697,7 @@ export function ReviewPublishDialog({
             <>
               {/* The password is its own label-left row (stacked on a
                   phone), pinned above Cancel and Publish. */}
-              <Field className="grid gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-3">
+              <Field className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-3">
                 <FieldLabel htmlFor={passwordId}>Your password</FieldLabel>
                 <Input
                   id={passwordId}
@@ -716,7 +716,7 @@ export function ReviewPublishDialog({
                 />
               </Field>
               {/* Hints sit under the field, in its column from 640px. */}
-              <div className="-mt-1.5 grid gap-1 text-sm sm:pl-[8.75rem]">
+              <div className="-mt-1 grid gap-1 text-sm sm:pl-[8.75rem]">
                 <p id={teamHintId} className="text-muted-foreground">
                   Your team sees these changes as soon as you publish.
                 </p>

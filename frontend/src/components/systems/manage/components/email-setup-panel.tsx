@@ -104,7 +104,7 @@ export function EmailSetupPanel() {
               {icon ? (
                 <icon.icon
                   aria-hidden="true"
-                  className={cn("mt-0.5 size-5 shrink-0", icon.className)}
+                  className={cn("mt-1 size-5 shrink-0", icon.className)}
                 />
               ) : null}
               <div className="min-w-0">

@@ -63,7 +63,7 @@ function AccessEntry({
   return (
     <li className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <p className="flex min-w-0 items-center gap-1.5 font-medium">
+        <p className="flex min-w-0 items-center gap-2 font-medium">
           {mark === null ? null : <DepartmentMark departmentIndex={mark} />}
           <span className="min-w-0 break-words">{row.departmentName}</span>
         </p>
@@ -234,7 +234,7 @@ export function PersonAccess({ person }: { person: AccessUser }) {
               <div className="flex items-start gap-3 rounded-lg border p-4">
                 <ShieldCheck
                   aria-hidden="true"
-                  className="text-muted-foreground mt-0.5 size-5 shrink-0"
+                  className="text-muted-foreground mt-1 size-5 shrink-0"
                 />
                 <div>
                   <p className="font-medium">Full access</p>

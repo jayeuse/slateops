@@ -78,7 +78,7 @@ function VersionChoice({
   const controlId = useId();
   const chosen = versions.find((version) => version.id === value);
   return (
-    <Field className="min-w-0 gap-1.5">
+    <Field className="min-w-0 gap-2">
       <FieldLabel htmlFor={controlId} className="text-xs">
         {label}
       </FieldLabel>
@@ -159,7 +159,7 @@ export function VersionCompare({
           />
           <ChevronRight
             aria-hidden="true"
-            className="text-muted-foreground hidden size-4 xl:mb-2 @min-[34rem]/detail:mb-2.5 @min-[34rem]/detail:block"
+            className="text-muted-foreground hidden size-4 xl:mb-2 @min-[34rem]/detail:mb-2 @min-[34rem]/detail:block"
           />
           <VersionChoice
             label="Newer"
@@ -272,7 +272,7 @@ function ChangeRow({
               aria-expanded={open}
               aria-controls={entriesId}
               aria-label={`${label}, ${entries.length} change ${entries.length === 1 ? "entry" : "entries"}`}
-              className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left font-medium outline-offset-2 focus-visible:outline-2 xl:min-h-9"
+              className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left font-medium outline-offset-2 focus-visible:outline-2 xl:min-h-9"
               onClick={() => setOpen((value) => !value)}
             >
               {open ? (
@@ -305,7 +305,7 @@ function ChangeRow({
             </>
           )}
         </td>
-        <td className="px-3 py-1.5 text-right whitespace-nowrap">
+        <td className="px-3 py-2 text-right whitespace-nowrap">
           {entries.length ? (
             <span className="inline-flex flex-wrap justify-end gap-1">
               {tally.added ? (
@@ -341,7 +341,7 @@ function ChangeRow({
                 return (
                   <li
                     key={`${change}-${index}`}
-                    className="flex items-start gap-2.5 text-sm leading-relaxed [overflow-wrap:anywhere]"
+                    className="flex items-start gap-2 text-sm leading-relaxed [overflow-wrap:anywhere]"
                   >
                     <Mark
                       aria-hidden="true"

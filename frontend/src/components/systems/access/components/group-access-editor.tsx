@@ -104,7 +104,7 @@ function DepartmentReach({
   const index = position(summary.departmentId);
   const count = summary.modules.length;
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
       {index === null ? null : <DepartmentMark departmentIndex={index} />}
       <span className="min-w-0 truncate">{summary.name}</span>
       {summary.level ? (
@@ -143,7 +143,7 @@ export function AccessSummary({
   if (!summary.length)
     return <p className="text-muted-foreground text-sm">{empty}</p>;
   return (
-    <ul className="space-y-1.5 text-sm">
+    <ul className="space-y-2 text-sm">
       {summary.map((item) => (
         <li
           key={item.departmentId}
@@ -158,7 +158,7 @@ export function AccessSummary({
               {item.modules.map((module, moduleIndex) => (
                 <span
                   key={module.id}
-                  className="inline-flex min-w-0 items-center gap-1.5"
+                  className="inline-flex min-w-0 items-center gap-2"
                 >
                   <span className="break-words">{module.name}</span>
                   <span className="sr-only"> · </span>
@@ -329,7 +329,7 @@ export function GroupAccessEditor({
                 <div className="min-w-0 flex-1">
                   <p
                     id={`${id}-${row.id}-name`}
-                    className="flex min-w-0 items-center gap-1.5 text-sm font-medium"
+                    className="flex min-w-0 items-center gap-2 text-sm font-medium"
                   >
                     {mark === null ? null : (
                       <DepartmentMark departmentIndex={mark} />

@@ -550,9 +550,9 @@ export function InvitePersonDialog({
                         const lineId = `${nameId}-gives`;
                         return (
                           <li key={group.id} className="min-w-0">
-                            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 text-sm">
+                            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 text-sm">
                               <Checkbox
-                                className="mt-0.5"
+                                className="mt-1"
                                 aria-labelledby={nameId}
                                 aria-describedby={lineId}
                                 checked={checked}

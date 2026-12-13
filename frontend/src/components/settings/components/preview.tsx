@@ -32,7 +32,7 @@ export function SettingsPreview({
   return (
     <aside
       aria-label="Preview"
-      className="bg-card border-border min-w-0 rounded-[var(--radius)] border text-sm xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
+      className="bg-card border-border rounded-container min-w-0 border text-sm xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
     >
       <div className="border-border border-b px-4 py-3">
         <h2 data-slot="section-title" className="text-base font-semibold">
@@ -41,15 +41,15 @@ export function SettingsPreview({
       </div>
       <section
         aria-labelledby="preview-person"
-        className="border-border border-b px-4 pt-3.5 pb-4"
+        className="border-border border-b px-4 pt-3 pb-4"
       >
         <h3
           id="preview-person"
-          className="text-muted-foreground mb-2.5 text-[0.8125rem] font-semibold"
+          className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold"
         >
           How others see you
         </h3>
-        <div className="border-border bg-background grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-[var(--radius)] border p-3">
+        <div className="border-border bg-background rounded-concentric grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
           <Avatar aria-hidden="true" className="row-span-2 size-10">
             {editor.photo ? (
               <AvatarImage src={editor.photo.url} alt="" />
@@ -76,7 +76,7 @@ export function SettingsPreview({
         </div>
         <GuardedWorkspaceLink
           href={"/profile" as Route}
-          className="text-action-text mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
+          className="text-action-text mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
         >
           View your profile
           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -84,11 +84,11 @@ export function SettingsPreview({
       </section>
       <section
         aria-labelledby="preview-formats"
-        className="border-border border-b px-4 pt-3.5 pb-4"
+        className="border-border border-b px-4 pt-3 pb-4"
       >
         <h3
           id="preview-formats"
-          className="text-muted-foreground mb-1.5 text-[0.8125rem] font-semibold"
+          className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold"
         >
           Your formats
         </h3>
@@ -123,11 +123,11 @@ export function SettingsPreview({
           </span>
         )}
       </section>
-      <section aria-label="Appearance preview" className="px-4 pt-3.5 pb-4">
-        <h3 className="text-muted-foreground mb-2.5 text-[0.8125rem] font-semibold">
+      <section aria-label="Appearance preview" className="px-4 pt-3 pb-4">
+        <h3 className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold">
           Appearance
         </h3>
-        <div className="border-border bg-background grid gap-2 rounded-[var(--radius)] border p-3">
+        <div className="border-border bg-background rounded-concentric grid gap-2 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
           <div className="flex items-center gap-2">
             <b className="font-semibold">Equipment request</b>
             <Badge variant="secondary">Open</Badge>

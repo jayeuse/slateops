@@ -149,7 +149,7 @@ function Reach({
         aria-hidden="true"
         className="flex min-w-0 items-center gap-2 whitespace-nowrap"
       >
-        <span className="inline-flex shrink-0 items-center gap-[3px]">
+        <span className="inline-flex shrink-0 items-center gap-1">
           {marks.map((department) =>
             department.index === null ? null : (
               <DepartmentMark
@@ -477,7 +477,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             ) : null}
           </Empty>
         ) : (
-          <div className="access-fill bg-card flex min-w-0 flex-col overflow-hidden rounded-md border">
+          <div className="access-fill bg-card rounded-container flex min-w-0 flex-col overflow-hidden border">
             <div className="access-fill access-scroll-table hidden md:block">
               <Table aria-label="Groups" className="table-fixed">
                 <colgroup>
@@ -532,7 +532,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                   className={cn(
                     openRowClassName,
                     tintRowClassName,
-                    "flex min-h-14 min-w-0 items-center justify-between gap-3 px-3 py-1.5",
+                    "flex min-h-14 min-w-0 items-center justify-between gap-3 px-3 py-2",
                   )}
                 >
                   <RowOpenButton

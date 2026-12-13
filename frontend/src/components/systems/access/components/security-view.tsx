@@ -896,7 +896,7 @@ export function SecurityView({
         disabled={livePending}
         className="access-fill flex min-w-0 flex-col gap-5"
       >
-        <div className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border px-5 py-4">
+        <div className="bg-card rounded-container flex flex-wrap items-center gap-x-4 gap-y-3 border px-5 py-4">
           <LockKeyhole
             aria-hidden="true"
             className="text-muted-foreground hidden size-6 shrink-0 sm:block"
@@ -930,7 +930,7 @@ export function SecurityView({
             </p>
             {/* Inline text, so a phone wraps between words and keeps the
                 action with its separator. */}
-            <p className="text-muted-foreground mt-0.5 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               <span
                 className={cn(
                   ownMfaRequiredOff && "text-warn-text font-medium",

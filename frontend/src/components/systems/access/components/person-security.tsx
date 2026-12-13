@@ -307,7 +307,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
     <section aria-labelledby="person-security-title" className="space-y-5">
       <div className="flex items-start gap-3">
         <ShieldCheck
-          className="text-muted-foreground mt-0.5 size-5 shrink-0"
+          className="text-muted-foreground mt-1 size-5 shrink-0"
           aria-hidden="true"
         />
         <div>

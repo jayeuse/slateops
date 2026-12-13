@@ -15,7 +15,7 @@ export function TableSkeleton({
   const cells = Array.from({ length: columns }, (_, index) => index);
   const lines = Array.from({ length: rows }, (_, index) => index);
   return (
-    <div className="access-fill bg-card flex min-w-0 flex-col overflow-hidden rounded-md border">
+    <div className="access-fill bg-card rounded-container flex min-w-0 flex-col overflow-hidden border">
       <div className="access-fill hidden min-h-0 flex-col overflow-hidden md:flex">
         <div className="flex h-9 shrink-0 items-center gap-6 border-b px-3">
           {cells.map((cell) => (
@@ -40,7 +40,7 @@ export function TableSkeleton({
         {lines.slice(0, 6).map((line) => (
           <div key={line} className="flex h-14 items-center gap-3 px-3">
             <Skeleton className="size-8 rounded-full" />
-            <div className="flex-1 space-y-1.5">
+            <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-32" />
               <Skeleton className="h-3 w-44" />
             </div>

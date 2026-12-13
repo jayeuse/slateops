@@ -202,7 +202,7 @@ export function TimelineView({
           <ol
             aria-labelledby="system-health-timeline"
             aria-busy={page === "loading" || undefined}
-            className="border-border @container min-w-0 rounded-[var(--radius)] border"
+            className="border-border rounded-concentric @container min-w-0 border [--r-inset:16px] [--r-parent:var(--radius-container)]"
           >
             {state.rows.map((row) => (
               <PeriodItem
@@ -256,16 +256,16 @@ function PeriodItem({
     <li
       ref={rowRef}
       tabIndex={-1}
-      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2.5 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset"
+      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset"
     >
       <Icon
         aria-hidden="true"
         className={cn(
-          "mt-0.5 size-4 shrink-0",
+          "mt-1 size-4 shrink-0",
           row.kind === "slow" ? "text-warn-text" : "text-danger-text",
         )}
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-medium">{row.sentence}</span>
         <span className="text-muted-foreground text-[0.8125rem] tabular-nums">
           {row.meta ? (

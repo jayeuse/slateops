@@ -927,7 +927,7 @@ export default function ManageAudit({
                     </EmptyHeader>
                   </Empty>
                 ) : (
-                  <div className="manage-fill bg-card flex min-w-0 flex-col overflow-hidden rounded-md border">
+                  <div className="manage-fill bg-card rounded-container flex min-w-0 flex-col overflow-hidden border">
                     <AuditRows
                       entries={entries}
                       textFor={textFor}

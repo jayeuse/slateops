@@ -308,7 +308,7 @@ function Tile({
   warn?: boolean;
 }) {
   return (
-    <div className="border-border bg-card min-w-0 rounded-[var(--radius)] border p-3">
+    <div className="border-border bg-card rounded-concentric min-w-0 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
       <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
       <p
         className={cn(
@@ -327,10 +327,10 @@ function Tile({
 
 function TileSkeleton() {
   return (
-    <div className="border-border bg-card rounded-[var(--radius)] border p-3">
+    <div className="border-border bg-card rounded-concentric border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
       <Skeleton className="h-3 w-16" />
       <Skeleton className="mt-2 h-7 w-20" />
-      <Skeleton className="mt-1.5 h-3 w-24" />
+      <Skeleton className="mt-2 h-3 w-24" />
     </div>
   );
 }
@@ -398,7 +398,7 @@ function MachineAreaTooltip({
   const high =
     sample.cpu_percent >= HIGH_PERCENT || sample.memory_percent >= HIGH_PERCENT;
   return (
-    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
         {formatClock(sample.at, region)}
       </p>
@@ -431,7 +431,7 @@ function RouteBarTooltip({
   const row = payload?.[0]?.payload;
   if (!active || !isRouteRow(row)) return null;
   return (
-    <div className="border-border/50 bg-background grid max-w-[22rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid max-w-[22rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium break-all">
         {row.method} {row.route}
       </p>
@@ -474,7 +474,7 @@ function DatabaseAreaTooltip({
   const point = payload?.[0]?.payload;
   if (!active || !isDatabaseChartPoint(point)) return null;
   return (
-    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
         {formatStamp(point.at, region)}
       </p>
@@ -525,7 +525,7 @@ function TrafficBarTooltip({
       ? Math.round(((point.client_error + point.failed) / total) * 100)
       : 0;
   return (
-    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
         {formatClock(point.at, region)} · {countText(total, region)} requests
       </p>
@@ -703,7 +703,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
               />
             </div>
           </LoadingRegion>
-          <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
+          <div className="flex shrink-0 flex-col items-start gap-2 xl:items-end">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:justify-end">
               {data ? (
                 <p className="text-muted-foreground text-sm tabular-nums">
@@ -928,7 +928,7 @@ function ProcessRow({
           CPU {percentText(process.cpu_percent)}
         </span>
       </div>
-      <div className="bg-muted mt-1.5 h-1.5 min-w-0 overflow-hidden rounded-full">
+      <div className="bg-muted mt-2 h-1.5 min-w-0 overflow-hidden rounded-full">
         <div
           className="bg-chart-1 h-full rounded-full"
           style={{ width: `${Math.max(share, share > 0 ? 1.5 : 0)}%` }}
@@ -972,7 +972,7 @@ function Connections({
             <h3 className="text-muted-foreground text-xs font-medium">
               {CONNECTION_PART_NAMES[part]}
             </h3>
-            <ul className="mt-1.5 flex min-w-0 flex-col gap-1.5">
+            <ul className="mt-2 flex min-w-0 flex-col gap-2">
               {rows.map((connection) => {
                 const detail =
                   connection.busy === null
@@ -1125,7 +1125,7 @@ function MachineJobsCard({
                 Active job counts are unavailable.
               </p>
             ) : active.length > 0 ? (
-              <ul className="flex min-w-0 flex-col gap-1.5">
+              <ul className="flex min-w-0 flex-col gap-2">
                 {active.map((job) => (
                   <li
                     key={`${job.kind}:${job.state}`}
@@ -1302,7 +1302,7 @@ function RequestLogRow({
         </span>
       </TableCell>
       <TableCell className="py-1">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           <StatusWord word={status.word} tone={status.tone} />
           <span className="text-muted-foreground tabular-nums">
             {request.status}
@@ -1543,7 +1543,7 @@ function LiveRequestLog({
         rowCount={rows.length}
         pageSize={pageSize}
         onPageIndexChange={setPageIndex}
-        className="mt-auto rounded-b-[var(--radius)] px-4 py-2"
+        className="mt-auto rounded-b-[var(--radius-container)] px-4 py-2"
       />
     </>
   );

@@ -275,7 +275,7 @@ function SandboxSkeleton({ build }: { build: boolean }) {
       {build ? (
         <div className="flex flex-col gap-3 xl:min-h-0 xl:flex-1">
           <Skeleton className="h-13 w-full xl:hidden" />
-          <div className="sandbox-ui border-card-edge bg-card shadow-card flex overflow-hidden rounded-xl border xl:min-h-0 xl:flex-1">
+          <div className="sandbox-ui border-card-edge bg-card shadow-card rounded-container flex overflow-hidden border xl:min-h-0 xl:flex-1">
             <div className="border-border flex min-w-0 flex-1 flex-col xl:border-r">
               <div className="flex items-center gap-2 border-b px-4 py-1">
                 <Skeleton className="hidden h-4 w-24 sm:block" />
@@ -288,9 +288,9 @@ function SandboxSkeleton({ build }: { build: boolean }) {
                 </div>
               </div>
               <div className="flex h-[420px] flex-wrap content-start gap-6 overflow-hidden p-6 xl:h-auto xl:min-h-0 xl:flex-1">
-                <Skeleton className="h-36 w-56 rounded-xl" />
-                <Skeleton className="h-36 w-56 rounded-xl" />
-                <Skeleton className="h-36 w-56 rounded-xl" />
+                <Skeleton className="rounded-container h-36 w-56" />
+                <Skeleton className="rounded-container h-36 w-56" />
+                <Skeleton className="rounded-container h-36 w-56" />
               </div>
             </div>
             <div className="bg-border hidden w-px shrink-0 xl:block" />
@@ -307,7 +307,7 @@ function SandboxSkeleton({ build }: { build: boolean }) {
           </div>
         </div>
       ) : (
-        <div className="border-card-edge bg-card shadow-card flex flex-col gap-4 overflow-hidden rounded-xl border p-4 xl:min-h-0 xl:flex-1">
+        <div className="border-card-edge bg-card shadow-card rounded-container flex flex-col gap-4 overflow-hidden border p-4 xl:min-h-0 xl:flex-1">
           <Skeleton className="h-6 w-48" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />

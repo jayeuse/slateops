@@ -428,7 +428,7 @@ export function CreateEntryForm({
         id={`${entryId}-title`}
         className={cn(
           "flex items-center gap-2 font-semibold",
-          sheet ? "px-4 pt-1.5 text-base" : "px-3.5 pt-3 text-sm",
+          sheet ? "px-4 pt-2 text-base" : "px-4 pt-3 text-sm",
         )}
       >
         {departmentIndex !== null ? (
@@ -439,7 +439,7 @@ export function CreateEntryForm({
       <div
         className={cn(
           "grid",
-          sheet ? "gap-3 px-4 py-3" : "gap-2.5 px-3.5 pt-2.5 pb-3",
+          sheet ? "gap-3 px-4 py-3" : "gap-3 px-4 pt-3 pb-3",
         )}
       >
         <div className="grid gap-1">
@@ -526,7 +526,7 @@ export function CreateEntryForm({
         data-entry-footer=""
         className={cn(
           "flex items-center gap-2 border-t",
-          sheet ? "flex-wrap px-4 pt-2.5 pb-4" : "px-3.5 py-2.5",
+          sheet ? "flex-wrap px-4 pt-3 pb-4" : "px-4 py-3",
         )}
       >
         {kind === "department" && onFromTemplate ? (
@@ -535,7 +535,7 @@ export function CreateEntryForm({
             variant="ghost"
             className={cn(
               control,
-              "gap-1.5 px-2 whitespace-nowrap text-[var(--action-text)]",
+              "gap-2 px-2 whitespace-nowrap text-[var(--action-text)]",
               sheet ? "w-full justify-start" : "-ml-2",
             )}
             onClick={onFromTemplate}
@@ -544,7 +544,7 @@ export function CreateEntryForm({
             From a template
           </Button>
         ) : null}
-        <div className={cn("flex gap-1.5", sheet ? "flex-1" : "ml-auto")}>
+        <div className={cn("flex gap-2", sheet ? "flex-1" : "ml-auto")}>
           <Button
             type="button"
             variant="ghost"
@@ -642,7 +642,7 @@ function TypeGroup({
             "text-foreground focus-visible:outline-ring inline-flex items-center rounded-sm bg-[var(--surface-sunken)] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 aria-checked:bg-[var(--action-tint)] aria-checked:font-semibold aria-checked:text-[var(--action-text)] aria-checked:shadow-[inset_0_0_0_1px_var(--action)]",
             sheet
               ? "h-11 px-3 text-sm"
-              : "h-11 px-3 text-sm xl:h-7 xl:px-2.5 xl:text-[13px]",
+              : "h-11 px-3 text-sm xl:h-7 xl:px-2 xl:text-[13px]",
           )}
           // A pointer click (detail > 0) hands focus back; Space keeps it.
           onClick={(event) =>

@@ -134,7 +134,7 @@ export function OrganizationTemplateDialog({
                   aria-describedby={`${id}-description ${id}-stats`}
                   tabIndex={selected ? 0 : -1}
                   data-template-id={template.id}
-                  className="focus-visible:outline-ring rounded-xl text-left outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
+                  className="focus-visible:outline-ring rounded-container text-left outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
                   disabled={pending}
                   onClick={() => {
                     setSelectedTemplateId(template.id);
@@ -144,8 +144,8 @@ export function OrganizationTemplateDialog({
                   <Card
                     className={
                       selected
-                        ? "border-primary ring-primary h-full ring-1"
-                        : "hover:border-foreground/30 h-full"
+                        ? "border-primary ring-primary rounded-container h-full ring-1"
+                        : "hover:border-foreground/30 rounded-container h-full"
                     }
                   >
                     <CardHeader>
@@ -171,7 +171,7 @@ export function OrganizationTemplateDialog({
           </div>
           {selectedTemplate ? (
             // Sticks below the pinned dialog header.
-            <Card className="h-fit lg:sticky lg:top-18">
+            <Card className="rounded-container h-fit lg:sticky lg:top-18">
               <CardHeader>
                 <CardTitle>{selectedTemplate.name}</CardTitle>
               </CardHeader>

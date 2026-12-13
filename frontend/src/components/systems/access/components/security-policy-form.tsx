@@ -140,7 +140,7 @@ function ReadOnlyRows({
   rows: readonly (readonly [string, string])[];
 }) {
   return (
-    <dl className="bg-muted grid min-w-0 grid-cols-1 gap-y-0.5 rounded-lg px-3 py-2.5 text-sm md:grid-cols-[13rem_minmax(0,1fr)] md:gap-x-4 md:gap-y-2">
+    <dl className="bg-muted grid min-w-0 grid-cols-1 gap-y-1 rounded-lg px-3 py-2 text-sm md:grid-cols-[13rem_minmax(0,1fr)] md:gap-x-4 md:gap-y-2">
       {rows.map(([label, value]) => (
         <Fragment key={label}>
           <dt className="text-muted-foreground">{label}</dt>

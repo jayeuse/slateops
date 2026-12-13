@@ -174,7 +174,7 @@ export function JobsRows({
           return (
             <li
               key={manageJobIdentity(job)}
-              className="flex min-w-0 items-start gap-1 pt-1.5 pr-1 pb-2 pl-3"
+              className="flex min-w-0 items-start gap-1 pt-2 pr-1 pb-2 pl-3"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex min-h-11 min-w-0 items-center justify-between gap-3">
@@ -189,7 +189,7 @@ export function JobsRows({
                   {attempts ? ` · ${attempts}` : null}
                 </p>
                 {problem ? (
-                  <p className="text-muted-foreground mt-0.5 text-xs break-words">
+                  <p className="text-muted-foreground mt-1 text-xs break-words">
                     {problem}
                   </p>
                 ) : null}
@@ -300,7 +300,7 @@ function JobRow({
           <TableCell
             id={problemId}
             colSpan={4}
-            className="text-muted-foreground px-3 pt-0 pb-2.5 text-sm [overflow-wrap:anywhere] whitespace-normal"
+            className="text-muted-foreground px-3 pt-0 pb-3 text-sm [overflow-wrap:anywhere] whitespace-normal"
           >
             {problem}
           </TableCell>

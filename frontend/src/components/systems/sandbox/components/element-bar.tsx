@@ -73,7 +73,7 @@ export function ElementBarControls({
       aria-haspopup="dialog"
       aria-expanded={open === action}
       className={cn(
-        "aria-expanded:bg-tint-selected gap-1.5 px-2.5 text-[13px] font-medium",
+        "aria-expanded:bg-tint-selected rounded-concentric gap-1 px-2 text-[13px] font-medium",
         pinned ? "h-11 px-3" : "h-11 xl:h-7",
       )}
       onClick={(event: MouseEvent<HTMLButtonElement>) =>
@@ -107,7 +107,7 @@ export function ElementBarControls({
             <>
               <span
                 aria-hidden="true"
-                className="bg-border mx-0.5 h-4 w-px shrink-0"
+                className="bg-border mx-1 h-4 w-px shrink-0"
               />
               {control(
                 "setup",

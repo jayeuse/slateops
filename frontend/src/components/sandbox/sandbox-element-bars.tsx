@@ -155,7 +155,7 @@ export function ElementBarLayer({
           style={{ visibility: "hidden" }}
           // A raised bar at screen scale: slim controls from 1280px, the
           // 44px floor below (DESIGN.md "Sandbox canvas").
-          className="slim-ui absolute z-20 inline-flex items-center gap-0.5 rounded-md bg-[var(--surface-raised)] p-[3px] shadow-[inset_0_0_0_1px_var(--rule),var(--lift-raised)] max-md:hidden"
+          className="slim-ui absolute z-20 inline-flex items-center gap-1 rounded-md bg-[var(--surface-raised)] p-1 shadow-[inset_0_0_0_1px_var(--rule),var(--lift-raised)] [--r-inset:4px] [--r-parent:var(--radius-md)] max-md:hidden"
           onPointerEnter={() => onPointer({ type: "barEnter" })}
           onPointerLeave={() => onPointer({ type: "barLeave", at: Date.now() })}
           {...focusHandlers(owner)}
@@ -170,7 +170,7 @@ export function ElementBarLayer({
           data-pinned=""
           role="group"
           aria-label={bars.label(pinnedOwner)}
-          className="absolute inset-x-2 bottom-2 z-20 flex items-center gap-1 rounded-md bg-[var(--surface-raised)] p-1 shadow-[inset_0_0_0_1px_var(--rule),var(--lift-raised)] md:hidden"
+          className="absolute inset-x-2 bottom-2 z-20 flex items-center gap-1 rounded-md bg-[var(--surface-raised)] p-1 shadow-[inset_0_0_0_1px_var(--rule),var(--lift-raised)] [--r-inset:4px] [--r-parent:var(--radius-md)] md:hidden"
           {...focusHandlers(pinnedOwner)}
         >
           {bars.render(pinnedOwner, true)}

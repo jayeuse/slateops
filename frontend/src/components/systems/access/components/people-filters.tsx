@@ -86,7 +86,7 @@ export function StatusStrip({
           <ToggleGroupItem
             key={filter.status}
             value={filter.status}
-            className="flex-none gap-1.5 text-sm whitespace-nowrap"
+            className="flex-none gap-2 text-sm whitespace-nowrap"
           >
             {filter.label}
             {total === undefined ? null : (
