@@ -10,7 +10,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SelectShellSkeleton } from "./openview-sheet-skeletons";
 import {
   BUILDER_AGGREGATE_OPTIONS,
   BUILDER_OPERATOR_OPTIONS,
@@ -170,7 +170,7 @@ export function OperandPicker({
           fieldSlot
         ) : operand.kind === "field" ? (
           fieldsLoading ? (
-            <Skeleton className="h-11 w-full rounded-[var(--radius)] xl:h-9" />
+            <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
           ) : fieldsError ? (
             <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
               <span>Fields could not load.</span>
@@ -492,7 +492,7 @@ export function CalculatedBuilder({
 
       {draft.kind === "lookup" ? (
         fieldsLoading ? (
-          <Skeleton className="h-11 w-full rounded-[var(--radius)] xl:h-9" />
+          <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
         ) : fieldsError ? (
           <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
             <span>Fields could not load.</span>

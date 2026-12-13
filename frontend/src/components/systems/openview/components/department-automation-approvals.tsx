@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   apiErrorMessage,
   apiErrorReference,
@@ -29,31 +28,17 @@ import {
   approvalActionLines,
   approvalStateBadge,
 } from "../domain/approval-words";
-
-const SKELETON_ROWS = ["a", "b"] as const;
+import { AutomationCardSkeleton } from "./openview-sheet-skeletons";
 
 function ApprovalsSkeleton() {
   return (
-    <Card
-      aria-hidden="true"
-      className="w-full min-w-0 self-auto overflow-hidden"
-    >
-      <ul className="divide-border flex min-w-0 flex-col divide-y">
-        {SKELETON_ROWS.map((row) => (
-          <li
-            key={row}
-            className="flex min-w-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
-          >
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-44 max-w-full" />
-              <Skeleton className="h-3.5 w-56 max-w-full" />
-              <Skeleton className="h-3.5 w-72 max-w-full" />
-            </div>
-            <Skeleton className="h-11 w-24 shrink-0 xl:h-8" />
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <AutomationCardSkeleton
+      icon="rule"
+      rows={2}
+      actions={["approve"]}
+      badgeCount={1}
+      lines={3}
+    />
   );
 }
 

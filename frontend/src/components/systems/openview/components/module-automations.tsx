@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 
@@ -35,6 +34,7 @@ import {
   type CalculatedFieldCandidate,
 } from "../domain/link-words";
 import type { RuleLinkLookup } from "../domain/rule-words";
+import { AutomationCardSkeleton } from "./openview-sheet-skeletons";
 import { ModuleRulesSection } from "./module-rules-section";
 
 /** Props for the module Automations view (`ModuleAutomations`). */
@@ -132,32 +132,32 @@ export type ModuleAutomationsProps = {
   ) => void;
 };
 
-const SKELETON_ROWS = ["a", "b", "c"] as const;
-
 function CalculatedFieldsSkeleton() {
   return (
-    <Card
-      aria-hidden="true"
-      className="w-full min-w-0 self-auto overflow-hidden"
-    >
-      <ul className="divide-border flex min-w-0 flex-col divide-y">
-        {SKELETON_ROWS.map((row) => (
-          <li
-            key={row}
-            className="flex min-w-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-          >
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-40 max-w-full" />
-              <Skeleton className="h-3.5 w-64 max-w-full" />
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Skeleton className="h-11 w-14 xl:h-8" />
-              <Skeleton className="h-11 w-16 xl:h-8" />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <AutomationCardSkeleton icon="calc" rows={3} actions={["edit", "delete"]} />
+  );
+}
+
+function LinksSkeleton() {
+  return (
+    <AutomationCardSkeleton
+      icon="link"
+      rows={2}
+      actions={["delete"]}
+      lines={2}
+    />
+  );
+}
+
+function GuardsSkeleton() {
+  return (
+    <AutomationCardSkeleton
+      icon="guard"
+      rows={2}
+      actions={["edit", "delete"]}
+      badgeCount={1}
+      lines={2}
+    />
   );
 }
 
@@ -494,7 +494,7 @@ export function ModuleAutomations({
           <LoadingRegion
             loading={linksLoading}
             label="Loading connections…"
-            skeleton={<CalculatedFieldsSkeleton />}
+            skeleton={<LinksSkeleton />}
           >
             {linksError ? (
               <Alert
@@ -645,7 +645,7 @@ export function ModuleAutomations({
             <LoadingRegion
               loading={guardsLoading}
               label="Loading checks…"
-              skeleton={<CalculatedFieldsSkeleton />}
+              skeleton={<GuardsSkeleton />}
             >
               {guardsError ? (
                 <Alert

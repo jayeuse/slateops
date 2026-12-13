@@ -35,7 +35,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { personCardOptions } from "@/components/profile/adapters/profile-queries";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
@@ -69,6 +68,7 @@ import {
   type PresencePerson,
 } from "./sheet-presence-avatars";
 import { useSheetPresence } from "./use-sheet-presence";
+import { SheetPageSkeleton } from "./openview-sheet-skeletons";
 import { presenceOutlines } from "../domain/sheet-presence";
 import type { SaveResult } from "./sheet-row-form";
 import { SheetHeaderActions } from "./sheet-header-actions";
@@ -168,19 +168,7 @@ function SheetNotFound() {
 }
 
 function SheetLoading() {
-  return (
-    <div
-      className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:px-5 sm:py-6"
-      aria-busy="true"
-    >
-      <span role="status" className="sr-only">
-        Loading the sheet…
-      </span>
-      <Skeleton className="h-9 w-64" />
-      <Skeleton className="h-5 w-96 max-w-full" />
-      <Skeleton className="min-h-0 w-full flex-1" />
-    </div>
-  );
+  return <SheetPageSkeleton />;
 }
 
 function AccessChip({

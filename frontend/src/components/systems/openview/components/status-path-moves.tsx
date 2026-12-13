@@ -15,6 +15,7 @@ import { statusPathSentenceParts } from "../domain/guard-words";
 import { selectOptions } from "../domain/record-form";
 import { FieldInlineAlert } from "./condition-rows";
 import { SentencePartsText } from "./guard-message-preview";
+import { PillRowsSkeleton } from "./openview-sheet-skeletons";
 
 export type StatusMoveDraft = {
   id: string;
@@ -373,9 +374,7 @@ export function StatusPathMoves({
                         ) : null}
                       </div>
                     ) : targetsLoading && groups.length === 0 ? (
-                      <p className="text-muted-foreground text-xs">
-                        Loading groups…
-                      </p>
+                      <PillRowsSkeleton />
                     ) : null}
 
                     {groups.length > 0 ||

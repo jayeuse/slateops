@@ -24,7 +24,6 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import {
   GuardedWorkspaceLink,
@@ -51,6 +50,10 @@ import {
   sheetDetails,
   sheetHref,
 } from "./sheet-display";
+import {
+  SheetRowListSkeleton,
+  SheetTableSkeleton,
+} from "./openview-sheet-skeletons";
 
 // The sheets of one record (its Sheets tab) or one module (its Sheets view),
 // with New sheet: docs/specs/sheets.md P2, C1, C3 and Screens 1 and 2. A
@@ -340,13 +343,17 @@ function SheetRow({ sheet }: { sheet: WorksheetSummary }) {
   );
 }
 
-function SheetListSkeleton() {
-  return (
-    <div className="flex flex-col gap-2 py-1">
-      {[0, 1].map((row) => (
-        <Skeleton key={row} className="h-12 w-full" />
-      ))}
-    </div>
+function SheetListSkeleton({ table }: { table: boolean }) {
+  return table ? (
+    <SheetTableSkeleton
+      label="Module sheets"
+      columns={moduleColumns}
+      cells={["name", "text", "text", "number", "text"]}
+      grid="34fr 22fr 18fr 10fr 16fr"
+      phoneFramed
+    />
+  ) : (
+    <SheetRowListSkeleton />
   );
 }
 
@@ -410,7 +417,7 @@ function SheetSection({
       <LoadingRegion
         loading={read.isPending}
         label="Loading sheets…"
-        skeleton={<SheetListSkeleton />}
+        skeleton={<SheetListSkeleton table={table} />}
         className={table ? "access-fill" : undefined}
       >
         {read.data && read.data.items.length > 0 ? (

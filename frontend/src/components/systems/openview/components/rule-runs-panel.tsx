@@ -13,7 +13,6 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { SheetDescription } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorReference } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { extendsRead, readStamp } from "../adapters/openview-queries";
@@ -38,9 +37,9 @@ import {
   automationRunBadgeVariant,
   formatAutomationTimestamp,
 } from "./module-rules-section";
+import { RuleRunsRowsSkeleton } from "./openview-sheet-skeletons";
 
 const RUNS_PAGE_SIZE = 25;
-const RUN_SKELETON_ROWS = ["a", "b", "c"] as const;
 
 const RUN_STATES: readonly AutomationRunState[] = [
   "succeeded",
@@ -51,25 +50,7 @@ const RUN_STATES: readonly AutomationRunState[] = [
 ];
 
 function RunsListSkeleton() {
-  return (
-    <div
-      aria-hidden="true"
-      className="bg-popover text-popover-foreground rounded-container w-full min-w-0 overflow-hidden border shadow-xs"
-    >
-      <ul className="divide-border flex min-w-0 flex-col divide-y">
-        {RUN_SKELETON_ROWS.map((row) => (
-          <li key={row} className="flex min-w-0 flex-col gap-2 px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-3.5 w-24" />
-            </div>
-            <Skeleton className="h-4 w-48 max-w-full" />
-            <Skeleton className="h-3.5 w-64 max-w-full" />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <RuleRunsRowsSkeleton />;
 }
 
 function PostDeliveryLabel({ post }: { post: AutomationRunPostInfo }) {
