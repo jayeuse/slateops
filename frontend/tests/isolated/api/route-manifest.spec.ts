@@ -505,3 +505,19 @@ test("manifest entries are valid and cover every frontend API route owner", () =
     details,
   ).toEqual({ missing: 0, extra: 0 });
 });
+
+test("the frontend route manifest keeps no retired rule path", () => {
+  const manifestValue: unknown = JSON.parse(readFileSync(manifestFile, "utf8"));
+  const manifest = manifestValue as FrontendRoute[];
+  const retired = manifest.filter((route) =>
+    [
+      "/api/sandbox/trigger-runs",
+      "/api/sandbox/tests",
+      "/api/sandbox/triggers",
+      "/api/sandbox/record-triggers",
+    ].some(
+      (prefix) => route.path === prefix || route.path.startsWith(`${prefix}/`),
+    ),
+  );
+  expect(retired.map(signature)).toEqual([]);
+});
