@@ -107,6 +107,11 @@ LINE_EXCEPTIONS: tuple[tuple[str, str, str], ...] = (
         r"retired|/api/sandbox/(trigger-runs|tests|triggers|record-triggers)",
         "retired-path absence guard",
     ),
+    (
+        "backend/tests/contracts/test_retired_trigger_routes.py",
+        r"[Tt]rigger|/api/sandbox/(trigger-runs|tests|triggers|record-triggers)",
+        "retired-route coverage (TR-8)",
+    ),
     # TR-3/TR-8: absence assertions prove the removed UI and keys stay gone.
     ("frontend/tests/isolated/sandbox/element-bar.spec.ts", r'"New trigger"', "absence guard"),
     (
