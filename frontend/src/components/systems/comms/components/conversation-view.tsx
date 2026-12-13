@@ -308,7 +308,7 @@ export function ConversationView({
           ) : history.loading && !history.messages.length && !history.error ? (
             <LoadingRegion
               loading
-              label="Loading messages"
+              label="Loading messages…"
               skeleton={<CommsTimelineSkeleton rows={7} seed={31} />}
             >
               <span />

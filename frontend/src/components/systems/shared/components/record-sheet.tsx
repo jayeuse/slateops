@@ -533,7 +533,7 @@ export function LiveRecordInspector({
       ) : recordLoading ? (
         <div className={panelClassName}>
           <span role="status" className="sr-only">
-            Loading record…
+            Loading linked record…
           </span>
           <RecordDetailsSkeleton fields={fields} />
         </div>

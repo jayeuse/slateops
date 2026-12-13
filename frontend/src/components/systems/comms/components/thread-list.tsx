@@ -64,7 +64,7 @@ export function CommsThreadList({
       </ToggleGroup>
       <LoadingRegion
         loading={visibleItems.length === 0 && !!loading}
-        label="Loading threads"
+        label="Loading threads…"
         skeleton={<CommsThreadRowsSkeleton rows={4} seed={2} />}
       >
         <div className="flex flex-col gap-1">

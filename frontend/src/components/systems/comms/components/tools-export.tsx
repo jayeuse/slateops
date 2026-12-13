@@ -261,7 +261,7 @@ export function ExportTools({
           loading={
             resource.status === "loading" && !resource.data && !resource.error
           }
-          label="Loading exports"
+          label="Loading exports…"
           skeleton={<CommsExportJobsSkeleton seed={91} />}
         >
           {resource.data?.map((job) => (

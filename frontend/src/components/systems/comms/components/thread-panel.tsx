@@ -284,7 +284,7 @@ export function ThreadPanel({
               )}
               <LoadingRegion
                 loading={history.loading && !replies.length && !history.error}
-                label="Loading replies"
+                label="Loading replies…"
                 skeleton={
                   <CommsTimelineSkeleton rows={4} seed={41} className="px-2" />
                 }

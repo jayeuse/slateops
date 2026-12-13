@@ -37,7 +37,7 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
     return (
       <LoadingRegion
         loading
-        label="Loading activity"
+        label="Loading activity…"
         skeleton={<CommsThreadRowsSkeleton rows={5} seed={11} />}
       >
         <span />
@@ -121,7 +121,7 @@ function BrowseView({ select }: { select: (id: string) => void }) {
       ) : !channels ? (
         <LoadingRegion
           loading
-          label="Loading channels"
+          label="Loading channels…"
           skeleton={<CommsThreadRowsSkeleton rows={6} seed={21} />}
         >
           <span />

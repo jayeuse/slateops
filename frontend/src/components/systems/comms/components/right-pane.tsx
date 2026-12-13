@@ -112,7 +112,7 @@ export function RightPane({
     return (
       <LoadingRegion
         loading
-        label="Loading thread"
+        label="Loading thread…"
         skeleton={
           <div className="flex h-full min-h-0 flex-col">
             <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">

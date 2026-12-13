@@ -89,7 +89,7 @@ export function AccessGrantsEditor({
     ) : (
       <ul
         role="status"
-        aria-label="Loading who else has access"
+        aria-label="Loading who else has access…"
         className="flex flex-col"
       >
         {[0, 1].map((index) => (

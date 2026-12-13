@@ -135,7 +135,7 @@ function SettingsLoadingPanel({
   return (
     <>
       <span role="status" className="sr-only">
-        Loading settings data
+        Loading settings data…
       </span>
       <div className="flex items-end gap-3">
         <div className="min-w-0 flex-1">
@@ -318,7 +318,7 @@ export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
           ) : props.overview ? (
             <>
               <span role="status" className="sr-only">
-                Loading settings data
+                Loading settings data…
               </span>
               <div inert>{props.overview}</div>
             </>

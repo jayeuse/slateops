@@ -337,7 +337,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
         query.isError ? null : (
           <div
             aria-busy="true"
-            aria-label="Loading person security"
+            aria-label="Loading person security…"
             className="space-y-5"
           >
             <SkeletonBadge width={180} />

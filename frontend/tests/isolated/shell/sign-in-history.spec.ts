@@ -186,7 +186,8 @@ test("S4-C2: the history says when it is empty, loading or failed", () => {
   ).toContain(">No sign-in events are recorded yet.<");
   const loading = history({ state: { kind: "loading" } });
   expect(loading).toContain(">Your sign-in history</h3>");
-  expect(loading).not.toContain("<ol");
+  // Only the hidden skeleton list renders while loading, never a real one.
+  expect(loading).not.toMatch(/<ol(?![^>]*aria-hidden)/);
   const failed = history({ state: { kind: "error", reference } });
   expect(failed).toContain(
     ">Sign-in history could not be loaded. Try again.</p>",

@@ -37,7 +37,7 @@ test("a skeleton keeps its width in a flex row and its height under any line hei
 }) => {
   await holdBoards(page);
   const wrappers = page.locator(
-    '[data-slot="loading-region"] [data-slot="skeleton"]',
+    '[data-slot="loading-region"] [data-slot="skeleton"]:visible',
   );
   await expect(wrappers.first()).toBeVisible();
   const boxes = await wrappers.evaluateAll((nodes) =>
@@ -80,7 +80,7 @@ test("a skeleton takes the look's tokens, and its sheen stops under Reduce motio
 }) => {
   await holdBoards(page);
   const bar = page
-    .locator('[data-slot="loading-region"] .react-loading-skeleton')
+    .locator('[data-slot="loading-region"] .react-loading-skeleton:visible')
     .first();
   await expect(bar).toBeVisible();
   const colors = await bar.evaluate((node) => {
