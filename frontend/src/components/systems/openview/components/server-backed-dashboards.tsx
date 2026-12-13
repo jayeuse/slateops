@@ -46,7 +46,7 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardCardSkeleton } from "./openview-skeletons";
 import { Select } from "@/components/ui/select";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import {
@@ -904,14 +904,15 @@ export default function ServerBackedDashboards() {
           className="flex min-h-0 flex-col xl:flex-1 [&>div]:xl:flex-1"
           skeleton={
             <div className="grid h-full grid-cols-4 grid-rows-[repeat(5,7rem)] gap-3 max-md:flex max-md:flex-col xl:grid-rows-[repeat(5,minmax(7rem,1fr))]">
-              {PRESETS[0].spaces.map((space) => (
-                <Skeleton
+              {PRESETS[0].spaces.map((space, index) => (
+                <DashboardCardSkeleton
                   key={`${space.placement.column}-${space.placement.row}`}
+                  seed={index * 3}
                   style={{
                     gridColumn: `${space.placement.column + 1} / span ${space.placement.columnSpan}`,
                     gridRow: `${space.placement.row + 1} / span ${space.placement.rowSpan}`,
                   }}
-                  className="rounded-container max-md:h-32"
+                  className="max-md:h-32"
                 />
               ))}
             </div>

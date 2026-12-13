@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import { HistoryTimelineSkeleton } from "./openview-skeletons";
 
 type RecordHistoryPanelProps = {
   region: WorkspaceRegion | undefined;
@@ -116,9 +117,12 @@ export function RecordHistoryView({
 }) {
   if (state.kind === "loading")
     return (
-      <p role="status" className="text-muted-foreground py-4 text-sm">
-        Loading history…
-      </p>
+      <div className="py-4">
+        <p role="status" className="text-muted-foreground text-sm">
+          Loading history…
+        </p>
+        <HistoryTimelineSkeleton className="mt-1" />
+      </div>
     );
   if (state.kind === "error")
     return (

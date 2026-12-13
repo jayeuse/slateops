@@ -271,9 +271,11 @@ import { SavedViewColumnControls } from "./saved-view-column-controls";
 import { SavedViewFilterControls } from "./saved-view-filter-controls";
 import { SavedViewAdvancedControls } from "./saved-view-advanced-controls";
 import {
-  ViewsToolbarSkeleton,
+  RecordCardsSkeleton,
+  RecordTableSkeleton,
   ViewsWorkspaceSkeleton,
 } from "./openview-skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -2063,8 +2065,10 @@ export default function ServerBackedViewsWorkspace({
       moduleId && quickField && draft.definition.logic === "and",
     ),
   });
-  // The strip shows its choice; without a strip the choice is a chip.
-  const quickFilterShown = quickFilterCounts.choices.length > 0;
+  // The strip shows its choice; without a strip the choice is a chip. While
+  // the first counts read the strip holds its row with pills.
+  const quickFilterShown =
+    quickFilterCounts.choices.length > 0 || quickFilterCounts.pending;
   const setQuickFilter = (value: string | null) => {
     if (!quickField) return;
     updateDefinition((current) => {
@@ -3921,6 +3925,12 @@ export default function ServerBackedViewsWorkspace({
         automationsCount={canManageCalculated ? automationsCount : undefined}
       />
     ) : null;
+  // The module header's tabs, meta line and actions wait on the catalog
+  // and the module: their skeletons hold the title block's height meanwhile.
+  const headerPends =
+    ((catalogLoading && !catalog) || (moduleLoading && !currentWorkspace)) &&
+    !catalogError &&
+    !moduleError;
   // Item 6: its status holds the meta text's place while it is active, even
   // while a page status ("Refreshing records…") shows over it for a moment.
   const createdStatusActive =
@@ -3958,6 +3968,10 @@ export default function ServerBackedViewsWorkspace({
               {meta ? (
                 <span className={cn(statusOverMeta && overMetaClassName)}>
                   {meta}
+                </span>
+              ) : headerPends ? (
+                <span aria-hidden="true" className="flex items-center">
+                  <Skeleton className="h-5 w-56 max-w-full" />
                 </span>
               ) : null}
               {/* DR-1.2: only a view manager can save, so only they see it.
@@ -4429,12 +4443,7 @@ export default function ServerBackedViewsWorkspace({
           loading={catalogLoading && !catalog}
           label="Loading OpenView catalog…"
           className="access-fill"
-          skeleton={
-            <div className="flex min-w-0 flex-col gap-5">
-              <ViewsToolbarSkeleton />
-              <ViewsWorkspaceSkeleton />
-            </div>
-          }
+          skeleton={<ViewsWorkspaceSkeleton />}
         >
           <div className="access-fill flex min-w-0 flex-col gap-3">
             {workspaceCalendar.isError && (
@@ -4901,14 +4910,47 @@ export default function ServerBackedViewsWorkspace({
                         </EmptyContent>
                       </Empty>
                     ) : rowPageLoading && pageRows.length === 0 ? (
-                      <div
-                        role="status"
-                        className="bg-card border-card-edge shadow-card rounded-container text-muted-foreground border px-4 py-12 text-center"
-                      >
-                        {generalGroupedView
-                          ? "Loading records in the selected group…"
-                          : "Loading matching records…"}
-                      </div>
+                      <LoadingRegion
+                        loading
+                        label={
+                          generalGroupedView
+                            ? "Loading records in the selected group…"
+                            : "Loading matching records…"
+                        }
+                        className="access-fill"
+                        skeleton={
+                          isCardPresentation ? (
+                            <RecordCardsSkeleton
+                              layout={
+                                presentationLayout === "gallery"
+                                  ? "gallery"
+                                  : "grid"
+                              }
+                              cardSize={draft.presentation.cardSize}
+                              count={
+                                isUuid(requestedRecord) ? 1 : recordPageSize
+                              }
+                              pairs={Math.max(
+                                1,
+                                Math.min(6, cardFields.length - 2),
+                              )}
+                              pageSize={recordPageSize}
+                            />
+                          ) : (
+                            <RecordTableSkeleton
+                              fields={tableFields}
+                              showSelection={selectionAllowed}
+                              compact={draft.presentation.density === "compact"}
+                              showChip={quickFilterShown}
+                              wrap={draft.presentation.wrap}
+                              rows={
+                                isUuid(requestedRecord) ? 1 : recordPageSize
+                              }
+                              pageSize={recordPageSize}
+                            />
+                          )
+                        }
+                      />
                     ) : pageRows.length === 0 ? (
                       <Empty>
                         <EmptyHeader>
@@ -5146,15 +5188,24 @@ export default function ServerBackedViewsWorkspace({
                       <header className="flex shrink-0 items-start gap-3 border-b p-5 pr-3 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2 max-sm:pt-3">
                         <div className="min-w-0 flex-1">
                           <h2 className="text-lg leading-tight font-semibold wrap-anywhere max-sm:line-clamp-2">
-                            {linkedRecord
-                              ? recordTitle(
-                                  linkedRecord,
-                                  queriedFields,
-                                  draft.presentation.primaryFieldId,
-                                )
-                              : linkedRecordLoading
-                                ? "Loading record…"
-                                : "Record unavailable"}
+                            {linkedRecord ? (
+                              recordTitle(
+                                linkedRecord,
+                                queriedFields,
+                                draft.presentation.primaryFieldId,
+                              )
+                            ) : linkedRecordLoading ? (
+                              <>
+                                <span className="sr-only" role="status">
+                                  Loading record…
+                                </span>
+                                <span aria-hidden="true" className="block">
+                                  <Skeleton className="h-7 w-56 max-w-full" />
+                                </span>
+                              </>
+                            ) : (
+                              "Record unavailable"
+                            )}
                           </h2>
                           {linkedRecord || recordGoneMessage ? (
                             <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -5217,6 +5268,13 @@ export default function ServerBackedViewsWorkspace({
                                   Undo
                                 </Button>
                               ) : null}
+                            </p>
+                          ) : linkedRecordLoading ? (
+                            <p
+                              aria-hidden="true"
+                              className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+                            >
+                              <Skeleton className="h-5 w-72 max-w-full" />
                             </p>
                           ) : null}
                         </div>

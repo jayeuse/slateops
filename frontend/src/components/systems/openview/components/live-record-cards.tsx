@@ -19,6 +19,38 @@ import {
 
 type LiveRecordCardLayout = "grid" | "gallery";
 
+/** The card grid of a layout and size, shared with the loading skeleton. */
+export function recordCardGridClass(
+  layout: LiveRecordCardLayout,
+  cardSize: "comfortable" | "compact",
+): string {
+  const columnsClass =
+    layout === "grid"
+      ? cardSize === "compact"
+        ? "sm:grid-cols-2 xl:grid-cols-4"
+        : "sm:grid-cols-2 xl:grid-cols-3"
+      : cardSize === "compact"
+        ? "sm:grid-cols-2 xl:grid-cols-3"
+        : "sm:grid-cols-2";
+  return `grid grid-cols-1 ${cardSize === "compact" ? "gap-2 p-2" : "gap-3 p-3"} ${columnsClass}`;
+}
+
+/** The card shell of a layout and size, shared with the loading skeleton. */
+export function recordCardShellClass(
+  layout: LiveRecordCardLayout,
+  cardSize: "comfortable" | "compact",
+): string {
+  return [
+    "bg-popover rounded-concentric flex h-full min-w-0 flex-col border shadow-xs [--r-border:1px] [--r-parent:var(--radius-container)]",
+    cardSize === "compact"
+      ? "min-h-28 gap-3 p-3 [--r-inset:8px]"
+      : "min-h-36 gap-4 p-4 [--r-inset:12px]",
+    layout === "gallery" && cardSize === "comfortable" ? "sm:p-5" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 type LiveRecordCardsProps = {
   region: WorkspaceRegion | undefined;
   layout: LiveRecordCardLayout;
@@ -134,20 +166,9 @@ export function LiveRecordCards({
     (field) => field.id !== primaryField?.id && field.id !== secondaryField?.id,
   );
   const listName = layout === "grid" ? "Grid records" : "Gallery records";
-  const columnsClass =
-    layout === "grid"
-      ? cardSize === "compact"
-        ? "sm:grid-cols-2 xl:grid-cols-4"
-        : "sm:grid-cols-2 xl:grid-cols-3"
-      : cardSize === "compact"
-        ? "sm:grid-cols-2 xl:grid-cols-3"
-        : "sm:grid-cols-2";
 
   return (
-    <ul
-      aria-label={listName}
-      className={`grid grid-cols-1 ${cardSize === "compact" ? "gap-2 p-2" : "gap-3 p-3"} ${columnsClass}`}
-    >
+    <ul aria-label={listName} className={recordCardGridClass(layout, cardSize)}>
       {rows.map((row) => {
         const primaryValue = primaryField
           ? formatOpenViewFieldValue(
@@ -186,7 +207,7 @@ export function LiveRecordCards({
           <li key={row.id} className="min-w-0">
             <article
               aria-labelledby={`openview-card-title-${row.id}`}
-              className={`bg-popover rounded-concentric flex h-full min-w-0 flex-col border shadow-xs [--r-border:1px] [--r-parent:var(--radius-container)] ${cardSize === "compact" ? "min-h-28 gap-3 p-3 [--r-inset:8px]" : "min-h-36 gap-4 p-4 [--r-inset:12px]"} ${layout === "gallery" && cardSize === "comfortable" ? "sm:p-5" : ""}`}
+              className={recordCardShellClass(layout, cardSize)}
             >
               <header className="min-w-0">
                 {newRecordIds?.has(row.id) ? (

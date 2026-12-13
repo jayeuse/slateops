@@ -18,8 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FileList } from "../../shared/components/file-list";
+import { FilesPanelSkeleton } from "./openview-skeletons";
 import {
   fileErrorMessage,
   isFilesBusy,
@@ -609,12 +609,7 @@ export function RecordFilesPanel({
       <LoadingRegion
         loading={files.isPending}
         label="Loading files…"
-        skeleton={
-          <div className="space-y-2">
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
-        }
+        skeleton={<FilesPanelSkeleton showArchive={canWrite} />}
       >
         {items.length === 0 && hasFirstPage ? (
           <p className="text-muted-foreground text-sm">No files attached.</p>

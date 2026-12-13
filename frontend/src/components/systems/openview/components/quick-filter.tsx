@@ -36,6 +36,8 @@ type QuickFilterChoice = { id: string; label: string; count: number };
 export type QuickFilterCounts = {
   choices: QuickFilterChoice[];
   total: number | null;
+  /** The first counts read; the strip holds its row with pills meanwhile. */
+  pending: boolean;
 };
 
 /**
@@ -92,6 +94,7 @@ export function useQuickFilterCounts({
     total: counts.data?.pagination.hasMore
       ? null
       : items.reduce((sum, item) => sum + item.recordCount, 0),
+    pending: enabled && items.length === 0 && counts.isPending,
   };
 }
 

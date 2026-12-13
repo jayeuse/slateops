@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -82,6 +81,7 @@ import {
   type WidgetLinkInput,
 } from "../domain/widget-records-link";
 import { OpenViewChartPreview } from "./chart-preview";
+import { WidgetBodySkeleton } from "./openview-skeletons";
 import { RecordPersonCard } from "./live-record-cards";
 
 /** What the card's menu offers in edit mode (BD8): sizes, moves, edit, remove. */
@@ -497,7 +497,24 @@ function WidgetBody({
         loading
         label="Loading this widget…"
         className="mt-1 flex min-h-0 flex-1 flex-col [&>div]:flex-1"
-        skeleton={<Skeleton className="h-full min-h-8 w-full" />}
+        skeleton={
+          <WidgetBodySkeleton
+            kind={kind}
+            headers={skeletonHeaders(kind, config, fields)}
+            caption={
+              kind === "number"
+                ? numberCaption(moduleName, aggregateQuery(config)) || null
+                : undefined
+            }
+            openHref={kind === "records" ? openHref : undefined}
+            openLabel={
+              kind === "records"
+                ? `Open ${moduleName ?? "the records"}`
+                : undefined
+            }
+            rows={rowsForSpan(widget.placement?.rowSpan ?? null)}
+          />
+        }
       />
     );
   const data = read.snapshot.data;
@@ -622,6 +639,43 @@ function WidgetBody({
       />
     </div>
   );
+}
+
+/**
+ * The widget's real column names while its snapshot reads, from the config
+ * the card already holds. Without one the table keeps its bars.
+ */
+function skeletonHeaders(
+  kind: WidgetKind,
+  config: OpenViewDashboardWidgetConfig | null,
+  fields: readonly OpenViewDataSourceField[],
+): string[] | undefined {
+  if (kind === "table") {
+    const query = aggregateQuery(config);
+    if (!query || !("mode" in query) || query.mode !== "groups")
+      return undefined;
+    const groupLabel =
+      fields.find((field) => field.id === query.dimension.fieldId)?.name ??
+      "Group";
+    const valueLabel =
+      query.aggregation === "count"
+        ? "Records"
+        : (fields.find((field) => field.id === query.measure?.fieldId)?.name ??
+          "Value");
+    return [groupLabel, valueLabel];
+  }
+  if (kind === "records") {
+    const columns = config?.query.definition.columns ?? [];
+    if (columns.length === 0) return undefined;
+    return columns
+      .slice(0, 3)
+      .map(
+        (column, index) =>
+          fields.find((candidate) => candidate.id === column.fieldId)?.name ??
+          `Field ${index + 1}`,
+      );
+  }
+  return undefined;
 }
 
 function kindLabelFor(chartType: "bar" | "line" | "pie") {
