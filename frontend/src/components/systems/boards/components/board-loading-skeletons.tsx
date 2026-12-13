@@ -835,9 +835,8 @@ export function SettingsDetailsSkeleton() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-2 sm:pl-36">
-          <Button type="button" className="min-h-11 xl:min-h-8" disabled>
-            Save changes
-          </Button>
+          {/* Save changes needs manage access: held as space until known. */}
+          <span aria-hidden="true" className="min-h-11 xl:min-h-8" />
         </div>
       </div>
     </div>
