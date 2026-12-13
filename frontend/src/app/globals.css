@@ -254,7 +254,7 @@
   --flow-rule: #1e4a45;
   --warn-rule: #5a3d14;
   --danger-text: #ff9c8f;
-  --danger-tint: #2c1210;
+  --danger-tint: #331614;
   --danger-rule: #5c2320;
   --danger-ink: #2a0703;
   --focus: #6ea2ff;
@@ -1102,7 +1102,7 @@ html[data-density="spacious"]
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="checkbox"] {
     width: 0.875rem;
-    height: 0.875rem;
+    height: 0.875rem; /* spacing: exempt - 14px checkbox glyph box */
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="switch"][data-size] {
     width: 1.75rem;
@@ -1111,8 +1111,8 @@ html[data-density="spacious"]
   /* The 16px track keeps a 44px hit area in the page: its 14px padding box
      plus 15px above and below. */
   #main-content .slim-ui [data-slot="switch"][data-size]::after {
-    top: -15px;
-    bottom: -15px;
+    top: -15px; /* spacing: exempt - switch hit area offsets to 44px */
+    bottom: -15px; /* spacing: exempt - switch hit area offsets to 44px */
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="switch-thumb"] {
     width: 0.75rem;
@@ -1248,7 +1248,7 @@ html[data-density="spacious"]
     flex: 1 1 0%;
     min-height: 0;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    row-gap: 0.875rem;
+    row-gap: 0.875rem; /* spacing: exempt - dashboard row height budget */
     /* Departments keep their head (2.75rem), two rows (4.5rem), the foot
        on one line (2.0625rem with its rule) and the panel's 2px border,
        9.4375rem in all, so 9.5rem; below that, Needs attention's body
@@ -1492,12 +1492,12 @@ html[data-density="spacious"]
 /* Shared page switches retain a balanced track and thumb at every density. */
 #main-content [data-slot="switch"][data-size="default"] {
   --spacing: 0.25rem;
-  height: 1.15rem;
+  height: 1.15rem; /* spacing: exempt - switch track geometry */
   width: 2rem;
 }
 #main-content [data-slot="switch"][data-size="default"]::after {
-  top: -13px;
-  bottom: -13px;
+  top: -13px; /* spacing: exempt - switch hit area offsets to 44px */
+  bottom: -13px; /* spacing: exempt - switch hit area offsets to 44px */
 }
 
 [data-skin="canvas-frame"] {

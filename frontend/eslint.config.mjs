@@ -43,7 +43,21 @@ const eslintConfig = defineConfig([
       "slateops/spacing-scale": [
         "error",
         // A Badge is a 20px chip: its 2px vertical padding is the one half step.
-        { allow: [{ file: "components/ui/badge.", classes: ["py-0.5"] }] },
+        {
+          allow: [
+            { file: "components/ui/badge.", classes: ["py-0.5"] },
+            // Calendar and Gantt geometry: 3px day-cell gutters and dot
+            // clusters on a 7-column grid, and the 26px group summary bar.
+            {
+              file: "boards/components/board-calendar-",
+              classes: ["mx-[3px]", "gap-[3px]"],
+            },
+            {
+              file: "boards/components/board-gantt-chart.",
+              classes: ["h-[26px]"],
+            },
+          ],
+        },
       ],
     },
   },

@@ -282,8 +282,8 @@
   content: "";
   display: block;
   width: 3.5rem;
-  height: 3px;
-  margin-top: 0.4rem;
+  height: 3px; /* spacing: exempt - 3px title rule ornament */
+  margin-top: 0.4rem; /* spacing: exempt - title rule ornament offset */
   background: var(--ink);
   transform-origin: left center;
 }
@@ -357,7 +357,7 @@
   box-shadow:
     inset 0 0 0 1.5px var(--surface),
     inset 0 0 0 2.5px currentColor;
-  padding-inline: 0.45rem;
+  padding-inline: 0.45rem; /* spacing: exempt - stencil label optical inset */
   font-stretch: 80%;
   font-weight: 800;
   letter-spacing: 0.05em;
