@@ -105,6 +105,7 @@ class ManifestTests(unittest.TestCase):
             {"include": []},
             {"include": ["a,b"]},
             {"watch_paths": []},
+            {"repo_tree": "yes"},
         ):
             with self.subTest(change=change), self.assertRaises(sync.ManifestError):
                 sync.parse_manifest(manifest_json(slices=[dict(good, **change)]))
@@ -317,6 +318,36 @@ class RenderTests(unittest.TestCase):
         self.assertIn("--compress", command)
         self.assertEqual(command[command.index("--ignore") + 1], "**/tests/**,x/**")
         self.assertEqual(command[command.index("--include") + 1], "backend/**")
+
+    def test_a_tree_slice_starts_with_the_tree_of_the_whole_repository(self):
+        manifest = make_manifest()
+        item = make_slice(repo_tree=True)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "04a-sample.raw.md"
+
+            def fake_repomix(command: list[str], _manifest: object, _root: Path) -> None:
+                target = Path(command[command.index("--output") + 1])
+                if "--no-files" in command:
+                    self.assertEqual(command[command.index("--include") + 1], "**")
+                    self.assertEqual(command[command.index("--ignore") + 1], "**/tests/**")
+                    target.write_text("TREE-OF-EVERYTHING", encoding="utf-8")
+                else:
+                    target.write_text("SLICE-BODY", encoding="utf-8")
+
+            with mock.patch.object(sync, "run_repomix", side_effect=fake_repomix):
+                sync.pack_slice(item, manifest, Path(directory), output)
+
+            text = output.read_text(encoding="utf-8")
+            self.assertLess(text.index("TREE-OF-EVERYTHING"), text.index("SLICE-BODY"))
+            self.assertEqual(list(Path(directory).glob("*.tree.md")), [])
+
+    def test_a_slice_without_the_tree_option_runs_repomix_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "x.raw.md"
+            with mock.patch.object(sync, "run_repomix") as run:
+                sync.pack_slice(make_slice(), make_manifest(), Path(directory), output)
+
+        self.assertEqual(run.call_count, 1)
 
     def test_repomix_does_not_receive_the_sync_secrets(self):
         with mock.patch.dict(

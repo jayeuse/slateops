@@ -79,6 +79,7 @@ class Slice:
     include: tuple[str, ...]
     ignore: tuple[str, ...]
     watch_paths: tuple[str, ...]
+    repo_tree: bool = False  # prepend the directory tree of the whole repository
 
 
 @dataclass(frozen=True)
@@ -164,6 +165,9 @@ def parse_manifest(data: object) -> Manifest:
             raise ManifestError(f"{where}: id must look like '04a-name'")
         if not _ENV_PATTERN.match(doc_id_env) or doc_id_env in (URL_ENV, SECRET_ENV):
             raise ManifestError(f"{where}: 'doc_id_env' must be its own upper-case variable")
+        repo_tree = raw.get("repo_tree", False)
+        if not isinstance(repo_tree, bool):
+            raise ManifestError(f"{where}: 'repo_tree' must be true or false")
         slices.append(
             Slice(
                 id=slice_id,
@@ -173,6 +177,7 @@ def parse_manifest(data: object) -> Manifest:
                 include=_texts(raw, "include", where, required=True),
                 ignore=_texts(raw, "ignore", where, required=False),
                 watch_paths=_texts(raw, "watch_paths", where, required=True),
+                repo_tree=repo_tree,
             )
         )
     for label, values in (
@@ -309,6 +314,26 @@ def repomix_command(item: Slice, manifest: Manifest, output: Path) -> list[str]:
     return command
 
 
+def tree_command(manifest: Manifest, output: Path) -> list[str]:
+    """Repomix call that writes only the directory tree of the whole repository."""
+    return [
+        "npx",
+        "--yes",
+        f"repomix@{REPOMIX_VERSION}",
+        "--quiet",
+        "--style",
+        "markdown",
+        "--no-git-sort-by-changes",
+        "--no-files",
+        "--include",
+        "**",
+        "--ignore",
+        ",".join(manifest.common_ignore),
+        "--output",
+        str(output),
+    ]
+
+
 def clean_environment(config_names: Iterable[str]) -> dict[str, str]:
     """The environment for Repomix: no sync secret and no Doc ID."""
     hidden = {URL_ENV, SECRET_ENV, *config_names}
@@ -316,10 +341,29 @@ def clean_environment(config_names: Iterable[str]) -> dict[str, str]:
 
 
 def pack_slice(item: Slice, manifest: Manifest, root: Path, output: Path) -> None:
+    run_repomix(repomix_command(item, manifest, output), manifest, root)
+    if item.repo_tree:
+        tree = output.with_suffix(".tree.md")
+        try:
+            run_repomix(tree_command(manifest, tree), manifest, root)
+            try:
+                tree_text = tree.read_text(encoding="utf-8")
+                body = output.read_text(encoding="utf-8")
+            except OSError as error:
+                raise SyncError(f"repomix wrote no output: {type(error).__name__}") from None
+        finally:
+            tree.unlink(missing_ok=True)
+        output.write_text(
+            f"# Repository tree (every file, one line each)\n\n{tree_text}\n\n---\n\n{body}",
+            encoding="utf-8",
+        )
+
+
+def run_repomix(command: list[str], manifest: Manifest, root: Path) -> None:
     hidden = [entry.doc_id_env for entry in manifest.slices]
     try:
         subprocess.run(
-            repomix_command(item, manifest, output),
+            command,
             cwd=root,
             env=clean_environment(hidden),
             check=True,
@@ -337,7 +381,8 @@ def pack_slice(item: Slice, manifest: Manifest, root: Path, output: Path) -> Non
 
 def scope_summary(item: Slice) -> str:
     mode = "compressed signatures, comments removed" if item.compress else "full source"
-    return f"{item.title} ({mode}). Includes: {', '.join(item.include)}"
+    tree = "; starts with the repository tree" if item.repo_tree else ""
+    return f"{item.title} ({mode}{tree}). Includes: {', '.join(item.include)}"
 
 
 def header_text(item: Slice, info: GitInfo, synced_at: datetime, chars: int) -> str:
