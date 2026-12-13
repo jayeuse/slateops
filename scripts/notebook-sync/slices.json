@@ -1,0 +1,122 @@
+{
+  "common_ignore": ["**/.env", "**/.env.local", "**/.env.*.local", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/package-lock.json", "**/uv.lock", "**/*.lock", "**/pnpm-lock.yaml", "**/yarn.lock", "**/node_modules/**", "**/dist/**", "**/build/**", "**/.next/**", "**/out/**", "**/coverage/**", "**/htmlcov/**", "**/__pycache__/**", "**/*.pyc", "**/.mypy_cache/**", "**/.ruff_cache/**", "**/.pytest_cache/**", "**/.venv/**", "**/test-results/**", "**/playwright-report/**", "**/tests/**", "**/__tests__/**", "**/*.spec.*", "**/*.test.*", "**/__snapshots__/**", "**/*.snap", "**/fixtures/**", "**/snapshots/**", "**/*.woff", "**/*.woff2", "**/*.ttf", "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.ico", "**/*.svg", "**/*.pdf", "**/*.zip", "**/*.gz", "**/*.tar", "**/*.exe", "**/*.msi", "**/*.dll", "**/*.mp4", "**/*.mov", "**/*.sqlite", "**/*.db", ".ai-context/**", ".agent-runtime/**", ".agents/**", ".claude/**", ".codex/**", ".opencode/**", ".impeccable/**", ".playwright-mcp/**", ".todo/**", ".tavily/**"],
+  "slices": [
+    {
+      "id": "01a-map-backend-core-sandbox-ops",
+      "title": "System map: backend core, Sandbox and operations",
+      "doc_id_env": "GDOC_ID_01A_MAP_BACKEND_CORE_SANDBOX_OPS",
+      "compress": true,
+      "include": ["backend/app/core/**", "backend/app/common/**", "backend/app/*.py", "backend/app/systems/*.py", "backend/app/systems/sandbox/**", "backend/operations/**", "backend/*.toml", "backend/*.ini", "backend/*.md"],
+      "ignore": ["backend/operations/sample/packs/**", "backend/operations/sample/controls/**"],
+      "watch_paths": ["backend/app/core/", "backend/app/common/", "backend/app/*.py", "backend/app/systems/*.py", "backend/app/systems/sandbox/", "backend/operations/", "backend/*.toml", "backend/*.ini", "backend/*.md"]
+    },
+    {
+      "id": "01b-map-backend-domains",
+      "title": "System map: backend Comms, OpenView, Access, Manage, Boards and Platform",
+      "doc_id_env": "GDOC_ID_01B_MAP_BACKEND_DOMAINS",
+      "compress": true,
+      "include": ["backend/app/systems/comms/**", "backend/app/systems/openview/**", "backend/app/systems/access/**", "backend/app/systems/manage/**", "backend/app/systems/boards/**", "backend/app/systems/platform/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/comms/", "backend/app/systems/openview/", "backend/app/systems/access/", "backend/app/systems/manage/", "backend/app/systems/boards/", "backend/app/systems/platform/"]
+    },
+    {
+      "id": "01c-map-frontend-openview-shell",
+      "title": "System map: frontend OpenView, Platform, app routes and lib",
+      "doc_id_env": "GDOC_ID_01C_MAP_FRONTEND_OPENVIEW_SHELL",
+      "compress": true,
+      "include": ["frontend/src/components/systems/openview/**", "frontend/src/components/systems/platform/**", "frontend/src/components/systems/shared/**", "frontend/src/components/systems/*.*", "frontend/src/app/**", "frontend/src/lib/**", "frontend/src/*.*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/openview/", "frontend/src/components/systems/platform/", "frontend/src/components/systems/shared/", "frontend/src/components/systems/*.*", "frontend/src/app/", "frontend/src/lib/", "frontend/src/*.*"]
+    },
+    {
+      "id": "01d-map-frontend-boards-comms-access",
+      "title": "System map: frontend Boards, Comms and Access",
+      "doc_id_env": "GDOC_ID_01D_MAP_FRONTEND_BOARDS_COMMS_ACCESS",
+      "compress": true,
+      "include": ["frontend/src/components/systems/boards/**", "frontend/src/components/systems/comms/**", "frontend/src/components/systems/access/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/boards/", "frontend/src/components/systems/comms/", "frontend/src/components/systems/access/"]
+    },
+    {
+      "id": "01e-map-frontend-sandbox-manage-shell",
+      "title": "System map: frontend Sandbox, Manage, shell components and tooling",
+      "doc_id_env": "GDOC_ID_01E_MAP_FRONTEND_SANDBOX_MANAGE_SHELL",
+      "compress": true,
+      "include": ["frontend/src/components/systems/sandbox/**", "frontend/src/components/systems/manage/**", "frontend/src/components/*.*", "frontend/src/components/ui/**", "frontend/src/components/settings/**", "frontend/src/components/sandbox/**", "frontend/src/components/profile/**", "frontend/src/components/signed-out/**", "frontend/src/components/help/**", "frontend/src/components/brand/**", "frontend/*.*", "frontend/tooling/**", "frontend/eslint-rules/**"],
+      "ignore": ["frontend/api-route-manifest.json"],
+      "watch_paths": ["frontend/src/components/systems/sandbox/", "frontend/src/components/systems/manage/", "frontend/src/components/*.*", "frontend/src/components/ui/", "frontend/src/components/settings/", "frontend/src/components/sandbox/", "frontend/src/components/profile/", "frontend/src/components/signed-out/", "frontend/src/components/help/", "frontend/src/components/brand/", "frontend/*.*", "frontend/tooling/", "frontend/eslint-rules/"]
+    },
+    {
+      "id": "02a-docs-root-architecture",
+      "title": "Root guides, configuration and architecture docs",
+      "doc_id_env": "GDOC_ID_02A_DOCS_ROOT_ARCHITECTURE",
+      "compress": false,
+      "include": ["PRODUCT.md", "DESIGN.md", "DESIGN-RULES.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "README.md", "compose.yaml", ".env.example", "docs/architecture/**", "docs/*.md"],
+      "ignore": [],
+      "watch_paths": ["PRODUCT.md", "DESIGN.md", "DESIGN-RULES.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "README.md", "compose.yaml", ".env.example", "docs/architecture/", "docs/*.md"]
+    },
+    {
+      "id": "02b-docs-specs",
+      "title": "Feature specs, customer docs and reviews",
+      "doc_id_env": "GDOC_ID_02B_DOCS_SPECS",
+      "compress": false,
+      "include": ["docs/specs/**", "docs/customer/**", "docs/reviews/**"],
+      "ignore": [],
+      "watch_paths": ["docs/specs/", "docs/customer/", "docs/reviews/"]
+    },
+    {
+      "id": "02c-docs-plans",
+      "title": "Plans",
+      "doc_id_env": "GDOC_ID_02C_DOCS_PLANS",
+      "compress": false,
+      "include": ["docs/plans/**"],
+      "ignore": ["docs/plans/test-ledger.md", "docs/plans/mutation-baseline.json", "docs/plans/mutation-survivors.md"],
+      "watch_paths": ["docs/plans/"]
+    },
+    {
+      "id": "03-contracts",
+      "title": "Contracts, database migrations and the frontend route manifest",
+      "doc_id_env": "GDOC_ID_03_CONTRACTS",
+      "compress": false,
+      "include": ["contracts/**", "backend/migrations/**", "frontend/api-route-manifest.json"],
+      "ignore": ["contracts/openapi.json"],
+      "watch_paths": ["contracts/", "backend/migrations/", "frontend/api-route-manifest.json"]
+    },
+    {
+      "id": "06a-installer-wizard",
+      "title": "Windows installer wizard",
+      "doc_id_env": "GDOC_ID_06A_INSTALLER_WIZARD",
+      "compress": false,
+      "include": ["infra/windows/installer/wizard/**", "infra/windows/installer/*.*"],
+      "ignore": [],
+      "watch_paths": ["infra/windows/installer/wizard/", "infra/windows/installer/*.*"]
+    },
+    {
+      "id": "06b-installer-scripts-boot-test",
+      "title": "Windows installer scripts and boot test",
+      "doc_id_env": "GDOC_ID_06B_INSTALLER_SCRIPTS_BOOT_TEST",
+      "compress": false,
+      "include": ["infra/windows/installer/scripts/**", "infra/windows/boot-test/**"],
+      "ignore": [],
+      "watch_paths": ["infra/windows/installer/scripts/", "infra/windows/boot-test/"]
+    },
+    {
+      "id": "06c-packaging",
+      "title": "Packaging: install engine, backup and Linux image",
+      "doc_id_env": "GDOC_ID_06C_PACKAGING",
+      "compress": false,
+      "include": ["packaging/**"],
+      "ignore": [],
+      "watch_paths": ["packaging/"]
+    },
+    {
+      "id": "06d-infra-ci-scripts",
+      "title": "Infrastructure, CI workflows and repository scripts",
+      "doc_id_env": "GDOC_ID_06D_INFRA_CI_SCRIPTS",
+      "compress": false,
+      "include": ["infra/*.md", "infra/caddy/**", "infra/docker/**", "infra/supabase/**", ".github/**", "scripts/**"],
+      "ignore": [],
+      "watch_paths": ["infra/*.md", "infra/caddy/", "infra/docker/", "infra/supabase/", ".github/", "scripts/"]
+    }
+  ]
+}

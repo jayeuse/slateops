@@ -75,6 +75,7 @@ jobs:
           ../scripts/release_artifacts.py ../scripts/check_release_version.py
           ../scripts/release_linux_image.py ../scripts/release_sources.py
           ../scripts/release_engine_bundle.py
+          ../scripts/notebook-sync/sync_notebook.py
           ../packaging/backup/backup_installation.py
           ../packaging/backup/restore_installation.py
           ../packaging/engine
