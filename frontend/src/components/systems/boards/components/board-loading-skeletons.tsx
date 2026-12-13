@@ -346,6 +346,9 @@ export function PostsBoardSkeleton() {
                 <ArrowUpDown aria-hidden="true" />
               </Button>
             </div>
+            {/* The status tabs vary with the viewer's access: their row's
+                height stays, so the list never shifts. */}
+            <span aria-hidden="true" className="min-h-11 xl:min-h-8" />
           </div>
           <PostListRowsSkeleton />
           <nav

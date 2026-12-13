@@ -98,14 +98,18 @@ const MY_CALENDAR_DRAFT = "my-calendar";
 
 function BoardsLoadingHeader({
   placeholders = true,
+  section = "posts",
 }: {
   placeholders?: boolean;
+  /** The tab the link names; Posts when it names none. */
+  section?: BoardSection;
 }) {
   return (
     <div className="slim-ui shrink-0">
       <PageHeader
         className="mb-3"
         title="Boards"
+        titleLoading={placeholders}
         description={
           placeholders ? (
             <span aria-hidden="true" className="inline-block align-middle">
@@ -121,9 +125,9 @@ function BoardsLoadingHeader({
           className={cn(linkTabsListClass, "mb-3")}
         >
           {BOARD_TABS.map((tab) => {
-            // Posts opens by default; the board is still unknown, so the
+            // The link names the tab (Posts by default); the board is unknown, so the
             // rail is real but inert until the board arrives.
-            const current = tab.id === "posts";
+            const current = tab.id === section;
             const Icon = tab.icon;
             return (
               <button
@@ -580,7 +584,7 @@ function ServerBackedBoardsContent() {
           primary={<div ref={setPrimarySlot} className="contents" />}
         />
       ) : (
-        <BoardsLoadingHeader placeholders={loading} />
+        <BoardsLoadingHeader placeholders={loading} section={section} />
       )}
       {createDialog}
       {board && canManage && (
