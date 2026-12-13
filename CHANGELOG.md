@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Internal: each push to `main` now refreshes a set of Google Docs with the latest code map, docs and contracts, so a linked Gemini notebook stays current.
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
