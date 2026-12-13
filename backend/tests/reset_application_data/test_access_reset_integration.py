@@ -346,7 +346,7 @@ def test_reset_removes_local_sessions_and_preserves_provider_bound_administrator
             assert_only_the_operator_remains(cursor, admin_id, operator_id)
             cursor.execute("SELECT count(*) FROM public.files")
             assert cursor.fetchone() == (0,)
-            cursor.execute("SELECT count(*) FROM public.sandbox_test_runs")
+            cursor.execute("SELECT count(*) FROM public.record_events")
             assert cursor.fetchone() == (0,)
     assert storage.list_object_keys() == ()
     auth.require_present.assert_called_with(admin_provider_id)

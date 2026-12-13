@@ -11,18 +11,16 @@ from operations.sample.blueprint import (
     SampleDataset,
     SampleEdge,
     SampleRecord,
-    SampleTestVector,
     _build_document,
-    _build_test_vectors,
     build_document,
 )
-from operations.sample.catalog import _OMIT, _anchor, _doc_id, module_counts
+from operations.sample.catalog import _OMIT, _anchor, module_counts
 from operations.sample.links import link_pairs
 from operations.sample.packs import default_pack
 from operations.sample.packs.interface import OrganizationPack
 from operations.sample.packs.types import JsonValue, SampleProfile
 
-__all__ = ["SampleDataset", "SampleTestVector", "build_dataset", "build_document", "module_counts"]
+__all__ = ["SampleDataset", "build_dataset", "build_document", "module_counts"]
 
 
 def _record_id(module_key: str, index: int) -> str:
@@ -117,7 +115,6 @@ def build_dataset(
     field_ids = cast(dict[str, dict[str, str]], maps["field_ids"])
     relationship_ids = cast(dict[str, str], maps["relationship_ids"])
     records = _build_records(pack, seed, anchor, counts, field_ids)
-    trigger_ids = {key: _doc_id(seed, "trigger", key, pack) for key in pack.generators.trigger_keys}
     return SampleDataset(
         organization=pack,
         profile=profile,
@@ -129,12 +126,8 @@ def build_dataset(
         module_ids=module_ids,
         field_ids=field_ids,
         relationship_ids=relationship_ids,
-        trigger_ids=trigger_ids,
         records=records,
         edges=_edges(pack, counts, relationship_ids, records),
-        test_vectors=_build_test_vectors(
-            seed, module_ids, field_ids, records, document, trigger_ids
-        ),
         named_scenarios=pack.generators.named_scenarios,
         host_acceptance=host_acceptance,
         installation_controls=installation_controls,

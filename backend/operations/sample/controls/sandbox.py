@@ -53,10 +53,6 @@ CONTROL_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("DELETE", "/api/sandbox/versions/{version_id}"),
         ("GET", "/api/sandbox/export"),
         ("POST", "/api/sandbox/imports"),
-        ("GET", "/api/sandbox/tests"),
-        ("POST", "/api/sandbox/tests"),
-        ("GET", "/api/sandbox/tests/{run_id}"),
-        ("DELETE", "/api/sandbox/tests"),
     }
 )
 
@@ -89,7 +85,7 @@ def _make_action(
 
 
 def plan_sandbox_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
-    """Plan reversible version work and restore the authored Sandbox test set."""
+    """Plan reversible version work for one organization run."""
     workspace = dataset.organization.identity.workspace_name
     initial_label = f"{workspace} structure review"
     revised_label = f"{workspace} structure agreed"
@@ -144,24 +140,6 @@ def plan_sandbox_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
             values={"label": "Before import"},
             expected_status=204,
             expected_end_state={"active": False},
-        ),
-        _make_action(
-            key="controls:sandbox:clear_test_history",
-            kind="sandbox_controls",
-            target_key="authored_test_history",
-            operation="clear_test_history",
-            values={"expected_run_count": len(dataset.test_vectors)},
-            expected_status=204,
-            expected_end_state={"active_runs": 0},
-        ),
-        _make_action(
-            key="controls:sandbox:restore_test_history",
-            kind="sandbox_controls",
-            target_key="authored_test_history",
-            operation="restore_test_history",
-            values={"expected_run_count": len(dataset.test_vectors)},
-            expected_status=201,
-            expected_end_state={"active_runs": len(dataset.test_vectors)},
         ),
     )
     from operations.sample.controls.version_prune import plan_version_prune
@@ -231,22 +209,6 @@ def _document(
 
 def _version_id(context: PhaseExecutionContext, logical_id: str, *, step: str) -> str:
     return _mapped_id(context, "sandbox_control_versions", logical_id, step=step)
-
-
-def _test_matches(row: Mapping[str, Any], dataset: SampleDataset, vector: Any) -> bool:
-    event = row.get("event")
-    normalized_event = (
-        {key: value for key, value in event.items() if value is not None}
-        if isinstance(event, Mapping)
-        else event
-    )
-    return (
-        row.get("input")
-        == {"moduleId": dataset.module_ids[vector.module_key], "values": vector.values}
-        and normalized_event == vector.event
-        and row.get("triggerIds") == list(vector.trigger_ids)
-        and isinstance(row.get("result"), Mapping)
-    )
 
 
 def execute_sandbox_control(

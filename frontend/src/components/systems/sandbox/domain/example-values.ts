@@ -1,11 +1,13 @@
 import { dateTimeInstant, dateValueInRange } from "./date-values";
 import type {
-  SandboxComparisonOperator,
   SandboxDocumentDesign,
   SandboxDocumentField,
   SandboxDocumentModule,
   SandboxFieldValue,
 } from "./document";
+
+/** A comparison between two field values, as the Test evaluator reads it. */
+export type SandboxComparisonOperator = ">" | ">=" | "<" | "<=" | "=" | "!=";
 
 // Example values for Test (docs/specs/sandbox-ux-redesign.md TEST-3, N7,
 // UXD-11). Every value is valid for its field and for each field that a
@@ -13,7 +15,7 @@ import type {
 // `value_required`, `value_invalid`, or `relationship_invalid` for a field
 // that can have a value. The checks mirror the backend evaluator
 // (`backend/app/systems/sandbox/test_runs/evaluator.py` `_value_is_valid`,
-// `value_validation.py`, `relationships.py`, `trigger_values.py` `compare`).
+// `value_validation.py` and `relationships.py`.
 
 /** What the examples depend on outside the draft. */
 export type ExampleContext = {

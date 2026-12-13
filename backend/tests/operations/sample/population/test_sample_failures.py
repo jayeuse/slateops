@@ -317,7 +317,7 @@ def test_verifier_rebuilds_from_the_recorded_seed_without_drawing_randomness(
     monkeypatch.setattr(verifier, "_people_issues", lambda *_a, **_k: ({}, []))
     monkeypatch.setattr(verifier, "verify_configuration", lambda *_a, **_k: ({}, []))
     monkeypatch.setattr(verifier, "verify_content", lambda *_a, **_k: {"content_complete": 1})
-    monkeypatch.setattr(verifier, "_verify_triggers", lambda *_a, **_k: ({}, []))
+    monkeypatch.setattr(verifier, "verify_automations", lambda *_a, **_k: ({}, []))
     monkeypatch.setattr(secrets, "randbits", lambda *_args: pytest.fail("verify drew a seed"))
 
     result = verifier.verify_sample_data(

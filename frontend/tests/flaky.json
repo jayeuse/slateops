@@ -21,6 +21,34 @@
       "added": "2026-11-25",
       "expires": "2026-12-09",
       "reason": "First CI attempt still showed 'workshop, marked unread' after switching channels; the retry passed. It reproduces on main: 1 failure in 198 whole-spec runs at 4 workers, the same assertion (the open channel's read mark is not saved). The PR changes no Comms read-state code. Find the race and remove this entry."
+    },
+    {
+      "test": "http/manage-live-usage.spec.ts › Logs & details fits the window and pages the request log, holding page 2 still (LU-C7, LU-C9)",
+      "owner": "Claude (found on PR #147)",
+      "added": "2026-12-06",
+      "expires": "2026-12-20",
+      "reason": "First CI attempt did not find the 'ref00997' row in the live request log after returning to page 1 within 5 s; the retry passed. The PR changes no Manage source file and not this spec; the spec passed 35 of 35 whole-file runs locally (5 repeats, no retries). Find the race and remove this entry."
+    },
+    {
+      "test": "http/manage-live-usage.spec.ts › a failed poll keeps the last figures and names the request reference",
+      "owner": "Claude (found on PR #147)",
+      "added": "2026-12-06",
+      "expires": "2026-12-20",
+      "reason": "First CI attempt did not show the 'Live usage could not be refreshed' alert within 5 s; the retry passed. The PR changes no Manage source file and not this spec, and it is the second test of this spec to flake on this branch (see the Logs & details entry); the spec passed 35 of 35 whole-file runs locally without retries. Both depend on the live-usage poll timing under a loaded CI shard. Find the race and remove both entries."
+    },
+    {
+      "test": "http/comms-refactor-journeys.spec.ts › a deleted message can be put back from the visible Undo notice",
+      "owner": "Claude (found on PR #146)",
+      "added": "2026-12-12",
+      "expires": "2026-12-26",
+      "reason": "First CI attempt hit a strict-mode violation on getByText('Message deleted.'): two success toasts were on screen at once; the retry passed. The PR changes no Comms source file and not this spec. Find the race (a stale toast from the earlier parametrized delete) and remove this entry."
+    },
+    {
+      "test": "http/openview-calculated-survival.spec.ts › AC-3/D6 Details shows Take-home pay as a value, Edit offers no input for it, and a Salary save sends stored keys only and updates the cell from the write response",
+      "owner": "Claude (found on PR #155)",
+      "added": "2026-12-12",
+      "expires": "2026-12-26",
+      "reason": "First CI attempt sent 'Lina Ford20000' and 23000 in the first write: the Employee and Salary inputs kept a typed value and the fill appended to it; the retry passed. The PR changes no record-editing code and not this spec. Find the race in the sheet's edit form and remove this entry."
     }
   ]
 }

@@ -1719,7 +1719,7 @@ const emittedSentenceCases: {
     sentence: "Mara deleted a record forever.",
     patch: {
       subject_id: eventOperationId,
-      metadata: { trigger_history_rows_removed: 3 },
+      metadata: { automation_history_rows_removed: 3 },
     },
   },
   {

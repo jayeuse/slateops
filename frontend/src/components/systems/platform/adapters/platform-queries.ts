@@ -462,6 +462,12 @@ export function notificationTitleOptions(item: Notification, userId?: string) {
           case "access-changed":
             title = "Your access changed";
             break;
+          case "automation-notice":
+            title =
+              item.message && item.message.trim()
+                ? item.message.trim()
+                : `Automation: ${item.automationName}`;
+            break;
         }
         if (signal.aborted)
           throw new DOMException("Read cancelled", "AbortError");

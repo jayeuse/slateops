@@ -3,43 +3,39 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import Select, and_, or_, select
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
+from app.systems.sandbox.calculated import rollups
+from app.systems.sandbox.calculated.settle import RecordChange, record_cause, settle_records
 from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.guards.evaluate import has_org_guards
 from app.systems.sandbox.records.models import Record
+from app.systems.sandbox.relationships.edges import (
+    active_edge_statement as _active_edge_statement,
+)
+from app.systems.sandbox.relationships.edges import (
+    stage_edge,
+)
+from app.systems.sandbox.relationships.edges import (
+    validate_dependencies as _validate_dependencies,
+)
 from app.systems.sandbox.relationships.errors import (
     RelationshipConflict,
-    RelationshipInvalid,
     RelationshipNotFound,
     RelationshipUnavailable,
 )
 from app.systems.sandbox.relationships.locking import (
     _active_entity,
-    _for_update,
     _load_create_dependencies,
     _lock_relationship_rows,
+    is_deadlock_error,
     wait_briefly_for_locks,
 )
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from app.systems.sandbox.relationships.projection import get_relationship, relationship_response
 from app.systems.sandbox.relationships.schemas import RelationshipResponse
-
-
-def _validate_dependencies(field: Field, source: Record, target: Record) -> None:
-    _active_entity(field, "Relationship field")
-    _active_entity(source, "Source record")
-    _active_entity(target, "Target record")
-    if FieldType(field.type) is not FieldType.RELATIONSHIP:
-        raise RelationshipConflict("Field is not a relationship field")
-    if source.id == target.id:
-        raise RelationshipInvalid("Source and target records must differ")
-    if source.module_id != field.module_id:
-        raise RelationshipConflict("Source record module does not match field")
-    if field.relationship_target_module_id != target.module_id:
-        raise RelationshipConflict("Target record module does not match field")
-    # Both callers already checked the locked source and target modules are active.
 
 
 def _validate_assignment_source(field: Field, source: Record) -> None:
@@ -49,20 +45,6 @@ def _validate_assignment_source(field: Field, source: Record) -> None:
         raise RelationshipConflict("Field is not a relationship field")
     if source.module_id != field.module_id:
         raise RelationshipConflict("Source record module does not match field")
-
-
-def _active_edge_statement(
-    field_id: UUID, *, for_update: bool = True
-) -> Select[RelationshipEdge]:
-    statement = (
-        select(RelationshipEdge)
-        .where(
-            RelationshipEdge.field_id == field_id,
-            RelationshipEdge.is_deleted.is_(False),
-        )
-        .order_by(RelationshipEdge.id)
-    )
-    return _for_update(statement) if for_update else statement
 
 
 def _find_active_edge(
@@ -89,41 +71,6 @@ def _find_active_edge(
         ) from error
 
 
-def _create_conflict(db: Session, field: Field, source_id: UUID, target_id: UUID) -> str | None:
-    """One locked read answers the duplicate check and both cardinality checks.
-
-    It locks the active edges each check reads, and reports the first failing
-    check in the same order as separate reads: duplicate, source, then target.
-    """
-
-    single_target = field.relationship_multiple_targets is False
-    single_source = field.relationship_multiple_sources is False
-    duplicate = and_(
-        RelationshipEdge.source_record_id == source_id,
-        RelationshipEdge.target_record_id == target_id,
-    )
-    conditions = [duplicate]
-    if single_target:
-        conditions.append(RelationshipEdge.source_record_id == source_id)
-    if single_source:
-        conditions.append(RelationshipEdge.target_record_id == target_id)
-    try:
-        wait_briefly_for_locks(db)
-        edges = list(db.scalars(_active_edge_statement(field.id).where(or_(*conditions))))
-    except OperationalError as error:
-        db.rollback()
-        raise RelationshipUnavailable(
-            "Relationship operation is temporarily unavailable"
-        ) from error
-    if any(e.source_record_id == source_id and e.target_record_id == target_id for e in edges):
-        return "Relationship already exists"
-    if single_target and any(edge.source_record_id == source_id for edge in edges):
-        return "Source already has a relationship target"
-    if single_source and any(edge.target_record_id == target_id for edge in edges):
-        return "Target already has a relationship source"
-    return None
-
-
 def _commit(db: Session, message: str) -> None:
     try:
         db.commit()
@@ -131,10 +78,65 @@ def _commit(db: Session, message: str) -> None:
         db.rollback()
         raise RelationshipConflict(message) from error
     except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
         db.rollback()
         raise RelationshipUnavailable(
             "Relationship operation is temporarily unavailable"
         ) from error
+
+
+def _flush_for_mutation(db: Session, message: str) -> None:
+    try:
+        db.flush()
+    except IntegrityError as error:
+        db.rollback()
+        raise RelationshipConflict(message) from error
+    except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
+        db.rollback()
+        raise RelationshipUnavailable(
+            "Relationship operation is temporarily unavailable"
+        ) from error
+
+
+def _loaded_link_end_calc_fields(edge: RelationshipEdge) -> list[Field] | None:
+    field = edge.field
+    if field is None:
+        return None
+    src_mod = field.module
+    tgt_mod = field.relationship_target_module
+    if src_mod is None or "fields" in sa_inspect(src_mod).unloaded:
+        return None
+    if tgt_mod is not None and "fields" in sa_inspect(tgt_mod).unloaded:
+        return None
+    seen: dict[UUID, Field] = {}
+    for mod in (src_mod, tgt_mod):
+        if mod is None:
+            continue
+        for item in mod.fields:
+            if item.type == FieldType.CALCULATED and not item.is_deleted:
+                seen[item.id] = item
+    return list(seen.values())
+
+
+def _loaded_link_end_has_guards(edge: RelationshipEdge) -> bool | None:
+    field = edge.field
+    if field is None:
+        return None
+    src_mod = field.module
+    tgt_mod = field.relationship_target_module
+    if src_mod is None or "guards" in sa_inspect(src_mod).unloaded:
+        return None
+    if tgt_mod is not None and "guards" in sa_inspect(tgt_mod).unloaded:
+        return None
+    for mod in (src_mod, tgt_mod):
+        if mod is None:
+            continue
+        if any(not g.is_deleted and g.enabled and g.repair is None for g in mod.guards):
+            return True
+    return False
 
 
 def _locked_edge(db: Session, relationship_id: UUID) -> RelationshipEdge:
@@ -147,6 +149,8 @@ def _locked_edge(db: Session, relationship_id: UUID) -> RelationshipEdge:
             with_for_update=True,
         )
     except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
         db.rollback()
         raise RelationshipUnavailable(
             "Relationship operation is temporarily unavailable"
@@ -165,6 +169,8 @@ def _commit_response(db: Session, edge: RelationshipEdge, message: str) -> Relat
         db.rollback()
         raise RelationshipConflict(message) from error
     except OperationalError as error:
+        if is_deadlock_error(error):
+            raise
         db.rollback()
         raise RelationshipUnavailable(
             "Relationship operation is temporarily unavailable"
@@ -182,29 +188,28 @@ def create_relationship(
     field, source, target = _load_create_dependencies(
         db, field_id, source_record_id, target_record_id
     )
-    _validate_dependencies(field, source, target)
-    conflict = _create_conflict(db, field, source.id, target.id)
-    if conflict is not None:
-        raise RelationshipConflict(conflict)
-
-    edge = RelationshipEdge(
-        org_id=source.org_id,
-        field_id=field.id,
-        source_record_id=source.id,
-        target_record_id=target.id,
-        field=field,
-        source_record=source,
-        target_record=target,
-    )
-    db.add(edge)
+    edge = stage_edge(db, field, source, target)
+    if rollups.has_rollup_or_lookup(
+        rollups.org_calculated_fields(db, source.org_id)
+    ) or has_org_guards(db, source.org_id):
+        _flush_for_mutation(db, "Relationship cardinality or uniqueness conflict")
+        settle_records(
+            db,
+            [RecordChange(record=source)],
+            cause=record_cause(),
+            locked_record_ids={source.id, target.id},
+        )
     return _commit_response(db, edge, "Relationship cardinality or uniqueness conflict")
 
 
 def unlink_relationship(db: Session, relationship_id: UUID) -> None:
     edge = get_relationship(db, relationship_id)
+    end_calc_fields = _loaded_link_end_calc_fields(edge)
+    end_has_guards = _loaded_link_end_has_guards(edge)
     field = edge.field
     source = edge.source_record
     target = edge.target_record
+    locked_source: Record | None = source
     if field is not None and source is not None and target is not None:
         locked_field, locked_source, _ = _lock_relationship_rows(
             db,
@@ -222,6 +227,30 @@ def unlink_relationship(db: Session, relationship_id: UUID) -> None:
         raise RelationshipConflict("Relationship is already deleted")
     edge.is_deleted = True
     edge.deleted_at = datetime.now(UTC)
+    if locked_source is not None and (
+        end_calc_fields is None
+        or rollups.has_rollup_or_lookup(end_calc_fields)
+        or end_has_guards is None
+        or end_has_guards
+    ):
+        calc_pool = (
+            end_calc_fields
+            if end_calc_fields is not None
+            else rollups.org_calculated_fields(db, locked_source.org_id)
+        )
+        needs_guards = (
+            end_has_guards
+            if end_has_guards is not None
+            else has_org_guards(db, locked_source.org_id)
+        )
+        if rollups.has_rollup_or_lookup(calc_pool) or needs_guards:
+            _flush_for_mutation(db, "Unable to delete relationship")
+            settle_records(
+                db,
+                [RecordChange(record=locked_source, old_parent_ids=(edge.target_record_id,))],
+                cause=record_cause(),
+                locked_record_ids={edge.source_record_id, edge.target_record_id},
+            )
     _commit(db, "Unable to delete relationship")
 
 
@@ -269,6 +298,16 @@ def assign_relationship(
             return None
         current.is_deleted = True
         current.deleted_at = datetime.now(UTC)
+        if rollups.has_rollup_or_lookup(
+            rollups.org_calculated_fields(db, locked_source.org_id)
+        ) or has_org_guards(db, locked_source.org_id):
+            _flush_for_mutation(db, "Unable to clear relationship")
+            settle_records(
+                db,
+                [RecordChange(record=locked_source, old_parent_ids=(current.target_record_id,))],
+                cause=record_cause(),
+                locked_record_ids={locked_source.id, current.target_record_id},
+            )
         _commit(db, "Unable to clear relationship")
         return None
 
@@ -292,6 +331,7 @@ def assign_relationship(
     ):
         raise RelationshipConflict("Target already has a relationship source")
 
+    old_parent_id = current.target_record_id if current is not None else None
     if current is not None:
         current.is_deleted = True
         current.deleted_at = datetime.now(UTC)
@@ -305,6 +345,24 @@ def assign_relationship(
         target_record=target,
     )
     db.add(replacement)
+    if rollups.has_rollup_or_lookup(
+        rollups.org_calculated_fields(db, locked_source.org_id)
+    ) or has_org_guards(db, locked_source.org_id):
+        _flush_for_mutation(db, "Unable to assign relationship")
+        locked_ids = {locked_source.id, target.id}
+        if old_parent_id is not None:
+            locked_ids.add(old_parent_id)
+        settle_records(
+            db,
+            [
+                RecordChange(
+                    record=locked_source,
+                    old_parent_ids=(old_parent_id,) if old_parent_id is not None else (),
+                )
+            ],
+            cause=record_cause(),
+            locked_record_ids=locked_ids,
+        )
     return _commit_response(db, replacement, "Unable to assign relationship")
 
 

@@ -198,7 +198,7 @@ The request middleware stores each 5xx in `server_errors` (no body, header or pe
 ### D4. Answers
 
 1. The URL is `/manage?view=health`.
-2. The banner trigger of D3.2 is confirmed.
+2. The banner condition of D3.2 is confirmed.
 3. The retry reads the unauthenticated `/api/health`.
 4. The release-notes link uses the owner-only `/api/version`.
 5. (D4.5) An `ApiContractError` keeps the `X-Request-ID` of the rejected response and shows a reference.

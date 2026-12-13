@@ -13,7 +13,6 @@ from app.systems.sandbox.publications.preflight import (
     module_schema_blockers,
     structure_name_blockers,
 )
-from app.systems.sandbox.publications.rules import _trigger_blockers
 from operations.sample.blueprint import (
     NamedCalculationCheck,
     NamedFieldCheck,
@@ -25,6 +24,7 @@ from operations.sample.catalog import FieldSpec, ModuleSpec, RelationshipSpec
 from operations.sample.episodes import plan_sessions
 from operations.sample.history import plan_history
 from operations.sample.packs import get_pack
+from operations.sample.packs.automation_kit import PackAutomation, resolve_automations
 from operations.sample.packs.content_types import ContentSpec
 from operations.sample.packs.interface import (
     OrganizationPack,
@@ -114,33 +114,23 @@ def _tiny_value(
     return None
 
 
-def _tiny_triggers(
+TINY_AUTOMATIONS: tuple[PackAutomation, ...] = (
+    PackAutomation(
+        key="flag-request",
+        name="Flag request",
+        module_key="requests",
+        when=("created",),
+        action_field_key="flag",
+    ),
+)
+
+
+def _tiny_automations(
     organization: OrganizationPack,
     seed: int,
-    module_ids: dict[str, str],
     field_ids: dict[str, dict[str, str]],
-) -> list[dict[str, object]]:
-    return [
-        {
-            "id": _id(organization, seed, "trigger", "flag-request"),
-            "name": "Flag request",
-            "enabled": True,
-            "priority": 1,
-            "trigger": {"kind": "record-created", "moduleId": module_ids["requests"]},
-            "conditionGroup": {"operator": "all", "conditions": []},
-            "actions": [
-                {
-                    "id": _id(organization, seed, "action", "flag-request"),
-                    "kind": "set-field",
-                    "target": {
-                        "moduleId": module_ids["requests"],
-                        "fieldId": field_ids["requests"]["flag"],
-                    },
-                    "value": {"kind": "literal", "value": True},
-                }
-            ],
-        }
-    ]
+) -> list[object]:
+    return resolve_automations(TINY_AUTOMATIONS, organization, seed, field_ids)
 
 
 _COMMON_FIELDS = (
@@ -243,8 +233,8 @@ _TINY_PACK = OrganizationPack(
     ),
     generators=PackGenerators(
         field_value=_tiny_value,
-        build_triggers=_tiny_triggers,
-        trigger_keys=("flag-request",),
+        build_automations=_tiny_automations,
+        automation_keys=("flag-request",),
         named_scenarios=(),
     ),
     links=PackLinks(
@@ -276,10 +266,9 @@ _TINY_PACK = OrganizationPack(
         plan_heading="Tiny office sample-data plan (read-only)",
         initial_design_label="Initial design",
         published_design_label="Published organization",
-        record_created_trigger_keys=("flag-request",),
-        patch_trigger_keys=(),
-        schedule_trigger_keys=(),
-        trigger_mutation=lambda _dataset, _key: ("requests:000001", "flag", False),
+        record_created_automation_keys=("flag-request",),
+        patch_automation_keys=(),
+        automation_mutation=lambda _dataset, _key: ("requests:000001", "flag", False),
     ),
     text=PackText(
         trade_phrases=("sample phrase",),
@@ -329,7 +318,6 @@ def test_a_second_pack_runs_through_the_shared_offline_planners() -> None:
     assert validate_document(document) == []
     assert structure_name_blockers(document) == []
     assert module_schema_blockers(document) == []
-    assert all(not _trigger_blockers(document, trigger) for trigger in document.triggers)
 
 
 def test_named_scenario_verifier_uses_pack_fields_links_and_calculations() -> None:

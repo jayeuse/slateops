@@ -618,6 +618,78 @@ test("CSV input rejects invalid UTF-8 and a wrong width while accepting one-colu
   ).toHaveCount(0);
 });
 
+test("AC-3/D6 a calculated field is not offered as a CSV import target or a default", async ({
+  page,
+}) => {
+  await catalog(page);
+  const takeHome = "20000000-0000-4000-8000-000000000004";
+  await page.route(`**/api/views/data-sources/${MODULE}/fields?*`, (r) =>
+    r.fulfill({
+      json: list(
+        [
+          {
+            id: TITLE,
+            name: "Title",
+            type: "text",
+            required: true,
+            config: {},
+          },
+          {
+            id: QUANTITY,
+            name: "Quantity",
+            type: "int",
+            required: false,
+            config: {},
+          },
+          {
+            id: ENABLED,
+            name: "Enabled",
+            type: "boolean",
+            required: false,
+            config: {},
+          },
+          {
+            id: takeHome,
+            name: "Take-home pay",
+            type: "calculated",
+            required: false,
+            config: {
+              expression: "{Title}",
+              kind: "formula",
+              result_type: "decimal",
+              repair: null,
+            },
+            added_by_department_id: BOARD,
+          },
+        ].map((f, position) => ({ ...f, module_id: MODULE, position })),
+      ),
+    }),
+  );
+  await page.goto("/platform?section=import-export");
+  await page.getByLabel("Import module", { exact: true }).selectOption(MODULE);
+  await page.getByLabel("CSV file", { exact: true }).setInputFiles({
+    name: "maintenance.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Title,Quantity\r\nPump,1\r\n"),
+  });
+  const target = page.getByLabel("Map column 1 · Title", { exact: true });
+  await expect(target).toBeEnabled();
+  expect(
+    (await target.locator("option").allInnerTexts()).map((text) => text.trim()),
+  ).toEqual([
+    "Unmapped",
+    "Title · text",
+    "Quantity · int",
+    "Enabled · boolean",
+  ]);
+  await expect(
+    page.getByRole("checkbox", {
+      name: "Use default for Take-home pay",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+});
+
 test("UTF-8 JSON byte budget splits batches even with fewer than 100 rows", async ({
   page,
 }) => {

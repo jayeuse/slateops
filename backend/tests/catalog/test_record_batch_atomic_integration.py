@@ -10,7 +10,7 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.sandbox.fields.models import Field
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from tests.catalog.record_batch_support import batch_world as batch_world
 from tests.catalog.record_batch_support import compound, create, effects, item, submit
@@ -174,9 +174,9 @@ def test_compound_constraint_failure_rolls_back_both_values_and_item_effects(
         original(db, record, previous=previous, fields=fields, readers=readers)
         if str(record.id) == rejected["id"]:
             event = db.scalar(
-                select(RecordTriggerEvent).where(
-                    RecordTriggerEvent.record_id == record.id,
-                    RecordTriggerEvent.event_kind == "field-changed",
+                select(RecordEvent).where(
+                    RecordEvent.record_id == record.id,
+                    RecordEvent.event_kind == "field-changed",
                 )
             )
             event.depth = -1

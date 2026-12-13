@@ -20,6 +20,7 @@ from operations.sample.packs.interface import (
     PackText,
 )
 from operations.sample.packs.nonprofit import (
+    automations,
     catalog,
     content_data,
     dates,
@@ -31,8 +32,6 @@ from operations.sample.packs.nonprofit import (
     realism,
     rejections,
     text,
-    trigger_rules,
-    triggers,
     vocabulary,
 )
 from operations.sample.packs.nonprofit.links_finance import parent_indices, reference_parents
@@ -133,8 +132,8 @@ PACK = OrganizationPack(
     ),
     generators=PackGenerators(
         field_value=generation._field_value,
-        build_triggers=triggers.build_triggers,
-        trigger_keys=triggers.TRIGGER_KEYS,
+        build_automations=automations.build_automations,
+        automation_keys=automations.AUTOMATION_KEYS,
         named_scenarios=generation.NAMED_SCENARIOS,
     ),
     links=PackLinks(
@@ -167,10 +166,9 @@ PACK = OrganizationPack(
         plan_heading="Fairhaven Community Development Foundation data plan (read-only)",
         initial_design_label="Fairhaven Foundation Initial Design",
         published_design_label="Fairhaven Foundation Operations",
-        record_created_trigger_keys=triggers.RECORD_CREATED_KEYS,
-        patch_trigger_keys=triggers.PATCH_KEYS,
-        schedule_trigger_keys=triggers.SCHEDULE_KEYS,
-        trigger_mutation=trigger_rules._trigger_mutation,
+        record_created_automation_keys=automations.RECORD_CREATED_KEYS,
+        patch_automation_keys=automations.PATCH_KEYS,
+                automation_mutation=automations.automation_mutation,
     ),
     text=PackText(
         trade_phrases=vocabulary.TRADE_PHRASES,

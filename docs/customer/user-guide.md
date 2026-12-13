@@ -157,7 +157,7 @@ Your installation runs one edition: Desk, Office or Headquarters. Desk is free a
 | Dashboards | The **Dashboard** of a department | 3.8 |
 | Reports | The **Reports** tab of a module page | 3.9 |
 | Gantt view | The **Gantt** of a board | 4.7 |
-| Automations | The **Triggers** section of the Sandbox | 2.4 |
+| Automations | Automation rules on a module page in OpenView | 2.4 |
 | Audit viewer | The **Audit** tab in **Manage** | None |
 
 Under the title, the page tells you what to do. If you are not an administrator, it says "Ask your administrator to upgrade to Office." Earlier work in these features is not deleted.
@@ -187,17 +187,15 @@ Administrators see more banners. The [Administrator guide](administrator-guide.m
 
 Only administrators see the Sandbox. If you are not an administrator, read this chapter to know where your departments and records come from. Then go to chapter 3.
 
-The Sandbox is where an administrator designs the organization: its departments, modules, fields, and triggers. The administrator works on a draft. People do not see the draft. When the draft is ready, the administrator publishes it. Then the new departments and modules appear for everyone with access.
+The Sandbox is where an administrator designs the organization: its departments, modules, and fields. The administrator works on a draft. People do not see the draft. When the draft is ready, the administrator publishes it. Then the new departments and modules appear for everyone with access.
 
-### 2.1 The four sections
+### 2.1 The two sections
 
-The Sandbox has four sections in the sidebar.
+The Sandbox has two sections in the sidebar.
 
 | Section | What it is for |
 |---|---|
 | **Build** | Lay out departments, modules, and fields on the canvas. Select an item to change it. |
-| **Triggers** | Set rules that change a field on a record when something happens. |
-| **Test** | Try the design with values that you type. A test never creates records. |
 | **History** | See earlier versions of the design. Compare two versions, or restore one into the draft. |
 
 ### 2.2 Status of the draft
@@ -218,16 +216,9 @@ The page header shows the status of the draft:
 
 Slate Operations saves the draft as you work.
 
-### 2.4 Add a trigger
+### 2.4 Automation rules
 
-A trigger changes a field on its own record when an event occurs. Only this kind of trigger works today.
-
-1. Select **Triggers**.
-2. Select **New trigger**.
-3. Set when it runs, what it checks, and what it does.
-4. Select **Save triggers**.
-
-To try a trigger before you publish, open **Test** and select **Try this trigger**. The result shows **Test only · live data unchanged**.
+To run a rule when something happens to a record, a department manager adds an automation on the module page in OpenView (an Office feature). A rule starts off; switch it on when it is ready.
 
 ### 2.5 Save a checkpoint
 

@@ -5,6 +5,11 @@ import {
 } from "@/components/systems/openview/components/live-record-cards";
 
 import { useId, useState, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
+import {
+  recordGuardWarnings,
+  type RecordGuardWarning,
+} from "@/components/systems/openview/adapters/guards-api";
 import type { OpenViewGroupSelector } from "@/components/systems/openview/adapters/analytics-api";
 import type {
   OpenViewDataSourceField,
@@ -13,7 +18,14 @@ import type {
   OpenViewRecord,
 } from "@/components/systems/openview/adapters/views-api";
 import type { OpenViewDataSource } from "@/components/systems/openview/adapters/views-api";
-import { openViewRecordFieldValue } from "@/components/systems/openview/domain/record-display";
+import {
+  openViewEffectiveFieldType,
+  openViewRecordFieldValue,
+} from "@/components/systems/openview/domain/record-display";
+import {
+  LiveRecordCalculatedSection,
+  RecordCalculatedSection,
+} from "@/components/systems/openview/components/record-calculated-explanation";
 import { RecordDetailsControls } from "@/components/systems/openview/components/record-details-controls";
 import type { RecordInPlaceStatus } from "@/components/systems/openview/domain/record-inplace-change";
 import { RecordHistoryPanel } from "@/components/systems/openview/components/record-history-panel";
@@ -73,6 +85,11 @@ export type RecordControls = {
    * through the department and keeps today's text rule (D10.1, D10.2). */
   managesHistory: boolean;
   onChanged: (message: string) => void;
+  /**
+   * The record a successful write returned (Edit save, in-place change):
+   * the caller shows its values at once, before its reread lands (D6).
+   */
+  onSaved?: (record: OpenViewRecord) => void;
   onEditingChange: (editing: boolean) => void;
   /**
    * Choice list, Checkbox, Date, and Date and time values change in place on
@@ -148,6 +165,35 @@ export function recordTitle(
 }
 
 /**
+ * Renders synchronous `warn` guard messages attached to a record (AC-10, D9).
+ * Each warning renders as a `role="status"` line visible to all readers.
+ */
+export function RecordGuardWarnings({
+  warnings,
+}: {
+  warnings: readonly RecordGuardWarning[];
+}) {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {warnings.map((warning, index) => (
+        <p
+          key={`${warning.guardId}:${index}`}
+          role="status"
+          className="bg-warn-tint text-warn-text flex items-start gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] px-3 py-2 text-xs"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0"
+          />
+          <span>Warning: {warning.message}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The record sheet's body (OD7), shared by OpenView and Boards (BR83): the
  * Details, Linked records, Files, and History tabs, with only the open tab
  * scrolling. The sheet header, which
@@ -183,14 +229,41 @@ export function LiveRecordInspector({
   // A History tab that went away shows Details instead.
   const shownTab =
     tab === "history" && !controls?.canReadHistory ? "details" : tab;
+  const storedFields = fields.filter((field) => field.type !== "calculated");
+  const calculatedFields = fields.filter(
+    (field) => field.type === "calculated",
+  );
+  const calculatedHeadingId = `${rowPrefix}-calculated-heading`;
+
   // `valueFor` gives a row its in-place control, or null for a plain value.
   const detailsRows = (
     valueFor?: (field: OpenViewDataSourceField, labelId: string) => ReactNode,
-  ) =>
-    record ? (
-      fields.length > 0 ? (
+  ) => {
+    if (!record) return null;
+    const warnings = recordGuardWarnings(record);
+    const warningsSection =
+      warnings.length > 0 ? <RecordGuardWarnings warnings={warnings} /> : null;
+    if (fields.length === 0) {
+      return (
+        <div className="flex min-w-0 flex-col gap-4">
+          {warningsSection}
+          <Empty className="py-6">
+            <EmptyHeader>
+              <EmptyTitle>No readable fields in this view</EmptyTitle>
+              <EmptyDescription>
+                This view does not include any active fields to show for this
+                record.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </div>
+      );
+    }
+
+    const storedList =
+      storedFields.length > 0 ? (
         <dl className="divide-y">
-          {fields.map((field) => {
+          {storedFields.map((field) => {
             const labelId = `${rowPrefix}-${field.id}-label`;
             const control = valueFor?.(field, labelId);
             return (
@@ -207,7 +280,7 @@ export function LiveRecordInspector({
                     <RecordPersonCard row={record} field={field} inline>
                       {formatOpenViewFieldValue(
                         openViewRecordFieldValue(record, field),
-                        field.type,
+                        openViewEffectiveFieldType(field),
                         region,
                       )}
                     </RecordPersonCard>
@@ -217,18 +290,42 @@ export function LiveRecordInspector({
             );
           })}
         </dl>
-      ) : (
-        <Empty className="py-6">
-          <EmptyHeader>
-            <EmptyTitle>No readable fields in this view</EmptyTitle>
-            <EmptyDescription>
-              This view does not include any active fields to show for this
-              record.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )
-    ) : null;
+      ) : null;
+
+    const calculatedSection =
+      calculatedFields.length > 0 ? (
+        controls ? (
+          <LiveRecordCalculatedSection
+            rowPrefix={rowPrefix}
+            headingId={calculatedHeadingId}
+            calculatedFields={calculatedFields}
+            hasStoredFields={storedFields.length > 0}
+            record={record}
+            region={region}
+          />
+        ) : (
+          <RecordCalculatedSection
+            rowPrefix={rowPrefix}
+            headingId={calculatedHeadingId}
+            calculatedFields={calculatedFields}
+            hasStoredFields={storedFields.length > 0}
+            record={record}
+            region={region}
+          />
+        )
+      ) : null;
+
+    if (storedList || warningsSection || calculatedSection) {
+      return (
+        <div className="flex min-w-0 flex-col gap-4">
+          {storedList}
+          {warningsSection}
+          {calculatedSection}
+        </div>
+      );
+    }
+    return null;
+  };
   const details = detailsRows();
 
   const status = (
@@ -312,6 +409,7 @@ export function LiveRecordInspector({
                 onLoadMoreFields={controls.onLoadMoreFields}
                 canWrite={controls.canWrite}
                 onChanged={controls.onChanged}
+                onSaved={controls.onSaved}
                 onEditingChange={controls.onEditingChange}
                 actionsSlot={actionsSlot}
                 menuItems={menuItems}

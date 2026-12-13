@@ -3,8 +3,8 @@
 > **Scope:** FastAPI application boundaries and request execution.
 
 `app/main.py` assembles API routers, configuration, database lifecycle, audit
-listeners, the event hub, and process-local record trigger, report-scheduling, and
-provider-signout workers. Supabase Auth delivers invitation and recovery mail.
+listeners, the event hub, and process-local automation (record event),
+report-scheduling, and provider-signout workers. Supabase Auth delivers invitation and recovery mail.
 The stack is FastAPI
 with synchronous SQLAlchemy 2; browsers never access the application database
 directly.
@@ -75,7 +75,7 @@ services add their object, audience and lifecycle checks. See
 | Area | Implemented responsibility | Main source boundary |
 | --- | --- | --- |
 | Access | Identity, invitations/recovery, users/roles/groups, workspace policy and service-identity metadata | `app/systems/access/` |
-| Sandbox | Operational schema, Records, relationships, lifecycle, design documents, publication, record triggers and test-run evidence | `app/systems/sandbox/` |
+| Sandbox | Operational schema, Records, relationships, lifecycle, design documents, publication, automations | `app/systems/sandbox/` |
 | OpenView | Department Dashboards, shared saved Views, report definitions, frozen runs and schedules | `app/systems/openview/` |
 | Boards | Scoped Boards and project Board groups, posts and their revisions, events with author-set reminders, tiles, attachments, record links and configuration portability | `app/systems/boards/` |
 | Comms | Conversations, messages/threads, scoped people/search/files, settings/capabilities, moderation, durable jobs and optional link metadata | `app/systems/comms/` |
@@ -95,7 +95,7 @@ Duplicate-ID documents remain repairable inputs, so the validator preserves its
 issue ordering and its existing first/last occurrence lookup behavior. The
 implementation is `sandbox/designs/validation.py`.
 
-Publication planning batches bound targets and active record trigger children into
+Publication planning batches bound targets into
 an explicit object owned by that plan call. Name and unmanaged-field checks
 also batch database reads while retaining document-order decisions. The full
 live-state digest reads structural scalar columns and fetches complete Record
@@ -266,7 +266,7 @@ stops within the 60-second token life.
   fetching/parsing to five seconds and content to 512 KiB. It stores plain
   metadata only. Unavailable egress yields no preview, not a failed message.
   Current message generation, URL, settings, actor/source access and lease are
-  checked before applying the result; reads never trigger network work.
+  checked before applying the result; reads never start network work.
 
 Operational limits are not product entitlements: messages have a 4,000-character
 body bound and at most ten attachments; the server file ceiling remains 10 MiB
@@ -281,25 +281,26 @@ failed acceptance measurements. Authoritative definitions live in
 
 ## Background ownership and failure boundaries
 
-The lifespan owns the PostgreSQL event listener, record trigger and Report/Board
+The lifespan owns the PostgreSQL event listener, automation (record event) and Report/Board
 scheduling threads, and provider sign-out retries. Each worker creates its own
 sessions, claims bounded durable work, and applies its existing lease/retry
 rules. Automatic
-record trigger and scheduling threads are disabled in `ENVIRONMENT=test`; their
+automation and scheduling threads are disabled in `ENVIRONMENT=test`; their
 bounded `run_once` entrypoints support explicit isolated verification.
 
-A record trigger acts only on the record that started it, and its only action
-is "set field". It runs as the workspace, not as the administrator who
-published it: a publisher who is later disabled or loses access does not stop
-the trigger. Its changes have no user in `performed_by`; their audit entries
-carry `actor_label = "Trigger: <name>"`. Loop protection limits a chain of
-trigger events to depth 10 and 100 applied actions.
-Record triggers run on `TRIGGER_WORKERS` threads (default 4) that claim from one
+An automation acts only within its own module, and runs as the workspace, not
+as the manager who added it: a manager who is later disabled or loses access
+does not stop the rule. Its changes have no user in `performed_by`; their
+audit entries carry `actor_label = "Automation: <name>"` (rows written before
+the removal keep their `"Trigger: <name>"` labels and still render). Loop
+protection limits a chain of
+record events to depth 10 and 100 applied actions.
+Automations run on `AUTOMATION_WORKERS` threads (default 4) that claim from one
 shared queue with `FOR UPDATE SKIP LOCKED`. One record's events run one at a
 time, in creation order: the claim skips an event while an earlier event of the
 same record is pending or running. Runs for other records of the same module
-proceed together; they hold the module's fields and trigger definitions
-`FOR SHARE`, so a publication still waits for them.
+proceed together; they hold the module and its automation rules while they run,
+so a publication still waits for them.
 Invitation and recovery email use Supabase Auth rather than an application SMTP
 outbox.
 

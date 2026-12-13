@@ -24,12 +24,11 @@ ORGANIZATION_TABLES = (
         "board_posts board_record_links boards charts dashboard_widgets dashboards "
         "departments fields files group_access group_members groups in_app_notifications "
         "lifecycle_confirmation_challenges lifecycle_rate_limit_buckets "
-        "lifecycle_rate_limit_failures memberships modules record_trigger_actions "
-        "record_trigger_conditions record_trigger_events "
-        "record_trigger_runs record_triggers records relationship_edges report_run_eligible_users "
+        "lifecycle_rate_limit_failures memberships modules record_events "
+        "records relationship_edges report_run_eligible_users "
         "report_run_rows report_runs report_schedules reports sandbox_bindings "
         "sandbox_derived_objects sandbox_documents "
-        "sandbox_publications sandbox_test_runs sandbox_versions saved_views scheduled_work "
+        "sandbox_publications sandbox_versions saved_views scheduled_work "
         "security_events server_errors".split()
     )
     | COMMS_TABLES
@@ -60,6 +59,13 @@ ORGANIZATION_TABLES = (
         "worksheet_row_links",
         "worksheet_row_revisions",
         "worksheet_realtime_grants",
+        "calculated_values",
+        "module_guards",
+        "automations",
+        "automation_runs",
+        "automation_posts",
+        "automation_date_marks",
+        "automation_approvals",
     }
 )
 MIXED_TABLES = frozenset(
@@ -72,7 +78,14 @@ MIXED_TABLES = frozenset(
 # ``audit_logs`` is partitioned: a unique key must hold ``created_at`` (decision D4).
 # Nothing refers to an ``audit_seals`` row; its key is the chain and the hour (K38).
 WITHOUT_ID_KEY = frozenset(
-    {"audit_logs", "audit_seals", "report_run_eligible_users", "server_errors"}
+    {
+        "audit_logs",
+        "audit_seals",
+        "report_run_eligible_users",
+        "server_errors",
+        "calculated_values",
+        "automation_date_marks",
+    }
 )
 
 

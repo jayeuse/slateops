@@ -12,6 +12,7 @@ from app.core.database.organization_scope import bound_organization_column
 from app.systems.comms.messages.link_models import CommsMessageRecordLink
 from app.systems.openview.views.models import SavedView
 from app.systems.platform.files.models import File
+from app.systems.sandbox.lifecycle import automation_dependencies
 from app.systems.sandbox.lifecycle.access_dependencies import (
     load_group_access_purge_dependencies,
 )
@@ -44,14 +45,7 @@ from app.systems.sandbox.lifecycle.schemas import (
     LifecycleTargetType,
 )
 from app.systems.sandbox.publications.models import SandboxBinding
-from app.systems.sandbox.record_triggers.models import (
-    RecordTrigger,
-    RecordTriggerAction,
-    RecordTriggerCondition,
-    RecordTriggerEvent,
-    RecordTriggerRun,
-    TriggerEventState,
-)
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 
 @dataclass(frozen=True)
@@ -66,10 +60,10 @@ def fingerprint(values: object) -> str:
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
-def _owned_terminal_event(event: RecordTriggerEvent, record_ids: list[UUID]) -> bool:
+def _owned_terminal_event(event: RecordEvent, record_ids: list[UUID]) -> bool:
     return event.record_id in record_ids and event.state in {
-        TriggerEventState.SUCCEEDED,
-        TriggerEventState.FAILED,
+        RecordEventState.SUCCEEDED,
+        RecordEventState.FAILED,
     }
 
 
@@ -181,79 +175,15 @@ def load_purge_dependencies(
         fingerprint,
         charts,
     )
-    definition_filters = []
-    if module_ids:
-        definition_filters.append(RecordTrigger.module_id.in_(module_ids))
-    if field_ids:
-        definition_filters.extend(
-            (
-                RecordTrigger.trigger_field_id.in_(field_ids),
-                RecordTrigger.trigger_value_field_id.in_(field_ids),
-            )
-        )
-    definitions = (
-        list(
-            db.scalars(
-                select(RecordTrigger).where(or_(*definition_filters)).order_by(RecordTrigger.id)
-            )
-        )
-        if definition_filters
-        else []
-    )
-    definition_ids = [definition.id for definition in definitions]
-    action_filters = []
-    condition_filters = []
-    if definition_ids:
-        action_filters.append(RecordTriggerAction.trigger_id.in_(definition_ids))
-        condition_filters.append(RecordTriggerCondition.trigger_id.in_(definition_ids))
-    if field_ids:
-        action_filters.extend(
-            (
-                RecordTriggerAction.target_field_id.in_(field_ids),
-                RecordTriggerAction.value_field_id.in_(field_ids),
-            )
-        )
-        condition_filters.extend(
-            (
-                RecordTriggerCondition.field_id.in_(field_ids),
-                RecordTriggerCondition.value_field_id.in_(field_ids),
-            )
-        )
-    actions = (
-        list(
-            db.scalars(
-                select(RecordTriggerAction)
-                .where(or_(*action_filters))
-                .order_by(RecordTriggerAction.id)
-            )
-        )
-        if action_filters
-        else []
-    )
-    conditions = (
-        list(
-            db.scalars(
-                select(RecordTriggerCondition)
-                .where(or_(*condition_filters))
-                .order_by(RecordTriggerCondition.id)
-            )
-        )
-        if condition_filters
-        else []
-    )
     event_filters = []
     if record_ids:
-        event_filters.append(RecordTriggerEvent.record_id.in_(record_ids))
+        event_filters.append(RecordEvent.record_id.in_(record_ids))
     if module_ids:
-        event_filters.append(RecordTriggerEvent.module_id.in_(module_ids))
-    if definition_ids:
-        event_filters.append(RecordTriggerEvent.scheduled_trigger_id.in_(definition_ids))
+        event_filters.append(RecordEvent.module_id.in_(module_ids))
     events = (
         list(
             db.scalars(
-                select(RecordTriggerEvent)
-                .where(or_(*event_filters))
-                .order_by(RecordTriggerEvent.id)
+                select(RecordEvent).where(or_(*event_filters)).order_by(RecordEvent.id)
             )
         )
         if event_filters
@@ -265,31 +195,17 @@ def load_purge_dependencies(
         # Inventory and lock those dependants without expanding record ownership.
         events += list(
             db.scalars(
-                select(RecordTriggerEvent)
+                select(RecordEvent)
                 .where(
-                    RecordTriggerEvent.root_event_id.in_(event_ids),
-                    RecordTriggerEvent.id.not_in(event_ids),
+                    RecordEvent.root_event_id.in_(event_ids),
+                    RecordEvent.id.not_in(event_ids),
                 )
-                .order_by(RecordTriggerEvent.id)
+                .order_by(RecordEvent.id)
             )
         )
         events.sort(key=lambda event: event.id)
         event_ids = [event.id for event in events]
     events_by_id = {event.id: event for event in events}
-    run_filters = []
-    if definition_ids:
-        run_filters.append(RecordTriggerRun.trigger_id.in_(definition_ids))
-    if event_ids:
-        run_filters.append(RecordTriggerRun.event_id.in_(event_ids))
-    runs = (
-        list(
-            db.scalars(
-                select(RecordTriggerRun).where(or_(*run_filters)).order_by(RecordTriggerRun.id)
-            )
-        )
-        if run_filters
-        else []
-    )
     binding_filters = []
     if department_ids:
         binding_filters.append(SandboxBinding.department_id.in_(department_ids))
@@ -297,8 +213,6 @@ def load_purge_dependencies(
         binding_filters.append(SandboxBinding.module_id.in_(module_ids))
     if field_ids:
         binding_filters.append(SandboxBinding.field_id.in_(field_ids))
-    if definition_ids:
-        binding_filters.append(SandboxBinding.trigger_id.in_(definition_ids))
     bindings = (
         list(
             db.scalars(
@@ -362,19 +276,44 @@ def load_purge_dependencies(
         rows.append(state)
     rows += dashboard_rows
     blockers += dashboard_blockers
-    trigger_dependencies = (
-        ("record_triggers", definitions),
-        ("record_trigger_conditions", conditions),
-        ("record_trigger_actions", actions),
-        ("record_trigger_events", events),
-        ("record_trigger_runs", runs),
+    auto_rows, auto_blockers, auto_ids, auto_notice_ids = (
+        automation_dependencies.load_automation_purge_dependencies(
+            db, scope, event_ids, events_by_id, record_ids, target, fingerprint
+        )
+    )
+    rows += auto_rows
+    blockers += auto_blockers
+    for guard in scope.module_guards:
+        state = row_state("module_guards", guard)
+        state.state_fingerprint = fingerprint(
+            {
+                key: getattr(guard, key)
+                for key in (
+                    "module_id",
+                    "name",
+                    "kind",
+                    "severity",
+                    "match",
+                    "conditions",
+                    "required_field_id",
+                    "status_field_id",
+                    "moves",
+                    "message",
+                    "enabled",
+                    "position",
+                )
+            }
+        )
+        rows.append(state)
+    record_dependencies = (
+        ("record_events", events),
         ("sandbox_bindings", bindings),
     )
-    for entity_type, dependencies in trigger_dependencies:
+    for entity_type, dependencies in record_dependencies:
         for dependency in dependencies:
             state = row_state(entity_type, dependency)
             removable = False
-            if isinstance(dependency, RecordTriggerEvent):
+            if isinstance(dependency, RecordEvent):
                 state.state_fingerprint = fingerprint(
                     {
                         key: getattr(dependency, key)
@@ -384,19 +323,12 @@ def load_purge_dependencies(
                             "state",
                             "root_event_id",
                             "depth",
-                            "scheduled_trigger_id",
                             "attempt_count",
                             "lease_expires_at",
                         )
                     }
                 )
                 removable = _owned_terminal_event(dependency, record_ids)
-            elif isinstance(dependency, RecordTriggerRun):
-                state.state_fingerprint = fingerprint(
-                    {key: getattr(dependency, key) for key in ("event_id", "trigger_id", "state")}
-                )
-                event = events_by_id.get(dependency.event_id)
-                removable = event is not None and _owned_terminal_event(event, record_ids)
             elif isinstance(dependency, SandboxBinding):
                 state.state_fingerprint = fingerprint(binding_identity(dependency))
                 removable = owned_binding(
@@ -407,27 +339,30 @@ def load_purge_dependencies(
                 continue
             blockers.append(
                 LifecycleBlocker(
-                    code=LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY,
+                    code=LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY,
                     entity_type=entity_type,
                     entity_id=dependency.id,
                     detail=(
                         "Automation work is still pending or running, or history belongs "
                         "to another record that depends on this item"
                         if target is LifecycleTargetType.RECORD
-                        else "Remove the record trigger configuration or execution history "
+                        else "Remove the record event execution history "
                         "that references this item before purging it"
                     ),
                 )
             )
+    all_notice_ids = (
+        set(department_board_ids["in_app_notifications"])
+        | set(notification_ids)
+        | set(auto_notice_ids)
+    )
     return PurgeDependencies(
         tuple(rows),
         tuple(blockers),
         {
             "group_access": group_access_ids,
             **department_board_ids,
-            "in_app_notifications": tuple(
-                sorted(set(department_board_ids["in_app_notifications"]) | set(notification_ids))
-            ),
+            "in_app_notifications": tuple(sorted(all_notice_ids)),
             "boards": tuple(
                 sorted(
                     set(department_board_ids["boards"])
@@ -444,28 +379,17 @@ def load_purge_dependencies(
                 sorted(set(department_board_ids["board_calendar_sources"]) | set(source_ids))
             ),
             **record_link_ids,
-            "board_record_links": tuple(
-                sorted(
-                    set(department_board_ids["board_record_links"])
-                    | set(record_link_ids["board_record_links"])
-                )
-            ),
-            "board_post_revision_record_links": tuple(
-                sorted(
-                    set(department_board_ids["board_post_revision_record_links"])
-                    | set(record_link_ids["board_post_revision_record_links"])
-                )
-            ),
+            **{
+                key: tuple(sorted(set(department_board_ids[key]) | set(record_link_ids[key])))
+                for key in ("board_record_links", "board_post_revision_record_links")
+            },
             **report_ids,
             **dashboard_ids,
             "charts": tuple(charts),
             "files": tuple(file.id for file in files),
             "saved_views": tuple(view.id for view in views),
-            "record_triggers": tuple(definition.id for definition in definitions),
-            "record_trigger_conditions": tuple(condition.id for condition in conditions),
-            "record_trigger_actions": tuple(action.id for action in actions),
-            "record_trigger_events": tuple(event.id for event in events),
-            "record_trigger_runs": tuple(run.id for run in runs),
+            "record_events": tuple(event.id for event in events),
             "sandbox_bindings": tuple(binding.id for binding in bindings),
+            **auto_ids,
         },
     )

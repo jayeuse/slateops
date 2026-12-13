@@ -3,7 +3,6 @@ answers of the earlier pattern ``[^\\s@]+@[^\\s@]+\\.[^\\s@]+`` (full match)."""
 
 import re
 import time
-from typing import Any
 
 import pytest
 from hypothesis import given
@@ -66,25 +65,4 @@ def test_a_design_email_default_is_checked_by_the_rule_in_linear_time() -> None:
     with pytest.raises(ValidationError, match="defaultValue does not match its field"):
         DesignField.model_validate({"id": "contact", "name": "Contact", "type": "Email",
                                     "config": {"kind": "email", "defaultValue": LONGEST}})
-    assert time.perf_counter() - started < 0.5
-
-
-def test_a_sandbox_test_run_value_is_checked_by_the_rule_in_linear_time() -> None:
-    from app.systems.sandbox.designs.schemas import SandboxDocument
-    from app.systems.sandbox.test_runs.evaluator import _value_is_valid, evaluate_test
-    from tests.sandbox_documents import field_payload
-    from tests.sandbox_test_runs.fixtures import document_payload
-
-    payload: Any = document_payload()
-    module = payload["design"]["modules"][0]
-    module["fields"].append(field_payload("contact", "Contact", "Email",
-                                          config={"kind": "email"}))
-    document = SandboxDocument.model_validate(payload)
-    started = time.perf_counter()
-    result = evaluate_test(document=document, module_id="requests",
-                           values={"contact": HOSTILE}, event={"kind": "record-created"},
-                           trigger_ids=None)
-    assert [issue.code for issue in result.issues
-            if issue.target_id == "contact"] == ["value_invalid"]
-    assert not _value_is_valid(HOSTILE, {"config": {"kind": "email"}})
     assert time.perf_counter() - started < 0.5

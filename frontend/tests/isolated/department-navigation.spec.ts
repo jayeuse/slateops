@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  automationsHref,
+  currentAutomationsDepartmentId,
   currentDashboardDepartmentId,
   currentModuleId,
   dashboardHref,
@@ -150,4 +152,32 @@ test("a department's Announcements row opens its board by department and marks t
   expect(
     currentNavigationKey("/boards", params("department=sales&section=posts")),
   ).toBe("boards:department:sales");
+});
+
+test("a department's Automations row opens its automations index and marks that department", () => {
+  expect(automationsHref("sales")).toBe(
+    "/openview?section=automations&department=sales",
+  );
+  const params = (search: string) => new URLSearchParams(search);
+  expect(
+    currentAutomationsDepartmentId(
+      "/openview",
+      params("section=automations&department=sales"),
+    ),
+  ).toBe("sales");
+  expect(
+    currentAutomationsDepartmentId(
+      "/openview",
+      params("section=dashboards&department=sales"),
+    ),
+  ).toBeNull();
+  expect(
+    currentAutomationsDepartmentId("/boards", params("section=automations")),
+  ).toBeNull();
+  expect(
+    currentNavigationKey(
+      "/openview",
+      params("section=automations&department=sales"),
+    ),
+  ).toBe("openview:automations:sales");
 });

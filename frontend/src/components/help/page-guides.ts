@@ -9,8 +9,7 @@ export const PAGE_GUIDES = {
     title: "Sandbox",
     entries: [
       "Build: arrange departments and modules on the canvas, or pick them in Structure. With nothing selected, the Summary shows what needs attention; select an item to change it in Properties.",
-      "Triggers: the list shows each trigger On or Off. Open one to set When it runs, If it checks something, and Then what it does, then choose Save triggers.",
-      "Test: fill in the Setup and run it to see the Result. A result shows only while it matches the current setup.",
+      "Record rules run as automations in OpenView, not in the Sandbox. The Sandbox holds structure only.",
       "History: versions are grouped by day, with automatic saves folded. Compare puts the older version before the newer one, and Restore saves your draft as a checkpoint first.",
     ],
   },

@@ -13,7 +13,6 @@ from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.binding_keys import _legacy_field_key
 from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.publications.rules import _field_key
-from app.systems.sandbox.record_triggers.models import RecordTrigger
 
 
 def read_bindings(db: Session) -> SandboxBindingsResponse:
@@ -30,8 +29,6 @@ def read_bindings(db: Session) -> SandboxBindingsResponse:
                 identities["field", _legacy_field_key(module.id, field.id)] = (field.id, module.id)
         for relationship in current.document.design.relationships:
             identities["relationship", relationship.id] = (relationship.id, None)
-        for trigger in current.document.triggers:
-            identities["trigger", trigger.id] = (trigger.id, None)
 
         # One array parameter per branch bounds the read to this document, including
         # after many historical publications, without one SQL parameter per field.
@@ -39,7 +36,7 @@ def read_bindings(db: Session) -> SandboxBindingsResponse:
             kind: literal(
                 [key for (item_kind, key) in identities if item_kind == kind], ARRAY(String)
             )
-            for kind in ("department", "module", "field", "relationship", "trigger")
+            for kind in ("department", "module", "field", "relationship")
         }
         active = SandboxBinding.is_deleted.is_(False)
         statement = union_all(
@@ -71,18 +68,6 @@ def read_bindings(db: Session) -> SandboxBindingsResponse:
                     (SandboxBinding.kind == "relationship")
                     & (SandboxBinding.sandbox_id == any_(current_ids["relationship"]))
                 ),
-            ),
-            select(
-                SandboxBinding.kind,
-                SandboxBinding.sandbox_id,
-                RecordTrigger.id,
-                RecordTrigger.is_deleted,
-            )
-            .join(RecordTrigger, RecordTrigger.id == SandboxBinding.trigger_id)
-            .where(
-                active,
-                SandboxBinding.kind == "trigger",
-                SandboxBinding.sandbox_id == any_(current_ids["trigger"]),
             ),
         )
         items = []

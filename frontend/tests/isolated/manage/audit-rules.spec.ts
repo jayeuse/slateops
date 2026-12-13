@@ -57,10 +57,17 @@ function memoryStorage() {
 
 test("only machine-written kinds count as system events", () => {
   expect(isSystemEvent({ entity_type: "in_app_notifications" })).toBe(true);
-  expect(isSystemEvent({ entity_type: "record_trigger_runs" })).toBe(true);
+  expect(isSystemEvent({ entity_type: "automation_runs" })).toBe(true);
+  expect(isSystemEvent({ entity_type: "record_events" })).toBe(true);
   expect(isSystemEvent({ entity_type: "records" })).toBe(false);
   expect(isSystemEvent({ entity_type: "groups" })).toBe(false);
   expect(isSystemEvent({ entity_type: "organizations" })).toBe(false);
+});
+
+test("retired rule rows read through the generic fallback, never a shared Other", () => {
+  expect(auditKindLabel("record_triggers")).toBe("Triggers · Sandbox");
+  expect(auditKindLabel("record_trigger_runs")).toBe("Trigger runs · Sandbox");
+  expect(isSystemEvent({ entity_type: "record_trigger_runs" })).toBe(false);
 });
 
 test("system events fold into one row where the first sits, and a search lists them all", () => {
@@ -375,11 +382,6 @@ const AUDITED_TABLES = [
   "organizations",
   "platform_operators",
   "platform_settings",
-  "record_trigger_actions",
-  "record_trigger_conditions",
-  "record_trigger_events",
-  "record_trigger_runs",
-  "record_triggers",
   "records",
   "relationship_edges",
   "report_run_rows",
@@ -397,7 +399,7 @@ const AUDITED_TABLES = [
 ];
 
 test("every audited table has its own Area option, never a shared Other", () => {
-  expect(AUDITED_TABLES).toHaveLength(75);
+  expect(AUDITED_TABLES).toHaveLength(70);
   const labels = AUDITED_TABLES.map(auditKindLabel);
   const repeated = labels.filter(
     (label, index) => labels.indexOf(label) !== index,

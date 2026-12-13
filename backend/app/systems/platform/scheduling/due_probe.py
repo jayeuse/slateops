@@ -6,7 +6,7 @@ its running ``lease_expires_at`` (a lease that expires is claimable again), so a
 back-off and an abandoned lease are honored on time. Reports add the enabled schedules'
 ``next_due_at``; Comms adds export cleanup. None means nothing of that kind is queued.
 Each part is a ``min`` over a due index (``ix_scheduled_work_due``,
-``ix_scheduled_work_expired``, ``ix_record_trigger_events_due``,
+``ix_scheduled_work_expired``, ``ix_record_events_due``,
 ``ix_report_schedules_due``, ``ix_comms_exports_cleanup``).
 
 Each part reads only times up to ``HORIZON`` from now (P1). No due index starts with
@@ -27,13 +27,13 @@ from app.core.database.session import AuditSession
 from app.systems.comms.jobs.models import CommsExport
 from app.systems.openview.reports.schedule_models import ReportSchedule
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent, TriggerEventState
+from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 
 REPORTS = "reports"
 POSTS = "posts"
 REMINDERS = "reminders"
 COMMS = "comms"
-TRIGGERS = "triggers"
+EVENTS = "events"
 
 # Two safety polls (``worker._SAFETY_SECONDS`` = 30): a later time is seen by a later probe.
 HORIZON = timedelta(seconds=60)
@@ -100,19 +100,19 @@ def _export_cleanup() -> ScalarSelect[Any]:
     )
 
 
-def _triggers() -> list[ScalarSelect[Any]]:
-    bound = RecordTriggerEvent.org_id == bound_organization_column()
+def _events() -> list[ScalarSelect[Any]]:
+    bound = RecordEvent.org_id == bound_organization_column()
     return [
-        select(func.min(RecordTriggerEvent.next_attempt_at))
+        select(func.min(RecordEvent.next_attempt_at))
         .where(
-            bound, RecordTriggerEvent.state == TriggerEventState.PENDING,
-            _soon(RecordTriggerEvent.next_attempt_at),
+            bound, RecordEvent.state == RecordEventState.PENDING,
+            _soon(RecordEvent.next_attempt_at),
         )
         .scalar_subquery(),
-        select(func.min(RecordTriggerEvent.lease_expires_at))
+        select(func.min(RecordEvent.lease_expires_at))
         .where(
-            bound, RecordTriggerEvent.state == TriggerEventState.RUNNING,
-            _soon(RecordTriggerEvent.lease_expires_at),
+            bound, RecordEvent.state == RecordEventState.RUNNING,
+            _soon(RecordEvent.lease_expires_at),
         )
         .scalar_subquery(),
     ]
@@ -125,7 +125,7 @@ def _columns() -> dict[str, ColumnElement[datetime]]:
     }
     parts[REPORTS].append(_schedules())
     parts[COMMS].append(_export_cleanup())
-    parts[TRIGGERS] = _triggers()
+    parts[EVENTS] = _events()
     # LEAST ignores NULL parts; all NULL gives NULL.
     return {name: func.least(*values).label(name) for name, values in parts.items()}
 

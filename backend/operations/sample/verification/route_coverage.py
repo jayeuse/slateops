@@ -13,7 +13,11 @@ from typing import Any
 from uuid import UUID
 
 from operations.sample.journal import append_event
+from operations.sample.verification.automation_routes import AUTOMATION_ROUTES
+from operations.sample.verification.calculated_field_routes import CALCULATED_FIELD_ROUTES
+from operations.sample.verification.calculated_link_routes import CALCULATED_LINK_ROUTES
 from operations.sample.verification.comms_routes import COMMS_ROUTES
+from operations.sample.verification.guard_routes import GUARD_ROUTES
 
 Route = tuple[str, str]
 
@@ -21,7 +25,11 @@ Route = tuple[str, str]
 # must acquire an executor and verification before it can be added here.
 SEEDER_ROUTES: frozenset[Route] = frozenset(
     {
+        *AUTOMATION_ROUTES,
+        *CALCULATED_FIELD_ROUTES,
+        *CALCULATED_LINK_ROUTES,
         *COMMS_ROUTES,
+        *GUARD_ROUTES,
         # Sheets (TASK-0101): the routes the sheet pages call (F1, F2). The sheet sample
         # controls (B16) exercise them; until then a run lists them as uncovered.
         ("GET", "/api/worksheets"),
@@ -114,7 +122,6 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         ("DELETE", "/api/records/{record_id}"),
         ("DELETE", "/api/relationships/{relationship_id}"),
         ("DELETE", "/api/reports/{report_id}"),
-        ("DELETE", "/api/sandbox/tests"),
         ("DELETE", "/api/sandbox/versions/{version_id}"),
         ("DELETE", "/api/users/{user_id}"),
         ("DELETE", "/api/users/{user_id}/sessions"),
@@ -208,9 +215,6 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         ("POST", "/api/fields/{field_id}/purge/preview"),
         ("POST", "/api/fields/{field_id}/purge"),
         ("GET", "/api/sandbox/export"),
-        ("GET", "/api/sandbox/tests"),
-        ("GET", "/api/sandbox/tests/{run_id}"),
-        ("GET", "/api/sandbox/trigger-runs"),
         ("GET", "/api/sandbox/versions"),
         ("GET", "/api/sandbox/versions/{version_id}"),
         ("GET", "/api/users"),
@@ -310,7 +314,6 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         ("POST", "/api/sandbox/imports"),
         ("POST", "/api/sandbox/publication-previews"),
         ("POST", "/api/sandbox/publications"),
-        ("POST", "/api/sandbox/tests"),
         ("POST", "/api/sandbox/versions"),
         ("POST", "/api/sandbox/versions/prune"),
         ("POST", "/api/sandbox/versions/{version_id}/restorations"),

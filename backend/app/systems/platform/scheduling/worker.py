@@ -4,8 +4,8 @@ The thread sleeps until the earliest of: work due in an organization it probed, 
 hint (``WorkSignals``, from this process's invalidation listener), the 30 s safety poll,
 and the retention, partition and seal timers. A round reads the active organizations
 once and probes each woken, due or (on the safety poll) every organization with one
-statement (``due_probe.py``). It runs only the kinds that are due, and hands due trigger
-work to the trigger lanes. A kind that ran is probed again after at least one second, so
+statement (``due_probe.py``). It runs only the kinds that are due, and hands due event
+work to the automation lanes. A kind that ran is probed again after at least one second, so
 a row that stays due cannot spin the thread. The safety poll also materializes reminders.
 """
 
@@ -30,10 +30,10 @@ from app.systems.manage.health import signals
 from app.systems.manage.workspace.organizations import active_organization_ids
 from app.systems.platform.scheduling.due_probe import (
     COMMS,
+    EVENTS,
     POSTS,
     REMINDERS,
     REPORTS,
-    TRIGGERS,
     probe_due,
 )
 from app.systems.platform.scheduling.execution import execute_due_report_runs
@@ -259,7 +259,7 @@ class ReportSchedulingWorker:
             if orgs and not self._stop.is_set():
                 self._run_kind(kind, orgs, self._job(kind, now, completed))
         if handed:
-            self._work_signals.hand_triggers(frozenset(handed))
+            self._work_signals.hand_automations(frozenset(handed))
         return completed
 
     def _plan(
@@ -270,7 +270,7 @@ class ReportSchedulingWorker:
         full: bool,
         reminders: frozenset[UUID],
     ) -> tuple[dict[str, list[UUID]], list[UUID]]:
-        """Probe each target once; return the kinds to run and the trigger hand-off."""
+        """Probe each target once; return the kinds to run and the automation hand-off."""
 
         current, wall = time.monotonic(), now or utc_now()
         plan: dict[str, list[UUID]] = {kind: [] for kind in _KINDS}
@@ -286,15 +286,15 @@ class ReportSchedulingWorker:
             except Exception as error:
                 # Never let a failed probe stop the work: run every kind there.
                 failures.append((org, failure_cause(error)))
-                times = dict.fromkeys((*_KINDS, TRIGGERS), wall)
+                times = dict.fromkeys((*_KINDS, EVENTS), wall)
             next_at = math.inf
-            for kind in (*_KINDS, TRIGGERS):
+            for kind in (*_KINDS, EVENTS):
                 at = times.get(kind)
                 if at is not None and at > wall:
                     next_at = min(next_at, current + (at - wall).total_seconds())
                 elif at is None:
                     continue
-                elif kind == TRIGGERS:
+                elif kind == EVENTS:
                     handed.append(org)
                 elif self._ready_at[kind] > current:
                     next_at = min(next_at, self._ready_at[kind])

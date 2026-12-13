@@ -33,28 +33,13 @@ def _publish_sandbox(
             "expectedRevision": revision,
             "kind": "checkpoint",
             "label": "Initial organization design",
-            "note": "Departments, modules and automation rules for review.",
+            "note": "Departments, modules and relationships for review.",
         },
         expected=(201,),
     )
     admin.record_mapping("sandbox_versions", "initial_checkpoint", _api_id(checkpoint))
     current = _api(admin, "GET", "/api/sandbox/document")
     revision = _positive_int(current.get("revision"), "Sandbox revision")
-    for vector in dataset.test_vectors:
-        result = _api(
-            admin,
-            "POST",
-            "/api/sandbox/tests",
-            body={
-                "expectedRevision": revision,
-                "moduleId": dataset.module_ids[vector.module_key],
-                "values": vector.values,
-                "event": vector.event,
-                "triggerIds": list(vector.trigger_ids),
-            },
-            expected=(201,),
-        )
-        admin.record_mapping("sandbox_tests", vector.key.replace("-", "_"), _api_id(result))
     preview = _api(
         admin,
         "POST",
@@ -66,7 +51,6 @@ def _publish_sandbox(
         "departments": len(dataset.department_ids),
         "modules": len(dataset.module_ids),
         "relationships": len(dataset.relationship_ids),
-        "triggers": len(dataset.trigger_ids),
     }
     if (
         preview.get("blockers") != []

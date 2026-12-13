@@ -360,14 +360,14 @@ test("presence snapshots and events update avatars members and the authorized pe
       exact: true,
     });
     await expect(online).toContainText(person.display_name);
-    const trigger = online.getByRole("button", {
+    const opener = online.getByRole("button", {
       name: `Person card: ${person.display_name}`,
       exact: true,
     });
     await expect(
-      trigger.getByRole("img", { name: "Online", exact: true }),
+      opener.getByRole("img", { name: "Online", exact: true }),
     ).toBeVisible();
-    await trigger.click();
+    await opener.click();
     const card = page.getByRole("dialog", { name: "Person card", exact: true });
     await expect(card.getByText("Online", { exact: true })).toBeVisible();
     server.setPresence(person.user_id, "away");

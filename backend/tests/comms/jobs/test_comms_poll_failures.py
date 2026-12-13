@@ -19,6 +19,7 @@ def test_each_failed_comms_operation_is_named_with_its_cause_and_others_run(monk
 
     monkeypatch.setattr(comms_worker, "current_worker_organization", lambda: organization)
     monkeypatch.setattr(comms_worker, "execute_due_schedules", lambda *a, **k: ran.append("s"))
+    monkeypatch.setattr(comms_worker, "deliver_automation_posts", lambda *a, **k: None)
     monkeypatch.setattr(comms_worker, "execute_due_exports", fail_exports)
     monkeypatch.setattr(comms_worker, "run_retention_batch", lambda *a, **k: {"failed": True})
     monkeypatch.setattr(comms_worker, "execute_due_previews", lambda *a, **k: ran.append("p"))

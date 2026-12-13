@@ -83,13 +83,13 @@ def test_registered_batch_requires_signed_live_identity_and_current_write_author
         # Remove any successful outbox row even when an assertion fails.
         from sqlalchemy import delete, select
 
-        from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+        from app.systems.sandbox.record_events.models import RecordEvent
 
         with Session(world.owner) as db:
             owned_ids.update(
                 db.scalars(
-                    select(RecordTriggerEvent.id).where(RecordTriggerEvent.record_id == record_id)
+                    select(RecordEvent.id).where(RecordEvent.record_id == record_id)
                 )
             )
-            db.execute(delete(RecordTriggerEvent).where(RecordTriggerEvent.record_id == record_id))
+            db.execute(delete(RecordEvent).where(RecordEvent.record_id == record_id))
             db.commit()

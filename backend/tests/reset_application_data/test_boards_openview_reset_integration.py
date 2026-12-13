@@ -441,7 +441,7 @@ def test_reset_removes_board_report_dashboard_hierarchy_and_preserves_administra
                 "board_posts board_events dashboard_widgets "
                 "dashboards reports report_schedules report_runs "
                 "report_run_rows report_run_eligible_users scheduled_work in_app_notifications "
-                "records fields modules files sandbox_test_runs"
+                "records fields modules files"
             ).split():
                 cursor.execute(f"SELECT count(*) FROM public.{table}")
                 assert cursor.fetchone() == (0,), table

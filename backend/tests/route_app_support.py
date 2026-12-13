@@ -11,14 +11,14 @@ The lifespan adds only process resources that route tests do not read:
   (``_guard_for_test``) already runs against the same database for every integration test;
 - the PostgreSQL ``LISTEN`` thread that feeds ``app.state.events_hub``; ``create_app()``
   still builds the hub, and only the event-stream routes read it;
-- the trigger and report workers, which never start under ``ENVIRONMENT=test``, and the
+- the automation and report workers, which never start under ``ENVIRONMENT=test``, and the
   provider sign-out thread;
 - disposing the application pool at exit. Tests that must be the database's only consumer
   call ``tests.database_pool.dispose_process_engines`` first, as they already do for
   clients that never entered the lifespan.
 
 The lifespan itself has its own owners: ``tests/auth/test_provider_signout_lifespan.py``,
-``tests/sandbox_record_triggers/test_worker_lifecycle.py``,
+``tests/sandbox_record_events/test_worker_lifecycle.py``,
 ``tests/platform_scheduling/test_worker_lifecycle.py`` and the runner instance-guard tests.
 Tests of event streams or of the lifespan must keep using ``create_app()``.
 """

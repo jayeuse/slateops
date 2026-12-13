@@ -50,7 +50,9 @@ const KIND_NOUNS: Record<Kind, readonly [string, string]> = {
   module: ["module", "modules"],
   field: ["field", "fields"],
   relationship: ["relationship", "relationships"],
-  trigger: ["trigger", "triggers"],
+  calculated_field: ["calculated field", "calculated fields"],
+  guard: ["guard", "guards"],
+  automation: ["automation", "automations"],
 };
 // What the owner draws in Build, in summary order (DR-11.1). Department setup
 // is not drawn: it shows as "Comes with" under its department.
@@ -59,7 +61,6 @@ const DRAWN_KINDS: readonly Kind[] = [
   "module",
   "field",
   "relationship",
-  "trigger",
 ];
 const SETUP_KIND_WORDS: Record<SetupKind, string> = {
   group: "Group",
@@ -84,6 +85,13 @@ const ACTION_LABELS: Record<Change["action"], string> = {
   update: "Changed",
   close: "Closed",
   reopen: "Reopened",
+  needs_repair: "Needs repair",
+};
+
+const REPAIR_KIND_LABELS: Partial<Record<Kind, string>> = {
+  calculated_field: "Calculated field",
+  guard: "Guard",
+  automation: "Automation",
 };
 
 function isSetupKind(kind: Kind): kind is SetupKind {
@@ -126,8 +134,8 @@ const SHARED_ACTION_WORDS: Partial<Record<Change["action"], string>> = {
 };
 
 /**
- * The review's plain summary (F11): a count per kind, such as "7 trigger
- * changes" or "3 module changes · 7 trigger changes". When every change
+ * The review's plain summary (F11): a count per kind, such as
+ * "3 module changes · 4 field changes". When every change
  * shares one action that says more than "changes" (a first publish), the
  * rows drop their chips and the summary says it once: "2 new modules".
  * It counts only what the owner drew (DR-11.1), so a publish of setup
@@ -292,11 +300,14 @@ export function groupPublicationChanges(
         entry.setup.find((change) => change.kind === "board") ?? entry.setup[0]
       ).label;
   }
+  const needsRepair = changes.filter(
+    (change) => change.action === "needs_repair",
+  );
   return {
     departments: [...departments.values()],
     modules: [...modules.values()],
     relationships: changes.filter((change) => change.kind === "relationship"),
-    triggers: changes.filter((change) => change.kind === "trigger"),
+    ...(needsRepair.length > 0 ? { needsRepair } : {}),
     other,
   };
 }
@@ -568,6 +579,14 @@ const flatRow = (change: Change) => (
     <ChangeRow change={change} />
   </div>
 );
+const repairRow = (change: Change) => (
+  <div className="flex items-start gap-2">
+    <Badge variant="warning" className="shrink-0 justify-center">
+      {REPAIR_KIND_LABELS[change.kind] ?? "Item"}
+    </Badge>
+    <span className="min-w-0 wrap-anywhere">{change.label}</span>
+  </div>
+);
 
 export function PublishChangeGroups({
   changes,
@@ -615,11 +634,11 @@ export function PublishChangeGroups({
           render={flatRow}
         />
         <ChangeGroup
-          title="Triggers"
-          noun={KIND_NOUNS.trigger}
-          items={groups.triggers}
+          title="Department items that will need repair"
+          noun={["item", "items"]}
+          items={groups.needsRepair ?? []}
           itemKey={changeKey}
-          render={flatRow}
+          render={repairRow}
         />
         <ChangeGroup
           title="Other"

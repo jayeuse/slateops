@@ -32,6 +32,7 @@ from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.views.access import visible_to
 from app.systems.openview.views.models import SavedView
 from app.systems.sandbox.designs.date_values import parse_datetime
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import (
@@ -45,6 +46,7 @@ from app.systems.sandbox.records.query import (
     compile_query,
     projected_record,
     projected_record_query,
+    projected_value,
     validate_definition,
 )
 from app.systems.sandbox.records.query_schemas import ExportRequest
@@ -89,9 +91,11 @@ def format_cell(
 ) -> str:
     if value is None:
         return ""
-    if field.type == FieldType.DATE:
+    # A calculated value formats as its result type (spec 7).
+    kind = effective_type(field)
+    if kind == FieldType.DATE:
         return format_date(date.fromisoformat(value), locale=locale.replace("-", "_"))
-    if field.type == FieldType.DATETIME:
+    if kind == FieldType.DATETIME:
         parsed = parse_datetime(value)
         if parsed is None:
             raise ValueError("Date/Time record value is invalid")
@@ -101,11 +105,11 @@ def format_cell(
         )
         offset = instant.strftime("%z")
         return f"{displayed} UTC{offset[:3]}:{offset[3:]}"
-    if field.type in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
+    if kind in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
         return str(value)
-    if field.type == FieldType.BOOLEAN:
+    if kind == FieldType.BOOLEAN:
         return "true" if value else "false"
-    if field.type == FieldType.SELECT:
+    if kind == FieldType.SELECT:
         if resolver is not None:
             return safe_text(resolver.label(field, value))
         label = next(
@@ -117,7 +121,7 @@ def format_cell(
             UNAVAILABLE_OPTION,
         )
         return safe_text(label)
-    if field.type == FieldType.USER:
+    if kind == FieldType.USER:
         return safe_text(resolver.label(field, value) if resolver is not None else UNAVAILABLE_USER)
     return safe_text(str(value))
 
@@ -128,18 +132,19 @@ def xlsx_cell(
     """Keep Excel values typed without applying CSV's visible apostrophe prefix."""
     if value is None:
         return None
-    if field.type == FieldType.DATE:
+    kind = effective_type(field)
+    if kind == FieldType.DATE:
         return date.fromisoformat(value)
-    if field.type == FieldType.DATETIME:
+    if kind == FieldType.DATETIME:
         parsed = parse_datetime(value)
         if parsed is None:
             raise ValueError("Date/Time record value is invalid")
         return parsed.astimezone(ZoneInfo(timezone)).replace(tzinfo=None)
-    if field.type == FieldType.INTEGER:
+    if kind == FieldType.INTEGER:
         return int(value)
-    if field.type == FieldType.NUMBER:
+    if kind == FieldType.NUMBER:
         return float(value)
-    if field.type == FieldType.DECIMAL:
+    if kind == FieldType.DECIMAL:
         precise = Decimal(str(value))
         number = float(precise)
         # The pinned XlsxWriter serializes numeric cells with this precision.
@@ -148,12 +153,12 @@ def xlsx_cell(
             if math.isfinite(number) and Decimal(f"{number:.16G}") == precise
             else str(value)
         )
-    if field.type == FieldType.BOOLEAN:
+    if kind == FieldType.BOOLEAN:
         return bool(value)
-    if field.type in {FieldType.SELECT, FieldType.USER}:
+    if kind in {FieldType.SELECT, FieldType.USER}:
         if resolver is not None:
             return resolver.label(field, value)
-        if field.type == FieldType.USER:
+        if kind == FieldType.USER:
             return UNAVAILABLE_USER
         return next(
             (
@@ -203,7 +208,7 @@ def encode_csv(
             [
                 *([str(row.id)] if include_record_id else []),
                 *[
-                    format_cell(row.data.get(str(field.id)), field, timezone, locale, resolver)
+                    format_cell(projected_value(row, field), field, timezone, locale, resolver)
                     for field in fields
                 ],
             ]

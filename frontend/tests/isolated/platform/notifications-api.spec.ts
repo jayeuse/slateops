@@ -425,3 +425,72 @@ test.describe("Comms notification references", () => {
     }
   });
 });
+
+test("accepts automation-notice references with or without message text while keeping strict schema rules", async () => {
+  const runId = "00000000-0000-4000-8000-000000000401";
+  const moduleId = "00000000-0000-4000-8000-000000000402";
+  const recordId = "00000000-0000-4000-8000-000000000403";
+  const createdAt = "2026-12-06T10:00:00Z";
+  const baseNotice = {
+    id: ids.notification,
+    kind: "automation-notice",
+    subject_type: "automation_run",
+    subject_id: runId,
+    module_id: moduleId,
+    record_id: recordId,
+    automation_name: "Payroll alert",
+    status: "unread",
+    scheduled_for: null,
+    created_at: createdAt,
+    read_at: null,
+  };
+  let body: unknown = {
+    items: [baseNotice],
+    pagination: pagination(1),
+  };
+  const mock = installFetch(() => Response.json(body));
+  try {
+    const withoutMessage = await listNotifications();
+    expect(withoutMessage.items).toEqual([
+      {
+        id: ids.notification,
+        kind: "automation-notice",
+        subjectType: "automation_run",
+        subjectId: runId,
+        moduleId,
+        recordId,
+        automationName: "Payroll alert",
+        message: null,
+        status: "unread",
+        scheduledFor: null,
+        createdAt,
+        readAt: null,
+      },
+    ]);
+
+    body = {
+      items: [{ ...baseNotice, message: "Paylist approved" }],
+      pagination: pagination(1),
+    };
+    const withMessage = await listNotifications();
+    expect(withMessage.items[0]).toMatchObject({
+      kind: "automation-notice",
+      automationName: "Payroll alert",
+      message: "Paylist approved",
+    });
+
+    for (const malformed of [
+      { ...baseNotice, scheduled_for: createdAt },
+      { ...baseNotice, subject_type: "record" },
+      { ...baseNotice, module_id: undefined },
+      { ...baseNotice, extra_secret: "leak" },
+    ]) {
+      body = { items: [malformed], pagination: pagination(1) };
+      await expect(listNotifications()).rejects.toBeInstanceOf(
+        ApiContractError,
+      );
+    }
+  } finally {
+    mock.restore();
+  }
+});

@@ -1,12 +1,14 @@
 # Schema Redesign
 
+
 > **Status: done (2026-09-28), PR #24.** Compacted on 2026-11-26 (TASK-0130). Full text: `git show 731947c9:docs/specs/schema-redesign.md`. Delivery record: [schema-redesign-plan.md](../plans/schema-redesign-plan.md). Current behavior: [architecture](../architecture/README.md).
+> **Note (2026-12-13, PR #156):** the rule-authoring and Test parts of this spec are superseded: PR #156 retired them ([removal](../plans/trigger-removal.md)). The rest (Build, History, publish) still stands.
 
 ## Outcome
 
-The 64-table baseline became 49 application tables that model the product: administrators design departments, modules, fields, relationships and record triggers in the Sandbox and publish them; each department has an OpenView home (dashboards, views, reports); Boards are for communication (one company board, one per department, project boards); groups decide read, write or manage per department and module. Everything users create belongs to a department, a board or the company; there is no personal content. A module is rows in `modules`, `fields` and `records` (values in `records.data`); no publish creates a database table.
+The 64-table baseline became 49 application tables that model the product: administrators design departments, modules, fields and relationships in the Sandbox and publish them; each department has an OpenView home (dashboards, views, reports); Boards are for communication (one company board, one per department, project boards); groups decide read, write or manage per department and module. Everything users create belongs to a department, a board or the company; there is no personal content. A module is rows in `modules`, `fields` and `records` (values in `records.data`); no publish creates a database table.
 
-Main changes: `users.role` (`admin`, `member`, `guest`), `groups`, `group_members` and the new `group_access` (`department_id`, optional `module_id`, `level`); `published_automation_*` renamed to `record_trigger_*`, running as the workspace; dashboards, saved views and reports owned by the department (no `owner_id`); `boards.scope` (`company`, `department`, `project`) with `board_groups` for project boards, posts with revisions and archive instead of delete; `audit_logs.department_id`. 17 tables were removed, among them `roles`, `user_departments`, `service_identities`, `access_rules`, `board_grants` and the personal-content tables.
+Main changes: `users.role` (`admin`, `member`, `guest`), `groups`, `group_members` and the new `group_access` (`department_id`, optional `module_id`, `level`); automation definitions live in their own tables, running as the workspace; dashboards, saved views and reports owned by the department (no `owner_id`); `boards.scope` (`company`, `department`, `project`) with `board_groups` for project boards, posts with revisions and archive instead of delete; `audit_logs.department_id`. 17 tables were removed, among them `roles`, `user_departments`, `service_identities`, `access_rules`, `board_grants` and the personal-content tables.
 
 ## Access behavior
 
@@ -18,7 +20,7 @@ Main changes: `users.role` (`admin`, `member`, `guest`), `groups`, `group_member
 6. `read` reads records; `write` also creates, changes and deletes them; `manage` also changes the department's dashboards, board, shared views and reports, and members of groups whose access lies entirely in departments the user manages.
 7. No matching row means no access.
 
-Links into unreadable departments or modules are hidden. One function, `allowed_module_ids(user, level)`, filters every read path. Record triggers act only on their own record ("set field"), run as the workspace, and audit as `actor_label = "Trigger: <name>"`.
+Links into unreadable departments or modules are hidden. One function, `allowed_module_ids(user, level)`, filters every read path. Automations act on their department\u2019s modules, run as the workspace, and audit as `actor_label = "Automation: <name>"`.
 
 ## Decisions
 
@@ -47,7 +49,7 @@ Delivery: slices 1 to 8, each with its own Alembic revision, then slice 8 replac
 | --- | --- | --- |
 | 1 | `alembic upgrade head` and `alembic check` per slice. | not recorded here (see the plan) |
 | 2 | A user without a group for a department cannot read its records through any read path; guests cannot write; the highest level wins; a manager cannot change a group that reaches outside their departments. | not recorded here (see the plan) |
-| 3 | An existing trigger still runs after its publisher loses access. | not recorded here (see the plan) |
+| 3 | An existing automation still runs after its manager loses access. | not recorded here (see the plan) |
 
 ## Open items
 

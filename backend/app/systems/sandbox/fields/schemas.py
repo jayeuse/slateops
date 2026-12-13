@@ -27,6 +27,7 @@ class FieldResponse(BaseModel):
     relationship_target_module_id: UUID | None = None
     relationship_multiple_targets: bool | None = None
     relationship_multiple_sources: bool | None = None
+    added_by_department_id: UUID | None = None
 
     id: UUID
     created_at: datetime

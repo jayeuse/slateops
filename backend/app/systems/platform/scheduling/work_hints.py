@@ -1,8 +1,8 @@
 """Add a work hint to a transaction that queues or reschedules background work.
 
-``scheduled_work`` and ``record_trigger_events`` are not audited, and the audited
+``scheduled_work`` and ``record_events`` are not audited, and the audited
 ``report_schedules`` publishes no invalidation, so no event announces their changes. This
-listener adds one invalidation, ``work_scheduled`` or ``work_triggers`` with the
+listener adds one invalidation, ``work_scheduled`` or ``work_events`` with the
 organization only, to the transaction's post-commit buffer (``audit/listeners.py``). The
 publisher thread sends it after commit on its own connection, so the request runs no extra
 statement (DBI-8); a rolled back transaction or savepoint drops it with the other events.
@@ -23,8 +23,8 @@ from app.systems.manage.audit.listeners import REALTIME_INVALIDATION_KEY
 from app.systems.openview.reports.schedule_models import ReportSchedule
 from app.systems.platform.events.models import InvalidationEvent
 from app.systems.platform.scheduling.models import ScheduledWork
-from app.systems.platform.scheduling.work_signals import WORK_SCHEDULED, WORK_TRIGGERS
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.platform.scheduling.work_signals import WORK_EVENTS, WORK_SCHEDULED
+from app.systems.sandbox.record_events.models import RecordEvent
 
 _PENDING = "pending"
 # A change to one of these columns can make a queued row due sooner.
@@ -48,8 +48,8 @@ def _waiting(instance: Any) -> bool:
 
 
 def _hint(session: Session, instance: Any) -> str | None:
-    if isinstance(instance, RecordTriggerEvent):
-        entity = WORK_TRIGGERS
+    if isinstance(instance, RecordEvent):
+        entity = WORK_EVENTS
     elif isinstance(instance, ScheduledWork):
         entity = WORK_SCHEDULED
     elif isinstance(instance, ReportSchedule):

@@ -13,7 +13,7 @@ PeriodKind = Literal["not_working", "slow"]
 BackupState = Literal["on_time", "late", "no_schedule", "never_backed_up", "unknown"]
 BackupResult = Literal["verified", "failed", "interrupted"]
 WorkerKey = Literal[
-    "record_triggers", "report_scheduling", "comms_jobs", "provider_signout", "backup_runner"
+    "automations", "report_scheduling", "comms_jobs", "provider_signout", "backup_runner"
 ]
 WorkerState = Literal["running", "not_seen", "never_seen"]
 

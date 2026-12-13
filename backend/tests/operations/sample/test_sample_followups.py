@@ -104,7 +104,7 @@ def test_a_followup_waits_for_the_flag_and_stops_if_it_does_not_arrive(
                 "requests:000001": {"counter": (3, 5), "flag": (False,)},
             },
         ),
-        blueprint=replace(pack.blueprint, record_created_trigger_keys=()),
+        blueprint=replace(pack.blueprint, record_created_automation_keys=()),
         rejections=replace(pack.rejections, activity_cases=()),
     )
     if event_stage == "creation":

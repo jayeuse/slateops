@@ -33,7 +33,7 @@ const FEATURE_WORDS: Record<EditionFeature, { name: string; does: string }> = {
   },
   automations: {
     name: "Automations",
-    does: "Rules that change records when something happens or on a schedule.",
+    does: "Workflows that change records when something happens or on a schedule.",
   },
   gantt: {
     name: "Gantt view",

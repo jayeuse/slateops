@@ -87,7 +87,6 @@ import {
   deriveFlowNodes,
 } from "@/components/sandbox/sandbox-flow-model";
 import { SANDBOX_ZOOM } from "@/lib/sandbox/canvas-geometry";
-import type { TestTraceStep } from "../domain/test-run-summary";
 import type { SandboxDesignTarget as SandboxInspectorTarget } from "../domain/model";
 import { arrangedLayout, resetLayout } from "../helpers/designer-layout";
 import { duplicateDesignTarget } from "../helpers/designer-duplication";
@@ -109,7 +108,16 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { LifecycleActions, ModuleSettings } from "./designer-properties";
+import { useQuery } from "@tanstack/react-query";
+import { listSandboxLiveModuleFields } from "../adapters/live-fields-api";
+import {
+  LifecycleActions,
+  ModuleSettings,
+  OpenViewManagedFields,
+  OpenViewManagedLinks,
+  type OpenViewManagedFieldItem,
+  type OpenViewManagedLinkItem,
+} from "./designer-properties";
 import {
   buildAttentionItems,
   propertiesAdvancedSummary,
@@ -332,9 +340,6 @@ export function Designer({
   initialSelected,
   inspectOnOpen,
   focusTargetId,
-  traceTargetId,
-  traceSteps,
-  onBackToTest,
   design,
   change,
   initializeLayout,
@@ -352,18 +357,12 @@ export function Designer({
   phoneHistory,
   savingIds,
   addHoldReason,
-  onNewTrigger,
   publishedVersionId = null,
 }: {
   initialSelected: string;
   /** A link asked for one item, so narrow screens open on its Properties. */
   inspectOnOpen: boolean;
   focusTargetId: string | null;
-  /** "Show on canvas" asked to light this module's connections. */
-  traceTargetId: string | null;
-  /** The Test run shown on the canvas, as still steps. */
-  traceSteps: TestTraceStep[] | null;
-  onBackToTest: () => void;
   design: Design;
   change: (
     d: DesignUpdate,
@@ -397,8 +396,6 @@ export function Designer({
     /** Publish blockers, worded with the action that opens each. */
     issues: readonly BuildAttentionIssue[];
     onOpenIssue: (issue: SandboxValidationIssue) => void;
-    /** Opens Triggers filtered to the triggers that are off. */
-    onShowOffTriggers: () => void;
   };
   /** Undo and Redo, which sit in the canvas toolbar below 768px (S13). */
   phoneHistory?: ReactNode;
@@ -409,8 +406,6 @@ export function Designer({
    * entry and Connect show it on their controls.
    */
   addHoldReason: string | null;
-  /** "New trigger" in a module's item menu (TRIG-8); absent until wired. */
-  onNewTrigger?: (moduleId: string) => void;
   /** The latest published version, whose field types the field settings
    * warn against (FAST-5); null when nothing is published. */
   publishedVersionId?: string | null;
@@ -458,11 +453,8 @@ export function Designer({
   const [zoomStore] = useState(createCanvasZoomStore);
   const [canvasHelpOpen, setCanvasHelpOpen] = useState(false);
   const [canvasAction, setCanvasAction] = useState("Canvas ready.");
-  // A visible note on the canvas: what a pinned trace shows, or that Fit
-  // could not show the whole design.
-  const [canvasNotice, setCanvasNotice] = useState<"trace" | "partial" | null>(
-    traceTargetId ? "trace" : null,
-  );
+  // A visible note on the canvas when Fit could not show the whole design.
+  const [canvasNotice, setCanvasNotice] = useState<"partial" | null>(null);
   async function autoArrange(): Promise<void> {
     const result = await change((previous) => ({
       ...previous,
@@ -481,9 +473,7 @@ export function Designer({
         ? "Canvas fitted."
         : `Canvas at ${Math.round(SANDBOX_ZOOM.fitMin * 100)}%. Part of the design is out of view.`,
     );
-    setCanvasNotice((current) =>
-      current === "trace" ? current : fitted ? null : "partial",
-    );
+    setCanvasNotice(fitted ? null : "partial");
   }
   const pendingMove = useRef<{ id: string; department: string } | null>(null);
   const [deleteTarget, setDeleteTarget] =
@@ -556,30 +546,9 @@ export function Designer({
   // The canvas opens on the selected item's department, so the canvas and
   // Properties describe the same thing.
   const selectedRef = useRef(initialSelected);
-  const [traceStep, setTraceStep] = useState(0);
-  // Field marks for the shown Test step, keyed by canvas field id.
-  const traceMarks =
-    traceTargetId && traceSteps?.[traceStep]
-      ? Object.fromEntries(
-          Object.entries(traceSteps[traceStep].marks).map(([id, mark]) => [
-            canvasFieldId(traceTargetId, id),
-            mark,
-          ]),
-        )
-      : null;
-  const traceMarksRef = useRef(traceMarks);
-  useEffect(() => {
-    traceMarksRef.current = traceMarks;
-  });
   const startCanvas = useCallback(() => {
-    const focusId = selectedRef.current;
-    const trace = traceTargetId !== null && traceTargetId === focusId;
-    graphRef.current?.start({ focusId, trace });
-    if (trace) graphRef.current?.markFields(traceMarksRef.current);
-  }, [traceTargetId]);
-  useEffect(() => {
-    if (traceSteps) graphRef.current?.markFields(traceMarksRef.current);
-  }, [traceStep, traceSteps]);
+    graphRef.current?.start({ focusId: selectedRef.current });
+  }, []);
   useEffect(() => {
     if (wide) return;
     const frame = requestAnimationFrame(() => {
@@ -1166,9 +1135,8 @@ export function Designer({
     if (requested) requestAnimationFrame(() => deleteFinalFocus()?.focus());
   }
   /**
-   * A field that no trigger or linked field uses deletes at once, with Undo,
-   * as a trigger does (D5, S26); anything else, or a live field, opens the
-   * review first.
+   * A field that no linked field uses deletes at once, with Undo (D5, S26);
+   * anything else, or a live field, opens the review first.
    */
   function deleteOrReview(
     target: SandboxInspectorTarget,
@@ -1634,13 +1602,6 @@ export function Designer({
               }
             : undefined
         }
-        onNewTrigger={
-          // Focus returns to the canvas while the move to Triggers waits for
-          // the save queue; Triggers then focuses its Event.
-          kind === "module" && onNewTrigger
-            ? () => onNewTrigger(target.id)
-            : undefined
-        }
       />
     );
   }
@@ -1740,7 +1701,6 @@ export function Designer({
         savingIds={create.savingMarks}
         createOpen={create.createOpen}
         newestId={create.newestShown}
-        onNewTrigger={onNewTrigger}
         {...outlineHandlers}
       />
       {selected ? (
@@ -1837,6 +1797,75 @@ export function Designer({
           ),
       ]
     : [];
+  const selectedLiveModuleId = selectedModule
+    ? (bindingFor({ kind: "module", id: selectedModule.id })?.live_id ?? null)
+    : null;
+  const liveFieldsQuery = useQuery({
+    queryKey: ["sandbox", "live-module-fields", selectedLiveModuleId],
+    queryFn: ({ signal }) =>
+      listSandboxLiveModuleFields(selectedLiveModuleId!, signal),
+    enabled: Boolean(selectedLiveModuleId),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const resolveOpenViewDepartmentName = (
+    departmentLiveId: string | null,
+  ): string => {
+    if (departmentLiveId) {
+      const deptBinding = bindings?.find(
+        (b) => b.kind === "department" && b.live_id === departmentLiveId,
+      );
+      if (deptBinding) {
+        const dept = design.departments.find(
+          (d) => d.id === deptBinding.sandbox_id,
+        );
+        if (dept) return dept.name;
+      }
+    }
+    if (selectedModule?.department) {
+      const fallbackDept = design.departments.find(
+        (d) => d.id === selectedModule.department,
+      );
+      if (fallbackDept) return fallbackDept.name;
+    }
+    return "OpenView";
+  };
+  const liveFieldItems = liveFieldsQuery.data ?? [];
+  const managerFields: OpenViewManagedFieldItem[] = liveFieldItems
+    .filter((f) => f.addedByDepartmentId !== null && f.type !== "relationship")
+    .map((f) => ({
+      id: f.id,
+      name: f.name,
+      departmentName: resolveOpenViewDepartmentName(f.addedByDepartmentId),
+    }));
+  const managerLinks: OpenViewManagedLinkItem[] = liveFieldItems
+    .filter((f) => f.addedByDepartmentId !== null && f.type === "relationship")
+    .map((f) => {
+      const targetBinding = f.relationshipTargetModuleId
+        ? bindings?.find(
+            (b) =>
+              b.kind === "module" && b.live_id === f.relationshipTargetModuleId,
+          )
+        : undefined;
+      const targetModule = targetBinding
+        ? design.modules.find((m) => m.id === targetBinding.sandbox_id)
+        : undefined;
+      const cardinalityLabel =
+        !f.relationshipMultipleTargets && !f.relationshipMultipleSources
+          ? relationshipKind("One-to-one").label
+          : f.relationshipMultipleTargets && !f.relationshipMultipleSources
+            ? relationshipKind("One-to-many").label
+            : !f.relationshipMultipleTargets && f.relationshipMultipleSources
+              ? "Many to one"
+              : relationshipKind("Many-to-many").label;
+      return {
+        id: f.id,
+        name: f.name,
+        targetModuleName: targetModule?.name ?? "Live module",
+        cardinalityLabel,
+        departmentName: resolveOpenViewDepartmentName(f.addedByDepartmentId),
+      };
+    });
   // With nothing selected, Properties summarizes the design (S12).
   const attentionItems = buildAttentionItems({
     design,
@@ -1846,7 +1875,6 @@ export function Designer({
   });
   function runAttention(item: BuildAttentionItem): void {
     if (item.kind === "unpublished") attention.review.open();
-    else if (item.kind === "triggersOff") attention.onShowOffTriggers();
     else if (item.kind === "overlaps") void autoArrange();
     else if (item.kind === "issue" && item.issue)
       attention.onOpenIssue(item.issue);
@@ -1939,203 +1967,216 @@ export function Designer({
                 >
                   Fields{" "}
                   <span className="text-muted-foreground font-normal">
-                    {selectedModule.fields.length}
+                    {selectedModule.fields.length + managerFields.length}
                   </span>
                 </h3>
-                {selectedModule.fields.length === 0 ? (
+                {selectedModule.fields.length === 0 &&
+                managerFields.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
                     No fields yet.
                   </p>
                 ) : (
-                  <div className="border-border border-y">
-                    {selectedModule.fields.map((f, i) => (
-                      <FieldRow
-                        key={f.id}
-                        field={f}
-                        selected={selectedField?.field.id === f.id}
-                      >
-                        <FieldSettings
-                          field={f}
-                          index={i}
-                          count={selectedModule.fields.length}
-                          titleFieldId={selectedModule.titleFieldId ?? null}
-                          publishedType={
-                            publishedTypeOf?.(selectedModule.id, f.id) ?? null
-                          }
-                          onSave={(nextField) =>
-                            change((previous) => {
-                              const currentModule = previous.modules.find(
-                                (item) => item.id === selectedModule.id,
-                              );
-                              if (!currentModule)
-                                throw new SandboxCommandError(
-                                  "This module was deleted. Keep the field draft open and try again.",
-                                );
-                              if (
-                                !currentModule.fields.some(
-                                  (item) => item.id === f.id,
-                                )
-                              )
-                                throw new SandboxCommandError(
-                                  "This field was deleted. Keep the field draft open and try again.",
-                                );
-                              return {
-                                ...previous,
-                                modules: previous.modules.map((item) =>
-                                  item.id === currentModule.id
-                                    ? {
-                                        ...item,
-                                        fields: item.fields.map((entry) =>
-                                          entry.id === f.id ? nextField : entry,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                              };
-                            })
-                          }
-                          onMove={(delta) =>
-                            change((previous) => {
-                              const currentModule = previous.modules.find(
-                                (item) => item.id === selectedModule.id,
-                              );
-                              if (!currentModule) return previous;
-                              const currentIndex =
-                                currentModule.fields.findIndex(
-                                  (item) => item.id === f.id,
-                                );
-                              if (currentIndex < 0) return previous;
-                              return {
-                                ...previous,
-                                modules: previous.modules.map((item) =>
-                                  item.id === currentModule.id
-                                    ? {
-                                        ...item,
-                                        fields: reorder(
-                                          item.fields,
-                                          currentIndex,
-                                          delta,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                              };
-                            })
-                          }
-                          onLifecycle={async () => {
-                            if (bindings === null)
-                              return {
-                                ok: false,
-                                error:
-                                  "Load live state before changing this item.",
-                              };
-                            const target = {
-                              kind: "field" as const,
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            };
-                            if (bindingFor(target))
-                              return toggleLifecycle(target);
-                            const removedMappings = { current: 0 };
-                            const closedFieldName = { current: "" };
-                            const result = await change((previous) => {
-                              const currentModule = previous.modules.find(
-                                (item) => item.id === selectedModule.id,
-                              );
-                              if (!currentModule) return previous;
-                              const currentField = currentModule.fields.find(
-                                (item) => item.id === f.id,
-                              );
-                              if (!currentField) return previous;
-                              const closing = !currentField.closed;
-                              const fieldReferences = new Set([
-                                mappingFieldReference(
-                                  currentModule.id,
-                                  currentField.id,
-                                ),
-                              ]);
-                              if (closing) {
-                                closedFieldName.current = currentField.name;
-                                removedMappings.current =
-                                  relationshipMappingCountForFields(
-                                    previous.relationships,
-                                    fieldReferences,
-                                  );
+                  <>
+                    {selectedModule.fields.length > 0 && (
+                      <div className="border-border border-y">
+                        {selectedModule.fields.map((f, i) => (
+                          <FieldRow
+                            key={f.id}
+                            field={f}
+                            selected={selectedField?.field.id === f.id}
+                          >
+                            <FieldSettings
+                              field={f}
+                              index={i}
+                              count={selectedModule.fields.length}
+                              titleFieldId={selectedModule.titleFieldId ?? null}
+                              publishedType={
+                                publishedTypeOf?.(selectedModule.id, f.id) ??
+                                null
                               }
-                              return {
-                                ...previous,
-                                modules: previous.modules.map((item) =>
-                                  item.id === currentModule.id
-                                    ? {
-                                        ...item,
-                                        fields: item.fields.map((entry) =>
-                                          entry.id === f.id
-                                            ? {
-                                                ...entry,
-                                                closed: !entry.closed,
-                                              }
-                                            : entry,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                                relationships: closing
-                                  ? pruneRelationshipMappingsForFields(
-                                      previous.relationships,
-                                      fieldReferences,
+                              onSave={(nextField) =>
+                                change((previous) => {
+                                  const currentModule = previous.modules.find(
+                                    (item) => item.id === selectedModule.id,
+                                  );
+                                  if (!currentModule)
+                                    throw new SandboxCommandError(
+                                      "This module was deleted. Keep the field draft open and try again.",
+                                    );
+                                  if (
+                                    !currentModule.fields.some(
+                                      (item) => item.id === f.id,
                                     )
-                                  : previous.relationships,
-                              };
-                            });
-                            if (result.ok && closedFieldName.current)
-                              notify(
-                                removedMappings.current > 0
-                                  ? `${closedFieldName.current} closed. ${plural(removedMappings.current, "linked field")} removed.`
-                                  : `${closedFieldName.current} closed.`,
-                              );
-                            return result;
-                          }}
-                          pending={pending}
-                          lifecycleReason={lifecycleReason}
-                          onDelete={() =>
-                            deleteOrReview({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            })
-                          }
-                          lifecycleClosed={
-                            lifecycleState({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            }).closed
-                          }
-                          lifecycleDisabled={
-                            lifecycleState({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            }).disabled
-                          }
-                          draftId={canvasFieldId(selectedModule.id, f.id)}
-                          onDraftStateChange={reportFieldDraft}
-                          onPurge={
-                            lifecycleState({
-                              kind: "field",
-                              id: canvasFieldId(selectedModule.id, f.id),
-                            }).canPurge
-                              ? () =>
-                                  purgeLifecycle({
-                                    kind: "field",
-                                    id: canvasFieldId(selectedModule.id, f.id),
-                                  })
-                              : undefined
-                          }
-                          autoFocus={
-                            focusTargetId ===
-                            canvasFieldId(selectedModule.id, f.id)
-                          }
-                        />
-                      </FieldRow>
-                    ))}
-                  </div>
+                                  )
+                                    throw new SandboxCommandError(
+                                      "This field was deleted. Keep the field draft open and try again.",
+                                    );
+                                  return {
+                                    ...previous,
+                                    modules: previous.modules.map((item) =>
+                                      item.id === currentModule.id
+                                        ? {
+                                            ...item,
+                                            fields: item.fields.map((entry) =>
+                                              entry.id === f.id
+                                                ? nextField
+                                                : entry,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  };
+                                })
+                              }
+                              onMove={(delta) =>
+                                change((previous) => {
+                                  const currentModule = previous.modules.find(
+                                    (item) => item.id === selectedModule.id,
+                                  );
+                                  if (!currentModule) return previous;
+                                  const currentIndex =
+                                    currentModule.fields.findIndex(
+                                      (item) => item.id === f.id,
+                                    );
+                                  if (currentIndex < 0) return previous;
+                                  return {
+                                    ...previous,
+                                    modules: previous.modules.map((item) =>
+                                      item.id === currentModule.id
+                                        ? {
+                                            ...item,
+                                            fields: reorder(
+                                              item.fields,
+                                              currentIndex,
+                                              delta,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  };
+                                })
+                              }
+                              onLifecycle={async () => {
+                                if (bindings === null)
+                                  return {
+                                    ok: false,
+                                    error:
+                                      "Load live state before changing this item.",
+                                  };
+                                const target = {
+                                  kind: "field" as const,
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                };
+                                if (bindingFor(target))
+                                  return toggleLifecycle(target);
+                                const removedMappings = { current: 0 };
+                                const closedFieldName = { current: "" };
+                                const result = await change((previous) => {
+                                  const currentModule = previous.modules.find(
+                                    (item) => item.id === selectedModule.id,
+                                  );
+                                  if (!currentModule) return previous;
+                                  const currentField =
+                                    currentModule.fields.find(
+                                      (item) => item.id === f.id,
+                                    );
+                                  if (!currentField) return previous;
+                                  const closing = !currentField.closed;
+                                  const fieldReferences = new Set([
+                                    mappingFieldReference(
+                                      currentModule.id,
+                                      currentField.id,
+                                    ),
+                                  ]);
+                                  if (closing) {
+                                    closedFieldName.current = currentField.name;
+                                    removedMappings.current =
+                                      relationshipMappingCountForFields(
+                                        previous.relationships,
+                                        fieldReferences,
+                                      );
+                                  }
+                                  return {
+                                    ...previous,
+                                    modules: previous.modules.map((item) =>
+                                      item.id === currentModule.id
+                                        ? {
+                                            ...item,
+                                            fields: item.fields.map((entry) =>
+                                              entry.id === f.id
+                                                ? {
+                                                    ...entry,
+                                                    closed: !entry.closed,
+                                                  }
+                                                : entry,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                    relationships: closing
+                                      ? pruneRelationshipMappingsForFields(
+                                          previous.relationships,
+                                          fieldReferences,
+                                        )
+                                      : previous.relationships,
+                                  };
+                                });
+                                if (result.ok && closedFieldName.current)
+                                  notify(
+                                    removedMappings.current > 0
+                                      ? `${closedFieldName.current} closed. ${plural(removedMappings.current, "linked field")} removed.`
+                                      : `${closedFieldName.current} closed.`,
+                                  );
+                                return result;
+                              }}
+                              pending={pending}
+                              lifecycleReason={lifecycleReason}
+                              onDelete={() =>
+                                deleteOrReview({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                })
+                              }
+                              lifecycleClosed={
+                                lifecycleState({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                }).closed
+                              }
+                              lifecycleDisabled={
+                                lifecycleState({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                }).disabled
+                              }
+                              draftId={canvasFieldId(selectedModule.id, f.id)}
+                              onDraftStateChange={reportFieldDraft}
+                              onPurge={
+                                lifecycleState({
+                                  kind: "field",
+                                  id: canvasFieldId(selectedModule.id, f.id),
+                                }).canPurge
+                                  ? () =>
+                                      purgeLifecycle({
+                                        kind: "field",
+                                        id: canvasFieldId(
+                                          selectedModule.id,
+                                          f.id,
+                                        ),
+                                      })
+                                  : undefined
+                              }
+                              autoFocus={
+                                focusTargetId ===
+                                canvasFieldId(selectedModule.id, f.id)
+                              }
+                            />
+                          </FieldRow>
+                        ))}
+                      </div>
+                    )}
+                    <OpenViewManagedFields fields={managerFields} />
+                  </>
                 )}
               </section>
               <section
@@ -2149,7 +2190,7 @@ export function Designer({
                 >
                   Relationships{" "}
                   <span className="text-muted-foreground font-normal">
-                    {relationshipRows.length}
+                    {relationshipRows.length + managerLinks.length}
                   </span>
                 </h3>
                 <RelationshipList
@@ -2164,6 +2205,7 @@ export function Designer({
                     requestDelete({ kind: "link", id }, opener)
                   }
                 />
+                <OpenViewManagedLinks links={managerLinks} />
               </section>
             </>
           ) : (
@@ -2528,86 +2570,20 @@ export function Designer({
                 ) : null}
                 {canvasNotice ? (
                   <div className="border-border bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm">
-                    {canvasNotice === "trace" && traceSteps?.[traceStep] ? (
-                      <div className="min-w-0 py-1" aria-live="polite">
-                        <p>
-                          <span className="font-medium">
-                            Test of{" "}
-                            {design.modules.find(
-                              (item) => item.id === traceTargetId,
-                            )?.name ?? "the tested module"}
-                          </span>
-                          {" · "}Step {traceStep + 1} of {traceSteps.length}:{" "}
-                          {traceSteps[traceStep].title}
-                        </p>
-                        <ul className="text-muted-foreground text-xs">
-                          {traceSteps[traceStep].lines.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                        <p className="text-muted-foreground mt-0.5 text-xs">
-                          Outlined: the field that started the test. Filled:
-                          values the test changed.
-                        </p>
-                      </div>
-                    ) : (
-                      <span className="min-w-0">
-                        {canvasNotice === "trace"
-                          ? `Showing ${design.modules.find((item) => item.id === traceTargetId)?.name ?? "the tested module"} and its links from Test.`
-                          : "Part of the design is out of view. Drag the canvas to see the rest."}
-                      </span>
-                    )}
+                    <span className="min-w-0">
+                      Part of the design is out of view. Drag the canvas to see
+                      the rest.
+                    </span>
                     <span className="flex flex-wrap gap-1">
-                      {canvasNotice === "trace" && traceSteps ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="min-h-9"
-                            // aria-disabled keeps keyboard focus on the
-                            // button at the first and last step.
-                            aria-disabled={traceStep === 0}
-                            onClick={() => {
-                              if (traceStep > 0) setTraceStep(traceStep - 1);
-                            }}
-                          >
-                            Previous step
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="min-h-9"
-                            aria-disabled={traceStep >= traceSteps.length - 1}
-                            onClick={() => {
-                              if (traceStep < traceSteps.length - 1)
-                                setTraceStep(traceStep + 1);
-                            }}
-                          >
-                            Next step
-                          </Button>
-                        </>
-                      ) : null}
-                      {canvasNotice === "trace" ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="min-h-9"
-                          onClick={onBackToTest}
-                        >
-                          Back to result
-                        </Button>
-                      ) : null}
                       <Button
                         size="sm"
                         variant="ghost"
                         className="min-h-9"
                         onClick={() => {
-                          if (canvasNotice === "trace")
-                            graphRef.current?.clearTrace();
                           setCanvasNotice(null);
                         }}
                       >
-                        {canvasNotice === "trace" ? "Clear" : "Dismiss"}
+                        Dismiss
                       </Button>
                     </span>
                   </div>
@@ -2666,11 +2642,7 @@ export function Designer({
                   ) : null}
                   <SandboxCanvas
                     keyboardShortcutsEnabled={shortcutsEnabled}
-                    onTraceCleared={() =>
-                      setCanvasNotice((current) =>
-                        current === "trace" ? null : current,
-                      )
-                    }
+                    onTraceCleared={() => setCanvasNotice(null)}
                     state={projected}
                     layout={design.layout ?? compactDefaultLayout}
                     graphRef={graphRef}

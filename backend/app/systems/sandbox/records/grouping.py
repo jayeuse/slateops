@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.config.development import is_relaxed_development
 from app.systems.access.users.models import User
 from app.systems.sandbox.designs.date_values import parse_datetime
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.display import FieldDisplayResolver
 from app.systems.sandbox.records.models import Record
@@ -45,20 +46,21 @@ def _group_value(value: Any) -> str | None:
 
 
 def _typed_group_value(field: Field, value: str) -> Any:
+    kind = effective_type(field)
     try:
-        if field.type in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
+        if kind in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
             numeric = Decimal(value)
             if numeric.is_finite():
                 return numeric
-        elif field.type == FieldType.DATE:
+        elif kind == FieldType.DATE:
             parsed_date = date.fromisoformat(value)
             if parsed_date.isoformat() == value:
                 return parsed_date
-        elif field.type == FieldType.DATETIME:
+        elif kind == FieldType.DATETIME:
             parsed_datetime = parse_datetime(value)
             if parsed_datetime is not None:
                 return parsed_datetime
-        elif field.type == FieldType.BOOLEAN:
+        elif kind == FieldType.BOOLEAN:
             if value in {"true", "false"}:
                 return value == "true"
         else:

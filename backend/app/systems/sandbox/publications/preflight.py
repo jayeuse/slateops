@@ -1,7 +1,7 @@
 """Document-only publication blockers that prevent persistence failures."""
 
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from app.systems.sandbox.fields.validation import validate_module_schema
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.publications.rules import (
+    _field_key,
     _field_type,
     operational_config,
     relationship_metadata,
@@ -127,6 +128,61 @@ def live_name_blockers(
                     code="module_name_conflict",
                     message="Active module name is already in use within this department",
                     target_id=module.id,
+                )
+            )
+    bound_live_module_ids: dict[str, UUID] = {}
+    for module in document.design.modules:
+        binding = bindings["module"].get(module.id)
+        if module.closed or binding is None or binding.module_id is None:
+            continue
+        bound_live_module_ids[module.id] = binding.module_id
+    candidate_field_names: set[tuple[UUID, str]] = set()
+    for module in document.design.modules:
+        live_module_id = bound_live_module_ids.get(module.id)
+        if live_module_id is None or module.closed:
+            continue
+        for field in module.fields:
+            if not field.closed:
+                candidate_field_names.add((live_module_id, field.name))
+    for relationship in document.design.relationships:
+        live_module_id = bound_live_module_ids.get(relationship.source_module_id)
+        if live_module_id is not None:
+            candidate_field_names.add((live_module_id, relationship.name))
+    live_unbound_names: dict[UUID, set[str]] = {}
+    if candidate_field_names:
+        for live_field in db.scalars(
+            select(Field).where(
+                tuple_(Field.module_id, Field.name).in_(candidate_field_names),
+                Field.is_deleted.is_(False),
+                Field.added_by_department_id.is_not(None),
+            )
+        ).all():
+            live_unbound_names.setdefault(live_field.module_id, set()).add(live_field.name)
+    for module in document.design.modules:
+        if module.closed:
+            continue
+        live_module_id = bound_live_module_ids.get(module.id)
+        unbound_names = live_unbound_names.get(live_module_id) if live_module_id else None
+        if not unbound_names:
+            continue
+        for field in module.fields:
+            if not field.closed and field.name in unbound_names:
+                blockers.append(
+                    PublicationBlocker(
+                        code="field_name_conflict",
+                        message="Rename this field or the field added in OpenView",
+                        target_id=_field_key(module.id, field.id),
+                    )
+                )
+    for relationship in document.design.relationships:
+        live_module_id = bound_live_module_ids.get(relationship.source_module_id)
+        unbound_names = live_unbound_names.get(live_module_id) if live_module_id else None
+        if unbound_names and relationship.name in unbound_names:
+            blockers.append(
+                PublicationBlocker(
+                    code="field_name_conflict",
+                    message="Rename this field or the field added in OpenView",
+                    target_id=relationship.id,
                 )
             )
     return blockers

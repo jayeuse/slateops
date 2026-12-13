@@ -250,6 +250,7 @@ class NotificationKind(StrEnum):
     COMMS_DIRECT = "comms-direct"
     COMMS_THREAD_REPLY = "comms-thread-reply"
     COMMS_KEYWORD = "comms-keyword"
+    AUTOMATION_NOTICE = "automation-notice"
 
 
 class InAppNotification(BaseModel):
@@ -292,7 +293,9 @@ class InAppNotification(BaseModel):
             "(kind = 'access-changed' AND subject_type = 'user' AND work_id IS NULL "
             "AND subject_id = recipient_id) OR "
             "(kind IN ('comms-mention','comms-direct','comms-thread-reply','comms-keyword') "
-            "AND subject_type = 'comms_message' AND work_id IS NULL AND org_id IS NOT NULL)",
+            "AND subject_type = 'comms_message' AND work_id IS NULL AND org_id IS NOT NULL) OR "
+            "(kind = 'automation-notice' AND subject_type = 'automation_run' "
+            "AND work_id IS NULL AND org_id IS NOT NULL)",
             name="ck_in_app_notifications_reference",
         ),
         UniqueConstraint("work_id", "recipient_id", name="uq_in_app_notifications_work_recipient"),
@@ -303,6 +306,13 @@ class InAppNotification(BaseModel):
             "subject_id",
             unique=True,
             postgresql_where=text("subject_type = 'comms_message'"),
+        ),
+        Index(
+            "uq_in_app_notifications_automation_recipient",
+            "subject_id",
+            "recipient_id",
+            unique=True,
+            postgresql_where=text("kind = 'automation-notice'"),
         ),
         Index("ix_in_app_notifications_recipient_created", "recipient_id", "created_at", "id"),
         Index(

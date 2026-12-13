@@ -102,7 +102,7 @@ def _purchase_total(order_index: int, product_count: int) -> int:
 def _invoice_total(index: int) -> int:
     if index == 0:
         return 12_000
-    if index < PINNED:  # Named invoice cases and the threshold trigger use these totals.
+    if index < PINNED:  # Named invoice cases and the threshold automation use these totals.
         return 1_000 + (index * 137) % 10_000
     return int(long_tail_amount(random.Random(f"harbor:invoice_total:{index}"), INVOICE_TOTAL))
 

@@ -44,6 +44,7 @@ const fieldTypeSchema = z.enum([
   "datetime",
   "select",
   "user",
+  "calculated",
 ]);
 
 const fieldReferenceSchema = z

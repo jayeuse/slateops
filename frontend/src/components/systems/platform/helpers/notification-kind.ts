@@ -71,6 +71,12 @@ export function notificationPresentation(
       href = null;
       actionLabel = "";
       break;
+    case "automation-notice":
+      label = `Automation: ${item.automationName}`;
+      // A reader cannot open the rules page, so the notice opens the record it is about.
+      href = `/openview?section=views&module=${item.moduleId}&record=${item.recordId}`;
+      actionLabel = "Open record";
+      break;
   }
   const timeLabel =
     item.kind === "post-publish"

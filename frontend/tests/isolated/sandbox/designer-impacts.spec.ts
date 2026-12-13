@@ -69,18 +69,13 @@ for (const row of [
   });
 }
 
-// S26: a field deletes at once with Undo unless a trigger step or a linked
-// field uses it; then the review shows what the delete affects.
+// S26: a field deletes at once with Undo unless a linked field uses it;
+// then the review shows what the delete affects.
 for (const row of [
   {
     name: "a field nothing uses deletes at once",
     field: "sandbox-field:sample-customers:sample-field-Email",
     review: false,
-  },
-  {
-    name: "a field a trigger condition uses needs review",
-    field: "sandbox-field:sample-requests:sample-field-Priority",
-    review: true,
   },
   {
     name: "a field a relationship links needs review",

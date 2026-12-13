@@ -1,5 +1,6 @@
 import { ApiError, getApiFieldErrors } from "@/lib/api";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import { formatGuardRefusalMessage } from "../adapters/guards-api";
 import type {
   OpenViewDataSourceField,
   OpenViewRecord,
@@ -81,19 +82,22 @@ export function inPlaceCommit(
 /**
  * The `data` of one in-place PATCH (DR-2.4): every active field of the
  * complete catalog with its stored value, as the Edit save sends unchanged
- * fields, and the one changed value.
+ * fields, and the one changed value. A calculated field never appears: its
+ * key is read-only on the server (D6).
  */
 export function inPlacePatchData(
-  fields: readonly Pick<OpenViewDataSourceField, "id">[],
+  fields: readonly Pick<OpenViewDataSourceField, "id" | "type">[],
   stored: Record<string, unknown>,
   fieldId: string,
   value: unknown,
 ): Record<string, unknown> {
   return Object.fromEntries(
-    fields.map((field) => [
-      field.id,
-      field.id === fieldId ? value : (stored[field.id] ?? null),
-    ]),
+    fields
+      .filter((field) => field.type !== "calculated")
+      .map((field) => [
+        field.id,
+        field.id === fieldId ? value : (stored[field.id] ?? null),
+      ]),
   );
 }
 
@@ -154,6 +158,8 @@ export function inPlaceFailure(
 ): InPlaceFailure {
   if (error instanceof ApiError && error.status === 412)
     return { kind: "conflict" };
+  const guardMessage = formatGuardRefusalMessage(error);
+  if (guardMessage) return { kind: "field", message: guardMessage };
   if (error instanceof ApiError && error.status === 422) {
     const fieldMessages = getApiFieldErrors(error);
     const own = fieldMessages[fieldId]?.[0];
@@ -223,6 +229,8 @@ export function deleteUndoFailure(
     error.message === "Record is not deleted"
   )
     return { kind: "already-restored" };
+  const guardMessage = formatGuardRefusalMessage(error);
+  if (guardMessage) return { kind: "refused", message: guardMessage };
   if (
     error instanceof ApiError &&
     (error.status === 422 || error.code === "record_validation_failed")

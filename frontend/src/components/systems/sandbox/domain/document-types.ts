@@ -1,8 +1,8 @@
 import type { DepartmentSetup, FieldConfig, FieldTypeName } from "./model";
 
 /** The Sandbox document format version that this client reads and writes. */
-export const SANDBOX_DOCUMENT_SCHEMA_VERSION = 4;
-/** Shown when a file or saved design uses a format before version 4. */
+export const SANDBOX_DOCUMENT_SCHEMA_VERSION = 5;
+/** Shown when a file or saved design uses a format before version 5. */
 export const SANDBOX_OLDER_FORMAT_MESSAGE =
   "This design uses an older format and cannot be opened.";
 
@@ -12,12 +12,7 @@ export const SANDBOX_DOCUMENT_LIMITS = {
   modules: 500,
   fields: 5_000,
   relationships: 1_000,
-  triggers: 500,
-  scenarios: 500,
-  recordsPerScenario: 5_000,
   fieldMappings: 1_000,
-  conditionsPerTrigger: 20,
-  actionsPerTrigger: 20,
   versions: 50,
   nameCharacters: 80,
   textCharacters: 1_000,
@@ -74,78 +69,6 @@ export type SandboxFieldReference = {
   fieldId: string;
   relationshipId?: string;
 };
-export type SandboxValueSource =
-  | { kind: "literal"; value: SandboxFieldValue }
-  | ({ kind: "field-reference" } & SandboxFieldReference);
-export type SandboxTriggerEvent =
-  | { kind: "record-created"; moduleId: string }
-  | { kind: "field-changed"; moduleId: string; fieldId: string }
-  | {
-      kind: "threshold-crossed";
-      moduleId: string;
-      fieldId: string;
-      operator: SandboxComparisonOperator;
-      value: SandboxValueSource;
-    }
-  | {
-      kind: "schedule";
-      /** Absent only in imported legacy documents. New authoring always sets it. */
-      moduleId?: string;
-      frequency: "daily" | "weekly";
-      time: string;
-      weekday?: number;
-    };
-export type SandboxComparisonOperator = ">" | ">=" | "<" | "<=" | "=" | "!=";
-export type SandboxTriggerCondition = {
-  id: string;
-  field: SandboxFieldReference;
-  operator: SandboxComparisonOperator;
-  value: SandboxValueSource;
-};
-export type SandboxTriggerAction =
-  | { id: string; kind: "notification"; message: string }
-  | { id: string; kind: "channel-message"; channel: string }
-  | { id: string; kind: "assign-task"; assignee: string }
-  | {
-      id: string;
-      kind: "set-field";
-      target: SandboxFieldReference;
-      value: SandboxValueSource;
-    }
-  | {
-      id: string;
-      kind: "create-record";
-      moduleId: string;
-      values: Array<{ fieldId: string; value: SandboxValueSource }>;
-    };
-export type SandboxTrigger = {
-  id: string;
-  name: string;
-  enabled: boolean;
-  priority: number;
-  trigger: SandboxTriggerEvent;
-  conditionGroup: {
-    operator: "all" | "any";
-    conditions: SandboxTriggerCondition[];
-  };
-  actions: SandboxTriggerAction[];
-};
-export type SandboxSyntheticRecord = {
-  id: string;
-  moduleId: string;
-  values: Record<string, SandboxFieldValue>;
-};
-export type SandboxScenarioLink = {
-  relationshipId: string;
-  sourceRecordId: string;
-  targetRecordId: string;
-};
-export type SandboxScenarioTemplate = {
-  id: string;
-  name: string;
-  records: SandboxSyntheticRecord[];
-  links: SandboxScenarioLink[];
-};
 export type SandboxDocumentDesign = {
   departments: SandboxDocumentDepartment[];
   modules: SandboxDocumentModule[];
@@ -156,18 +79,16 @@ export type SandboxVersionSnapshot = {
   id: string;
   label: string;
   kind: "checkpoint" | "published" | "imported";
-  document: Omit<SandboxDocumentV4, "kind" | "schemaVersion" | "versions">;
+  document: Omit<SandboxDocument, "kind" | "schemaVersion" | "versions">;
   published: boolean;
   date: string;
   note?: string;
 };
-export type SandboxDocumentV4 = {
+export type SandboxDocument = {
   kind: "slateops-sandbox";
   schemaVersion: typeof SANDBOX_DOCUMENT_SCHEMA_VERSION;
   design: SandboxDocumentDesign;
-  triggers: SandboxTrigger[];
-  scenarios: SandboxScenarioTemplate[];
   versions?: SandboxVersionSnapshot[];
 };
 export type SandboxDocumentParseResult =
-  { ok: true; document: SandboxDocumentV4 } | { ok: false; error: string };
+  { ok: true; document: SandboxDocument } | { ok: false; error: string };

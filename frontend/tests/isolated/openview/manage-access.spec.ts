@@ -80,3 +80,18 @@ test("Dashboards can be created only in departments managed by a department row"
   expect(managedDepartmentIds(manager)).toEqual(new Set([inventory]));
   expect(managedDepartmentIds(member([], "admin"))).toBe("all");
 });
+
+test("calculated fields require department-level manage or admin (module-only manage is denied)", () => {
+  const moduleOnlyManager = member([
+    { departmentId: inventory, moduleId: prices, level: "manage" },
+  ]);
+  const departmentManager = member([
+    { departmentId: inventory, moduleId: null, level: "manage" },
+  ]);
+  const admin = member([], "admin");
+
+  expect(canManageOpenView(moduleOnlyManager, inventory)).toBe(false);
+  expect(canManageOpenView(moduleOnlyManager, inventory, prices)).toBe(true);
+  expect(canManageOpenView(departmentManager, inventory)).toBe(true);
+  expect(canManageOpenView(admin, inventory)).toBe(true);
+});

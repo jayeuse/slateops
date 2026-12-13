@@ -37,6 +37,7 @@ test("each department's Dashboard row opens its home dashboard, read once per mo
   await expect(group.getByRole("link")).toHaveText([
     "Dashboard",
     "Announcements",
+    "Automations",
     "Equipment",
     "Quality checks",
   ]);

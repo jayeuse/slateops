@@ -509,7 +509,7 @@ The message names the edition, the limit and the next step ([limits.py:34-56](..
 | Create or import records | Records in a module | In the dialog ([record-create-dialog.tsx:161](../../frontend/src/components/systems/openview/components/record-create-dialog.tsx#L161); [record-import-failure.ts:20](../../frontend/src/components/systems/platform/helpers/record-import-failure.ts#L20)) |
 | Create, import or copy a sheet | Sheets, rows in a sheet | In the dialog ([sheet-lists.tsx:112](../../frontend/src/components/systems/openview/components/sheet-lists.tsx#L112); [sheet-import-dialog.tsx:139](../../frontend/src/components/systems/openview/components/sheet-import-dialog.tsx#L139); [sheet-copy-dialogs.tsx:69](../../frontend/src/components/systems/openview/components/sheet-copy-dialogs.tsx#L69)) |
 | Add a row in the sheet grid | Rows in a sheet | "The row could not be added. Try again." ([sheet-page.tsx:493](../../frontend/src/components/systems/openview/components/sheet-page.tsx#L493)) |
-| Publish a Sandbox draft that adds a department, a module or, on Desk, a trigger | Published departments, modules in a department, automations | "We could not confirm this change. Your password and note are still here so you can try again." ([review-publish-dialog.tsx:247](../../frontend/src/components/systems/sandbox/components/review-publish-dialog.tsx#L247), [410](../../frontend/src/components/systems/sandbox/components/review-publish-dialog.tsx#L410); [limits.py:157-170](../../backend/app/systems/manage/licensing/limits.py#L157)) |
+| Publish a Sandbox draft that adds a department or a module | Published departments, modules in a department, automations | "We could not confirm this change. Your password and note are still here so you can try again." ([review-publish-dialog.tsx:247](../../frontend/src/components/systems/sandbox/components/review-publish-dialog.tsx#L247), [410](../../frontend/src/components/systems/sandbox/components/review-publish-dialog.tsx#L410); [limits.py:157-170](../../backend/app/systems/manage/licensing/limits.py#L157)) |
 
 The grid and the publish dialog do not name the limit. If you see one of those two messages, compare your use with the limits in section 5.2.
 
@@ -519,12 +519,12 @@ The grid and the publish dialog do not name the limit. If you see one of those t
 - OpenView dashboards
 - OpenView reports
 - The Boards Gantt view
-- The Sandbox **Triggers** section
+- Automation rules in OpenView (the module **Automations** tab)
 - The Manage **Audit** tab
 
 Sources: [edition-preview.tsx:21-46](../../frontend/src/components/systems/shared/components/edition-preview.tsx#L21), [68](../../frontend/src/components/systems/shared/components/edition-preview.tsx#L68); [spec ED-11](../specs/editions.md#acceptance-criteria).
 
-In the Sandbox, the feature name is "Automations". The installation owner sees **See editions and prices**. Another administrator sees "Ask the installation owner to upgrade to Office." ([edition-preview.tsx:76-86](../../frontend/src/components/systems/shared/components/edition-preview.tsx#L76)). On Desk, triggers do not run. Audit recording continues ([spec ED-7](../specs/editions.md#acceptance-criteria)).
+Automation rules are an Office feature. The installation owner sees **See editions and prices**. Another administrator sees "Ask the installation owner to upgrade to Office." ([edition-preview.tsx:76-86](../../frontend/src/components/systems/shared/components/edition-preview.tsx#L76)). On Desk, automation rules do not run. Audit recording continues ([spec ED-7](../specs/editions.md#acceptance-criteria)).
 
 **Get below a limit.** Use one of these ways:
 

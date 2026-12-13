@@ -48,7 +48,7 @@ Before OpenComms, every visible control does real, durable, server-authorized wo
 
 ## 10. After Tier 1
 
-The order is Tier 2, then OpenComms, then later work. "Tier 4" holds: trigger actions beyond "Set field", triggers that follow relationship links, notification preferences and digests, presence, conversation search, email delivery of reports, and in-place backup restore if the installer is not ready earlier.
+The order is Tier 2, then OpenComms, then later work. "Tier 4" holds: rule actions beyond "Set field", rules that follow relationship links, notification preferences and digests, presence, conversation search, email delivery of reports, and in-place backup restore if the installer is not ready earlier.
 
 ## Open items
 

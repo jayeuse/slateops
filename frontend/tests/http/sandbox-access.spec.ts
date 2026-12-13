@@ -83,8 +83,8 @@ test("an administrator whose Sandbox read fails on the server keeps Retry and se
   ).toHaveCount(0);
 });
 
-// The redesigned Test keeps the Sandbox for administrators only
-// (docs/specs/sandbox-ux-redesign.md, preserved S4).
+// The Sandbox belongs to administrators only. A legacy Test section
+// address shows the same notice for anyone else.
 for (const account of [
   { name: "a member with no group access", access: [] },
   {

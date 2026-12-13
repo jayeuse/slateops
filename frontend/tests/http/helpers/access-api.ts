@@ -1065,9 +1065,9 @@ export function expectNoWrites(api: Api): void {
  */
 export async function openAdvanced(sheet: Locator): Promise<void> {
   await openedSheet(sheet);
-  const trigger = sheet.getByRole("button", { name: /^Advanced/ });
-  await expect(trigger).toBeVisible();
-  if ((await trigger.getAttribute("aria-expanded")) !== "true")
-    await trigger.click();
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const opener = sheet.getByRole("button", { name: /^Advanced/ });
+  await expect(opener).toBeVisible();
+  if ((await opener.getAttribute("aria-expanded")) !== "true")
+    await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
 }

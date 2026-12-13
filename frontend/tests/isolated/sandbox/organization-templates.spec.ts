@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { parseSandboxDocument } from "../../../src/components/systems/sandbox/domain/document";
-import { SANDBOX_ORGANIZATION_TEMPLATES } from "../../../src/components/systems/sandbox/domain/templates";
+import {
+  SANDBOX_ORGANIZATION_TEMPLATES,
+  sandboxTemplateStats,
+} from "../../../src/components/systems/sandbox/domain/templates";
 
-test("organization templates are detailed valid v4 baselines", () => {
+test("AC-2: organization templates are detailed valid v5 structure baselines", () => {
   expect(SANDBOX_ORGANIZATION_TEMPLATES.map((template) => template.id)).toEqual(
     [
       "inventory-procurement",
@@ -54,17 +57,9 @@ test("organization templates are detailed valid v4 baselines", () => {
       ),
       `${template.name} contains a relationship that cannot be published`,
     ).toBe(true);
-    expect(
-      template.document.triggers.length,
-      template.name,
-    ).toBeGreaterThanOrEqual(3);
-    expect(
-      template.document.triggers.every(
-        (recordTrigger) => recordTrigger.enabled,
-      ),
-      template.name,
-    ).toBe(true);
-    expect(template.document.scenarios, template.name).toEqual([]);
+    // AC-2: applying an organization template holds structure only.
+    expect(template.document, template.name).not.toHaveProperty("triggers");
+    expect(template.document, template.name).not.toHaveProperty("scenarios");
   }
 });
 
@@ -79,29 +74,18 @@ test("template documents are isolated from consumer mutations", () => {
   expect(first.createDocument().design.departments[0]?.name).toBe(originalName);
 });
 
-test("template status triggers make a meaningful change", () => {
+// AC-2: the template dialog's counts come from these stats, which carry
+// structure counts only.
+test("AC-2: organization template stats carry structure counts only", () => {
   for (const template of SANDBOX_ORGANIZATION_TEMPLATES) {
-    let checked = 0;
-    for (const recordTrigger of template.document.triggers) {
-      for (const action of recordTrigger.actions) {
-        if (action.kind !== "set-field" || action.value.kind !== "literal")
-          continue;
-        checked += 1;
-        const actionValue = action.value.value;
-        const noOpCondition = recordTrigger.conditionGroup.conditions.find(
-          (condition) =>
-            condition.operator === "=" &&
-            condition.value.kind === "literal" &&
-            condition.field.moduleId === action.target.moduleId &&
-            condition.field.fieldId === action.target.fieldId &&
-            condition.value.value === actionValue,
-        );
-        expect(noOpCondition, `${template.name}: ${recordTrigger.name}`).toBe(
-          undefined,
-        );
-      }
-    }
-    expect(checked, template.name).toBeGreaterThanOrEqual(5);
+    const stats = sandboxTemplateStats(template);
+    expect(stats, template.name).not.toHaveProperty("triggers");
+    expect(Object.keys(stats).sort(), template.name).toEqual([
+      "departments",
+      "fields",
+      "modules",
+      "relationships",
+    ]);
   }
 });
 

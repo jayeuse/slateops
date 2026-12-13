@@ -1,7 +1,7 @@
-"""Plans of the trigger run and relationship lists, as the runtime reads them (K66, K67, C5, P1).
+"""Plans of the relationship list, as the runtime reads it (K66, K67, C5, P1).
 
-One large organization holds 20,000 runs and 20,000 links; a small one, written after it,
-holds one link and no runs, which is the K66 case. Pages and plan shape only (plan rules 9 and
+One large organization holds 20,000 links; a small one, written after it,
+holds one link, which is the K66 case. Pages and plan shape only (plan rules 9 and
 10). Parallel workers stay on, so the capped count shows the plan that `LIMIT 10001` invites
 at production volume (K64).
 """
@@ -21,7 +21,6 @@ from app.systems.access.users.models import User, UserRole
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_triggers.service import list_recent_runs
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from app.systems.sandbox.relationships.projection import list_relationships
@@ -35,17 +34,17 @@ from tests.migrations.audit_partition_support import (
     prepared_plan_pages,
 )
 from tests.migrations.plan_profiles import PROFILES, apply_profile
-from tests.sandbox_record_triggers.support import document_baseline, publish_trigger
+from tests.rbac.support import add_department, add_module, organization
 
 pytestmark = pytest.mark.integration
 
 ROWS = 20_000
 # A small organization's statements read a few index pages: about 35 for its one link, each
-# looked up by key. Without an index that leads with org_id, its trigger run list read every
-# run of the installation (345 and 700 pages here; 114,389 on development data, K66). The
+# looked up by key. Without an index that leads with org_id, its relationship list read every
+# link of the installation (345 and 700 pages here; 114,389 on development data, K66). The
 # same ceiling as the audit K10 test.
 SMALL_ORGANIZATION_PAGE_CEILING = 60
-TABLES = {"runs": "record_trigger_runs", "relationships": "relationship_edges"}
+TABLES = {"relationships": "relationship_edges"}
 # The largest page that the reads below ask for, with its extra row.
 PAGE_ROWS = 26
 # A deep cursor page reads one more index descent at most; offset 2,500 read 75,899 pages.
@@ -61,39 +60,18 @@ class _Lists:
     small_admin: UUID
 
 
-def _load(db: Session, module_id: UUID, definition_id: UUID, field_id: UUID) -> None:
-    """Records, then one event and one run for each record, and a link to each record."""
+def _load(db: Session, module_id: UUID, field_id: UUID) -> None:
+    """Records, then a link to each record."""
 
     values = {
         "org": db.get_one(Field, field_id).org_id, "module": module_id,
-        "definition": definition_id, "field": field_id, "rows": ROWS,
+        "field": field_id, "rows": ROWS,
     }
     db.connection().execute(
         text(
             "INSERT INTO public.records (id, org_id, module_id, data, created_at) "
             "SELECT gen_random_uuid(), :org, :module, '{}'::jsonb, "
             "  now() - make_interval(secs => step) FROM generate_series(0, :rows) AS step"
-        ),
-        values,
-    )
-    db.connection().execute(
-        text(
-            "INSERT INTO public.record_trigger_events (id, org_id, record_id, module_id, "
-            "  event_kind, changed_field_ids, \"values\", previous_values, depth, action_budget, "
-            "  state, attempt_count, next_attempt_at) "
-            "SELECT gen_random_uuid(), :org, records.id, :module, 'field-changed', '[]', '{}', "
-            "  '{}', 0, 100, 'succeeded', 1, now() "
-            "FROM public.records WHERE records.module_id = :module"
-        ),
-        values,
-    )
-    db.connection().execute(
-        text(
-            "INSERT INTO public.record_trigger_runs (id, org_id, event_id, trigger_id, state, "
-            "  details, created_at) "
-            "SELECT gen_random_uuid(), :org, events.id, :definition, 'skipped', '{}'::jsonb, "
-            "  events.created_at - make_interval(secs => row_number() OVER ()::int) "
-            "FROM public.record_trigger_events AS events WHERE events.module_id = :module"
         ),
         values,
     )
@@ -116,8 +94,8 @@ def lists() -> Iterator[_Lists]:
     with committed_history() as engines, AuditSession(
         bind=engines.owner, expire_on_commit=False
     ) as db:
-        document_baseline(db)
-        actor, module, _fields, definition = publish_trigger(db)
+        department = add_department(db)
+        module = add_module(db, department)
         field = Field(
             org_id=module.org_id, module_id=module.id, name="Link", type=FieldType.RELATIONSHIP,
             position=99, relationship_target_module_id=module.id,
@@ -125,7 +103,8 @@ def lists() -> Iterator[_Lists]:
         )
         db.add(field)
         db.flush()
-        _load(db, module.id, definition.id, field.id)
+        _load(db, module.id, field.id)
+        large_admin, _member = create_member(db, organization(db), UserRole.ADMIN.value)
         small = create_organization(db)
         small_admin, _member = create_member(db, small, UserRole.ADMIN.value)
         small_department = Department(org_id=small.id, department_name="Small")
@@ -150,7 +129,7 @@ def lists() -> Iterator[_Lists]:
             target_record_id=ends[1].id,
         ))
         db.commit()
-        world = _Lists(engines, module.org_id, small.id, actor.id, small_admin.id)
+        world = _Lists(engines, module.org_id, small.id, large_admin.id, small_admin.id)
         with engines.owner.begin() as connection:
             for table in ("records", *TABLES.values()):
                 connection.execute(text(f"ANALYZE public.{table}"))
@@ -197,10 +176,7 @@ def _plans(
 def _read(
     name: str, reader: UUID, *, cursor: str | None = None, limit: int = 25, offset: int = 0
 ) -> Callable[[Session], Any]:
-    if name == "runs":
-        return lambda db: list_recent_runs(
-            db, limit=min(limit, 20), offset=offset, cursor=cursor
-        )
+    assert name == "relationships"
     return lambda db: list_relationships(
         db,
         RelationshipListRequest(limit=limit, offset=offset, cursor=cursor),
@@ -215,10 +191,7 @@ def _cursor_after(world: _Lists, name: str, rows: int) -> str:
         scope_session(db, world.large)
         answer = _read(name, world.large_admin, limit=1, offset=rows - 1)(db)
         db.rollback()
-    if name == "runs":
-        cursor = answer.next_cursor
-    else:
-        cursor = answer[1].next_cursor
+    cursor = answer[1].next_cursor
     assert isinstance(cursor, str)
     return cursor
 
@@ -256,7 +229,7 @@ def test_the_first_page_of_each_list_reads_in_index_order_with_no_sort_p1(
     for org, reader in ((world.large, world.large_admin), (world.small, world.small_admin)):
         _count, page = _plans(world, org, TABLES[name], _read(name, reader), profile)
 
-        # The run list sorts its joined page rows (page ids first); never the list itself.
+        # The list never sorts itself; any sort stays within the joined page rows.
         sorted_rows = [
             sum(child["Actual Rows"] for child in node["Plans"])
             for node in plan_nodes(page)

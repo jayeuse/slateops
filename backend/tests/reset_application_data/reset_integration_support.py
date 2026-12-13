@@ -181,8 +181,9 @@ def insert_second_organization(cursor: Cursor) -> SecondOrganization:
         (second.user_id, second.org_id),
     )
     cursor.execute(
-        "INSERT INTO public.sandbox_documents (org_id, id, document, content_hash, byte_count) "
-        "VALUES (%s, %s, '{}'::jsonb, %s, 2)",
+        "INSERT INTO public.sandbox_documents "
+        "(org_id, id, schema_version, document, content_hash, byte_count) "
+        "VALUES (%s, %s, 5, '{}'::jsonb, %s, 2)",
         (second.org_id, uuid4(), "0" * 64),
     )
     cursor.execute(

@@ -159,8 +159,6 @@
   --canvas-dept-ink: #ecedea;
   --canvas-dept-name: var(--canvas-dept-ink);
   --canvas-module-fill: #6b5538;
-  /* Changed test rows sit on a darker base, so light type ink stays AA. */
-  --canvas-test-fill: color-mix(in srgb, var(--action) 20%, #453622);
   --canvas-module-frame: #8a6d48;
   --canvas-module-ink: #f3ede4;
   --canvas-row-rule: #7d6446;

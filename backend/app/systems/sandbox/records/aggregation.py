@@ -15,6 +15,7 @@ from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.checks import module_hidden
 from app.systems.access.users.models import User
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.aggregate_buckets import calendar_buckets, sql_bucket_start
 from app.systems.sandbox.records.display import FieldDisplayResolver
@@ -94,7 +95,7 @@ def _date_window_predicates(
     db: Session, field: Field, from_date: date, to_date: date
 ) -> tuple[ColumnElement[bool], ...]:
     date_expression = field_expression(field)
-    if field.type == FieldType.DATE:
+    if effective_type(field) == FieldType.DATE:
         return (date_expression >= from_date, date_expression <= to_date)
 
     timezone_name, workspace_timezone = _workspace_timezone(db, field.org_id)
@@ -168,7 +169,7 @@ def _date_series_aggregate(
     date_expression = field_expression(field)
     local_date = (
         date_expression
-        if field.type == FieldType.DATE
+        if effective_type(field) == FieldType.DATE
         else func.timezone(_workspace_timezone(db, field.org_id)[0], date_expression).cast(Date())
     )
     week_start = _workspace_week_start(db, field.org_id) if payload.bucket == "week" else "monday"

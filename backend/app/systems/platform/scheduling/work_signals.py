@@ -1,8 +1,8 @@
-"""Wake the scheduling worker and the trigger lanes of this process on committed work.
+"""Wake the scheduling worker and the automation lanes of this process on committed work.
 
 The process's invalidation listener (``platform/events/hub.py``) hands every NOTIFY payload
 here before the event hub sees it. A hint marks an organization for the scheduler's due
-probe, hands it to the trigger lanes, or both. A ``resync`` (a lost publish, more than 64
+probe, hands it to the automation lanes, or both. A ``resync`` (a lost publish, more than 64
 public events in one commit) and a listener (re)connect wake everything: work may have been
 committed while no listener heard it. Nothing here touches the database.
 """
@@ -16,17 +16,18 @@ from uuid import UUID
 
 from app.systems.platform.events.models import RESYNC_ENTITY, parse_invalidation_payload
 
-# A trigger lane hand-off: the organizations to claim in, or None for every organization.
+# An automation lane hand-off: the organizations to claim in, or None for every organization.
 Handoff = Callable[[frozenset[UUID] | None], None]
 
 WORK_SCHEDULED = "work_scheduled"
-WORK_TRIGGERS = "work_triggers"
+# The reported entity is ``work_events`` (D-T8).
+WORK_EVENTS = "work_events"
 # Audited entities whose change can make scheduled work due: posts publish through
 # ``scheduled_work``; an event or reminder (``board_event_reminders`` publishes as
 # ``board_events``) needs its next reminder occurrence materialized.
-_PROBE_ENTITIES = frozenset({WORK_SCHEDULED, WORK_TRIGGERS, "board_posts", "board_events"})
+_PROBE_ENTITIES = frozenset({WORK_SCHEDULED, WORK_EVENTS, "board_posts", "board_events"})
 _REMINDER_ENTITIES = frozenset({"board_events"})
-_TRIGGER_DEFINITIONS = "record_triggers"
+_AUTOMATION_DEFINITIONS = "automations"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +40,7 @@ class WorkWake:
 
 
 class WorkSignals:
-    """Thread-safe wake state shared by the listener, the scheduler and the trigger lanes."""
+    """Thread-safe wake state shared by the listener, the scheduler and the automation lanes."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -51,8 +52,8 @@ class WorkSignals:
         self._lanes: Handoff | None = None
         self._definitions: Handoff | None = None
 
-    def attach_triggers(self, lanes: Handoff, definitions: Handoff) -> None:
-        """Connect the trigger worker: claim work, and re-read schedule definitions."""
+    def attach_automations(self, lanes: Handoff, definitions: Handoff) -> None:
+        """Connect the automation worker: claim work, and re-read schedule definitions."""
 
         with self._lock:
             self._lanes = lanes
@@ -71,9 +72,9 @@ class WorkSignals:
         org_id = event.org_id
         if org_id is None:
             return
-        if event.entity == WORK_TRIGGERS:
-            self.hand_triggers(frozenset({org_id}))
-        if event.entity == _TRIGGER_DEFINITIONS:
+        if event.entity == WORK_EVENTS:
+            self.hand_automations(frozenset({org_id}))
+        if event.entity == _AUTOMATION_DEFINITIONS:
             self._hand(self._definitions, frozenset({org_id}))
         if event.entity in _PROBE_ENTITIES:
             self.mark(org_id, reminders=event.entity in _REMINDER_ENTITIES)
@@ -95,8 +96,8 @@ class WorkSignals:
                 self._reminders.add(org_id)
         self._wakeup.set()
 
-    def hand_triggers(self, organizations: frozenset[UUID] | None) -> None:
-        """Wake the trigger lanes for these organizations (None: every organization)."""
+    def hand_automations(self, organizations: frozenset[UUID] | None) -> None:
+        """Wake the automation lanes for these organizations (None: every organization)."""
 
         with self._lock:
             lanes = self._lanes

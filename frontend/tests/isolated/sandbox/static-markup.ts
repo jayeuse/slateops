@@ -72,3 +72,8 @@ export function staticMarkup<Props extends object>(
     "",
   );
 }
+
+/** The text of rendered markup, for assertions on what a reader sees. */
+export function markupText(html: string): string {
+  return html.split(/<[^>]+>/).join("");
+}

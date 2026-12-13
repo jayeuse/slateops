@@ -10,7 +10,7 @@ from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.sandbox.designs.models import SandboxDocument as SandboxDocumentRow
 from app.systems.sandbox.designs.schemas import DOCUMENT_SCHEMA_VERSION, SandboxDocument
 from app.systems.sandbox.designs.service import canonical_document
-from tests.sandbox_documents import sandbox_document_payload, trigger_payload
+from tests.sandbox_documents import sandbox_document_payload
 
 EMPTY_SANDBOX_DOCUMENT: dict[str, object] = {
     "kind": "slateops-sandbox",
@@ -21,8 +21,6 @@ EMPTY_SANDBOX_DOCUMENT: dict[str, object] = {
         "relationships": [],
         "layout": {},
     },
-    "triggers": [],
-    "scenarios": [],
 }
 
 
@@ -156,35 +154,5 @@ def sample_document() -> SandboxDocument:
                     "sample-customers": {"x": 208, "y": 344, "width": 280, "height": 168},
                 },
             },
-            triggers=[
-                trigger_payload(
-                    "sample-urgent", "Urgent request alert",
-                    enabled=True,
-                    priority=0,
-                    trigger={"kind": "record-created", "moduleId": "sample-requests"},
-                    condition_group={
-                        "operator": "all",
-                        "conditions": [
-                            {
-                                "id": "sample-urgent-priority",
-                                "field": {
-                                    "moduleId": "sample-requests",
-                                    "fieldId": "sample-field-requests-priority",
-                                },
-                                "operator": "=",
-                                "value": {"kind": "literal", "value": "Urgent"},
-                            }
-                        ],
-                    },
-                    actions=[
-                        {
-                            "id": "sample-urgent-notification",
-                            "kind": "notification",
-                            "message": "Send a notification",
-                        }
-                    ],
-                )
-            ],
-            scenarios=[],
         )
     )

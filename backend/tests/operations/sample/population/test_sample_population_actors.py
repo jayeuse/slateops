@@ -136,6 +136,7 @@ def _isolated_workflow(tmp_path, monkeypatch, missing=None, *, complete=False):
     )
     monkeypatch.setattr(workflow, "assert_empty_content", lambda *_args: None)
     monkeypatch.setattr(workflow, "_publish_sandbox", lambda *_args: None)
+    monkeypatch.setattr(workflow, "create_sample_automations", lambda *_args, **_kwargs: {})
     monkeypatch.setattr(
         workflow,
         "_catalogue",
@@ -183,7 +184,7 @@ def _isolated_workflow(tmp_path, monkeypatch, missing=None, *, complete=False):
                 records={}, edge_count=0, history_updates=0, history_skipped=[]
             ),
         )
-        monkeypatch.setattr(workflow, "exercise_record_triggers", lambda *_args: ([], []))
+        monkeypatch.setattr(workflow, "exercise_automations", lambda *_args: ([], []))
         monkeypatch.setattr(
             workflow,
             "finish_content",

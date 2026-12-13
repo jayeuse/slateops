@@ -66,6 +66,10 @@ type HarnessOptions = {
   singleSource?: boolean;
   occupiedTarget?: boolean;
   targetCount?: number;
+  /** One-based create calls the server refuses with a conflict. */
+  refusedCreates?: number[];
+  /** The link field holds at most one target. */
+  singleTarget?: boolean;
   otherDepartmentOffPage?: boolean;
   targetSourceOffPage?: boolean;
   homeSourceOffPage?: boolean;
@@ -451,7 +455,7 @@ async function installLinksApi(page: Page, options: HarnessOptions = {}) {
               is_deleted: false,
               position: 1,
               relationship_target_module_id: targetModuleId,
-              relationship_multiple_targets: true,
+              relationship_multiple_targets: !options.singleTarget,
               relationship_multiple_sources: !options.singleSource,
             },
             ...(options.handoverLink
@@ -517,6 +521,11 @@ async function installLinksApi(page: Page, options: HarnessOptions = {}) {
     if (url.pathname === "/api/relationships" && method === "POST") {
       state.createCount += 1;
       const mode = createModes[state.createCount - 1] ?? "success";
+      if (options.refusedCreates?.includes(state.createCount))
+        return route.fulfill({
+          status: 409,
+          json: { detail: "That link is not allowed." },
+        });
       const body = request.postDataJSON() as {
         field_id: string;
         source_record_id: string;
@@ -759,7 +768,8 @@ test("Cancel after a missing-link retry releases other Add and Remove controls",
   await expect(followUp.getByRole("textbox")).toHaveCount(0);
   const addHandover = handover.getByRole("button", { name: "Add link" });
   const removeHandover = handover
-    .getByRole("listitem")
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell") })
     .filter({ hasText: "Loading Bay handover visit" })
     .getByRole("button", { name: "Remove link" });
   await expect(addHandover).toBeEnabled();
@@ -901,15 +911,15 @@ test("a link to another department names that department beside the record", asy
 
   // The open record is in Field service; Service visits is in Dispatch.
   const followUp = linkField(page, "Follow-up visit");
-  await expect(followUp.getByRole("listitem")).toContainText(
-    "Loading Bay follow-up visitService visits · Dispatch",
-  );
+  await expect(
+    followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toContainText("Loading Bay follow-up visitService visits · Dispatch");
   const linkedFrom = page
     .getByRole("heading", { name: "Linked from", exact: true })
     .locator("xpath=ancestor::section[1]");
-  await expect(linkedFrom.getByRole("listitem")).toContainText(
-    "Loading Bay handover visitService visits · Dispatch",
-  );
+  await expect(
+    linkedFrom.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toContainText("Loading Bay handover visitService visits · Dispatch");
 
   const add = followUp.getByRole("button", { name: "Add link" });
   await add.click();
@@ -924,7 +934,9 @@ test("a link to another department names that department beside the record", asy
   await expect(search).toHaveCount(0);
   await expect(add).toBeFocused();
   expect(api.state.createCount).toBe(0);
-  await expect(followUp.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(1);
 });
 
 test("a link inside the record's department shows no department name", async ({
@@ -934,7 +946,9 @@ test("a link inside the record's department shows no department name", async ({
   await openLinksPanel(page);
 
   await expect(
-    linkField(page, "Follow-up visit").getByRole("listitem"),
+    linkField(page, "Follow-up visit")
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") }),
   ).toContainText("Loading Bay follow-up visitService visits");
   // The sheet's meta line names the record's own department; the links
   // panel does not repeat it.
@@ -975,14 +989,18 @@ test("incident links load later pages only on request", async ({ page }) => {
   const incoming = page
     .getByRole("heading", { name: "Linked from", exact: true })
     .locator("..");
-  await expect(incoming.getByRole("listitem")).toHaveCount(100);
+  await expect(
+    incoming.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(100);
   expect(
     api.state.relationshipRequests.filter((url) =>
       new URL(url).searchParams.has("cursor"),
     ),
   ).toHaveLength(0);
   await page.getByRole("button", { name: "Load more linked records" }).click();
-  await expect(incoming.getByRole("listitem")).toHaveCount(101);
+  await expect(
+    incoming.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(101);
   // The next page sends the cursor of the page before, not an offset.
   expect(
     api.state.relationshipRequests
@@ -1015,7 +1033,9 @@ test("a busy write beyond the visible incident page is checked by exact relation
     .getByRole("button", { name: "Load more linked records", exact: true })
     .click();
   await expect(
-    linkField(page, "Follow-up visit").getByRole("listitem"),
+    linkField(page, "Follow-up visit")
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") }),
   ).toContainText("Loading Bay follow-up visit");
   expect(api.state.createCount).toBe(1);
   expect(
@@ -1067,7 +1087,9 @@ test("link target search exposes an explicit continuation", async ({
   await followUp
     .getByRole("button", { name: "Search records", exact: true })
     .click();
-  await expect(followUp.getByRole("listitem")).toHaveCount(50);
+  await expect(
+    followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(50);
   expect(api.state.targetRequests).toEqual([0]);
   await followUp
     .getByRole("button", { name: "Load more records to link" })
@@ -1089,12 +1111,16 @@ test("a linked source and department beyond the first pages retain their labels"
   });
   await openLinksPanel(page);
   await expect(
-    linkField(page, "Follow-up visit").getByRole("listitem"),
+    linkField(page, "Follow-up visit")
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") }),
   ).toContainText("Service visits · Dispatch");
   await page.reload();
   await page.getByRole("tab", { name: "Linked records" }).click();
   await expect(
-    linkField(page, "Follow-up visit").getByRole("listitem"),
+    linkField(page, "Follow-up visit")
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") }),
   ).toContainText("Service visits · Dispatch");
 });
 
@@ -1403,4 +1429,160 @@ test("selected saved-view columns retain an off-page field label", async ({
   await expect(
     page.getByRole("cell", { name: "Preserve off-page value", exact: true }),
   ).toBeVisible();
+});
+
+async function openPicker(page: Page) {
+  await openLinksPanel(page);
+  const followUp = linkField(page, "Follow-up visit");
+  await followUp.getByRole("button", { name: "Add link" }).click();
+  await followUp
+    .getByRole("button", { name: "Search records", exact: true })
+    .click();
+  return followUp;
+}
+
+function pickerRows(followUp: Locator) {
+  return followUp
+    .getByRole("table", { name: "Records to link in Follow-up visit" })
+    .getByRole("row")
+    .filter({ has: followUp.page().getByRole("cell") });
+}
+
+test("LK-1 LK-2 the picker is a table and several picked records link in order", async ({
+  page,
+}) => {
+  const api = await installLinksApi(page, { targetCount: 5 });
+  const followUp = await openPicker(page);
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select all records on this page" }),
+  ).toBeVisible();
+  await expect(pickerRows(followUp)).toHaveCount(5);
+  await followUp
+    .getByRole("checkbox", { name: "Select Visit 1", exact: true })
+    .check();
+  await followUp
+    .getByRole("checkbox", { name: "Select Visit 3", exact: true })
+    .check();
+  await followUp
+    .getByRole("checkbox", { name: "Select Visit 2", exact: true })
+    .check();
+  await expect(followUp.getByText("3 selected")).toBeVisible();
+  await followUp.getByRole("button", { name: "Link 3 records" }).click();
+  await expect(
+    page.getByText("Linked 3 records in Follow-up visit."),
+  ).toBeVisible();
+  expect(api.state.createCount).toBe(3);
+  expect(
+    api.state.links.map((link) => link.target_record_id.slice(-1)),
+  ).toEqual(["1", "3", "2"]);
+  await expect(
+    followUp
+      .getByRole("table", { name: "Linked records in Follow-up visit" })
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(3);
+});
+
+test("LK-3 selection survives loading more records and Clear empties it", async ({
+  page,
+}) => {
+  await installLinksApi(page, { targetCount: 51 });
+  const followUp = await openPicker(page);
+  await followUp
+    .getByRole("checkbox", { name: "Select Visit 1", exact: true })
+    .check();
+  await followUp
+    .getByRole("button", { name: "Load more records to link" })
+    .click();
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select Visit 51", exact: true }),
+  ).toBeVisible();
+  await expect(followUp.getByText("1 selected")).toBeVisible();
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select Visit 1", exact: true }),
+  ).toBeChecked();
+  await followUp.getByRole("button", { name: "Clear" }).click();
+  await expect(followUp.getByText("1 selected")).toHaveCount(0);
+});
+
+test("LK-4 a refused link stops the run and keeps the rest selected", async ({
+  page,
+}) => {
+  const api = await installLinksApi(page, {
+    targetCount: 3,
+    refusedCreates: [2],
+  });
+  const followUp = await openPicker(page);
+  await followUp
+    .getByRole("checkbox", { name: "Select all records on this page" })
+    .check();
+  await followUp.getByRole("button", { name: "Link 3 records" }).click();
+  await expect(
+    followUp.getByText(/Linked 1 of 3\. Visit 2 could not be linked:/),
+  ).toBeVisible();
+  expect(api.state.createCount).toBe(2);
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select Visit 1", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select Visit 2", exact: true }),
+  ).toBeChecked();
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select Visit 3", exact: true }),
+  ).toBeChecked();
+  await expect(followUp.getByText("2 selected")).toBeVisible();
+});
+
+test("LK-5 a field that holds one target keeps a single choice", async ({
+  page,
+}) => {
+  await installLinksApi(page, { targetCount: 3, singleTarget: true });
+  const followUp = await openPicker(page);
+  await expect(followUp.getByRole("checkbox")).toHaveCount(0);
+  await expect(
+    followUp.getByRole("button", { name: "Link Visit 1", exact: true }),
+  ).toBeVisible();
+});
+
+test("LK-8 selecting all picks only the page and stops at the cap", async ({
+  page,
+}) => {
+  await installLinksApi(page, { targetCount: 51 });
+  const followUp = await openPicker(page);
+  await followUp
+    .getByRole("checkbox", { name: "Select all records on this page" })
+    .check();
+  await expect(followUp.getByText("50 selected")).toBeVisible();
+  await expect(
+    followUp.getByText("You can link up to 50 records at a time."),
+  ).toBeVisible();
+  await followUp
+    .getByRole("button", { name: "Load more records to link" })
+    .click();
+  await expect(
+    followUp.getByRole("checkbox", { name: "Select Visit 51", exact: true }),
+  ).toBeDisabled();
+});
+
+test("LK-9 at phone width the linking table stays inside the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installLinksApi(page, { targetCount: 3 });
+  const followUp = await openPicker(page);
+  await followUp
+    .getByRole("checkbox", { name: "Select Visit 1", exact: true })
+    .check();
+  const box = await followUp
+    .getByRole("checkbox", { name: "Select Visit 1", exact: true })
+    .locator("xpath=ancestor::label[1]")
+    .boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
 });

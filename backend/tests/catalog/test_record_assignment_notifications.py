@@ -8,7 +8,7 @@ from sqlalchemy import event, select
 from app.core.base_model import utc_now
 from app.systems.platform.scheduling.models import InAppNotification
 from app.systems.sandbox.fields.models import Field
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from tests.catalog.test_record_import_integration import _preview
 from tests.catalog.test_record_import_integration import world as world
@@ -146,7 +146,7 @@ def test_failed_csv_batch_rolls_back_first_assignment_notification(world, monkey
         original(db, record, previous=previous)
         if calls == 2:
             for event in db.new:
-                if isinstance(event, RecordTriggerEvent):
+                if isinstance(event, RecordEvent):
                     event.depth = -1
 
     payload = world.payload()

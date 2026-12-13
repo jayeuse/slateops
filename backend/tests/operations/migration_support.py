@@ -35,6 +35,58 @@ _LATER_COLUMNS = (
     ("users", "password_change_required_at"),
     ("memberships", "worksheets_released_at"),
 )
+# `Field` maps `added_by_department_id` and record reads join `calculated_values`, both from
+# c28d2ddb1bd8. The stub table stays empty, so reads see no calculated values.
+_LATER_FIELD_COLUMN = ("fields", "added_by_department_id", "uuid")
+_LATER_CALCULATED_TABLE = """
+CREATE TABLE IF NOT EXISTS public.calculated_values (
+    org_id uuid NOT NULL, record_id uuid NOT NULL, field_id uuid NOT NULL, value jsonb,
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (org_id, record_id, field_id)
+)
+"""
+_LATER_GUARDS_TABLE = """
+CREATE TABLE IF NOT EXISTS public.module_guards (
+    id uuid PRIMARY KEY, org_id uuid NOT NULL, module_id uuid NOT NULL,
+    added_by_department_id uuid, name varchar(120) NOT NULL, kind varchar(20) NOT NULL,
+    severity varchar(10) NOT NULL, match varchar(3) NOT NULL DEFAULT 'all',
+    conditions jsonb NOT NULL, required_field_id uuid, message varchar(200) NOT NULL,
+    enabled boolean NOT NULL DEFAULT true, repair jsonb, position integer NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz, is_deleted boolean NOT NULL DEFAULT false, performed_by uuid
+)
+"""
+_LATER_AUTOMATIONS_TABLE = """
+CREATE TABLE IF NOT EXISTS public.automations (
+    id uuid PRIMARY KEY, org_id uuid NOT NULL, module_id uuid NOT NULL,
+    added_by_department_id uuid, name varchar(120) NOT NULL,
+    enabled boolean NOT NULL DEFAULT false, enabled_by uuid,
+    when_kind varchar(24) NOT NULL, when_field_id uuid, when_condition jsonb,
+    match varchar(3) NOT NULL DEFAULT 'all', conditions jsonb NOT NULL DEFAULT '[]'::jsonb,
+    actions jsonb NOT NULL, repair jsonb, position integer NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz, is_deleted boolean NOT NULL DEFAULT false, performed_by uuid
+)
+"""
+_LATER_AUTOMATION_RUNS_TABLE = """
+CREATE TABLE IF NOT EXISTS public.automation_runs (
+    id uuid PRIMARY KEY, org_id uuid NOT NULL, event_id uuid NOT NULL,
+    automation_id uuid NOT NULL, record_id uuid NOT NULL, state varchar(16) NOT NULL,
+    message varchar(500), summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+)
+"""
+_LATER_AUTOMATION_POSTS_TABLE = """
+CREATE TABLE IF NOT EXISTS public.automation_posts (
+    id uuid PRIMARY KEY, org_id uuid NOT NULL, run_id uuid NOT NULL,
+    action_index integer NOT NULL, conversation_id uuid NOT NULL, author_id uuid NOT NULL,
+    client_key uuid NOT NULL, body text NOT NULL,
+    state varchar(16) NOT NULL DEFAULT 'pending', attempts integer NOT NULL DEFAULT 0,
+    next_attempt_at timestamptz NOT NULL DEFAULT now(), message_id uuid,
+    failure varchar(500), created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+)
+"""
 
 
 _LATER_LICENSE_TABLE = """
@@ -59,12 +111,26 @@ def add_later_user_column(owner: Engine) -> None:
                 text(f"ALTER TABLE public.{table} ADD COLUMN {column} timestamptz")
             )
         connection.execute(text(_LATER_LICENSE_TABLE))
+        table, column, kind = _LATER_FIELD_COLUMN
+        connection.execute(text(f"ALTER TABLE public.{table} ADD COLUMN {column} {kind}"))
+        connection.execute(text(_LATER_CALCULATED_TABLE))
+        connection.execute(text(_LATER_GUARDS_TABLE))
+        connection.execute(text(_LATER_AUTOMATIONS_TABLE))
+        connection.execute(text(_LATER_AUTOMATION_RUNS_TABLE))
+        connection.execute(text(_LATER_AUTOMATION_POSTS_TABLE))
 
 
 def drop_later_user_column(owner: Engine) -> None:
     """Undo `add_later_user_column` before the upgrade that adds the columns."""
     with owner.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS public.installation_licenses"))
+        connection.execute(text("DROP TABLE IF EXISTS public.automation_posts"))
+        connection.execute(text("DROP TABLE IF EXISTS public.automation_runs"))
+        connection.execute(text("DROP TABLE IF EXISTS public.automations"))
+        connection.execute(text("DROP TABLE IF EXISTS public.module_guards"))
+        connection.execute(text("DROP TABLE IF EXISTS public.calculated_values"))
+        table, column, _kind = _LATER_FIELD_COLUMN
+        connection.execute(text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}"))
         for table, column in _LATER_COLUMNS:
             connection.execute(
                 text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}")

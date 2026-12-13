@@ -15,12 +15,13 @@ from xlsxwriter.format import Format
 from xlsxwriter.utility import xl_range
 from xlsxwriter.worksheet import Worksheet
 
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records import export as export_rules
 from app.systems.sandbox.records.display import FieldDisplayResolver
 from app.systems.sandbox.records.export import ExportContext
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.records.query import RecordProjection
+from app.systems.sandbox.records.query import RecordProjection, projected_value
 from app.systems.sandbox.records.query_schemas import NUMERIC_FIELD_TYPES, ExportRequest
 
 # Cell content past this raw size cannot compress into MAX_BYTES in practice, so the
@@ -57,13 +58,13 @@ def data_format(workbook: Workbook, field: Field | None, *, banded: bool = False
     if banded:
         properties["bg_color"] = "#f1f5f9"
     if field is not None:
-        if field.type == FieldType.INTEGER:
+        if effective_type(field) == FieldType.INTEGER:
             properties["num_format"] = "0"
-        elif field.type == FieldType.DATE:
+        elif effective_type(field) == FieldType.DATE:
             properties["num_format"] = "yyyy-mm-dd"
-        elif field.type == FieldType.DATETIME:
+        elif effective_type(field) == FieldType.DATETIME:
             properties["num_format"] = "yyyy-mm-dd hh:mm:ss"
-        elif field.type == FieldType.LONG_TEXT:
+        elif effective_type(field) == FieldType.LONG_TEXT:
             properties["text_wrap"] = True
     return workbook.add_format(properties)
 
@@ -159,7 +160,11 @@ def encode_xlsx(
                     "Record ID"
                     if field is None
                     else field.name
-                    + (f" ({context.timezone})" if field.type == FieldType.DATETIME else "")
+                    + (
+                        f" ({context.timezone})"
+                        if effective_type(field) == FieldType.DATETIME
+                        else ""
+                    )
                     for field in columns
                 ]
                 widths = [min(48, max(12, len(header) + 2)) for header in headers]
@@ -172,7 +177,7 @@ def encode_xlsx(
                 totals = {
                     col: Decimal(0)
                     for col, field in enumerate(columns)
-                    if field is not None and field.type in NUMERIC_FIELD_TYPES
+                    if field is not None and effective_type(field) in NUMERIC_FIELD_TYPES
                 }
                 textual: set[int] = set()
                 for col, header in enumerate(headers):
@@ -189,7 +194,7 @@ def encode_xlsx(
                             str(record.id)
                             if field is None
                             else export_rules.xlsx_cell(
-                                record.data.get(str(field.id)), field, context.timezone, resolver
+                                projected_value(record, field), field, context.timezone, resolver
                             )
                         )
                         style = formats[col][int(payload.banded and count % 2 == 0)]

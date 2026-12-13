@@ -28,7 +28,7 @@ import {
 } from "../../../src/components/systems/sandbox/state/controller";
 import type { SandboxDocumentResponse } from "../../../src/components/systems/sandbox/state/api";
 import { SandboxCommandError } from "../../../src/components/systems/sandbox/state/commands";
-import type { SandboxDocumentV4 } from "../../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../../src/components/systems/sandbox/domain/document";
 import type { Design } from "../../../src/components/systems/sandbox/domain/model";
 import { documentTextField } from "../../helpers/sandbox-fixtures";
 
@@ -42,10 +42,10 @@ function run(
   return events.reduce(reduceSaveQueue, from);
 }
 
-function draft(): SandboxDocumentV4 {
+function draft(): SandboxDocument {
   return {
     kind: "slateops-sandbox",
-    schemaVersion: 4,
+    schemaVersion: 5,
     design: {
       departments: [{ id: "operations", name: "Operations", closed: false }],
       modules: [
@@ -64,26 +64,12 @@ function draft(): SandboxDocumentV4 {
         requests: { x: 24, y: 48, width: 280, height: 160 },
       },
     },
-    triggers: [
-      {
-        id: "notify",
-        name: "Notify",
-        enabled: true,
-        priority: 0,
-        trigger: { kind: "record-created", moduleId: "requests" },
-        conditionGroup: { operator: "all", conditions: [] },
-        actions: [
-          { id: "notify-action", kind: "notification", message: "Created" },
-        ],
-      },
-    ],
-    scenarios: [],
   };
 }
 
 function response(
   revision: number,
-  document: SandboxDocumentV4 = draft(),
+  document: SandboxDocument = draft(),
 ): SandboxDocumentResponse {
   return {
     revision,
@@ -253,14 +239,6 @@ test("only appended Build elements count as an add", () => {
         },
         { kind: "edit" },
       ],
-      [
-        "trigger change",
-        {
-          ...before,
-          rules: before.rules.map((rule) => ({ ...rule, enabled: false })),
-        },
-        { kind: "edit" },
-      ],
     ];
 
   for (const [label, next, expected] of rows)
@@ -293,12 +271,13 @@ test("the next request merges local adds onto the confirmed document and revisio
   const opened = openSandboxDocumentSession(response(1));
   const sent = addDepartment(opened, "finance", "Finance");
   const local = addDepartment(sent, "legal", "Legal");
-  // The server confirmed the first save and also normalized the trigger.
+  // The server confirmed the first save and also renamed a department,
+  // but the queued local design is the base of the next request.
   const stored = proposedSandboxDocument(sent);
-  stored.triggers = stored.triggers.map((item) => ({
-    ...item,
-    name: "Notify on create",
-  }));
+  stored.design.departments[1] = {
+    ...stored.design.departments[1]!,
+    name: "Finance team",
+  };
 
   const rebased = confirmQueuedSave(local, response(2, stored), true);
   const request = saveQueueRequest(rebased);
@@ -309,8 +288,6 @@ test("the next request merges local adds onto the confirmed document and revisio
     "Finance",
     "Legal",
   ]);
-  // The confirmed trigger is kept as stored, not rebuilt from the local rule.
-  expect(request.document.triggers).toEqual(stored.triggers);
   // Each add stays its own Undo step.
   expect(rebased.history.past).toHaveLength(2);
 });
@@ -365,7 +342,11 @@ test("the conflict keeps the local design with its queued adds", () => {
     "Finance",
     "Legal",
   ]);
-  expect(queued.triggers).toEqual(draft().triggers);
+  expect(queued.design.departments.map((item) => item.name)).toEqual([
+    "Operations",
+    "Finance",
+    "Legal",
+  ]);
   // Nothing queued: the request body is the local design.
   expect(saveQueueConflictDocument(sent, requestDocument, false)).toBe(
     requestDocument,

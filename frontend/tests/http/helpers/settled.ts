@@ -25,14 +25,14 @@ export async function openedSheet(sheet: Locator): Promise<Locator> {
 }
 
 /**
- * Waits for the panel that `trigger` opened to reach its full height. Until
+ * Waits for the panel that `opener` opened to reach its full height. Until
  * then the rows below it move down, so a press and its release can land on
  * different rows. Rows inside a sidebar panel stay still: `overflow-clip`
  * keeps the panel from scrolling, which app-shell.spec.ts proves without this
  * helper.
  */
-export async function openedPanel(trigger: Locator): Promise<void> {
-  await expect(trigger).toHaveAttribute("aria-controls", /.+/);
-  const panel = await trigger.getAttribute("aria-controls");
-  await entered(trigger.page().locator(`[id="${panel}"]`));
+export async function openedPanel(opener: Locator): Promise<void> {
+  await expect(opener).toHaveAttribute("aria-controls", /.+/);
+  const panel = await opener.getAttribute("aria-controls");
+  await entered(opener.page().locator(`[id="${panel}"]`));
 }

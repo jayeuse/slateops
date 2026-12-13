@@ -1,6 +1,8 @@
 # Sample packs: natural data and the remaining packs
 
+
 > **Status: done (2026-10-31), PR #70, #71, #73.** P0 in PR #70; P1–P4 and the concurrency fixes in PR #71; P5 (all seven Large packs as permanent development data, and one-pack removal) in PR #73. Compacted on 2026-11-26 (TASK-0130). Full text: `git show 731947c9:docs/specs/sample-pack-realism.md`.
+> **Note (2026-12-13, PR #156):** the rule-authoring and Test parts of this spec are superseded: PR #156 retired them ([removal](../plans/trigger-removal.md)). The rest (Build, History, publish) still stands.
 
 ## Outcome
 
@@ -95,7 +97,7 @@ Findings from live runs, with their fix and test in the full text.
 | F16 | Fixed (C7): one invalidation publisher thread per process; a lost update becomes a `resync`. |
 | F17 | Fixed (C1): two confirmations by one administrator never deadlock. |
 | F18 | Fixed (C2): a short Auth outage keeps the session (503 with `Retry-After`). |
-| F19 | Fixed (C4): `TRIGGER_WORKERS` lanes run trigger events, keeping per-record order. |
+| F19 | Fixed (C4): `AUTOMATION_WORKERS` lanes run automation events, keeping per-record order. |
 | F20 | Fixed (C10): rate-limit bucket cleanup uses `SKIP LOCKED`. |
 | F21 | Fixed (T3, tooling): session security event readback is bounded by the end of population. |
 | F22 | Fixed (T4, tooling): the Chart control check allows a planned archive and restore. |

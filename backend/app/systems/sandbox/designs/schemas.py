@@ -28,7 +28,6 @@ from app.systems.sandbox.designs.field_schemas import (
     FiniteNumber,
     Name,
     Text,
-    TypedValue,
     VersionLabel,
 )
 from app.systems.sandbox.designs.field_schemas import (
@@ -50,12 +49,12 @@ from app.systems.sandbox.designs.field_schemas import (
     UserFieldConfig as UserFieldConfig,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 4
+DOCUMENT_SCHEMA_VERSION: Final = 5
 OLDER_FORMAT_MESSAGE: Final = "This design uses an older format and cannot be opened."
 
 
 class SandboxBindingResponse(StrictModel):
-    kind: Literal["department", "module", "field", "relationship", "trigger"]
+    kind: Literal["department", "module", "field", "relationship"]
     sandbox_id: ID
     parent_sandbox_id: ID | None
     live_id: UUID
@@ -116,151 +115,6 @@ class LayoutBox(StrictModel):
     height: Annotated[float, Field(gt=0, le=100_000)]
 
 
-class FieldReference(StrictModel):
-    module_id: ID = Field(alias="moduleId")
-    field_id: ID = Field(alias="fieldId")
-    relationship_id: ID | None = Field(default=None, alias="relationshipId")
-
-
-class LiteralValue(StrictModel):
-    kind: Literal["literal"]
-    value: TypedValue
-
-
-class FieldReferenceValue(FieldReference):
-    kind: Literal["field-reference"]
-
-
-TriggerValue = Annotated[LiteralValue | FieldReferenceValue, Field(discriminator="kind")]
-
-
-class RecordCreatedTrigger(StrictModel):
-    kind: Literal["record-created"]
-    module_id: ID = Field(alias="moduleId")
-
-
-class FieldChangedTrigger(StrictModel):
-    kind: Literal["field-changed"]
-    module_id: ID = Field(alias="moduleId")
-    field_id: ID = Field(alias="fieldId")
-
-
-class ThresholdCrossedTrigger(StrictModel):
-    kind: Literal["threshold-crossed"]
-    module_id: ID = Field(alias="moduleId")
-    field_id: ID = Field(alias="fieldId")
-    operator: Literal[">", ">=", "<", "<=", "=", "!="]
-    value: TriggerValue
-
-
-class ScheduleTrigger(StrictModel):
-    kind: Literal["schedule"]
-    module_id: ID = Field(alias="moduleId")
-    frequency: Literal["daily", "weekly"]
-    time: Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
-    weekday: Annotated[int, Field(ge=1, le=7)] | None = None
-
-    @model_validator(mode="after")
-    def _weekly_requires_weekday(self) -> ScheduleTrigger:
-        if self.frequency == "weekly" and self.weekday is None:
-            raise ValueError("weekly schedules require weekday")
-        return self
-
-
-TriggerEvent = Annotated[
-    RecordCreatedTrigger | FieldChangedTrigger | ThresholdCrossedTrigger | ScheduleTrigger,
-    Field(discriminator="kind"),
-]
-
-
-class TriggerCondition(StrictModel):
-    id: ID
-    field: FieldReference
-    operator: Literal[">", ">=", "<", "<=", "=", "!="]
-    value: TriggerValue
-
-
-class ConditionGroup(StrictModel):
-    operator: Literal["all", "any"]
-    conditions: list[TriggerCondition] = Field(max_length=20)
-
-
-class NotificationAction(StrictModel):
-    id: ID
-    kind: Literal["notification"]
-    message: Text
-
-
-class ChannelMessageAction(StrictModel):
-    id: ID
-    kind: Literal["channel-message"]
-    channel: Text
-
-
-class AssignTaskAction(StrictModel):
-    id: ID
-    kind: Literal["assign-task"]
-    assignee: Text
-
-
-class SetFieldAction(StrictModel):
-    id: ID
-    kind: Literal["set-field"]
-    target: FieldReference
-    value: TriggerValue
-
-
-class CreateRecordValue(StrictModel):
-    field_id: ID = Field(alias="fieldId")
-    value: TriggerValue
-
-
-class CreateRecordAction(StrictModel):
-    id: ID
-    kind: Literal["create-record"]
-    module_id: ID = Field(alias="moduleId")
-    values: list[CreateRecordValue] = Field(max_length=5_000)
-
-
-TriggerAction = Annotated[
-    NotificationAction
-    | ChannelMessageAction
-    | AssignTaskAction
-    | SetFieldAction
-    | CreateRecordAction,
-    Field(discriminator="kind"),
-]
-
-
-class TriggerDocument(StrictModel):
-    id: ID
-    name: Name
-    enabled: bool = True
-    priority: int = Field(default=0, ge=-10_000, le=10_000)
-    trigger: TriggerEvent
-    condition_group: ConditionGroup = Field(alias="conditionGroup")
-    actions: list[TriggerAction] = Field(min_length=1, max_length=20)
-
-
-class ScenarioRecord(StrictModel):
-    id: ID
-    module_id: ID = Field(alias="moduleId")
-    values: dict[ID, TypedValue] = Field(default_factory=dict, max_length=5_000)
-
-
-class ScenarioLink(StrictModel):
-    relationship_id: ID = Field(alias="relationshipId")
-    source_record_id: ID = Field(alias="sourceRecordId")
-    target_record_id: ID = Field(alias="targetRecordId")
-
-
-class ScenarioDocument(StrictModel):
-    id: ID
-    name: Name
-    records: list[ScenarioRecord] = Field(default_factory=list, max_length=5_000)
-    links: list[ScenarioLink] = Field(default_factory=list, max_length=5_000)
-
-
 class DesignDocument(StrictModel):
     departments: list[DepartmentDocument] = Field(default_factory=list, max_length=100)
     modules: list[ModuleDocument] = Field(default_factory=list, max_length=500)
@@ -276,13 +130,11 @@ class DesignDocument(StrictModel):
 
 class SandboxSnapshot(StrictModel):
     design: DesignDocument
-    triggers: list[TriggerDocument] = Field(default_factory=list, max_length=500)
-    scenarios: list[ScenarioDocument] = Field(default_factory=list, max_length=500)
 
 
 class SandboxDocument(SandboxSnapshot):
     kind: Literal["slateops-sandbox"]
-    schema_version: Literal[4] = Field(alias="schemaVersion")
+    schema_version: Literal[5] = Field(alias="schemaVersion")
 
     @model_validator(mode="before")
     @classmethod

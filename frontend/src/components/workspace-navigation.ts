@@ -39,8 +39,6 @@ const workspaceNavigationDefinitions = [
     defaultItem: "build",
     items: [
       { id: "build", label: "Build" },
-      { id: "triggers", label: "Triggers" },
-      { id: "test", label: "Test" },
       { id: "history", label: "History" },
     ],
   },
@@ -125,9 +123,11 @@ const workspaceNavigationDefinitions = [
 const openViewRecordIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const sandboxLegacySections: Readonly<Record<string, string>> = {
   designer: "build",
-  trigger: "triggers",
-  simulation: "test",
-  preview: "test",
+  trigger: "build",
+  triggers: "build",
+  simulation: "build",
+  preview: "build",
+  test: "build",
   versions: "history",
 };
 
@@ -276,7 +276,7 @@ function sectionFor(
   if (matched) return matched.id;
   if (definition.id === "access" && params.has("user")) return "people";
   if (requested !== null) return definition.defaultItem;
-  if (definition.id === "sandbox" && params.has("rule")) return "triggers";
+  if (definition.id === "sandbox" && params.has("rule")) return "build";
   if (definition.id === "platform") {
     if (hash === "#account") return "account";
     if (hash === "#notifications") return "notifications";
@@ -596,6 +596,11 @@ export function currentNavigationKey(
     searchParams.get("section") === "dashboards"
   )
     return `openview:dashboard:${searchParams.get("department") ?? ""}`;
+  if (
+    definition.id === "openview" &&
+    searchParams.get("section") === "automations"
+  )
+    return `openview:automations:${searchParams.get("department") ?? ""}`;
   if (definition.id === "openview" && section === "views")
     return `openview:module:${searchParams.get("module") ?? ""}`;
   // Each board is its own place, so the fill glides between them.

@@ -211,7 +211,7 @@ export function checkTimeText(
 }
 
 /** A person's "Check again", or the 60-second and focus refresh. */
-export type CheckTrigger = "person" | "background";
+export type CheckSource = "person" | "background";
 /** What follows the check time: "This is the latest check" or "No change". */
 export type CheckSuffix = "latest" | "no-change" | null;
 export type StatusCheck = {
@@ -281,17 +281,17 @@ function sameParts(left: StatusCheck, right: StatusCheck): boolean {
 export function nextCheckSuffix({
   previous,
   next,
-  trigger,
+  source,
   suffix,
 }: {
   previous: StatusCheck | null;
   next: StatusCheck;
-  trigger: CheckTrigger;
+  source: CheckSource;
   suffix: CheckSuffix;
 }): CheckSuffix {
   if (!previous) return null;
   const sameTime = previous.checked_at === next.checked_at;
-  if (trigger === "background") return sameTime ? suffix : null;
+  if (source === "background") return sameTime ? suffix : null;
   if (sameTime) return "latest";
   return sameParts(previous, next) ? "no-change" : null;
 }
@@ -300,17 +300,17 @@ export function nextCheckSuffix({
 export function checkAnnouncement({
   previous,
   next,
-  trigger,
+  source,
   time,
 }: {
   previous: StatusCheck | null;
   next: StatusCheck;
-  trigger: CheckTrigger;
+  source: CheckSource;
   time: string;
 }): string {
   if (!previous) return "";
   const headline = systemHeadline(next.parts).sentence;
-  if (trigger === "background")
+  if (source === "background")
     return headline === systemHeadline(previous.parts).sentence ? "" : headline;
   if (previous.checked_at === next.checked_at)
     return `This is the latest check, from ${time}. ${headline}`;
@@ -682,7 +682,7 @@ export function storageText(
 // Block 4, Installation (S5-C6, D18).
 
 export type WorkerKey =
-  | "record_triggers"
+  | "automations"
   | "report_scheduling"
   | "comms_jobs"
   | "provider_signout"
@@ -701,7 +701,7 @@ export type InstallationStatus = {
 
 /** D18.2: always this order, each named by what it does. */
 export const WORKER_LABELS: readonly [WorkerKey, string][] = [
-  ["record_triggers", "Record triggers"],
+  ["automations", "Automations"],
   ["report_scheduling", "Scheduled reports"],
   ["comms_jobs", "OpenComms jobs"],
   ["provider_signout", "Sign-out cleanup"],

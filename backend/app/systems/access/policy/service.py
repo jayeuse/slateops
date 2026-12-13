@@ -123,6 +123,29 @@ def group_member_ids(db: Session, group_id: UUID) -> list[UUID]:
         raise unavailable(db) from error
 
 
+def live_group_ids(db: Session, user_id: UUID) -> frozenset[UUID]:
+    """Live group IDs for ``user_id`` in the bound organization."""
+
+    org_id = bound_organization(db)
+    try:
+        return frozenset(
+            db.scalars(
+                select(GroupMember.group_id)
+                .join(Group, Group.id == GroupMember.group_id)
+                .where(
+                    GroupMember.org_id == org_id,
+                    Group.org_id == org_id,
+                    GroupMember.user_id == user_id,
+                    GroupMember.is_deleted.is_(False),
+                    Group.is_deleted.is_(False),
+                )
+                .order_by(GroupMember.group_id)
+            ).all()
+        )
+    except SQLAlchemyError as error:
+        raise unavailable(db) from error
+
+
 def group_member_map(db: Session, group_ids: Iterable[UUID]) -> dict[UUID, list[UUID]]:
     result: dict[UUID, list[UUID]] = {}
     ids = tuple(group_ids)

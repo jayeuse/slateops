@@ -53,6 +53,8 @@ from app.systems.openview.worksheets.structure import (
     SheetSelectColumn,
     WorksheetStructure,
 )
+from app.systems.sandbox.calculated.models import CalculatedValue
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 
@@ -185,6 +187,27 @@ def hidden_column(key: str) -> ColumnProjection:
     )
 
 
+def _calculated_lookup_value(source: Field, link: "Link") -> Expression:
+    """A calculated source's stored value, keyed by the linked record (spec 7).
+
+    The correlated read follows the target's row: with no link the target is NULL,
+    so the value is NULL too. The row's organization scopes the value table.
+    """
+
+    stored = (
+        select(CalculatedValue.value)
+        .where(
+            CalculatedValue.org_id == WorksheetRow.org_id,
+            CalculatedValue.record_id == link.target,
+            CalculatedValue.field_id == source.id,
+        )
+        .scalar_subquery()
+    )
+    # Element 0 of a one-element array is an indexed JSONB expression, which has the
+    # ``astext`` accessor that ``_number`` and ``_scalar_text`` need (a bare subquery has not).
+    return func.jsonb_build_array(stored, type_=JSONB)[0]
+
+
 def _lookup(db: Session, key: str, column: SheetLookupColumn, link: "Link",
             target_module: UUID) -> ColumnProjection:
     source = db.get(Field, column.lookup.fieldId)
@@ -203,8 +226,11 @@ def _lookup(db: Session, key: str, column: SheetLookupColumn, link: "Link",
     sorted_text = text
     numeric = False
     if live and source is not None:
-        raw = link.data[str(source.id)]
-        kind = FieldType(source.type)
+        kind = effective_type(source)
+        if source.type == FieldType.CALCULATED:
+            raw = _calculated_lookup_value(source, link)
+        else:
+            raw = link.data[str(source.id)]
         if kind is FieldType.SELECT:
             options = {
                 option["id"]: option["label"] for option in source.config.get("options", [])

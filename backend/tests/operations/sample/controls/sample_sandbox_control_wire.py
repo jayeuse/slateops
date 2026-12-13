@@ -107,7 +107,6 @@ class SandboxControlWire(VersionPruneWire):
         self.history = _HistoryView(self)
         self.lifecycle = _SharedLifecycleWire(self)
         self.controls_started = False
-        self.tests, self.created_test_ids = {}, []
         self.control_checkpoint_id, self.import_checkpoint_id = None, None
         self.history_mode, self.history_export_calls = False, 0
         self.history_export_state = None
@@ -139,51 +138,6 @@ class SandboxControlWire(VersionPruneWire):
             response.headers["X-Request-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"
         return response
-
-    def _tests(self, request):
-        path, method = request.url.path, request.method
-        if path == "/api/sandbox/tests" and method == "POST":
-            body = json.loads(request.content)
-            vector = self.dataset.test_vectors[len(self.tests)]
-            assert body == {
-                "expectedRevision": self.revision,
-                "moduleId": self.dataset.module_ids[vector.module_key],
-                "values": vector.values,
-                "event": vector.event,
-                "triggerIds": list(vector.trigger_ids),
-            }
-            test_id = str(uuid4())
-            if self.controls_started:
-                self.created_test_ids.append(test_id)
-            self.tests[test_id] = {
-                "id": test_id,
-                "input": {"moduleId": body["moduleId"], "values": body["values"]},
-                "event": body["event"],
-                "triggerIds": body["triggerIds"],
-                "result": {"values": {}, "routes": [], "triggerTraces": [], "issues": []},
-            }
-            return httpx.Response(201, json=self.tests[test_id])
-        if path == "/api/sandbox/tests" and method == "DELETE":
-            assert self.tests
-            self.tests.clear()
-            return httpx.Response(204)
-        if path == "/api/sandbox/tests" and method == "GET":
-            assert dict(request.url.params) == {"limit": "100", "offset": "0"}
-            items = list(self.tests.values())
-            return httpx.Response(
-                200,
-                json={
-                    "items": items,
-                    "limit": 100,
-                    "offset": 0,
-                    "count": len(items),
-                    "total": len(items),
-                    "hasMore": False,
-                },
-            )
-        if path.startswith("/api/sandbox/tests/") and method == "GET":
-            return httpx.Response(200, json=self.tests[path.rsplit("/", 1)[1]])
-        return None
 
     def _history_export(self, request):
         flag = request.url.params.get("includeVersions")
@@ -252,9 +206,6 @@ class SandboxControlWire(VersionPruneWire):
 
     def route(self, request, request_id):
         method, path = request.method, request.url.path
-        tests = self._tests(request)
-        if tests is not None:
-            return tests
         if not self.controls_started:
             return super().route(request, request_id)
         if self.history_mode and path == "/api/sandbox/export" and method == "GET":

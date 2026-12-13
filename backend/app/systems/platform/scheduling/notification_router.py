@@ -31,6 +31,12 @@ from app.systems.comms.notifications import (
     CommsNotificationResponse,
     current_references,
 )
+from app.systems.platform.scheduling.automation_notifications import (
+    AutomationNoticeDetail,
+    AutomationNoticeNotificationResponse,
+    automation_notice_details,
+    build_automation_notice,
+)
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     NotificationKind,
@@ -150,6 +156,7 @@ NotificationItem = Annotated[
     | InvitationAcceptedNotificationResponse
     | SandboxPublishedNotificationResponse
     | AccessChangedNotificationResponse
+    | AutomationNoticeNotificationResponse
     | CommsNotificationResponse,
     Field(discriminator="kind"),
 ]
@@ -196,6 +203,7 @@ def _response(
     reminder_events: dict[UUID, BoardEvent] | None = None,
     record_modules: dict[UUID, UUID] | None = None,
     sandbox_sequences: dict[UUID, int] | None = None,
+    automation_notices: dict[UUID, AutomationNoticeDetail] | None = None,
 ) -> NotificationItem:
     common = dict(
         id=notification.id,
@@ -206,6 +214,10 @@ def _response(
         subject_type=notification.subject_type,
         subject_id=notification.subject_id,
     )
+    if notification.kind == NotificationKind.AUTOMATION_NOTICE:
+        return build_automation_notice(
+            db, notification, user=user, work=work, details=automation_notices
+        )
     if notification.kind in COMMS_KINDS:
         refs = (comms_references if comms_references is not None
                 else current_references(db, user, [notification.id]))
@@ -407,20 +419,18 @@ def list_notifications(
             if item.kind == NotificationKind.SANDBOX_PUBLISHED
         },
     )
-    comms_references = current_references(
-        db, user, [item.id for item in result.items if item.kind in COMMS_KINDS],
+    comms_refs = current_references(
+        db, user, [i.id for i in result.items if i.kind in COMMS_KINDS]
+    )
+    auto_notices = automation_notice_details(
+        db, {i.subject_id for i in result.items if i.kind == NotificationKind.AUTOMATION_NOTICE}
     )
     items = [
         _response(
-            db,
-            item,
-            work,
-            user=user,
-            comms_references=comms_references,
-            post_board_ids=post_board_ids,
-            reminder_events=reminder_events,
-            record_modules=record_modules,
-            sandbox_sequences=sandbox_sequences,
+            db, item, work, user=user, comms_references=comms_refs,
+            post_board_ids=post_board_ids, reminder_events=reminder_events,
+            record_modules=record_modules, sandbox_sequences=sandbox_sequences,
+            automation_notices=auto_notices,
         )
         for item, work in page_entries
     ]

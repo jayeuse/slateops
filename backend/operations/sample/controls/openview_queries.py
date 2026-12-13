@@ -163,21 +163,14 @@ def make_control_action(
     )
 
 
-def triggered_modules(dataset: SampleDataset) -> set[str]:
-    triggers = dataset.document.get("triggers", [])
-    if not isinstance(triggers, list):
-        raise ValueError("OpenView control plan found invalid authored triggers")
-    module_keys = {server_id: key for key, server_id in dataset.module_ids.items()}
-    result: set[str] = set()
-    for row in triggers:
-        if not isinstance(row, Mapping):
-            continue
-        trigger = row.get("trigger")
-        if isinstance(trigger, Mapping) and isinstance(trigger.get("moduleId"), str):
-            module_key = module_keys.get(trigger["moduleId"])
-            if module_key:
-                result.add(module_key)
-    return result
+def automation_modules(dataset: SampleDataset) -> set[str]:
+    """Modules with a kept sample automation that fires during control runs."""
+    return {
+        item.module_key
+        for item in dataset.organization.generators.build_automations(
+            dataset.organization, dataset.seed, dataset.field_ids
+        )
+    }
 
 
 def record_templates(dataset: SampleDataset) -> dict[str, SampleRecord]:
@@ -228,23 +221,23 @@ def control_modules(
 ) -> tuple[ModuleSpec, ModuleSpec, ModuleSpec, SampleEdge]:
     modules = _modules(dataset.organization)
     templates = record_templates(dataset)
-    triggered = triggered_modules(dataset)
+    automated = automation_modules(dataset)
     lifecycle_module = next(
         (
             module
             for module in dataset.organization.catalog.modules
-            if module.key not in triggered
+            if module.key not in automated
             and module.key in templates
             and any(field.key == "name" for field in module.fields)
         ),
         None,
     )
     if lifecycle_module is None:
-        raise ValueError("OpenView record lifecycle control needs a trigger-free pack module")
+        raise ValueError("OpenView record lifecycle control needs an automation-free pack module")
     for relation in dataset.organization.catalog.relationships:
         if relation.cardinality not in {"one-to-many", "many-to-many"}:
             continue
-        if relation.source in triggered or relation.target in triggered:
+        if relation.source in automated or relation.target in automated:
             continue
         edge = next(
             (
@@ -257,7 +250,7 @@ def control_modules(
         source, target = templates.get(relation.source), templates.get(relation.target)
         if edge is not None and source is not None and target is not None:
             return lifecycle_module, modules[relation.source], modules[relation.target], edge
-    raise ValueError("OpenView relationship control needs a trigger-free authored relationship")
+    raise ValueError("OpenView relationship control needs an automation-free authored relationship")
 
 
 def _query_action(

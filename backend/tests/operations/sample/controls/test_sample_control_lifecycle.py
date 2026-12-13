@@ -63,8 +63,6 @@ def _route(request: httpx.Request) -> tuple[str, str]:
     path = request.url.path
     if re.fullmatch(r"/api/sandbox/versions/[0-9a-f-]{36}", path):
         path = "/api/sandbox/versions/{version_id}"
-    if re.fullmatch(r"/api/sandbox/tests/[0-9a-f-]{36}", path):
-        path = "/api/sandbox/tests/{run_id}"
     for resource, parameter in (
         ("fields", "field"),
         ("modules", "module"),
@@ -143,7 +141,7 @@ def _route(request: httpx.Request) -> tuple[str, str]:
         ),
     ],
 )
-def test_sandbox_controls_use_ui_shapes_and_recreate_exact_test_vectors(
+def test_sandbox_controls_use_ui_shapes_and_complete_version_work(
     tmp_path: Path, pack_key: str, fault: str
 ) -> None:
     dataset = _dataset(pack_key)
@@ -302,12 +300,10 @@ def test_sandbox_controls_use_ui_shapes_and_recreate_exact_test_vectors(
             validate_history_export_reads(export_result["history_export_reads"], ADMIN_ID)
             <= actual_read_ids
         )
-        assert counts["sandbox_test_runs_verified"] == len(dataset.test_vectors)
         assert counts["sandbox_temporary_versions_removed"] == 2
         assert (
             wire.import_checkpoint_id is not None and wire.import_checkpoint_id not in wire.history
         )
-        assert len(wire.created_test_ids) == len(dataset.test_vectors)
         observed = {_route(request) for request in requests}
         assert CONTROL_ROUTES <= observed
         assert lifecycle.document == dataset.document

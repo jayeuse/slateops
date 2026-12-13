@@ -13,7 +13,7 @@ from app.systems.access.policy.models import AccessLevel
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.platform.scheduling.models import InAppNotification
 from app.systems.sandbox.fields.models import Field
-from app.systems.sandbox.record_triggers.models import RecordTriggerEvent
+from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from tests.catalog.record_batch_support import batch_world as batch_world
 from tests.catalog.record_batch_support import create, item, submit
@@ -38,9 +38,9 @@ def _updates(db, row_id):
 def _events(db, row_id):
     return list(
         db.scalars(
-            select(RecordTriggerEvent).where(
-                RecordTriggerEvent.record_id == UUID(row_id),
-                RecordTriggerEvent.event_kind == "field-changed",
+            select(RecordEvent).where(
+                RecordEvent.record_id == UUID(row_id),
+                RecordEvent.event_kind == "field-changed",
             )
         )
     )
@@ -249,9 +249,9 @@ def test_batch_constraint_failure_rolls_back_only_that_item_and_its_notification
         original(db, record, previous=previous, fields=fields, readers=readers)
         if str(record.id) == rejected["id"]:
             for event in db.scalars(
-                select(RecordTriggerEvent).where(
-                    RecordTriggerEvent.record_id == record.id,
-                    RecordTriggerEvent.event_kind == "field-changed",
+                select(RecordEvent).where(
+                    RecordEvent.record_id == record.id,
+                    RecordEvent.event_kind == "field-changed",
                 )
             ):
                 event.depth = -1

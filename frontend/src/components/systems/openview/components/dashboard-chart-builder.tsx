@@ -99,6 +99,7 @@ import {
   type WidgetKind,
 } from "../domain/dashboard-grid";
 import { widgetTitle } from "../domain/dashboard-widget-text";
+import { openViewEffectiveFieldType } from "../domain/record-display";
 import { ChartFilterControls } from "./chart-filter-controls";
 import { DashboardSavedCharts } from "./dashboard-saved-charts";
 import { PreviewCard } from "./dashboard-preview-card";
@@ -879,7 +880,8 @@ function KindRows({
           {
             id: current.nextFilterId,
             fieldId: field.id,
-            expectedType: field.type,
+            // The server compares the effective type, never "calculated" (D6).
+            expectedType: openViewEffectiveFieldType(field),
             operator: "eq",
             value: "",
             original: null,

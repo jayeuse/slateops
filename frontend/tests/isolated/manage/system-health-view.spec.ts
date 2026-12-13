@@ -482,8 +482,8 @@ const ownerInstallation: InstallationBlock = {
   database: "1.4 GB",
   workers: [
     {
-      key: "record_triggers",
-      label: "Record triggers",
+      key: "automations",
+      label: "Automations",
       state: "running",
       word: "Running",
       detail: null,
@@ -531,7 +531,7 @@ test("S5-C6: the installation owner reads Installation between Your organization
     ">Installation</h2>",
     ">Database size</dt>",
     ">1.4 GB<",
-    ">Record triggers</dt>",
+    ">Automations</dt>",
     "</svg>Running</span>",
     ">Scheduled reports</dt>",
     "</svg>Not seen since 10:42 AM</span>",

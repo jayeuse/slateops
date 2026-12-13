@@ -27,7 +27,7 @@ SIZE_FRESH = timedelta(minutes=10)
 RUNNING_WITHIN = timedelta(minutes=3)
 BACKUP_RUNNER_WITHIN = timedelta(minutes=5)
 SIGNAL_WORKERS: tuple[WorkerKey, ...] = (
-    "record_triggers", "report_scheduling", "comms_jobs", "provider_signout",
+    "automations", "report_scheduling", "comms_jobs", "provider_signout",
 )
 
 
@@ -75,7 +75,8 @@ def installation_status(
         database_bytes=sample[0] if sample is not None else None,
         database_measured_at=sample[1] if sample is not None else None,
         workers=[
-            *(_worker(key, seen.get(key), current, RUNNING_WITHIN) for key in SIGNAL_WORKERS),
+            *(_worker(key, seen.get(key), current, RUNNING_WITHIN)
+              for key in SIGNAL_WORKERS),
             _worker("backup_runner", runner_seen, current, BACKUP_RUNNER_WITHIN),
         ],
     )

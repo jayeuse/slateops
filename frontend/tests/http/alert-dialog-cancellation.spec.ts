@@ -2,7 +2,7 @@ import { expect, test } from "./helpers/test";
 import { alertDialogFixtureBundle } from "./helpers/alert-dialog-bundle";
 
 // Current product flows control their own open prop and do not exercise this
-// important generic primitive contract. Use its real DOM/trigger behavior.
+// important generic primitive contract. Use its real DOM opener behavior.
 test("an uncontrolled AlertDialog honors a caller-cancelled opening", async ({
   page,
 }) => {

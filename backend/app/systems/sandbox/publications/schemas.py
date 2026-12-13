@@ -29,10 +29,11 @@ class PublicationRequest(StrictModel):
 
 class PublicationChange(StrictModel):
     kind: Literal[
-        "department", "module", "field", "relationship", "trigger",
-        "group", "dashboard", "board", "category", "channel",
+        "department", "module", "field", "relationship",
+        "group", "dashboard", "board", "category", "channel", "calculated_field", "guard",
+        "automation",
     ]
-    action: Literal["create", "update", "close", "reopen"]
+    action: Literal["create", "update", "close", "reopen", "needs_repair"]
     sandbox_id: str = Field(alias="sandboxId", min_length=1, max_length=1_000)
     # A derived group's label adds " managers · manage" to a department name (BE-SD2).
     label: str = Field(min_length=1, max_length=200)
@@ -49,7 +50,6 @@ class PublicationCounts(StrictModel):
     modules: int = 0
     fields: int = 0
     relationships: int = 0
-    triggers: int = 0
     groups: int = 0
     dashboards: int = 0
     boards: int = 0

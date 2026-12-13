@@ -102,8 +102,9 @@ def test_population_writes_v2_metadata_and_keeps_all_existing_keys(
         "actor_ids",
         "content_counts",
         "people",
-        "trigger_evidence",
+        "automation_evidence",
         "mutation_evidence",
+        "automation_ids",
         "observed",
         "stage",
         "failure",
@@ -156,7 +157,7 @@ def test_verification_rebuilds_the_recorded_run_for_both_manifest_versions(
         "verify_rejections",
         "_people_issues",
         "verify_configuration",
-        "_verify_triggers",
+        "verify_automations",
     ):
         monkeypatch.setattr(verifier, name, lambda *_args, **_kwargs: ({}, []))
     monkeypatch.setattr(

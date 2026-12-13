@@ -29,6 +29,12 @@ import type {
   OpenViewRecord,
 } from "../adapters/views-api";
 import {
+  recordGuardWarnings,
+  recordSaveErrorMessage,
+  referenceableSaveError,
+} from "../adapters/guards-api";
+import { RecordGuardWarnings } from "../../shared/components/record-sheet";
+import {
   deleteOpenViewRecord,
   getOpenViewRecord,
   isStaleRecordSave,
@@ -124,6 +130,11 @@ type RecordDetailsControlsProps = {
   /** The read-only field list. */
   children: ReactNode;
   onChanged: (message: string) => void;
+  /**
+   * The record a successful write returned (Edit save, in-place change):
+   * the page shows its values at once, before its reread lands (D6).
+   */
+  onSaved?: (record: OpenViewRecord) => void;
   /** Reports whether the edit form is open, so the dialog can guard it. */
   onEditingChange?: (editing: boolean) => void;
   /** The sheet header's place for Edit and the record menu (OD7). */
@@ -176,6 +187,7 @@ export function RecordDetailsControls({
   onLoadMoreFields,
   children,
   onChanged,
+  onSaved,
   onEditingChange,
   actionsSlot,
   menuItems,
@@ -408,11 +420,13 @@ export function RecordDetailsControls({
     setPending("save");
     setError("");
     try {
-      await updateOpenViewRecord({
+      const saved = await updateOpenViewRecord({
         recordId: record.id,
         revision: editing.source.updatedAt,
         data,
       });
+      // The response's values (calculated included) show before the reread.
+      onSaved?.(saved);
       setEditing(null);
       onChanged("Record saved.");
       focusEditButton();
@@ -425,8 +439,9 @@ export function RecordDetailsControls({
         if (Object.keys(errors).length > 0) focusFirstInvalid();
         if (Object.keys(errors).length === 0)
           setError(
-            apiErrorMessage(caught, "The record could not be saved."),
-            caught,
+            recordSaveErrorMessage(caught, "The record could not be saved."),
+            // A refused save is not a failure to report: no reference line.
+            referenceableSaveError(caught),
           );
       }
     } finally {
@@ -475,6 +490,8 @@ export function RecordDetailsControls({
         revision: seen.updatedAt,
         data: inPlacePatchData(fields, source.data, field.id, value),
       });
+      // The response's values (calculated included) show before the reread.
+      onSaved?.(saved);
       dispatchInPlace({
         type: "saved",
         record: saved,
@@ -840,6 +857,7 @@ export function RecordDetailsControls({
           }}
         >
           {metadataGuard}
+          <RecordGuardWarnings warnings={recordGuardWarnings(editing.source)} />
           {editing.stale ? (
             <Alert role="alert" variant="destructive">
               <p className="font-medium">

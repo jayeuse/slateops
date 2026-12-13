@@ -17,7 +17,7 @@ from operations.sample.client import SampleClient
 from operations.sample.controls.comms_content_verification import verify_content_runs
 from operations.sample.controls.comms_search import verify_search_runs
 from operations.sample.controls.comms_settings import verify_settings_runs
-from operations.sample.controls.verification import configuration_mappings, verify_controls
+from operations.sample.controls.verification import verify_controls
 from operations.sample.packs.interface import OrganizationPack
 from operations.sample.packs.registry import default_pack, get_pack
 from operations.sample.packs.types import SampleProfile
@@ -27,6 +27,10 @@ from operations.sample.population.administrator import ADMINISTRATOR_KEY, admini
 from operations.sample.population.content import verify_content
 from operations.sample.population.people import _people
 from operations.sample.scenario import build_dataset
+from operations.sample.verification.automations import (
+    automation_evidence_issues as automation_evidence_issues,
+)
+from operations.sample.verification.automations import verify_automations
 from operations.sample.verification.configuration import verify_configuration
 from operations.sample.verification.core import (
     SampleVerificationError,
@@ -37,10 +41,6 @@ from operations.sample.verification.history import verify_history
 from operations.sample.verification.isolation import roster_logins, verify_isolation
 from operations.sample.verification.rejections import verify_rejections
 from operations.sample.verification.route_coverage import verify_route_coverage
-from operations.sample.verification.triggers import _verify_triggers
-from operations.sample.verification.triggers import (
-    trigger_evidence_issues as trigger_evidence_issues,
-)
 
 
 @dataclass(frozen=True)
@@ -363,10 +363,7 @@ def verify_sample_data(
                 )
                 observed.update(search_counts)
                 issues.extend(search_issues)
-                try:
-                    configuration_maps = configuration_mappings(manifest, dataset)
-                except SampleVerificationError:
-                    issues.append("Restored Sandbox Test mappings are missing or ambiguous")
+            configuration_maps = manifest["mappings"]
             configuration_counts, configuration_issues = verify_configuration(
                 client,
                 dataset=dataset,
@@ -404,11 +401,11 @@ def verify_sample_data(
             observed.update(content)
             if content.get("content_complete") != 1:
                 issues.append("Board or OpenView content did not satisfy complete readback")
-            trigger_counts, trigger_issues = _verify_triggers(
+            automation_counts, automation_issues = verify_automations(
                 client, manifest, organization=dataset.organization
             )
-            observed.update(trigger_counts)
-            issues.extend(trigger_issues)
+            observed.update(automation_counts)
+            issues.extend(automation_issues)
         finally:
             client.request("POST", "/api/auth/logout")
             operator.request("POST", "/api/auth/logout")

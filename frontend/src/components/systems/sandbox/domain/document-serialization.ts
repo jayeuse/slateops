@@ -1,10 +1,10 @@
 import {
   SANDBOX_DOCUMENT_LIMITS,
-  type SandboxDocumentV4,
+  type SandboxDocument,
 } from "./document-types";
 import { parseSandboxDocumentValue } from "./document-parser";
 
-export function exportSandboxDocument(document: SandboxDocumentV4): string {
+export function exportSandboxDocument(document: SandboxDocument): string {
   const candidate = JSON.stringify(document);
   if (
     new TextEncoder().encode(candidate).byteLength >

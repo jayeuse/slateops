@@ -17,7 +17,7 @@ function edge(index: number) {
 }
 
 test("record links return one explicit page and preserve its cursor continuation", async () => {
-  // A visible page must not trigger an eager crawl or conceal its
+  // A visible page must not start an eager crawl or conceal its
   // continuation; the next page sends the cursor of the page before.
   const { listOpenViewRecordLinks } =
     await import("../../../src/components/systems/openview/adapters/records-api");

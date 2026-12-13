@@ -155,7 +155,7 @@ def plan_openview_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
             )
         )
 
-    trigger_free_lifecycle, relation_source, relation_target, edge = control_modules(dataset)
+    automation_free_lifecycle, relation_source, relation_target, edge = control_modules(dataset)
     relation_key = next(
         key
         for key, identifier in dataset.relationship_ids.items()
@@ -173,12 +173,12 @@ def plan_openview_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     if not relationship_actor:
         raise ValueError("OpenView relationship delete needs a planned source manager")
     reserved: dict[str, set[str]] = {}
-    lifecycle_name = control_name(dataset, trigger_free_lifecycle, reserved)
-    edited_lifecycle_name = control_name(dataset, trigger_free_lifecycle, reserved)
+    lifecycle_name = control_name(dataset, automation_free_lifecycle, reserved)
+    edited_lifecycle_name = control_name(dataset, automation_free_lifecycle, reserved)
     relation_source_name = control_name(dataset, relation_source, reserved)
     relation_target_name = control_name(dataset, relation_target, reserved)
     lifecycle_actor = _manager_key(
-        pack, trigger_free_lifecycle.department, trigger_free_lifecycle.key
+        pack, automation_free_lifecycle.department, automation_free_lifecycle.key
     )
     if not lifecycle_actor:
         raise ValueError("OpenView record lifecycle control needs a module manager")
@@ -200,7 +200,7 @@ def plan_openview_controls(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
                 lifecycle_actor,
                 "control:record_lifecycle",
                 {
-                    "module_key": trigger_free_lifecycle.key,
+                    "module_key": automation_free_lifecycle.key,
                     "temporary_name": lifecycle_name,
                     "edited_name": edited_lifecycle_name,
                     "admin_steps": ["preview_purge_record", "purge_record"],

@@ -122,41 +122,44 @@ def test_manifest_can_be_read_while_population_awaits_verification(tmp_path: Pat
     assert read_run_manifest(directory, "admin-a")["status"] == "populated"
 
 
-def test_trigger_evidence_requires_the_recorded_successful_run() -> None:
-    from operations.sample.verification.run import trigger_evidence_issues
+def test_automation_evidence_requires_the_recorded_successful_run() -> None:
+    from operations.sample.verification.run import automation_evidence_issues
 
     evidence = [
         {
-            "trigger_key": "quote-value-changed",
-            "name": "Flag quotes",
+            "automation_key": "large-movement-threshold",
+            "name": "Count large stock receipts",
             "enabled": True,
             "run_ids": ["run-a"],
-            "target_logical_id": "quotes:000001",
-            "target_field_id": "flag",
+            "target_logical_ids": ["stock_movements:000001"],
+            "target_field_id": "cycle_count",
             "expected_value": True,
         }
     ]
-    records = {"quotes:000001": {"flag": True}}
-    assert trigger_evidence_issues(evidence, [], records)
+    records = {"stock_movements:000001": {"cycle_count": True}}
+    assert automation_evidence_issues(evidence, {"large-movement-threshold": []}, records)
     wrong = [
         {
             "id": "run-a",
-            "triggerName": "Other rule",
             "state": "succeeded",
-            "details": {"actionsApplied": 1},
+            "summary": [{"kind": "set_field", "outcome": "skipped"}],
         }
     ]
-    assert trigger_evidence_issues(evidence, wrong, records)
+    assert automation_evidence_issues(evidence, {"large-movement-threshold": wrong}, records)
     correct = [
         {
             "id": "run-a",
-            "triggerName": "Flag quotes",
             "state": "succeeded",
-            "details": {"actionsApplied": 1},
+            "summary": [{"kind": "set_field", "outcome": "applied"}],
         }
     ]
-    assert not trigger_evidence_issues(evidence, correct, records)
-    assert trigger_evidence_issues(evidence, correct, {"quotes:000001": {"flag": False}})
+    assert not automation_evidence_issues(
+        evidence, {"large-movement-threshold": correct}, records
+    )
+    assert automation_evidence_issues(
+        evidence, {"large-movement-threshold": correct},
+        {"stock_movements:000001": {"cycle_count": False}},
+    )
 
 
 def _id(label: str) -> str:
@@ -198,10 +201,6 @@ def _configuration_base() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any
         "sandbox_versions": {
             "initial_checkpoint": _id("checkpoint"),
             "published": _id("published"),
-        },
-        "sandbox_tests": {
-            vector.key.replace("-", "_"): _id("test:" + vector.key)
-            for vector in dataset.test_vectors
         },
         "group": {key: _id("group:" + key) for key in _GROUP_ACCESS},
         "user": {person.key: _id("user:" + person.key) for person in _people()},
@@ -340,22 +339,6 @@ def _configuration_base() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any
             "isDeleted": False,
         },
     ]
-    tests = [
-        {
-            "id": mappings["sandbox_tests"][vector.key.replace("-", "_")],
-            "input": {"moduleId": dataset.module_ids[vector.module_key], "values": vector.values},
-            "event": vector.event,
-            "triggerIds": list(vector.trigger_ids),
-            "result": {"issues": []},
-        }
-        for vector in dataset.test_vectors
-    ]
-    next(row for row in tests if row["event"].get("frequency") == "daily")["event"] = {
-        "kind": "schedule",
-        "frequency": "daily",
-        "time": "09:00",
-        "weekday": None,
-    }
     payloads = {
         "/api/users": users,
         "/api/access/groups": groups,
@@ -363,7 +346,6 @@ def _configuration_base() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any
         "/api/modules": modules,
         "/api/fields": fields,
         "/api/sandbox/versions": versions,
-        "/api/sandbox/tests": tests,
         "/api/workspace": {
             "display_name": "Harbor Operations Group",
             "locale": "en-US",
@@ -423,7 +405,6 @@ def _configuration_base() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any
         "field_config",
         "relationship_target",
         "publication",
-        "test_history",
         "control_plan",
         "route_coverage",
         "pack_administrator",
@@ -457,7 +438,7 @@ def test_verifier_requires_exact_foundation_readback(
     elif changed == "sandbox_document":
         payloads["/api/sandbox/document"]["document"] = {
             **payloads["/api/sandbox/document"]["document"],
-            "triggers": [],
+            "scenarios": [],
         }
     elif changed == "field_config":
         next(row for row in payloads["/api/fields"] if row["type"] == "number")["config"] = {
@@ -469,8 +450,6 @@ def test_verifier_requires_exact_foundation_readback(
         ] = _id("wrong-module")
     elif changed == "publication":
         payloads["/api/sandbox/document"]["latestPublishedVersion"] = None
-    elif changed == "test_history":
-        payloads["/api/sandbox/tests"].pop()
     elif changed == "control_plan":
         manifest["control_plan"] = []
         manifest["control_results"] = []
@@ -542,14 +521,13 @@ def test_verifier_requires_exact_foundation_readback(
     monkeypatch.setattr(
         verifier, "verify_content", lambda *_args, **_kwargs: ({"content_complete": 1})
     )
-    monkeypatch.setattr(verifier, "_verify_triggers", lambda *_args, **_kwargs: ({}, []))
+    monkeypatch.setattr(verifier, "verify_automations", lambda *_args, **_kwargs: ({}, []))
     monkeypatch.setattr(verifier, "verify_history", lambda *_args, **_kwargs: ({}, []))
     monkeypatch.setattr(verifier, "verify_rejections", lambda *_args, **_kwargs: ({}, []))
     if changed == "route_coverage":
         monkeypatch.setattr(
             verifier, "verify_controls", lambda *_args, **_kwargs: ({}, []), raising=False
         )
-        monkeypatch.setattr(verifier, "configuration_mappings", lambda *_args: manifest["mappings"])
     write_roster(tmp_path)
     result = verify_sample_data(
         api_url="https://api.example.test",

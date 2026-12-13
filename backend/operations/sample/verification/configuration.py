@@ -364,38 +364,8 @@ def _sandbox_issues(
                 or detail.get("isDeleted") is not False
             ):
                 issues.append("a Sandbox version does not preserve the generated design")
-    tests = list_all_rows(client, "/api/sandbox/tests")
-    test_ids = mappings.get("sandbox_tests", {})
-    by_id = {row.get("id"): row for row in tests}
-    if (
-        len(dataset.test_vectors) != len(dataset.organization.generators.trigger_keys)
-        or set(test_ids) != {vector.key.replace("-", "_") for vector in dataset.test_vectors}
-        or not _ids_match(tests, test_ids)
-    ):
-        issues.append("Sandbox Test history does not cover every generated trigger")
-    verified_tests = 0
-    for vector in dataset.test_vectors:
-        row = by_id.get(test_ids.get(vector.key.replace("-", "_")), {})
-        result = row.get("result")
-        event = row.get("event")
-        normalized_event = (
-            {key: value for key, value in event.items() if value is not None}
-            if isinstance(event, Mapping)
-            else event
-        )
-        if (
-            row.get("input")
-            != {"moduleId": dataset.module_ids[vector.module_key], "values": vector.values}
-            or normalized_event != vector.event
-            or row.get("triggerIds") != list(vector.trigger_ids)
-            or not isinstance(result, Mapping)
-        ):
-            issues.append("a saved Sandbox Test differs from its authored input")
-        else:
-            verified_tests += 1
     return {
         "workspace_verified": int(not any(issue.startswith("Workspace") for issue in issues)),
-        "sandbox_tests_verified": verified_tests,
         "sandbox_versions_verified": len(live_versions),
     }, issues
 

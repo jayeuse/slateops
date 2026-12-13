@@ -11,6 +11,7 @@ from uuid6 import uuid7
 
 import app.systems.access.policy.schemas as schemas
 import app.systems.access.policy.service as policy_service
+from app.core.database.organization_scope import ORGANIZATION_SCOPE_KEY
 from app.systems.access.policy.models import Group, GroupMember
 from app.systems.access.users.models import User, UserRole, UserStatus
 from tests.users.user_support import local_user
@@ -242,3 +243,14 @@ def test_group_deletion_blocks_members_and_soft_deletes_an_empty_group(
             actor_id,
         )
     assert deleted.value.status_code == 409
+
+
+def test_live_group_ids_maps_a_database_failure_to_503() -> None:
+    """A failed group membership read refuses with the shared unavailable response."""
+
+    db = Mock(spec=Session)
+    db.info = {ORGANIZATION_SCOPE_KEY: uuid7()}
+    db.scalars.side_effect = SQLAlchemyError("down")
+    with pytest.raises(HTTPException) as refused:
+        policy_service.live_group_ids(db, uuid7())
+    assert (refused.value.status_code, refused.value.detail) == (503, "Database unavailable")

@@ -1,8 +1,9 @@
-"""The keyset list indexes of `2bbcb1deeee9` (K66, K67): concurrent builds that writes pass (DBI-9).
+"""The keyset list index of `2bbcb1deeee9` for relationship edges (K67).
 
-`alembic check` sees the index names; these tests own what it cannot: the concurrent form, the
-order of build and drop, the downgrade, and that record and link writes commit while a build
-waits.
+K66 covered the same concurrent build for the retired `record_trigger_runs` table; T6
+dropped that table, so this file keeps only the surviving edge coverage. `alembic check`
+sees the index names; these tests own what it cannot: the concurrent form, the order of
+build and drop, the downgrade, and that record and link writes commit while a build waits.
 """
 
 import os
@@ -28,11 +29,9 @@ pytestmark = pytest.mark.integration
 PREVIOUS = "176d4af952fa"
 REVISION = "2bbcb1deeee9"
 NEW = {
-    "ix_record_trigger_runs_org_created": "record_trigger_runs",
     "ix_relationship_edges_org_created": "relationship_edges",
 }
-OLD = "ix_record_trigger_runs_created"
-TABLES = ("record_trigger_runs", "relationship_edges")
+TABLES = ("relationship_edges",)
 
 
 @pytest.fixture
@@ -58,8 +57,7 @@ def _indexes(engine: Engine) -> dict[str, tuple[str, bool]]:
             text(
                 "SELECT c.relname, pg_get_indexdef(i.indexrelid), i.indisvalid "
                 "FROM pg_index AS i JOIN pg_class AS c ON c.oid = i.indexrelid "
-                "WHERE i.indrelid = ANY(ARRAY['public.record_trigger_runs'::regclass, "
-                "'public.relationship_edges'::regclass])"
+                "WHERE i.indrelid = ANY(ARRAY['public.relationship_edges'::regclass])"
             )
         )
         return {name: (definition, valid) for name, definition, valid in rows}
@@ -77,8 +75,8 @@ def _security(engine: Engine) -> list[tuple[object, ...]]:
         security = connection.execute(
             text(
                 "SELECT relname, relrowsecurity, relforcerowsecurity, relacl::text "
-                "FROM pg_class WHERE oid = ANY(ARRAY['public.record_trigger_runs'::regclass, "
-                "'public.relationship_edges'::regclass]) ORDER BY 1"
+                "FROM pg_class WHERE oid = ANY(ARRAY['public.relationship_edges'::regclass]) "
+                "ORDER BY 1"
             )
         ).all()
     return [*map(tuple, policies), *map(tuple, security)]
@@ -106,7 +104,6 @@ def test_the_revision_only_builds_and_drops_indexes_concurrently(
     assert {name: valid for name, (_definition, valid) in upgraded.items() if name in NEW} == (
         dict.fromkeys(NEW, True)
     )
-    assert OLD not in upgraded
     for name, table in NEW.items():
         assert f"ON public.{table} USING btree (org_id, created_at, id)" in upgraded[name][0]
 
@@ -116,10 +113,6 @@ def test_the_revision_only_builds_and_drops_indexes_concurrently(
         run_alembic(environment, "downgrade", PREVIOUS)
     restored = _indexes(engine)
     assert not set(NEW) & set(restored)
-    assert restored[OLD] == (
-        "CREATE INDEX ix_record_trigger_runs_created ON public.record_trigger_runs "
-        "USING btree (created_at, id)", True,
-    )
     with _statements() as up:
         # This revision's own statements; later revisions change other indexes.
         run_alembic(environment, "upgrade", REVISION)
@@ -143,7 +136,7 @@ def test_the_revision_only_builds_and_drops_indexes_concurrently(
     assert built_and_dropped == [
         "CREATE INDEX CONCURRENTLY ix_record_trigger_runs_org_created",
         "CREATE INDEX CONCURRENTLY ix_relationship_edges_org_created",
-        f"DROP INDEX CONCURRENTLY {OLD}",
+        "DROP INDEX CONCURRENTLY ix_record_trigger_runs_created",
     ]
     [head] = alembic_heads()
     run_alembic(environment, "upgrade", head)
@@ -170,8 +163,8 @@ def test_record_and_link_writes_commit_while_a_build_waits_dbi_9(
     try:
         run_alembic(environment, "downgrade", PREVIOUS)
         with engine.connect() as holder:
-            # A writer on the runs table: the first concurrent build waits for it.
-            holder.execute(text("LOCK TABLE public.record_trigger_runs IN ROW EXCLUSIVE MODE"))
+            # A writer on the edges table: the first concurrent build waits for it.
+            holder.execute(text("LOCK TABLE public.relationship_edges IN ROW EXCLUSIVE MODE"))
             holder_pid = holder.connection.driver_connection.info.backend_pid
             thread, results = start(lambda: run_alembic(environment, "upgrade", head))
             builder = wait_until_blocked_by(engine, holder_pid)

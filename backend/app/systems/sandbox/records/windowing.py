@@ -12,6 +12,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.listing.schemas import PaginationMetadata
 from app.systems.access.users.models import User
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.display import FieldDisplayResolver
 from app.systems.sandbox.records.query import (
@@ -42,7 +43,7 @@ def _workspace_timezone(db: Session, org_id: UUID) -> str:
 
 def _day_expression(field: Field, timezone_name: str | None) -> ColumnElement[Any]:
     expression = field_expression(field)
-    if field.type == FieldType.DATETIME:
+    if effective_type(field) == FieldType.DATETIME:
         assert timezone_name is not None
         return func.timezone(timezone_name, expression).cast(Date())
     return expression
@@ -92,7 +93,7 @@ def query_window_records(
     timezone_name = (
         _workspace_timezone(db, next(iter(fields.values())).org_id)
         if any(
-            fields[reference.field_id].type == FieldType.DATETIME
+            effective_type(fields[reference.field_id]) == FieldType.DATETIME
             for reference in (*references, *payload.definition.columns)
         )
         else None

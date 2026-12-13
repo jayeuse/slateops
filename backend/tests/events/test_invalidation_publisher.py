@@ -249,7 +249,7 @@ def test_the_app_starts_the_publisher_and_stops_it_after_every_committing_worker
     app = FastAPI()
     for name in (
         "comms_publisher",
-        "trigger_worker",
+        "automation_worker",
         "report_scheduling_worker",
         "provider_signout_worker",
         "invalidation_publisher",

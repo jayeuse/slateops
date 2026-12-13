@@ -19,7 +19,7 @@ Decisions needed | None. Requirements limit each unsafe or inexact case (SI-0.1,
 ## Rules for every candidate
 
 - SI-0.1 **Exact result only.** Only applied conditions count (UF-3.1). Candidates 1 and 6 act only with "All conditions" or no condition; a candidate 6 link may set "All conditions" when the widget has at most one condition. Candidate 2 acts with "All conditions" or exactly one condition.
-- SI-0.2 **Undo.** A status names the change with Undo until the next action, with no timer. Undo writes back only what the change did; a record changed again is reported, not overwritten. For candidates 1 and 5, Undo is a second change (History and triggers run). For candidate 9, Undo is a Restore (no trigger, no notice).
+- SI-0.2 **Undo.** A status names the change with Undo until the next action, with no timer. Undo writes back only what the change did; a record changed again is reported, not overwritten. For candidates 1 and 5, Undo is a second change (History and automations run). For candidate 9, Undo is a Restore (no rule, no notice).
 - SI-0.3 **Access.** Write controls show only with Write on the module, never on a deleted record. The server checks Write per record.
 - SI-0.4 **Reach.** Every control has a name, keyboard path, focus ring, and a 44 px target at 390 px. Nothing is gesture-only.
 - G1 to G6 of `ux-friction-pass.md` apply.

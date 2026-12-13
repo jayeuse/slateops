@@ -74,6 +74,7 @@ import {
 } from "./report-draft";
 import { useErrorText } from "@/lib/use-error-text";
 import { readsExact } from "../domain/server-view-draft";
+import { openViewEffectiveFieldType } from "../domain/record-display";
 
 type FilterOperator = ReportFilterDraft["operator"];
 const VALUELESS = new Set<FilterOperator>([
@@ -104,7 +105,11 @@ const OPERATORS: { value: FilterOperator; label: string }[] = [
 function fieldReference(
   field: OpenViewDataSourceField,
 ): OpenViewReportRecipe["fields"][number] {
-  return { fieldId: field.id, expectedType: field.type };
+  // The server compares the effective type, never "calculated" (D6).
+  return {
+    fieldId: field.id,
+    expectedType: openViewEffectiveFieldType(field),
+  };
 }
 
 function selectOptionsForField(
@@ -799,7 +804,10 @@ export function ReportRecipeEditor({
                                 if (field)
                                   updateFilter(filter.key, {
                                     fieldId,
-                                    expectedType: field.type,
+                                    // The server compares the effective
+                                    // type, never "calculated" (D6).
+                                    expectedType:
+                                      openViewEffectiveFieldType(field),
                                     operator: "eq",
                                     value: "",
                                   });
@@ -1072,7 +1080,9 @@ export function ReportRecipeEditor({
                           {
                             key: crypto.randomUUID(),
                             fieldId: field.id,
-                            expectedType: field.type,
+                            // The server compares the effective type, never
+                            // "calculated" (D6).
+                            expectedType: openViewEffectiveFieldType(field),
                             operator: "eq",
                             value: "",
                           },

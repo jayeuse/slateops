@@ -4,54 +4,24 @@ import {
   sendOpenViewEvent,
 } from "./openview-event-source";
 import type { Design } from "../../../src/components/systems/sandbox/domain/model";
-import type { SandboxDocumentV4 } from "../../../src/components/systems/sandbox/domain/document";
+import type { SandboxDocument } from "../../../src/components/systems/sandbox/domain/document";
 import {
   configuredSandboxDesign,
   sandboxDocumentFromDesign,
 } from "../../helpers/sandbox-fixtures";
 
 // The Sandbox fake backend for http specs: one in-memory draft, its version
-// history, bindings, Test runs and publication preview, plus the lifecycle,
+// history, bindings and publication preview, plus the lifecycle,
 // export and History helpers that several Sandbox journeys share. Each spec
 // still owns its assertions; the fake only answers requests.
-
-type TestRunRequest = {
-  moduleId: string;
-  values: Record<string, unknown>;
-  event: { kind: string };
-  triggerIds?: string[];
-};
-
-type TestRunEcho = {
-  id: string;
-  createdAt: string;
-  /** Sees each request first; a returned promise holds the reply. */
-  onRequest?: (request: TestRunRequest) => void | Promise<void>;
-  /** The result values; the submitted values when omitted. */
-  resultValues?: (values: Record<string, unknown>) => Record<string, unknown>;
-  /** The trigger outcomes of the run; none when omitted. */
-  triggerTraces?: (
-    request: TestRunRequest,
-  ) => Array<{ triggerId: string; label: string; outcome: string }>;
-  /** A 409 code (`run_history_full`, `stale_revision`) refuses the run. */
-  refusal?: (request: TestRunRequest) => string | undefined;
-};
 
 export type SandboxOptions = {
   importFailure?: string;
   saveFailure?: string;
-  clearTestsFailure?: string;
   discardRefreshFailure?: string;
   discardRefreshDelay?: Promise<void>;
   hasUnpublishedChanges?: boolean;
   publishedHash?: string | null;
-  testRuns?: unknown[];
-  /** Stored runs not cleared; the length of `testRuns` when omitted. */
-  testTotal?: number;
-  /** The draft's triggers, for journeys the old model cannot express. */
-  triggers?: SandboxDocumentV4["triggers"];
-  /** Answers each Test run with a run that echoes the submitted values. */
-  testRunEcho?: TestRunEcho;
   /** The draft revision the session starts at. */
   revision?: number;
   saveDelay?: Promise<void>;
@@ -68,11 +38,11 @@ export type SandboxOptions = {
   previewChanges?: Array<Record<string, string>>;
   /** Answers each review from the saved draft, as the planner does. */
   previewChangesFor?: (
-    document: SandboxDocumentV4,
+    document: SandboxDocument,
   ) => Array<Record<string, string>>;
   previewBlockers?: Array<{ code: string; message: string; targetId: string }>;
   bindings?: Array<{
-    kind: "department" | "module" | "field" | "relationship" | "trigger";
+    kind: "department" | "module" | "field" | "relationship";
     sandbox_id: string;
     parent_sandbox_id: string | null;
     live_id: string;
@@ -84,7 +54,7 @@ export type SandboxOptions = {
   path?: string;
   /** The latest published version: every document reply names it, and
    * `GET /sandbox/versions/{id}` answers its own document (FAST-5). */
-  latestPublished?: { sequence: number; document: SandboxDocumentV4 };
+  latestPublished?: { sequence: number; document: SandboxDocument };
   /** The saved Manage default for new departments (BE-SD6); all on by default. */
   setupDefaults?: {
     groups: boolean;
@@ -129,7 +99,6 @@ export async function openAuthenticatedSandbox(
   const pruneRequests: unknown[] = [];
   const checkpointRequests: unknown[] = [];
   let document = sandboxDocumentFromDesign(designFixture);
-  if (options.triggers) document = { ...document, triggers: options.triggers };
   let bindings = options.bindings ?? [];
   let bindingFailure = options.bindingFailure;
   let bindingRevision = options.bindingRevision;
@@ -390,66 +359,6 @@ export async function openAuthenticatedSandbox(
     revision += 1;
     await route.fulfill({ json: { ...version, document } });
   });
-  await page.route("**/api/sandbox/tests*", async (route) => {
-    if (route.request().method() === "POST" && options.testRunEcho) {
-      const echo = options.testRunEcho;
-      const request = route.request().postDataJSON() as TestRunRequest;
-      await echo.onRequest?.(request);
-      const refusal = echo.refusal?.(request);
-      if (refusal) {
-        await route.fulfill({
-          status: 409,
-          headers: answeredHeaders,
-          json: { detail: { code: refusal, message: "Refused" } },
-        });
-        return;
-      }
-      await route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({
-          id: echo.id,
-          createdAt: echo.createdAt,
-          documentRevision: 1,
-          input: { moduleId: request.moduleId, values: request.values },
-          event: request.event,
-          triggerIds: request.triggerIds ?? null,
-          result: {
-            values: echo.resultValues?.(request.values) ?? request.values,
-            routes: [],
-            triggerTraces: echo.triggerTraces?.(request) ?? [],
-            issues: [],
-          },
-        }),
-      });
-      return;
-    }
-    if (route.request().method() === "DELETE" && options.clearTestsFailure) {
-      await route.fulfill({
-        status: 500,
-        headers: answeredHeaders,
-        contentType: "application/json",
-        body: JSON.stringify({ detail: options.clearTestsFailure }),
-      });
-      return;
-    }
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        items: options.testRuns ?? [],
-        limit: 50,
-        offset: 0,
-        count: (options.testRuns ?? []).length,
-        total: options.testTotal ?? (options.testRuns ?? []).length,
-        hasMore: false,
-      }),
-    });
-  });
-  await page.route("**/api/sandbox/trigger-runs?*", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({ items: [] }),
-    });
-  });
   await page.route("**/api/sandbox/publication-previews", async (route) => {
     await options.publicationDelay;
     await route.fulfill({
@@ -472,7 +381,6 @@ export async function openAuthenticatedSandbox(
           modules: 0,
           fields: 0,
           relationships: 0,
-          triggers: 0,
         },
         warnings: [],
         blockers: options.previewBlockers ?? [],
@@ -718,8 +626,6 @@ export function exportBundleFixture(
       kind: version.kind,
       document: {
         design: document.design,
-        triggers: document.triggers,
-        scenarios: document.scenarios,
       },
       published: version.kind === "published",
       date: version.createdAt,
@@ -758,7 +664,7 @@ export function historyRegions(page: Page) {
 
 /** The collapsed header inside a field row (`<name> field settings`). Its
  * name is what the row shows: the field name, its type, and ", required". */
-export function fieldRowTrigger(row: Locator, fieldName: string) {
+export function fieldRowOpener(row: Locator, fieldName: string) {
   const escaped = fieldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return row.getByRole("button", {
     name: new RegExp(`^${escaped}\\b`),

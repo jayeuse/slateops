@@ -291,9 +291,11 @@ export function RecordFormFields({
   onChange,
 }: RecordFormFieldsProps) {
   const prefix = useId();
+  // A calculated field has no input; every form keeps it out (D6, AC-3).
+  const editableFields = fields.filter((field) => field.type !== "calculated");
   return (
     <FieldGroup className="gap-4">
-      {fields.map((field) => {
+      {editableFields.map((field) => {
         const id = `${prefix}-${field.id}`;
         const error = errors[field.id];
         const errorId = error ? `${id}-error` : undefined;

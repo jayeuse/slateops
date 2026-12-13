@@ -64,24 +64,13 @@ test("every Sandbox section fits a 390 px screen", async ({ page }) => {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expectFits(page);
   }
-  for (const [section, title] of [
-    ["triggers", "Triggers"],
-    ["test", "Test"],
-    ["history", "History"],
-  ]) {
-    await page.goto(`/sandbox?section=${section}`);
-    await expect(
-      page.getByRole("heading", { name: title, level: 1, exact: true }),
-    ).toBeVisible();
-    await expectFits(page);
-  }
-  // The trigger detail on a phone.
-  await page.goto("/sandbox?section=triggers");
-  await page
-    .getByRole("navigation", { name: "Trigger list" })
-    .getByRole("button")
-    .first()
-    .click();
+  // Build is the default section; History holds the versions.
+  await page.goto("/sandbox?section=history");
+  await expect(
+    page.getByRole("heading", { name: "History", level: 1, exact: true }),
+  ).toBeVisible();
+  await expectFits(page);
+  await page.goto("/sandbox?section=build");
   await expectFits(page);
 });
 

@@ -1546,9 +1546,9 @@ async function editDraft(page: Page, title: string) {
 
 /** Opens the editor's Advanced block (Pin to top, Expires on) if closed. */
 async function openAdvanced(editor: Locator) {
-  const trigger = editor.getByRole("button", { name: /^Advanced/ });
-  if ((await trigger.getAttribute("aria-expanded")) !== "true")
-    await trigger.click();
+  const opener = editor.getByRole("button", { name: /^Advanced/ });
+  if ((await opener.getAttribute("aria-expanded")) !== "true")
+    await opener.click();
 }
 
 const s05Draft = {

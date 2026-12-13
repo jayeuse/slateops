@@ -227,7 +227,7 @@ test("Check again inside 30 seconds says it is the latest check, not a new one",
     nextCheckSuffix({
       previous: first,
       next: sameCheck,
-      trigger: "person",
+      source: "person",
       suffix: null,
     }),
   ).toBe("latest");
@@ -235,7 +235,7 @@ test("Check again inside 30 seconds says it is the latest check, not a new one",
     checkAnnouncement({
       previous: first,
       next: sameCheck,
-      trigger: "person",
+      source: "person",
       time: "9:42 AM",
     }),
   ).toBe(
@@ -248,7 +248,7 @@ test("Check again with a new check and the same result says no change", () => {
     nextCheckSuffix({
       previous: first,
       next: laterSame,
-      trigger: "person",
+      source: "person",
       suffix: null,
     }),
   ).toBe("no-change");
@@ -256,7 +256,7 @@ test("Check again with a new check and the same result says no change", () => {
     checkAnnouncement({
       previous: first,
       next: laterSame,
-      trigger: "person",
+      source: "person",
       time: "9:43 AM",
     }),
   ).toBe(
@@ -269,7 +269,7 @@ test("Check again with a changed result announces the new headline and time", ()
     nextCheckSuffix({
       previous: first,
       next: laterChanged,
-      trigger: "person",
+      source: "person",
       suffix: "latest",
     }),
   ).toBeNull();
@@ -277,7 +277,7 @@ test("Check again with a changed result announces the new headline and time", ()
     checkAnnouncement({
       previous: first,
       next: laterChanged,
-      trigger: "person",
+      source: "person",
       time: "9:43 AM",
     }),
   ).toBe("Email is not working. Everything else works. Checked at 9:43 AM.");
@@ -289,7 +289,7 @@ test("a background refresh never adds a suffix and speaks only when the headline
     nextCheckSuffix({
       previous: first,
       next: sameCheck,
-      trigger: "background",
+      source: "background",
       suffix: "latest",
     }),
   ).toBe("latest");
@@ -297,7 +297,7 @@ test("a background refresh never adds a suffix and speaks only when the headline
     nextCheckSuffix({
       previous: first,
       next: laterSame,
-      trigger: "background",
+      source: "background",
       suffix: "latest",
     }),
   ).toBeNull();
@@ -305,7 +305,7 @@ test("a background refresh never adds a suffix and speaks only when the headline
     checkAnnouncement({
       previous: first,
       next: laterSame,
-      trigger: "background",
+      source: "background",
       time: "9:43 AM",
     }),
   ).toBe("");
@@ -313,7 +313,7 @@ test("a background refresh never adds a suffix and speaks only when the headline
     checkAnnouncement({
       previous: first,
       next: laterChanged,
-      trigger: "background",
+      source: "background",
       time: "9:43 AM",
     }),
   ).toBe("Email is not working. Everything else works.");
@@ -324,7 +324,7 @@ test("the first result announces nothing", () => {
     checkAnnouncement({
       previous: null,
       next: first,
-      trigger: "background",
+      source: "background",
       time: "9:42 AM",
     }),
   ).toBe("");
@@ -332,7 +332,7 @@ test("the first result announces nothing", () => {
     nextCheckSuffix({
       previous: null,
       next: first,
-      trigger: "person",
+      source: "person",
       suffix: null,
     }),
   ).toBeNull();
@@ -509,7 +509,7 @@ test("S3-C5: a changed organization value is a changed result, never No change",
     nextCheckSuffix({
       previous: before,
       next: after,
-      trigger: "person",
+      source: "person",
       suffix: null,
     }),
   ).toBeNull();
@@ -517,7 +517,7 @@ test("S3-C5: a changed organization value is a changed result, never No change",
     checkAnnouncement({
       previous: before,
       next: after,
-      trigger: "person",
+      source: "person",
       time: "9:44 AM",
     }),
   ).toBe("Slate Operations is working normally. Checked at 9:44 AM.");
@@ -526,7 +526,7 @@ test("S3-C5: a changed organization value is a changed result, never No change",
     checkAnnouncement({
       previous: before,
       next: after,
-      trigger: "background",
+      source: "background",
       time: "9:44 AM",
     }),
   ).toBe("");
@@ -540,7 +540,7 @@ test("S3-C5: a changed organization value is a changed result, never No change",
     nextCheckSuffix({
       previous: before,
       next: sameValues,
-      trigger: "person",
+      source: "person",
       suffix: null,
     }),
   ).toBe("no-change");
@@ -548,7 +548,7 @@ test("S3-C5: a changed organization value is a changed result, never No change",
     checkAnnouncement({
       previous: before,
       next: sameValues,
-      trigger: "person",
+      source: "person",
       time: "9:44 AM",
     }),
   ).toBe(
@@ -789,7 +789,7 @@ const installation: InstallationStatus = {
       last_seen_at: "2026-11-02T14:58:00Z",
     },
     {
-      key: "record_triggers",
+      key: "automations",
       state: "running",
       last_seen_at: "2026-11-02T14:59:30Z",
     },
@@ -812,8 +812,8 @@ test("S5-C6: block 4 gives the database size and each worker in a fixed order", 
     database: "1.4 GB",
     workers: [
       {
-        key: "record_triggers",
-        label: "Record triggers",
+        key: "automations",
+        label: "Automations",
         state: "running",
         word: "Running",
         detail: null,
@@ -857,7 +857,7 @@ test("S5-C6: block 4 gives the database size and each worker in a fixed order", 
   ).toMatchObject({
     database: "Cannot be read now.",
     workers: [
-      { key: "record_triggers", word: "—", detail: null },
+      { key: "automations", word: "—", detail: null },
       { key: "report_scheduling", word: "—" },
       { key: "comms_jobs", word: "—" },
       { key: "provider_signout", word: "—" },
@@ -878,7 +878,7 @@ test("S5-C6, S5-C7: No change ignores the database size and a running worker's l
     nextCheckSuffix({
       previous: before,
       next: after,
-      trigger: "person",
+      source: "person",
       suffix: null,
     });
   // Values that move every minute are not a change.

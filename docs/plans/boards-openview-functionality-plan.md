@@ -61,7 +61,7 @@ Content belongs to departments/modules, not private personal sample snapshots.
 - Exports, aggregates and counts use the full authorized query, not the loaded
   display page. URL navigation preserves the exact Board/content/source target.
 - Loading, empty, retry, denial, pending and conflict states remain distinct;
-  an ambiguous command outcome must not trigger automatic replay.
+  an ambiguous command outcome must not automatically replay.
 
 Follow [testing architecture](../architecture/16-testing-architecture.md) for
 focused HTTP journeys and owned PostgreSQL checks, then the owning integration

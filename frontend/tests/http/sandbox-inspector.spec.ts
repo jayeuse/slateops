@@ -3,7 +3,7 @@ import {
   clickBesideBox,
   createEntry,
   elementBar,
-  fieldRowTrigger,
+  fieldRowOpener,
   openAuthenticatedSandbox,
 } from "./helpers/sandbox-api";
 import type { Design } from "../../src/components/systems/sandbox/domain/model";
@@ -82,14 +82,12 @@ test("Delete is reachable from Properties for a module and a field", async ({
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   await field.getByRole("button", { name: /^Advanced/ }).click();
   await field
     .getByRole("button", { name: "Delete field", exact: true })
     .click();
-  await expect(deletion).toContainText("Priority");
-  await deletion.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(deletion).toBeHidden();
+  await expect(deletion).toHaveCount(0);
 });
 
 // EXIT-9: at 390 px the field's Required checkbox has a tap target past
@@ -105,7 +103,7 @@ test("on a phone the Required checkbox toggles from beside its box", async ({
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   const required = field.getByRole("checkbox", { name: "Required" });
   await expect(required).not.toBeChecked();
   await clickBesideBox(page, required);
@@ -117,7 +115,7 @@ test("on a phone the Required checkbox toggles from beside its box", async ({
 });
 
 // Critique D4 (S26): a field nothing else uses deletes at once with Undo,
-// as a trigger does; a field a trigger uses still asks first (above).
+// as an unused field does; a field another rule uses still asks first (above).
 test("a field nothing uses deletes at once, and Undo brings it back", async ({
   page,
 }) => {
@@ -130,7 +128,7 @@ test("a field nothing uses deletes at once, and Undo brings it back", async ({
     name: "Email field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Email").click();
+  await fieldRowOpener(field, "Email").click();
   await field.getByRole("button", { name: /^Advanced/ }).click();
   await field
     .getByRole("button", { name: "Delete field", exact: true })
@@ -156,7 +154,7 @@ test("collapsing a field row keeps its unsaved edit and says so", async ({
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   await field
     .getByLabel("Priority field type", { exact: true })
     .selectOption("Long text");
@@ -197,7 +195,7 @@ test("changing a published field's type warns at once and Keep sets it back with
     name: "Priority field settings",
     exact: true,
   });
-  await fieldRowTrigger(field, "Priority").click();
+  await fieldRowOpener(field, "Priority").click();
   const type = field.getByLabel("Priority field type", { exact: true });
   await expect(type).toHaveValue("Number");
   await expect(field.getByText(/^Published as/)).toBeHidden();
@@ -249,13 +247,13 @@ for (const viewport of [
       name: "Status field settings",
       exact: true,
     });
-    await fieldRowTrigger(field, "Status").click();
+    await fieldRowOpener(field, "Status").click();
     await expect(
       field.getByLabel("Status description", { exact: true }),
     ).toBeVisible();
     await expectNoPageScroll(page);
 
-    for (const section of ["Triggers", "Test", "History"]) {
+    for (const section of ["History"]) {
       await page.goto(`/sandbox?section=${section.toLowerCase()}`);
       await expect(
         page.getByRole("heading", { name: section, level: 1, exact: true }),
@@ -363,12 +361,7 @@ test("with nothing selected, Properties summarizes the design and opens what nee
     x: 384,
     y: 240,
   });
-  design.rules.push({
-    ...design.rules[0]!,
-    id: "sample-quiet",
-    name: "Quiet alert",
-    enabled: false,
-  });
+
   const sandbox = await openAuthenticatedSandbox(page, design, {
     hasUnpublishedChanges: true,
   });
@@ -381,24 +374,20 @@ test("with nothing selected, Properties summarizes the design and opens what nee
   // The counts live once, in the page footer (S26), not in the Summary.
   await expect(
     inspector.getByText(
-      "2 departments · 4 modules · 12 fields · 1 relationship · 2 triggers",
+      "2 departments · 4 modules · 12 fields · 1 relationship",
       { exact: true },
     ),
   ).toHaveCount(0);
   await expect(
-    page.getByText(
-      "2 departments · 4 modules · 12 fields · 1 relationship · 2 triggers",
-      { exact: true },
-    ),
+    page.getByText("2 departments · 4 modules · 12 fields · 1 relationship", {
+      exact: true,
+    }),
   ).toBeVisible();
   const attention = inspector.getByRole("region", { name: "Needs attention" });
   await expect(attention.getByRole("listitem")).toHaveText([
     /^Unpublished changes\s*Review$/,
-    /^1 trigger is off\s*Show$/,
     /^1 module has no fields\s*Show$/,
     /^Departments or modules overlap\s*Auto-arrange$/,
-    /^Urgent request alert: .+\s*Open trigger$/,
-    /^Quiet alert: .+\s*Open trigger$/,
   ]);
 
   await attention
@@ -415,7 +404,7 @@ test("with nothing selected, Properties summarizes the design and opens what nee
     })
     .click();
   await expect.poll(sandbox.documentWrites).toBe(1);
-  await expect(attention.getByRole("listitem")).toHaveCount(5);
+  await expect(attention.getByRole("listitem")).toHaveCount(2);
 
   await attention
     .getByRole("button", { name: "Show: 1 module has no fields" })
@@ -425,38 +414,13 @@ test("with nothing selected, Properties summarizes the design and opens what nee
   ).toBeVisible();
 
   await page.goto("/sandbox");
-  await inspector
-    .getByRole("region", { name: "Needs attention" })
-    .getByRole("button", { name: "Show: 1 trigger is off" })
-    .click();
-  await expect(page).toHaveURL(/section=triggers/);
-  const list = page.getByRole("navigation", { name: "Trigger list" });
-  await expect(list.getByRole("button")).toHaveCount(1);
-  await expect(list.getByRole("button")).toContainText("Off");
-  await expect(
-    page
-      .getByRole("group", { name: "Status", exact: true })
-      .getByRole("button", { pressed: true }),
-  ).toHaveText("Off 1");
-
-  await page.goto("/sandbox");
-  await inspector
-    .getByRole("region", { name: "Needs attention" })
-    .getByRole("button", { name: /^Open trigger: Quiet alert/ })
-    .click();
-  await expect(page).toHaveURL(/rule=sample-quiet/);
-  await expect(page.getByLabel("Trigger name")).toHaveValue("Quiet alert");
 });
 
 test("a design with nothing to attend to says All clear", async ({ page }) => {
-  await openAuthenticatedSandbox(
-    page,
-    { ...configuredSandboxDesign, rules: [] },
-    {
-      hasUnpublishedChanges: false,
-      publishedHash: "a".repeat(64),
-    },
-  );
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, {
+    hasUnpublishedChanges: false,
+    publishedHash: "a".repeat(64),
+  });
   const attention = page
     .getByRole("complementary", { name: "Design inspector" })
     .getByRole("region", { name: "Needs attention" });
@@ -759,67 +723,6 @@ for (const [width, height] of [
   });
 }
 
-/** Configured design with a second trigger that is off. */
-function designWithOffTrigger() {
-  const design = structuredClone(configuredSandboxDesign);
-  design.rules.push({
-    ...design.rules[0]!,
-    id: "sample-quiet",
-    name: "Quiet alert",
-    enabled: false,
-  });
-  return design;
-}
-
-// "Show" on the triggers that are off opens Triggers filtered Off once; the
-// filter is not part of the page address, so it never sticks.
-test("the Off filter from Build does not stick to later visits", async ({
-  page,
-}) => {
-  await openAuthenticatedSandbox(page, designWithOffTrigger());
-  await page
-    .getByRole("region", { name: "Needs attention" })
-    .getByRole("button", { name: "Show: 1 trigger is off" })
-    .click();
-  const status = page.getByRole("group", { name: "Status", exact: true });
-  await expect(status.getByRole("button", { pressed: true })).toHaveText(
-    "Off 1",
-  );
-  await status.getByRole("button", { name: /^All/ }).click();
-  await page.getByRole("link", { name: "Build", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Build", level: 1, exact: true }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Triggers", exact: true }).click();
-  await expect(status.getByRole("button", { pressed: true })).toHaveText(
-    "All 2",
-  );
-});
-
-// An issue link opens its trigger even when the list is filtered to Off and
-// that trigger is On.
-test("opening a blocker for a trigger that is on shows its row under the Off filter", async ({
-  page,
-}) => {
-  await openAuthenticatedSandbox(page, designWithOffTrigger());
-  await page.goto("/sandbox?section=triggers&status=off");
-  const list = page.getByRole("navigation", { name: "Trigger list" });
-  await expect(list.getByRole("button")).toHaveCount(1);
-  await page.getByRole("button", { name: "2 need attention" }).click();
-  await page
-    .getByRole("dialog", { name: "Needs attention" })
-    .getByRole("listitem")
-    .filter({ hasText: "Urgent request alert:" })
-    .getByRole("button", { name: "Open trigger", exact: true })
-    .click();
-  await expect(page.getByLabel("Trigger name")).toHaveValue(
-    "Urgent request alert",
-  );
-  await expect(
-    list.getByRole("button", { name: /Urgent request alert/ }),
-  ).toHaveAttribute("aria-current", "true");
-});
-
 /** A design whose Customers table sits far to the right of Operations. */
 function wideDesign() {
   const design = structuredClone(configuredSandboxDesign);
@@ -1085,7 +988,7 @@ test("Build shows one Add department plus the selected element's create controls
   ]);
 
   // Field expanded: the bar of its module, nothing more.
-  await fieldRowTrigger(
+  await fieldRowOpener(
     properties.getByLabel("Number field settings"),
     "Number",
   ).click();

@@ -1,6 +1,5 @@
-import { canvasFieldId, projectedField } from "./bridge";
+import { projectedField } from "./bridge";
 import {
-  normalizeRule,
   relationshipFieldTypesAreCompatible,
   type Design,
   type Field,
@@ -69,54 +68,9 @@ export function pruneRelationshipMappingsForFields(
   });
 }
 
-function affectedRuleReferences(
-  design: Design,
-  moduleIds: ReadonlySet<string>,
-  fieldTargets: ReadonlySet<string>,
-): number {
-  let count = 0;
-  for (const rule of design.rules) {
-    const { config } = normalizeRule(rule, design);
-    if (
-      config.trigger.kind !== "schedule" &&
-      (moduleIds.has(config.trigger.moduleId) ||
-        ("fieldId" in config.trigger &&
-          fieldTargets.has(
-            canvasFieldId(config.trigger.moduleId, config.trigger.fieldId),
-          )))
-    )
-      count += 1;
-    if (
-      config.condition.kind === "field-comparison" &&
-      (moduleIds.has(config.condition.moduleId) ||
-        fieldTargets.has(
-          canvasFieldId(config.condition.moduleId, config.condition.fieldId),
-        ))
-    )
-      count += 1;
-    if (
-      (config.action.kind === "create-record" ||
-        config.action.kind === "update-field") &&
-      (moduleIds.has(config.action.moduleId) ||
-        fieldTargets.has(
-          canvasFieldId(config.action.moduleId, config.action.fieldId),
-        ))
-    )
-      count += 1;
-  }
-  return count;
-}
-
-/** The sentence for trigger steps that lose a deleted field or module. */
-function triggerNote(references: number): string {
-  if (!references) return "";
-  return ` ${plural(references, "trigger step")} ${references === 1 ? "uses" : "use"} it and may stop working.`;
-}
-
 /**
- * Whether deleting a field needs a review first: a trigger step or a
- * relationship's linked field uses it (S26). Other fields delete at once
- * with Undo.
+ * Whether deleting a field needs a review first: a relationship's linked
+ * field uses it (S26). Other fields delete at once with Undo.
  */
 export function fieldDeletionNeedsReview(
   design: Design,
@@ -128,11 +82,6 @@ export function fieldDeletionNeedsReview(
     relationshipMappingCountForFields(
       design.relationships,
       new Set([mappingFieldReference(match.moduleId, match.field.id)]),
-    ) > 0 ||
-    affectedRuleReferences(
-      design,
-      new Set(),
-      new Set([canvasFieldId(match.moduleId, match.field.id)]),
     ) > 0
   );
 }
@@ -174,14 +123,9 @@ export function deletionImpact(
       design.relationships,
       fieldReferences,
     );
-    const ruleReferences = affectedRuleReferences(
-      design,
-      new Set(),
-      new Set(match ? [canvasFieldId(match.moduleId, match.field.id)] : []),
-    );
     return {
       title: `Delete field ${name}?`,
-      detail: `Removes it from its module${mappings ? ` with ${plural(mappings, "linked field")}` : ""}.${triggerNote(ruleReferences)} Undo restores the complete change.`,
+      detail: `Removes it from its module${mappings ? ` with ${plural(mappings, "linked field")}` : ""}. Undo restores the complete change.`,
       action: "Delete field",
     };
   }
@@ -199,19 +143,9 @@ export function deletionImpact(
     (total, item) => total + item.fields.length,
     0,
   );
-  const fieldTargets = new Set(
-    modules.flatMap((item) =>
-      item.fields.map((field) => canvasFieldId(item.id, field.id)),
-    ),
-  );
   const relationships = design.relationships.filter(
     (item) => moduleIds.has(item.source) || moduleIds.has(item.target),
   ).length;
-  const ruleReferences = affectedRuleReferences(
-    design,
-    moduleIds,
-    fieldTargets,
-  );
   const entity =
     target.kind === "department"
       ? design.departments.find((item) => item.id === target.id)
@@ -224,7 +158,7 @@ export function deletionImpact(
   ];
   return {
     title: `Delete ${target.kind} ${name}?`,
-    detail: `Removes it with ${joinedImpact(parts)}.${triggerNote(ruleReferences)} Undo restores the complete change.`,
+    detail: `Removes it with ${joinedImpact(parts)}. Undo restores the complete change.`,
     action: `Delete ${target.kind}`,
   };
 }

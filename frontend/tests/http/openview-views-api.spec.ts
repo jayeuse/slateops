@@ -3208,6 +3208,7 @@ test("saved table presentation controls persist and drive the rendered table", a
     "Equipment name",
     "Status",
     "Serial number",
+    "+ Calculated field",
     "Updated",
   ]);
   const longCell = table.getByRole("cell").filter({ hasText: longName });
@@ -3269,6 +3270,7 @@ test("saved table presentation controls persist and drive the rendered table", a
     "",
     "Status",
     "Equipment name",
+    "+ Calculated field",
     "Updated",
   ]);
   const reloadedColumns = await openColumns(page);
@@ -5293,21 +5295,13 @@ test("an administrator can preview and confirm deleted-record purging with a fre
         "00000000-0000-4000-8000-000000000081",
         "00000000-0000-4000-8000-000000000082",
       ].map((entity_id) => ({
-        entity_type: "record_trigger_events",
+        entity_type: "record_events",
         entity_id,
         is_deleted: false,
         deleted_at: null,
         updated_at: "2026-09-24T00:00:00Z",
-        state_fingerprint: "trigger-event-state",
+        state_fingerprint: "record-event-state",
       })),
-      {
-        entity_type: "record_trigger_runs",
-        entity_id: "00000000-0000-4000-8000-000000000083",
-        is_deleted: false,
-        deleted_at: null,
-        updated_at: "2026-09-24T00:00:00Z",
-        state_fingerprint: "trigger-run-state",
-      },
       ...[
         "00000000-0000-4000-8000-000000000071",
         "00000000-0000-4000-8000-000000000072",
@@ -5398,7 +5392,7 @@ test("an administrator can preview and confirm deleted-record purging with a fre
     .filter({ hasText: "This deletes" });
   await expect(impactSummary).toContainText("1 record");
   await expect(impactSummary).toContainText("2 links");
-  await expect(impactSummary).toContainText("3 automation history entries");
+  await expect(impactSummary).toContainText("2 automation history entries");
   // Sheets on the record go with it: a count, never titles (sheets F2).
   await expect(details.getByText("2 sheets will be removed.")).toBeVisible();
   await expect(details.getByText(/Last successful backup/)).toHaveText(

@@ -1,5 +1,5 @@
 import type { Design } from "../domain/model";
-import type { SandboxDocumentV4 } from "../domain/document";
+import type { SandboxDocument } from "../domain/document";
 import type { SandboxDocumentResponse } from "./api";
 import { SandboxCommandError } from "./commands";
 import {
@@ -199,7 +199,7 @@ export function addedElementIds(previous: Design, next: Design): string[] {
  */
 export function saveQueueRequest(session: SandboxDocumentSession): {
   expectedRevision: number;
-  document: SandboxDocumentV4;
+  document: SandboxDocument;
 } {
   return {
     expectedRevision: session.revision,
@@ -210,8 +210,8 @@ export function saveQueueRequest(session: SandboxDocumentSession): {
 /**
  * The session after a confirmed save. With nothing queued, the confirmed
  * design replaces the local one, as before the queue. With queued changes,
- * the local design and Undo history stay; the confirmed document, revision,
- * and trigger rules become the base of the next request.
+ * the local design and Undo history stay; the confirmed document and
+ * revision become the base of the next request.
  */
 export function confirmQueuedSave(
   local: SandboxDocumentSession,
@@ -227,8 +227,8 @@ export function confirmQueuedSave(
         confirmed.projected,
       ),
     };
-  // Without the confirmed rules, the next merge would read a rule edit and
-  // rebuild the stored trigger from the local projection.
+  // Without the confirmed design, the next merge would misread the base
+  // of the queued local edits.
   return {
     ...confirmed,
     history: synchronizeSandboxHistoryRules(local.history, {
@@ -245,9 +245,9 @@ export function confirmQueuedSave(
  */
 export function saveQueueConflictDocument(
   local: SandboxDocumentSession,
-  requestDocument: SandboxDocumentV4,
+  requestDocument: SandboxDocument,
   queued: boolean,
-): SandboxDocumentV4 {
+): SandboxDocument {
   return queued ? proposedSandboxDocument(local) : requestDocument;
 }
 

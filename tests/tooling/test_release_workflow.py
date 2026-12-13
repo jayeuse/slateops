@@ -69,9 +69,9 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         cls.jobs = job_blocks(cls.source)
 
     def test_runs_only_on_a_version_tag_push(self):
-        trigger = self.source.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+        on_block = self.source.split("\non:\n", 1)[1].split("\n\n", 1)[0]
 
-        self.assertEqual(trigger, '  push:\n    tags:\n      - "v*"')
+        self.assertEqual(on_block, '  push:\n    tags:\n      - "v*"')
 
     def test_permissions_are_least_privilege_per_job_under_a_read_default(self):
         self.assertEqual(mapping(self.source, "permissions", 0), {"contents": "read"})

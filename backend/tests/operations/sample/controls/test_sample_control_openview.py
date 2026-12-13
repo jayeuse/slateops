@@ -295,8 +295,8 @@ def test_openview_executor_sends_every_declared_route_with_server_request_shapes
                 blockers = (
                     [
                         {
-                            "code": "purge_trigger_dependency",
-                            "entity_type": "record_trigger_events",
+                            "code": "purge_automation_dependency",
+                            "entity_type": "record_events",
                             "entity_id": _uuid(f"event:{record_id}"),
                             "detail": "Automation work is still pending",
                         }

@@ -67,7 +67,7 @@ def _context(tmp_path: Path, handler) -> PhaseExecutionContext:
 @pytest.mark.parametrize("pack_key", ("harbor", "school"))
 def test_sandbox_control_plan_is_stable_and_preserves_dataset(pack_key: str) -> None:
     dataset = _dataset(pack_key)
-    before = (dataset.document.copy(), dataset.test_vectors)
+    before = dataset.document.copy()
 
     actions = plan_sandbox_controls(dataset)
 
@@ -80,8 +80,6 @@ def test_sandbox_control_plan_is_stable_and_preserves_dataset(pack_key: str) -> 
         "delete_checkpoint",
         "export_import_document",
         "delete_import_checkpoint",
-        "clear_test_history",
-        "restore_test_history",
         "prepare_lifecycle_bindings",
         "close_field",
         "reopen_field",
@@ -98,20 +96,17 @@ def test_sandbox_control_plan_is_stable_and_preserves_dataset(pack_key: str) -> 
     assert actions[2].expected_status == 204
     assert actions[3].expected_status == 200
     assert actions[4].expected_status == 204
-    assert actions[5].expected_status == 204
-    assert actions[6].expected_status == 201
-    assert all(action.expected_status == 200 for action in actions[7:])
+    assert all(action.expected_status == 200 for action in actions[5:])
     spec = dataset.organization.phases.design
-    assert actions[7].values["module_name"] == spec.new_module_name
-    assert actions[7].values["field_name"] == spec.text_field_name
-    assert actions[7].values["title_field_name"] == spec.new_module_title_field_name
-    assert actions[7].values["department_sandbox_id"] not in dataset.department_ids.values()
-    assert actions[7].values["department_name"] == (
+    assert actions[5].values["module_name"] == spec.new_module_name
+    assert actions[5].values["field_name"] == spec.text_field_name
+    assert actions[5].values["title_field_name"] == spec.new_module_title_field_name
+    assert actions[5].values["department_sandbox_id"] not in dataset.department_ids.values()
+    assert actions[5].values["department_name"] == (
         f"{dataset.organization.identity.workspace_name} structure review"
     )
-    assert actions[7].values["field_sandbox_id"] != actions[7].values["title_sandbox_id"]
-    assert dataset.document == before[0]
-    assert dataset.test_vectors == before[1]
+    assert actions[5].values["field_sandbox_id"] != actions[5].values["title_sandbox_id"]
+    assert dataset.document == before
 
 
 def test_sandbox_verifier_reports_malformed_recorded_plan(tmp_path: Path) -> None:
@@ -130,10 +125,7 @@ def test_sandbox_verifier_reports_malformed_recorded_plan(tmp_path: Path) -> Non
         admin_id=ADMIN_ID,
     )
 
-    assert counts == {
-        "sandbox_test_runs_verified": 0,
-        "sandbox_temporary_versions_removed": 0,
-    }
+    assert counts == {"sandbox_temporary_versions_removed": 0}
     assert "Sandbox control plan is invalid" in issues
 
 
@@ -168,7 +160,7 @@ def test_sandbox_page_readers_refuse_incomplete_serialized_pages(
         action = plan_sandbox_controls(dataset)[3]
         with pytest.raises(SamplePhaseActionError, match="version list was incomplete"):
             _version_list(action, context, [], step="read_versions", on_substep=None)
-        for path in ("/api/sandbox/versions", "/api/sandbox/tests"):
+        for path in ("/api/sandbox/versions",):
             assert _read_final_page(context.clients["admin"], path) is None
     finally:
         context.clients["admin"].close()

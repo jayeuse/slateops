@@ -135,6 +135,18 @@ const wireNotificationSchema = z
       .refine(
         (notification) => notification.subject_id === notification.event_id,
       ),
+    z
+      .object({
+        ...commonNotification,
+        kind: z.literal("automation-notice"),
+        subject_type: z.literal("automation_run"),
+        scheduled_for: z.null(),
+        module_id: uuidSchema,
+        record_id: uuidSchema,
+        automation_name: z.string().min(1).max(120),
+        message: z.string().max(300).nullable().optional(),
+      })
+      .strict(),
   ])
   .transform((notification) => {
     const common = {
@@ -218,6 +230,17 @@ const wireNotificationSchema = z
         boardId: notification.board_id,
         postId: notification.post_id,
         publicationRevisionId: notification.publication_revision_id,
+      };
+    if (notification.kind === "automation-notice")
+      return {
+        ...common,
+        kind: notification.kind,
+        subjectType: notification.subject_type,
+        scheduledFor: null,
+        moduleId: notification.module_id,
+        recordId: notification.record_id,
+        automationName: notification.automation_name,
+        message: notification.message ?? null,
       };
     return {
       ...common,

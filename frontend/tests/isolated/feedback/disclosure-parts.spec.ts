@@ -105,14 +105,14 @@ test("a forced Advanced block renders open with its content shown", () => {
 test("a pending button locks, says what it is doing, and keeps its name", () => {
   const idle = staticMarkup(Button, {
     pendingLabel: "Saving…",
-    children: "Save triggers",
+    children: "Save changes",
   });
   expect(idle).not.toContain("aria-busy");
   expect(idle).not.toContain(' disabled=""');
   const busy = staticMarkup(Button, {
     pending: true,
     pendingLabel: "Saving…",
-    children: "Save triggers",
+    children: "Save changes",
   });
   expect(busy).toContain('aria-busy="true"');
   // Locked without native disabled, which would drop the keyboard focus:
@@ -121,7 +121,7 @@ test("a pending button locks, says what it is doing, and keeps its name", () => 
   expect(busy).not.toContain(' disabled=""');
   // Both labels stay in the layout; the hidden one is invisible, so the
   // width holds and only the shown label is read.
-  expect(busy).toMatch(/class="[^"]*invisible[^"]*">Save triggers/);
+  expect(busy).toMatch(/class="[^"]*invisible[^"]*">Save changes/);
   expect(busy).toContain("Saving…");
 });
 

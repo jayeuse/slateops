@@ -403,7 +403,7 @@ def test_run_count_boundary_credits_only_native_certified_dashboard(
         "_people_issues",
         "verify_configuration",
         "verify_phases",
-        "_verify_triggers",
+        "verify_automations",
     ):
         monkeypatch.setattr(boundary, name, lambda *args, **kwargs: ({}, []))
     monkeypatch.setattr(boundary, "read_phase_plan", lambda *args: ())

@@ -72,8 +72,6 @@ def assert_pristine_baseline(client: SampleClient, *, operator_id: str) -> dict[
         ("/api/records", 100),
         ("/api/relationships", 100),
         ("/api/sandbox/versions", 100),
-        ("/api/sandbox/tests", 100),
-        ("/api/sandbox/trigger-runs", 50),
     ):
         if list_all_rows(client, path, page_size=page_size):
             raise SampleVerificationError(f"The baseline already contains data in {path}")
@@ -297,10 +295,8 @@ def assert_pristine_workspace(workspace: Mapping[str, Any]) -> None:
 def assert_pristine_sandbox(document_response: Mapping[str, Any]) -> None:
     expected: dict[str, object] = {
         "kind": "slateops-sandbox",
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "design": {"departments": [], "modules": [], "relationships": [], "layout": {}},
-        "triggers": [],
-        "scenarios": [],
     }
     if document_response.get("revision") != 1 or document_response.get("document") != expected:
         raise SampleVerificationError("The Sandbox document has already been edited")
@@ -371,7 +367,7 @@ def _string(value: object, label: str) -> str:
 
 
 def _page_metadata(payload: Mapping[str, Any]) -> tuple[Any, ...]:
-    """Pagination of a standard list, or of a flat list such as the trigger runs."""
+    """Pagination of a standard list, or of a flat list such as the automation runs."""
 
     pagination = payload.get("pagination")
     page = pagination if isinstance(pagination, dict) else payload
@@ -395,7 +391,7 @@ def list_all_rows(
 ) -> list[Mapping[str, Any]]:
     """Read every page. Above 10,000 rows the total is a lower bound, so `has_more` ends it.
 
-    A D1 keyset list (audit, relationships, trigger runs) names the next page by cursor; the
+    A D1 keyset list (audit, relationships, automation runs) names the next page by cursor; the
     walk follows it, and each cursor page reports offset 0.
     """
 

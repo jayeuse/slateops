@@ -21,7 +21,6 @@ from operations.sample.controls.actions import plan_controls
 from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.plan import phase_action_to_manifest
 from operations.sample.scenario import build_dataset
-from operations.sample.verification.core import SampleVerificationError
 
 ADMIN_ID = "55555555-5555-4555-8555-555555555555"
 OPERATOR_ID = "0b6f1f5e-2c39-4f4e-9d0a-0c2bb1f6a1d4"
@@ -445,64 +444,6 @@ def test_openview_admin_substeps_require_the_admin_actor(tmp_path: Path, monkeyp
     _counts, issues = _verify(tmp_path, manifest)
 
     assert issues == []
-
-
-def _configuration_manifest(dataset, restored, existing) -> dict[str, Any]:
-    actions = plan_controls(dataset)
-    return {
-        "control_plan": [phase_action_to_manifest(action) for action in actions],
-        "control_results": [
-            {
-                "action_key": action.key,
-                "mappings": [
-                    {"kind": "sandbox_control_tests", "logical_id": key, "server_id": value}
-                    for key, value in restored.items()
-                ],
-            }
-            for action in actions
-            if action.values.get("operation") == "restore_test_history"
-        ],
-        "mappings": existing,
-    }
-
-
-def test_configuration_mappings_replaces_only_sandbox_test_ids_without_mutating_journal() -> None:
-    dataset = build_dataset("small", seed=83, anchor_date=date(2026, 10, 2))
-    authored = {vector.key.replace("-", "_") for vector in dataset.test_vectors}
-    restored = {key: str(uuid4()) for key in sorted(authored)}
-    existing = {
-        "sandbox_tests": {key: str(uuid4()) for key in authored},
-        "records": {"record-1": str(uuid4())},
-        "sandbox_control_tests": {"preserve": "also-preserved"},
-    }
-
-    manifest = _configuration_manifest(dataset, restored, existing)
-
-    projected = verification.configuration_mappings(manifest, dataset)
-
-    assert projected == {**existing, "sandbox_tests": restored}
-    assert manifest["mappings"] == existing
-
-
-@pytest.mark.parametrize("bad_mapping", ("missing", "duplicate_id"))
-def test_configuration_mappings_reject_incomplete_or_ambiguous_control_tests(
-    bad_mapping: str,
-) -> None:
-    dataset = build_dataset("small", seed=83, anchor_date=date(2026, 10, 2))
-    authored = sorted(vector.key.replace("-", "_") for vector in dataset.test_vectors)
-    restored = {key: str(uuid4()) for key in authored}
-    if bad_mapping == "missing":
-        restored.pop(authored[0])
-    elif len(authored) > 1:
-        restored[authored[1]] = restored[authored[0]]
-    manifest = _configuration_manifest(
-        dataset,
-        restored,
-        {"sandbox_tests": {key: str(uuid4()) for key in authored}},
-    )
-
-    with pytest.raises(SampleVerificationError):
-        verification.configuration_mappings(manifest, dataset)
 
 
 @pytest.mark.parametrize(

@@ -51,7 +51,7 @@ type Props = {
   disabled: boolean;
   /** The draft being reviewed, so field changes can sit under their module. */
   design: PublishReviewDesign;
-  /** Trigger settings the server cannot publish, found before the review. */
+  /** Settings the server cannot publish, found before the review. */
   localBlockers: readonly SandboxPublicationBlocker[];
   /** Closes the review and opens the thing that blocks publishing. */
   onOpenBlocker: (blocker: SandboxPublicationBlocker) => void;
@@ -66,11 +66,13 @@ type Props = {
   }) => Promise<SandboxPublication>;
   /**
    * Refreshes the page after a publish and gives the bindings read after it
-   * (DR-11.5). A failed read rejects, and the Published state has no link.
+   * (DR-11.5) with the starter automations that could not be added (AP-10).
+   * A failed read rejects, and the Published state has no link.
    */
-  onPublished: (
-    publication: SandboxPublication,
-  ) => Promise<readonly SandboxBinding[]>;
+  onPublished: (publication: SandboxPublication) => Promise<{
+    bindings: readonly SandboxBinding[];
+    starterFailures?: number;
+  }>;
   /**
    * FIT-3 (plan 11.3, DQ4): one Setup toggle of a new department, applied to
    * the draft through the Build save queue. On a conflict or a failed save
@@ -306,6 +308,8 @@ export function ReviewPublishDialog({
   // opens and closes, so a bindings read that ends after a close is dropped.
   const [published, setPublished] = useState<{
     links: "reading" | readonly PublishedModuleLink[];
+    /** Starter automations this publish could not add (AP-10). */
+    starterFailures?: number;
   } | null>(null);
   const opens = useRef(0);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -419,18 +423,26 @@ export function ReviewPublishDialog({
     setPassword("");
     setNote("");
     focusBack.current = true;
-    setPublished({ links: created.length ? "reading" : [] });
+    setPublished({
+      links: created.length ? "reading" : [],
+      starterFailures: 0,
+    });
     const current = opens.current;
     try {
-      const bindings = await onPublished(publication);
-      if (opens.current === current && created.length)
-        setPublished({ links: publishedModuleLinks(created, bindings) });
+      const result = await onPublished(publication);
+      if (opens.current === current)
+        setPublished({
+          links: created.length
+            ? publishedModuleLinks(created, result.bindings)
+            : [],
+          starterFailures: result.starterFailures ?? 0,
+        });
     } catch {
       if (opens.current === current) setPublished({ links: [] });
     }
   }
-  // The local check names the trigger, so it replaces the server's
-  // message for the same trigger.
+  // The local check names the blocker, so it replaces the server's
+  // message for the same item.
   const locallyBlocked = new Set(
     localBlockers.map((blocker) => blocker.targetId),
   );
@@ -567,9 +579,7 @@ export function ReviewPublishDialog({
                       aria-describedby={`${blockerId}-${index}`}
                       onClick={() => onOpenBlocker(blocker)}
                     >
-                      {blocker.code.startsWith("trigger")
-                        ? "Open trigger"
-                        : "Show in Build"}
+                      Show in Build
                     </Button>
                   ) : null}
                 </li>
@@ -578,7 +588,16 @@ export function ReviewPublishDialog({
           </Alert>
         ) : null}
         {published ? (
-          <PublishedRecords links={published.links} />
+          <>
+            <PublishedRecords links={published.links} />
+            {published.starterFailures ? (
+              <p role="status" className="text-muted-foreground text-sm">
+                {published.starterFailures === 1
+                  ? "1 starter automation could not be added."
+                  : `${published.starterFailures} starter automations could not be added.`}
+              </p>
+            ) : null}
+          </>
         ) : busy === "review" && !preview ? (
           <div role="status" className="grid gap-3">
             <p className="text-muted-foreground text-sm">
