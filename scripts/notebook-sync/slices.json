@@ -83,6 +83,213 @@
       "watch_paths": ["contracts/", "backend/migrations/", "frontend/api-route-manifest.json"]
     },
     {
+      "id": "04a-backend-core-boards",
+      "title": "Backend: app core, shared code and Boards",
+      "doc_id_env": "GDOC_ID_04A_BACKEND_CORE_BOARDS",
+      "compress": false,
+      "include": ["backend/*", "backend/app/*", "backend/app/common/**", "backend/app/core/**", "backend/app/systems/*", "backend/app/systems/boards/**"],
+      "ignore": [],
+      "watch_paths": ["backend/*", "backend/app/*", "backend/app/common/", "backend/app/core/", "backend/app/systems/*", "backend/app/systems/boards/"]
+    },
+    {
+      "id": "04b-backend-access",
+      "title": "Backend: Access",
+      "doc_id_env": "GDOC_ID_04B_BACKEND_ACCESS",
+      "compress": false,
+      "include": ["backend/app/systems/access/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/access/"]
+    },
+    {
+      "id": "04c-backend-comms",
+      "title": "Backend: Comms",
+      "doc_id_env": "GDOC_ID_04C_BACKEND_COMMS",
+      "compress": false,
+      "include": ["backend/app/systems/comms/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/comms/"]
+    },
+    {
+      "id": "04d-backend-manage",
+      "title": "Backend: Manage",
+      "doc_id_env": "GDOC_ID_04D_BACKEND_MANAGE",
+      "compress": false,
+      "include": ["backend/app/systems/manage/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/manage/"]
+    },
+    {
+      "id": "04e-backend-openview",
+      "title": "Backend: OpenView",
+      "doc_id_env": "GDOC_ID_04E_BACKEND_OPENVIEW",
+      "compress": false,
+      "include": ["backend/app/systems/openview/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/openview/"]
+    },
+    {
+      "id": "04f-backend-platform-sandbox-1",
+      "title": "Backend: Platform and Sandbox (part 1)",
+      "doc_id_env": "GDOC_ID_04F_BACKEND_PLATFORM_SANDBOX_1",
+      "compress": false,
+      "include": ["backend/app/systems/platform/**", "backend/app/systems/sandbox/*", "backend/app/systems/sandbox/automations/**", "backend/app/systems/sandbox/calculated/**", "backend/app/systems/sandbox/departments/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/platform/", "backend/app/systems/sandbox/*", "backend/app/systems/sandbox/automations/", "backend/app/systems/sandbox/calculated/", "backend/app/systems/sandbox/departments/"]
+    },
+    {
+      "id": "04g-backend-sandbox-2",
+      "title": "Backend: Sandbox (part 2)",
+      "doc_id_env": "GDOC_ID_04G_BACKEND_SANDBOX_2",
+      "compress": false,
+      "include": ["backend/app/systems/sandbox/derived/**", "backend/app/systems/sandbox/designs/**", "backend/app/systems/sandbox/fields/**", "backend/app/systems/sandbox/guards/**", "backend/app/systems/sandbox/lifecycle/**", "backend/app/systems/sandbox/modules/**", "backend/app/systems/sandbox/publications/**", "backend/app/systems/sandbox/record_events/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/sandbox/derived/", "backend/app/systems/sandbox/designs/", "backend/app/systems/sandbox/fields/", "backend/app/systems/sandbox/guards/", "backend/app/systems/sandbox/lifecycle/", "backend/app/systems/sandbox/modules/", "backend/app/systems/sandbox/publications/", "backend/app/systems/sandbox/record_events/"]
+    },
+    {
+      "id": "04h-backend-sandbox-3-operations",
+      "title": "Backend: Sandbox (part 3) and operations commands",
+      "doc_id_env": "GDOC_ID_04H_BACKEND_SANDBOX_3_OPERATIONS",
+      "compress": false,
+      "include": ["backend/app/systems/sandbox/records/**", "backend/app/systems/sandbox/relationships/**", "backend/operations/*", "backend/operations/backups/**", "backend/operations/install/**", "backend/operations/reset/**"],
+      "ignore": [],
+      "watch_paths": ["backend/app/systems/sandbox/records/", "backend/app/systems/sandbox/relationships/", "backend/operations/*", "backend/operations/backups/", "backend/operations/install/", "backend/operations/reset/"]
+    },
+    {
+      "id": "04i-backend-operations-sample",
+      "title": "Backend: sample-data operations (without sample packs and controls)",
+      "doc_id_env": "GDOC_ID_04I_BACKEND_OPERATIONS_SAMPLE",
+      "compress": false,
+      "include": ["backend/operations/sample/**", "backend/operations/storage/**"],
+      "ignore": ["backend/operations/sample/packs/**", "backend/operations/sample/controls/**"],
+      "watch_paths": ["backend/operations/sample/", "backend/operations/storage/"]
+    },
+    {
+      "id": "05a-frontend-shell",
+      "title": "Frontend: config, app routes and shell components",
+      "doc_id_env": "GDOC_ID_05A_FRONTEND_SHELL",
+      "compress": false,
+      "include": ["frontend/*", "frontend/eslint-rules/**", "frontend/public/**", "frontend/src/app/**", "frontend/src/components/*", "frontend/src/components/brand/**", "frontend/src/components/help/**", "frontend/src/components/profile/**"],
+      "ignore": ["frontend/api-route-manifest.json"],
+      "watch_paths": ["frontend/*", "frontend/eslint-rules/", "frontend/public/", "frontend/src/app/", "frontend/src/components/*", "frontend/src/components/brand/", "frontend/src/components/help/", "frontend/src/components/profile/"]
+    },
+    {
+      "id": "05b-frontend-sandbox-settings-access-adapters",
+      "title": "Frontend: sandbox, settings and sign-out components; Access adapters",
+      "doc_id_env": "GDOC_ID_05B_FRONTEND_SANDBOX_SETTINGS_ACCESS_ADAPTERS",
+      "compress": false,
+      "include": ["frontend/src/components/sandbox/**", "frontend/src/components/settings/**", "frontend/src/components/signed-out/**", "frontend/src/components/systems/access/*", "frontend/src/components/systems/access/adapters/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/sandbox/", "frontend/src/components/settings/", "frontend/src/components/signed-out/", "frontend/src/components/systems/access/*", "frontend/src/components/systems/access/adapters/"]
+    },
+    {
+      "id": "05c-frontend-access",
+      "title": "Frontend: Access components",
+      "doc_id_env": "GDOC_ID_05C_FRONTEND_ACCESS",
+      "compress": false,
+      "include": ["frontend/src/components/systems/access/components/**", "frontend/src/components/systems/access/helpers/**", "frontend/src/components/systems/access/hooks/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/access/components/", "frontend/src/components/systems/access/helpers/", "frontend/src/components/systems/access/hooks/"]
+    },
+    {
+      "id": "05d-frontend-access-state-boards-1",
+      "title": "Frontend: Access state and Boards (part 1)",
+      "doc_id_env": "GDOC_ID_05D_FRONTEND_ACCESS_STATE_BOARDS_1",
+      "compress": false,
+      "include": ["frontend/src/components/systems/access/state/**", "frontend/src/components/systems/boards/*", "frontend/src/components/systems/boards/adapters/**", "frontend/src/components/systems/boards/components/b*", "frontend/src/components/systems/boards/components/h*", "frontend/src/components/systems/boards/components/m*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/access/state/", "frontend/src/components/systems/boards/*", "frontend/src/components/systems/boards/adapters/", "frontend/src/components/systems/boards/components/b*", "frontend/src/components/systems/boards/components/h*", "frontend/src/components/systems/boards/components/m*"]
+    },
+    {
+      "id": "05e-frontend-boards-2",
+      "title": "Frontend: Boards (part 2) and Comms root",
+      "doc_id_env": "GDOC_ID_05E_FRONTEND_BOARDS_2",
+      "compress": false,
+      "include": ["frontend/src/components/systems/boards/components/s*", "frontend/src/components/systems/boards/components/u*", "frontend/src/components/systems/boards/domain/**", "frontend/src/components/systems/boards/helpers/**", "frontend/src/components/systems/boards/hooks/**", "frontend/src/components/systems/comms/*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/boards/components/s*", "frontend/src/components/systems/boards/components/u*", "frontend/src/components/systems/boards/domain/", "frontend/src/components/systems/boards/helpers/", "frontend/src/components/systems/boards/hooks/", "frontend/src/components/systems/comms/*"]
+    },
+    {
+      "id": "05f-frontend-comms-adapters-state",
+      "title": "Frontend: Comms adapters and state",
+      "doc_id_env": "GDOC_ID_05F_FRONTEND_COMMS_ADAPTERS_STATE",
+      "compress": false,
+      "include": ["frontend/src/components/systems/comms/adapters/**", "frontend/src/components/systems/comms/state/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/comms/adapters/", "frontend/src/components/systems/comms/state/"]
+    },
+    {
+      "id": "05g-frontend-comms",
+      "title": "Frontend: Comms components, contract and domain",
+      "doc_id_env": "GDOC_ID_05G_FRONTEND_COMMS",
+      "compress": false,
+      "include": ["frontend/src/components/systems/comms/components/**", "frontend/src/components/systems/comms/contract/**", "frontend/src/components/systems/comms/domain/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/comms/components/", "frontend/src/components/systems/comms/contract/", "frontend/src/components/systems/comms/domain/"]
+    },
+    {
+      "id": "05h-frontend-manage-openview-1",
+      "title": "Frontend: Manage and OpenView root",
+      "doc_id_env": "GDOC_ID_05H_FRONTEND_MANAGE_OPENVIEW_1",
+      "compress": false,
+      "include": ["frontend/src/components/systems/manage/**", "frontend/src/components/systems/openview/*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/manage/", "frontend/src/components/systems/openview/*"]
+    },
+    {
+      "id": "05i-frontend-openview-2",
+      "title": "Frontend: OpenView adapters and components (part 1)",
+      "doc_id_env": "GDOC_ID_05I_FRONTEND_OPENVIEW_2",
+      "compress": false,
+      "include": ["frontend/src/components/systems/openview/adapters/**", "frontend/src/components/systems/openview/components/a*", "frontend/src/components/systems/openview/components/b*", "frontend/src/components/systems/openview/components/c*", "frontend/src/components/systems/openview/components/d*", "frontend/src/components/systems/openview/components/e*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/openview/adapters/", "frontend/src/components/systems/openview/components/a*", "frontend/src/components/systems/openview/components/b*", "frontend/src/components/systems/openview/components/c*", "frontend/src/components/systems/openview/components/d*", "frontend/src/components/systems/openview/components/e*"]
+    },
+    {
+      "id": "05j-frontend-openview-3",
+      "title": "Frontend: OpenView components (part 2)",
+      "doc_id_env": "GDOC_ID_05J_FRONTEND_OPENVIEW_3",
+      "compress": false,
+      "include": ["frontend/src/components/systems/openview/components/g*", "frontend/src/components/systems/openview/components/l*", "frontend/src/components/systems/openview/components/m*", "frontend/src/components/systems/openview/components/o*", "frontend/src/components/systems/openview/components/q*", "frontend/src/components/systems/openview/components/re*", "frontend/src/components/systems/openview/components/ru*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/openview/components/g*", "frontend/src/components/systems/openview/components/l*", "frontend/src/components/systems/openview/components/m*", "frontend/src/components/systems/openview/components/o*", "frontend/src/components/systems/openview/components/q*", "frontend/src/components/systems/openview/components/re*", "frontend/src/components/systems/openview/components/ru*"]
+    },
+    {
+      "id": "05k-frontend-openview-4",
+      "title": "Frontend: OpenView components (part 3)",
+      "doc_id_env": "GDOC_ID_05K_FRONTEND_OPENVIEW_4",
+      "compress": false,
+      "include": ["frontend/src/components/systems/openview/components/sa*", "frontend/src/components/systems/openview/components/se*", "frontend/src/components/systems/openview/components/sh*", "frontend/src/components/systems/openview/components/st*", "frontend/src/components/systems/openview/components/t*", "frontend/src/components/systems/openview/components/u*", "frontend/src/components/systems/openview/components/w*"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/openview/components/sa*", "frontend/src/components/systems/openview/components/se*", "frontend/src/components/systems/openview/components/sh*", "frontend/src/components/systems/openview/components/st*", "frontend/src/components/systems/openview/components/t*", "frontend/src/components/systems/openview/components/u*", "frontend/src/components/systems/openview/components/w*"]
+    },
+    {
+      "id": "05l-frontend-openview-5-platform",
+      "title": "Frontend: OpenView domain and hooks; Platform",
+      "doc_id_env": "GDOC_ID_05L_FRONTEND_OPENVIEW_5_PLATFORM",
+      "compress": false,
+      "include": ["frontend/src/components/systems/openview/domain/**", "frontend/src/components/systems/openview/hooks/**", "frontend/src/components/systems/platform/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/openview/domain/", "frontend/src/components/systems/openview/hooks/", "frontend/src/components/systems/platform/"]
+    },
+    {
+      "id": "05m-frontend-sandbox",
+      "title": "Frontend: Sandbox",
+      "doc_id_env": "GDOC_ID_05M_FRONTEND_SANDBOX",
+      "compress": false,
+      "include": ["frontend/src/components/systems/sandbox/*", "frontend/src/components/systems/sandbox/adapters/**", "frontend/src/components/systems/sandbox/components/**", "frontend/src/components/systems/sandbox/domain/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/sandbox/*", "frontend/src/components/systems/sandbox/adapters/", "frontend/src/components/systems/sandbox/components/", "frontend/src/components/systems/sandbox/domain/"]
+    },
+    {
+      "id": "05n-frontend-sandbox-ui-lib",
+      "title": "Frontend: Sandbox state, shared, UI kit, lib and tooling",
+      "doc_id_env": "GDOC_ID_05N_FRONTEND_SANDBOX_UI_LIB",
+      "compress": false,
+      "include": ["frontend/src/components/systems/sandbox/helpers/**", "frontend/src/components/systems/sandbox/state/**", "frontend/src/components/systems/shared/**", "frontend/src/components/ui/**", "frontend/src/lib/**", "frontend/tooling/**"],
+      "ignore": [],
+      "watch_paths": ["frontend/src/components/systems/sandbox/helpers/", "frontend/src/components/systems/sandbox/state/", "frontend/src/components/systems/shared/", "frontend/src/components/ui/", "frontend/src/lib/", "frontend/tooling/"]
+    },
+    {
       "id": "06a-installer-wizard",
       "title": "Windows installer wizard",
       "doc_id_env": "GDOC_ID_06A_INSTALLER_WIZARD",

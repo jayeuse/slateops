@@ -16,7 +16,7 @@ The workflow `.github/workflows/sync-notebook.yml` runs on every push to `main` 
 
 - Repomix is pinned (`REPOMIX_VERSION` in the tool). Bump it on purpose.
 - A Google Doc holds about 1.02M characters. The tool fails above **900,000** and prints a warning above **750,000**. Split a slice in `slices.json` along a folder boundary before it reaches the warning.
-- `compress: true` slices pack tree-sitter signatures with comments and blank lines removed (the system map). Other slices pack full source.
+- `compress: true` slices (`01*`) pack tree-sitter signatures with comments and blank lines removed: the system map of all code. The `04*` (backend) and `05*` (frontend) slices pack the same code as full source, so the map and the full slices overlap on purpose.
 - Left out on purpose: tests, lockfiles, caches, binaries, `.env` files (only `.env.example`), `contracts/openapi.json` (one 1.9M file that cannot fit a Doc; it is generated from the backend routes, and `frontend/api-route-manifest.json` is in `03-contracts`), the sample-pack data under `backend/operations/sample/packs` and `controls`, and three generated plan files (`test-ledger.md`, `mutation-baseline.json`, `mutation-survivors.md`).
 - `watch_paths` accept a folder (`backend/app/core/`), an exact file, or a glob where `*` stays in one folder and `**` crosses folders. A change to this folder or to the workflow re-syncs every slice.
 - Each Doc starts with a header: slice id, scope, commit SHA, commit time, UTC sync time, character count and headroom, and the last 10 commits.
