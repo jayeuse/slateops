@@ -60,7 +60,7 @@ function timeExtraFields() {
   ];
 }
 
-test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter chip, previews date status, views skip reason, and sees time-based fields excluded from change triggers", async ({
+test("AC-T11 AC-T14 AC-T15 manager builds a date-reached rule from the starter chip, previews date status, views skip reason, and sees time-based fields excluded from change events", async ({
   page,
 }) => {
   const { ruleState } = await installRulesApi(page, {

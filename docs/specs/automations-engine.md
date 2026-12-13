@@ -2,9 +2,9 @@
 
 > **Status: in progress (2026-12-06), PR #148.**
 >
-> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" paragraphs below are superseded: the engine runs automations only. References below to the old trigger and queue tables describe rows that the last migration of PR #156 drops or renames.
+> **Note (2026-12-13, PR #156):** PR #156 retired the old rules ([removal](../plans/trigger-removal.md)). The old-rule paragraphs below are superseded: the engine runs automations only. References below to the old rule and queue tables describe rows that the last migration of PR #156 drops or renames.
 
-Technical contract for slices S4 and S5 of the [automations plan](../plans/automations.md) (PR 2). The plan's decisions D1 to D18 are fixed; this spec says how to build them on top of the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md) and its [screens spec](automations-calculated-fields-ui.md). It covers AC-11 (automation and trigger writes), AC-12 to AC-17, AC-19, AC-20 and the rules part of AC-24, plus engine criteria AC-E1 to AC-E13. Labels: **[O]** observed in code on `feat/automations-pr2` (base `c526379a`), **[P]** proposed here.
+Technical contract for slices S4 and S5 of the [automations plan](../plans/automations.md) (PR 2). The plan's decisions D1 to D18 are fixed; this spec says how to build them on top of the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md) and its [screens spec](automations-calculated-fields-ui.md). It covers AC-11 (automation writes), AC-12 to AC-17, AC-19, AC-20 and the rules part of AC-24, plus engine criteria AC-E1 to AC-E13. Labels: **[O]** observed in code on `feat/automations-pr2` (base `c526379a`), **[P]** proposed here.
 
 ## 1. Outcome and scope
 
@@ -46,12 +46,12 @@ Indexes: `(org_id, module_id) WHERE NOT is_deleted`, `(org_id, enabled) WHERE NO
 
 ### 2.2 `automation_runs` (queue support, `Base`, `__audit_enabled__ = False`)
 
-One row per event and rule whose When matched, like `record_trigger_runs` [O].
+One row per event and rule whose When matched, like `automation_runs` [O].
 
 | Column | Rule |
 |---|---|
 | `id`, `created_at` | UUIDv7, `now()` |
-| `event_id` | composite FK `record_trigger_events`, `RESTRICT` |
+| `event_id` | composite FK `record_events`, `RESTRICT` |
 | `automation_id` | composite FK `automations`, `RESTRICT` |
 | `record_id` | uuid, the event's record (no FK: purge order stays simple) |
 | `state` | `succeeded`, `failed`, `stopped_loop`, `skipped`, `refused` (check) |
@@ -84,14 +84,14 @@ The guard shape [O: `guards/schemas.py` `GuardConditionInput`], stored form only
 |---|---|
 | `NotificationKind.AUTOMATION_NOTICE = "automation-notice"`; `ck_in_app_notifications_reference` gains `(kind = 'automation-notice' AND subject_type = 'automation_run' AND work_id IS NULL AND org_id IS NOT NULL)`; partial unique index `(subject_id, recipient_id) WHERE kind = 'automation-notice'` | `platform/scheduling/models.py`, same revision |
 | `PublicationChange.kind` gains `"automation"`; `Dependent.kind` gains `"automation"` | `publications/schemas.py`, `calculated/repair.py` |
-| Reset tool: add the three tables to the three lists in `operations/reset/models.py` (entity list, delete order before `record_trigger_runs`/`record_trigger_events`, the truncate statement) | E-U1 |
-| Lifecycle purge: add `automation_posts`, `automation_runs`, `automations` to `model_by_table` and the delete order before `record_trigger_events` and `modules`; load them in `lifecycle/planning_scope.py` `_load_scope` and in `lifecycle/batch_dependencies.py` beside the `record_trigger_*` tuples [O], with automation-notice notifications under `in_app_notifications` | E-U1 |
+| Reset tool: add the three tables to the three lists in `operations/reset/models.py` (entity list, delete order before `automation_runs`/`record_events`, the truncate statement) | E-U1 |
+| Lifecycle purge: add `automation_posts`, `automation_runs`, `automations` to `model_by_table` and the delete order before `record_events` and `modules`; load them in `lifecycle/planning_scope.py` `_load_scope` and in `lifecycle/batch_dependencies.py` beside the record event tuples [O], with automation-notice notifications under `in_app_notifications` | E-U1 |
 
 ### 2.6 Retention
 
-[O] `trim_trigger_events` deletes an event only when no `record_trigger_runs` row and no child event references it; runs go first (`platform/scheduling/retention.py`).
+[O] `trim_record_events` deletes an event only when no `automation_runs` row and no child event references it; runs go first (`platform/scheduling/retention.py`).
 
-[P] Add `trim_automation_runs`: delete runs (posts cascade) older than 90 days whose posts are not `pending`, in the same batch style. `trim_trigger_events` adds `~exists(AutomationRun.event_id == event.id)`. 90 days matches unread notifications, so a notification's message lives as long as the notification can. A notification whose run is gone is hidden by the read filter (4.3).
+[P] Add `trim_automation_runs`: delete runs (posts cascade) older than 90 days whose posts are not `pending`, in the same batch style. `trim_record_events` adds `~exists(AutomationRun.event_id == event.id)`. 90 days matches unread notifications, so a notification's message lives as long as the notification can. A notification whose run is gone is hidden by the read filter (4.3).
 
 ## 3. Execution
 
@@ -176,7 +176,7 @@ Common shape: `{"kind": "set_field"|"create_record"|"notify"|"post"|"board_card"
 
 ### 4.1 AX-SF set field (S4, AC-13)
 
-`{kind: "set_field", field_id, value}`. Target: a live stored field of the rule's own module; not `calculated`, not `relationship` (save: 422 `target_not_writable`). Apply as the trigger action does [O: `runner._apply_actions`]: `validate_field_value`, `validate_live_user_assignments` for user fields, skip when unchanged. An expression evaluates with `common/expressions/evaluate.py` and the result stores as a plain value (frozen, D7). A null result (missing operand, divide by zero) leaves the field unchanged, outcome `skipped`, as a trigger skips a missing value [O].
+`{kind: "set_field", field_id, value}`. Target: a live stored field of the rule's own module; not `calculated`, not `relationship` (save: 422 `target_not_writable`). Apply as the rule action does [O: `runner._apply_actions`]: `validate_field_value`, `validate_live_user_assignments` for user fields, skip when unchanged. An expression evaluates with `common/expressions/evaluate.py` and the result stores as a plain value (frozen, D7). A null result (missing operand, divide by zero) leaves the field unchanged, outcome `skipped`, as a rule skips a missing value [O].
 
 ### 4.2 AX-CR create record (S4, AC-14)
 
@@ -185,7 +185,7 @@ Common shape: `{"kind": "set_field"|"create_record"|"notify"|"post"|"board_card"
 | Rule | Detail |
 |---|---|
 | Target module | Live, in the owner department, or another department of the same organization with a current approval (D13, D14, S8; missing or stale approval: save runs off, run `refused` "Waiting for <Department> approval") |
-| Link | `link_field_id` is a live relationship field **on the target module** whose target module is the rule's module. The new record is the edge source, the triggering record the edge target ("Disbursement → Paylist") |
+| Link | `link_field_id` is a live relationship field **on the target module** whose target module is the rule's module. The new record is the edge source, the causing record the edge target ("Disbursement → Paylist") |
 | Values | Each `field_id` is a stored, non-relationship field of the target module, at most once |
 | Write path | `require_records(db, module_id)` (edition record limit [O: `licensing/limits.py`]; over the limit = `failed`), `prepare_record_creation(db, module_id, data, fields)` [O: `mutation_validation.py`], `db.add(Record)`, flush, then `stage_edge(db, field, source=new, target=record)` |
 | `stage_edge` | New commit-free helper in `relationships/edges.py` holding `_validate_dependencies` + `_create_conflict` + the `RelationshipEdge` build; `create_relationship` calls it (`mutations.py` is at 481 lines) |
@@ -299,7 +299,7 @@ Layout follows `ui-ux-pro-max`; visual treatment follows `impeccable` later. Per
 `module-automations.tsx` (701 lines [O]) renders a fourth section after Calculated fields, Links and Guards. New `components/module-rules-section.tsx` holds it; `module-automations.tsx` gains the mount only.
 
 - Heading "Rules", button "+ Rule" (accessible name "Add rule").
-- Row: one sentence from `domain/rule-words.ts` `ruleSentenceParts` (the `SentencePart` pattern of `guard-words.ts` and `trigger-sentence.tsx` [O]), for example "When a Paylist's Status changes to Approved → create a Disbursement linked to it". After it: an On/Off badge, "Needs repair" (text) when `repair` is set, the last run state and time, then buttons "Edit <name>" and "Delete <name>".
+- Row: one sentence from `domain/rule-words.ts` `ruleSentenceParts` (the `SentencePart` pattern of `guard-words.ts` and `rule-words.ts` [O]), for example "When a Paylist's Status changes to Approved → create a Disbursement linked to it". After it: an On/Off badge, "Needs repair" (text) when `repair` is set, the last run state and time, then buttons "Edit <name>" and "Delete <name>".
 - Empty: "No rules yet" with "+ Rule" in the same place. Loading: delayed skeleton rows. Error: "Rules could not load." and "Try again".
 
 ### 7.2 Editor
@@ -338,7 +338,7 @@ Each unit names its criteria and narrowest proof. At most three units run at onc
 |---|---|---|---|---|---|
 | E-U1 | Schema | `sandbox/automations/models.py`, `model_registry.py`, revision, `platform/scheduling/models.py` (kind, check, index), `operations/reset/models.py`, `lifecycle/execution.py`, `planning_scope.py`, `batch_dependencies.py` (purge lists) | AC-E1 (key) | — | `alembic upgrade head` + `alembic check`; reset dry-run lists the tables |
 | E-U2 | Definitions and routes | `automations/schemas.py`, `validate.py`, `templates.py` (parse/resolve only), `openview/automations/rules_router.py`, `app/main.py` | AC-12 (starts off), AC-16 (save refusal), AC-19, AC-E10, AC-E12 | E-U1 | `tests/automations/test_rule_routes_integration.py` |
-| E-U3 | Engine S4 | `automations/engine.py`, `when.py`, `conditions.py`, `plan.py`, `apply.py`; `record_triggers/runner.py` (calls and trigger savepoint), `execution.py` (`_terminalize`), `outbox.py` (`enqueue_child_created_event`), `relationships/edges.py` + `mutations.py` (use `stage_edge`), `guards/evaluate.py` (optional path resolver for CO-2) | AC-11, AC-13, AC-14, AC-17, AC-19, AC-E1 to AC-E3 | E-U2 | `tests/automations/test_rule_engine_integration.py` |
+| E-U3 | Engine S4 | `automations/engine.py`, `when.py`, `conditions.py`, `plan.py`, `apply.py`; `record_events/runner.py` (calls and automation savepoint), `execution.py` (`_terminalize`), `outbox.py` (`enqueue_child_created_event`), `relationships/edges.py` + `mutations.py` (use `stage_edge`), `guards/evaluate.py` (optional path resolver for CO-2) | AC-11, AC-13, AC-14, AC-17, AC-19, AC-E1 to AC-E3 | E-U2 | `tests/automations/test_rule_engine_integration.py` |
 | E-U4 | Outside actions S5 | `apply.py`/`plan.py` (notify, post, card parts), `templates.py` (render), `automations/delivery.py`, `comms/jobs/worker.py` (lane), `platform/scheduling/notification_sources.py`, `automation_notifications.py`, `notification_router.py` (dispatch line) | AC-15, AC-16, AC-E4 to AC-E6, AC-E11 | E-U3 | `tests/automations/test_rule_outside_actions_integration.py` |
 | E-U5 | Try | trial route in `rules_router.py`, `plan.py` read-only guarantee | AC-12, AC-E7 | E-U4 | `tests/automations/test_rule_trial_integration.py` |
 | E-U6 | Repair | `automations/repair.py`, hooks in `calculated/repair.py` (`repair_impacts`, `apply_repairs`, `clear_repairs`), `publications/schemas.py` | AC-20, AC-E9 | E-U2 | `tests/sandbox_publications/test_publication_automation_repair_integration.py` |
@@ -348,7 +348,7 @@ Each unit names its criteria and narrowest proof. At most three units run at onc
 | E-U10 | Section, runs, index, wiring | `module-rules-section.tsx`, `module-automations.tsx` (mount), `rule-runs-panel.tsx`, `department-automations.tsx`, `server-backed-views-workspace.tsx` (wiring only) | AC-17 (label), AC-20 (badge), AC-24 | E-U8, E-U9 props | http spec |
 | E-U11 | http specs | `frontend/tests/http/openview-rules.spec.ts` and its mock helper | AC-12, AC-14, AC-16, AC-17, AC-20, AC-24 | E-U10 | the spec |
 | E-U12 | Sample control | `backend/operations/sample/controls/automations.py` and its registration | route coverage | E-U5 | sample control test beside `test_sample_control_guards.py` |
-| E-U13 | Docs | `docs/architecture/03`, `06`, `08`, `14` (rule paths), `backend/AGENTS.md` bullet, glossary rows "Automation" and "Trigger", `CHANGELOG.md`, plan status | — | all | none (docs only) |
+| E-U13 | Docs | `docs/architecture/03`, `06`, `08`, `14` (rule paths), `backend/AGENTS.md` bullet, glossary rows for the automation vocabulary, `CHANGELOG.md`, plan status | — | all | none (docs only) |
 
 Parallel lanes: after E-U2, run E-U3, E-U6 and E-U8 together (no shared files: E-U6 touches `calculated/repair.py`, E-U3 does not). E-U7 joins any free lane after E-U1. E-U9 follows E-U8 while E-U4 runs. Caution for E-U13: `21-glossary.md` holds the owner's uncommitted edits; add rows only after the owner commits them, and never overwrite them.
 
@@ -357,8 +357,8 @@ Parallel lanes: after E-U2, run E-U3, E-U6 and E-U8 together (no shared files: E
 | ID | Criterion |
 |---|---|
 | AC-E1 | One run per event and rule. A claim that fails after the rule phase and retries leaves exactly one run, one notification per person, one card and one post |
-| AC-E2 | On one event, triggers run first, then rules in `position, created_at, id` order. A rule sees the values that earlier rules wrote |
-| AC-E3 | A guard refuses rule A's write: A's run is `failed` "Refused by guard <name>", nothing A wrote remains, and rule B on the same event still runs. A trigger write refused by a guard gives `failed` trigger runs and no retry |
+| AC-E2 | On one event, rules run in `position, created_at, id` order. A rule sees the values that earlier rules wrote |
+| AC-E3 | A guard refuses rule A's write: A's run is `failed` "Refused by guard <name>", nothing A wrote remains, and rule B on the same event still runs. |
 | AC-E4 | A stored post to a channel that has moved to another department, or a create in a module that has moved, gives `refused`; nothing is written for that rule |
 | AC-E5 | A notify recipient who cannot read the module gets nothing; a recipient who later loses read no longer sees the notification |
 | AC-E6 | A post is sent once even when delivery runs twice. When the poster can no longer post, the post is `failed` and the run list says why |
@@ -378,14 +378,14 @@ Backend integration tests use `pytest.mark.integration` and run focused with `py
 |---|---|---|
 | When matching, threshold crossing, condition compare, template parse and render, sentence parts | `tests/automations/test_rule_when_unit.py`, `test_rule_templates_unit.py`; `frontend/tests/isolated/openview/rule-words.spec.ts` | unit, isolated |
 | AC-12 (off on create), AC-16 (save refusal), AC-19, AC-E10, AC-E12, AC-E8 | `tests/automations/test_rule_routes_integration.py` | integration |
-| AC-11 rules and triggers, AC-13, AC-14, AC-17, AC-E1 to AC-E3 | `tests/automations/test_rule_engine_integration.py` (call `execute_claim` directly; failure retry through `worker._run_claim`) | integration |
+| AC-11 rules, AC-13, AC-14, AC-17, AC-E1 to AC-E3 | `tests/automations/test_rule_engine_integration.py` (call `execute_claim` directly; failure retry through `worker._run_claim`) | integration |
 | AC-15, AC-16 run time, AC-E4 to AC-E6, AC-E11 | `tests/automations/test_rule_outside_actions_integration.py` | integration |
 | AC-12 Try, AC-E7 | `tests/automations/test_rule_trial_integration.py` (row counts of every touched table before and after) | integration |
 | AC-20, AC-E9 | `tests/sandbox_publications/test_publication_automation_repair_integration.py` | integration |
 | AC-E13 | `tests/scheduling/test_automation_retention_integration.py` | integration |
 | Editor, Try panel, runs list, "Stopped: loop" label, Needs repair badge, AC-24 at 390×844 | `frontend/tests/http/openview-rules.spec.ts` | http |
 
-Test ledger: new tests that replace or weaken no assertion need no ledger row; a changed assertion in the trigger runner tests (savepoint behaviour) gets its row in `docs/plans/test-ledger.md`, checked by `scripts/assertion_guard.py --base main`.
+Test ledger: new tests that replace or weaken no assertion need no ledger row; a changed assertion in the rule runner tests (savepoint behaviour) gets its row in `docs/plans/test-ledger.md`, checked by `scripts/assertion_guard.py --base main`.
 
 Security notes for the `webapp-security-review` pass (S4 and S5 change authorization and take untrusted input):
 
@@ -409,9 +409,9 @@ Decided on 2026-12-06 by the work lead (delegated authority); part of the contra
 | ID | Decision | Reason |
 |---|---|---|
 | Q1 | When kinds are record-created, field-changed (optional field) and threshold-crossed; no schedule | The queue emits only these subjects for records [O]; schedules are S6 |
-| Q2 | (Plan O2) Rules run by `position`, then `created_at`, then `id`, after all triggers | Matches the trigger order rule; D11 |
+| Q2 | (Plan O2) Rules run by `position`, then `created_at`, then `id` | Matches the shared queue order; D11 |
 | Q3 | (Plan O4) 50 rules per module, 10 conditions, 10 actions, 50 recipients per notify, templates 300 / 1,000 / 200 characters (notify / post / card title) | Enough for the researched rules |
-| Q4 | A rule on a depth-10 event, or without budget for all its actions, writes nothing and records `stopped_loop` | All-or-nothing keeps a run explainable; triggers keep their own behaviour |
+| Q4 | A rule on a depth-10 event, or without budget for all its actions, writes nothing and records `stopped_loop` | All-or-nothing keeps a run explainable |
 | Q5 | Comms posts are authored by `enabled_by` and prefixed with the rule name | `author_id` is a required user [O]; a system user would touch every Comms reader. If the poster loses posting rights, the post fails and the run says so; switching the rule on again changes the poster |
 | Q6 | Set-field expressions use same-record fields and calculated fields, no link paths | Q13 of the S1 spec: a linked value comes through a lookup field |
 | Q7 | Try is `POST /api/modules/{id}/automation-trials` with a draft body, not `POST …/automations/{id}/try` | A noun path (`fastapi-api-design` rule 1), and the editor can try before the first save |
@@ -422,11 +422,11 @@ Decided on 2026-12-06 by the work lead (delegated authority); part of the contra
 | Q12 | A reopen clears the repair, and the rule stays off | Turning a rule back on is a person's decision (safer than the guard behaviour) |
 | Q13 | Run-time reach failures are `refused`, not repair | D16 repair covers fields, links and modules; a moved channel or archived Board is a run-time fact |
 | Q14 | Runs keep 90 days for every event state; events wait for their runs | The notification message lives in the run |
-| Q15 | The trigger phase runs in a savepoint and a guard refusal fails its runs without retry | AC-11 names retiring-trigger writes; a refusal is deterministic, so retrying wastes attempts |
+| Q15 | The rule phase runs in a savepoint and a guard refusal fails its runs without retry | AC-11 names automation writes; a refusal is deterministic, so retrying wastes attempts |
 | Q16 | The department index (D3) is in PR 2, as a read-only list | S4 lists it in the plan; the S1 spec deferred it here |
 | Q17 | Notification text lives in the run summary; the notification row stays content-free | Keeps the notification table rule [O] |
 | Q18 | AX-CM delivery is a post-commit outbox, delivered by the Comms jobs worker | `send_message` owns its commit [O]; the outbox keeps the event transaction atomic |
-| Q19 | Rule runs set `db.info[AUDIT_CONTEXT_KEY]` to `AuditContext(performed_by=None, actor_label=f"Automation: {name}"[:100], request_method="AUTOMATION", request_path=f"/internal/automations/{id}")` | `AuditSession` listeners already read `AuditContext` from `db.info` to set both `AuditLog.actor_label` and `performed_by=None`, matching `record_triggers/runner.py` with no `AuditSession` changes |
+| Q19 | Rule runs set `db.info[AUDIT_CONTEXT_KEY]` to `AuditContext(performed_by=None, actor_label=f"Automation: {name}"[:100], request_method="AUTOMATION", request_path=f"/internal/automations/{id}")` | `AuditSession` listeners already read `AuditContext` from `db.info` to set both `AuditLog.actor_label` and `performed_by=None`, matching `record_events/runner.py` with no `AuditSession` changes |
 | Q19 | (E-U8) `automation-notice` accepts optional `message` and renders `"Automation: <name>"` linking to `?section=views&module=<id>&tab=automations`; `rules-queries.ts` holds query options; `rule-presets.ts` exposes the 3 starter examples | Matches the strict `.strict()` schema while never requiring message text on the row, and keeps rule schemas out of the Comms/shell bundle |
 | Q19 | `PublicationCounts` excludes `guard` and `automation` `needs_repair` items; `clear_repairs` leaves `enabled = false` and checks target modules | Keeps the `PublicationCounts` wire shape fixed while letting `publication_plan` review guards and rules; matches Q12 and D16 |
 | Q20 | (E-U9) Set-field expressions use a single input with `{Field}` chips (`RuleExpressionInput`); create mode shows a disabled off switch labeled `"Off until you turn it on"`; `RuleTryPanel` shows `"Not available yet"` only on 404 and substitutes `"Draft rule"` when trying an unnamed draft | Matches Q6 same-record numeric grammar without embedding the calculated-field Build/Write panel, enforces D12 on create, and lets managers test an unsaved draft before naming it |

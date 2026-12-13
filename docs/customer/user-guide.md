@@ -218,7 +218,7 @@ Slate Operations saves the draft as you work.
 
 ### 2.4 Automation rules
 
-Record triggers were removed. To run a rule when something happens to a record, a department manager adds an automation on the module page in OpenView (an Office feature). A rule starts off; switch it on when it is ready.
+To run a rule when something happens to a record, a department manager adds an automation on the module page in OpenView (an Office feature). A rule starts off; switch it on when it is ready.
 
 ### 2.5 Save a checkpoint
 

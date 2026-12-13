@@ -28,7 +28,7 @@ test("legacy Triggers and Test addresses open Build", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the Sandbox names no trigger authoring surface", async ({ page }) => {
+test("the Sandbox names no rule authoring surface", async ({ page }) => {
   await openAuthenticatedSandbox(page, configuredSandboxDesign);
   for (const section of ["build", "history"]) {
     await page.goto(`/sandbox?section=${section}`);

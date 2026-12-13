@@ -2,7 +2,7 @@
 
 > **Status: in progress (2026-12-07).**
 >
-> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "retiring trigger" rows below are superseded. References below to the old trigger and queue tables describe rows that the last migration of PR #156 drops or renames.
+> **Note (2026-12-13, PR #156):** PR #156 retired the old rules ([removal](../plans/trigger-removal.md)). The old-rule rows below are superseded. References below to the old rule and queue tables describe rows that the last migration of PR #156 drops or renames.
 
 Technical contract for slice S6 of the [automations plan](../plans/automations.md) (PR 3): EV-2 (date reached), EV-3 (monthly and day-of-month schedules, with daily and weekly), CF-4 (`TODAY()` and `DAYS(a, b)`), and the daily check of D15. It builds on the S4/S5 contract in [automations-engine](automations-engine.md) and the S1 to S3 contract in [automations-calculated-fields](automations-calculated-fields.md). It covers AC-21, AC-22 and the time criteria AC-T1 to AC-T17. Labels: **[O]** observed in code on `feat/automations-pr3` (base `abc3f132`), **[P]** proposed here, **[A]** assumption that the named unit checks first.
 
@@ -40,7 +40,7 @@ Excluded:
 | The organization time zone is read from `organizations.timezone` when the time lane enqueues date-reached and schedule occurrences | [O] `sandbox/automations/time_enqueue.py` |
 | Rule schedules enqueue one recordless `rule-schedule` occurrence per due rule at the time lane's refresh; `schedule_key` (unique, 120 chars) stops duplicates | [O] `sandbox/automations/time_enqueue.py` |
 | A schedule event pages the module's records in chunks of 100 (`SCHEDULE_RECORD_CHUNK`) up to a record-id snapshot (`schedule_upper_record_id`), keeps a cursor, and requeues itself with `release_schedule_continuation` while budget is left. One budget of 100 covers the whole event | [O] `runner.py:37`, `224-251`, `62-72`; `execution.py:141-148`, `outbox.py:221-237` |
-| The time lane of the worker re-runs every organization's automation time enqueue on a refresh interval and hands queued organizations to the claim lanes | [O] `record_triggers/worker.py` `_refresh_time_work` |
+| The time lane of the worker re-runs every organization's automation time enqueue on a refresh interval and hands queued organizations to the claim lanes | [O] `record_events/worker.py` `_refresh_time_work` |
 | The worker claims and enqueues nothing without `Feature.AUTOMATIONS` (Desk) | [O] `worker.py` `_enqueue_and_claim`, `automations/time_enqueue.py` |
 | The platform scheduler hands due record-event work to the worker lanes; it runs reports, posts, reminders and Comms | [O] `platform/scheduling/worker.py`, `due_probe.py` |
 | `next_due_after` (report schedules) finds the next wall-clock occurrence over 370 days, with `fold=0` and the DST gap shift; it supports one `month_day` 1 to 31 and no "last day" | [O] `platform/scheduling/materializer.py:28-67` |
@@ -48,7 +48,7 @@ Excluded:
 | `when_kind` has three values; `when_matches` returns false for any other event kind | [O] `automations/models.py` `ck_automations_when_kind`, `when.py:21-31` |
 | `automation_runs.record_id` is NOT NULL; `(event_id, automation_id)` is unique | [O] `automations/models.py` (`record_id`, `uq_automation_runs_event_automation`) |
 | `run_automations` and `terminalize_automations` skip events without a record | [O] `engine.py:387`, `430` |
-| Record events are unaudited; schedule keys are unique per queue row | [O] `record_triggers/models.py` |
+| Record events are unaudited; schedule keys are unique per queue row | [O] `record_events/models.py` |
 | Events are trimmed after 30 days (succeeded) or 90 days (failed); automation runs after 90 days | [O] `platform/scheduling/retention.py:39`, `52-53`, `93-116` |
 | Guard warnings are computed when records are read, not stored | [O] `records/query.py:464-467`, `guards/service.py:102` |
 | Calculated fields work on Desk; their D6b events need `Feature.AUTOMATIONS` | [O] no `feature_gate` in `openview/automations/router.py`; `settle_effects.py:143` |
@@ -101,15 +101,15 @@ A module needs a daily check when it has at least one enabled, unrepaired date-r
 
 ### 4.2 Enqueue [P]
 
-New `sandbox/automations/time_enqueue.py`, `enqueue_time_work(db, *, now) -> int`. It returns 0 without `Feature.AUTOMATIONS`. It is called from the worker's time lane in `_refresh_time_work`, inside the existing per-organization `AuditSession`, in its own `try` and session per organization, followed by `db.commit()`. A failing organization is logged (`automation_time_enqueue_failed`) and stops neither the others nor the lane's next refresh. When it queued anything, the worker hands the organization to the claim lanes. `_refresh_time_work` runs at start and on a refresh interval [O: `record_triggers/worker.py`].
+New `sandbox/automations/time_enqueue.py`, `enqueue_time_work(db, *, now) -> int`. It returns 0 without `Feature.AUTOMATIONS`. It is called from the worker's time lane in `_refresh_time_work`, inside the existing per-organization `AuditSession`, in its own `try` and session per organization, followed by `db.commit()`. A failing organization is logged (`automation_time_enqueue_failed`) and stops neither the others nor the lane's next refresh. When it queued anything, the worker hands the organization to the claim lanes. `_refresh_time_work` runs at start and on a refresh interval [O: `record_events/worker.py`].
 
 For each module that needs a check:
 
 1. `today = organization_today(db, now=now)`.
 2. Key `daily:{module_id}:{today:%Y-%m-%d}:{stamp}` in `schedule_key`, where `stamp` is the whole-second `updated_at` of the module's newest enabled date-reached rule, or `0` when it has none. A rule that is switched on or saved while on therefore gets its own check at the next refresh (TQ17).
-3. If no event holds the key, add `RecordTriggerEvent(event_kind="daily-check", module_id, record_id=None, automation_id=None, values={"today": "<iso date>"}, depth=0, action_budget=100, schedule_upper_record_id=<newest live record id>, state=pending, next_attempt_at=now)`. Duplicates are caught with a savepoint and `IntegrityError`, as in `outbox.py:244-256` [O].
+3. If no event holds the key, add `RecordEvent(event_kind="daily-check", module_id, record_id=None, automation_id=None, values={"today": "<iso date>"}, depth=0, action_budget=100, schedule_upper_record_id=<newest live record id>, state=pending, next_attempt_at=now)`. Duplicates are caught with a savepoint and `IntegrityError`, as in `outbox.py:244-256` [O].
 
-The key holds the state: "checked today" means today's key exists. A missed day heals itself, because the first refresh after start finds no key for today. Old keys are trimmed with their events and are never read again. No other state table is needed, and nothing is audited (D6a): `record_trigger_events` is unaudited [O: `models.py:184`].
+The key holds the state: "checked today" means today's key exists. A missed day heals itself, because the first refresh after start finds no key for today. Old keys are trimmed with their events and are never read again. No other state table is needed, and nothing is audited (D6a): `record_events` is unaudited [O: `models.py:184`].
 
 The check therefore runs within about 30 s after local midnight, or within 30 s after the server starts.
 
@@ -118,13 +118,13 @@ The check therefore runs within about 30 s after local midnight, or within 30 s 
 New `sandbox/automations/time_check.py`, `run_daily_check(db, event, root)`. It is called through the dispatch in 4.6.
 
 1. Lock the module (key share) and its fields, as `execute_claim` does [O: `runner.py:48-50`].
-2. Take the next chunk of 100 live records with `id > schedule_cursor_record_id` and `id <= schedule_upper_record_id`, ordered by id, `FOR UPDATE`. This is the same paging as the trigger schedule [O: `runner.py:224-251`].
+2. Take the next chunk of 100 live records with `id > schedule_cursor_record_id` and `id <= schedule_upper_record_id`, ordered by id, `FOR UPDATE`. This is the same paging as the schedule scan [O: `runner.py:224-251`].
 3. **Recompute**: for each record, compute the time-based formulas with `formulas.compute_record_calculated(..., today=event.values["today"])`. No link answers are needed: a time-based field reads no link (3.3). Compare them with the stored values and write only the changed rows with `write_value` (one ORM row each). Queue no events and run no guards: guard warnings are computed at read [O: `records/query.py:464`].
 4. **Date-reached**: load the module's enabled, unrepaired date-reached rules (`position, created_at, id`) and the marks of this chunk (one query: `automation_date_marks` where `automation_id IN rules` and `record_id IN chunk`). For each record and rule:
    - `d` = the record's date value (3.2); skip a record without one.
    - `target = d + when_offset_days`.
    - The run is due when `target <= today` and the mark is missing, or the mark's `target_on != target`.
-5. Sort the due pairs by `(record_id, target, rule position, rule created_at, rule id)`. For each pair, in that order, set `id=uuid7()` explicitly (so the order never depends on flush order), upsert the mark (`target_on = target`) and add `RecordTriggerEvent(event_kind="date-reached", module_id, record_id, automation_id=rule.id, values={"date": d, "target": target}, depth=0, action_budget=100, schedule_key="d:{rule}:{record}:{target}" (86 characters), next_attempt_at=now)`.
+5. Sort the due pairs by `(record_id, target, rule position, rule created_at, rule id)`. For each pair, in that order, set `id=uuid7()` explicitly (so the order never depends on flush order), upsert the mark (`target_on = target`) and add `RecordEvent(event_kind="date-reached", module_id, record_id, automation_id=rule.id, values={"date": d, "target": target}, depth=0, action_budget=100, schedule_key="d:{rule}:{record}:{target}" (86 characters), next_attempt_at=now)`.
 6. **Bound**: stop the chunk early, at a record boundary, after 500 queued events. Set the cursor to the last finished record. More records left → `release_schedule_continuation(event)` [O: `execution.py:141-148`]; else `succeeded`, and clear `values`.
 
 Each chunk is one transaction under one lease (`LEASE_SECONDS = 120`). A retry restarts from the committed cursor. The marks and the unique `schedule_key` stop double queuing.
@@ -146,11 +146,11 @@ A rule that is switched on, or saved while on, is checked at the next refresh (a
 
 ### 4.6 Dispatch and terminal failure [P]
 
-- `ClaimedTriggerEvent` gains `event_kind: str = ""`, and `claim_due_events` fills it (`execution.py`).
-- New `TIME_EVENT_KINDS = ("daily-check", "date-reached", "rule-schedule")` in `record_triggers/models.py`.
-- `TriggerWorker._run_claim` picks `execute_time_claim` (new `automations/time_run.py`) for those kinds and `execute_claim` for the others. `runner.py` (498 lines) does not change.
+- `ClaimedRecordEvent` gains `event_kind: str = ""`, and `claim_due_events` fills it (`execution.py`).
+- New `TIME_EVENT_KINDS = ("daily-check", "date-reached", "rule-schedule")` in `record_events/models.py`.
+- `AutomationWorker._run_claim` picks `execute_time_claim` (new `automations/time_run.py`) for those kinds and `execute_claim` for the others. `runner.py` does not change.
 - `execute_time_claim(db, claim)`: `locked_claim`, then `_locked_root`-equivalent (the event is its own root), then dispatch: `daily-check` → `run_daily_check`, `date-reached` → `run_date_reached` (5.3), `rule-schedule` → `run_scheduled_rule` (6.3). It returns True / False like `execute_claim`.
-- `_terminalize` (`execution.py:151-212`) selects no trigger definitions for `TIME_EVENT_KINDS`, so no failed trigger runs appear. `terminalize_automations` (`engine.py:426-455`) writes one `failed` run ("Stopped after 5 failed attempts") for `date-reached` and `rule-schedule` events on `event.automation_id`, with `record_id = event.record_id` (null for schedules). A failed `daily-check` writes no run. The worker logs it as today (`sandbox_trigger_event_failed`), and the next day's check covers its records.
+- `_terminalize` (`execution.py:151-212`) selects no rule definitions for `TIME_EVENT_KINDS`, so no failed rule runs appear. `terminalize_automations` (`engine.py:426-455`) writes one `failed` run ("Stopped after 5 failed attempts") for `date-reached` and `rule-schedule` events on `event.automation_id`, with `record_id = event.record_id` (null for schedules). A failed `daily-check` writes no run. The worker logs it as today (`sandbox_automation_event_failed`), and the next day's check covers its records.
 
 ## 5. Date reached (EV-2, AC-21)
 
@@ -213,7 +213,7 @@ Enqueue, in `enqueue_time_work` (4.2), for each enabled, unrepaired schedule rul
 
 1. `at = latest_occurrence(schedule, zone, now)`.
 2. Skip when `at` is None, `at < now − 24 h`, or `at < rule.updated_at`. The last check means an occurrence from before the rule was switched on or last saved never runs.
-3. Key `s:{rule_id}:{at:%Y-%m-%dT%H:%MZ}` (57 characters). If no event holds it, add `RecordTriggerEvent(event_kind="rule-schedule", module_id, record_id=None, automation_id=rule.id, depth=0, action_budget=100, next_attempt_at=now)`.
+3. Key `s:{rule_id}:{at:%Y-%m-%dT%H:%MZ}` (57 characters). If no event holds it, add `RecordEvent(event_kind="rule-schedule", module_id, record_id=None, automation_id=rule.id, depth=0, action_budget=100, next_attempt_at=now)`.
 
 Decision on **missed runs**: a missed occurrence runs once when the server is back within 24 hours, and older ones are skipped. A run late by days ("Release payroll" two days late) is more harmful than a missed one, and the run list shows the gap. Trimmed keys are never read: only an occurrence of the last 24 h is checked, and events live at least 30 days. The rule row is never written by the schedule, so there are no daily audit entries for the rule.
 
@@ -221,7 +221,7 @@ Timing: lane 0 refreshes at least every 30 s, so a run starts between `HH:MM:00`
 
 ### 6.3 What a scheduled rule can do (no source record) [P]
 
-A scheduled rule runs **once per occurrence**. It has no source record. It copies only the trigger parts that fit: cadence, local time and weekday, a unique occurrence key, and one budget of 100 per event.
+A scheduled rule runs **once per occurrence**. It has no source record. It copies only the schedule parts that fit: cadence, local time and weekday, a unique occurrence key, and one budget of 100 per event.
 
 | Part | Scheduled rule | Save error (422 `automation_invalid`, reason `needs_record`) |
 |---|---|---|
@@ -266,15 +266,15 @@ A scheduled rule runs **once per occurrence**. It has no source record. It copie
 | `ck_automations_when_shape` (rewrite) | record-created: field, condition, offset, schedule all null. field-changed: condition, offset, schedule null. threshold-crossed: field not null, condition object, offset and schedule null. date-reached: field not null, offset not null, condition and schedule null. schedule: field, condition, offset null, `jsonb_typeof(schedule) = 'object'` |
 | New `ck_automations_schedule_conditions` | `when_kind <> 'schedule' OR jsonb_array_length(conditions) = 0` |
 
-### 8.2 `record_trigger_events`
+### 8.2 `record_events`
 
 | Change | Detail |
 |---|---|
 | New `automation_id` | `uuid`, nullable, **no FK**. A FK to `automations` would make events wait for rules in the purge order (engine spec 2.5). Events are purged by module |
-| `ck_record_trigger_events_kind` | adds `'daily-check'`, `'date-reached'`, `'rule-schedule'` |
-| `ck_record_trigger_events_subject` (rewrite) | `schedule`: `scheduled_trigger_id` not null, `automation_id` null. `record-created`/`field-changed`: trigger and automation null, record not null. `date-reached`: record and automation not null, trigger null. `rule-schedule`: automation not null, record and trigger null. `daily-check`: record, trigger and automation null |
-| `ck_record_trigger_events_schedule_progress` | first branch becomes `event_kind IN ('schedule', 'daily-check')` |
-| `ck_record_trigger_events_root_depth`, `_budget`, `_lease`, the index `ix_record_trigger_events_due` | unchanged; every time event is a root |
+| `ck_record_events_kind` | adds `'daily-check'`, `'date-reached'`, `'rule-schedule'` |
+| `ck_record_events_subject` (rewrite) | `automation_id` null for schedules. `record-created`/`field-changed`: automation null, record not null. `date-reached`: record and automation not null. `rule-schedule`: automation not null, record null. `daily-check`: record and automation null |
+| `ck_record_events_schedule_progress` | first branch becomes `event_kind IN ('schedule', 'daily-check')` |
+| `ck_record_events_root_depth`, `_budget`, `_lease`, the index `ix_record_events_due` | unchanged; every time event is a root |
 
 ### 8.3 `automation_runs`
 
@@ -298,7 +298,7 @@ Primary key `(org_id, automation_id, record_id)`; `UniqueConstraint("org_id", "a
 |---|---|
 | `operations/reset/models.py` | add `automation_date_marks` in the same three places as `calculated_values` [O: `reset/models.py:36`, `246`, `329`]: the entity list, the delete order (before `automation_runs`, `automations` and `records`), and the truncate statement |
 | Lifecycle purge (`lifecycle/execution.py`, `planning_scope.py`, `batch_dependencies.py`) | no change. `calculated_values` is the precedent: it is in none of those files and leaves by its `ON DELETE CASCADE` keys [O: grep]. The marks cascade from `records` and `automations` the same way |
-| Retention (`platform/scheduling/retention.py`) | no change: marks have no retention (4.4); time events use `trim_trigger_events`, and date-reached and schedule runs use `trim_automation_runs` |
+| Retention (`platform/scheduling/retention.py`) | no change: marks have no retention (4.4); time events use `trim_record_events`, and date-reached and schedule runs use `trim_automation_runs` |
 | Frontend publication or notification schemas | no change |
 
 No other table changes. `fields.config` gains no key: "time-based" is derived from the expression (3.2).
@@ -381,7 +381,7 @@ Start state for AC-T1 to AC-T5: organization zone `Asia/Manila`. Module Products
 | AC-T14 | Try on P for rule A on 2026-02-20 shows "Expiry 2026-03-31 → runs on 2026-03-01", status "Waiting", and the set-field result. On 2026-03-02 before the first run, it shows "Due". After the run, it shows "Already ran for this date". Try on a schedule shows the next three runs in Manila time. No row is written in any table |
 | AC-T15 | A date-reached or scheduled run writes audit entries labeled "Automation: <name>" with no person. The run list shows "Scheduled run" for a schedule run. The check itself writes no audit entry |
 | AC-T16 | On Desk, no `daily-check`, `date-reached` or `rule-schedule` event is queued, and the rule routes answer 403 `edition_required` (as today) |
-| AC-T17 | A rule switched off after its event was queued writes no run when the event is claimed. A date-reached or schedule event that fails five times leaves one `failed` run ("Stopped after 5 failed attempts") and no failed trigger runs |
+| AC-T17 | A rule switched off after its event was queued writes no run when the event is claimed. A date-reached or schedule event that fails five times leaves one `failed` run ("Stopped after 5 failed attempts") and no failed rule runs |
 
 ## 11. Work units
 
@@ -389,10 +389,10 @@ At most three units run at once. Backend tests: `python3 scripts/run_tests.py ba
 
 | # | Unit | Write scope | Criteria | Depends on | Narrowest test |
 |---|---|---|---|---|---|
-| T-U1 | Models for section 8 (the parent generates the one revision) | `sandbox/automations/models.py` (columns, checks, index, `AutomationDateMark`), `record_triggers/models.py` (column, checks, `TIME_EVENT_KINDS`), `model_registry.py`, `operations/reset/models.py` | schema of AC-T12, AC-T17 | — | `alembic upgrade head` and `alembic check` (parent); reset dry-run lists the table |
+| T-U1 | Models for section 8 (the parent generates the one revision) | `sandbox/automations/models.py` (columns, checks, index, `AutomationDateMark`), `record_events/models.py` (column, checks, `TIME_EVENT_KINDS`), `model_registry.py`, `operations/reset/models.py` | schema of AC-T12, AC-T17 | — | `alembic upgrade head` and `alembic check` (parent); reset dry-run lists the table |
 | T-U2 | Time formulas | `common/expressions/grammar.py`, `evaluate.py`, new `calculated/clock.py`, new `calculated/formulas.py` (moved `compute_formulas`, `_compute_record_calculated`, `_topological_order`), `calculated/settle.py` (imports, pass today), `settle_effects.py` `backfill_field` (pass today), new `openview/automations/operand_types.py`, `service.py` (uses it) | AC-T6 (save part), AC-T8 | — (no schema) | `tests/expressions/test_expression_time_unit.py`; `tests/automations/test_time_formula_integration.py` |
 | T-U3 | Rule definitions | `automations/schemas.py` (time fields, `ScheduleSpec`, nullable run `record_id`), new `validate_time.py`, `validate.py` (one call), `rules_router.py` (targets `time_zone`) | AC-T7 (save part), AC-T9 (month days), AC-T11 (save part), AC-T16 | T-U1, T-U2 (`time_based_ids`) | `tests/automations/test_rule_time_routes_integration.py` |
-| T-U4 | Daily check and date-reached | new `time_enqueue.py` (daily part), `time_check.py`, `time_run.py` (dispatch, `run_date_reached`), `engine.py` (`run_one_rule` public; terminalize for time kinds), `record_triggers/execution.py` (claim kind, `_terminalize`), `record_triggers/worker.py` (dispatch, enqueue in `_refresh_definitions`) | AC-21, AC-T1 to AC-T7, AC-T10 (daily part), AC-T12, AC-T13, AC-T15, AC-T17 | T-U1, T-U2, T-U3 | `tests/automations/test_time_daily_check_integration.py` (fixed clock; call `enqueue_time_work` and `execute_time_claim` directly); `test_rule_when_unit.py` (time kinds never match) |
+| T-U4 | Daily check and date-reached | new `time_enqueue.py` (daily part), `time_check.py`, `time_run.py` (dispatch, `run_date_reached`), `engine.py` (`run_one_rule` public; terminalize for time kinds), `record_events/execution.py` (claim kind, `_terminalize`), `record_events/worker.py` (dispatch, enqueue in `_refresh_definitions`) | AC-21, AC-T1 to AC-T7, AC-T10 (daily part), AC-T12, AC-T13, AC-T15, AC-T17 | T-U1, T-U2, T-U3 | `tests/automations/test_time_daily_check_integration.py` (fixed clock; call `enqueue_time_work` and `execute_time_claim` directly); `test_rule_when_unit.py` (time kinds never match) |
 | T-U5 | Schedules | new `time_schedule.py`, `time_enqueue.py` (schedule part), `time_plan.py`, `time_run.py` (`run_scheduled_rule`), `apply.py` (`record=None` only if needed, 6.3 [A]) | AC-22, AC-T9, AC-T10 (schedule part), AC-T11 (run part) | T-U4 (dispatch, enqueue file) | `tests/automations/test_time_schedule_unit.py` (occurrences, Feb, leap, DST, 24 h window); `test_time_schedule_integration.py` |
 | T-U6 | Try | `automations/trials.py`, trial schemas in `schemas.py` | AC-T14 | T-U4, T-U5 helpers | `tests/automations/test_rule_trial_integration.py` (new time cases; row counts before and after) |
 | T-U7 | Frontend data layer | `adapters/rules-api.ts`, `domain/rule-words.ts`, isolated tests | sentences of 9.2 | T-U3 contract | `frontend/tests/isolated/openview/rule-words.spec.ts` (time cases) |
@@ -439,7 +439,7 @@ Decided on 2026-12-07 by the design role. Part of the contract.
 | TQ2 | Superseded by TQ17 for rules; a created or edited record still waits for the module's next check | — |
 | TQ17 | Switching a date rule on, or saving it while on, queues the module's check again (the key carries the newest rule's `updated_at`) | A rule that does nothing until midnight reads as broken; marks keep runs once only (parent decision) |
 | TQ3 | Due runs are queued per record in target-date order in one transaction; the claim's id order runs them | Gives Near expiry before Expired, and Expired as the final state when both are due |
-| TQ4 | A scheduled rule runs once per occurrence with no record: no conditions, no set field, create-record without link and with fixed values, notify people and groups, post and card, plain templates | The plan's example ("Release payroll") is once per occurrence; the record-level case is date reached. The per-record trigger mode needs a per-record budget and fans out |
+| TQ4 | A scheduled rule runs once per occurrence with no record: no conditions, no set field, create-record without link and with fixed values, notify people and groups, post and card, plain templates | The plan's example ("Release payroll") is once per occurrence; the record-level case is date reached. The per-record rule mode needs a per-record budget and fans out |
 | TQ5 | The daily recompute queues no field-changed events; a time-based field cannot be a field-changed or threshold-crossed When field | One event per record per day for "Days past due"; date reached covers the case (D6b refinement) |
 | TQ6 | Chunks of 100 records, at most 500 queued events per chunk, continuation through the existing schedule cursor | Matches `SCHEDULE_RECORD_CHUNK` and the 120 s lease |
 | TQ7 | Missed days: the next check runs once for today and catches up every due target. Missed schedule occurrences run once if at most 24 h late, else they are skipped | A late payroll run is worse than a missed one; daily marks make the date catch-up exact |
@@ -451,6 +451,6 @@ Decided on 2026-12-07 by the design role. Part of the contract.
 | TQ13 | Retention: marks have none; time events and runs use the existing trims | Marks are bounded by rules × records and cascade at purge |
 | TQ14 | Time runs use the S4 audit context "Automation: <name>" with no person; the check writes only unaudited tables | Same as Q19 of the engine spec; D6a |
 | TQ15 | Month days are 1 to 28 plus "last"; the zone is read from the organization at each check | No month without a run; a zone change applies at once |
-| TQ16 | Time events reuse `record_trigger_events` with three new kinds and a plain `automation_id`; dispatch is in the worker, not in `runner.py` | Reuses leases, retries, cursor and continuation; `runner.py` is at 498 lines; a plain uuid keeps the purge order |
+| TQ16 | Time events reuse `record_events` with three new kinds and a plain `automation_id`; dispatch is in the worker, not in `runner.py` | Reuses leases, retries, cursor and continuation; `runner.py` is at 498 lines; a plain uuid keeps the purge order |
 
 Known items, not acted on: a record added already past its date waits until the next midnight; a zone change between two checks can make one day's check run twice or not at all for that local date (the marks keep date-reached runs exact).

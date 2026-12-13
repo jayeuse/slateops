@@ -4,7 +4,7 @@
 
 ## Outcome
 
-Department managers make their records do work without a person: values that calculate themselves, checks on save, and rules that act when something happens. Everything lives in OpenView and belongs to a department. Automations replace record triggers in the product. Triggers keep running but retire: nobody creates new ones.
+Department managers make their records do work without a person: values that calculate themselves, checks on save, and rules that act when something happens. Everything lives in OpenView and belongs to a department. Automations are the product's record rules.
 
 **Main example (payroll).** The Payroll department has a Receivable module (Name, Budget) and a Paylist module (Employee, Salary, Tax, Take-home pay). Each paylist links to one receivable.
 
@@ -20,14 +20,14 @@ The [sample organization research](sample-organization-research/) holds about 60
 
 | Area | What exists | Source |
 |---|---|---|
-| Record triggers | Events: record created, field changed, threshold crossed, schedule (daily or weekly). Conditions: all or any, field against a fixed value or a field of the same record. Only the set-field action on the same record publishes; values are a fixed value or a field copy, with no math. | `sandbox/designs/schemas.py`, `sandbox/publications/rules.py` (`trigger_action_unsupported`) |
-| Trigger storage | `RecordTrigger` rows exist only through a Sandbox publish (`publication_id`, `published_version_id` are required). | `sandbox/record_triggers/models.py` |
-| Event queue | `RecordTriggerEvent` with per-record order, leases, 5 attempts, `root_event_id`, `depth` (stops at 10), `action_budget`. Runs are listed per trigger. Changes use the system actor with `actor_label`. | `record_triggers/execution.py`, `outbox.py`, `runner.py` |
+| Record rules | Events: record created, field changed, threshold crossed, date reached, schedules (daily, weekly, monthly). Conditions: all or any, field against a fixed value, another field, a link or the person. Actions: set field with math, create a linked record, notify, post, Board card. | `sandbox/automations/` |
+| Rule storage | Automation rows belong to a department and go live at once. | `sandbox/automations/models.py` |
+| Event queue | `RecordEvent` with per-record order, leases, 5 attempts, `root_event_id`, `depth` (stops at 10), `action_budget`. Runs are listed per rule. Changes use the system actor with `actor_label`. | `record_events/execution.py`, `outbox.py`, `runner.py` |
 | Expressions | Sheet computed columns: `+ - * /`, `SUM AVERAGE MIN MAX ROUND`, `{Name}` keys, same row only, computed per request. | `openview/worksheets/expression.py` |
 | Relationships | Fields of type relationship, one-to-one, one-to-many, many-to-many, inside or across departments. Read both modules to see a link. | `sandbox/relationships/` |
 | Field changes | Departments, modules and fields have GET routes only; the Sandbox publish is the only writer. A publish closes only items bound to a Sandbox id (`_plan_removed_items`). | `backend/AGENTS.md`, `publications/planner.py` |
 | Manager powers | Department `manage` already gives charts, department audit and group members. | `access/policy/scope.py`, `delegation.py` |
-| Templates | Organization templates create triggers; department templates do not. | `frontend/.../sandbox/domain/templates.ts`, `template-merge.ts` |
+| Templates | Organization templates create starter automations, off; department templates do not. | `frontend/.../sandbox/domain/templates.ts`, `template-merge.ts` |
 
 ## Terms
 
@@ -35,8 +35,7 @@ Add these rows to the glossary in the slice that ships each one.
 
 | Term | Meaning |
 |---|---|
-| Automation | A department rule: When (trigger) → If (conditions) → Then (actions). Replaces "trigger" as the feature name. |
-| Trigger | Only the "When" step of an automation. The old Sandbox feature is "retiring trigger". |
+| Automation | A department rule: When (event) → If (conditions) → Then (actions). |
 | Calculated field | A module field whose value comes from a formula, a rollup or a lookup. People cannot type into it. |
 | Formula | A calculated field from fields of the same record. |
 | Rollup | A calculated field from the linked records: SUM, COUNT, MIN, MAX. |
@@ -49,7 +48,7 @@ Add these rows to the glossary in the slice that ships each one.
 
 | ID | Decision |
 |---|---|
-| D1 | Automations replace triggers in the product. Triggers retire: a "Retiring" label, "New trigger" off, organization templates create none. Existing triggers keep running and stay editable. Sandbox import and History restore keep their triggers. This work removes no trigger code. (PR #156 finished the retirement: record triggers are removed, not converted; see [trigger removal](trigger-removal.md).) |
+| D1 | Automations are the product's record rules, owned by departments in OpenView. (PR #156 removed the old Sandbox rule feature without converting it; see [removal](trigger-removal.md).) |
 | D2 | An automation, guard, calculated field or department link belongs to a **department**, not a person. Department-level `manage` and admins edit them; module-level `manage` is not enough (same rule as charts). |
 | D3 | Placement, all in OpenView: calculated fields from "+ Calculated field" in the module's Records table header; rules and guards in a new **Automations** tab on the module page (after Records, Reports, Sheets); the department index in an OpenView **Automations** section; a **Calculated** block on the record panel. At 390px the editors open as a bottom panel, as the Sheets row form does. |
 | D4 | Managers add calculated fields and links between two modules of their **own** department. Links across departments stay with admins in the Sandbox. This changes the rule "the Sandbox publish is the only writer of fields" for these two kinds only. |
@@ -60,14 +59,14 @@ Add these rows to the glossary in the slice that ships each one.
 | D7 | Live versus frozen: a calculated field is always live. A value that must not change later (tax at creation) comes from the "set field" action with math, which stores a plain value. |
 | D8 | One expression language for formulas, set-field math and conditions. It grows from the sheet parser (moved to a shared place, `{Name}` keys, renames safe) with link paths (`{Receivable → Budget}`), rollup functions over a link, and date functions (`TODAY()`, `DAYS(a, b)`). Sheets keep using it unchanged. |
 | D9 | A calculated value follows the access of the record it is on: anyone who can read the record sees it, like any other field. A rollup can therefore show a total of records that a reader cannot open (Budget − Remaining reveals total salaries). The calculated-field editor warns about this when the rollup or lookup reads a module that some readers of this module cannot read. |
-| D10 | Guards run synchronously in every record write: create, edit, batch change, import, automation actions and retiring-trigger actions. They run **after** calculated values recompute in the same transaction, and they include the guards of every parent whose rollup the write changed. If any guard refuses, the write fails and the message lists every failed guard; warnings show with it. A warned write succeeds, and the record shows the warning while the condition holds. |
-| D11 | Automations use the **same event queue** as triggers. For each event, triggers run first, then automations. They share the depth stop (10) and the action budget, so one loop guard covers both. Automation definitions have their own tables. |
+| D10 | Guards run synchronously in every record write: create, edit, batch change, import, automation actions. They run **after** calculated values recompute in the same transaction, and they include the guards of every parent whose rollup the write changed. If any guard refuses, the write fails and the message lists every failed guard; warnings show with it. A warned write succeeds, and the record shows the warning while the condition holds. |
+| D11 | Automations run on the **shared event queue**. They share the depth stop (10) and the action budget, so one loop guard covers every rule. Automation definitions have their own tables. |
 | D12 | An automation starts **off**. "Try on one record" shows what it would change and send, and writes nothing. A run list, an off switch and audit entries "Automation: <name>" stay on the same page. |
 | D13 | Reach: actions write only to modules of the owning department, notify only people who can read the record's module, post only in the department's channels, and add cards only to the department Board. Checked when saved and again on every run. |
 | D14 | An action on another department's module needs approval from a manager of that department. The approval belongs to the department. Any change to the cross-department part clears it and switches the automation off. The target department can withdraw it from its Automations section. |
-| D15 | Time: the scheduling worker checks "date reached" triggers and recomputes date-based calculated values once a day, at the organization's time zone. Schedules add monthly and fixed days of the month (for example the 15th and the last day). |
+| D15 | Time: the scheduling worker checks "date reached" rules and recomputes date-based calculated values once a day, at the organization's time zone. Schedules add monthly and fixed days of the month (for example the 15th and the last day). |
 | D16 | Needs repair: when a field, link or module that an item uses is closed, removed or changes type, the item switches off and shows "Needs repair". A calculated field in repair shows no value. The Sandbox publish review lists the department items it would break. Nothing fails silently. S1 builds this for calculated fields; S2, S3 and S4 extend it to links, guards and automations. |
-| D17 | Organization templates get starter automations in place of their triggers. |
+| D17 | Organization templates get starter automations. |
 | D18 | Four pull requests, grouped by slices (see Slices). |
 
 ## Capabilities
@@ -95,7 +94,7 @@ Core items only. Later and excluded items are at the end.
 | GD-1 | Refuse or warn on a condition, including calculated fields | Receivable: Remaining < 0 |
 | GD-2 | Required when | Corrective action required when Status = failed |
 | GD-3 | Status path: allowed moves and who may make each one | Only the Approver sets Approved, never on their own request |
-| RT-1 | Retire triggers (D1); finished by PR #156 ([trigger removal](trigger-removal.md)) | — |
+| RT-1 | Record rules ship as automations (D1); PR #156 removed the old Sandbox rule feature ([removal](trigger-removal.md)) | — |
 | ST-1 | Starter automations in organization templates (D17) | — |
 
 ## Acceptance criteria
@@ -104,8 +103,8 @@ Start state for the payroll criteria: the Payroll department with Receivable and
 
 | ID | Criterion |
 |---|---|
-| AC-1 | In the Sandbox, Triggers shows "Retiring" and a note that points to OpenView → Automations. "New trigger" is not offered. Existing triggers still run and can be edited. |
-| AC-2 | Applying an organization template creates no triggers. Import and History restore still bring back stored triggers. |
+| AC-1 | The Sandbox shows Build and History only. Rule authoring lives in OpenView → Automations. |
+| AC-2 | Applying an organization template creates its starter automations, off. Import refuses a version 4 file with the older-format message. |
 | AC-3 | M adds the formula field Take-home pay = {Salary} − {Tax} from the Paylist table header. Every existing paylist shows its value at once. W cannot type into it. A Salary edit updates it in the same save. |
 | AC-4 | W, and a member with only module-level `manage`, do not see "+ Calculated field" or the Automations tab. A direct API call from them is refused. |
 | AC-5 | M links Paylist → Receivable from OpenView. A link to another department's module is not offered to M. The Sandbox shows the link read-only with "Added in OpenView by Payroll". The next Sandbox publish leaves it open. |
@@ -114,13 +113,13 @@ Start state for the payroll criteria: the Payroll department with Receivable and
 | AC-8 | R, who reads Receivable but not Paylist, sees Remaining as a number. When M adds the Remaining rollup, the editor warns that some Receivable readers cannot read Paylist. |
 | AC-9 | Views can sort, filter and chart by Remaining and Take-home pay. |
 | AC-10 | A Receivable guard "Remaining < 0", set to refuse: with Remaining 20,000, W saves a 15,000 paylist and it succeeds; W then saves a 10,000 paylist, and it is refused with the guard's message and changes nothing. W edits a paylist from 15,000 to 16,000 and the guard reads the new total. Set to warn, the overspending save succeeds and the Receivable shows the warning while Remaining stays below 0. |
-| AC-11 | Two guards fail on one save, one refuse and one warn: the save is refused and the message lists both. The same guards apply to batch change and import (S3), and to automation and retiring-trigger writes, where the run fails with "Refused by guard <name>" (S4). |
+| AC-11 | Two guards fail on one save, one refuse and one warn: the save is refused and the message lists both. The same guards apply to batch change and import (S3), and to automation writes, where the run fails with "Refused by guard <name>" (S4). |
 | AC-12 | A new automation is off. "Try on one record" shows the fields it would set, the records it would create and the messages it would send, and writes nothing. |
 | AC-13 | "When a paylist is created → set Tax = <bracket formula>" stores Tax on create. A later change to the formula does not change old paylists. |
 | AC-14 | "When a paylist's Status changes to Approved → create a Disbursement linked to it, Amount = {Take-home pay}" creates one linked Disbursement per approval. The audit shows "Automation: <name>". |
 | AC-15 | "When Remaining < 10% of Budget → notify the payroll manager and post in #payroll" sends one notification and one post per crossing. A person who cannot read Receivable gets no notification. |
 | AC-16 | "Create a Board card" adds a card to the Payroll Board only. Choosing another department's Board or channel is not offered, and a stored one is refused at run time. |
-| AC-17 | Two automations that set each other's fields stop at the shared depth limit. The run list shows "Stopped: loop". A retiring trigger and an automation in the same chain share that limit. |
+| AC-17 | Two automations that set each other's fields stop at the shared depth limit. The run list shows "Stopped: loop". |
 | AC-18 | An automation that writes to a Finance module stays off with "Waiting for Finance approval". A Finance manager approves it, and it can be switched on. Editing its Finance action clears the approval and switches it off. Finance can withdraw the approval. |
 | AC-19 | M loses department `manage`. The department's automations keep running, because they belong to the department. M can no longer edit them. |
 | AC-20 | An admin publishes a Sandbox change that removes Salary. The publish review lists the formula, the rollup, the guard and the automations that use Salary. After the publish they show "Needs repair" and are off. |
@@ -137,11 +136,11 @@ Every slice updates the glossary rows and the architecture documents that its be
 
 | Slice | Delivers | Criteria | Depends on | Narrowest proof |
 |---|---|---|---|---|
-| S0 Retire triggers | RT-1 | AC-1, AC-2 | — | Frontend isolated test for the organization templates (`templates.ts`) and the dialog's trigger count; one http spec for the Sandbox Triggers page |
+| S0 Rule retirement | RT-1 | AC-1, AC-2 | — | Frontend isolated test for the organization templates (`templates.ts`) and the dialog's counts; one http spec for the Sandbox sections |
 | S1 Shared expressions and formula fields | D8 parser move, CF-1, the value table, calculated-field editor in the Records table, Calculated block, the manager write route (D4, D5), recompute on save (D6), Needs repair for calculated fields (D16) | AC-3, AC-4, AC-26 | — | Parser unit tests (sheets tests stay green); integration tests for recompute on save, the access refusal and the publish review; one http spec for the editor |
 | S2 Links, rollups and lookups | LK-1, CF-2, CF-3, the D9 warning, the parent row lock, D6b events | AC-5 to AC-9 | S1 | Integration tests for relink, delete, parallel saves, sort and filter by a stored value, and publish leaving the link open; http spec for the Calculated block |
 | S3 Guards | GD-1, GD-2, D10 in every write path | AC-10, AC-11 | S2 | Integration test for each write path (create, edit, batch, import) |
-| S4 Automation engine | Definition tables, Automations tab and department index, CO-1, CO-2, AX-SF, AX-CR, start off, Try on one record, run list, audit label, reach (D13), shared queue and loop guard (D11), Needs repair (D16) | AC-11 (automation and trigger writes), AC-12 to AC-14, AC-17, AC-19, AC-20 | S3 | Runner integration tests (order, depth, budget, reach at run time); http spec for the editor and Try on one record |
+| S4 Automation engine | Definition tables, Automations tab and department index, CO-1, CO-2, AX-SF, AX-CR, start off, Try on one record, run list, audit label, reach (D13), shared queue and loop guard (D11), Needs repair (D16) | AC-11 (automation writes), AC-12 to AC-14, AC-17, AC-19, AC-20 | S3 | Runner integration tests (order, depth, budget, reach at run time); http spec for the editor and Try on one record |
 | S5 Outside actions | AX-NT, AX-CM, AX-BC with recipient checks | AC-15, AC-16 | S4 | Integration tests for each action's access check; one http journey |
 | S6 Time | EV-2, EV-3, CF-4, the daily check (D15) | AC-21, AC-22 | S4 | Scheduler tests with a fixed clock, month ends and time zones |
 | S7 Status paths | GD-3, CO-3 | AC-23 | S3 | Integration tests for allowed and refused moves and people |
@@ -152,7 +151,7 @@ AC-24 (390px) is part of the http specs of S1 and S4.
 
 S1, S2, S4, S5 and S8 change access rules or handle untrusted input (formulas), so each one gets a `webapp-security-review` pass.
 
-**Pull requests.** The slices ship in four pull requests (D18): PR 1 is S0 to S3 (trigger retirement, calculated fields, links and guards), PR 2 is S4 and S5 (automations and their actions), PR 3 is S6 and S7 (time and status paths), PR 4 is S8 and S9 (approval and starter automations). Between PR 1 and PR 2 nobody can create a new rule; nothing is deployed, so only testing is affected.
+**Pull requests.** The slices ship in four pull requests (D18): PR 1 is S0 to S3 (rule retirement, calculated fields, links and guards), PR 2 is S4 and S5 (automations and their actions), PR 3 is S6 and S7 (time and status paths), PR 4 is S8 and S9 (approval and starter automations). Between PR 1 and PR 2 nobody can create a new rule; nothing is deployed, so only testing is affected.
 
 S0 is independent and small and ships first. S1 to S3 already solve the payroll values and the over-budget check. S4 and S5 solve the actions.
 
@@ -162,22 +161,20 @@ These have one real case each. Add them when a real request arrives.
 
 - Bucket field: a number mapped to a choice (Days past due 45 → "31–60").
 - Update linked records as an action (Receivable status → "Exhausted").
-- "Linked record changed" trigger. Rollups cover most of this case.
+- "Linked record changed" event. Rollups cover most of this case.
 - Hiding a calculated value from readers who cannot read its source modules (field-level read rule). D9 shows the value and warns instead.
 
 ## Excluded
 
-- Removing trigger code and tables (later work, after automations replace every live trigger).
-- A "record deleted" trigger, nested condition groups, outgoing webhooks and email.
+- A "record deleted" event, nested condition groups, outgoing webhooks and email.
 - Overriding a calculated value by hand. It would break the "always correct" rule.
 - Links across departments by managers.
-- Automations in the Sandbox Test view.
 
 ## Open items
 
 | ID | Item |
 |---|---|
 | O1 | Measure the rollup recompute on a parent with many children (for example 5,000 paylists) in S2. If it misses the save budget, recompute in the queue and show "Updating…" on the parent. |
-| O2 | Rules for the order of several automations on one event: by priority, then by creation time, as triggers do now. Confirm in S4. |
+| O2 | Rules for the order of several automations on one event: by priority, then by creation time. Confirm in S4. |
 | O3 | Tax brackets as a formula work with `MIN` and `MAX` but read badly. A tax-table module with a lookup is a possible later item if managers find the formula too hard. |
-| O4 | The exact limits: automations per department, actions per automation (triggers allow 20), and formula length. Set them in S1 and S4 from measurements. |
+| O4 | The exact limits: automations per department, actions per automation, and formula length. Set them in S1 and S4 from measurements. |

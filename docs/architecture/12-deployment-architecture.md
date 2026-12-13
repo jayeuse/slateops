@@ -85,4 +85,4 @@ Do not run restore against an existing client project or use `docker compose dow
 
 ## Hosted deployment remains separate
 
-A future hosted Slate Operations service could run a version of this application, but it needs its own hosting, tenancy, operational ownership, backup, identity, secret delivery, and release decisions. None of those controls follows from deploying a self-hosted Supabase Compose stack. One installation already holds several organizations, but self-serve signup, plans, and the Cloud target are Phase 3 work. No managed Supabase project, hosted deployment trigger, or image publisher is represented as implemented here.
+A future hosted Slate Operations service could run a version of this application, but it needs its own hosting, tenancy, operational ownership, backup, identity, secret delivery, and release decisions. None of those controls follows from deploying a self-hosted Supabase Compose stack. One installation already holds several organizations, but self-serve signup, plans, and the Cloud target are Phase 3 work. No managed Supabase project, hosted deployment pipeline, or image publisher is represented as implemented here.

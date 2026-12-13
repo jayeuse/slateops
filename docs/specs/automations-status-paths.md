@@ -16,10 +16,10 @@ Preserved:
 
 - Guards of kind `condition` and `required_when` keep their behaviour, routes, messages and screens [O: `guards/evaluate.py:272-308`].
 - `settle_records` keeps its signature and step order [O: `calculated/settle.py:248-296`]. Status paths are evaluated inside its step 7, beside the other guards, so D10 holds: one `GuardRefused` lists every failed guard.
-- Every write path keeps its refusal shape: the record routes answer 409 `guard_refused` [O: `evaluate.py:434-443`], batch change returns a per-record `guard_refused` item [O: `records/batch_router.py:119-128`], import adds a row issue [O: `records/importing.py:235-241`], a rule run is `failed` "Refused by guard <name>" and a retiring trigger run is `failed` [O: engine spec 3.3; `record_triggers/runner.py:147-150`].
+- Every write path keeps its refusal shape: the record routes answer 409 `guard_refused` [O: `evaluate.py:434-443`], batch change returns a per-record `guard_refused` item [O: `records/batch_router.py:119-128`], import adds a row issue [O: `records/importing.py:235-241`], a rule run is `failed` "Refused by guard <name>" [O: engine spec 3.3].
 - Rules keep CO-1 and CO-2 conditions, Try, and run states.
 
-Excluded: CO-3 in guard conditions (the status path is the guard form of "who"), "who" conditions on retiring triggers, a "set field to the person who made the change" action, a bypass for any role, more than one status path per field, field-level write locks other than SP-D7, and a publish-review entry for a removed select option (SQ5).
+Excluded: CO-3 in guard conditions (the status path is the guard form of "who"), "who" conditions on deleted rules, a "set field to the person who made the change" action, a bypass for any role, more than one status path per field, field-level write locks other than SP-D7, and a publish-review entry for a removed select option (SQ5).
 
 ## 2. Current state: the actor and the previous values on every write path
 
@@ -28,7 +28,7 @@ Excluded: CO-3 in guard conditions (the status path is the guard form of "who"),
 The guard step receives no person today [O: `evaluate_settle_step(db, org_id, changes, computed_by_record, changed_dependents, loaded_fields)`, `evaluate.py:446-466`]. The person is known in the audit context of the session:
 
 - A request binds it: `get_current_identity` calls `set_audit_actor(db, user.id)` [O: `common/dependencies/auth.py:207-208`; `manage/audit/context.py:27-28`]. The audit listener stamps it on audited rows [O: `manage/audit/listeners.py:70-72, 228-239`].
-- A retiring trigger sets `AuditContext(performed_by=None, actor_label="Trigger: …")` before its writes [O: `record_triggers/runner.py:489-498`].
+- A rule run sets `AuditContext(performed_by=None, actor_label="Automation: …")` before its writes.
 - A rule sets `AuditContext(performed_by=None, actor_label="Automation: …")` before its writes [O: `automations/engine.py:127-133`].
 - A session that never bound a person gets `AuditContext()` with `performed_by=None` [O: `manage/audit/context.py:18-25`].
 
@@ -43,7 +43,7 @@ The guard step receives no person today [O: `evaluate_settle_step(db, org_id, ch
 | Import (write) | `records/importing.py:209-241` | `RecordChange(record, previous_data=None, event)` per row, in a savepoint | the admin caller | `None` |
 | Link create, unlink, assign | `relationships/mutations.py:196, 248, 305, 355` | `RecordChange(record=source)` with `old_parent_ids` | the caller | `None` (no `record.data` change) |
 | Rule action (AX-SF, AX-CR) | `automations/engine.py:265-310` | source with `previous_data=applied.source_previous`; created records with `None` | none (`engine.py:127-133`) | as applied |
-| Retiring-trigger action | `record_triggers/runner.py:125-143` | `RecordChange(record, previous_data=previous, event=child_event)` | none (`runner.py:489-498`) | as applied |
+| Automation action | `automations/engine.py:265-310` | `RecordChange(record, previous_data=applied.source_previous, event=child_event)` | none | as applied |
 | Rollup dependents (D6b) | `calculated/settle.py:470-482` | not a `RecordChange`; `changed_dependents` | inherited from the write | calculated values only; stored data unchanged |
 | API tokens | — | — | Bearer and cookie credentials resolve to the same `User` through one `_resolve_identity`; both at once are refused [O: `auth.py:163-177`]. No separate token identity exists | — |
 | Sheets | — | — | [O] No sheet route writes `records.data`. Every `RecordChange(` and `enqueue_record_event(` site in `app/` is a row above; a grep for `record.data =` and `Record(` finds no other writer except the lifecycle key strip (base `abc3f132`). Sheets read records | — |
@@ -51,11 +51,11 @@ The guard step receives no person today [O: `evaluate_settle_step(db, org_id, ch
 
 ### 2.2 Previous values
 
-`RecordChange.previous_data` carries the stored data before an edit [O: `settle.py:43-50`], but the guard step reads only `c.record.data` [O: `evaluate.py:456-460`]. Creation, delete, restore and link changes all pass `previous_data=None`, and `event` can be `None` (Desk, depth stop) [O: `record_triggers/outbox.py:27-33`; `engine.py:278, 290`]. So `previous_data is None` does not mean "created".
+`RecordChange.previous_data` carries the stored data before an edit [O: `settle.py:43-50`], but the guard step reads only `c.record.data` [O: `evaluate.py:456-460`]. Creation, delete, restore and link changes all pass `previous_data=None`, and `event` can be `None` (Desk, depth stop) [O: `record_events/outbox.py:27-33`; `engine.py:278, 290`]. So `previous_data is None` does not mean "created".
 
 ### 2.3 The person on queued events
 
-`RecordTriggerEvent` inherits `performed_by` from `BaseModel` but is not audited [O: `record_triggers/models.py:184`], so the listener never stamps it, and `enqueue_record_event` does not set it [O: `outbox.py:47-61`]. Events carry `values` and `previous_values` [O: `outbox.py:52-53`]. No schema change is needed to store the person: the column exists, with `ON DELETE SET NULL` [O: `core/base_model.py:48-52`].
+`RecordEvent` inherits `performed_by` from `BaseModel` but is not audited [O: `record_events/models.py:184`], so the listener never stamps it, and `enqueue_record_event` does not set it [O: `outbox.py:47-61`]. Events carry `values` and `previous_values` [O: `outbox.py:52-53`]. No schema change is needed to store the person: the column exists, with `ON DELETE SET NULL` [O: `core/base_model.py:48-52`].
 
 ### 2.4 Needs repair for guards
 
@@ -80,7 +80,7 @@ A select value is the option UUID; options are `{id, label}` with unique ids and
 | SP-D9 | A status path in Needs repair **refuses every change of its field** until it is fixed or deleted; it is not switched off in effect. It keeps `enabled = false` in the row (the existing check `repair IS NULL OR enabled IS FALSE` holds) and the evaluator loads it by `repair IS NOT NULL`. A manager's explicit "off" (`enabled = false`, `repair IS NULL`) stops it. |
 | SP-D10 | One live status path per (module, field) (partial unique index). |
 | SP-D11 | CO-3 is its own condition shape (not `left/operator/right`), so no generic compare can turn "no person" into true. With no person every CO-3 operator is **not met**, negations included, and the run says why. |
-| SP-D12 | The event person: `enqueue_record_event` and the D6b dependent events stamp `performed_by` from the audit context; child events from rule and trigger actions get `None`. A deleted user becomes `NULL` (FK `SET NULL`) and reads as no person. |
+| SP-D12 | The event person: `enqueue_record_event` and the D6b dependent events stamp `performed_by` from the audit context; child events from rule actions get `None`. A deleted user becomes `NULL` (FK `SET NULL`) and reads as no person. |
 
 ## 4. Status path
 
@@ -216,7 +216,7 @@ The engine's skip message [O: `engine.py:193-199`] becomes "Conditions not met: 
 | New `ck_module_guards_status_path` | `(kind = 'status_path') = (status_field_id IS NOT NULL AND moves IS NOT NULL) AND (kind <> 'status_path' OR (severity = 'refuse' AND required_field_id IS NULL AND jsonb_typeof(moves) = 'array' AND jsonb_array_length(moves) BETWEEN 1 AND 50))` |
 | New index `uq_module_guards_status_path_field_active` | unique `(module_id, status_field_id) WHERE is_deleted IS FALSE AND kind = 'status_path'` |
 | `ck_module_guards_required_field`, `ck_module_guards_repair_disabled` | unchanged (`required_field_id IS NULL` already holds for `kind <> 'required_when'`) |
-| `record_trigger_events.performed_by` | none: the column exists (2.3) |
+| `record_events.performed_by` | none: the column exists (2.3) |
 | `automations.conditions` | none: the jsonb holds the new shape |
 | New tables | none; RLS, grants and `model_registry.py` unchanged |
 
@@ -283,7 +283,7 @@ Start state: Payroll department; module Requests with select Status (Draft, Subm
 | AC-SP5 | X (admin) and M (manager) moving S → A while not the Approver are refused (SP-D8) |
 | AC-SP6 | Batch change of three records, one with a refused move: that item returns `guard_refused` with the message; the other two save |
 | AC-SP7 | Import by X: a row with Status = Approved is refused in preview and in the write, with the message; rows with Draft import |
-| AC-SP8 | A rule and a retiring trigger that set Status S → A: the run is `failed` "Refused by guard P"; a rule that sets D → S succeeds |
+| AC-SP8 | Two rules that set Status S → A: the runs are `failed` "Refused by guard P"; a rule that sets D → S succeeds |
 | AC-SP9 | A restore of a record at Approved, and a link or unlink on it, are not refused by P |
 | AC-SP10 | Saving P with a User field on a move from (empty) → 422 `start_person_field`; a second path on Status → 409 `status_path_exists`; a group outside M's departments → 422 `group_not_manageable`; Status default Draft with no (empty) → Draft move → 422 `default_not_allowed` |
 | AC-SP11 | An admin closes Approver in a publish: the review lists P; after the publish P shows "Needs repair" and every Status change is refused; reopening Approver clears the repair and P enforces again (SP-D9) |
@@ -301,12 +301,12 @@ At most three run at once. Backend units precede the frontend data layer only by
 | SP-U2 | Create marker | `calculated/settle.py` (`RecordChange.created`, one field), `records/router.py:368`, `records/importing.py:230`, `automations/engine.py:287` (`created=True`) | — | — | covered by SP-U3 tests |
 | SP-U3 | Status-path save and evaluation | new `guards/status_paths.py` (validation 4.2, evaluation 4.3, messages 4.4, groups cache), `guards/schemas.py`, `guards/service.py` (`validate_guard_definition` dispatch, `condition_referenced_field_ids`), `guards/evaluate.py` (`evaluate_settle_step` call, `has_org_guards`, `_active_module_guards` exclusion, the early return at 372-374), `records/importing.py` (preview call and the early return at 173-178), `openview/automations/guards_router.py` (`structure_changed`, validation call), `access/policy/service.py` (`live_group_ids`) | AC-23, AC-SP1 to AC-SP12 | SP-U1, SP-U2 | `tests/guards/test_status_path_integration.py` (route writes); `tests/guards/test_status_path_unit.py` (move matching, messages) |
 | SP-U4 | Write-path refusals | tests only, plus fixes found | AC-SP6, AC-SP7, AC-SP8, AC-SP9 | SP-U3 | `tests/guards/test_status_path_write_paths_integration.py` |
-| SP-U5 | Event person and CO-3 | `record_triggers/outbox.py` (stamp), `calculated/settle_effects.py` (D6b stamp), `automations/schemas.py` (union, trial fields), `automations/validate.py` (5.1), `automations/conditions.py` (`WhoFacts`, 5.2), `automations/engine.py` (pass facts, message), `automations/trials.py` (as the person trying), `automations/repair.py` (field refs) | AC-SP13, AC-SP14 | SP-U1 | `tests/automations/test_rule_who_integration.py` |
+| SP-U5 | Event person and CO-3 | `record_events/outbox.py` (stamp), `calculated/settle_effects.py` (D6b stamp), `automations/schemas.py` (union, trial fields), `automations/validate.py` (5.1), `automations/conditions.py` (`WhoFacts`, 5.2), `automations/engine.py` (pass facts, message), `automations/trials.py` (as the person trying), `automations/repair.py` (field refs) | AC-SP13, AC-SP14 | SP-U1 | `tests/automations/test_rule_who_integration.py` |
 | SP-U6 | Frontend data layer and words | `guards-api.ts`, `rules-api.ts`, `guard-words.ts`, `rule-words.ts`, `guard-presets.ts`; isolated tests | sentences | SP-U3, SP-U5 contracts | `frontend/tests/isolated/openview/status-path-words.spec.ts` |
 | SP-U7 | Editors | `status-path-moves.tsx` (new), `guard-editor.tsx` (radio item, mount), `condition-rows.tsx` (`allowWho`), `rule-editor.tsx` (prop), `rule-try-panel.tsx` ("Tried as you"), `module-automations.tsx` (row sentence, repair line) | AC-23 (UI), AC-SP12 (UI) | SP-U6 | `frontend/tests/http/openview-guards.spec.ts` (status path case incl. 390×844); `openview-rules.spec.ts` (CO-3 row) |
 | SP-U8 | Sample control and docs (parent) | `operations/sample/controls/guards.py`; `docs/architecture/08` and `14` (the status path as an authorization control); glossary row "Status path"; `CHANGELOG.md`; `docs/README.md` row; plan status | — | all | sample control test; docs none |
 
-File-size cautions: `guards/evaluate.py` is 483 lines, `calculated/settle.py` 497, `records/router.py` 482, `record_triggers/runner.py` 498. SP-U3 adds at most a few lines to `evaluate.py` and none to `runner.py`; SP-U2 adds one field and three call-site keywords. Logic lives in `guards/status_paths.py`. `guard-editor.tsx` gains only the radio item, the mount and kind wiring.
+File-size cautions: `guards/evaluate.py` is 483 lines, `calculated/settle.py` 497, `records/router.py` 482, `record_events/runner.py` 78. SP-U3 adds at most a few lines to `evaluate.py` and none to `runner.py`; SP-U2 adds one field and three call-site keywords. Logic lives in `guards/status_paths.py`. `guard-editor.tsx` gains only the radio item, the mount and kind wiring.
 
 Parallel lanes: SP-U1 and SP-U2 first (small), then SP-U3 and SP-U5 together (no shared file: SP-U3 owns `guards/` and `importing.py`, SP-U5 owns `automations/`, `outbox.py`, `settle_effects.py`; SP-U2 owns the `engine.py:287` line before SP-U5 starts). SP-U6 follows the backend contracts; SP-U4 runs while SP-U6 builds.
 
@@ -322,14 +322,14 @@ Backend integration tests use `pytest.mark.integration`; focused runs with `pyth
 | AC-23, AC-SP1 to AC-SP5, AC-SP10 to AC-SP12 | `tests/guards/test_status_path_integration.py` | integration | `POST`/`PATCH /api/records` as A, B, M, X; guard routes for the 422/409 codes; publish close and reopen for AC-SP11 |
 | AC-SP6 batch | `tests/guards/test_status_path_write_paths_integration.py::test_batch_refuses_only_the_bad_move` | integration | `PATCH /api/records/batch` |
 | AC-SP7 import | `…::test_import_preview_and_write_refuse_a_start_value` | integration | `POST /api/records/import` preview, then import |
-| AC-SP8 rule and trigger | `…::test_rule_and_trigger_cannot_make_a_person_move` | integration | `execute_claim` with one rule and one trigger |
+| AC-SP8 two rules | `tests/automations/test_rule_who_integration.py::test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain` | integration | `execute_claim` with two rules |
 | AC-SP9 restore, link | `…::test_restore_and_link_are_not_moves` | integration | restore route; relationship create and unlink |
 | API tokens | `…::test_bearer_session_is_judged_as_its_user` | integration | the same edit with a bearer session |
 | AC-SP13, AC-SP14 | `tests/automations/test_rule_who_integration.py` | integration | `execute_claim`; trial route |
 | Sentences | `frontend/tests/isolated/openview/status-path-words.spec.ts` | isolated | `statusPathSentenceParts` |
 | Editor, 390px | `frontend/tests/http/openview-guards.spec.ts`, `openview-rules.spec.ts` | http | add P through the panel; add a CO-3 row |
 
-Refusal tests per write path: create and edit (AC-23, AC-SP1), batch (AC-SP6), import preview and write (AC-SP7), rule action and retiring-trigger action (AC-SP8), API bearer session (above). Sheets have no record write path (2.1); the lifecycle key strip removes only a purged field's key and is out of reach of a move.
+Refusal tests per write path: create and edit (AC-23, AC-SP1), batch (AC-SP6), import preview and write (AC-SP7), rule actions (AC-SP8), API bearer session (above). Sheets have no record write path (2.1); the lifecycle key strip removes only a purged field's key and is out of reach of a move.
 
 Test ledger: new tests need no row. A changed assertion in an existing guard test (for example a `conditions` length message) gets its row, checked by `scripts/assertion_guard.py --base main`.
 
@@ -342,7 +342,7 @@ The `webapp-security-review` pass applies: S7 adds an authorization control and 
 | Parallel permission check (`backend/AGENTS.md`: every decision through `scope.py`) | The path runs only after the write path's own `require_module_access(WRITE)` and can only **narrow** a write, never grant one. Group membership comes from a policy read helper (`live_group_ids` in `access/policy/service.py`), not a query in `guards/` | AC-SP5, AC-23 |
 | Group disclosure | Refusals never name a group (4.4) | unit message table |
 | Spoofed person: client sends a user id | The person comes only from the server audit context bound by `get_current_identity` (SP-D2); no request field names a person | AC-SP5, bearer test |
-| Fail open with no person (automation, trigger, schedule, worker) | `None` refuses every restricted move; CO-3 is not met for every operator (SP-D5, SP-D11) | AC-SP8, AC-SP13 |
+| Fail open with no person (automation, schedule, worker) | `None` refuses every restricted move; CO-3 is not met for every operator (SP-D5, SP-D11) | AC-SP8, AC-SP13 |
 | Self-approval in one save | User fields judged on stored values (SP-D3) | AC-SP2 |
 | Self-approval in two saves (edit Requested by, then approve) | `except` fields fixed once set (SP-D7) | AC-SP3 |
 | Creator writes the Approver on create | Start moves name groups only (SP-D6) | AC-SP10 |

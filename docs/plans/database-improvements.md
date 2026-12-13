@@ -23,8 +23,8 @@ These rules still govern database work:
 | ID | Decision |
 |---|---|
 | D1 | Cap totals at 10,000 for every list on the shared helper; keyset paging on the growth lists only. Records lists keep their exact count. |
-| D2 | `RecordTriggerEvent` is out of audit (SEC-R6 narrowing for one queue model). |
-| D3 | Retention: trigger events and runs 30 days if succeeded, 90 if failed; read notifications 30 days, unread 90; report runs the latest 30 per report plus every run younger than 30 days; Sandbox test runs the latest 20 per document. |
+| D2 | Record events are out of audit (SEC-R6 narrowing for one queue model). |
+| D3 | Retention: record events and automation runs 30 days if succeeded, 90 if failed; read notifications 30 days, unread 90; report runs the latest 30 per report plus every run younger than 30 days; Sandbox test runs the latest 20 per document. |
 | D4 | `audit_logs` partitioned by month; 13 months online; older months archived, then dropped only after a verified archive (2.6, not built). |
 | D5 | Point-in-time recovery closed for this plan; decide again before the first client installation. |
 | D6 | Orphan notifications are deleted with their subject. |
@@ -52,7 +52,7 @@ These rules still govern database work:
 
 ## What was found
 
-F1 count and `OFFSET` paging; F2 Comms member counts C × N; F3 repeated access reads; F4 trigger events in audit; F5 untrimmed trigger events, runs and notifications; F6 `audit_logs` growth; F7 soft-delete pair not enforced; F8 orphan notifications; F9 no idle-transaction limit; F10 duplicate `users` indexes; F11 one-second worker poll; F12 default PostgreSQL settings; F13 no point-in-time recovery; F14 audit indexes store unused rows; F15 no audit tamper evidence; F16 report runs stored three times; F17 trigger event updates not HOT; F18 `records` fillfactor 100; F19 security events never archived; F20 Sandbox test runs never deleted; F21 redundant relationship-edge index; F22 Comms realtime row churn; F23 no file and Storage check; F24 Auth audit log growth; F25 no Auth session limit; F26 partial indexes unusable with `IS false`; F27 slow member audit page; F28 worker polling; F29 Comms search reads every message under row-level security.
+F1 count and `OFFSET` paging; F2 Comms member counts C × N; F3 repeated access reads; F4 record events in audit; F5 untrimmed record events, runs and notifications; F6 `audit_logs` growth; F7 soft-delete pair not enforced; F8 orphan notifications; F9 no idle-transaction limit; F10 duplicate `users` indexes; F11 one-second worker poll; F12 default PostgreSQL settings; F13 no point-in-time recovery; F14 audit indexes store unused rows; F15 no audit tamper evidence; F16 report runs stored three times; F17 record event updates not HOT; F18 `records` fillfactor 100; F19 security events never archived; F20 old Sandbox runs never deleted; F21 redundant relationship-edge index; F22 Comms realtime row churn; F23 no file and Storage check; F24 Auth audit log growth; F25 no Auth session limit; F26 partial indexes unusable with `IS false`; F27 slow member audit page; F28 worker polling; F29 Comms search reads every message under row-level security.
 
 ## Acceptance criteria
 
@@ -60,7 +60,7 @@ F1 count and `OFFSET` paging; F2 Comms member counts C × N; F3 repeated access 
 |---|---|
 | DBI-1 | Every list page runs its SQL under 100 ms at p95 on Harbor Large, with the same response shape and authorization. |
 | DBI-2 | Comms member counts for the largest Harbor department under 50 ms, same counts. |
-| DBI-3 | A record save writes one `records` audit row and no trigger event rows; runs, notifications and automation changes stay audited. |
+| DBI-3 | A record save writes one `records` audit row and no record event rows; runs, notifications and automation changes stay audited. |
 | DBI-4 | One sweep removes rows older than the D3 periods; newer, pending or referenced rows stay. |
 | DBI-5 | Every table with `is_deleted` and `deleted_at` rejects a mismatched pair. |
 | DBI-6 | After a record purge, no notification points to that record. |
@@ -71,7 +71,7 @@ F1 count and `OFFSET` paging; F2 Comms member counts C × N; F3 repeated access 
 | DBI-11 | An audit month is dropped only after its archive passes the checksum check, and a loaded archive verifies against its seals. Not built (D25). |
 | DBI-12 | Every audit query returns the same rows after partitioning. |
 | DBI-13 | A report keeps its latest 30 runs and every run younger than 30 days; the audit keeps the run and its `csv_sha256`. |
-| DBI-14 | A succeeded trigger event holds no value copies; a failed event keeps them for its retry. |
+| DBI-14 | A succeeded record event holds no value copies; a failed event keeps them for its retry. |
 | DBI-15 | The file check command reports removed objects, extra objects and size differences, and changes nothing. |
 | DBI-16 | A revoked or expired session ends the provider session no later than the Auth limit. |
 
@@ -81,14 +81,14 @@ Steps and their pull requests (all built unless marked):
 
 - Phase 0 (PR #81): 0.1 measurement procedure; 0.2 baseline.
 - Phase 1 (PR #81): 1.1 `idle_in_transaction_session_timeout = 60s` on `slateops_runtime`, `lock_timeout = 5s` in migrations only; 1.2 soft-delete pair `CHECK` on all 82 tables through `BaseModel`; 1.3 purge deletes notifications about purged records; 1.4 redundant indexes dropped (catalog test); 1.5 `operations/check_file_storage.py` built, its schedule not built (below).
-- Phase 2: 2.1 trigger events out of audit, 2.2 retention sweep (bounded batches, at most 50 audited rows per commit), 2.3 per-table autovacuum, 2.8 report run `csv_sha256` and run retention, 2.9 event values cleared on success, 2.10 `records` fillfactor 90 (PR #94); 2.4 monthly audit partitions (PR #95); 2.5 hourly audit seals, sealed 2 hours after the hour ends, verified by `operations/verify_audit_seals.py`, with chain heads in each backup manifest (PR #96). Steps 2.6 and 2.7 are not built (below).
-- Phase 3: 3.3 Comms counts C + N, 3.4 access scope once per transaction in `scope.py`, 3.5 worker wake-up through `slateops_invalidation` with a 30 s safety poll, 3.6 Comms realtime indexes and fillfactor 80, 3.8 Comms search function (PR #97); 3.1 capped count with `total_is_capped`, 3.2 keyset paging on the audit log, relationship list and trigger run list (PR #98); 3.7 member audit page (PR #91).
+- Phase 2: 2.1 record events out of audit, 2.2 retention sweep (bounded batches, at most 50 audited rows per commit), 2.3 per-table autovacuum, 2.8 report run `csv_sha256` and run retention, 2.9 event values cleared on success, 2.10 `records` fillfactor 90 (PR #94); 2.4 monthly audit partitions (PR #95); 2.5 hourly audit seals, sealed 2 hours after the hour ends, verified by `operations/verify_audit_seals.py`, with chain heads in each backup manifest (PR #96). Steps 2.6 and 2.7 are not built (below).
+- Phase 3: 3.3 Comms counts C + N, 3.4 access scope once per transaction in `scope.py`, 3.5 worker wake-up through `slateops_invalidation` with a 30 s safety poll, 3.6 Comms realtime indexes and fillfactor 80, 3.8 Comms search function (PR #97); 3.1 capped count with `total_is_capped`, 3.2 keyset paging on the audit log and relationship list (PR #98); 3.7 member audit page (PR #91).
 - Phase 4 (PR #99): 4.1 production PostgreSQL settings in `compose.production.yaml`; 4.2 `ix_comms_messages_live_roots` dropped; 4.3 no connection pooler below 3 workers; 4.4 point-in-time recovery out of scope; 4.5 Auth audit copy off (D26); 4.6 Auth sessions end after 9 h idle and provider sign-out runs on every revoke.
 - Phase 5 (PR #99): measurements against DBI-1 to DBI-16.
 
 Not built, kept unchanged (cloud pilot C13). The schedule part of step 1.5: run `check_file_storage.py` on a schedule from the backup runner; this needs the command to run in the server image with the application environment, the runner state to record exit codes 1 and 2, and a way to show exit 1 to the operator.
 
-| Step | Item | Design | Test (real trigger) |
+| Step | Item | Design | Test (real queue) |
 |---|---|---|---|
 | 2.6 | F6 | Archive and drop old audit months (D4). An operator command, `operations/archive_audit_month.py`, runs from the backup runner, not from the API, because a drop needs the owner role and the runtime role stays INSERT-only. For each month older than the online period, it: (1) exports the partition in the canonical form of step 2.5, compressed, into the backup export directory, with a manifest that holds the row count for each organization, the file's SHA-256, and the first and last chain hashes of the month; (2) reads the file back and checks the checksum and the chain hashes against `audit_seals`; (3) lets the next encrypted Restic backup, which goes off-host, take the file; (4) only after a snapshot that holds the file is verified, detaches and drops the partition. The seals stay in `audit_seals`. A second command, `operations/load_audit_archive.py`, loads an archived month into a scratch database so that `verify_audit_seals.py` can check it there. | PostgreSQL: a month with a changed archive file is not dropped. A month whose snapshot is not verified is not dropped. A dropped month, loaded from its archive, verifies against its seals (DBI-11). |
 | 2.7 | F19 | Archive old security events with the command of step 2.6 (D10). It exports the events older than the online period, checks the file, waits for a verified snapshot, and then deletes them with the owner role. The table stays unpartitioned while it is small. | PostgreSQL: events on both sides of the cutoff; only the archived, old events go. |

@@ -49,7 +49,7 @@ Destination: `/sandbox`. Source: [`src/components/systems/sandbox/`](src/compone
 **Automation**
 
 - 27. Create a rule
-- 28. Select a trigger for a rule (field change, threshold, schedule, new record)
+- 28. Select an event for a rule (field change, threshold, schedule, new record)
 - 29. Select a condition for a rule
 - 30. Select an action for a rule (send a notification, send a channel message, create a record, update a field, assign a task)
 - 31. Enable a rule
@@ -194,7 +194,7 @@ Destination: `/access`. Source: [`src/components/systems/access/`](src/component
 - 111. Invite a user
 - 112. Deactivate a user
 - 113. Restore a deactivated user
-- 114. Trigger a password reset for a user
+- 114. Start a password reset for a user
 - 115. Assign a role to a user
 - 116. View the activity log for a user
 - 117. Delete a user
@@ -288,7 +288,7 @@ demo version/rollback, and license settings only. They exclude drafts, sessions,
 activity history, records, people, roles, messages, and files. Restore/reset previews
 changes and keeps a recovery snapshot; affected drafts require an explicit discard
 decision. Reset changes Manage settings only. Schedule/retention are previews, with
-an explicit user-triggered backup simulation and no unattended job or deletion.
+an explicit user-started backup simulation and no unattended job or deletion.
 
 Activity combines marked fictional examples with successful local Manage actions.
 Search, filters, ordering, and pagination govern the list; CSV export includes all
@@ -328,7 +328,7 @@ outside Manage; related Access and Sandbox workflows are linked to their owners.
 
 **Backup**
 
-- 183. Trigger a manual backup
+- 183. Start a manual backup
 - 184. Schedule an automatic backup
 - 185. View the backup history
 - 186. Restore a backup

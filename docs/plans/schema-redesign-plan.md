@@ -4,11 +4,11 @@
 
 ## Outcome
 
-The redesign replaced the flat capability model with department and module access through groups, replaced published automations with record triggers, made OpenView content department-owned, scoped Boards, and added audit department ancestry. It ended with a new fresh-install root of 49 application tables. Later work extends the root, and the active chain now creates 55 application tables; count them from `op.create_table` and `op.drop_table` in the active revisions under `backend/migrations/versions/`, not from model `__tablename__` declarations. Main code: `backend/app/systems/access/policy/scope.py` (the access function), `sandbox/record_triggers/`, `openview/`, `boards/`, `manage/audit/listeners.py`. The contract is the [schema redesign spec](../specs/schema-redesign.md); current behavior is in [data architecture](../architecture/06-data-architecture.md) and the other architecture documents.
+The redesign replaced the flat capability model with department and module access through groups, replaced published automations with record rules, made OpenView content department-owned, scoped Boards, and added audit department ancestry. It ended with a new fresh-install root of 49 application tables. Later work extends the root, and the active chain now creates 55 application tables; count them from `op.create_table` and `op.drop_table` in the active revisions under `backend/migrations/versions/`, not from model `__tablename__` declarations. Main code: `backend/app/systems/access/policy/scope.py` (the access function), `sandbox/record_events/`, `openview/`, `boards/`, `manage/audit/listeners.py`. The contract is the [schema redesign spec](../specs/schema-redesign.md); current behavior is in [data architecture](../architecture/06-data-architecture.md) and the other architecture documents.
 
 ## Decisions
 
-Decisions of the user (section 1.3): no real data to convert, and a new fresh-install root; select option IDs, a record title field and a `user` field type (slice 7); rename `groups`, `group_members`, the Board post tables and `record_triggers` everywhere, with no conversion of old designs; remove `board_record_placements`; add `audit_logs.department_id`; field-level access later; scheduled reports run as the workspace, module readers open runs, managers set schedules; event reminders are set by the author and notify the Board audience; a never-published post is deleted and a published post is archived; read tracking is not a Boards responsibility.
+Decisions of the user (section 1.3): no real data to convert, and a new fresh-install root; select option IDs, a record title field and a `user` field type (slice 7); rename `groups`, `group_members`, the Board post tables and the old rule tables everywhere, with no conversion of old designs; remove `board_record_placements`; add `audit_logs.department_id`; field-level access later; scheduled reports run as the workspace, module readers open runs, managers set schedules; event reminders are set by the author and notify the Board audience; a never-published post is deleted and a published post is archived; read tracking is not a Boards responsibility.
 
 | ID | Decision |
 |---|---|
@@ -35,7 +35,7 @@ Boards continuation decisions (section 1.5, 2026-09-28): authors archive their o
 | Slice | Content | Criteria |
 |---|---|---|
 | 1 | Close the direct schema routes: the Sandbox publish is the only way to change departments, modules and fields; `modules.is_schema_accepted` dropped | S1-1 to S1-5 |
-| 2 | Record triggers: every `published_automation_*` table renamed to `record_trigger*`; Sandbox document version 3; triggers run as the workspace with `actor_label` "Trigger: <name>" | S2-1 to S2-5 |
+| 2 | Record rules: every `published_automation_*` table renamed to the rule tables; Sandbox document version 3; rules run as the workspace with `actor_label` "Automation: <name>" | S2-1 to S2-5 |
 | 3 | Access, on an integration branch: 3a sample data out of Access, 3b schema and identity, 3c the access function and every read path, 3d manager delegation, 3e Access screens | S3-1 to S3-10 |
 | 4 | OpenView belongs to departments | S4-1 to S4-6 |
 | 5 | Boards: company, department and project boards; posts with revisions; event reminders | S5-1 to S5-8 |
@@ -60,4 +60,4 @@ Use only the downgrade that a revision supports. Slice 7 refuses downgrade, beca
 - Spec decision 6 (library documents): deferred with files.
 - Spec decisions 9 and 10 (generated `is_deleted`, soft delete only on restorable tables): not in any slice.
 - Spec decision 11 (one rate-limit table): deferred.
-- Spec decision 14 (`actor_label` for users): declined; only triggers write `actor_label`.
+- Spec decision 14 (`actor_label` for users): declined; only rules write `actor_label`.

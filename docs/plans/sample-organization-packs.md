@@ -8,7 +8,7 @@ Seven sample organization packs give the [UI-equivalent sample data](ui-equivale
 
 ## Rules for every pack
 
-1. **The record budget counts operational records only.** A Standard run has 5,000 to 7,000 records; edges, trigger runs, history updates, Board items and OpenView items count separately.
+1. **The record budget counts operational records only.** A Standard run has 5,000 to 7,000 records; edges, automation runs, history updates, Board items and OpenView items count separately.
 2. **Each pack has at most 24 modules.** Deferred modules are listed per pack.
 3. **Each pack declares its simulated span and sampling scope** in the manifest. Correct ratios between modules matter more than absolute totals.
 4. **Record date fields follow the span and the season; `created_at` stays the real run time.**
@@ -37,7 +37,7 @@ Seven sample organization packs give the [UI-equivalent sample data](ui-equivale
 | Gap | Effect on the packs | Where it shows |
 | --- | --- | --- |
 | Create record, notification and assign task actions do not publish | Follow-up records come from planned human steps | All packs |
-| No "today" value in trigger conditions | Due-date and aging rules need a stored counter | All packs |
+| No "today" value in rule conditions | Due-date and aging rules need a stored counter | All packs |
 | No status-transition permission inside a module | A writer can approve their own request; the data shows this only in fields | All packs; six of seven reports |
 | No record-level or field-level access | A guest sees every row of a readable module; a sensitive field needs its own module | Clinic, nonprofit, school, FMCG |
 | No formula field | Balances, variances and percentages are stored values that people or the simulation set | All packs |

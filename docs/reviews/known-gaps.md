@@ -93,7 +93,7 @@ review summaries. See [testing architecture](../architecture/16-testing-architec
 
 ## Deliberate product and operating limits
 
-OpenComms remains an example-only browser runtime; wider trigger actions,
+OpenComms remains an example-only browser runtime; wider rule actions,
 record/field-level access, formula fields and additional sample packs remain
 outside delivered scope. Hosted multitenancy and Supabase Realtime are not
 implemented. Storage and PostgreSQL are separate failure boundaries; uploaded

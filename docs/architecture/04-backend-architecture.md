@@ -266,7 +266,7 @@ stops within the 60-second token life.
   fetching/parsing to five seconds and content to 512 KiB. It stores plain
   metadata only. Unavailable egress yields no preview, not a failed message.
   Current message generation, URL, settings, actor/source access and lease are
-  checked before applying the result; reads never trigger network work.
+  checked before applying the result; reads never start network work.
 
 Operational limits are not product entitlements: messages have a 4,000-character
 body bound and at most ten attachments; the server file ceiling remains 10 MiB
@@ -292,7 +292,7 @@ An automation acts only within its own module, and runs as the workspace, not
 as the manager who added it: a manager who is later disabled or loses access
 does not stop the rule. Its changes have no user in `performed_by`; their
 audit entries carry `actor_label = "Automation: <name>"` (rows written before
-the trigger removal carry `"Trigger: <name>"` and still render). Loop
+the removal keep their `"Trigger: <name>"` labels and still render). Loop
 protection limits a chain of
 record events to depth 10 and 100 applied actions.
 Automations run on `AUTOMATION_WORKERS` threads (default 4) that claim from one

@@ -77,7 +77,7 @@ Typed text stays after a refusal.
 
 ## 2b. Build and Write (proposed 2026-12-06)
 
-Owner request after hands-on: typing an expression is hard. The editor gets pickers like the Sandbox trigger steps, and the typed expression stays for people who prefer it.
+Owner request after hands-on: typing an expression is hard. The editor gets pickers like the Sandbox field steps, and the typed expression stays for people who prefer it.
 
 **One state, two views.** The expression text is the only state. A segmented control "Build | Write" switches the view; the live example line and the refusal area show in both.
 

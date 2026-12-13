@@ -178,7 +178,7 @@ Note on 26: a transfer has two locations (from and to). If Slate Operations cann
 | 3 | Work Order.Status changed | Status = Reviewed AND Billing Type = T&M | Create Invoice (Per job, Draft) |
 | 4 | Work Order created | Work Type = Recall/Callback | Set Billing Type = Callback no charge; set Priority = P2 |
 | 5 | Inspection Checklist.Overall Result changed | = Deficiency – repair recommended | Create Quote (Repair proposal, Draft) |
-| 6 | Refrigerant Log.Leak Rate % crosses 20 | Appliance Category = Commercial refrigeration | Set Status = Repair required; create Work Order ("Leak repair – 30-day", P2). A twin rule fires at 10 for Comfort cooling (EPA trigger rates 20/30/10% [18]) |
+| 6 | Refrigerant Log.Leak Rate % crosses 20 | Appliance Category = Commercial refrigeration | Set Status = Repair required; create Work Order ("Leak repair – 30-day", P2). A twin rule fires at 10 for Comfort cooling (EPA thresholds 20/30/10% [18]) |
 | 7 | Quote.Status changed | = Accepted AND Type = Equipment replacement | Create Sales Order (Pending credit check) |
 | 8 | Sales Order.Status changed | = Confirmed AND Type = Install | Create Installation Project (Planning) |
 | 9 | Service Contract.Status changed | = Renewal due | Create Opportunity (Service agreement, Qualify, Source = Renewal) |
@@ -370,7 +370,7 @@ The simulated April–June span should show a clear rise in P1 and "No cooling" 
 15. Odoo Field Service documentation (search summary only). https://www.odoo.com/documentation/19.0/applications/services/field_service.html
 16. US DOE Better Buildings, ANSI/ASHRAE/ACCA Standard 180 overview. https://betterbuildingssolutioncenter.energy.gov/resources/ansiashraeacca-standard-180-standard-practice-inspection-and-maintenance-commercial
 17. ANSI/ASHRAE/ACCA Standard 180-2012 (Tables 5-1 to 5-25; RTU Table 5-22 frequencies). https://webstore.ansi.org/standards/ashrae/ansiashraeaccastandard1802012
-18. US EPA, stationary refrigeration leak repair requirements (20/30/10% triggers, 30-day repair). https://www.epa.gov/section608/stationary-refrigeration-leak-repair-requirements
+18. US EPA, stationary refrigeration leak repair requirements (20/30/10% thresholds, 30-day repair). https://www.epa.gov/section608/stationary-refrigeration-leak-repair-requirements
 19. US EPA, HFC regulatory actions (ER&R: 15 lb threshold; May 2026 TRU exemption proposal). https://www.epa.gov/hfcs/regulatory-actions-managing-hfc-use-and-reuse
 20. Jones Day, ER&R final rule summary (Dec 2024; 1 Jan 2026 dates). https://www.jonesday.com/en/insights/2024/12/epas-hfc-emissions-reduction-and-reclamation-program-finalized
 21. Regulation (EU) 2024/573, F-gas. https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng (see the caution in the notes below)

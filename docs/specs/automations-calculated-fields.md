@@ -2,7 +2,7 @@
 
 > **Status: in progress (2026-12-06), PR #147. S1 to S3 backend built.**
 >
-> **Note (2026-12-13, PR #156):** PR #156 removed record triggers ([trigger removal](../plans/trigger-removal.md)). The "record triggers keep their matching" preserved behavior below is superseded.
+> **Note (2026-12-13, PR #156):** PR #156 retired the old rules ([removal](../plans/trigger-removal.md)). The old-rule matching behavior below is superseded.
 
 Technical contract for slices S1 to S3 of the [automations plan](../plans/automations.md). The plan's decisions D1 to D18 are fixed; this spec says how to build them. It covers AC-3 to AC-11, AC-24 (the 390px part for the calculated-field editor) and AC-26. Labels: **[O]** observed in code at `f1366b47`, **[P]** proposed here, **[A]** assumption that an implementer checks first.
 
@@ -13,7 +13,7 @@ Department managers add formula, rollup and lookup fields and in-department link
 Preserved:
 
 - Sheets behave as today: `openview/worksheets/expression.py` keeps its public names and `tests/worksheets/test_worksheet_expression*.py` pass unchanged.
-- Record triggers are removed by PR #156 (note above); their matching is gone with them.
+- The old Sandbox rules are removed by PR #156 (note above); their matching is gone with them.
 - Relationship access stays: link writes need `write` on the source module and `read` on the target ([03-domain-architecture](../architecture/03-domain-architecture.md), relationships paragraph).
 - Record reads keep the projection contract of [06-data-architecture § Record reads and projections](../architecture/06-data-architecture.md#record-reads-and-projections).
 - Admins keep sole control of Sandbox structure, lifecycle and cross-department links.
@@ -31,7 +31,7 @@ Excluded: automations (S4+), date functions (S6), status paths (S7), the departm
 | `fields/validation.py` `field_config`, `validate_record_data`, `validate_field_value` | Calculated config schema; refuse any value for the type |
 | `records/mutation_validation.py` `validate_record_mutation` | Issue `calculated_field_read_only` (422) when `data` names a calculated field, like the relationship rule there |
 | `records/importing.py` `selected_import_fields` | Refuse a mapping or default to a calculated field |
-| `record_triggers/runner.py` `_apply_actions` | Skip a calculated target, as it skips relationship |
+| `record_events/runner.py` `_apply_actions` | Skip a calculated target, as it skips relationship |
 | `records/query.py` `field_expression`, `_record_data_projection` | Read the value table (section 7) |
 | `records/query.py` `validate_fields`, `comparison_value`; `export.py` `format_cell`, `xlsx_cell`; `grouping.py` `_typed_group_value`; `display.py` | Use one helper `effective_type(field)` (the `result_type` for a calculated field) [A: the list comes from files that use `FieldType.`; grep `FieldType.` and `field.type` under `records/` and `openview/` and route each hit through the helper] |
 | `publications/executor.py` `_apply_title_fields`, `records/display.py` `record_title` | Not allowed as a title field (allowlist unchanged) [O] |
@@ -87,7 +87,7 @@ Precedents for an unaudited derived table: `ReportRunRow` (`openview/reports/mod
 | `mode` | `refuse` or `warn` (check) |
 | `kind` | `condition` or `required_when` (check) |
 | `match` | `all` or `any` |
-| `conditions` | jsonb list, 1 to 10 items `{left, operator, right}`. `left` is a stored expression or a single field reference; `right` is a stored expression or `{"literal": value}` typed by `left`'s field type (a select option id, a user id, a date, text), validated like `records/query.py` `comparison_value` and compared like `record_triggers/runner.py` `_compare` [O: both exist]. Operators `< <= = != > >= empty not_empty`; "Status = failed" is `{left: "{f:<status>}", operator: "=", right: {"literal": "<option id>"}}` |
+| `conditions` | jsonb list, 1 to 10 items `{left, operator, right}`. `left` is a stored expression or a single field reference; `right` is a stored expression or `{"literal": value}` typed by `left`'s field type (a select option id, a user id, a date, text), validated like `records/query.py` `comparison_value` and compared like `record_events/runner.py` `_compare` [O: both exist]. Operators `< <= = != > >= empty not_empty`; "Status = failed" is `{left: "{f:<status>}", operator: "=", right: {"literal": "<option id>"}}` |
 | `required_field_id` | uuid, set only for `required_when` (check) |
 | `message` | 1 to 200 chars |
 | `enabled` | bool; `false` while `repair_reason` is set |
@@ -236,7 +236,7 @@ S1 builds steps 1 and 6; S2 adds 2 to 5; S3 adds 7 inside the same function, so 
 | Link create | `relationships/mutations.py` `create_relationship` | Before `_commit_response`; child is the edge source |
 | Link remove | `relationships/mutations.py` `unlink_relationship` | Before `_commit`; `old_parent_ids=[target]` |
 | Relink | `relationships/mutations.py` `assign_relationship` | Before commit; old target already locked as `extra_records` [O] |
-| Trigger set-field | `record_triggers/runner.py` `execute_claim` | In the `for record, previous in changed.values()` loop: collect all, then one `settle_records` call |
+| Rule set-field | `record_events/runner.py` `execute_claim` | In the `for record, previous in changed.values()` loop: collect all, then one `settle_records` call |
 | Lifecycle close/reopen | `lifecycle/execution.py` `_execute` | No recompute; mark dependents for repair (section 6) |
 | Lifecycle purge | `_purge_instances` | Values cascade; no hook |
 | Sandbox publish | `publications/executor.py` | No record writes [O: `_assert_no_record_or_edge_changes`]; repair only |
@@ -259,7 +259,7 @@ AC-6 parallel saves: the second save waits on the parent lock; its aggregate is 
 
 ### 4.4 D6b events
 
-[P] `enqueue_record_event` returns the event it added (today `None`). The seam adds, for each parent whose value changed, one `RecordTriggerEvent(event_kind="field-changed", changed_field_ids=[calc ids], values=data ∪ calculated values, previous_values=…, root_event_id=cause.root_id, depth=cause.depth + 1, action_budget=cause.budget)`, following `enqueue_child_field_event` (`record_triggers/outbox.py`): no event at depth ≥ 10 or with no budget. A formula change on the record itself joins that record's own event (`changed_field_ids` gains the calc id). The feature gate `has_feature(Feature.AUTOMATIONS)` applies as in `enqueue_record_event` [O].
+[P] `enqueue_record_event` returns the event it added (today `None`). The seam adds, for each parent whose value changed, one `RecordEvent(event_kind="field-changed", changed_field_ids=[calc ids], values=data ∪ calculated values, previous_values=…, root_event_id=cause.root_id, depth=cause.depth + 1, action_budget=cause.budget)`, following `enqueue_child_field_event` (`record_events/outbox.py`): no event at depth ≥ 10 or with no budget. A formula change on the record itself joins that record's own event (`changed_field_ids` gains the calc id). The feature gate `has_feature(Feature.AUTOMATIONS)` applies as in `enqueue_record_event` [O].
 
 Cause by path: create, edit, batch, import: the record's own event (depth 0). Runner: the claimed event (`depth` of the child event it creates, plus one). Delete, restore and link writes enqueue no record event today [O], so the parent event becomes a root (depth 0, budget 100) [P; open question Q3].
 
@@ -296,7 +296,7 @@ Coverage: S3 covers create, edit, batch, import, link create/remove/relink, dele
 - `repair_impacts(db, closing_field_ids, retyped_field_ids, closing_module_ids) -> list[Dependent]`: calculated fields whose expression references them (stored form ids), guards whose conditions or `required_field_id` reference them, and calculated fields that read through a closing link.
 - `apply_repairs(db, impacts, actor_id)`: sets `config.repair` (audited field update), deletes that field's value rows, sets guards `enabled=false` with `repair_reason`. Each newly repaired item can make others depend on a now-repaired field; repeat until stable (at most 10 rounds).
 
-Triggers:
+Rules:
 
 | When | Where | Effect |
 |---|---|---|
@@ -354,7 +354,7 @@ Backend integration tests need `pytest.mark.integration` and run with `python3 s
 | AC-7 Calculated block | `frontend/tests/http/openview-calculated-fields.spec.ts` | http |
 | AC-8 reader sees value; editor warning | `test_rollup_recompute_integration.py`; warning text in the http spec | integration, http |
 | AC-9 sort, filter, chart by stored value | `tests/record_queries/test_calculated_query_integration.py` | integration |
-| D6b events, depth, budget | `tests/sandbox_record_triggers/test_calculated_events_integration.py` | integration |
+| D6b events, depth, budget | `tests/calculated/test_settle_hooks_integration.py` | integration |
 | AC-10 refuse/warn on edit and new save | `tests/guards/test_guards_integration.py` | integration |
 | AC-11 two guards, batch, import | same file, one test per path | integration |
 | AC-24 390px editor | `openview-calculated-fields.spec.ts` (phone project) | http |
@@ -368,13 +368,13 @@ Order follows dependencies; units in the same row can run in parallel because th
 |---|---|---|---|---|
 | U1 | Shared expressions | `backend/app/common/expressions/`, `openview/worksheets/expression.py`, `tests/expressions/` | — | U2 |
 | U2 | Schema: field type, provenance column, `calculated_values`, migration | `sandbox/fields/models.py`, `sandbox/calculated/models.py`, `core/database/model_registry.py`, one revision in `backend/migrations/versions/`, `fields/schemas.py` | — | U1 |
-| U3 | Validation fail-closed sites (1.1 table) | `fields/validation.py`, `records/mutation_validation.py`, `records/importing.py` (mapping only), `record_triggers/runner.py` (`_apply_actions` skip only) | U2 | U4 |
+| U3 | Validation fail-closed sites (1.1 table) | `fields/validation.py`, `records/mutation_validation.py`, `records/importing.py` (mapping only), `record_events/runner.py` (`_apply_actions` skip only) | U2 | U4 |
 | U4 | Publish safety (1.6) | `publications/structure_mutations.py`, `publications/preflight.py`, one line in `publications/executor.py`, its tests | U2 | U3 |
 | U5 | Seam steps 1 and 6, calculated routes, access helper, backfill; one `SettleRefused` catch per write route (S3 only raises it) | `sandbox/calculated/settle.py`, `openview/automations/` (router, schemas), `access/policy/checks.py`, hooks and catches in `records/router.py`, `batch_router.py`, `importing.py`, `import_router.py`, `runner.py`, `app/main.py` | U1, U3 | — |
 | U6 | Read paths (section 7), `effective_type` helper, `calculated` and `guard_warnings` in `RecordResponse` | `records/query.py`, `records/router.py` read functions only, `records/schemas.py`, `records/display.py`, `records/export.py`, `export_xlsx.py`, `grouping.py`, `openview/reports/run_service.py`, `worksheets/projection.py`, `worksheets/candidates.py` | U5 | U7 |
 | U7 | Repair (section 6) | `sandbox/calculated/repair.py`, one line each in `planner.py`, `executor.py`, `lifecycle/execution.py`, `tests/sandbox_publications/` new file | U5 | U6 |
 | U8 | S1 frontend: header button, editor, columns, repair state, publish review group | `openview/components/live-record-results.tsx`, `calculated-field-editor.tsx`, `expression-editor.tsx`, `sheet-computed-field.tsx`, `openview/adapters/`, `sandbox/components/publish-change-groups.tsx`, http spec | U5 (contract only) | U6, U7 |
-| U9 | Links: routes, seam steps 2 to 5, locks, events, SSE, `GET /api/records/{id}/calculated` | `openview/automations/links_router.py`, `openview/automations/record_calculated_router.py`, `settle.py`, `relationships/mutations.py`, `batch_router.py` (parent pre-lock), `record_triggers/outbox.py`, `relationships/router.py` | U5 | U10 |
+| U9 | Links: routes, seam steps 2 to 5, locks, events, SSE, `GET /api/records/{id}/calculated` | `openview/automations/links_router.py`, `openview/automations/record_calculated_router.py`, `settle.py`, `relationships/mutations.py`, `batch_router.py` (parent pre-lock), `record_events/outbox.py`, `relationships/router.py` | U5 | U10 |
 | U10 | S2 frontend: link editor, path inserts, Calculated block, Sandbox label | `record-details-controls.tsx`, `calculated-field-editor.tsx`, `sandbox/components/designer-properties.tsx`, http spec | U8, U9 contract | U9 |
 | U11 | Guards backend | `sandbox/guards/`, `openview/automations/guards_router.py`, `settle.py` step 7, `records/import_router.py` preview, migration revision, `lifecycle/execution.py` (purge list), `lifecycle/planning_scope.py` | U9, U7 | U12 |
 | U12 | Guards frontend: Automations tab | `module-page-switch.tsx`, `server-backed-views-workspace.tsx` (tab wiring only), new `module-automations.tsx`, http spec | U11 contract | U11 |

@@ -4,7 +4,7 @@
 
 ## Outcome
 
-Seven sample packs that populated one installation at the same time showed product defects. This plan fixed their causes in the product, not by tuning the product or tests to pass a sample run. Each item has a real-world trigger, a failing-first test, and a record in `docs/specs/sample-pack-realism.md`. Target for every capacity default and load test: one server with 8 cores and 16 GB, up to about 300 people active at the same time across all organizations.
+Seven sample packs that populated one installation at the same time showed product defects. This plan fixed their causes in the product, not by tuning the product or tests to pass a sample run. Each item has a real-world cause, a failing-first test, and a record in `docs/specs/sample-pack-realism.md`. Target for every capacity default and load test: one server with 8 cores and 16 GB, up to about 300 people active at the same time across all organizations.
 
 ## Decisions
 
@@ -13,7 +13,7 @@ Seven sample packs that populated one installation at the same time showed produ
 | C1 | Purge or close confirmation deadlock: a per-administrator transaction advisory lock serializes the attempt counter; the user row is never upgraded to `FOR UPDATE`. |
 | C2 | A short Auth outage no longer signs users out. On Auth unavailable, or a fresh token that fails local checks, the session stays and the API answers 503 with `Retry-After`. Only a definite refusal revokes. The browser is quiet for 5 s, then shows "Reconnecting…". |
 | C3 | File transfers: see step 3.1. |
-| C4 | Automations run within 2 s at the target: 4 trigger threads (`TRIGGER_WORKERS`) claim with `FOR UPDATE SKIP LOCKED`; one record's events never run in parallel or out of order. |
+| C4 | Automations run within 2 s at the target: 4 automation lanes (`AUTOMATION_WORKERS`) claim with `FOR UPDATE SKIP LOCKED`; one record's events never run in parallel or out of order. |
 | C5 | Withdrawn: the existing Jobs retry flow is the design. |
 | C6 | Comms exports failed on a refused transfer slot; fixed by C3. |
 | C7 | One publisher thread per API process with a bounded queue (1,024 events) and one long-lived connection; a failed or overflowing publish sends one `resync`, so browsers refetch instead of losing the update. |

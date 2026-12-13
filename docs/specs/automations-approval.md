@@ -4,7 +4,7 @@
 
 ## Outcome
 
-S8: a department's automation may create a record in **another** department's module, but only after a manager of that department approves it. S9: organization templates create starter automations (off) in the new departments, in place of their retiring triggers.
+S8: a department's automation may create a record in **another** department's module, but only after a manager of that department approves it. S9: organization templates create starter automations (off) in the new departments.
 
 ## Decisions
 

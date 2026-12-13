@@ -16,7 +16,7 @@ OD5 | Changed (APR-0003): the "Unsaved changes" chip shows only to view managers
 Guard line | Changed (APR-0003): the view leave guard shows only to view managers. Record edit and create guards stay.
 PD21 | Changed (APR-0003): header Search opens a panel over the page; the Search page stays for all results.
 BD16 | Changed (APR-0003): widget titles still come from the query, as plain names ("Total credit limit").
-DA19, TRIG-6 | Not changed. Item 2 makes the build match DA19. Item 9 makes Triggers and Test say "record", as TRIG-6 requires.
+DA19 | Not changed. Item 2 makes the build match DA19. Item 9 makes section labels say "record".
 D-1 | DA21 empty-organization words: option (a), keep DA21 ("Nothing published yet" stays in the code).
 D-2 | "link" or "relationship": Review keeps "relationship" (DR-11.1).
 D-3 | Resolved: the bindings read gives new module IDs right after publish. No backend change.
@@ -28,10 +28,10 @@ DR-10.10 | Security, Human Owner choice 1a (2026-11-13): Add access reuses a gro
 - Access stays group-based. Only administrators make groups. A guest is capped at Read. The server refusal is the source of truth.
 - D43: an administrator cannot read other people's direct messages or private channels, in Search too.
 - Saved views stay shared; only view managers save them (DA12, DA13).
-- The publish password, the administrator-only Sandbox, D1 "Save triggers", and SD6.
+- The publish password, the administrator-only Sandbox, D1 "explicit Save", and SD6.
 - Owner decisions: "module", "Announcements", "Gantt", view-only Profile, "Make a copy now", one dashboard per department.
 - Addresses (`?section=`, `?module=`, `?view=`, `?record=`, `/platform?section=…`) and the view state in the address.
-- Stored values: Start page, filter operators, trigger events, widget queries.
+- Stored values: Start page, filter operators, automation events, widget queries.
 
 ## Acceptance criteria
 
@@ -75,7 +75,7 @@ UF-C8.1 | UF-8.1, UF-8.4 | Choose file saves a draft, then attaches; the post pu
 UF-C8.2 | UF-8.2 | Empty Title disables Choose file with the reason. | met
 UF-C8.3 | UF-8.3, UF-8.4 | The automatic draft is not visible to readers. | met
 UF-C8.4 | UF-8.5 | An oversized file shows the error; text stays. | met
-UF-C9.1 | UF-9.1 | Triggers and Test say "record". | met
+UF-C9.1 | UF-9.1 | Section labels say "record". | met
 UF-C9.2 | UF-9.2 | Layout settings have no implementation words. | met
 UF-C9.3 | UF-9.3 | One "no value" pair; old saved views keep results with a distinct label. | met
 UF-C9.4 | UF-9.4 | No "Sum of" titles; an empty Number widget says "No values yet". | met
@@ -144,7 +144,7 @@ UF-8.1 to UF-8.5. DR-8.1 "Choose file" replaces "Save draft to attach". DR-8.2 D
 
 ### Item 9 [F13]: plain words
 
-UF-9.1 to UF-9.5. DR-9.1 Triggers and Test say "record". DR-9.2 Layout settings name the default order: oldest records first. DR-9.3 One "no value" pair (stored `blank`, `not_blank`); old `empty` conditions show "(exact)". DR-9.4 Plain widget titles. DR-9.5 An empty Number widget shows "No values yet". DR-9.6 Help lists "Search workspace" for everyone and Sandbox shortcuts only for Sandbox users.
+UF-9.1 to UF-9.5. DR-9.1 Section labels say "record". DR-9.2 Layout settings name the default order: oldest records first. DR-9.3 One "no value" pair (stored `blank`, `not_blank`); old `empty` conditions show "(exact)". DR-9.4 Plain widget titles. DR-9.5 An empty Number widget shows "No values yet". DR-9.6 Help lists "Search workspace" for everyone and Sandbox shortcuts only for Sandbox users.
 
 ### Item 10 [F9]: Invite says what each group gives; "Add access" (new structure; comp `add-access.html`)
 
@@ -152,7 +152,7 @@ UF-10.1 to UF-10.7. DR-10.1 Invite rows show "Sales · Write". DR-10.2 Administr
 
 ### Item 11 [F10]: Published state; counts of what the owner drew (new structure; comp `published.html`)
 
-UF-11.1 to UF-11.4. DR-11.1 The counts line lists departments, modules, fields, relationships and triggers. DR-11.2 "Comes with: …" under each new department. DR-11.3 Password and "Save triggers" stay. DR-11.4 The dialog stays open with title "Published". DR-11.5 Module links come from the bindings read after publish. DR-11.6 No module: only the title and "Back to Build".
+UF-11.1 to UF-11.4. DR-11.1 The counts line lists departments, modules, fields and relationships. DR-11.2 "Comes with: …" under each new department. DR-11.3 Password and explicit "Save" stay. DR-11.4 The dialog stays open with title "Published". DR-11.5 Module links come from the bindings read after publish. DR-11.6 No module: only the title and "Back to Build".
 
 ### Item 12 [F14, part]: phone record header
 
