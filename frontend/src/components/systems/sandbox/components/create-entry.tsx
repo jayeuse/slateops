@@ -639,7 +639,7 @@ function TypeGroup({
           aria-checked={name === value}
           tabIndex={name === value ? 0 : -1}
           className={cn(
-            "text-foreground focus-visible:outline-ring inline-flex items-center rounded-sm bg-[var(--surface-sunken)] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 aria-checked:bg-[var(--action-tint)] aria-checked:font-semibold aria-checked:text-[var(--action-text)] aria-checked:shadow-[inset_0_0_0_1px_var(--action)]",
+            "text-foreground bg-accent hover:bg-tint-hover focus-visible:outline-ring inline-flex items-center rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-1 aria-checked:bg-[var(--action-tint)] aria-checked:font-semibold aria-checked:text-[var(--action-text)] aria-checked:ring-1 aria-checked:ring-[var(--action)] aria-checked:ring-inset",
             sheet
               ? "h-11 px-3 text-sm"
               : "h-11 px-3 text-sm xl:h-7 xl:px-2 xl:text-[13px]",

@@ -145,7 +145,7 @@ export function ModuleSettings({
                 <button
                   type="button"
                   aria-label="About the title field"
-                  className="text-muted-foreground hover:text-foreground focus-visible:outline-ring -my-2 inline-flex size-11 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:outline-2 xl:my-0 xl:size-6"
+                  className="text-muted-foreground hover:text-foreground focus-visible:outline-ring -my-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:outline-2 xl:my-0 xl:size-6"
                 />
               }
             >

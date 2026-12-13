@@ -178,7 +178,7 @@ function PublishedRecords({
           <li key={link.id}>
             <Link
               href={link.href as Route}
-              className="border-border hover:bg-tint-hover focus-visible:outline-ring grid min-h-11 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-8"
+              className="border-border hover:bg-tint-hover focus-visible:outline-ring grid min-h-11 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-8"
             >
               {link.departmentIndex >= 0 ? (
                 <DepartmentMark departmentIndex={link.departmentIndex} />

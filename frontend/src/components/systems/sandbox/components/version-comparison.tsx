@@ -221,7 +221,7 @@ function VersionChangeTable({
     (row, index) => index < 4 || row.entries.length > 0,
   );
   return (
-    <div className="border-border overflow-hidden rounded-lg border">
+    <div className="border-border rounded-concentric overflow-hidden border [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-container)]">
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">
           Changes from {versionName(older)} to {versionName(newer)}
@@ -272,7 +272,7 @@ function ChangeRow({
               aria-expanded={open}
               aria-controls={entriesId}
               aria-label={`${label}, ${entries.length} change ${entries.length === 1 ? "entry" : "entries"}`}
-              className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left font-medium outline-offset-2 focus-visible:outline-2 xl:min-h-9"
+              className="hover:bg-tint-hover focus-visible:outline-ring rounded-concentric flex min-h-11 w-full cursor-pointer items-center gap-2 px-2 text-left font-medium outline-offset-2 [--r-inset:4px] [--r-parent:var(--radius)] focus-visible:outline-2 xl:min-h-9"
               onClick={() => setOpen((value) => !value)}
             >
               {open ? (
@@ -327,7 +327,7 @@ function ChangeRow({
         <tr id={entriesId} hidden={!open}>
           <td
             colSpan={3}
-            className="bg-muted/30 border-border border-t px-4 py-3"
+            className="bg-muted shadow-well border-border border-t px-4 py-3"
           >
             <ul className="grid gap-2">
               {entries.map((change, index) => {

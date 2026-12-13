@@ -4,7 +4,6 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -134,18 +133,19 @@ export function OrganizationTemplateDialog({
                   aria-describedby={`${id}-description ${id}-stats`}
                   tabIndex={selected ? 0 : -1}
                   data-template-id={template.id}
-                  className="focus-visible:outline-ring rounded-container text-left outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
+                  className="focus-visible:outline-ring rounded-concentric text-left outline-hidden [--r-inset:20px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
                   disabled={pending}
                   onClick={() => {
                     setSelectedTemplateId(template.id);
                     setError("");
                   }}
                 >
-                  <Card
+                  <section
+                    data-slot="card"
                     className={
                       selected
-                        ? "border-primary ring-primary rounded-container h-full ring-1"
-                        : "hover:border-foreground/30 rounded-container h-full"
+                        ? "border-primary bg-popover text-popover-foreground ring-primary rounded-concentric h-full self-start border shadow-xs ring-1 [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
+                        : "border-card-edge bg-popover text-popover-foreground hover:border-foreground/30 rounded-concentric h-full self-start border shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
                     }
                   >
                     <CardHeader>
@@ -164,14 +164,17 @@ export function OrganizationTemplateDialog({
                       {stats.departments} departments · {stats.modules} modules
                       · {stats.fields} fields
                     </CardContent>
-                  </Card>
+                  </section>
                 </button>
               );
             })}
           </div>
           {selectedTemplate ? (
             // Sticks below the pinned dialog header.
-            <Card className="rounded-container h-fit lg:sticky lg:top-18">
+            <section
+              data-slot="card"
+              className="border-card-edge bg-popover text-popover-foreground rounded-concentric h-fit self-start border shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)] lg:sticky lg:top-18"
+            >
               <CardHeader>
                 <CardTitle>{selectedTemplate.name}</CardTitle>
               </CardHeader>
@@ -217,7 +220,7 @@ export function OrganizationTemplateDialog({
                   </ul>
                 </section>
               </CardContent>
-            </Card>
+            </section>
           ) : null}
         </div>
         <DialogFrameFooter>

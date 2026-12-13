@@ -177,7 +177,7 @@ export function SetupPopover({
         <SheetContent
           aria-label={label}
           finalFocus={finalFocus}
-          className="inset-x-0 top-auto bottom-0 max-h-[min(80dvh,40rem)] w-full gap-0 rounded-t-xl border-t border-l-0 p-0 pb-[env(safe-area-inset-bottom)] data-ending-style:translate-x-0 data-ending-style:translate-y-full data-starting-style:translate-x-0 data-starting-style:translate-y-full"
+          className="inset-x-0 top-auto bottom-0 max-h-[min(80dvh,40rem)] w-full gap-0 rounded-t-[var(--radius-overlay)] rounded-b-none border-t border-l-0 p-0 pb-[env(safe-area-inset-bottom)] data-ending-style:translate-x-0 data-ending-style:translate-y-full data-starting-style:translate-x-0 data-starting-style:translate-y-full"
         >
           <SetupPopoverBody {...body} phone />
         </SheetContent>

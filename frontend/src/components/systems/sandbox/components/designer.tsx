@@ -1433,7 +1433,7 @@ export function Designer({
               ) : null}
             </FormField>
             {fieldMappings.length ? (
-              <fieldset className="border-border rounded-concentric flex flex-col gap-3 border p-3 [--r-inset:20px] [--r-parent:var(--radius-container)]">
+              <fieldset className="border-border rounded-concentric flex flex-col gap-3 border p-3 [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]">
                 <legend className="px-1 text-sm font-medium">
                   Older linked fields
                 </legend>
@@ -2531,7 +2531,7 @@ export function Designer({
                   <section
                     id="sandbox-canvas-help"
                     aria-labelledby="sandbox-canvas-help-title"
-                    className="bg-muted/40 border-b px-4 py-3 text-xs"
+                    className="bg-muted shadow-well border-b px-4 py-3 text-xs"
                   >
                     <h3
                       data-slot="section-title"
@@ -2569,7 +2569,7 @@ export function Designer({
                   </section>
                 ) : null}
                 {canvasNotice ? (
-                  <div className="border-border bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm">
+                  <div className="border-border bg-muted shadow-well flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm">
                     <span className="min-w-0">
                       Part of the design is out of view. Drag the canvas to see
                       the rest.
@@ -2590,7 +2590,7 @@ export function Designer({
                 ) : overlapping && overlapDismissedFor !== layoutKey ? (
                   <div
                     role="status"
-                    className="border-border bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm"
+                    className="border-border bg-muted shadow-well flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm"
                   >
                     <span className="min-w-0">
                       Some departments or modules overlap.

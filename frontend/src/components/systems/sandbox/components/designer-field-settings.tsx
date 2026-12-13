@@ -865,7 +865,7 @@ export function FieldRow({
         if (next) setOpened(true);
       }}
     >
-      <CollapsibleTrigger className="hover:bg-tint-hover focus-visible:outline-ring group-data-[selected=true]:bg-tint-selected group-data-[selected=true]:hover:bg-tint-selected flex min-h-11 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9">
+      <CollapsibleTrigger className="hover:bg-tint-hover focus-visible:outline-ring group-data-[selected=true]:bg-tint-selected group-data-[selected=true]:hover:bg-tint-selected flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9">
         <span
           aria-hidden="true"
           className={cn(

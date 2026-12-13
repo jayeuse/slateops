@@ -132,10 +132,10 @@ export function AttentionRow({
       <span
         aria-hidden="true"
         className={cn(
-          "grid size-7 place-items-center rounded-sm [&_svg]:size-4",
+          "grid size-7 place-items-center rounded-lg [&_svg]:size-4",
           item.tone === "warn"
             ? "bg-[var(--warn-tint)] text-[var(--warn-text)]"
-            : "bg-muted text-muted-foreground",
+            : "bg-accent text-muted-foreground",
         )}
       >
         {attentionIcons[item.kind]}

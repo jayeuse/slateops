@@ -308,7 +308,7 @@ export function TemplateDepartmentForm({
                       aria-selected={selected}
                       tabIndex={selected ? 0 : -1}
                       className={cn(
-                        "focus-visible:outline-ring flex min-h-11 cursor-default items-center justify-between gap-3 rounded-md px-3 text-sm outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] xl:min-h-9",
+                        "focus-visible:outline-ring flex min-h-11 cursor-default items-center justify-between gap-3 rounded-lg px-3 text-sm outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] xl:min-h-9",
                         selected
                           ? "bg-[var(--action-tint)] font-medium text-[var(--action-text)]"
                           : "hover:bg-tint-hover",
@@ -378,7 +378,7 @@ export function TemplateDepartmentForm({
               return (
                 <li
                   key={item.id}
-                  className="rounded-concentric grid content-start bg-[var(--surface-sunken)] pb-2 [--r-inset:12px] [--r-parent:var(--radius-overlay)]"
+                  className="rounded-concentric bg-muted shadow-well border-border grid content-start border pb-2 [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
                 >
                   <p className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">
                     <Table2
