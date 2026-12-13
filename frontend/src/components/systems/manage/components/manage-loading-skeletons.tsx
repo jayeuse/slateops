@@ -46,7 +46,7 @@ export function ManageHeadlineSkeleton({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2",
+        "flex min-w-0 flex-col",
         inline && "xl:flex-row xl:flex-wrap xl:items-center xl:gap-x-3",
       )}
     >
@@ -58,7 +58,7 @@ export function ManageHeadlineSkeleton({
           className="min-w-0 flex-1"
         />
       </span>
-      <SkeletonText size="label" width={lineWidth} />
+      <SkeletonText size="label" width={lineWidth} className="mt-1 xl:mt-0" />
     </div>
   );
 }
@@ -366,10 +366,11 @@ export function LicenseLimitsSkeleton({ rows = 4 }: { rows?: number }) {
 /**
  * The 30-day timeline rows while the periods load: the real period shape —
  * an icon, a sentence, and its date range — in the real `min-h-14` rows
- * inside the real bordered list. When the periods arrive empty, this gives
- * way to the one muted line, which the LoadingRegion then swaps in.
+ * inside the real bordered list. One row: the empty state ("No problems in
+ * the last 30 days.") is one line and a single problem is one row, so one
+ * row keeps the jump small either way.
  */
-export function TimelineRowsSkeleton({ rows = 3 }: { rows?: number }) {
+export function TimelineRowsSkeleton({ rows = 1 }: { rows?: number }) {
   return (
     <ol
       aria-hidden="true"
