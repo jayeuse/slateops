@@ -10,6 +10,7 @@ import {
   SkeletonRows,
   SkeletonStatus,
   SkeletonText,
+  skeletonUnit,
   skeletonWidth,
   type SkeletonCell,
 } from "@/components/ui/skeleton-parts";
@@ -145,32 +146,22 @@ function SchemaTable({
   label,
   headers,
   widths,
-  cells,
-  rows,
-  seed,
+  body,
   mobile,
 }: {
   label: string;
   headers: readonly string[];
   widths: readonly (string | undefined)[];
-  cells: readonly SkeletonCell[];
-  rows: number;
-  seed: number;
+  /** The desktop rows: schema cells on the real grid, no gaps. */
+  body: ReactNode;
   /** The real phone list rows. */
   mobile: ReactNode;
 }) {
-  const grid = gridFromWidths(widths);
   return (
     <CardShell>
       <HeadRow label={label} headers={headers} widths={widths} />
       <div className="access-fill access-scroll-table hidden min-h-0 flex-col md:flex">
-        <SkeletonRows
-          cells={cells}
-          grid={grid}
-          rows={rows}
-          seed={seed}
-          rowClassName="gap-0 md:gap-0"
-        />
+        {body}
       </div>
       <div aria-hidden="true" className="min-w-0 md:hidden">
         {mobile}
@@ -179,28 +170,126 @@ function SchemaTable({
   );
 }
 
-/** People directory: Person (avatar + name/email), Role, Status, Groups chip, Departments, Two-step, Last active. */
+/**
+ * Directory body rows with per-row cells. Same row geometry as the shared
+ * `SkeletonRows` (40px desktop rows under the real header, no gaps), but each
+ * row composes its own cells, so optional columns vary the way the real data
+ * does (R3): some rows no chip, some one chip, some a chip and a "+n" tail;
+ * some rows no department marks, some two to four.
+ */
+function DirectoryRows({
+  grid,
+  rows,
+  columns,
+}: {
+  grid: string;
+  rows: number;
+  columns: readonly ((row: number) => ReactNode)[];
+}) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      {Array.from({ length: rows }, (_, row) => (
+        <div
+          key={row}
+          style={{ gridTemplateColumns: grid }}
+          className="border-border grid h-14 items-center gap-0 border-b px-3 last:border-b-0 md:h-10"
+        >
+          {columns.map((render, column) => (
+            <div key={column} className="min-w-0">
+              {render(row)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Two to four department marks, as the real reach/count cells show. */
+function MarkCluster({ seed, index }: { seed: number; index: number }) {
+  const count = 2 + Math.round(skeletonUnit(seed, index) * 2);
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1"
+      aria-hidden="true"
+    >
+      {Array.from({ length: count }, (_, mark) => (
+        <Skeleton key={mark} className="size-2 rounded-xs" />
+      ))}
+    </span>
+  );
+}
+
+/** People directory: avatar + one-line name, role, status dot+word, and the
+ * optional Groups chip and department reach, which vary by row the way the
+ * real data does (a person can have no groups, one chip, or a chip and a
+ * "+n"; no departments, or a few marks and a count). Renders past the fold
+ * (R1): the still region clips the overflow, like X and Slack lists. */
 export function PeopleTableSkeleton({
   columns,
 }: {
   columns: readonly { id: string; header: string; width?: string }[];
 }) {
-  const cellFor = (id: string): SkeletonCell => {
+  const grid = gridFromWidths(columns.map((column) => column.width));
+  const renderCell = (id: string, row: number): ReactNode => {
     switch (id) {
       case "person":
-        return { kind: "avatar-name", sub: true };
+        // The directory row is inline: avatar plus name and email on ONE
+        // truncated line (RowOpenButton inline), never stacked.
+        return (
+          <div className="flex min-w-0 items-center gap-2">
+            <SkeletonAvatar size={24} />
+            <SkeletonText
+              size="label"
+              seed={11}
+              width={skeletonWidth(11, row, 50, 85)}
+              className="min-w-0 flex-1"
+            />
+          </div>
+        );
       case "role":
-        return { kind: "text", width: 64 };
+        return (
+          <SkeletonText
+            size="label"
+            width={56 + Math.round(skeletonUnit(12, row) * 32)}
+          />
+        );
       case "status":
-        return { kind: "status" };
+        return <SkeletonStatus />;
       case "groups":
-        return { kind: "badge", width: 96 };
+        if (row % 5 === 2) return <SkeletonText size="label" width={40} />; // None / Not needed
+        return (
+          <span className="flex min-w-0 items-center gap-1">
+            <SkeletonBadge
+              shape="tag"
+              width={64 + Math.round(skeletonUnit(13, row) * 56)}
+            />
+            {row % 5 === 4 ? <Skeleton className="h-4 w-6 shrink-0" /> : null}
+          </span>
+        );
       case "departments":
-        return { kind: "text", width: 72 };
+        if (row % 4 === 3) return <SkeletonText size="label" width={48} />;
+        return (
+          <span className="flex min-w-0 items-center gap-1">
+            <MarkCluster seed={14} index={row} />
+            <Skeleton className="h-4 w-5 shrink-0" />
+          </span>
+        );
       case "mfa":
-        return { kind: "text", width: 64 };
+        return (
+          <SkeletonText
+            size="label"
+            width={32 + Math.round(skeletonUnit(15, row) * 16)}
+          />
+        );
       default:
-        return { kind: "text", width: 88 };
+        return (
+          <SkeletonText
+            size="label"
+            seed={16}
+            width={skeletonWidth(16, row, 40, 80)}
+          />
+        );
     }
   };
   return (
@@ -208,9 +297,15 @@ export function PeopleTableSkeleton({
       label="People"
       headers={columns.map((column) => column.header)}
       widths={columns.map((column) => column.width)}
-      cells={columns.map((column) => cellFor(column.id))}
-      rows={10}
-      seed={11}
+      body={
+        <DirectoryRows
+          grid={grid}
+          rows={18}
+          columns={columns.map(
+            (column) => (row: number) => renderCell(column.id, row),
+          )}
+        />
+      }
       mobile={
         <ul className="divide-border min-w-0 divide-y">
           {Array.from({ length: 10 }, (_, row) => (
@@ -242,23 +337,55 @@ export function PeopleTableSkeleton({
 
 /**
  * Groups directory: Name, Description (when a row on the page has one),
- * Members count, Departments reached (marks + count + level).
+ * Members count, Departments reached. The reach varies the way the real data
+ * does: some groups reach nothing ("No access", no marks), some a few
+ * departments (marks, a count, the level chip). Renders past the fold (R1).
  */
 export function GroupsTableSkeleton({
   columns,
 }: {
   columns: readonly { id: string; header: string; width?: string }[];
 }) {
-  const cellFor = (id: string): SkeletonCell => {
+  const grid = gridFromWidths(columns.map((column) => column.width));
+  const renderCell = (id: string, row: number): ReactNode => {
     switch (id) {
       case "name":
-        return { kind: "text", width: 120 };
+        return (
+          <SkeletonText
+            size="label"
+            seed={31}
+            width={96 + Math.round(skeletonUnit(31, row) * 64)}
+          />
+        );
       case "description":
-        return { kind: "text", width: 160 };
+        if (row % 4 === 1) return <SkeletonText size="label" width={16} />;
+        return (
+          <SkeletonText
+            size="label"
+            seed={32}
+            width={skeletonWidth(32, row, 55, 95)}
+          />
+        );
       case "members":
-        return { kind: "text", width: 48, className: "tabular-nums" };
+        return (
+          <SkeletonText
+            size="label"
+            width={24 + ((row * 7) % 3) * 8}
+            className="tabular-nums"
+          />
+        );
       default:
-        return { kind: "mark-name" };
+        if (row % 3 === 0) return <SkeletonText size="label" width={72} />; // No access
+        return (
+          <span className="flex min-w-0 items-center gap-1">
+            <MarkCluster seed={33} index={row} />
+            <Skeleton className="h-4 w-5 shrink-0" />
+            <SkeletonBadge
+              shape="tag"
+              width={48 + Math.round(skeletonUnit(34, row) * 16)}
+            />
+          </span>
+        );
     }
   };
   return (
@@ -266,9 +393,15 @@ export function GroupsTableSkeleton({
       label="Groups"
       headers={columns.map((column) => column.header)}
       widths={columns.map((column) => column.width)}
-      cells={columns.map((column) => cellFor(column.id))}
-      rows={10}
-      seed={31}
+      body={
+        <DirectoryRows
+          grid={grid}
+          rows={18}
+          columns={columns.map(
+            (column) => (row: number) => renderCell(column.id, row),
+          )}
+        />
+      }
       mobile={
         <ul className="divide-border min-w-0 divide-y">
           {Array.from({ length: 10 }, (_, row) => (
@@ -342,7 +475,7 @@ export function SessionsTableSkeleton() {
           <SkeletonRows
             cells={cells}
             grid={grid}
-            rows={4}
+            rows={10}
             seed={51}
             rowClassName="gap-0 md:gap-0"
           />
@@ -351,7 +484,7 @@ export function SessionsTableSkeleton() {
           aria-hidden="true"
           className="divide-border min-w-0 divide-y md:hidden"
         >
-          {Array.from({ length: 4 }, (_, row) => (
+          {Array.from({ length: 10 }, (_, row) => (
             <li
               key={row}
               className="flex min-h-14 min-w-0 items-center gap-3 py-2 pr-1 pl-3"
