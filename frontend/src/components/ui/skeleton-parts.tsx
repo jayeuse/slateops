@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { Input } from "./input";
+
 import { Skeleton } from "./skeleton";
 
 // Semantic placeholders for pages to compose. Each one carries the geometry
@@ -453,6 +455,103 @@ export function SkeletonWell({
       className={cn("bg-muted shadow-well rounded-concentric", className)}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * A search or text field that waits for data: the real field shell (recessed
+ * well, edge, radius, 32px slim / 44px touch height), disabled, with one
+ * slim line inside where the value or placeholder will be.
+ */
+export function SkeletonInput({
+  width = "40%",
+  className,
+}: {
+  width?: number | string;
+  className?: string;
+}) {
+  return (
+    <div className={cn("relative min-w-0", className)}>
+      <Input
+        disabled
+        aria-hidden="true"
+        tabIndex={-1}
+        className="h-11 xl:h-8"
+      />
+      <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
+        <Skeleton height={8} width={width} className="rounded-full" />
+      </div>
+    </div>
+  );
+}
+
+/** A square icon button's frame: hollow, bordered, at the slim 32px size. */
+export function SkeletonIconButton({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "border-border block size-11 shrink-0 rounded-[var(--radius)] border xl:size-8",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * An attachment or linked-record row as a real outlined card: an icon
+ * square, the file name line and a muted size/meta line.
+ */
+export function SkeletonFileCard({
+  seed = 0,
+  className,
+}: {
+  seed?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "bg-popover border-border rounded-concentric flex min-w-0 items-center gap-3 border p-3 shadow-xs",
+        className,
+      )}
+    >
+      <SkeletonMark size={32} />
+      <div className="min-w-0 flex-1">
+        <SkeletonText size="label" width={skeletonWidth(seed, 0, 45, 75)} />
+        <SkeletonText size="caption" width={skeletonWidth(seed, 1, 25, 40)} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A reading body in natural paragraphs: each entry is a paragraph's line
+ * count (3.75 draws three full lines and a fourth at 75%), with a gap
+ * between paragraphs.
+ */
+export function SkeletonParagraphs({
+  paragraphs = [3.75, 2.55],
+  size = "body",
+  seed = 0,
+  className,
+}: {
+  paragraphs?: readonly number[];
+  size?: SkeletonTextSize;
+  seed?: number;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-4", className)}>
+      {paragraphs.map((lines, index) => (
+        <SkeletonText
+          key={index}
+          size={size}
+          lines={lines}
+          seed={seed + index * 5}
+        />
+      ))}
     </div>
   );
 }

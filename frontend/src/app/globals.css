@@ -303,10 +303,10 @@
   --tint-selected: 14%;
   /* Loading placeholders: bar and sheen on a card or popover; the well pair
      is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
-  --skeleton-base: #303030;
-  --skeleton-highlight: #3d3d3d;
-  --skeleton-well-base: #1e1e1e;
-  --skeleton-well-highlight: #292929;
+  --skeleton-base: #363636;
+  --skeleton-highlight: #454545;
+  --skeleton-well-base: #232323;
+  --skeleton-well-highlight: #2e2e2e;
 }
 
 @theme inline {
@@ -1584,6 +1584,11 @@ html {
 }
 [data-slot="skeleton"] .react-loading-skeleton {
   vertical-align: top;
+}
+/* The library puts its own span between the wrapper and the bar; the bar's
+   border-radius: inherit would stop there and draw a square slab. */
+[data-slot="skeleton"] > span {
+  border-radius: inherit;
 }
 [data-motion="reduced"] .react-loading-skeleton {
   --pseudo-element-display: none;

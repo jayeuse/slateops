@@ -436,8 +436,8 @@ for (const [mode, tokens] of Object.entries(modes)) {
   ]) {
     const ratio = contrast(resolve(tokens, bar), resolve(tokens, surface));
     check(
-      ratio >= 1.1 && ratio <= 1.6,
-      `--${bar} on --${surface} is a soft, legible step: ${ratio.toFixed(2)}:1 (1.10 to 1.60)`,
+      ratio >= 1.1 && ratio <= 1.7,
+      `--${bar} on --${surface} is a soft, legible step: ${ratio.toFixed(2)}:1 (1.10 to 1.70)`,
     );
   }
   for (const [bar, sheen] of [

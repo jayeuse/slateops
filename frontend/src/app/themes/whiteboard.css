@@ -244,10 +244,10 @@
   --wb-grid: #263033;
   /* Loading placeholders: bar and sheen on a card or popover; the well pair
      is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
-  --skeleton-base: #373e40;
-  --skeleton-highlight: #434a4c;
-  --skeleton-well-base: #262b2d;
-  --skeleton-well-highlight: #303637;
+  --skeleton-base: #3d4446;
+  --skeleton-highlight: #4b5254;
+  --skeleton-well-base: #2a3031;
+  --skeleton-well-highlight: #353a3c;
 }
 
 /* Motion: quick and light, like a marker on a board. Timing is the same in

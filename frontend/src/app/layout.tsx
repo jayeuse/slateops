@@ -118,6 +118,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 highlightColor="var(--skeleton-highlight)"
                 borderRadius="var(--radius-sm)"
                 duration={1.6}
+                customHighlightBackground="linear-gradient(90deg, transparent 0%, var(--skeleton-highlight) 50%, transparent 100%)"
               >
                 {children}
               </SkeletonTheme>
