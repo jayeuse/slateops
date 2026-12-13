@@ -72,7 +72,7 @@ export function ManageHeadlineSkeleton({
  */
 export function AuditActivitySkeleton({ rows = 10 }: { rows?: number }) {
   return (
-    <div className="bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+    <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
       <div className="hidden xl:block">
         <Table aria-label="Activity history table" className="table-fixed">
           <colgroup>
