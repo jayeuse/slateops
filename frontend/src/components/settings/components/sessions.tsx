@@ -59,7 +59,7 @@ export function Sessions({
         }
       >
         {sessions.error ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3">
+          <div className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs">
             <p role="alert" className="text-destructive mr-auto text-sm">
               {sessionLoadErrorMessage(sessions.error)}
             </p>
@@ -83,7 +83,7 @@ export function Sessions({
         ) : (
           <ul
             aria-label="Active sessions"
-            className="border-border rounded-concentric @container min-w-0 border"
+            className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
           >
             {sessions.list.map((session) => (
               <SessionRow
@@ -101,7 +101,7 @@ export function Sessions({
       {region.state === "failed" ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3"
+          className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs"
         >
           <span className="text-destructive mr-auto text-sm">
             {region.display

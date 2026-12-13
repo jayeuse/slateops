@@ -316,7 +316,7 @@ export default function Search({ query, onQueryChange }: SearchProps) {
                                   <GuardedWorkspaceLink
                                     href={href}
                                     aria-label={`Open ${row.person.title}`}
-                                    className="text-primary focus-visible:outline-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 underline underline-offset-4 focus-visible:outline-2"
+                                    className="text-primary focus-visible:outline-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
                                   >
                                     Open{" "}
                                     <ArrowUpRight

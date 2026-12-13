@@ -572,6 +572,7 @@ export function AppShell({
                     name={brand?.display_name ?? "Slate Operations"}
                     mark={brand?.mark ?? "SO"}
                     hidden={suspended || brandDenied}
+                    className="rounded-concentric [--r-inset:6px] [--r-parent:var(--radius-md)]"
                   />
                 </GuardedWorkspaceLink>
                 <OrganizationMenu
@@ -631,7 +632,7 @@ export function AppShell({
             <div ref={topArea} className="sticky top-0 z-20 shrink-0">
               <header
                 data-skin="topbar"
-                className="border-border bg-card flex h-14 items-center justify-between gap-3 border-b px-4 sm:px-5"
+                className="border-card-edge bg-card shadow-card flex h-14 items-center justify-between gap-3 border-b px-4 sm:px-5"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <Button
@@ -714,7 +715,7 @@ function AppSidebarHeader({
       hidden={concealed}
       // 9px holds a three-letter mark ("HOG") in 24px; the 12px badge size
       // clips it by 2px, and no smaller type token exists (PD65).
-      className="size-6 text-[0.5625rem]"
+      className="rounded-concentric size-6 text-[0.5625rem] [--r-inset:4px] [--r-parent:var(--radius-md)]"
     />
   );
   return (
@@ -1078,7 +1079,7 @@ function AppHeaderActions({
           setSearchUsed(true);
           setSearchOpen(true);
         }}
-        className="text-muted-foreground hover:text-foreground focus-visible:outline-ring hover:over-tint-hover flex size-11 shrink-0 items-center justify-center gap-2 rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 sm:w-auto sm:bg-(--surface-sunken) sm:px-3 xl:h-8"
+        className="text-muted-foreground hover:text-foreground focus-visible:outline-ring hover:over-tint-hover sm:bg-muted sm:shadow-well sm:ring-border flex size-11 shrink-0 items-center justify-center gap-2 rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 sm:w-auto sm:px-3 sm:ring-1 xl:h-8"
       >
         <Search className="size-4" aria-hidden="true" />
         <span className="hidden sm:inline">Search</span>

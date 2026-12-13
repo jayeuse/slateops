@@ -25,7 +25,7 @@ export function SignedOutFrame({
     <>
       <header
         data-skin="topbar"
-        className="border-border bg-card flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-5"
+        className="border-card-edge bg-card shadow-card flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-5"
       >
         <a
           href="/"

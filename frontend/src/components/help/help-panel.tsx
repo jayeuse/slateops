@@ -232,7 +232,7 @@ export function HelpPanel() {
                 <div className="space-y-1">
                   <dt className="font-medium">{searchWorkspace.label}</dt>
                   <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
-                    <kbd className="bg-muted rounded border px-2 py-0 text-xs">
+                    <kbd className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs">
                       {`${searchWorkspace.modifier} + ${searchWorkspace.key.toUpperCase()}`}
                     </kbd>
                   </dd>
@@ -240,7 +240,7 @@ export function HelpPanel() {
                 <div className="space-y-1">
                   <dt className="font-medium">{switchConversation.label}</dt>
                   <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
-                    <kbd className="bg-muted rounded border px-2 py-0 text-xs">
+                    <kbd className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs">
                       {`${switchConversation.modifier} + ${switchConversation.key.toUpperCase()}`}
                     </kbd>
                     <span className="text-xs">in OpenComms</span>
@@ -264,7 +264,7 @@ export function HelpPanel() {
                           {sandboxShortcutKeys(shortcut).map((keys) => (
                             <kbd
                               key={keys}
-                              className="bg-muted rounded border px-2 py-0 text-xs"
+                              className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs"
                             >
                               {keys}
                             </kbd>
@@ -282,7 +282,7 @@ export function HelpPanel() {
             <GuardedWorkspaceLink
               href="/settings#look"
               onAcceptedNavigate={() => setOpen(false)}
-              className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center rounded-md text-sm underline underline-offset-4 focus-visible:outline-2"
+              className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center rounded-md text-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
             >
               Open Account settings
             </GuardedWorkspaceLink>

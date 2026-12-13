@@ -1073,7 +1073,7 @@ function LibraryContents({
                 {unfinished.map((file) => (
                   <li
                     key={file.id}
-                    className="border-border flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+                    className="border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
                   >
                     <div className="min-w-0 text-sm wrap-anywhere">
                       <p>{file.filename}</p>

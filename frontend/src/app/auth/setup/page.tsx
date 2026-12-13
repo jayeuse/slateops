@@ -197,7 +197,7 @@ export default function AuthSetupPage() {
   return (
     <SignedOutFrame>
       <div className="flex flex-1 flex-col px-4 py-8 sm:py-12">
-        <section className="m-auto w-full max-w-sm">
+        <section className="border-card-edge bg-card rounded-container shadow-card m-auto w-full max-w-md border p-6 sm:p-8">
           <div className="mb-8">
             <div className="bg-accent text-accent-foreground mb-5 grid size-11 place-items-center rounded-full">
               <KeyRound size={20} aria-hidden="true" />

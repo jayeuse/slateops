@@ -166,7 +166,10 @@ export function PasswordDialog({
             </div>
           )}
           {password.feedback && (
-            <p role="status" className="bg-muted rounded-lg p-3 text-sm">
+            <p
+              role="status"
+              className="bg-muted shadow-well rounded-lg border p-3 text-sm"
+            >
               {password.feedback}
             </p>
           )}
@@ -175,7 +178,7 @@ export function PasswordDialog({
               {password.sessionNote}
             </p>
           )}
-          <p className="bg-muted flex items-center gap-2 rounded-[var(--radius)] px-3 py-2 text-sm">
+          <p className="bg-muted shadow-well flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
             <LogOut
               aria-hidden="true"
               className="text-muted-foreground size-4 shrink-0"

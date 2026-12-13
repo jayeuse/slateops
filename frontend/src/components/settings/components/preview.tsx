@@ -49,7 +49,7 @@ export function SettingsPreview({
         >
           How others see you
         </h3>
-        <div className="border-border bg-background rounded-concentric grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
+        <div className="border-border bg-popover rounded-concentric grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
           <Avatar aria-hidden="true" className="row-span-2 size-10">
             {editor.photo ? (
               <AvatarImage src={editor.photo.url} alt="" />
@@ -127,7 +127,7 @@ export function SettingsPreview({
         <h3 className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold">
           Appearance
         </h3>
-        <div className="border-border bg-background rounded-concentric grid gap-2 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]">
+        <div className="border-border bg-popover rounded-concentric grid gap-2 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
           <div className="flex items-center gap-2">
             <b className="font-semibold">Equipment request</b>
             <Badge variant="secondary">Open</Badge>
@@ -145,7 +145,7 @@ export function SettingsPreview({
           {/* A sample of the primary button, not a control. */}
           <span
             aria-hidden="true"
-            className="bg-primary text-primary-foreground inline-flex h-8 w-fit items-center rounded-[var(--radius)] px-3 text-sm font-semibold"
+            className="bg-primary text-primary-foreground inline-flex h-8 w-fit items-center rounded-lg px-3 text-sm font-semibold shadow-xs"
           >
             Approve
           </span>

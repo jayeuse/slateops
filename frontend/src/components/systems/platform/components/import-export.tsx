@@ -416,7 +416,7 @@ export default function ImportExport({
             </FilePickerButton>
           </Field>
           {importer.csv ? (
-            <div className="bg-muted/30 rounded-lg border p-4 text-sm">
+            <div className="bg-muted shadow-well rounded-concentric border p-4 text-sm [--r-inset:24px] [--r-parent:var(--radius-container)]">
               <strong>{importer.csv.name}</strong>
               <p className="text-muted-foreground mt-1">
                 {importer.csv.rows.length} data rows ·{" "}
@@ -483,7 +483,10 @@ export default function ImportExport({
                 only to unmapped fields; other defaults come from the module.
               </p>
               {unmapped.map((field) => (
-                <div key={field.id} className="space-y-3 rounded-lg border p-3">
+                <div
+                  key={field.id}
+                  className="bg-popover rounded-concentric space-y-3 border p-3 shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
+                >
                   <Toggle
                     label={`Use default for ${field.name}`}
                     checked={defaultFields[field.id] ?? false}
@@ -591,7 +594,7 @@ export default function ImportExport({
                   .map((row) => (
                     <div
                       key={row.row_number}
-                      className="text-destructive rounded-lg border p-3 text-sm"
+                      className="bg-popover text-destructive rounded-lg border p-3 text-sm shadow-xs"
                     >
                       {row.errors.map((error, index) => (
                         <p key={index}>
@@ -645,7 +648,10 @@ export default function ImportExport({
             </div>
           ) : null}
           {importer.notice ? (
-            <p role="status" className="bg-muted rounded-lg p-3 text-sm">
+            <p
+              role="status"
+              className="bg-muted shadow-well rounded-lg border p-3 text-sm"
+            >
               {importer.notice}
             </p>
           ) : null}

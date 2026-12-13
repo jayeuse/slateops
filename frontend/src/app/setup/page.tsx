@@ -52,7 +52,7 @@ export default function SetupPage() {
               applies the schema, and the identity bootstrap creates the first
               administrator.
             </p>
-            <pre className="bg-muted text-foreground mt-4 overflow-x-auto rounded-md p-4 text-xs leading-6">
+            <pre className="bg-muted text-foreground shadow-well rounded-concentric mt-4 overflow-x-auto border p-4 text-xs leading-6 [--r-inset:24px] [--r-parent:var(--radius-container)]">
               # Follow the platform setup guide for your installation # or
               development environment.
             </pre>

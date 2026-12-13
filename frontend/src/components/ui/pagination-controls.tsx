@@ -79,7 +79,7 @@ export function PaginationControls({
           <span
             aria-current="page"
             aria-label={`Page ${listNumberText(safePageIndex + 1)} of ${listNumberText(shownPages)}${pageCountIsLowerBound ? "+" : ""}`}
-            className="bg-muted flex size-11 items-center justify-center rounded-[var(--radius)] text-sm font-medium tabular-nums"
+            className="bg-accent text-accent-foreground flex size-11 items-center justify-center rounded-[var(--radius)] text-sm font-medium tabular-nums"
           >
             {safePageIndex + 1}
           </span>

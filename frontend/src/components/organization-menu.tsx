@@ -113,10 +113,10 @@ export function OrganizationMenu({
             disabled={suspended || switching}
             title={name}
             className={cn(
-              "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
+              "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
               iconOnly
                 ? "min-w-11 shrink-0 justify-center xl:min-h-8 xl:min-w-8"
-                : "min-w-0 flex-1 pr-1 pl-2 xl:min-h-10",
+                : "min-w-0 flex-1 px-1 xl:min-h-10",
             )}
           />
         }
@@ -130,7 +130,7 @@ export function OrganizationMenu({
           <span
             className={cn(
               "line-clamp-2 min-w-0 flex-1 font-semibold wrap-anywhere",
-              compact ? "text-base leading-5" : "text-sm leading-4.25",
+              compact ? "text-base leading-5" : "text-sm leading-5",
             )}
           >
             {switching ? "Switching…" : name}

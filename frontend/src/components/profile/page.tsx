@@ -164,7 +164,7 @@ function ProfileFrame({ children }: { children?: ReactNode }) {
         aria-hidden="true"
         data-slot="profile-band"
         className={cn(
-          "border-border h-24 shrink-0 bg-(--surface-sunken) md:h-30",
+          "border-border shadow-well h-24 shrink-0 bg-(--surface-sunken) md:h-30",
           inShell ? "border-b" : "rounded-container border",
         )}
       />

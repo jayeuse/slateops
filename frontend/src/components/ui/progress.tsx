@@ -17,7 +17,7 @@ export function Progress({
   return (
     <ProgressPrimitive.Root
       className={cn(
-        "bg-muted h-2 w-full overflow-hidden rounded-full",
+        "bg-muted shadow-well h-2 w-full overflow-hidden rounded-full",
         className,
       )}
       value={value === null ? null : Math.min(max, Math.max(0, value))}

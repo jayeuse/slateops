@@ -28,7 +28,7 @@ export function Alert({
       data-slot="alert"
       data-variant={variant}
       className={cn(
-        "[&_[data-slot=button]]:rounded-concentric rounded-[var(--radius)] border p-4 text-sm [&_[data-slot=button]]:[--r-inset:16px] [&_[data-slot=button]]:[--r-parent:var(--radius)]",
+        "[&_[data-slot=button]]:rounded-concentric rounded-[var(--radius)] border p-4 text-sm shadow-xs [&_[data-slot=button]]:[--r-inset:16px] [&_[data-slot=button]]:[--r-parent:var(--radius)]",
         styles[variant],
         className,
       )}

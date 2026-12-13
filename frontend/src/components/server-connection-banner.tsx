@@ -120,7 +120,7 @@ export function ServerConnectionBannerView({
   return (
     <div role="status" aria-atomic="true" className="min-w-0">
       {state === "showing" && backup ? (
-        <div className="border-border bg-muted text-foreground flex min-h-10 items-center gap-2 border-b px-4 py-2 text-sm sm:px-5">
+        <div className="border-border bg-muted shadow-well text-foreground flex min-h-10 items-center gap-2 border-b px-4 py-2 text-sm sm:px-5">
           <HardDrive
             aria-hidden="true"
             className="text-muted-foreground size-4 shrink-0"

@@ -417,7 +417,7 @@ function PersonCardDetails({
         ) : (
           <span
             aria-hidden="true"
-            className="bg-muted text-muted-foreground flex size-14 shrink-0 items-center justify-center rounded-full"
+            className="bg-accent text-accent-foreground flex size-14 shrink-0 items-center justify-center rounded-full"
           >
             <UserRound className="size-7" />
           </span>

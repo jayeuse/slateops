@@ -161,9 +161,9 @@ export default function EmailChangePage() {
       <div className="flex flex-1 flex-col px-4 py-8 sm:py-12">
         <section
           aria-labelledby="email-change-heading"
-          className="border-border bg-card rounded-container m-auto w-full max-w-md border p-6 shadow-sm sm:p-8"
+          className="border-card-edge bg-card rounded-container shadow-card m-auto w-full max-w-md border p-6 sm:p-8"
         >
-          <div className="bg-secondary text-secondary-foreground rounded-concentric mb-6 inline-flex size-12 items-center justify-center [--r-inset:8px] [--r-parent:var(--radius-container)]">
+          <div className="bg-accent text-accent-foreground rounded-concentric mb-6 inline-flex size-12 items-center justify-center [--r-inset:24px] [--r-parent:var(--radius-container)]">
             <MailCheck className="size-6" aria-hidden="true" />
           </div>
           <h1

@@ -54,7 +54,7 @@ const TONES: Readonly<Record<SignInEventWords["tone"], string>> = {
 };
 
 const errorBlockClassName =
-  "flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3";
+  "bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs";
 
 /**
  * Your sign-in history (S4-C2, docs/specs/system-health.md D9): the first
@@ -210,7 +210,7 @@ export function SignInHistoryView({
         ) : state.kind === "rows" ? (
           <ol
             aria-label="Your sign-in history"
-            className="border-border rounded-concentric @container min-w-0 border"
+            className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
           >
             {state.rows.map((row) => (
               <HistoryRow
