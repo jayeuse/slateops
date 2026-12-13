@@ -180,7 +180,7 @@ export function GroupMemberPicker({
           <ul
             ref={listRef}
             aria-label="Members"
-            className="divide-y rounded-lg border"
+            className="rounded-concentric bg-popover divide-y border shadow-xs"
           >
             {members.map((member) => (
               <li
@@ -234,7 +234,10 @@ export function GroupMemberPicker({
           </p>
         ) : null}
         {matches.length ? (
-          <ul aria-label="People to add" className="divide-y rounded-lg border">
+          <ul
+            aria-label="People to add"
+            className="rounded-concentric bg-popover divide-y border shadow-xs"
+          >
             {matches.map((option) => (
               <li
                 key={option.id}

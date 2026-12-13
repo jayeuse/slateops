@@ -324,7 +324,10 @@ export function GroupAccessEditor({
             ? `Same as department (${levelLabels[department.level]})`
             : "Same as department (None)";
           return (
-            <li key={row.id} className="bg-card min-w-0 rounded-lg border">
+            <li
+              key={row.id}
+              className="bg-popover rounded-concentric min-w-0 border shadow-xs"
+            >
               <div className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3">
                 <div className="min-w-0 flex-1">
                   <p

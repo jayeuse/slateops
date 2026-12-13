@@ -282,8 +282,7 @@ export function AddAccessForm({
   return (
     <form
       aria-labelledby={`${id}-title`}
-      data-slim-well="surface"
-      className="bg-card grid gap-4 rounded-lg border p-4"
+      className="bg-popover rounded-concentric grid gap-4 border p-4 shadow-xs"
       onSubmit={(event) => {
         event.preventDefault();
         void add();

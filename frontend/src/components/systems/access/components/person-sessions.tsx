@@ -153,7 +153,7 @@ export function PersonSessions({
           ) : (
             <ul
               aria-label="Sessions"
-              className="divide-border divide-y rounded-lg border px-4"
+              className="divide-border rounded-concentric bg-popover divide-y border px-4 shadow-xs"
             >
               {items.map((session) => (
                 <li

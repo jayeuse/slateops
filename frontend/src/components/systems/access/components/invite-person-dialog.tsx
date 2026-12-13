@@ -541,7 +541,7 @@ export function InvitePersonDialog({
                         groupSearch.onSearchChange(event.target.value)
                       }
                     />
-                    <ul className="grid gap-1 rounded-lg border p-2 sm:max-h-56 sm:grid-cols-2 sm:overflow-y-auto">
+                    <ul className="bg-muted rounded-concentric shadow-well grid gap-1 border p-2 sm:max-h-56 sm:grid-cols-2 sm:overflow-y-auto">
                       {groups.map((group) => {
                         const checked = form.group_ids.includes(group.id);
                         // The name stays the checkbox's name; what the group

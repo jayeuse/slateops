@@ -441,7 +441,7 @@ export function SecurityEventsView({
               ) : null}
             </Empty>
           ) : page ? (
-            <div className="manage-fill bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+            <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
               <div className="manage-scroll">
                 <div
                   aria-hidden="true"
@@ -461,7 +461,7 @@ export function SecurityEventsView({
                       className={cn(
                         openRowClassName,
                         tintRowClassName,
-                        "grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-sm md:grid-cols-[10rem_minmax(0,1fr)_7rem] xl:h-10 xl:min-h-10 xl:py-0",
+                        "grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-sm md:grid-cols-[10rem_minmax(0,1fr)_7rem] xl:h-10 xl:min-h-10 xl:py-1",
                       )}
                     >
                       <EventTime

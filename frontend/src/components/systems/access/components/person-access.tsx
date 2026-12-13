@@ -258,7 +258,7 @@ export function PersonAccess({ person }: { person: AccessUser }) {
               {view.rows.length ? (
                 <ul
                   aria-label="Access by department"
-                  className="divide-border divide-y rounded-lg border px-4"
+                  className="divide-border rounded-concentric bg-popover divide-y border px-4 shadow-xs"
                 >
                   {view.rows.map((row) => (
                     <AccessEntry key={row.key} row={row} position={position} />

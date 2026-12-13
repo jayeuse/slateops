@@ -521,7 +521,7 @@ export function PeopleView() {
             </EmptyContent>
           </Empty>
         ) : (
-          <div className="access-fill bg-card shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+          <div className="access-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
             <div className="access-fill access-scroll-table hidden md:block">
               <Table aria-label="People" className="table-fixed">
                 <colgroup>

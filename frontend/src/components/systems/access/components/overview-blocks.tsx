@@ -107,7 +107,7 @@ function Panel({
     <section
       aria-labelledby={id}
       data-overview-area={area}
-      className="bg-card shadow-card rounded-container flex min-h-0 min-w-0 flex-col overflow-hidden border"
+      className="bg-card border-card-edge shadow-card rounded-container flex min-h-0 min-w-0 flex-col overflow-hidden border"
     >
       <div className="flex min-h-11 shrink-0 items-center gap-3 border-b px-4 py-2">
         <h2 id={id} className="text-[0.9375rem] leading-tight font-semibold">
@@ -242,7 +242,7 @@ export function WhoIsHere({
           label="Loading who's here…"
           skeleton={
             <div className="flex flex-col gap-2">
-              <Skeleton className="h-6 w-full max-w-md xl:h-[33px]" />
+              <Skeleton className="h-6 w-full max-w-md xl:h-8" />
               <Skeleton className="h-3.5 w-full" />
               <Skeleton className="-mt-1 h-11 w-full xl:h-7" />
             </div>
@@ -322,7 +322,7 @@ function Presence({ data }: { data: Presence }) {
       <div
         role="img"
         aria-label={bar.label}
-        className="bg-muted flex h-3.5 gap-1 overflow-hidden rounded-sm"
+        className="bg-muted shadow-well flex h-3.5 gap-1 overflow-hidden rounded-sm"
       >
         {visible.map((segment) => (
           <Swatch
@@ -773,7 +773,7 @@ function AttentionLine({
           "grid size-7 place-items-center rounded-sm [&_svg]:size-4",
           tone === "warn"
             ? "bg-[var(--warn-tint)] text-[var(--warn-text)]"
-            : "bg-muted text-muted-foreground",
+            : "bg-muted shadow-well text-muted-foreground",
         )}
       >
         {icon}
@@ -942,7 +942,7 @@ function DepartmentLine({
       {/* The bar by default; the counts under the pointer, on focus, and on
           touch screens, so the levels never rest on the bar alone. */}
       <span aria-hidden="true" className="relative flex h-5 items-center">
-        <span className="access-level-bar bg-muted flex h-2 w-full gap-1 overflow-hidden rounded-[2px]">
+        <span className="access-level-bar bg-muted shadow-well flex h-2 w-full gap-1 overflow-hidden rounded-[2px]">
           {(["read", "write", "manage"] as const).map((level) =>
             row[level] ? (
               <span

@@ -258,7 +258,7 @@ export function FilterChips({
         <Badge
           key={chip.key}
           variant="secondary"
-          className="min-h-11 gap-1 rounded-full py-0 pr-0 pl-3 text-xs font-normal xl:h-[26px] xl:min-h-0 xl:pr-1"
+          className="min-h-11 gap-1 rounded-full py-0 pr-0 pl-3 text-xs font-normal xl:h-7 xl:min-h-0 xl:pr-1"
         >
           <span>
             {chip.label}: <b className="font-semibold">{chip.value}</b>
@@ -420,7 +420,7 @@ export function AccessToolbar<T extends string>({
       {count > 0 ? (
         <span
           aria-hidden="true"
-          className="bg-action-tint text-action-text inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs font-semibold tabular-nums"
+          className="bg-action-tint text-action-text inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold tabular-nums"
         >
           {count}
         </span>

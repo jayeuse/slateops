@@ -32,7 +32,7 @@ export type PeopleRow = DirectoryRow<AccessDirectoryUser> & {
 
 const dotTone = {
   active: "bg-[var(--flow)]",
-  pending: "shadow-[inset_0_0_0_1.5px_var(--ink-muted)]",
+  pending: "border-[1.5px] border-[var(--ink-muted)]",
   disabled: "bg-[var(--rule-strong)]",
   expired: "bg-[var(--rule-strong)]",
   deleted: "bg-[var(--rule-strong)]",
@@ -62,7 +62,7 @@ export function RoleWord({ role }: { role: AccessDirectoryUser["role"] }) {
   return role === "admin" ? (
     <Badge
       variant="default"
-      className="h-[22px] bg-[var(--action-tint)] text-[var(--action-text)]"
+      className="h-5 bg-[var(--action-tint)] text-[var(--action-text)]"
     >
       {roleLabels.admin}
     </Badge>
@@ -115,7 +115,7 @@ export function LastActive({
 // Row chips go through Badge, so each look's chip skin (Triplicate stamps,
 // Stockroom tape) applies in the row as it does in the sheet.
 const chipClassName =
-  "block h-[22px] max-w-40 min-w-0 shrink truncate py-0 leading-[22px]";
+  "block h-5 max-w-40 min-w-0 shrink truncate py-0 leading-5";
 
 /**
  * A person's groups as chips: the first one, then "+n" for the rest of the

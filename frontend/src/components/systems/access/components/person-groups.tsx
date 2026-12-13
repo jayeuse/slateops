@@ -205,7 +205,7 @@ export function PersonGroups({
       ) : !listed ? null : groups.length ? (
         <ul
           aria-label="Groups"
-          className="divide-border divide-y rounded-lg border"
+          className="divide-border rounded-concentric bg-popover divide-y border shadow-xs"
         >
           {groups.map((group) => {
             const busy = removing.has(group.id);
@@ -222,7 +222,7 @@ export function PersonGroups({
                       href={
                         `/access?view=groups&group=${encodeURIComponent(group.id)}&tab=members` as Route
                       }
-                      className="focus-visible:outline-ring block min-w-0 truncate rounded-sm py-3 text-sm font-medium underline decoration-[var(--rule-strong)] underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 xl:py-0"
+                      className="focus-visible:outline-ring block min-w-0 truncate rounded-sm py-3 text-sm font-medium underline decoration-[var(--rule-strong)] underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 xl:py-1"
                     >
                       {group.name}
                     </GuardedWorkspaceLink>
@@ -308,7 +308,7 @@ export function PersonGroups({
           role="group"
           aria-label="Add to group"
           data-slim-well="surface"
-          className="bg-muted space-y-3 rounded-lg p-3"
+          className="bg-muted rounded-concentric shadow-well space-y-3 p-3"
         >
           <SearchSelect
             id={`${id}-group`}
