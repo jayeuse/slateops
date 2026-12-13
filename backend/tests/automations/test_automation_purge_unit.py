@@ -161,8 +161,8 @@ def test_load_automation_purge_dependencies_handles_terminal_and_pending_states(
         "in_app_notifications",
     ]
     assert [(b.code, b.entity_type, b.entity_id) for b in blockers] == [
-        (LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY, "automation_runs", run_pending.id),
-        (LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY, "automation_posts", post_pending.id),
+        (LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY, "automation_runs", run_pending.id),
+        (LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY, "automation_posts", post_pending.id),
     ]
     assert ids == {
         "automation_runs": (run_done.id, run_pending.id),

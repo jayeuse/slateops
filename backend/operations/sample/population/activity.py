@@ -125,7 +125,7 @@ def _rule_results(
     for logical_id, (action_field, value) in rule_candidates(dataset, histories).items():
         api_field = field_ids[logical_id.split(":")[0]].get(action_field)
         if not api_field:
-            raise SamplePopulationError("Record trigger field mapping is incomplete")
+            raise SamplePopulationError("Record rule field mapping is incomplete")
         waits[logical_id] = (api_field, value)
     return waits
 

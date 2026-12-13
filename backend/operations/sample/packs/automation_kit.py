@@ -1,4 +1,4 @@
-"""Shared shape for sample-pack automation definitions (trigger removal T4).
+"""Shared shape for sample-pack automation definitions.
 
 Each pack declares its kept rules as data: module and field keys plus option
 labels, never live ids. Population resolves the same definitions twice: once

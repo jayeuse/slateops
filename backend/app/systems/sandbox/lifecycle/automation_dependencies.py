@@ -150,7 +150,7 @@ def load_automation_purge_dependencies(
         if event is None or not _owned_terminal_event(event, record_ids):
             blockers.append(
                 LifecycleBlocker(
-                    code=LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY,
+                    code=LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY,
                     entity_type="automation_runs",
                     entity_id=run.id,
                     detail=_blocker_detail(target),
@@ -164,7 +164,7 @@ def load_automation_purge_dependencies(
         if event is None or not _owned_terminal_event(event, record_ids) or post.state == "pending":
             blockers.append(
                 LifecycleBlocker(
-                    code=LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY,
+                    code=LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY,
                     entity_type="automation_posts",
                     entity_id=post.id,
                     detail=_blocker_detail(target),

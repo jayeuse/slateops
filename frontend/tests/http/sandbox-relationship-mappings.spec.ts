@@ -31,7 +31,7 @@ import {
   lifecycleImpactFixture,
   lifecycleReview,
   liveBinding,
-  fieldRowTrigger,
+  fieldRowOpener,
   openAuthenticatedSandbox,
   openCheckpointDialog,
   openImportExport,
@@ -1018,7 +1018,7 @@ test("bound field lifecycle resolves its parent and preserves dirty settings", a
   const settings = page.getByLabel(`${field.name} field settings`, {
     exact: true,
   });
-  await fieldRowTrigger(settings, field.name).click();
+  await fieldRowOpener(settings, field.name).click();
   await settings
     .getByLabel(`${field.name} name`, { exact: true })
     .fill("Unsaved field name");
@@ -1254,7 +1254,7 @@ for (const state of ["disabled", "unknown", "unavailable"] as const) {
     const settings = page.getByLabel(`${field.name} field settings`, {
       exact: true,
     });
-    await fieldRowTrigger(settings, field.name).click();
+    await fieldRowOpener(settings, field.name).click();
     await expect(
       settings.getByRole("button", { name: "Reopen field", exact: true }),
     ).toBeEnabled();
@@ -1409,7 +1409,7 @@ test("a retained saved Chart query blocks bound field purge until repaired", asy
   const settings = page.getByLabel(`${field.name} field settings`, {
     exact: true,
   });
-  await fieldRowTrigger(settings, field.name).click();
+  await fieldRowOpener(settings, field.name).click();
   await settings
     .getByRole("button", { name: "Delete field forever", exact: true })
     .click();
@@ -1480,7 +1480,7 @@ test("the bound department outline reviews blockers and reopens with explicit co
             impact: {
               blockers: [
                 {
-                  code: "purge_trigger_dependency",
+                  code: "purge_automation_dependency",
                   entity_type: "record_events",
                   entity_id: "00000000-0000-4000-8000-000000000542",
                   detail:
@@ -1580,7 +1580,7 @@ test("AC-2: an organization template replaces the empty draft only after confirm
   await expect(
     dialog.getByText(/departments.*modules.*fields.*relationships/i),
   ).toBeVisible();
-  // AC-2: the dialog counts no triggers.
+  // AC-2: the dialog counts no rule content.
   await expect(dialog.getByText(/triggers\b/i)).toHaveCount(0);
   await dialog
     .getByRole("button", { name: "Use Inventory & procurement" })
@@ -1980,8 +1980,8 @@ test("an empty Sandbox authors and persists a complete connected organization", 
     .poll(() => sandbox.document().design.relationships.length)
     .toBe(1);
 
-  // AC-1: triggers retire, so this authored organization has none and the
-  // Sandbox offers no Triggers section.
+  // AC-1: rules live in OpenView, so this authored organization has none and the
+  // Sandbox offers no rule section.
   await expect(
     page.getByRole("link", { name: "Triggers", exact: true }),
   ).toHaveCount(0);
@@ -3171,7 +3171,7 @@ test("closing a mapped field removes its relationship mappings", async ({
     path: "/sandbox?module=sample-requests",
   });
 
-  await fieldRowTrigger(
+  await fieldRowOpener(
     page.getByLabel("Request number field settings"),
     "Request number",
   ).click();
@@ -3206,7 +3206,7 @@ test("the Designer saves offset Date/Time bounds in chronological order", async 
     { path: "/sandbox?module=sample-requests" },
   );
 
-  await fieldRowTrigger(
+  await fieldRowOpener(
     page.getByLabel("Request number field settings"),
     "Request number",
   ).click();
@@ -3434,7 +3434,7 @@ test("editing select choices preserves IDs, even when a label matches the defaul
   expect(before.defaultValue).toBe(openId);
   const idShapedLabel = openId;
 
-  await fieldRowTrigger(
+  await fieldRowOpener(
     page.getByLabel("Status field settings"),
     "Status",
   ).click();
@@ -3537,7 +3537,7 @@ test("editing select choices preserves IDs, even when a label matches the defaul
       await expect(propertiesTab).toHaveCount(1);
       if ((await propertiesTab.getAttribute("aria-selected")) !== "true")
         await propertiesTab.click();
-      const showSettings = fieldRowTrigger(
+      const showSettings = fieldRowOpener(
         page.getByLabel("Status field settings"),
         "Status",
       );
@@ -3555,7 +3555,7 @@ test("removing an unsaved selected choice requires an explicit new default", asy
   const sandbox = await openAuthenticatedSandbox(page, design, {
     path: "/sandbox?module=sample-requests",
   });
-  await fieldRowTrigger(
+  await fieldRowOpener(
     page.getByLabel("Status field settings"),
     "Status",
   ).click();
@@ -3617,7 +3617,7 @@ test("the Designer saves a module record title field in the current v4 draft", a
   expect(consoleErrors).toEqual([]);
 
   const titleSettings = page.getByLabel(`${titleField.name} field settings`);
-  await fieldRowTrigger(titleSettings, titleField.name).click();
+  await fieldRowOpener(titleSettings, titleField.name).click();
   const closeField = titleSettings.getByRole("button", {
     name: "Close field",
   });
@@ -3641,7 +3641,7 @@ test("the Designer saves a module record title field in the current v4 draft", a
       await expect(propertiesTab).toHaveCount(1);
       if ((await propertiesTab.getAttribute("aria-selected")) !== "true")
         await propertiesTab.click();
-      const showSettings = fieldRowTrigger(
+      const showSettings = fieldRowOpener(
         page.getByLabel("Title field settings"),
         "Title",
       );
@@ -3653,7 +3653,7 @@ test("the Designer saves a module record title field in the current v4 draft", a
 
   await titleSelector.selectOption("");
   await expect.poll(sandbox.documentWrites).toBe(2);
-  const showSettings = fieldRowTrigger(titleSettings, "Title");
+  const showSettings = fieldRowOpener(titleSettings, "Title");
   if (await showSettings.isVisible()) await showSettings.click();
   await expect(closeField).toBeEnabled();
   await expect(closeField).toHaveAccessibleDescription("");

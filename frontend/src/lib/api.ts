@@ -100,7 +100,7 @@ export type LifecycleBlockerCode =
   | "purge_chart_dependency"
   | "purge_report_dependency"
   | "purge_report_run_dependency"
-  | "purge_trigger_dependency"
+  | "purge_automation_dependency"
   | "purge_external_schema_dependency"
   | "purge_file_dependency"
   | "comms_department_content";

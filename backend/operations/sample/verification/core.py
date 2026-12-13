@@ -367,7 +367,7 @@ def _string(value: object, label: str) -> str:
 
 
 def _page_metadata(payload: Mapping[str, Any]) -> tuple[Any, ...]:
-    """Pagination of a standard list, or of a flat list such as the trigger runs."""
+    """Pagination of a standard list, or of a flat list such as the automation runs."""
 
     pagination = payload.get("pagination")
     page = pagination if isinstance(pagination, dict) else payload
@@ -391,7 +391,7 @@ def list_all_rows(
 ) -> list[Mapping[str, Any]]:
     """Read every page. Above 10,000 rows the total is a lower bound, so `has_more` ends it.
 
-    A D1 keyset list (audit, relationships, trigger runs) names the next page by cursor; the
+    A D1 keyset list (audit, relationships, automation runs) names the next page by cursor; the
     walk follows it, and each cursor page reports offset 0.
     """
 

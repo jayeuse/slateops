@@ -14480,7 +14480,7 @@
           "purge_report_run_dependency",
           "purge_external_schema_dependency",
           "purge_file_dependency",
-          "purge_trigger_dependency",
+          "purge_automation_dependency",
           "comms_department_content"
         ],
         "title": "LifecycleBlockerCode",

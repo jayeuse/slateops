@@ -230,7 +230,7 @@ def _automation_pending(impact: object) -> bool:
         isinstance(blockers, list)
         and bool(blockers)
         and all(
-            isinstance(blocker, Mapping) and blocker.get("code") == "purge_trigger_dependency"
+            isinstance(blocker, Mapping) and blocker.get("code") == "purge_automation_dependency"
             for blocker in blockers
         )
     )

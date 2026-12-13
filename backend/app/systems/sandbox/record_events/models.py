@@ -32,7 +32,7 @@ class RecordEventState(StrEnum):
     FAILED = "failed"
 
 
-# Events the rules engine owns; the retired trigger schedules drained through them.
+# Events the rules engine owns; old 'schedule' rows drain through them.
 TIME_EVENT_KINDS = ("daily-check", "date-reached", "rule-schedule")
 
 
@@ -77,7 +77,7 @@ class RecordEvent(BaseModel):
             name="ck_record_events_root_depth",
         ),
         CheckConstraint(
-            # 'schedule' rows are drained trigger schedules (no automation); new writes
+            # 'schedule' rows are old schedule rows (no automation); new writes
             # never produce them.
             "(event_kind = 'schedule' AND automation_id IS NULL) OR "
             "(event_kind IN ('record-created', 'field-changed') "

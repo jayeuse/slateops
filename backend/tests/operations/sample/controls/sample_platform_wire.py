@@ -198,7 +198,7 @@ class PlatformWire:
                 blockers = (
                     [
                         {
-                            "code": "purge_trigger_dependency",
+                            "code": "purge_automation_dependency",
                             "entity_type": "record_events",
                             "entity_id": key,
                             "message": "Record automation is pending",

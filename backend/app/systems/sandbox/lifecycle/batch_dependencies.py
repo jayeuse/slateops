@@ -339,7 +339,7 @@ def load_purge_dependencies(
                 continue
             blockers.append(
                 LifecycleBlocker(
-                    code=LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY,
+                    code=LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY,
                     entity_type=entity_type,
                     entity_id=dependency.id,
                     detail=(

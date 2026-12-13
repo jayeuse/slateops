@@ -268,7 +268,7 @@ def test_record_purge_preflights_record_event_history(
     plan = plan_lifecycle(integration_db, LifecycleTargetType.RECORD, source.id, "purge", None)
 
     assert any(
-        blocker.code is LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY
+        blocker.code is LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY
         and blocker.entity_type == "record_events"
         and blocker.entity_id == event.id
         for blocker in plan.blockers
@@ -310,7 +310,7 @@ def test_module_purge_preflights_record_event_history_only(
     assert {
         blocker.entity_type
         for blocker in plan.blockers
-        if blocker.code is LifecycleBlockerCode.PURGE_TRIGGER_DEPENDENCY
+        if blocker.code is LifecycleBlockerCode.PURGE_AUTOMATION_DEPENDENCY
     } == {
         "record_events",
     }

@@ -23,7 +23,7 @@ from app.systems.sandbox.records.models import Record
 def execute_claim(db: Session, claim: ClaimedRecordEvent) -> bool:
     """Execute one claimed event as the workspace, running automations only.
 
-    Drained trigger schedules finish through the same path: ``run_automations``
+    Drained schedule rows finish through the same path: ``run_automations``
     skips them, so the event succeeds with no runs.
     """
 
