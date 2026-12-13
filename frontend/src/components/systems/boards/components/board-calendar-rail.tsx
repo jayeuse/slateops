@@ -152,8 +152,13 @@ function CalendarGroup({
         ) : null}
       </h2>
       <ul aria-labelledby={headingId} className="flex flex-col">
-        {rows.map((row) => (
-          <CalendarListItem key={row.id} row={row} actions={actions} />
+        {rows.map((row, index) => (
+          <CalendarListItem
+            key={row.id}
+            row={row}
+            actions={actions}
+            index={index}
+          />
         ))}
       </ul>
       {children}
@@ -164,9 +169,12 @@ function CalendarGroup({
 function CalendarListItem({
   row,
   actions,
+  index,
 }: {
   row: CalendarListRow;
   actions: CalendarListActions;
+  /** The row's position: the loading name bar varies by position, not id. */
+  index: number;
 }) {
   const checkboxId = `board-calendar-toggle-${row.id.replace(/[^a-z0-9-]/gi, "-")}`;
   const status = actions.statuses.get(row.id);
@@ -190,7 +198,7 @@ function CalendarListItem({
           <span aria-hidden="true" className="min-w-0 flex-1">
             <SkeletonText
               size="label"
-              width={skeletonWidth(71, row.id.length, 45, 80)}
+              width={skeletonWidth(71, index, 45, 80)}
             />
           </span>
         ) : (

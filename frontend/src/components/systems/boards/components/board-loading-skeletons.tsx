@@ -65,8 +65,15 @@ export function DirectoryRowsSkeleton({
             width={skeletonWidth(seed, row, 30, 55)}
             className="min-w-0 flex-1"
           />
-          <SkeletonText size="label" width={64} className="max-sm:hidden" />
-          <SkeletonBadge shape="status" width={56} />
+          <SkeletonText
+            size="label"
+            width={skeletonWidth(seed + 2, row, 48, 80)}
+            className="max-sm:hidden"
+          />
+          <SkeletonBadge
+            shape="status"
+            width={44 + ((seed + row * 3) % 3) * 8}
+          />
         </div>
       ))}
     </div>
@@ -77,7 +84,14 @@ const KANBAN_CARDS = [6, 4, 5, 3];
 
 /** One nested task card: module line, label chips, title, facts, avatar. */
 function KanbanCardSkeleton({ seed, index }: { seed: number; index: number }) {
-  const chips = index % 4 === 0 ? 0 : index % 2 === 0 ? 2 : 1;
+  // Every card differs from its neighbours: chips, avatar, status and title
+  // length all derive from the column seed and the card index, so no two
+  // adjacent cards — in any column — draw the same picture.
+  const pick = seed + index * 5;
+  const chips = pick % 4 === 0 ? 0 : pick % 2 === 0 ? 2 : 1;
+  const showAvatar = (seed + index * 7) % 3 !== 0;
+  const showStatus = (seed + index * 3) % 3 !== 0;
+  const titleLines = (seed + index) % 3;
   return (
     <div className="bg-popover text-foreground rounded-concentric flex min-w-0 flex-col gap-2 border border-[var(--card-edge,var(--border))] px-3 py-2 text-left text-sm shadow-xs [--r-border:1px] [--r-inset:4px] [--r-parent:var(--radius-container)]">
       <SkeletonText size="caption" width={skeletonWidth(seed, index, 35, 60)} />
@@ -87,19 +101,31 @@ function KanbanCardSkeleton({ seed, index }: { seed: number; index: number }) {
             <SkeletonBadge
               key={chip}
               shape="pill"
-              width={44 + ((seed + index * 3 + chip * 17) % 3) * 12}
+              width={40 + ((seed + index * 3 + chip * 17) % 4) * 12}
             />
           ))}
         </span>
       ) : null}
-      <SkeletonText size="body" lines={2} seed={seed + index} />
+      {titleLines === 0 ? (
+        <SkeletonText
+          size="body"
+          seed={seed + index}
+          width={skeletonWidth(seed + index, 0, 60, 95)}
+        />
+      ) : (
+        <SkeletonText
+          size="body"
+          lines={titleLines === 1 ? 1.6 : 1.7}
+          seed={seed + index}
+        />
+      )}
       <span className="flex min-h-6 items-center gap-2">
-        <SkeletonBadge shape="tag" width={52} />
+        {showStatus ? <SkeletonBadge shape="tag" width={52} /> : null}
         <SkeletonText
           size="caption"
           width={skeletonWidth(seed + 5, index, 40, 70)}
         />
-        <SkeletonAvatar size={24} className="ml-auto" />
+        {showAvatar ? <SkeletonAvatar size={24} className="ml-auto" /> : null}
       </span>
     </div>
   );
@@ -157,15 +183,14 @@ export function KanbanBoardSkeleton() {
   );
 }
 
-const GANTT_BARS = [
-  { from: 4, width: 42 },
-  { from: 18, width: 30 },
-  { from: 8, width: 24 },
-  { from: 34, width: 36 },
-  { from: 0, width: 18 },
-  { from: 26, width: 22 },
-  { from: 12, width: 40 },
-];
+const GANTT_ROWS = 7;
+
+/** One task row's bar: a seeded offset and length, so neighbours never match. */
+function ganttBar(index: number): { from: number; width: number } {
+  const from = Math.round(skeletonUnit(23, index) * 48);
+  const width = 14 + Math.round(skeletonUnit(29, index) * 32);
+  return { from: Math.min(from, 100 - width), width };
+}
 
 /**
  * The Gantt panel while cards load: the real toolbar (inert; only the period
@@ -225,25 +250,28 @@ export function GanttBoardSkeleton() {
               style={{ left: "8%", width: "52%" }}
             />
           </div>
-          {GANTT_BARS.map((bar, index) => (
-            <div key={index} className="contents">
-              <div className="bg-card sticky left-0 z-[3] flex h-11 min-w-0 items-center gap-2 border-b border-dotted px-3 py-0 text-sm md:pl-5 xl:h-10">
-                <SkeletonText
-                  size="label"
-                  seed={21}
-                  width={skeletonWidth(21, index, 45, 85)}
-                  className="min-w-0 flex-1"
-                />
+          {Array.from({ length: GANTT_ROWS }, (_, index) => {
+            const bar = ganttBar(index);
+            return (
+              <div key={index} className="contents">
+                <div className="bg-card sticky left-0 z-[3] flex h-11 min-w-0 items-center gap-2 border-b border-dotted px-3 py-0 text-sm md:pl-5 xl:h-10">
+                  <SkeletonText
+                    size="label"
+                    seed={21}
+                    width={skeletonWidth(21, index, 30, 90)}
+                    className="min-w-0 flex-1"
+                  />
+                </div>
+                <div className="bg-muted relative h-11 border-b border-l border-dotted xl:h-10">
+                  <Skeleton
+                    well
+                    className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm"
+                    style={{ left: `${bar.from}%`, width: `${bar.width}%` }}
+                  />
+                </div>
               </div>
-              <div className="bg-muted relative h-11 border-b border-l border-dotted xl:h-10">
-                <Skeleton
-                  well
-                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm"
-                  style={{ left: `${bar.from}%`, width: `${bar.width}%` }}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>
