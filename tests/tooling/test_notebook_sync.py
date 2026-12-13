@@ -236,6 +236,18 @@ class BaseRefTests(unittest.TestCase):
         self.assertEqual(paths, ["b dir/b.txt"])
         self.assertEqual(reason, "")
 
+    def test_a_renamed_file_reports_both_its_old_and_new_path(self):
+        (self.root / "old.txt").write_text("content that git can match as a rename\n" * 20)
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-qm", "add old")
+        before = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "mv", "old.txt", "b dir/new.txt")
+        git(self.root, "commit", "-qm", "rename")
+
+        paths, _ = sync.changed_paths(self.root, before)
+
+        self.assertEqual(sorted(paths or []), ["b dir/new.txt", "old.txt"])
+
     def test_missing_zero_unknown_and_diverged_bases_fall_back_to_all(self):
         git(self.root, "switch", "-q", "-c", "side", self.first)
         (self.root / "c.txt").write_text("c")
@@ -336,7 +348,7 @@ class FakeReceiver:
             def log_message(self, *_args: object) -> None:
                 return
 
-            def do_POST(self) -> None:  # noqa: N802
+            def do_POST(self) -> None:
                 length = int(self.headers["Content-Length"])
                 receiver.posts.append(json.loads(self.rfile.read(length)))
                 status, _ = receiver.answers[min(len(receiver.posts), len(receiver.answers)) - 1]
@@ -348,7 +360,7 @@ class FakeReceiver:
                     self.send_response(status)
                     self.end_headers()
 
-            def do_GET(self) -> None:  # noqa: N802
+            def do_GET(self) -> None:
                 receiver.gets += 1
                 _, body = receiver.answers[min(len(receiver.posts), len(receiver.answers)) - 1]
                 self.send_response(200)
@@ -440,6 +452,20 @@ class PushTests(unittest.TestCase):
             self.push(fake)
 
         self.assertEqual(len(fake.posts), sync.MAX_ATTEMPTS)
+
+    def test_a_network_error_that_names_the_url_does_not_reach_the_message(self):
+        fake = self.receiver((200, ok_body()))
+        config = sync.SyncConfig(url=fake.url, secret=SECRET, doc_ids={"04a-sample": DOC_ID})
+        leaky = sync.urllib.error.URLError(f"boom {fake.url}")
+
+        with (
+            mock.patch.object(sync.urllib.request, "urlopen", side_effect=leaky),
+            self.assertRaises(sync.SyncError) as caught,
+        ):
+            sync.push_slice(config, self.built)
+
+        self.assertNotIn(fake.url, str(caught.exception))
+        self.assertTrue(caught.exception.__suppress_context__)
 
     def test_a_refused_connection_is_a_transient_failure_without_the_url(self):
         fake = self.receiver((200, ok_body()))

@@ -252,7 +252,7 @@ def changed_paths(root: Path, base_ref: str) -> tuple[list[str] | None, str]:
     try:
         git(root, "cat-file", "-e", f"{base_ref}^{{commit}}")
         git(root, "merge-base", "--is-ancestor", base_ref, "HEAD")
-        output = git(root, "diff", "--name-only", "-z", base_ref, "HEAD")
+        output = git(root, "diff", "--name-only", "--no-renames", "-z", base_ref, "HEAD")
     except SyncError:
         return None, "base ref is unknown or not an ancestor of HEAD"
     return [item for item in output.split("\0") if item], ""
