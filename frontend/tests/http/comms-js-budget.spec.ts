@@ -64,9 +64,14 @@ const gzip = {
 // 563,825 here locally; 563,429 and 564,806 in CI. Revert if the owner prefers
 // trimming. This is headroom, not a trend: the next feature that adds bytes
 // still records its own target.
+// Raised to 568,000 on 2026-12-13 for the UI design-system upgrade (PR #160):
+// the depth, tier and concentric-radius classes on the shell, the UI kit and
+// the Comms panes add class strings only (no imports or components). Measured
+// 565,656 here locally, 566,305 in CI one round earlier; local runs sit about
+// 1,200 bytes under CI. Revert if the owner prefers trimming.
 // Growth is reported against the last recorded measurement.
 const s04BaselineColdGzipBytes = 546_979;
-const coldTargetGzipBytes = 566_000;
+const coldTargetGzipBytes = 568_000;
 // docs/plans/ci-stability.md D3: a cold load within this many bytes of the
 // target warns, so the pull request that adds approved shell code records a new
 // target in the same commit instead of after a red run.
