@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ import {
   VersionCapacityBanner,
   type VersionCapacityActions,
 } from "./version-capacity-banner";
+import { VersionListSkeleton } from "./sandbox-skeletons";
 
 // The list pane of History (docs/specs/sandbox-relayout.md S8, S9): the
 // total and Save checkpoint in the head, a search and the kind quick filters,
@@ -207,7 +209,7 @@ export function VersionList({
           Versions
         </h2>
         <span className="text-muted-foreground text-sm tabular-nums">
-          {total}
+          {loading && total === 0 ? <Skeleton className="h-4 w-8" /> : total}
           <span className="sr-only">
             {" "}
             saved version{total === 1 ? "" : "s"}
@@ -277,10 +279,15 @@ export function VersionList({
           !phone && "max-h-80 overflow-y-auto xl:max-h-none",
         )}
       >
-        {loading ? (
-          <p role="status" className="text-muted-foreground px-4 pt-3 text-sm">
+        {loading && body === "none" && !failure ? (
+          <div role="status">
+            <span className="sr-only">Loading versions…</span>
+            <VersionListSkeleton seed={3} />
+          </div>
+        ) : loading && body === "rows" ? (
+          <span role="status" className="sr-only">
             Loading versions…
-          </p>
+          </span>
         ) : null}
         {failure ? (
           <Alert

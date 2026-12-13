@@ -20,7 +20,6 @@ import { useSkeletonVisible } from "@/components/ui/loading-region";
 import { cn } from "@/lib/utils";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DialogFrameFooter,
@@ -31,6 +30,10 @@ import {
   PublishChangeGroups,
   type PublishReviewDesign,
 } from "./publish-change-groups";
+import {
+  PublishedRecordsSkeleton,
+  PublishReviewSkeleton,
+} from "./sandbox-skeletons";
 import { SetupControl } from "./setup-popover";
 import { departmentSetup } from "../domain/department-setup";
 import type { DepartmentSetup } from "../domain/model";
@@ -163,8 +166,7 @@ function PublishedRecords({
             Finding the new records…
           </span>
         ) : null}
-        <Skeleton className="h-5 w-28" />
-        <Skeleton className="h-11 w-full xl:h-8" />
+        <PublishedRecordsSkeleton />
       </div>
     );
   if (!links.length) return null;
@@ -603,9 +605,7 @@ export function ReviewPublishDialog({
             <p className="text-muted-foreground text-sm">
               Preparing your review…
             </p>
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
+            <PublishReviewSkeleton seed={3} />
           </div>
         ) : !preview ? null : (
           <>

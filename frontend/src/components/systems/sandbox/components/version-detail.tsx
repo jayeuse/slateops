@@ -15,6 +15,7 @@ import { formatSavedTime, isAutomaticSave } from "../domain/version-history";
 import type { SandboxCommandResult } from "../state/commands";
 import type { SandboxVersion } from "../state/api";
 import { versionKindWord } from "./version-list";
+import { VersionDetailSkeleton } from "./sandbox-skeletons";
 
 // One version's detail in History (docs/specs/sandbox-relayout.md S8, S10):
 // the label, kind, number, and a quiet Restore in the head; Saved and Note
@@ -36,6 +37,7 @@ export function VersionDetail({
   headingRef,
   viewerId,
   pending,
+  loading,
   onBack,
   onRestore,
   onDelete,
@@ -48,6 +50,8 @@ export function VersionDetail({
   children,
 }: {
   version: SandboxVersion | undefined;
+  /** The timeline is still loading its first page: hold the detail's space. */
+  loading: boolean;
   /** On phones the detail hides while the list shows. */
   hidden: boolean;
   phone: boolean;
@@ -281,6 +285,8 @@ export function VersionDetail({
             </AdvancedSection>
           </div>
         </>
+      ) : loading ? (
+        <VersionDetailSkeleton seed={7} />
       ) : (
         <Empty className="border-0 py-10">
           <EmptyHeader>
