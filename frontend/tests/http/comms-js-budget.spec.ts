@@ -38,7 +38,7 @@ const gzip = {
 // the shared alert, toast and picker. Measured 553,518 locally on d3efacd1 plus
 // that work. Revert if the owner prefers trimming.
 // Raised to 558,000 on 2026-11-11 for the approved Sandbox redesign and setup
-// (APR-0001, PR #100): the Triggers and Test screens share the side sheet and
+// (APR-0001, PR #100): the Sandbox screens share the side sheet and
 // the Workflow icon with the shell, which splits a shared shell chunk group
 // into 4 chunks (about 840 bytes in CI), and the lifecycle derived_changes
 // schema adds 78 bytes. Measured 556,386 in CI and 555,297 locally at

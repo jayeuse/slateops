@@ -15,7 +15,7 @@ export type SandboxComparisonOperator = ">" | ">=" | "<" | "<=" | "=" | "!=";
 // `value_required`, `value_invalid`, or `relationship_invalid` for a field
 // that can have a value. The checks mirror the backend evaluator
 // (`backend/app/systems/sandbox/test_runs/evaluator.py` `_value_is_valid`,
-// `value_validation.py`, `relationships.py`, `trigger_values.py` `compare`).
+// `value_validation.py` and `relationships.py`.
 
 /** What the examples depend on outside the draft. */
 export type ExampleContext = {
