@@ -668,7 +668,10 @@ Motion answers what a person did; it never decorates and never makes them wait. 
 - **One pattern.** Data regions use `LoadingRegion` (`components/ui/loading-region.tsx`) with a skeleton built from `Skeleton` that matches the real layout: the same rows, panes, and heights, so nothing moves when data arrives.
 - **No flash.** For the first 300ms the skeleton holds the space but stays invisible, so a fast load shows no placeholder. After that it shows for at least 300ms. Data that replaces a loading state fades in over `--motion-fast`; cached data appears at once.
 - **Screen readers.** The region is `aria-busy` while it loads, and a `role="status"` label speaks only once the skeleton shows.
-- **Reduced motion.** The skeleton stops pulsing and content appears without the fade.
+- **Reduced motion.** The skeleton's sheen stops (OS setting and the Appearance setting) and content appears without the fade.
+- **Chrome is real, only data is a skeleton.** Titles, tabs, toolbars, search and filter controls, column headers and labels render for real and stay inert while loading. Bars stand in for fetched data only: a name, a status, a count, a date, a body. A skeleton never states data (no counts, "Showing 0", names or action words), and a permission-gated control stays hidden until the permission is known.
+- **Shape follows the data.** A person is an avatar and one name bar, a status a pill or dot with its word, tags one to three chips (some rows have none), media one solid block, a paragraph several lines whose last is shorter. Rows and cards vary in width and line count, lists fill the viewport and clip at the region edge, and a table keeps its real header row.
+- **Tokens.** Bars come from `Skeleton` (`react-loading-skeleton`) and the `skeleton-parts` helpers. Four tokens per look and mode set the color: `--skeleton-base` and `--skeleton-highlight` for cards and the ground, and the well pair (`data-skeleton-well`) for recessed tracks. The sheen always sits between the bar and the surface, so a bar never vanishes under the sweep, and one viewport-wide sweep moves every bar in step. `tooling/check-theme-contrast.mjs` guards both.
 
 ### Named Rules
 

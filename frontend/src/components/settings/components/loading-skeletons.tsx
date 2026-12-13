@@ -65,6 +65,7 @@ export function IdentityFieldsSkeleton({ seed = 11 }: { seed?: number }) {
             tabIndex={-1}
             rows={2}
             className="min-h-11"
+            data-skeleton-field
           />
           <div className="pointer-events-none absolute inset-0 px-3 py-2">
             <SkeletonText size="label" lines={1.6} seed={13} />

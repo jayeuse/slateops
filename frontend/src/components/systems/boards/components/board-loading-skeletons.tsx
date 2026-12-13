@@ -767,6 +767,7 @@ export function CardSheetSkeleton({
                     aria-hidden="true"
                     tabIndex={-1}
                     className="min-h-20"
+                    data-skeleton-field
                   />
                   <div className="pointer-events-none absolute inset-0 px-3 py-2">
                     <SkeletonText size="body" lines={2.6} seed={93} />
@@ -826,6 +827,7 @@ export function SettingsDetailsSkeleton() {
               aria-hidden="true"
               tabIndex={-1}
               className="min-h-20"
+              data-skeleton-field
             />
             <div className="pointer-events-none absolute inset-0 px-3 py-2">
               <SkeletonText size="body" lines={2.4} seed={95} />

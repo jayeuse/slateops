@@ -192,6 +192,7 @@ export function SheetPageSkeleton() {
               placeholder="Search this sheet"
               tabIndex={-1}
               className="min-h-11 pr-11 pl-9 xl:h-8 xl:min-h-8"
+              data-skeleton-field
             />
           </div>
           <Button
@@ -676,6 +677,7 @@ export function SelectShellSkeleton({
         tabIndex={-1}
         value=""
         className={selectClassName ?? "w-full"}
+        data-skeleton-field
       >
         <NativeSelectOption value="">Loading…</NativeSelectOption>
       </NativeSelect>

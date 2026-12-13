@@ -1472,6 +1472,21 @@ html[data-density="spacious"]
   border-bottom-color: var(--rule-strong);
   opacity: 1;
 }
+/* A loading placeholder is not a disabled field: its edge matches the loaded
+   field's solid resting edge, so the field does not change style on load. */
+:root:not([data-theme])
+  .slim-ui
+  :is(
+    [data-slot="input"],
+    [data-slot="select"],
+    [data-slot="native-select"],
+    [data-slot="textarea"],
+    button[role="combobox"],
+    input[role="combobox"]
+  ):disabled[data-skeleton-field] {
+  border-bottom-style: solid;
+  border-bottom-color: var(--ink-muted);
+}
 /* A disabled select reads like a disabled input: no faded wrapper. */
 :root:not([data-theme])
   .slim-ui

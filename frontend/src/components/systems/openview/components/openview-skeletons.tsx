@@ -193,6 +193,7 @@ export function ResultsPager({
               value={String(pageSize)}
               disabled
               onChange={noop}
+              data-skeleton-field
             >
               {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
                 <NativeSelectOption key={size} value={String(size)}>

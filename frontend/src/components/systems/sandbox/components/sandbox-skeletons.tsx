@@ -454,6 +454,7 @@ function CompareControlsSkeleton() {
           disabled
           value=""
           className="w-full [&_select]:min-h-11 [&_select]:truncate xl:[&_select]:min-h-8"
+          data-skeleton-field
         >
           <NativeSelectOption value=""> </NativeSelectOption>
         </NativeSelect>
@@ -474,6 +475,7 @@ function CompareControlsSkeleton() {
           disabled
           value=""
           className="w-full [&_select]:min-h-11 [&_select]:truncate xl:[&_select]:min-h-8"
+          data-skeleton-field
         >
           <NativeSelectOption value=""> </NativeSelectOption>
         </NativeSelect>
@@ -611,6 +613,7 @@ export function SandboxHistorySkeleton() {
                     aria-label="Find a version"
                     placeholder="Search labels and notes"
                     className="min-h-11 pl-9"
+                    data-skeleton-field
                   />
                 </div>
                 <ToggleGroup
