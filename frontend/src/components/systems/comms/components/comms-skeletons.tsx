@@ -1,17 +1,23 @@
-import { Hash } from "lucide-react";
+import { Hash, Paperclip, Send, Table, Clock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
   SkeletonBadge,
   SkeletonFileCard,
-  SkeletonIconButton,
   SkeletonText,
   skeletonWidth,
 } from "@/components/ui/skeleton-parts";
+import { EmojiPicker } from "./floating";
 
 /**
  * Lean Comms skeleton parts (cold-chunk safe: only skeleton-parts, button,
@@ -253,27 +259,77 @@ export function CommsExportJobsSkeleton({
 }
 
 /**
- * The composer frame while its data (settings, people, records) loads: a
- * real disabled textarea and real disabled toolbar buttons, never a bar.
+ * The composer frame while its data (settings, people, records) loads: the
+ * real composer chrome — textarea, toolbar buttons, hint and send — all
+ * disabled. Icons and labels are static, so hollow frames would fake them.
  */
 export function CommsComposerFrame({ className }: { className?: string }) {
+  const buttonClassName =
+    "rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]";
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <textarea
+    <InputGroup
+      className={cn(
+        "bg-muted shadow-well has-disabled:bg-muted dark:has-disabled:bg-muted rounded-container has-disabled:opacity-100",
+        className,
+      )}
+    >
+      <InputGroupTextarea
         disabled
         aria-label="Message"
         placeholder="Message…"
         rows={2}
-        className="border-input bg-card placeholder:text-muted-foreground min-h-11 w-full resize-none rounded-[var(--radius)] border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+        value=""
+        onChange={() => undefined}
       />
-      <div className="flex items-center gap-1">
-        <SkeletonIconButton />
-        <SkeletonIconButton />
-        <SkeletonIconButton />
-        <span className="ml-auto">
-          <SkeletonIconButton />
+      <InputGroupAddon
+        align="block-end"
+        className="flex-wrap gap-1 [&_button]:min-h-11 [&_button]:min-w-11 sm:[&_button]:min-h-8 sm:[&_button]:min-w-8"
+      >
+        <InputGroupButton
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          className={buttonClassName}
+          aria-label="Choose files"
+          disabled
+        >
+          <Paperclip aria-hidden="true" className="size-4" />
+        </InputGroupButton>
+        <EmojiPicker disabled onSelect={() => undefined} />
+        <InputGroupButton
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          className={buttonClassName}
+          aria-label="Attach record"
+          disabled
+        >
+          <Table aria-hidden="true" className="size-4" />
+        </InputGroupButton>
+        <InputGroupButton
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          className={buttonClassName}
+          aria-label="Schedule send"
+          disabled
+        >
+          <Clock aria-hidden="true" className="size-4" />
+        </InputGroupButton>
+        <span className="text-muted-foreground ml-auto text-xs">
+          Enter to send
         </span>
-      </div>
-    </div>
+        <InputGroupButton
+          type="submit"
+          size="icon-sm"
+          variant="default"
+          className={buttonClassName}
+          aria-label="Send message"
+          disabled
+        >
+          <Send aria-hidden="true" className="size-4" />
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }

@@ -530,9 +530,7 @@ function LifecycleTools({
                   moderationChannel={moderationChannel}
                   restrictionHours={restrictionHours}
                 />
-              ) : view ===
-                "retention" ? // itself until its read resolves — no placeholder needed. // The retention form renders from local state and disables
-              null : view === "history" ? (
+              ) : view === "retention" ? null : view === "history" ? ( // itself until its read resolves — no placeholder needed. // The retention form renders from local state and disables
                 <CommsHistorySkeleton />
               ) : view === "outbox" ? (
                 <CommsOutboxSkeleton />
