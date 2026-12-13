@@ -93,7 +93,9 @@ function ProfileContent() {
       <LoadingRegion
         loading={view.status === "loading"}
         label="Loading profile…"
-        skeleton={<ProfileSkeleton />}
+        skeleton={
+          <ProfileSkeleton own={view.status === "loading" ? view.own : false} />
+        }
         // Pass the frame's height to the facts column, which scrolls alone.
         className="flex min-h-0 flex-1 flex-col *:flex *:min-h-0 *:flex-1 *:flex-col"
       >
@@ -178,7 +180,7 @@ function ProfileFrame({ children }: { children?: ReactNode }) {
   );
 }
 
-function ProfileSkeleton() {
+function ProfileSkeleton({ own }: { own: boolean }) {
   return (
     <div className="slim-ui flex min-h-0 flex-1 flex-col gap-5 px-4 pb-6 text-sm sm:px-5 xl:grid xl:grid-cols-[18.75rem_minmax(0,1fr)] xl:gap-8 xl:px-7">
       <section
@@ -193,6 +195,16 @@ function ProfileSkeleton() {
         <div className="mt-1">
           <SkeletonText size="label" width={144} seed={3} />
         </div>
+        {own ? (
+          <div inert className="mt-4 flex min-w-0">
+            <Button asChild variant="secondary" className="min-h-11">
+              <GuardedWorkspaceLink href={"/settings" as Route}>
+                <UserCog aria-hidden="true" />
+                Account settings
+              </GuardedWorkspaceLink>
+            </Button>
+          </div>
+        ) : null}
       </section>
       <div className="flex min-h-0 max-w-[47.5rem] flex-col gap-4 xl:overflow-y-auto xl:pt-6">
         <ProfilePanel id="profile-about" title="About">

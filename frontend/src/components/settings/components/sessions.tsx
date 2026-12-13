@@ -51,7 +51,7 @@ export function Sessions({
       <LoadingRegion
         loading={sessions.loading}
         label="Loading active sessions…"
-        skeleton={<SessionsListSkeleton rows={2} />}
+        skeleton={<SessionsListSkeleton rows={3} />}
       >
         {sessions.error ? (
           <div className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs">

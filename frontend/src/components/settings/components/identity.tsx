@@ -36,6 +36,7 @@ export function IdentitySection({
     <SettingsSection id="identity" title="Identity">
       {editor.loadError || (editor.retryable && editor.photoError) ? (
         <Alert
+          key="identity-error"
           role="alert"
           variant="destructive"
           className="flex flex-wrap items-center gap-3"
@@ -58,6 +59,7 @@ export function IdentitySection({
         </Alert>
       ) : null}
       <LoadingRegion
+        key="identity-region"
         loading={editor.loading}
         label="Loading profile…"
         skeleton={<IdentityFieldsSkeleton />}

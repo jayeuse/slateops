@@ -93,6 +93,25 @@ export function IdentityFieldsSkeleton({ seed = 11 }: { seed?: number }) {
 }
 
 /**
+ * The "How others see you" card while the profile loads: the real card shell
+ * with a skeleton avatar and name lines, so the Preview never shows the
+ * empty "?" avatar. The phone row stays hidden until known (its existence
+ * depends on fetched data).
+ */
+export function PreviewPersonSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="border-border bg-popover rounded-concentric grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]"
+    >
+      <SkeletonAvatar size={40} className="row-span-2" />
+      <SkeletonText size="label" width={120} />
+      <SkeletonText size="caption" width={88} seed={2} />
+    </div>
+  );
+}
+
+/**
  * Active device sessions while the list loads: 40px rows on desktop (56px
  * stacked on phones) with the device icon, the device name + badge, the
  * address + last-active line, and a hollow ⋯ menu. Mirrors SessionRow's
