@@ -1388,7 +1388,7 @@ function SandboxFlowCanvas({
   return (
     <div
       data-testid="sandbox-canvas"
-      className="relative h-full w-full overflow-hidden"
+      className="shadow-well relative h-full w-full overflow-hidden"
       style={{ backgroundColor: CANVAS_BACKGROUND }}
     >
       <div
@@ -1575,11 +1575,12 @@ function SandboxFlowCanvas({
         onPointerDown={() => {
           minimapHeldRef.current.drag = true;
         }}
-        className={`sandbox-minimap border-border bg-card pointer-events-auto absolute right-3 bottom-3 z-10 hidden overflow-hidden rounded-md border shadow-sm data-in-view:invisible sm:block ${pinnedOwner ? PINNED_BAR_CLEARANCE : ""}`}
+        className={`sandbox-minimap border-border bg-popover rounded-container pointer-events-auto absolute right-3 bottom-3 z-10 hidden overflow-hidden border shadow-md data-in-view:invisible sm:block ${pinnedOwner ? PINNED_BAR_CLEARANCE : ""}`}
       >
         <MiniMap<SandboxFlowNode>
           pannable
           ariaLabel={null}
+          className="rounded-concentric shadow-well [--r-border:1px] [--r-inset:0px] [--r-parent:var(--radius-container)]"
           nodeClassName={minimapNodeClass}
           nodeBorderRadius={4}
           bgColor="var(--canvas-background)"
@@ -1596,12 +1597,12 @@ function SandboxFlowCanvas({
         >
           {/* A slim control from 1280px, with the 44px floor below (S16);
               the Key itself keeps the canvas look. */}
-          <summary className="border-border bg-card text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer list-none items-center rounded-md border px-3 text-xs shadow-sm xl:min-h-8 [&::-webkit-details-marker]:hidden">
+          <summary className="border-border bg-popover text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer list-none items-center rounded-lg border px-3 text-xs shadow-xs xl:min-h-8 [&::-webkit-details-marker]:hidden">
             Key
           </summary>
           <ul
             aria-label="Canvas key"
-            className="border-border bg-card text-muted-foreground absolute bottom-full left-0 mb-1 grid w-max grid-cols-2 gap-x-4 gap-y-1 rounded-md border px-3 py-2 text-xs shadow-sm"
+            className="border-border bg-popover text-muted-foreground rounded-container absolute bottom-full left-0 mb-1 grid w-max grid-cols-2 gap-x-4 gap-y-1 border px-3 py-2 text-xs shadow-md"
           >
             {(
               [
@@ -1687,7 +1688,7 @@ function SandboxFlowCanvas({
               aria-label="Canvas field type"
               autoFocus
               disabled={pending}
-              className="border-primary bg-card text-foreground ring-ring/30 h-7 w-full rounded border px-1 text-xs shadow-md ring-2 outline-none"
+              className="border-primary bg-card text-foreground ring-ring/30 h-7 w-full rounded-lg border px-1 text-xs shadow-md ring-2 outline-none"
               value={editor.value}
               onChange={(event) => {
                 setEditor((current) =>
@@ -1719,7 +1720,7 @@ function SandboxFlowCanvas({
               aria-label="Canvas name editor"
               autoFocus
               disabled={pending}
-              className="border-primary bg-card text-foreground ring-ring/30 h-7 w-full rounded border px-2 text-xs shadow-md ring-2 outline-none"
+              className="border-primary bg-card text-foreground ring-ring/30 h-7 w-full rounded-lg border px-2 text-xs shadow-md ring-2 outline-none"
               value={editor.value}
               onChange={(event) =>
                 setEditor((current) =>
