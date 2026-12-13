@@ -9,14 +9,18 @@ import {
   SkeletonText,
   SkeletonMark,
   SkeletonFileCard,
-  SkeletonIconButton,
   SkeletonInput,
   SkeletonParagraphs,
   skeletonUnit,
   skeletonWidth,
 } from "@/components/ui/skeleton-parts";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  ListFilter,
+} from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -183,7 +187,7 @@ export function KanbanBoardSkeleton() {
   );
 }
 
-const GANTT_ROWS = 7;
+const GANTT_ROWS = 12;
 
 /** One task row's bar: a seeded offset and length, so neighbours never match. */
 function ganttBar(index: number): { from: number; width: number } {
@@ -278,7 +282,7 @@ export function GanttBoardSkeleton() {
   );
 }
 
-const POST_LIST_ROWS = 8;
+const POST_LIST_ROWS = 12;
 
 /** Posts list rows: the title and the author/date meta, at row height. */
 export function PostListRowsSkeleton({ seed = 31 }: { seed?: number }) {
@@ -321,8 +325,26 @@ export function PostsBoardSkeleton() {
           <div className="flex shrink-0 flex-col gap-2 border-b p-3">
             <div className="flex min-w-0 items-center gap-1">
               <SkeletonInput width="35%" className="min-w-0 flex-1" />
-              <SkeletonIconButton />
-              <SkeletonIconButton />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 xl:size-8 [&_svg]:size-4"
+                disabled
+                aria-label="Filters"
+              >
+                <ListFilter aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 xl:size-8 [&_svg]:size-4"
+                disabled
+                aria-label="Sort"
+              >
+                <ArrowUpDown aria-hidden="true" />
+              </Button>
             </div>
           </div>
           <PostListRowsSkeleton />
@@ -384,7 +406,7 @@ export function PostPaneSkeleton() {
         <SkeletonParagraphs paragraphs={[3.75, 2.55]} seed={43} />
         <div className="flex max-w-2xl flex-col gap-3">
           <SkeletonFileCard seed={44} />
-          <SkeletonFileCard seed={47} />
+          <SkeletonFileCard seed={49} className="max-w-md" />
         </div>
       </div>
     </article>

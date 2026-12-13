@@ -109,7 +109,7 @@ function BoardsLoadingHeader({
         description={
           placeholders ? (
             <span aria-hidden="true" className="inline-block align-middle">
-              <Skeleton className="h-4 w-48 rounded-lg" />
+              <Skeleton className="h-5 w-48 rounded-lg" />
             </span>
           ) : undefined
         }
