@@ -123,14 +123,16 @@ export async function clickButton(page, out, step, name, timeoutMs = 60000) {
 export function mustInclude(out, step, text, wanted) {
   const list = Array.isArray(wanted) ? wanted : [wanted];
   for (const item of list) {
-    if (!text.includes(item)) fail(out, `${step}: expected text not on screen: ${item}`);
+    const found = item instanceof RegExp ? item.test(text) : text.includes(item);
+    if (!found) fail(out, `${step}: expected text not on screen: ${String(item)}`);
   }
 }
 
 export function mustExclude(out, step, text, banned) {
   const list = Array.isArray(banned) ? banned : [banned];
   for (const item of list) {
-    if (text.includes(item)) fail(out, `${step}: forbidden text on screen: ${item}`);
+    const found = item instanceof RegExp ? item.test(text) : text.includes(item);
+    if (found) fail(out, `${step}: forbidden text on screen: ${String(item)}`);
   }
 }
 

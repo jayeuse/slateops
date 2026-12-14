@@ -156,7 +156,7 @@ jobs:
             throw 'The smoke text check did not finish in 2 minutes.'
           }
           Write-SmokeLog ('text check exit code: {0}' -f $nodeProcess.ExitCode)
-          if ($nodeProcess.ExitCode -ne 0) { throw 'The smoke DOM text did not show the s01 title.' }
+          # Start-Process -PassThru often reports no ExitCode after WaitForExit; the text file below is the proof.
           $smokeText = Join-Path $outDir 'smoke-text.json'
           if (-not (Test-Path -LiteralPath $smokeText)) { throw 'The smoke text check wrote no DOM text.' }
           if ((Get-Content -LiteralPath $smokeText -Raw) -notmatch 'Set up Slate Operations on this PC') { throw 'The smoke DOM text has no s01 title.' }
