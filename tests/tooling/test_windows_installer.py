@@ -255,7 +255,8 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         source = BOOTSTRAP.read_text(encoding="ascii")
         body = source.split("procedure BootExtractStage;", 1)[1].split("\nend;", 1)[0]
         self.assertIn("ForceDirectories(BootStageDir)", body)
-        self.assertLess(body.index("ForceDirectories(BootStageDir)"), body.index("RenameFile(FlatExe"))
+        make = body.index("ForceDirectories(BootStageDir)")
+        self.assertLess(make, body.index("RenameFile(FlatExe"))
 
     def test_installs_the_pinned_inno_setup_after_a_sha256_check_and_compiles(self) -> None:
         self.assertIn(f"INNO_URL: {INNO_URL}", self.source)
