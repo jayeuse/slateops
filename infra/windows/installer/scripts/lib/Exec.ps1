@@ -896,17 +896,28 @@ function Invoke-WindowsJob {
                 $image = Join-Path $Layout.Payload $setup.linux_image_name
                 $tar = Join-Path $Layout.Distro 'rootfs.tar'
                 # S91-2: one handle on the image, shared for reading only (no write, no delete or
-                # rename), held from the hash through the decompression, so the bytes unpacked are
-                # the bytes hashed. The plain tar goes into distro, which only this account and
-                # administrators can write. (A stream import with "-" would know the hash only
-                # after WSL has registered the distribution.)
+                # rename), held for the single read pass, so the bytes unpacked are the bytes
+                # hashed. A-SPEED-1: hash and gunzip fuse into that one pass; the hash covers
+                # the whole file (bytes past the gzip footer are drained through it), the
+                # caller compares it before wsl --import, and any mismatch or failure
+                # deletes the tar, so no unverified bytes reach wsl --import. The plain tar
+                # goes into distro, which only this account and administrators can write.
+                # (A stream import with "-" would know the hash only after WSL has
+                # registered the distribution.)
                 $handle = [System.IO.File]::Open($image, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
                 try {
-                    $hash = Get-StreamSha256 -Stream $handle
+                    try {
+                        $hash = Expand-GzipStreamWithHash -Source $handle -Destination $tar
+                    } catch {
+                        Remove-PathNoFollow -Path $tar
+                        Write-RunLog $step 'FAIL' 'image decompression failed'
+                        $Result.code = 'import_failed'; $Result.exit_code = 3; $Result.message_key = 'exec.import_failed'; return $Result
+                    }
                     Write-RunLog $step 'INFO' ('  SHA-256 of {0}: {1}' -f $setup.linux_image_name, $hash)
-                    if ($hash -ne $setup.linux_image_sha256) { $Result.code = 'image_hash_mismatch'; $Result.exit_code = 3; $Result.message_key = 'exec.image_hash_mismatch'; return $Result }
-                    [void]$handle.Seek(0, [System.IO.SeekOrigin]::Begin)
-                    Expand-GzipStream -Source $handle -Destination $tar
+                    if ($hash -ne $setup.linux_image_sha256) {
+                        Remove-PathNoFollow -Path $tar
+                        $Result.code = 'image_hash_mismatch'; $Result.exit_code = 3; $Result.message_key = 'exec.image_hash_mismatch'; return $Result
+                    }
                 } finally { $handle.Dispose() }
                 try {
                     $import = Invoke-Logged -Step $step -FilePath $WslPath -ArgumentList @('--import', $SlateOps.DistroName, $Layout.Distro, $tar, '--version', '2') -NoThrow
@@ -990,6 +1001,99 @@ function Expand-GzipStream {
     $gzip = New-Object System.IO.Compression.GZipStream($Source, [System.IO.Compression.CompressionMode]::Decompress, $true)
     $out = [System.IO.File]::Open($Destination, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
     try { $gzip.CopyTo($out, 1MB) } finally { $out.Dispose(); $gzip.Dispose() }
+}
+
+function Initialize-HashStreamType {
+    # A-SPEED-1: a read-through hashing stream. Bytes read are hashed; the inner stream
+    # stays open when this one is disposed (GZipStream closes its underlying stream),
+    # so the caller still owns the file handle. Windows PowerShell 5.1 only.
+    if ('SlateOpsSetup.HashingReadStream' -as [type]) { return }
+    $source = @'
+using System;
+using System.IO;
+using System.Security.Cryptography;
+namespace SlateOpsSetup
+{
+    public sealed class HashingReadStream : Stream
+    {
+        private Stream inner;
+        private HashAlgorithm sha;
+        private bool done;
+        public HashingReadStream(Stream inner, HashAlgorithm sha)
+        {
+            if (inner == null) { throw new ArgumentNullException("inner"); }
+            if (sha == null) { throw new ArgumentNullException("sha"); }
+            this.inner = inner;
+            this.sha = sha;
+            this.done = false;
+        }
+        public override bool CanRead { get { return true; } }
+        public override bool CanSeek { get { return false; } }
+        public override bool CanWrite { get { return false; } }
+        public override long Length { get { throw new NotSupportedException(); } }
+        public override long Position
+        {
+            get { throw new NotSupportedException(); }
+            set { throw new NotSupportedException(); }
+        }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int n = inner.Read(buffer, offset, count);
+            if (n > 0) { sha.TransformBlock(buffer, offset, n, null, 0); }
+            else if (!done) { sha.TransformFinalBlock(new byte[0], 0, 0); done = true; }
+            return n;
+        }
+        public string GetHex()
+        {
+            if (!done) { sha.TransformFinalBlock(new byte[0], 0, 0); done = true; }
+            return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+        }
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            throw new NotSupportedException();
+        }
+        public override void SetLength(long value)
+        {
+            throw new NotSupportedException();
+        }
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            throw new NotSupportedException();
+        }
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+        }
+    }
+}
+'@
+    Add-Type -TypeDefinition $source -Language CSharp
+}
+
+function Expand-GzipStreamWithHash {
+    # A-SPEED-1: hash and gunzip in one read pass with the S91-2 guarantee. The bytes
+    # GZipStream reads are hashed on the way through; bytes past the gzip footer (if
+    # any) are drained through the same hash, so the returned hash covers the whole
+    # file. The caller compares it before wsl --import and deletes $Destination on
+    # any mismatch or failure, so no unverified bytes reach wsl --import. The caller
+    # owns the source handle. Windows PowerShell 5.1 only.
+    param([Parameter(Mandatory = $true)][System.IO.Stream]$Source, [Parameter(Mandatory = $true)][string]$Destination)
+    Initialize-HashStreamType
+    $sha = New-Object System.Security.Cryptography.SHA256Managed
+    try {
+        $hashing = New-Object SlateOpsSetup.HashingReadStream($Source, $sha)
+        try {
+            $gzip = New-Object System.IO.Compression.GZipStream($hashing, [System.IO.Compression.CompressionMode]::Decompress)
+            try {
+                $out = [System.IO.File]::Open($Destination, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+                try { $gzip.CopyTo($out, 1MB) } finally { $out.Dispose() }
+                $buffer = New-Object byte[] 81920
+                while (($n = $hashing.Read($buffer, 0, $buffer.Length)) -gt 0) { }
+                return $hashing.GetHex()
+            } finally { $gzip.Dispose() }
+        } finally { $hashing.Dispose() }
+    } finally { $sha.Dispose() }
 }
 
 # ---------------------------------------------------------------------------

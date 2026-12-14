@@ -367,3 +367,77 @@ Test-Case 'AC-2 P2-2 a helper result file starts with the code, whatever order t
     Assert-True ($text.StartsWith('{"code":"ready","message_key":"check.verdict.ready",')) $text
 }
 
+function New-SpeedGzip {
+    # A small gzip stand-in for the Linux image: the plain bytes and the file.
+    param([Parameter(Mandatory = $true)][string]$Directory, [Parameter(Mandatory = $true)][string]$Name)
+    $plain = [System.Text.Encoding]::ASCII.GetBytes(('rootfs block ' * 2000))
+    $path = Join-Path $Directory $Name
+    $stream = [System.IO.File]::Create($path)
+    try {
+        $zip = New-Object System.IO.Compression.GZipStream($stream, [System.IO.Compression.CompressionMode]::Compress)
+        try { $zip.Write($plain, 0, $plain.Length) } finally { $zip.Dispose() }
+    } finally { $stream.Dispose() }
+    return @{ path = $path; plain = $plain }
+}
+
+Test-Case 'A-SPEED-1 one read pass returns the file hash and the exact bytes' {
+    $dir = New-TestDirectory 'speed-one-pass'
+    $made = New-SpeedGzip -Directory $dir -Name 'image.tar.gz'
+    $expected = Get-FileSha256 -Path $made.path
+    $tar = Join-Path $dir 'rootfs.tar'
+    $handle = [System.IO.File]::Open($made.path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try { $hash = Expand-GzipStreamWithHash -Source $handle -Destination $tar } finally { $handle.Dispose() }
+    Assert-Equal $expected $hash 'the hashed bytes are exactly the file bytes'
+    Assert-Equal $made.plain.Length (Get-Item -LiteralPath $tar).Length
+    Assert-Equal $expected (Get-FileSha256 -Path $made.path) 'one handle, shared read-only: the file is unchanged'
+    $left = @(Compare-Object $made.plain ([System.IO.File]::ReadAllBytes($tar)))
+    Assert-Equal 0 $left.Count 'the bytes unpacked are the bytes hashed'
+}
+
+Test-Case 'A-SPEED-1 a one-byte flip fails before import and leaves no tar' {
+    $dir = New-TestDirectory 'speed-flip'
+    $made = New-SpeedGzip -Directory $dir -Name 'image.tar.gz'
+    $expected = Get-FileSha256 -Path $made.path
+    $bytes = [System.IO.File]::ReadAllBytes($made.path)
+    $bytes[50] = [byte](($bytes[50] + 1) % 256)
+    $flipped = Join-Path $dir 'flipped.tar.gz'
+    [System.IO.File]::WriteAllBytes($flipped, $bytes)
+    $tar = Join-Path $dir 'rootfs.tar'
+    # The import-distro order: decompress with hash, compare before wsl --import,
+    # delete the tar on any mismatch or failure.
+    $threw = $false
+    $hash = $null
+    $handle = [System.IO.File]::Open($flipped, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        try { $hash = Expand-GzipStreamWithHash -Source $handle -Destination $tar }
+        catch { $threw = $true; Remove-PathNoFollow -Path $tar }
+    } finally { $handle.Dispose() }
+    if (-not $threw) {
+        Assert-True ($hash -cne $expected) 'a flipped byte changes the hash'
+        Remove-PathNoFollow -Path $tar
+    }
+    Assert-Equal $false (Test-Path -LiteralPath $tar) 'no unverified bytes stay for wsl --import'
+}
+
+Test-Case 'A-SPEED-1 a truncated gz fails before import and leaves no tar' {
+    $dir = New-TestDirectory 'speed-truncated'
+    $made = New-SpeedGzip -Directory $dir -Name 'image.tar.gz'
+    $expected = Get-FileSha256 -Path $made.path
+    $bytes = [System.IO.File]::ReadAllBytes($made.path)
+    $truncated = Join-Path $dir 'truncated.tar.gz'
+    [System.IO.File]::WriteAllBytes($truncated, $bytes[0..([int]($bytes.Length / 2))])
+    $tar = Join-Path $dir 'rootfs.tar'
+    $threw = $false
+    $hash = $null
+    $handle = [System.IO.File]::Open($truncated, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        try { $hash = Expand-GzipStreamWithHash -Source $handle -Destination $tar }
+        catch { $threw = $true; Remove-PathNoFollow -Path $tar }
+    } finally { $handle.Dispose() }
+    if (-not $threw) {
+        Assert-True ($hash -cne $expected) 'a truncated file hashes differently'
+        Remove-PathNoFollow -Path $tar
+    }
+    Assert-Equal $false (Test-Path -LiteralPath $tar) 'no partial tar stays for wsl --import'
+}
+
