@@ -153,10 +153,10 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         steps = re.findall(r"(?ms)^      - name: .*?(?=^      - |\Z)", self.source)
         run_steps = [step for step in steps if "run: |" in step]
         # Compile, the [Code] self-test (W14-D1, TASK-0097), the script tests, the screenshots
-        # (AC-F8), the real Exec job path (W14-D8), the DEC-0039 mDNS spike, and the installer-app
+        # (AC-F8), the real Exec job path (W14-D8), the DEC-0039 mDNS spike, the installer-app
         # host publish, bootstrap-stub compile, bootstrap-stub smoke run, Debug smoke-host publish
-        # and host smoke run.
-        self.assertEqual(len(run_steps), 11)
+        # and host smoke run, plus the installer-app end-to-end run (app-e2e).
+        self.assertEqual(len(run_steps), 12)
         for step in run_steps:
             with self.subTest(step=step.splitlines()[0]):
                 self.assertIn("shell: powershell\n", step)
@@ -170,7 +170,7 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         publish = self.source.split("Publish the Debug smoke host", 1)
         self.assertEqual(len(publish), 2)
         publish_body = publish[1].split("\n      - name:", 1)[0]
-        for text in ("-c Debug", "scripts\\setup-helper.ps1"):
+        for text in ("-c Debug", "scripts\\setup-helper.ps1", "scripts\\version.json"):
             with self.subTest(text=text):
                 self.assertIn(text, publish_body)
         # The smoke host is published self-contained single-file, the same shape the
@@ -186,8 +186,12 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
             "-Action state-check",
             "--mode=setup",
             "--selftest-screenshot",
+            "--remote-debugging-port=",
+            "smoke-text.mjs",
             "if ($process.ExitCode -ne 0)",
             "20480",
+            "smoke-text.json",
+            "Set up Slate Operations on this PC",
             "Get-Process -Name 'SlateOpsApp'",
             "Uninstall\\SlateOps",
         ):
@@ -238,6 +242,36 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         upload_body = upload[1].split("\n      - name:", 1)[0]
         self.assertIn("if: always()", upload_body)
         self.assertIn("name: installer-stub-smoke", upload_body)
+
+    def test_app_e2e_runs_the_real_host_through_every_screen(self) -> None:
+        # INTEGRATION-SPEC 7.3: its own elevated job (it writes the program folder and HKLM),
+        # pinned actions, read-only permissions, a 20-minute timeout. The script publishes
+        # the Debug host, stages scripts/version/payload/notices, serves contract fixtures
+        # only for the WSL/engine/destructive calls, drives the real screens through CDP
+        # and asserts per-screen DOM text; the upload with if: always() holds the DOM text
+        # JSON, PNGs and redacted host logs, never a secret.
+        job = self.source.split("\n  app-e2e:\n", 1)
+        self.assertEqual(len(job), 2, "the app-e2e job exists")
+        body = job[1]
+        self.assertIn("runs-on: windows-latest", body)
+        self.assertIn("timeout-minutes: 20", body)
+        for text in (
+            "npm ci --prefer-offline --no-audit --no-fund",
+            "npm run build",
+            "playwright install chromium",
+            "tests\\app-e2e.ps1",
+            "exit $LASTEXITCODE",
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, body)
+        upload = body.split("name: Upload the installer-app E2E DOM text, PNGs and host logs", 1)
+        self.assertEqual(len(upload), 2, "the app-e2e upload step exists")
+        upload_body = upload[1].split("\n  exec-path:\n", 1)[0].split("\n  mdns-spike:\n", 1)[0]
+        self.assertIn("if: always()", upload_body)
+        self.assertIn("name: installer-app-e2e", upload_body)
+        self.assertIn("app-e2e/artifacts", upload_body)
+        self.assertIn("if-no-files-found: error", upload_body)
+        self.assertIn("retention-days: 14", upload_body)
 
     def test_the_stub_forwards_the_selftest_screenshot_to_the_host(self) -> None:
         # The host reads --selftest-screenshot as a flag plus its PNG path

@@ -96,7 +96,9 @@ jobs:
           $smoke = Join-Path $env:GITHUB_WORKSPACE 'infra\windows\installer\app\host\src\SlateOpsApp\publish-smoke'
           # Program.cs needs scripts\ beside the exe; the self-test path reads the same folder.
           Copy-Item -Recurse -Force (Join-Path $env:GITHUB_WORKSPACE 'infra\windows\installer\scripts') (Join-Path $smoke 'scripts')
-          foreach ($need in @((Join-Path $smoke 'SlateOpsApp.exe'), (Join-Path $smoke 'scripts\setup-helper.ps1'))) {
+          # BuildServices reads scripts\version.json like a real run; the smoke stages a local one.
+          '{"schema_version":1,"version":"0.0.0"}' | Out-File -LiteralPath (Join-Path $smoke 'scripts\version.json') -Encoding ascii -NoNewline
+          foreach ($need in @((Join-Path $smoke 'SlateOpsApp.exe'), (Join-Path $smoke 'scripts\setup-helper.ps1'), (Join-Path $smoke 'scripts\version.json'))) {
             if (-not (Test-Path -LiteralPath $need)) { throw ('Missing staged file: {0}' -f $need) }
           }
       - name: "Run the host smoke: gate, first screen and screenshot"
@@ -125,9 +127,18 @@ jobs:
           if ($gate -notmatch '"code":"(safe|absent)"') { throw 'The state gate did not pass (expected safe or absent).' }
           Copy-Item -LiteralPath $gateOut (Join-Path $outDir 'state-check.json') -Force
           # To the first screen: presses nothing, answers nothing, closes itself after the shot.
+          # The selftest path now builds the same services as a real run (entry, version,
+          # StateCheckJson), so the screen must show real app text, not a blank page: while
+          # the window is up, the e2e CDP hook fetches the DOM text and asserts the s01
+          # title, and the PNG size gate below must pass on real content.
           $png = Join-Path $outDir 'host-first-screen.png'
+          $cdpPort = 19321
+          Write-SmokeLog 'text check: starting the CDP reader (it waits for the host)'
+          $nodeProcess = Start-Process -FilePath 'node' -ArgumentList @(
+            (Join-Path $env:GITHUB_WORKSPACE 'infra\windows\installer\app\e2e\smoke-text.mjs'),
+            "--cdp-port=$cdpPort", "--out=$outDir") -PassThru -NoNewWindow
           Write-SmokeLog 'host: starting to the first screen'
-          $process = Start-Process -FilePath (Join-Path $smoke 'SlateOpsApp.exe') -ArgumentList @('--mode=setup', '--selftest-screenshot', $png) -PassThru
+          $process = Start-Process -FilePath (Join-Path $smoke 'SlateOpsApp.exe') -ArgumentList @('--mode=setup', '--selftest-screenshot', $png, "--remote-debugging-port=$cdpPort") -PassThru
           $finished = $process.WaitForExit(180000)
           if (-not $finished) {
             try { $process.Kill() } catch { }
@@ -139,6 +150,16 @@ jobs:
           $size = (Get-Item -LiteralPath $png).Length
           Write-SmokeLog ('screenshot bytes: {0}' -f $size)
           if ($size -le 20480) { throw ('The screenshot is too small ({0} bytes).' -f $size) }
+          $nodeDone = $nodeProcess.WaitForExit(120000)
+          if (-not $nodeDone) {
+            try { $nodeProcess.Kill() } catch { }
+            throw 'The smoke text check did not finish in 2 minutes.'
+          }
+          Write-SmokeLog ('text check exit code: {0}' -f $nodeProcess.ExitCode)
+          if ($nodeProcess.ExitCode -ne 0) { throw 'The smoke DOM text did not show the s01 title.' }
+          $smokeText = Join-Path $outDir 'smoke-text.json'
+          if (-not (Test-Path -LiteralPath $smokeText)) { throw 'The smoke text check wrote no DOM text.' }
+          if ((Get-Content -LiteralPath $smokeText -Raw) -notmatch 'Set up Slate Operations on this PC') { throw 'The smoke DOM text has no s01 title.' }
           $left = @(Get-Process -Name 'SlateOpsApp' -ErrorAction SilentlyContinue)
           if ($left.Count -gt 0) {
             $left | Stop-Process -Force
@@ -417,3 +438,53 @@ jobs:
         run: |
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra\windows\installer\tests\mdns-spike.ps1
           exit $LASTEXITCODE
+
+  app-e2e:
+    # INTEGRATION-SPEC 7.3: the real host process with the real embedded UI on the
+    # elevated windows-latest runner, driven through the real screens with per-screen
+    # DOM text asserts. Faked only what needs WSL, the engine or a real PC: the
+    # Debug-only --e2e-fixtures replay plus the Debug-only --remote-debugging-port
+    # CDP hook (both compiled out of Release). Its own job, because it writes the
+    # program folder and HKLM, like a real install.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: infra/windows/installer/app/ui/package-lock.json
+      - name: Install the locked installer-UI dependencies
+        working-directory: infra/windows/installer/app/ui
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Build the installer UI (embedded by the host publish below)
+        working-directory: infra/windows/installer/app/ui
+        run: npm run build
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore the pinned Playwright browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~\AppData\Local\ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('infra/windows/installer/app/ui/package-lock.json') }}
+      - name: Install Playwright Chromium
+        working-directory: infra/windows/installer/app/ui
+        run: npm exec --no -- playwright install chromium
+      - name: Run the installer app end to end (setup, maintenance, update, uninstall)
+        shell: powershell
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra\windows\installer\tests\app-e2e.ps1
+          exit $LASTEXITCODE
+      - name: Upload the installer-app E2E DOM text, PNGs and host logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-app-e2e
+          path: ${{ runner.temp }}/app-e2e/artifacts
+          if-no-files-found: error
+          retention-days: 14
