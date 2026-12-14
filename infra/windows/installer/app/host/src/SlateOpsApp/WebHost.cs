@@ -153,7 +153,17 @@ internal sealed class WebHost : Form
         _userDataFolder = CreateUserDataFolder(Environment.ProcessId);
         try
         {
+#if DEBUG
+            // CI E2E only: the Debug-only --remote-debugging-port maps to
+            // WebView2 browser arguments bound to 127.0.0.1. The host's
+            // SanitizeWebView2Environment still strips env overrides above.
+            CoreWebView2EnvironmentOptions? e2eOptions = null;
+            if (DebugHooks.RemoteDebuggingPort is int e2ePort)
+                e2eOptions = new CoreWebView2EnvironmentOptions(DebugHooks.BuildRemoteDebuggingArgs(e2ePort));
+            _env = await CoreWebView2Environment.CreateAsync(null, _userDataFolder, e2eOptions);
+#else
             _env = await CoreWebView2Environment.CreateAsync(userDataFolder: _userDataFolder);
+#endif
         }
         catch
         {
