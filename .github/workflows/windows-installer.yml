@@ -237,7 +237,7 @@ jobs:
           $tempBefore = @(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter 'is-*.tmp' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
           $png = Join-Path $outDir 'stub-first-screen.png'
           Write-StubLog ('stub: starting {0} to the first screen' -f $stub)
-          $process = Start-Process -FilePath $stub -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '--mode=setup', '--selftest-screenshot', $png) -PassThru
+          $process = Start-Process -FilePath $stub -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/LOG=' + (Join-Path $outDir 'stub-inno.log')), '--mode=setup', '--selftest-screenshot', $png) -PassThru
           $seen = @()
           $deadline = [DateTime]::UtcNow.AddMilliseconds(180000)
           while (-not $process.HasExited) {
