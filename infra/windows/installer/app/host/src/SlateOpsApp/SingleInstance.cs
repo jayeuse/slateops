@@ -1,5 +1,7 @@
-// SingleInstance: one instance per mode (PROTOCOL.md section 1).
-// A second start focuses the first window and exits.
+// SingleInstance: one global mutex for all modes (PROTOCOL.md 10.1).
+// A setup M01 handoff running beside a separate --mode=maintenance would run
+// two Exec clients against one request slot, so the second start in any mode
+// focuses the first window instead.
 namespace SlateOpsApp;
 
 using System.Runtime.InteropServices;
@@ -7,14 +9,18 @@ using System.Runtime.Versioning;
 
 internal sealed class SingleInstance : IDisposable
 {
+    public const string GlobalMutexName = @"Local\SlateOpsApp";
+
     private Mutex? _mutex;
     private bool _owned;
 
-    public static string MutexName(AppMode mode) => $"SlateOpsApp-{mode}";
+    // The mode parameter stays so existing call sites compile; every mode
+    // shares the global mutex.
+    public static string MutexName(AppMode mode) => GlobalMutexName;
 
     public bool TryOwn(AppMode mode)
     {
-        _mutex = new Mutex(initiallyOwned: true, name: MutexName(mode), createdNew: out _owned);
+        _mutex = new Mutex(initiallyOwned: true, name: GlobalMutexName, createdNew: out _owned);
         return _owned;
     }
 

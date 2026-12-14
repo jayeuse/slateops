@@ -56,8 +56,9 @@
 ;
 ; Elevation: PrivilegesRequired=admin, matching the host's requireAdministrator manifest.
 ; The child inherits elevation, so no secret ever travels on a command line: only --mode
-; and --resume are forwarded from the stub command line (both validated against a fixed
-; allow-list), plus --setup-path with the stub's own path ({srcexe}). The Debug-only smoke
+; is forwarded from the stub command line (validated against a fixed allow-list), plus
+; --setup-path with the stub's own path ({srcexe}). --resume is never forwarded: resume
+; state comes from the helper entry only (PROTOCOL.md 10.1). The Debug-only smoke
 ; flag --selftest-screenshot is forwarded with its PNG path (Program.ScreenshotPath reads
 ; the flag plus the next argument; the Release host refuses it), so CI can prove the stub
 ; launches the app. Nothing else reaches the app command line: no secret or URL can leak
@@ -72,6 +73,10 @@
 #endif
 #ifndef ScriptsDir
   #define ScriptsDir "scripts"
+#endif
+
+#ifndef NoticesDir
+  #define NoticesDir "notices"
 #endif
 
 #if !FileExists(AddBackslash(AppDir) + "SlateOpsApp.exe")
@@ -123,6 +128,11 @@ SolidCompression=no
 Source: "{#AppDir}\SlateOpsApp.exe"; DestDir: "{tmp}\stage"; Flags: dontcopy
 Source: "{#ScriptsDir}\*.ps1"; DestDir: "{tmp}\stage\scripts"; Flags: dontcopy
 Source: "{#ScriptsDir}\lib\*.ps1"; DestDir: "{tmp}\stage\scripts\lib"; Flags: dontcopy
+; The host reads both texts from the app folder for app.notices (I-NOT-1).
+; The files come from the release packaging; payload-less smoke builds skip
+; them (skipifsourcedoesntexist), and the app tolerates their absence there.
+Source: "{#NoticesDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{tmp}\stage"; Flags: dontcopy skipifsourcedoesntexist
+Source: "{#NoticesDir}\SOURCE-OFFER.txt"; DestDir: "{tmp}\stage"; Flags: dontcopy skipifsourcedoesntexist
 #ifdef PayloadDir
 ; version.json lives next to the scripts, as Read-SetupVersion expects.
 Source: "{#PayloadDir}\version.json"; DestDir: "{tmp}\stage\scripts"; Flags: dontcopy
@@ -140,7 +150,6 @@ Source: "{#PayloadDir}\release-manifest.json.sigstore.json"; DestDir: "{tmp}\sta
 [Code]
 const
   BOOT_MODE_PREFIX = '--mode=';
-  BOOT_RESUME_FLAG = '--resume';
   BOOT_SETUP_PREFIX = '--setup-path=';
   { The Debug smoke flag takes its PNG path as the next argument, exactly as the host
     reads it (Program.ScreenshotPath); the Release host refuses it. }
@@ -165,28 +174,29 @@ begin
   end;
 end;
 
-{ Accept only --mode=<setup|update|maintenance|uninstall>, --resume and --setup-path.
+{ Accepts only --mode=<setup|update|maintenance|uninstall> and --setup-path.
   --selftest-screenshot is accepted with its PNG path as the next argument (Debug smoke
-  only; the Release host refuses it). Anything else, including --dev-url (Debug-only)
-  and any other unknown argument, is ignored and never reaches the app command line, so
-  no secret or URL can leak through the stub. The stub always sets --setup-path itself
-  from its own file below. A double-click with no arguments is a plain setup run.
+  only; the Release host refuses it). --resume is ignored: resume state comes from the
+  helper entry only (PROTOCOL.md 10.1), and the host refuses the flag. Anything else,
+  including --dev-url (Debug-only) and any other unknown argument, is ignored and never
+  reaches the app command line, so no secret or URL can leak through the stub. The stub
+  always sets --setup-path itself from its own file below. A double-click with no
+  arguments is a plain setup run.
   Mirrors the host Cli rules: --mode is required unless there are no arguments at all,
-  --resume and --setup-path are only valid with setup. }
-function BootParseArgs(var Mode: String; var Resume: Boolean; var ShotPath: String): Boolean;
+  --setup-path is only valid with setup. }
+function BootParseArgs(var Mode: String; var ShotPath: String): Boolean;
 var
   I: Integer;
   S, V: String;
 begin
   Mode := '';
-  Resume := False;
   ShotPath := '';
   Result := False;
   for I := 1 to ParamCount do
   begin
     S := ParamStr(I);
-    if S = BOOT_RESUME_FLAG then
-      Resume := True
+    if S = '--resume' then
+      S := S { ignored: resume state comes from the helper entry only }
     else if Pos(BOOT_SETUP_PREFIX, S) = 1 then
       S := S { ignored: the stub sets setup-path from its own file below }
     else if Pos(BOOT_MODE_PREFIX, S) = 1 then
@@ -216,8 +226,6 @@ begin
     end;
     Exit;
   end;
-  if Resume and (Mode <> 'setup') then
-    Exit;
   Result := True;
 end;
 
@@ -243,6 +251,23 @@ begin
     RaiseException('Cannot stage SlateOpsApp.exe');
   ExtractTemporaryFiles('{tmp}\stage\scripts\*.ps1');
   ExtractTemporaryFiles('{tmp}\stage\scripts\lib\*.ps1');
+  { The notices are optional in payload-less smoke builds (skipifsourcedoesntexist
+    above): a missing staged file raises here, so each extract is guarded the
+    same way BootCleanup guards its deletes. }
+  try
+    ExtractTemporaryFile('THIRD-PARTY-NOTICES.txt');
+    if not RenameFile(ExpandConstant('{tmp}\THIRD-PARTY-NOTICES.txt'),
+        BootStageDir + '\THIRD-PARTY-NOTICES.txt') then
+      RaiseException('Cannot stage THIRD-PARTY-NOTICES.txt');
+  except
+  end;
+  try
+    ExtractTemporaryFile('SOURCE-OFFER.txt');
+    if not RenameFile(ExpandConstant('{tmp}\SOURCE-OFFER.txt'),
+        BootStageDir + '\SOURCE-OFFER.txt') then
+      RaiseException('Cannot stage SOURCE-OFFER.txt');
+  except
+  end;
 #ifdef PayloadDir
   ExtractTemporaryFile('version.json');
   FlatVersion := ExpandConstant('{tmp}\version.json');
@@ -257,14 +282,13 @@ end;
 function InitializeSetup(): Boolean;
 var
   Mode: String;
-  Resume: Boolean;
   ShotPath: String;
   AppPath, AppArgs: String;
   WaitCode: Integer;
 begin
   Result := False;
   BootStageDir := ExpandConstant('{tmp}\stage');
-  if not BootParseArgs(Mode, Resume, ShotPath) then
+  if not BootParseArgs(Mode, ShotPath) then
     BootHalt(2);
   try
     BootExtractStage;
@@ -279,8 +303,6 @@ begin
     BootHalt(2);
   end;
   AppArgs := '--mode=' + Mode;
-  if Resume then
-    AppArgs := AppArgs + ' --resume';
   { The helper's Register-SetupResume needs the original setup file, and the per-run
     stage folder is deleted on exit: the stub passes its own path to the app, which
     forwards it to the helper as -SetupPath. The smoke PNG path is forwarded only when

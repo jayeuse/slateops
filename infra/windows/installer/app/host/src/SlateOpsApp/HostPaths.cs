@@ -22,4 +22,10 @@ internal static class HostPaths
         Directory.CreateDirectory(runDir);
         return Path.Combine(runDir, $"{prefix}-{id}.json");
     }
+
+    // A helper result file outside any run folder: the state-check runs once
+    // with the provisional runId before the routed runId, run folder and log
+    // exist (spec 3.2). Still inside the helper root, deleted after reading.
+    public static string ScratchFileFor(string helperRoot, string id) =>
+        Path.Combine(helperRoot, $"state-check-{id}.json");
 }

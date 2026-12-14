@@ -44,6 +44,11 @@ internal static class Limits
     public const int UDataSec = 660;
     public const int UWindowsSec = 180;
     public const int UReportSec = 300;
+    // Maintenance.iss:1356-1363. The setup-removal phases (AC-W8, spec 7.2 I-SET-7).
+    public const int RemoveStepMs = 20000;
+    public const int RemoveDataMs = 150000;
+    public const int RemoveFeaturesMs = 200000;
+    public const int RemoveWindowsMs = 90000;
     // Maintenance.iss: idle/status wait between polls.
     public const int UpdateWaitMs = 30000;
 

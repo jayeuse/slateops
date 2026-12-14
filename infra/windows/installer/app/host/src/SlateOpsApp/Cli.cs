@@ -1,10 +1,22 @@
-// Cli: PROTOCOL.md section 1.
-// SlateOpsApp.exe --mode=setup|update|maintenance|uninstall [--resume] [--setup-path=<file>] [--dev-url=<url>]
+// Cli: PROTOCOL.md section 1 with v2 10.1 (--resume removed, --from-copy
+// for the uninstall self-delete) and the Debug-only E2E switches (spec R7).
+// SlateOpsApp.exe --mode=setup|update|maintenance|uninstall [--from-copy]
+//   [--setup-path=<file>] [--dev-url=<url>]
 namespace SlateOpsApp;
 
 public enum AppMode { Setup, Update, Maintenance, Uninstall }
 
-internal sealed record CliOptions(AppMode Mode, bool Resume, string SetupPath, string? DevUrl);
+internal sealed class CliOptions
+{
+    public required AppMode Mode { get; init; }
+    public string SetupPath { get; init; } = "";
+    public string? DevUrl { get; init; }
+    public bool FromCopy { get; init; }
+#if DEBUG
+    public string? E2eFixturesDir { get; init; }
+    public int? RemoteDebuggingPort { get; init; }
+#endif
+}
 
 internal static class Cli
 {
@@ -19,9 +31,13 @@ internal static class Cli
     {
         error = "";
         AppMode? mode = null;
-        var resume = false;
         var setupPath = "";
+        var fromCopy = false;
         string? devUrl = null;
+#if DEBUG
+        string? e2eFixtures = null;
+        int? remotePort = null;
+#endif
         foreach (var arg in args)
         {
             if (arg.StartsWith("--mode=", StringComparison.Ordinal))
@@ -37,9 +53,9 @@ internal static class Cli
                 };
                 if (mode is null) { error = "unknown mode"; return null; }
             }
-            else if (arg == "--resume")
+            else if (arg == "--from-copy")
             {
-                resume = true;
+                fromCopy = true;
             }
             else if (arg.StartsWith("--setup-path=", StringComparison.Ordinal))
             {
@@ -61,6 +77,16 @@ internal static class Cli
                 return null;
 #endif
             }
+#if DEBUG
+            else if (DebugHooks.TryParseE2eFixtures(arg, out var dir))
+            {
+                e2eFixtures = dir;
+            }
+            else if (DebugHooks.TryParseRemoteDebuggingPort(arg, out var port))
+            {
+                remotePort = port;
+            }
+#endif
             else if (arg == "--selftest-screenshot")
             {
                 // Handled by Program before Parse; never reaches here.
@@ -69,13 +95,25 @@ internal static class Cli
             }
             else
             {
+                // --resume included: resume state comes from entry only
+                // (PROTOCOL.md 10.1), so the flag is refused, not ignored.
                 error = "unknown argument";
                 return null;
             }
         }
         if (mode is null) { error = "--mode is required"; return null; }
-        if (resume && mode is not AppMode.Setup) { error = "--resume is only for setup"; return null; }
         if (setupPath != "" && mode is not AppMode.Setup) { error = "--setup-path is only for setup"; return null; }
-        return new CliOptions(mode.Value, resume, setupPath, devUrl);
+        if (fromCopy && mode is not AppMode.Uninstall) { error = "--from-copy is only for uninstall"; return null; }
+        return new CliOptions
+        {
+            Mode = mode.Value,
+            SetupPath = setupPath,
+            DevUrl = devUrl,
+            FromCopy = fromCopy,
+#if DEBUG
+            E2eFixturesDir = e2eFixtures,
+            RemoteDebuggingPort = remotePort,
+#endif
+        };
     }
 }

@@ -38,4 +38,13 @@ internal static class InstallState
         catch { }
         return "";
     }
+
+    // The installed program's DisplayVersion from the uninstall key (then the
+    // legacy Inno key, like Get-InstalledProgram), or "" when none is
+    // installed. The registry root is injectable so unit tests use the memory
+    // store (spec 3.1: installedVersion).
+    public static string InstalledVersion(IRegistryStore registry) =>
+        registry.GetString(Registration.UninstallKeyPath, "DisplayVersion")
+            ?? registry.GetString(ProgramFolder.LegacyUninstallKeyPath, "DisplayVersion")
+            ?? "";
 }

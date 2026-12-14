@@ -247,7 +247,7 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         self.assertIn("BOOT_SCREENSHOT_FLAG = '--selftest-screenshot';", source)
         self.assertIn("ShotPath", source)
         self.assertIn("--selftest-screenshot", source.split("AppArgs :=", 1)[1])
-        self.assertIn("BootParseArgs(Mode, Resume, ShotPath)", source)
+        self.assertIn("BootParseArgs(Mode, ShotPath)", source)
 
     def test_the_stub_creates_the_stage_folder_before_it_moves_the_host_into_it(self) -> None:
         # ExtractTemporaryFile drops the exe flat in {tmp}; RenameFile into {tmp}\\stage

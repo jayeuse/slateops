@@ -1,4 +1,5 @@
-// Cli tests (PROTOCOL.md A-HOST acceptance: exit codes 0-4, --mode, --resume, --dev-url).
+// Cli tests: PROTOCOL.md v2 10.1 (--resume removed, --from-copy for uninstall,
+// no version literal in host source) plus the section 1 rules that stay.
 using SlateOpsApp;
 
 public sealed class CliTests
@@ -20,7 +21,6 @@ public sealed class CliTests
         var options = Cli.Parse([$"--mode={mode}"], out _);
         Assert.NotNull(options);
         Assert.Equal(expected, options.Mode);
-        Assert.False(options.Resume);
     }
 
     [Fact]
@@ -30,11 +30,12 @@ public sealed class CliTests
     }
 
     [Fact]
-    public void ResumeOnlyForSetup()
+    public void ResumeIsRemoved()
     {
-        var options = Cli.Parse(["--mode=setup", "--resume"], out _);
-        Assert.NotNull(options);
-        Assert.True(options!.Resume);
+        // PROTOCOL v2 10.1: resume state comes from entry only. The stub no
+        // longer forwards --resume, and the host refuses it.
+        Assert.Null(Cli.Parse(["--mode=setup", "--resume"], out var error));
+        Assert.Equal("unknown argument", error);
         Assert.Null(Cli.Parse(["--mode=maintenance", "--resume"], out _));
     }
 
@@ -44,9 +45,20 @@ public sealed class CliTests
         var options = Cli.Parse(["--mode=setup", @"--setup-path=D:\SlateOpsSetup.exe"], out _);
         Assert.NotNull(options);
         Assert.Equal(@"D:\SlateOpsSetup.exe", options!.SetupPath);
-        // The flag is setup-only, like --resume.
+        // The flag is setup-only, like before.
         Assert.Null(Cli.Parse(["--mode=maintenance", @"--setup-path=D:\SlateOpsSetup.exe"], out _));
         Assert.Null(Cli.Parse(["--mode=setup", "--setup-path=not-a-path"], out _));
+    }
+
+    [Fact]
+    public void FromCopyIsUninstallOnly()
+    {
+        // Spec 6.3: --from-copy marks the relaunch from the protected temp copy.
+        var options = Cli.Parse(["--mode=uninstall", "--from-copy"], out _);
+        Assert.NotNull(options);
+        Assert.Null(Cli.Parse(["--mode=setup", "--from-copy"], out _));
+        Assert.Null(Cli.Parse(["--mode=maintenance", "--from-copy"], out _));
+        Assert.Null(Cli.Parse(["--mode=update", "--from-copy"], out _));
     }
 
     [Fact]
@@ -65,6 +77,39 @@ public sealed class CliTests
         Assert.Equal(4, ExitCodes.StateUnsafe);
     }
 
+    [Fact]
+    public void NoVersionLiteralInHostSource()
+    {
+        // I-INIT-1, break D4: the version comes from scripts\version.json at
+        // runtime. A literal 1.0.1 anywhere under host src is a defect.
+        var src = HostSrcDir();
+        var hits = new List<string>();
+        foreach (var file in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
+        {
+            string text;
+            try { text = File.ReadAllText(file); }
+            catch { continue; }
+            if (text.Contains("1.0.1", StringComparison.Ordinal))
+                hits.Add(Path.GetRelativePath(src, file));
+        }
+        Assert.True(hits.Count == 0, "version literals in host src: " + string.Join(", ", hits));
+    }
+
+    internal static string HostSrcDir()
+    {
+        // The host src dir is a fixed relative path below an ancestor of the
+        // test binaries, in both the repo and CI checkouts.
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, "app", "host", "src", "SlateOpsApp");
+            if (File.Exists(Path.Combine(candidate, "SlateOpsApp.csproj")))
+                return candidate;
+            dir = dir.Parent;
+        }
+        throw new InvalidOperationException("host src dir not found");
+    }
+
 #if DEBUG
     [Fact]
     public void DevUrlAcceptedOnLoopbackInDebug()
@@ -74,12 +119,35 @@ public sealed class CliTests
         Assert.Equal("http://localhost:5173/", options!.DevUrl);
         Assert.Null(Cli.Parse(["--mode=setup", "--dev-url=https://example.com/"], out _));
     }
+
+    [Fact]
+    public void DebugHooksParseAsDataOnly()
+    {
+        // Spec R7/7.3: the E2E switches parse in Debug and change nothing else.
+        var options = Cli.Parse(
+            ["--mode=setup", "--e2e-fixtures=C:\\fixtures", "--remote-debugging-port=9222"], out _);
+        Assert.NotNull(options);
+        Assert.Equal(AppMode.Setup, options!.Mode);
+        Assert.Equal(@"C:\fixtures", options.E2eFixturesDir);
+        Assert.Equal(9222, options.RemoteDebuggingPort);
+        Assert.Null(Cli.Parse(["--mode=setup", "--remote-debugging-port=0"], out _));
+        Assert.Null(Cli.Parse(["--mode=setup", "--remote-debugging-port=abc"], out _));
+    }
 #else
     [Fact]
     public void DevUrlRejectedInRelease()
     {
         Assert.Null(Cli.Parse(["--mode=setup", "--dev-url=http://localhost:5173/"], out var error));
         Assert.Equal("dev-url is Debug-only", error);
+    }
+
+    [Fact]
+    public void ReleaseRejectsDebugHooks()
+    {
+        // Spec R7: no E2E switch or DebugHooks type in Release.
+        Assert.Null(Cli.Parse(["--mode=setup", "--e2e-fixtures=C:\\fixtures"], out _));
+        Assert.Null(Cli.Parse(["--mode=setup", "--remote-debugging-port=9222"], out _));
+        Assert.Null(Type.GetType("SlateOpsApp.DebugHooks"));
     }
 #endif
 }

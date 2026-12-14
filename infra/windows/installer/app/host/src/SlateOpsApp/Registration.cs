@@ -6,6 +6,116 @@
 namespace SlateOpsApp;
 
 using Microsoft.Win32;
+using System.Runtime.InteropServices;
+
+public interface IRegistration
+{
+    void Apply(string phase, string programFolder, string version, string label);
+}
+
+public interface IShortcutWriter
+{
+    void WriteShortcut(string path, string target, string arguments);
+    void Delete(string path);
+}
+
+public sealed class WindowsShortcutWriter : IShortcutWriter
+{
+    public void WriteShortcut(string path, string target, string arguments)
+    {
+        Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null) throw new InvalidOperationException("no shell for shortcuts");
+        dynamic shell = Activator.CreateInstance(shellType)!;
+        try
+        {
+            dynamic link = shell.CreateShortcut(path);
+            try
+            {
+                link.TargetPath = target;
+                link.Arguments = arguments;
+                link.Save();
+            }
+            finally { Marshal.FinalReleaseComObject(link); }
+        }
+        finally { Marshal.FinalReleaseComObject(shell); }
+    }
+
+    public void Delete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch { }
+    }
+}
+
+// IRegistration over injectable stores (spec 6.2 step 5, 6.3 step 4d).
+// The static Registration below keeps its behavior for existing callers.
+public sealed class RegistrationApplier : IRegistration
+{
+    private readonly IRegistryStore _registry;
+    private readonly IShortcutWriter _shortcuts;
+    private readonly string _programsDir;
+    private readonly string _desktopDir;
+
+    public RegistrationApplier(
+        IRegistryStore? registry = null,
+        IShortcutWriter? shortcuts = null,
+        string? programsDir = null,
+        string? desktopDir = null)
+    {
+        _registry = registry ?? new WindowsRegistryStore();
+        _shortcuts = shortcuts ?? new WindowsShortcutWriter();
+        _programsDir = programsDir ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
+        _desktopDir = desktopDir ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+    }
+
+    // phase in install|update|uninstall (PROTOCOL.md section 5). Install and
+    // update write the key and the shortcuts; uninstall removes exactly those.
+    // The legacy Inno key is never touched here (spec 6.4).
+    public void Apply(string phase, string programFolder, string version, string label)
+    {
+        if (phase is not ("install" or "update" or "uninstall"))
+            throw new ArgumentException("A phase of install, update or uninstall is required.", nameof(phase));
+        if (phase == "uninstall")
+        {
+            _registry.DeleteKeyTree(Registration.UninstallKeyPath);
+            RemoveShortcuts();
+            return;
+        }
+        var values = Registration.ValuesFor(programFolder, version);
+        _registry.WriteKey(Registration.UninstallKeyPath, new Dictionary<string, object>
+        {
+            ["DisplayName"] = Registration.DisplayName,
+            ["DisplayVersion"] = values.DisplayVersion,
+            ["DisplayIcon"] = values.DisplayIcon,
+            ["Publisher"] = Registration.Publisher,
+            ["InstallLocation"] = values.InstallLocation,
+            ["UninstallString"] = values.UninstallString,
+            ["ModifyPath"] = values.ModifyPath,
+            ["NoModify"] = 0,
+            ["NoRepair"] = 1,
+        });
+        CreateShortcuts(programFolder, label);
+    }
+
+    private void CreateShortcuts(string programFolder, string hostLabel)
+    {
+        _shortcuts.WriteShortcut(
+            Path.Combine(_programsDir, Registration.SettingsShortcut + ".lnk"),
+            Path.Combine(programFolder, "SlateOpsApp.exe"),
+            "--mode=maintenance");
+        var url = Registration.DesktopUrlFileText(hostLabel);
+        if (url is null)
+            return;
+        File.WriteAllText(Path.Combine(_desktopDir, "Slate Operations.url"),
+            url, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    private void RemoveShortcuts()
+    {
+        _shortcuts.Delete(Path.Combine(_programsDir, Registration.SettingsShortcut + ".lnk"));
+        _shortcuts.Delete(Path.Combine(_desktopDir, "Slate Operations.url"));
+    }
+}
 
 internal static class Registration
 {
