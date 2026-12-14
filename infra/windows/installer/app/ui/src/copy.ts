@@ -796,6 +796,11 @@ const COPY: Record<string, string> = {
 
 export type CopyKey = keyof typeof COPY;
 
+/** True when key names a Copy.iss string (used for sub-step line lookup). */
+export function hasCopy(key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(COPY, key);
+}
+
 /** Format a copy string: %1..%3 replaced, %n becomes a newline. */
 export function msg(key: string, a?: string, b?: string, c?: string): string {
   let out: string = COPY[key] ?? key;

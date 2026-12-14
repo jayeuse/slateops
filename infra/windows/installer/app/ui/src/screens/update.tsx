@@ -44,6 +44,7 @@ export function UpdateScreens(): ReactNode {
       title={msg("m05_title")}
       subtitle={msg("m05_subtitle", installed, next)}
       version={init.version}
+      busy={running}
       onCancel={
         phase === "idle" || phase === "rolled_back"
           ? () => {
@@ -54,10 +55,10 @@ export function UpdateScreens(): ReactNode {
       primary={
         running
           ? {
-              label: msg("btn_cancel"),
-              onClick: () => {
-                client.execCancel(str(seed, "jobId", "job-update-1")).catch(() => undefined);
-              },
+              label: "Updating…",
+              disabled: true,
+              disabledReason: msg("m05_people"),
+              onClick: () => undefined,
             }
           : phase === "idle"
             ? {

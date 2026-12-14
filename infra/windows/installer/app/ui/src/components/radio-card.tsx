@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { msg } from "../copy";
 
 export interface RadioOption {
   value: string;
@@ -8,7 +7,6 @@ export interface RadioOption {
   checked: boolean;
   disabled?: boolean;
   disabledReason?: string;
-  recommended?: boolean;
 }
 
 /**
@@ -45,12 +43,7 @@ export function RadioCard({ options, name, onChange }: { options: RadioOption[];
               {selected ? <span className="size-2 rounded-full bg-primary" /> : null}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-semibold">
-                {option.title}
-                {option.recommended === true ? (
-                  <span className="ml-2 text-xs font-medium text-muted-foreground">({msg("s02_recommended")})</span>
-                ) : null}
-              </span>
+              <span className="text-sm font-semibold">{option.title}</span>
               <span className={`text-sm ${selected ? "" : "text-muted-foreground"}`}>{option.description}</span>
               {option.disabled === true && option.disabledReason !== undefined ? (
                 <span className="text-xs text-muted-foreground">{option.disabledReason}</span>

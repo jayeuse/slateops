@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppContext, resolveScreen, seedOf } from "./app-context";
+import { AppContext, resolveScreen, seedOf, type CheckItemState } from "./app-context";
 import { themeFromQuery } from "./ipc/host";
 import type { AppInit, HostClient } from "./ipc/client";
 
@@ -11,6 +11,8 @@ export function AppProvider({ client, init, children }: { client: HostClient; in
   const [screen, setScreen] = useState(() => resolveScreen(init));
   const [theme, setTheme] = useState<"light" | "dark">(() => themeFromQuery() ?? init.theme);
   const [pendingPassword, setPendingPassword] = useState<string | null>(null);
+  const [lastCheck, setLastCheck] = useState<CheckItemState[] | null>(null);
+  const [keptInstall, setKeptInstall] = useState<{ name: string; version: string; keptOn: string } | null>(null);
   const seed = useMemo(() => seedOf(init), [init]);
 
   useEffect(() => {
@@ -29,8 +31,8 @@ export function AppProvider({ client, init, children }: { client: HostClient; in
   }, []);
 
   const state = useMemo(
-    () => ({ client, init, seed, screen, go, theme, pendingPassword, setPendingPassword }),
-    [client, init, seed, screen, go, theme, pendingPassword],
+    () => ({ client, init, seed, screen, go, theme, pendingPassword, setPendingPassword, lastCheck, setLastCheck, keptInstall, setKeptInstall }),
+    [client, init, seed, screen, go, theme, pendingPassword, lastCheck, keptInstall],
   );
   return <AppContext.Provider value={state}>{children}</AppContext.Provider>;
 }

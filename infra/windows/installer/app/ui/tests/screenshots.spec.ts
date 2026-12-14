@@ -3,8 +3,10 @@ import { SCENARIOS, scenarioNames } from "../src/ipc/scenarios";
 
 // Every scenario and state in Light and Dark, at 1040x720 and 880x620,
 // at 100/125/150% scale. Fails on: horizontal overflow or clipped text, any
-// non-local network request, console errors, a filled-button count other
-// than one, a spacing value off the 4-point grid, or a missing focus ring.
+// non-local network request, console errors, the filled-button rule (D3),
+// a spacing value off the 4-point grid, a missing focus ring, wrapped
+// button labels (D7), a disabled primary without a visible reason (D6),
+// or active text-overflow ellipsis (D1).
 
 const THEMES = ["light", "dark"] as const;
 const SIZES = [
@@ -13,22 +15,65 @@ const SIZES = [
 ];
 const DPIS = [1, 1.25, 1.5];
 
-const FILLED: Record<string, string[]> = {
-  light: ["rgb(37, 99, 235)", "rgb(217, 45, 32)"],
-  dark: ["rgb(110, 162, 255)", "rgb(255, 138, 122)"],
+const FILLED_PRIMARY: Record<string, string> = {
+  light: "rgb(37, 99, 235)",
+  dark: "rgb(110, 162, 255)",
+};
+const FILLED_DANGER: Record<string, string> = {
+  light: "rgb(217, 45, 32)",
+  dark: "rgb(255, 138, 122)",
 };
 
-async function audit(page: Page, theme: "light" | "dark"): Promise<string[]> {
-  const filled = FILLED[theme] ?? [];
-  const failures: string[] = await page.evaluate((wanted) => {
+interface AuditInput {
+  primary: string;
+  danger: string;
+  screen: string;
+}
+
+async function audit(page: Page, theme: "light" | "dark", screen: string): Promise<string[]> {
+  const failures: string[] = await page.evaluate(({ primary, danger, screen: screenName }: AuditInput) => {
     const problems: string[] = [];
-    // One filled primary button per screen.
-    const buttons = [...document.querySelectorAll("button")].filter((b) => {
+    const visible = (b: Element): boolean => {
       const rect = b.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
-    });
-    const filledCount = buttons.filter((b) => wanted.includes(getComputedStyle(b).backgroundColor)).length;
-    if (filledCount !== 1) problems.push(`filled buttons: ${String(filledCount)} (want 1)`);
+    };
+    // D3: busy screens show zero *enabled* filled buttons plus one disabled
+    // work-labelled primary with a visible reason; other screens show
+    // exactly one filled button (primary, or danger only on u02).
+    const busy = document.querySelector('[data-busy="true"]') !== null;
+    const buttons = [...document.querySelectorAll("button")].filter(visible);
+    const bg = (b: Element): string => getComputedStyle(b).backgroundColor;
+    const inert = (b: HTMLButtonElement): boolean =>
+      b.disabled || b.getAttribute("aria-disabled") === "true";
+    const filledPrimary = buttons.filter((b) => bg(b) === primary);
+    const filledDanger = buttons.filter((b) => bg(b) === danger);
+    if (busy) {
+      const enabledFilled = buttons.filter((b) => !inert(b) && (bg(b) === primary || bg(b) === danger));
+      if (enabledFilled.length !== 0) {
+        problems.push(`busy screen has enabled filled buttons: ${String(enabledFilled.length)}`);
+      }
+      const workButtons = buttons.filter(
+        (b) => inert(b) && bg(b) === primary && b.getAttribute("data-variant") === "primary",
+      );
+      if (workButtons.length !== 1) {
+        problems.push(`busy screen disabled primaries: ${String(workButtons.length)} (want 1)`);
+      }
+    } else if (screenName === "u02") {
+      if (filledDanger.length !== 1 || filledPrimary.length !== 0) {
+        problems.push(`u02 filled: primary ${String(filledPrimary.length)}, danger ${String(filledDanger.length)}`);
+      }
+    } else if (filledPrimary.length !== 1 || filledDanger.length !== 0) {
+      problems.push(`filled buttons: primary ${String(filledPrimary.length)}, danger ${String(filledDanger.length)} (want 1 primary)`);
+    }
+    // D6: every disabled primary links a describedby target with visible text.
+    for (const b of buttons) {
+      if (!inert(b) || getComputedStyle(b).backgroundColor !== primary) continue;
+      const described = b.getAttribute("aria-describedby");
+      const target = described === null ? null : document.getElementById(described);
+      if (target === null || target.textContent.trim() === "") {
+        problems.push("disabled primary without a visible reason");
+      }
+    }
     // 4-point grid on padding, margin, gap and heights.
     const px = (v: string): number | null => (v.endsWith("px") ? Number.parseFloat(v) : null);
     const onGrid = (n: number): boolean => Math.abs(n / 4 - Math.round(n / 4)) < 0.01;
@@ -61,19 +106,31 @@ async function audit(page: Page, theme: "light" | "dark"): Promise<string[]> {
         if (n !== null && !onGrid(n)) problems.push(`${tag}.height=${raw}`);
       }
     }
-    // No horizontal overflow and no clipped text.
+    // D1: no horizontal overflow or clipped text anywhere in main, and no
+    // active text-overflow ellipsis (log wells may opt out explicitly).
     const root = document.scrollingElement;
     if (root !== null && root.scrollWidth > window.innerWidth + 1) {
       problems.push(`page overflow: scrollWidth ${String(root.scrollWidth)} > ${String(window.innerWidth)}`);
     }
-    for (const el of document.querySelectorAll("main h1, main h2, main p, main li, main button, main label")) {
+    for (const el of document.querySelectorAll("main *")) {
       if (!(el instanceof HTMLElement)) continue;
+      if (el.closest("[data-allow-overflow]") !== null) continue;
       if (el.scrollWidth > el.clientWidth + 1) {
         problems.push(`clipped: <${el.tagName.toLowerCase()}> "${el.textContent.slice(0, 40)}"`);
       }
+      const cs = getComputedStyle(el);
+      if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1 && el.closest("[data-allow-ellipsis]") === null) {
+        problems.push(`ellipsized: <${el.tagName.toLowerCase()}> "${el.textContent.slice(0, 40)}"`);
+      }
+    }
+    // D7: no button label wraps; a wrapped label overflows its fixed height.
+    for (const b of buttons) {
+      if (b.scrollHeight > b.clientHeight + 1) {
+        problems.push(`wrapped button: "${b.textContent.slice(0, 40)}"`);
+      }
     }
     return [...new Set(problems)].slice(0, 12);
-  }, filled);
+  }, { primary: FILLED_PRIMARY[theme] ?? "", danger: FILLED_DANGER[theme] ?? "", screen });
   return failures;
 }
 
@@ -109,7 +166,7 @@ for (const name of scenarioNames()) {
           });
           await page.goto(`/?mock=${name}&theme=${theme}&dpi=${String(dpi)}`);
           await page.waitForTimeout(900);
-          const problems = await audit(page, theme);
+          const problems = await audit(page, theme, scenario.screen);
           // Visible focus ring on the keyboard path.
           let focusRing = false;
           for (let i = 0; i < 30 && !focusRing; i += 1) {

@@ -29,7 +29,7 @@ export function StepRail({ steps, version }: { steps: RailStep[]; version: strin
       <div className="flex items-center gap-2">
         <ProductMark />
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-semibold">Slate Operations</span>
+          <span className="text-sm font-semibold leading-tight">Slate Operations</span>
           <span className="text-xs text-muted-foreground">{version}</span>
         </div>
       </div>
@@ -38,11 +38,16 @@ export function StepRail({ steps, version }: { steps: RailStep[]; version: strin
           <li
             key={step.name}
             aria-current={step.state === "active" ? "step" : undefined}
-            className={`flex items-center gap-2 rounded-md px-2 py-2 text-sm ${
-              step.state === "active" ? "bg-tint-selected font-semibold text-action-text underline" : ""
+            className={`flex items-center gap-2 rounded-md border px-2 py-2 text-sm ${
+              step.state === "active"
+                ? "border-border bg-surface-raised font-semibold text-ink shadow-md"
+                : "border-transparent"
             } ${step.state === "upcoming" ? "text-muted-foreground" : ""}`}
           >
-            <span aria-hidden className="flex size-4 items-center justify-center text-xs font-semibold">
+            <span
+              aria-hidden
+              className={`flex size-4 items-center justify-center text-xs font-semibold ${step.state === "active" ? "text-action-text" : ""}`}
+            >
               {step.state === "done" ? msg("strip_done_mark") : String(index + 1)}
             </span>
             <span>{step.name}</span>

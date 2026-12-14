@@ -26,16 +26,23 @@ function bool(seed: Record<string, unknown>, key: string, fallback: boolean): bo
   return typeof v === "boolean" ? v : fallback;
 }
 
-function MaintPage({ title, children, onClose }: { title: string; children: ReactNode; onClose?: () => void }): ReactNode {
-  const { init } = useApp();
+function trustUrl(seed: Record<string, unknown>): string {
+  const direct = str(seed, "url", "");
+  if (direct !== "") return direct;
+  const host = str(seed, "address", "https://riverside-learning.local").replace(/^https?:\/\//, "");
+  return `http://${host}/trust`;
+}
+
+function MaintPage({ title, children, onClose, busy = false }: { title: string; children: ReactNode; onClose?: () => void; busy?: boolean }): ReactNode {
+  const { init, seed } = useApp();
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" data-busy={busy ? "true" : undefined}>
       <main className="min-h-0 flex-1 overflow-y-auto p-5" aria-label={title}>
         <div className="mx-auto flex max-w-160 flex-col gap-4">
           <header className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1">
               <h1>{title}</h1>
-              <p className="text-sm text-muted-foreground">{msg("m01_subtitle", init.version, msg("m01_running"))}</p>
+              <p className="text-sm text-muted-foreground">{msg("m01_subtitle", init.version, str(seed, "address", "https://riverside-learning.local"))}</p>
             </div>
             {onClose !== undefined ? (
               <Button variant="ghost" onClick={onClose}>
@@ -66,12 +73,10 @@ function ActionCard({
   return (
     <Card>
       <CardBody>
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-sm font-semibold">{title}</span>
-            <span className="text-sm text-muted-foreground">{hint}</span>
-          </div>
-          <Button variant="secondary" size="sm" disabled={disabled} onClick={onAction}>
+        <div className="flex flex-col items-start gap-2">
+          <span className="text-sm font-semibold">{title}</span>
+          <span className="text-sm text-muted-foreground">{hint}</span>
+          <Button variant="secondary" disabled={disabled} onClick={onAction} className="whitespace-nowrap">
             {action}
           </Button>
         </div>
@@ -144,14 +149,14 @@ function MaintHome({ go }: { go: (s: string) => void }): ReactNode {
         </CardBody>
       </Card>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <ActionCard title={msg("m01_code")} hint={msg("m01_code_hint")} action={msg("m01_code")} onAction={() => { go("m01-code"); }} />
-        <ActionCard title={msg("m01_email")} hint={msg("m01_email_hint")} action={msg("m01_email")} onAction={() => { go("m02"); }} />
-        <ActionCard title={msg("m01_backup")} hint={msg("m01_backup_hint")} action={msg("m01_backup")} onAction={() => { go("m03"); }} />
-        <ActionCard title={msg("m01_key")} hint={msg("m01_key_hint")} action={msg("m01_key")} onAction={() => { go("m04-confirm"); }} />
+        <ActionCard title={msg("m01_open")} hint={msg("m01_open_hint")} action="Open" onAction={() => { void client.openExternal(str(seed, "address", "https://riverside-learning.local")); }} />
+        <ActionCard title={msg("m01_email")} hint={msg("m01_email_hint")} action="Set up" onAction={() => { go("m02"); }} />
+        <ActionCard title={msg("m01_backup")} hint={msg("m01_backup_hint")} action="Change" onAction={() => { go("m03"); }} />
+        <ActionCard title={msg("m01_key")} hint={msg("m01_key_hint")} action="New key" onAction={() => { go("m04-confirm"); }} />
         <ActionCard
           title={msg("m01_repair")}
           hint={msg("m01_repair_hint")}
-          action={msg("m01_repair")}
+          action="Repair"
           onAction={() => {
             go("m01-repair");
           }}
@@ -159,19 +164,19 @@ function MaintHome({ go }: { go: (s: string) => void }): ReactNode {
         <ActionCard
           title={msg("m01_restore")}
           hint={msg("m01_restore_hint")}
-          action={msg("m01_restore")}
+          action="Restore"
           onAction={() => { go("m01-restore-confirm"); }}
         />
         <ActionCard
           title={msg("m01_adminpw")}
           hint={msg("m01_adminpw_hint")}
-          action={msg("m01_adminpw")}
+          action={stripAccessKey(msg("adminpw_go"))}
           onAction={() => { go("m01-adminpw"); }}
         />
         <ActionCard
           title={status === "stopped" ? msg("m01_start") : msg("m01_stop")}
           hint={status === "stopped" ? msg("m01_start_hint") : msg("m01_stop_hint")}
-          action={status === "stopped" ? msg("m01_start") : msg("m01_stop")}
+          action={status === "stopped" ? msg("m01_start") : stripAccessKey(msg("m01_stop_confirm_go"))}
           onAction={() => {
             if (status === "stopped") {
               setStopping(true);
@@ -182,6 +187,16 @@ function MaintHome({ go }: { go: (s: string) => void }): ReactNode {
           }}
         />
       </div>
+      <Card>
+        <CardBody>
+          <div className="flex flex-col items-start gap-2">
+            <span className="text-sm font-semibold">{msg("m01_code")}</span>
+            <span className="text-sm text-muted-foreground">{msg("m01_code_hint")}</span>
+            <span className="font-mono text-sm">{trustUrl(seed)}</span>
+            <QrCode text={trustUrl(seed)} />
+          </div>
+        </CardBody>
+      </Card>
       {stopping ? <Banner tone="info">{msg("m01_starting")}</Banner> : null}
       <p className="text-xs text-muted-foreground">{msg("m01_footer")}</p>
     </MaintPage>
@@ -383,10 +398,17 @@ function NewKeyBody({ firstLine, onDone }: { firstLine: string; onDone: () => vo
         {key === "" ? "···· ···· ···· ···· ···· ····" : key}
       </Well>
       <Checkbox label={msg("s14_check")} checked={checked} onChange={(e) => { setChecked(e.target.checked); }} />
+      {!checked || key === "" ? (
+        <p id="newkey-reason" className="text-sm text-muted-foreground">
+          {!checked ? msg("s14_check") : msg("s14_making")}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
           disabled={!checked || key === ""}
+          title={!checked || key === "" ? (!checked ? msg("s14_check") : msg("s14_making")) : undefined}
+          aria-describedby={!checked || key === "" ? "newkey-reason" : undefined}
           onClick={() => {
             setKey("");
             onDone();
@@ -490,7 +512,7 @@ export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: str
                 <Button variant="ghost" onClick={() => { go("m01"); }}>
                   {stripAccessKey(msg("btn_go_back"))}
                 </Button>
-                <Button variant="danger" onClick={() => { go("m01-restore-running"); }}>
+                <Button variant="primary" onClick={() => { go("m01-restore-running"); }}>
                   {stripAccessKey(msg("m01_restore_confirm_go"))}
                 </Button>
               </>
@@ -502,11 +524,11 @@ export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: str
       );
     case "m01-restore-running":
       return (
-        <MaintPage title={msg("m01_restore")}>
+        <MaintPage title={msg("m01_restore")} busy>
           <Card>
             <CardBody>
               <div className="flex flex-col gap-4">
-                <p className="text-sm font-semibold">{msg("m01_restore_running")}</p>
+                <p id="restore-running-reason" className="text-sm font-semibold">{msg("m01_restore_running")}</p>
                 <ProgressView
                   snapshot={{
                     kind: "restore",
@@ -524,9 +546,13 @@ export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: str
                 <div>
                   <Button
                     variant="primary"
-                    onClick={() => { go("m01"); }}
+                    title={msg("m01_restore_running")}
+                    aria-describedby="restore-running-reason"
+                    aria-disabled="true"
+                    className="pointer-events-none opacity-50"
+                    onClick={() => undefined}
                   >
-                    {stripAccessKey(msg("m01_restore_back"))}
+                    Restoring…
                   </Button>
                 </div>
               </div>
@@ -576,11 +602,18 @@ export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: str
                     <Field label={msg("adminpw_new")} name="nwpw" showToggle value={pw} onChange={(e) => { setPw(e.target.value); }} />
                     <Field label={msg("adminpw_again")} name="nwpw2" showToggle value={pw2} onChange={(e) => { setPw2(e.target.value); }} />
                     {err !== "" ? <Banner tone="danger">{err}</Banner> : null}
+                    {pw === "" || pw !== pw2 ? (
+                      <p id="adminpw-reason" className="text-sm text-muted-foreground">
+                        {err !== "" ? err : msg("m01_adminpw_hint")}
+                      </p>
+                    ) : null}
                     <div>
                       <Button
                         variant="primary"
                         pending={pwBusy}
                         disabled={pw === "" || pw !== pw2}
+                        title={pw === "" || pw !== pw2 ? (err !== "" ? err : msg("m01_adminpw_hint")) : undefined}
+                        aria-describedby={pw === "" || pw !== pw2 ? "adminpw-reason" : undefined}
                         onClick={() => {
                           setPwBusy(true);
                           void client
@@ -622,7 +655,7 @@ export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: str
                   {stripAccessKey(msg("btn_go_back"))}
                 </Button>
                 <Button
-                  variant="danger"
+                  variant="primary"
                   onClick={() => {
                     void client.execStart("stop", {}, [], 12).catch(() => undefined);
                     go("m01");

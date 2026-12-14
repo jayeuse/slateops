@@ -40,6 +40,7 @@ export function Button({
       type={type}
       disabled={disabled === true || pending}
       aria-busy={pending}
+      data-variant={variant}
       className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant]} ${height} ${className}`}
       {...rest}
     >

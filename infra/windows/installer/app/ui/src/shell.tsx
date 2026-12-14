@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Button } from "./components/button";
 import { StepRail, type RailStep } from "./components/step-rail";
 import { label as stripAccessKey } from "./copy";
@@ -9,6 +9,7 @@ export interface FooterAction {
   disabled?: boolean;
   disabledReason?: string;
   pending?: boolean;
+  variant?: "primary" | "danger";
 }
 
 interface ShellProps {
@@ -22,6 +23,8 @@ interface ShellProps {
   /** The one filled primary button of the screen. */
   primary: FooterAction;
   version: string;
+  /** Busy screens show zero filled buttons and a disabled work-labelled primary. */
+  busy?: boolean;
 }
 
 /**
@@ -39,9 +42,12 @@ export function Shell({
   onCancel,
   primary,
   version,
+  busy = false,
 }: ShellProps): ReactNode {
+  const reasonId = useId();
+  const showReason = primary.disabled === true && primary.disabledReason !== undefined;
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1" data-busy={busy ? "true" : undefined}>
       <StepRail steps={steps} version={version} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <main className="min-h-0 flex-1 overflow-y-auto p-5" aria-label={title}>
@@ -54,32 +60,50 @@ export function Shell({
           </div>
         </main>
         <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-border bg-card px-5 py-4">
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             {back !== undefined ? (
-              <Button variant="ghost" onClick={back.onClick} disabled={back.disabled}>
+              <Button variant="ghost" className="shrink-0" onClick={back.onClick} disabled={back.disabled}>
                 {stripAccessKey(back.label)}
               </Button>
             ) : null}
             {onCancel !== undefined ? (
-              <Button variant="ghost" onClick={onCancel}>
+              <Button variant="ghost" className="shrink-0" onClick={onCancel}>
                 {cancelLabel !== undefined ? stripAccessKey(cancelLabel) : "Cancel"}
               </Button>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
-            {primary.disabled === true && primary.disabledReason !== undefined ? (
-              <span className="text-sm text-muted-foreground">{primary.disabledReason}</span>
+          <div className="flex min-w-0 items-center justify-end gap-2">
+            {showReason ? (
+              <span id={reasonId} className="text-sm text-muted-foreground">
+                {primary.disabledReason}
+              </span>
             ) : null}
-            <Button
-              variant="primary"
-              onClick={primary.onClick}
-              disabled={primary.disabled}
-              pending={primary.pending}
-              pendingLabel={stripAccessKey(primary.label)}
-              title={primary.disabled === true ? primary.disabledReason : undefined}
-            >
-              {stripAccessKey(primary.label)}
-            </Button>
+            {busy ? (
+              <Button
+                variant="primary"
+                onClick={primary.onClick}
+                pendingLabel={stripAccessKey(primary.label)}
+                title={primary.disabledReason}
+                aria-describedby={showReason ? reasonId : undefined}
+                aria-disabled="true"
+                className="pointer-events-none shrink-0 opacity-50"
+              >
+                {stripAccessKey(primary.label)}
+              </Button>
+            ) : (
+              <Button
+                variant={primary.variant ?? "primary"}
+                className="shrink-0"
+                onClick={primary.onClick}
+                disabled={primary.disabled}
+                pending={primary.pending}
+                pendingLabel={stripAccessKey(primary.label)}
+                title={primary.disabled === true ? primary.disabledReason : undefined}
+                aria-describedby={showReason ? reasonId : undefined}
+              >
+                {stripAccessKey(primary.label)}
+              </Button>
+            )}
           </div>
         </footer>
       </div>

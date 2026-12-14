@@ -71,7 +71,6 @@ function ChoiceScreen({ go }: { go: (s: string) => void }): ReactNode {
                   title: msg("u01_keep"),
                   description: msg("u01_keep_text", folder, String(gb)),
                   checked: choice === "keep",
-                  recommended: true,
                 },
                 {
                   value: "delete",
@@ -113,6 +112,7 @@ function ConfirmScreen({ go }: { go: (s: string) => void }): ReactNode {
       }}
       primary={{
         label: msg("u02_delete"),
+        variant: "danger",
         disabled: !confirmed,
         disabledReason: confirmed ? undefined : "Confirm that you understand.",
         onClick: () => { go("u03"); },
@@ -147,11 +147,15 @@ function RemovingScreen(): ReactNode {
       steps={RAIL}
       title={msg("u03_stopping")}
       version={init.version}
+      busy
+      onCancel={() => {
+        setConfirming(true);
+      }}
       primary={{
-        label: msg("btn_cancel"),
-        onClick: () => {
-          setConfirming(true);
-        },
+        label: "Removing…",
+        disabled: true,
+        disabledReason: msg("cancel_remove_all"),
+        onClick: () => undefined,
       }}
     >
       {confirming ? (
@@ -172,7 +176,7 @@ function RemovingScreen(): ReactNode {
                 {stripAccessKey(msg("btn_go_back"))}
               </Button>
               <Button
-                variant="danger"
+                variant="secondary"
                 onClick={() => {
                   void client.close(1);
                 }}
@@ -182,7 +186,7 @@ function RemovingScreen(): ReactNode {
             </>
           }
         >
-          <p className="text-sm">{msg("remove_data_failed")}</p>
+          <p className="text-sm">{msg("remove_text")}</p>
         </Dialog>
       ) : null}
       <Card>

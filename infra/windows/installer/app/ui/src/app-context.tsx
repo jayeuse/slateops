@@ -2,6 +2,11 @@ import { createContext, useContext } from "react";
 import type { AppInit, HostClient } from "./ipc/client";
 import { dpiFromQuery } from "./ipc/host";
 
+export interface CheckItemState {
+  code: string;
+  cls: string;
+}
+
 export interface AppState {
   client: HostClient;
   init: AppInit;
@@ -12,6 +17,12 @@ export interface AppState {
   /** Admin password held in memory only, from S08 Next to the S11 Install click. */
   pendingPassword: string | null;
   setPendingPassword: (value: string | null) => void;
+  /** Last check result (C26 Virtual Machine Platform/WSL drives S04 routing). */
+  lastCheck: CheckItemState[] | null;
+  setLastCheck: (value: CheckItemState[] | null) => void;
+  /** Kept-data reinstall info from kept-read (shown on S11, skips S08/S10 rows). */
+  keptInstall: { name: string; version: string; keptOn: string } | null;
+  setKeptInstall: (value: { name: string; version: string; keptOn: string } | null) => void;
 }
 
 export const AppContext = createContext<AppState | null>(null);

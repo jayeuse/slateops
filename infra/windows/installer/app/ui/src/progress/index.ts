@@ -3,7 +3,7 @@
 // functions only; the ticking/monotonic state (BarHigh, BarLeftShown) lives
 // in the useProgress hook next to the component.
 
-import { msg } from "./copy";
+import { msg } from "../copy";
 
 /** SecondsText (Wizard.iss:1146-1151): m:ss. */
 export function secondsText(seconds: number): string {

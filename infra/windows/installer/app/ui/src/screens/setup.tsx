@@ -11,8 +11,12 @@ import { QrCode } from "../components/qr-code";
 import { RadioCard } from "../components/radio-card";
 import { StatusBadge } from "../components/badge";
 import { label as stripAccessKey, msg } from "../copy";
+import type { HelperAction } from "../ipc/client";
 import type { ScenarioCheckItem, ScenarioDrive } from "../ipc/scenarios";
-import { installKeyStage, stageList, stageName } from "../progress";
+import { installKeyStage, stageList } from "../progress";
+import { hasCopy } from "../copy";
+import { MilestoneProgress } from "../components/milestone-progress";
+import { installStageMilestones, milestoneFor, stepCopyKey } from "../progress/milestones";
 import { ProgressView } from "../progress-view";
 import { Shell } from "../shell";
 import {
@@ -78,7 +82,7 @@ function CancelDialog({ changed, onClose }: { changed: boolean; onClose: () => v
             {stripAccessKey(msg("btn_go_back"))}
           </Button>
           <Button
-            variant={changed ? "danger" : "primary"}
+            variant={changed ? "secondary" : "primary"}
             onClick={() => {
               void client.close(1);
               onClose();
@@ -94,7 +98,16 @@ function CancelDialog({ changed, onClose }: { changed: boolean; onClose: () => v
   );
 }
 
+const FIX_ACTIONS: Record<string, { button: string; action: HelperAction }> = {
+  c10: { button: msg("c10_btn"), action: "fix-network-private" },
+  c17: { button: msg("c17_btn"), action: "fix-mdns" },
+  c29: { button: msg("c29_btn"), action: "remove-kit" },
+};
+
 function CheckRow({ item }: { item: ScenarioCheckItem }): ReactNode {
+  const { client } = useApp();
+  const [fixing, setFixing] = useState(false);
+  const fix = item.cls === "fix" ? FIX_ACTIONS[item.code] : undefined;
   const badge =
     item.cls === "pass" ? (
       <StatusBadge variant="success">{msg("word_ready")}</StatusBadge>
@@ -114,6 +127,26 @@ function CheckRow({ item }: { item: ScenarioCheckItem }): ReactNode {
         {badge}
       </div>
       {item.message !== undefined ? <p className="text-sm text-muted-foreground">{item.message}</p> : null}
+      {fix !== undefined ? (
+        <div>
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={fixing}
+            onClick={() => {
+              setFixing(true);
+              void client
+                .helperRun(fix.action)
+                .catch(() => undefined)
+                .finally(() => {
+                  setFixing(false);
+                });
+            }}
+          >
+            {stripAccessKey(fix.button)}
+          </Button>
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -161,14 +194,21 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
+  const { seed, init, client, setLastCheck } = useApp();
   const running = bool(seed, "running", false);
   const verdict = str(seed, "verdict", running ? "" : "ready");
   const items = checks(seed);
   const fixCount = num(seed, "fixCount", items.filter((i) => i.cls === "fix").length);
   const needsRestart = bool(seed, "needsRestart", false);
   const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const cancel = useCancel();
+  const issues = items.filter((i) => i.cls !== "pass");
+  const passed = items.filter((i) => i.cls === "pass");
+
+  useEffect(() => {
+    setLastCheck(items.map((i) => ({ code: i.code, cls: i.cls })));
+  }, [items, setLastCheck]);
   const verdictLine =
     verdict === "ready"
       ? msg("s02_ready")
@@ -229,12 +269,36 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
               <p className="text-sm font-semibold">{verdictLine}</p>
               {needsRestart ? <Banner tone="info">{msg("s02_ready_restart")}</Banner> : null}
               {bool(seed, "welcomeBack", false) ? <Banner tone="info">{msg("s02_welcome_back")}</Banner> : null}
-              <ul className="flex flex-col gap-2">
-                {items.map((item) => (
-                  <CheckRow key={item.code} item={item} />
-                ))}
-              </ul>
-              <p className="text-sm text-muted-foreground">{msg("s02_passed", String(items.filter((i) => i.cls === "pass").length))}</p>
+              {issues.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {issues.map((item) => (
+                    <CheckRow key={item.code} item={item} />
+                  ))}
+                </ul>
+              ) : null}
+              {passed.length > 0 ? (
+                showAll ? (
+                  <ul className="flex flex-col gap-2">
+                    {passed.map((item) => (
+                      <CheckRow key={item.code} item={item} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {msg("s02_passed", String(passed.length))}{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAll(true);
+                      }}
+                      aria-expanded={false}
+                      className="font-semibold text-action-text hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {stripAccessKey(msg("s02_show_all"))}
+                    </button>
+                  </p>
+                )
+              ) : null}
             </div>
           </CardBody>
         </Card>
@@ -289,9 +353,13 @@ function StopScreen(): ReactNode {
 }
 
 function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init } = useApp();
+  const { seed, init, lastCheck } = useApp();
   const [accepted, setAccepted] = useState(false);
   const cancel = useCancel();
+  // S05 only when the last check result says C26 (VMP/WSL) is not ready;
+  // the host's app.init.entry stays the resume source (resolveScreen).
+  const c26 = lastCheck?.find((i) => i.code === "c26");
+  const needsRestart = c26 !== undefined ? c26.cls !== "pass" : bool(seed, "needsRestart", true);
   return (
     <Shell
       steps={railSteps(1, 1)}
@@ -306,7 +374,7 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
         disabled: !accepted,
         disabledReason: accepted ? undefined : "Select I accept to continue.",
         onClick: () => {
-          go(bool(seed, "needsRestart", true) ? "s05" : "s06");
+          go(needsRestart ? "s05" : "s06");
         },
       }}
     >
@@ -343,26 +411,35 @@ function RestartScreen({ go }: { go: (s: string) => void }): ReactNode {
       title={msg("s05_title")}
       subtitle={state === "restart" ? msg("s05_done") : msg("s05_subtitle")}
       version={init.version}
+      busy={state === "working"}
       onCancel={() => {
         cancel.setOpen(true);
       }}
-      primary={{
-        label: msg("s05_next"),
-        pending: busy,
-        disabled: state === "working",
-        onClick: () => {
-          setBusy(true);
-          void client
-            .resumeRegister()
-            .catch(() => undefined)
-            .then(() => client.helperRun("restart"))
-            .catch(() => undefined)
-            .finally(() => {
-              setBusy(false);
-              go("s06");
-            });
-        },
-      }}
+      primary={
+        state === "working"
+          ? {
+              label: "Preparing…",
+              disabled: true,
+              disabledReason: str(seed, "action", "Turning on Virtual Machine Platform."),
+              onClick: () => undefined,
+            }
+          : {
+              label: msg("s05_next"),
+              pending: busy,
+              onClick: () => {
+                setBusy(true);
+                void client
+                  .resumeRegister()
+                  .catch(() => undefined)
+                  .then(() => client.helperRun("restart"))
+                  .catch(() => undefined)
+                  .finally(() => {
+                    setBusy(false);
+                    go("s06");
+                  });
+              },
+            }
+      }
     >
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       {state === "working" ? (
@@ -429,7 +506,7 @@ function WelcomeBackScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
+  const { seed, init, client, setKeptInstall } = useApp();
   const list = drives(seed);
   const [selected, setSelected] = useState(str(seed, "selected", list[0] !== undefined ? `${list[0].letter}\\SlateOps` : "E:\\SlateOps"));
   const [busy, setBusy] = useState(false);
@@ -460,7 +537,13 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
             .catch(() => undefined)
             .finally(() => {
               setBusy(false);
-              go(kept !== null && useKept ? "s11" : "s08");
+              if (kept !== null && useKept) {
+                setKeptInstall({ name: kept.name, version: kept.version, keptOn: kept.keptOn });
+                go("s11");
+              } else {
+                setKeptInstall(null);
+                go("s08");
+              }
             });
         },
       }}
@@ -609,6 +692,30 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
     confirm === password &&
     (!shortOpen || (!nameInUse && !checkingName && validLabel(shownSlug)));
 
+  // Disabled reason names the first thing to fix (D6: always visible).
+  // It reuses the pure validators, not the display errors (pristine fields
+  // show no error yet, but the reason must still name them).
+  const orgProblem = orgNameProblem(orgName);
+  const disabledReason = canNext
+    ? undefined
+    : orgProblem !== ""
+      ? orgProblem === "s08_err_name"
+        ? msg("s08_err_name")
+        : msg("s08_err_name_long")
+      : yourName === ""
+        ? msg("s08_err_your_name")
+        : !validEmail(email)
+          ? msg("s08_err_email")
+          : pwErr !== ""
+            ? pwErr
+            : confirmErr !== ""
+              ? confirmErr
+              : shortOpen && (nameInUse || !validLabel(shownSlug))
+                ? nameInUse
+                  ? msg("s08_err_label_in_use", shownSlug)
+                  : msg("s08_err_label")
+                : msg("s08_checking_name", shownSlug);
+
   // The admin name preview (AC-W5): derived, never typed twice.
   const adminPreview = userFromName(yourName, email);
   return (
@@ -625,6 +732,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
         label: msg("btn_next"),
         pending: busy,
         disabled: !canNext,
+        disabledReason,
         onClick: () => {
           setBusy(true);
           // The password lives only here until the Install click (PROTOCOL 4).
@@ -766,6 +874,7 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
         label: msg("btn_next"),
         pending: busy,
         disabled: error !== "" || (confirmNeeded && !confirmed),
+        disabledReason: error !== "" ? error : confirmNeeded && !confirmed ? msg("s10_confirm", dataDrive) : undefined,
         onClick: () => {
           setBusy(true);
           void client
@@ -815,16 +924,30 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, pendingPassword, setPendingPassword } = useApp();
+  const { seed, init, client, pendingPassword, setPendingPassword, keptInstall } = useApp();
   const [busy, setBusy] = useState(false);
   const cancel = useCancel();
-  const rows: [string, string, string][] = [
-    [msg("s11_org", str(seed, "org", "Riverside Learning")), "s08", "Your organization"],
+  // Mock direct entry carries the kept card in the seed; the live flow sets
+  // app state on the S07 Next click.
+  const seedKept = seed["kept"];
+  const kept =
+    keptInstall ??
+    (typeof seedKept === "object" && seedKept !== null
+      ? (seedKept as { name: string; version: string; keptOn: string })
+      : null);
+  const fullRows: [string, string, string][] = [    [msg("s11_org", str(seed, "org", "Riverside Learning")), "s08", "Your organization"],
     [msg("s11_admin", str(seed, "email", "maria@example.com")), "s08", "Your organization"],
     [msg("s11_data", str(seed, "data", "E:\\SlateOps")), "s07", "Where to keep your data"],
     [msg("s11_backups", str(seed, "backups", "F:\\SlateOps-backups")), "s10", "Where to keep backups"],
     [msg("s11_address", str(seed, "address", "https://riverside-learning.local")), "s08", "Your organization"],
   ];
+  // Kept reinstall (S08/S10 skipped): only what kept-read returned.
+  const keptRows: [string, string, string][] = [
+    [msg("s11_address", str(seed, "address", "https://riverside-learning.local")), "s07", "Where to keep your data"],
+    [msg("s11_data", str(seed, "data", "E:\\SlateOps")), "s07", "Where to keep your data"],
+    [msg("s11_backups", str(seed, "backups", "F:\\SlateOps-backups")), "s10", "Where to keep backups"],
+  ];
+  const rows = kept === null ? fullRows : keptRows;
   return (
     <Shell
       steps={railSteps(1, 1)}
@@ -862,6 +985,12 @@ function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
+          <div className="flex flex-col gap-4">
+          {kept !== null ? (
+            <Banner tone="info">
+              {msg("s07_kept", kept.name, kept.version, kept.keptOn)}
+            </Banner>
+          ) : null}
           <ul className="flex flex-col gap-2">
             {rows.map(([text, target, name]) => (
               <li key={text} className="flex items-center justify-between gap-4 rounded-lg bg-muted px-3 py-2 text-sm shadow-well">
@@ -878,8 +1007,11 @@ function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
                 </button>
               </li>
             ))}
-            <li className="rounded-lg bg-muted px-3 py-2 text-sm shadow-well">{msg("s11_edition")}</li>
+            {kept === null ? (
+              <li className="rounded-lg bg-muted px-3 py-2 text-sm shadow-well">{msg("s11_edition")}</li>
+            ) : null}
           </ul>
+          </div>
         </CardBody>
       </Card>
       <Card>
@@ -918,9 +1050,10 @@ const INSTALL_STAGES = [
 ];
 
 function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
+  const { seed, init, client, keptInstall } = useApp();
   const stages = seed["stages"] === undefined ? INSTALL_STAGES.map((k) => msg(k)) : stageList(str(seed, "stages", ""));
   const cancel = useCancel();
+  const keptBg = keptInstall !== null || bool(seed, "keptBg", false);
   useEffect(() => {
     const detach = client.on("exec.done", (data) => {
       if (data.ok) go("s14");
@@ -934,25 +1067,31 @@ function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
       title={msg("s12_title")}
       subtitle={msg("s12_subtitle")}
       version={init.version}
+      busy
       onCancel={() => {
         cancel.setOpen(true);
       }}
       primary={{
-        label: msg("btn_cancel"),
-        onClick: () => {
-          cancel.setOpen(true);
-        },
+        label: "Installing…",
+        disabled: true,
+        disabledReason: msg("s12_subtitle"),
+        onClick: () => undefined,
       }}
     >
       {cancel.open ? <CancelDialog changed onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <ProgressView
+          <MilestoneProgress
             jobId={str(seed, "jobId", "") === "" ? undefined : str(seed, "jobId", "")}
-            mapStage={(job, key) => ({
-              stage: job === "install" ? 8 + installKeyStage(key) : 8,
-              action: stageName(msg("bg_stages"), 1),
-            })}
+            stageMilestones={installStageMilestones(keptBg)}
+            onProgress={(job, key) => {
+              const copyKey = stepCopyKey(job, key);
+              return {
+                stage: 8 + installKeyStage(key),
+                milestone: milestoneFor(job, key),
+                line: hasCopy(copyKey) ? msg(copyKey) : `${job} ${key}`,
+              };
+            }}
             snapshot={{
               kind: str(seed, "kind", "install"),
               weights: str(seed, "weights", "120|30|10|60|60|60|540|30|330|60|15|10|120|30|15|180|120"),
@@ -1046,6 +1185,7 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
   const [savedTo, setSavedTo] = useState(str(seed, "savedTo", ""));
   const [printed, setPrinted] = useState(false);
   const making = bool(seed, "making", key === "" && savedTo === "");
+  const busyMaking = making && key === "";
   const usb = (seed["usb"] ?? []) as { letter: string; label: string }[];
 
   useEffect(() => {
@@ -1068,15 +1208,25 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
       title={msg("s14_title")}
       subtitle={msg("s14_subtitle")}
       version={init.version}
-      primary={{
-        label: msg("s15_finish"),
-        disabled: !checked || key === "",
-        disabledReason: !checked ? "Confirm that you saved the key." : undefined,
-        onClick: () => {
-          setKey("");
-          go("s15");
-        },
-      }}
+      busy={busyMaking}
+      primary={
+        busyMaking
+          ? {
+              label: "Making key…",
+              disabled: true,
+              disabledReason: msg("s14_making"),
+              onClick: () => undefined,
+            }
+          : {
+              label: msg("s15_finish"),
+              disabled: !checked || key === "",
+              disabledReason: !checked ? "Confirm that you saved the key." : key === "" ? msg("s14_making") : undefined,
+              onClick: () => {
+                setKey("");
+                go("s15");
+              },
+            }
+      }
     >
       <Card>
         <CardBody>

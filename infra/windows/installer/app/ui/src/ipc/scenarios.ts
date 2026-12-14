@@ -57,7 +57,16 @@ const READY_CHECKS: ScenarioCheckItem[] = [
   PASS("c12", "Internet"),
   PASS("c17", "Phones can find this PC"),
   PASS("c21", "Power"),
+  PASS("c26", "Virtual Machine Platform and WSL"),
 ];
+
+// C26 (Virtual Machine Platform/WSL) not ready: advice, so S02 stays
+// "ready" and S04 routes to the S05 restart gate.
+const RESTART_CHECKS: ScenarioCheckItem[] = READY_CHECKS.map((item) =>
+  item.code === "c26"
+    ? { ...item, cls: "advice" as const, message: "Setup will turn on Virtual Machine Platform, then restart this PC once." }
+    : item,
+);
 
 const FIX_CHECKS: ScenarioCheckItem[] = [
   ...READY_CHECKS.slice(0, 7),
@@ -120,7 +129,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "setup-check-restart": base("setup", "s02", {
     verdict: "ready",
-    items: READY_CHECKS,
+    items: RESTART_CHECKS,
     needsRestart: true,
     restartLine: "Setup will turn on Virtual Machine Platform, then restart this PC once.",
   }),
@@ -223,6 +232,12 @@ export const SCENARIOS: Record<string, Scenario> = {
     org: "Riverside Learning",
     admin: "maria@example.com",
     data: "E:\\SlateOps",
+    backups: "F:\\SlateOps-backups",
+    address: "https://riverside-learning.local",
+  }),
+  "setup-ready-kept": base("setup", "s11", {
+    kept: { name: "Riverside Learning", version: "1.0.0", keptOn: "12 December 2026", useKept: true },
+    data: "D:\\SlateOps",
     backups: "F:\\SlateOps-backups",
     address: "https://riverside-learning.local",
   }),
