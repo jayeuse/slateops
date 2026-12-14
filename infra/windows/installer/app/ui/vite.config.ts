@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "#mock-host": path.resolve(mode === "production" ? "src/ipc/mock-stub.ts" : "src/ipc/mock.ts"),
+      "#contract": path.resolve("../contract"),
     },
   },
   build: {

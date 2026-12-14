@@ -49,12 +49,26 @@ export function dpiFromQuery(): number | null {
   return n === 1 || n === 1.25 || n === 1.5 ? n : null;
 }
 
+export function screenFromQuery(): string | null {
+  if (!__UI_MOCK__) return null;
+  const screen = readQuery().get("screen");
+  return screen === null || screen === "" ? null : screen;
+}
+
+export function paceFromQuery(): number | null {
+  const raw = readQuery().get("pace");
+  if (raw === null) return null;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export function createHost(): HostHandle {
   const mockName = mockNameFromQuery();
   if (mockName !== null) {
     const theme = themeFromQuery() ?? "light";
     const dpi = dpiFromQuery() ?? 1;
-    const transport = new MockTransport(mockName, { theme, dpi });
+    const paceMs = paceFromQuery() ?? undefined;
+    const transport = new MockTransport(mockName, { theme, dpi, paceMs });
     const client = new HostClient(transport);
     return {
       client,

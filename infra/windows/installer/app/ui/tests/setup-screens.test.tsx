@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import { waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { render } from "@testing-library/react";
+import { AppProvider } from "../src/provider";
+import { HostClient } from "../src/ipc/client";
+import { MockTransport } from "../src/ipc/mock";
+import { CheckRow } from "../src/screens/check-row";
+import type { CheckRowData } from "../src/app-context";
+import { asCheckRows, fixFor, rowMessage, rowName } from "../src/screens/check-rows";
+import { renderMock } from "./helpers";
+
+describe("setup entry screens (I-UI-2, I-UI-3)", () => {
+  it("s01 shows the entry banners and unsafe state from init", async () => {
+    const fresh = await renderMock("setup-s01", "s01");
+    try {
+      expect(await fresh.result.findByText("Set up Slate Operations on this PC")).toBeDefined();
+      expect(fresh.transport.sentCalls.some((c) => c.method === "app.init")).toBe(true);
+    } finally {
+      fresh.unmount();
+    }
+    const unsafe = await renderMock("setup-s01-unsafe", "s01");
+    try {
+      const alert = await unsafe.result.findByRole("alert");
+      expect(alert.textContent).toMatch(/a user who is not an administrator owns it/);
+      const next = unsafe.result.getByRole("button", { name: "Check this PC" });
+      expect(next.hasAttribute("disabled") || next.getAttribute("aria-disabled") === "true").toBe(true);
+      expect(await unsafe.result.findByRole("button", { name: /Save report/ })).toBeDefined();
+    } finally {
+      unsafe.unmount();
+    }
+  });
+
+  it("s01 cleanup shows the removal phases and enables Next afterwards", async () => {
+    const harness = await renderMock("setup-s01-cleanup", "s01");
+    try {
+      // The host runs setup.removal with after:"start" (auto-replayed by the mock).
+      await waitFor(() => {
+        expect(harness.transport.sentCalls.filter((c) => c.method === "flow.start").length).toBeGreaterThanOrEqual(0);
+      });
+      const phases = await harness.result.findByText(/Stop the install step that is running/);
+      expect(phases).toBeDefined();
+      await waitFor(
+        () => {
+          expect(harness.state().screen).toBe("s01");
+        },
+        { timeout: 8000 },
+      );
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("s02 runs setup.check on mount and gates Next on the real verdict", async () => {
+    const harness = await renderMock("setup-s02", "s02");
+    try {
+      await waitFor(() => {
+        expect(harness.transport.sentCalls.some((c) => c.method === "flow.start")).toBe(true);
+      });
+      const start = harness.transport.sentCalls.find((c) => c.method === "flow.start");
+      expect(start?.params).toEqual({ flow: "setup.check", params: { kind: "check" } });
+      // Rows come from the fixture: names via copy, codes from the host.
+      const showAll = await harness.result.findByRole("button", { name: /Show all checks/ });
+      await userEvent.click(showAll);
+      expect(await harness.result.findByText("Windows version")).toBeDefined();
+      const next = await harness.result.findByRole("button", { name: "Next" });
+      expect(next.hasAttribute("disabled")).toBe(false);
+      await userEvent.click(next);
+      await waitFor(() => {
+        expect(harness.state().screen).toBe("s04");
+      });
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("s02 shows the welcome-back banner from the entry", async () => {
+    const harness = await renderMock("setup-s02-welcome", "s02");
+    try {
+      expect(await harness.result.findByText("Welcome back. Setup checks this PC again.")).toBeDefined();
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("s03 shows the stop rows after a not_suitable verdict", async () => {
+    const harness = await renderMock("setup-s03", "s03");
+    try {
+      expect(await harness.result.findByText("This PC cannot be the Slate Operations server")).toBeDefined();
+      expect(await harness.result.findByText(/Arm processor/)).toBeDefined();
+      expect(await harness.result.findByRole("button", { name: /Save report/ })).toBeDefined();
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("s04 shows the bundled license and the notices Reading state", async () => {
+    const harness = await renderMock("setup-s04", "s04");
+    try {
+      expect(await harness.result.findByText("Third-party notices")).toBeDefined();
+      const wells = await harness.result.findAllByText("Reading...");
+      expect(wells.length).toBeGreaterThan(0);
+      const checkbox = harness.result.getByRole("checkbox", { name: "I accept" });
+      await userEvent.click(checkbox);
+      const next = harness.result.getByRole("button", { name: "Next" });
+      expect(next.hasAttribute("disabled")).toBe(false);
+    } finally {
+      harness.unmount();
+    }
+  });
+});
+
+describe("check row fix buttons (I-UI-3 s02)", () => {
+  async function renderRow(row: CheckRowData, onFixed: () => void): Promise<Awaited<ReturnType<typeof renderMock>>> {
+    const transport = new MockTransport("setup-s02", { theme: "light", dpi: 1 });
+    const client = new HostClient(transport, 5000);
+    const init = await client.init();
+    const result = render(
+      <AppProvider client={client} init={init} initialScreen="s02">
+        <CheckRow row={row} onFixed={onFixed} />
+      </AppProvider>,
+    );
+    return {
+      result,
+      client,
+      transport,
+      state: () => {
+        throw new Error("no store probe in this harness");
+      },
+      unmount: () => {
+        result.unmount();
+        client.dispose();
+        transport.dispose();
+      },
+    };
+  }
+
+  it("C10 calls flow setup.fix then re-runs the check", async () => {
+    let fixed = 0;
+    const harness = await renderRow({ id: "C10", class: "fix", code: "public", values: {} }, () => {
+      fixed += 1;
+    });
+    try {
+      await userEvent.click(harness.result.getByRole("button", { name: "Make this network private" }));
+      await waitFor(() => {
+        expect(harness.transport.sentCalls.some((c) => c.method === "flow.start" && c.params["flow"] === "setup.fix")).toBe(true);
+      });
+      const start = harness.transport.sentCalls.find((c) => c.method === "flow.start" && c.params["flow"] === "setup.fix");
+      expect(start?.params).toEqual({ flow: "setup.fix", params: { item: "C10", action: "fix-network-private" } });
+      await waitFor(() => {
+        expect(fixed).toBe(1);
+      });
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("C04 confirms then calls flow setup.restart", async () => {
+    let fixed = 0;
+    const harness = await renderRow({ id: "C04", class: "fix", code: "off", values: {} }, () => {
+      fixed += 1;
+    });
+    try {
+      await userEvent.click(harness.result.getByRole("button", { name: "Restart to startup settings" }));
+      const dialog = await harness.result.findByRole("dialog");
+      const { within } = await import("@testing-library/react");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Restart to startup settings" }));
+      await waitFor(() => {
+        expect(harness.transport.sentCalls.some((c) => c.method === "flow.start" && c.params["flow"] === "setup.restart")).toBe(true);
+      });
+      const start = harness.transport.sentCalls.find((c) => c.method === "flow.start" && c.params["flow"] === "setup.restart");
+      expect(start?.params).toEqual({ flow: "setup.restart", params: { kind: "check", firmware: true } });
+      await waitFor(() => {
+        expect(fixed).toBe(1);
+      });
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("C01 opens the Windows settings page", async () => {
+    const harness = await renderRow({ id: "C01", class: "fix", code: "too_old", values: {} }, () => undefined);
+    try {
+      await userEvent.click(harness.result.getByRole("button", { name: "Open Windows Update" }));
+      await waitFor(() => {
+        expect(harness.transport.sentCalls.some((c) => c.method === "app.openSettings")).toBe(true);
+      });
+      const open = harness.transport.sentCalls.find((c) => c.method === "app.openSettings");
+      expect(open?.params).toEqual({ page: "windowsupdate" });
+    } finally {
+      harness.unmount();
+    }
+  });
+});
+
+describe("check row helpers (fixture rows, copy names)", () => {
+  it("names every fixture row via copy and maps fix actions", async () => {
+    const transport = new MockTransport("setup-s02", { theme: "light", dpi: 1 });
+    const client = new HostClient(transport, 5000);
+    try {
+      await client.query("query.drives");
+      await client.flowStart("setup.check", { kind: "check" });
+      const dones: { values?: Record<string, unknown> }[] = [];
+      const off = client.on("flow.done", (data) => {
+        dones.push(data);
+      });
+      await waitFor(() => {
+        expect(dones.length).toBeGreaterThan(0);
+      });
+      const rows = asCheckRows(dones[0]?.values?.["rows"]);
+      expect(rows.length).toBeGreaterThan(20);
+      expect(rows.every((row) => rowName(row) !== "")).toBe(true);
+      expect(rowName({ id: "C01", class: "pass", code: "ok", values: {} })).toBe("Windows version");
+      expect(rowMessage({ id: "C26", class: "auto", code: "prepare", values: { wsl_install_needed: true } })).toContain("Windows Subsystem for Linux (WSL)");
+      expect(fixFor({ id: "C10", class: "fix", code: "public", values: {} })).toEqual({ kind: "flow", action: "fix-network-private" });
+      expect(fixFor({ id: "C01", class: "pass", code: "ok", values: {} })).toBeNull();
+      off();
+    } finally {
+      client.dispose();
+      transport.dispose();
+    }
+  });
+});

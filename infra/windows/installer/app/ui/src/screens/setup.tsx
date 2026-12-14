@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useApp } from "../app-context";
+import { useApp, type CheckRowData } from "../app-context";
 import { Banner } from "../components/banner";
 import { Button } from "../components/button";
 import { Card, CardBody, CardHeader, CardTitle, Well } from "../components/card";
@@ -10,18 +10,15 @@ import { Field, RuleChecklist } from "../components/field";
 import { QrCode } from "../components/qr-code";
 import { RadioCard } from "../components/radio-card";
 import { StatusBadge } from "../components/badge";
-import { label as stripAccessKey, msg } from "../copy";
-import type { HelperAction } from "../ipc/client";
-import type { ScenarioCheckItem, ScenarioDrive } from "../ipc/scenarios";
-import { installKeyStage, stageList } from "../progress";
-import { hasCopy } from "../copy";
-import { buildInstallInput } from "../ipc/job-inputs";
-import { startInstallJob } from "../ipc/install-start";
+import { label as stripAccessKey, hasCopy, msg } from "../copy";
 import { checkPrimary, checkShellBusy } from "./check-primary";
-import { MilestoneProgress } from "../components/milestone-progress";
-import { licenseFor } from "../license";
-import { installStageMilestones, milestoneFor, stepCopyKey } from "../progress/milestones";
-import { ProgressView } from "../progress-view";
+import { asCheckRows } from "./check-rows";
+import { CheckRow } from "./check-row";
+import { MilestoneFlowProgress, ReportSaveButton } from "../components/flow-progress";
+import { CancelRemovalDialog, RemovalPhases } from "../components/cancel-removal";
+import { Reading } from "../components/reading";
+import { useFlowRun, startReportSave } from "../ipc/use-flow";
+import { LICENSE_TEXT } from "../license";
 import { Shell } from "../shell";
 import {
   labelFromName,
@@ -32,31 +29,6 @@ import {
   validLabel,
 } from "../validators";
 
-function str(seed: Record<string, unknown>, key: string, fallback: string): string {
-  const v = seed[key];
-  return typeof v === "string" ? v : fallback;
-}
-
-function num(seed: Record<string, unknown>, key: string, fallback: number): number {
-  const v = seed[key];
-  return typeof v === "number" ? v : fallback;
-}
-
-function bool(seed: Record<string, unknown>, key: string, fallback: boolean): boolean {
-  const v = seed[key];
-  return typeof v === "boolean" ? v : fallback;
-}
-
-function checks(seed: Record<string, unknown>): ScenarioCheckItem[] {
-  const v = seed["items"];
-  return Array.isArray(v) ? (v as ScenarioCheckItem[]) : [];
-}
-
-function drives(seed: Record<string, unknown>): ScenarioDrive[] {
-  const v = seed["drives"];
-  return Array.isArray(v) ? (v as ScenarioDrive[]) : [];
-}
-
 const RAIL = [msg("strip_name_1"), msg("strip_name_2"), msg("strip_name_3"), msg("strip_name_4")];
 
 function railSteps(active: number, finishedThrough: number): { name: string; state: "done" | "active" | "upcoming" }[] {
@@ -66,19 +38,28 @@ function railSteps(active: number, finishedThrough: number): { name: string; sta
   }));
 }
 
-function useCancel(): { open: boolean; setOpen: (v: boolean) => void; changed: boolean } {
-  const { screen } = useApp();
-  const changed = ["s12", "s13"].includes(screen);
+function useCancel(changed: boolean): { open: boolean; setOpen: (v: boolean) => void; changed: boolean } {
   const [open, setOpen] = useState(false);
   return { open, setOpen, changed };
 }
 
 function CancelDialog({ changed, onClose }: { changed: boolean; onClose: () => void }): ReactNode {
   const { client } = useApp();
+  if (changed) {
+    return (
+      <Dialog title={msg("remove_title")} description={msg("cancel_remove_all")} onClose={onClose} footer={<></>}>
+        <CancelRemovalDialog
+          onClose={() => {
+            onClose();
+          }}
+        />
+      </Dialog>
+    );
+  }
   return (
     <Dialog
-      title={changed ? msg("remove_title") : "Stop setup?"}
-      description={changed ? msg("remove_text") : msg("cancel_nothing")}
+      title="Stop setup?"
+      description={msg("cancel_nothing")}
       onClose={onClose}
       footer={
         <>
@@ -86,78 +67,26 @@ function CancelDialog({ changed, onClose }: { changed: boolean; onClose: () => v
             {stripAccessKey(msg("btn_go_back"))}
           </Button>
           <Button
-            variant={changed ? "secondary" : "primary"}
+            variant="primary"
             onClick={() => {
-              void client.close(1);
+              void client.close(1).catch(() => undefined);
               onClose();
             }}
           >
-            {changed ? stripAccessKey(msg("s13_remove")) : stripAccessKey(msg("btn_close"))}
+            {stripAccessKey(msg("btn_close"))}
           </Button>
         </>
       }
     >
-      <p className="text-sm">{changed ? msg("cancel_remove_all") : msg("cancel_nothing")}</p>
+      <p className="text-sm">{msg("cancel_nothing")}</p>
     </Dialog>
   );
 }
 
-const FIX_ACTIONS: Record<string, { button: string; action: HelperAction }> = {
-  c10: { button: msg("c10_btn"), action: "fix-network-private" },
-  c17: { button: msg("c17_btn"), action: "fix-mdns" },
-  c29: { button: msg("c29_btn"), action: "remove-kit" },
-};
-
-function CheckRow({ item }: { item: ScenarioCheckItem }): ReactNode {
-  const { client } = useApp();
-  const [fixing, setFixing] = useState(false);
-  const fix = item.cls === "fix" ? FIX_ACTIONS[item.code] : undefined;
-  const badge =
-    item.cls === "pass" ? (
-      <StatusBadge variant="success">{msg("word_ready")}</StatusBadge>
-    ) : item.cls === "fix" ? (
-      <StatusBadge variant="warning">{msg("word_fix")}</StatusBadge>
-    ) : item.cls === "stop" ? (
-      <StatusBadge variant="destructive">{msg("word_stop")}</StatusBadge>
-    ) : item.cls === "advice" ? (
-      <StatusBadge variant="secondary">{msg("word_advice")}</StatusBadge>
-    ) : (
-      <StatusBadge variant="outline">{item.name}</StatusBadge>
-    );
-  return (
-    <li className="flex flex-col gap-1 rounded-lg border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{item.name}</span>
-        {badge}
-      </div>
-      {item.message !== undefined ? <p className="text-sm text-muted-foreground">{item.message}</p> : null}
-      {fix !== undefined ? (
-        <div>
-          <Button
-            variant="secondary"
-            size="sm"
-            pending={fixing}
-            onClick={() => {
-              setFixing(true);
-              void client
-                .helperRun(fix.action)
-                .catch(() => undefined)
-                .finally(() => {
-                  setFixing(false);
-                });
-            }}
-          >
-            {stripAccessKey(fix.button)}
-          </Button>
-        </div>
-      ) : null}
-    </li>
-  );
-}
-
 function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init } = useApp();
-  const unsafe = str(seed, "unsafeCode", "");
+  const { init } = useApp();
+  const unsafe = init.entry.unsafeCode ?? "";
+  const cleanup = init.entry.cleanup;
   const unsafeText =
     unsafe === "unsafe_owner"
       ? msg("s01_state_unsafe_owner")
@@ -170,7 +99,9 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
             : unsafe !== ""
               ? msg("s01_state_unsafe")
               : "";
-  const cancel = useCancel();
+  const cancel = useCancel(false);
+  const [cleaned, setCleaned] = useState(false);
+  const showCleanup = cleanup && !cleaned;
   return (
     <Shell
       steps={railSteps(0, 0)}
@@ -181,6 +112,8 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
       }}
       primary={{
         label: msg("s01_next"),
+        disabled: unsafeText !== "" || showCleanup,
+        disabledReason: unsafeText !== "" ? unsafeText : showCleanup ? msg("remove_text") : undefined,
         onClick: () => {
           go("s02");
         },
@@ -192,59 +125,145 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
           <p className="whitespace-pre-line text-sm">{msg("s01_text")}</p>
         </CardBody>
       </Card>
-      {unsafeText !== "" ? <Banner tone="danger">{unsafeText}</Banner> : null}
+      {showCleanup ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{msg("remove_title")}</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <p className="text-sm text-muted-foreground">{msg("remove_start")}</p>
+            <RemovalPhases flowId={null} onDone={() => { setCleaned(true); }} />
+          </CardBody>
+        </Card>
+      ) : null}
+      {unsafeText !== "" ? (
+        <>
+          <Banner tone="danger">{unsafeText}</Banner>
+          <Card>
+            <CardBody>
+              <ReportSaveButton withLinux={false} />
+            </CardBody>
+          </Card>
+        </>
+      ) : null}
     </Shell>
   );
 }
 
-function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, setLastCheck } = useApp();
-  const running = bool(seed, "running", false);
-  const verdict = str(seed, "verdict", running ? "" : "ready");
-  const items = checks(seed);
-  const fixCount = num(seed, "fixCount", items.filter((i) => i.cls === "fix").length);
-  const needsRestart = bool(seed, "needsRestart", false);
-  const [busy, setBusy] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const cancel = useCancel();
-  const issues = items.filter((i) => i.cls !== "pass");
-  const passed = items.filter((i) => i.cls === "pass");
+function useCheckFlow(kind: "check" | "recheck", onDone?: (verdict: string, rows: CheckRowData[], needPrepare: boolean) => void): {
+  flowId: string | null;
+  starting: boolean;
+  startError: string | null;
+  verdict: string;
+  rows: CheckRowData[];
+  needPrepare: boolean;
+  failed: boolean;
+  rerun: () => void;
+} {
+  const { client } = useApp();
+  const [flowId, setFlowId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(true);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  const started = useRef(false);
+  const savedOnDone = useRef(onDone);
+  useEffect(() => {
+    savedOnDone.current = onDone;
+  }, [onDone]);
+  const run = useFlowRun("setup.check", flowId, (data) => {
+    const values = data.values ?? {};
+    const verdict = typeof values["verdict"] === "string" ? values["verdict"] : "";
+    const rows = asCheckRows(values["rows"]);
+    const needPrepare =
+      typeof values["needPrepare"] === "boolean"
+        ? values["needPrepare"]
+        : rows.some((row) => row.id.toUpperCase() === "C26" && row.class === "auto");
+    savedOnDone.current?.(verdict, rows, needPrepare);
+  });
 
   useEffect(() => {
-    setLastCheck(items.map((i) => ({ code: i.code, cls: i.cls })));
-  }, [items, setLastCheck]);
+    if (started.current) return;
+    started.current = true;
+    setStarting(true);
+    setStartError(null);
+    void client.flowStart("setup.check", { kind }).then(
+      (startedFlow) => {
+        setFlowId(startedFlow.flowId);
+        setStarting(false);
+      },
+      (error: unknown) => {
+        setStarting(false);
+        setStartError(typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "failed");
+      },
+    );
+  }, [client, kind, round]);
+
+  const done = run.done;
+  const values = done?.values ?? {};
+  const verdict = typeof values["verdict"] === "string" ? values["verdict"] : "";
+  const rows = asCheckRows(values["rows"]);
+  const needPrepare =
+    typeof values["needPrepare"] === "boolean"
+      ? values["needPrepare"]
+      : rows.some((row) => row.id.toUpperCase() === "C26" && row.class === "auto");
+
+  return {
+    flowId,
+    starting,
+    startError,
+    verdict,
+    rows,
+    needPrepare,
+    failed: done !== null && done.outcome !== "ok",
+    rerun: () => {
+      started.current = false;
+      setFlowId(null);
+      setRound((n) => n + 1);
+    },
+  };
+}
+
+function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
+  const { init, setLastCheck } = useApp();
+  const [showAll, setShowAll] = useState(false);
+  const cancel = useCancel(false);
+  const check = useCheckFlow("check", (verdict, rows) => {
+    setLastCheck(rows);
+    if (verdict === "not_suitable") go("s03");
+  });
+  const issues = check.rows.filter((i) => i.class !== "pass" && i.class !== "log");
+  const passed = check.rows.filter((i) => i.class === "pass");
+  const fixCount = check.rows.filter((i) => i.class === "fix").length;
   const verdictLine =
-    verdict === "ready"
+    check.verdict === "ready"
       ? msg("s02_ready")
       : fixCount === 1
         ? msg("s02_needs_one")
         : msg("s02_needs", String(fixCount));
+  const running = check.starting || (check.flowId !== null && check.verdict === "" && !check.failed);
   return (
     <Shell
       steps={railSteps(0, 0)}
       title={msg("s02_title")}
       subtitle={msg("s02_subtitle")}
       version={init.version}
-      busy={checkShellBusy(running, busy)}
+      busy={checkShellBusy(running, false)}
       onCancel={() => {
         cancel.setOpen(true);
       }}
       primary={{
         ...checkPrimary({
           running,
-          verdict,
+          verdict: check.verdict === "" ? "needs" : check.verdict,
           verdictLine,
           checkingLine: msg("s02_checking"),
           nextLabel: msg("btn_next"),
           checkAgainLabel: msg("btn_check_again"),
-          busy,
+          busy: false,
         }),
         onClick: () => {
-          if (verdict !== "ready") {
-            setBusy(true);
-            void client.helperRun("check").finally(() => {
-              setBusy(false);
-            });
+          if (check.verdict !== "ready") {
+            check.rerun();
             return;
           }
           go("s04");
@@ -252,24 +271,12 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
       }}
     >
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
+      {check.startError !== null ? <Banner tone="danger">{check.startError}</Banner> : null}
       {running ? (
         <Card>
           <CardBody>
             <p className="text-sm font-semibold">{msg("s02_checking")}</p>
-            <ProgressView
-              snapshot={{
-                kind: "check",
-                weights: "60",
-                stages: stageList(msg("s02_stages")),
-                stage: num(seed, "stage", 3),
-                stageSeconds: 20,
-                elapsed: num(seed, "elapsed", 41),
-                keyDone: 12,
-                keyTotal: 30,
-                action: str(seed, "action", "Checking: Internet (12 of 30)."),
-                slow: false,
-              }}
-            />
+            <Reading />
           </CardBody>
         </Card>
       ) : (
@@ -277,12 +284,18 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
           <CardBody>
             <div className="flex flex-col gap-4">
               <p className="text-sm font-semibold">{verdictLine}</p>
-              {needsRestart ? <Banner tone="info">{msg("s02_ready_restart")}</Banner> : null}
-              {bool(seed, "welcomeBack", false) ? <Banner tone="info">{msg("s02_welcome_back")}</Banner> : null}
+              {check.needPrepare ? <Banner tone="info">{msg("s02_ready_restart")}</Banner> : null}
+              {init.entry.welcomeBack ? <Banner tone="info">{msg("s02_welcome_back")}</Banner> : null}
               {issues.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {issues.map((item) => (
-                    <CheckRow key={item.code} item={item} />
+                    <CheckRow
+                      key={item.id}
+                      row={item}
+                      onFixed={() => {
+                        check.rerun();
+                      }}
+                    />
                   ))}
                 </ul>
               ) : null}
@@ -290,7 +303,13 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
                 showAll ? (
                   <ul className="flex flex-col gap-2">
                     {passed.map((item) => (
-                      <CheckRow key={item.code} item={item} />
+                      <CheckRow
+                        key={item.id}
+                        row={item}
+                        onFixed={() => {
+                          check.rerun();
+                        }}
+                      />
                     ))}
                   </ul>
                 ) : (
@@ -318,9 +337,20 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function StopScreen(): ReactNode {
-  const { seed, init, client } = useApp();
-  const items = checks(seed);
+  const { init, lastCheck } = useApp();
+  const [lateRows, setLateRows] = useState<CheckRowData[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savedTo, setSavedTo] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const { client } = useApp();
+  useEffect(() => {
+    if (lastCheck !== null) return;
+    return client.on("flow.done", (data) => {
+      if (data.flow !== "setup.check" || data.outcome === "ok") return;
+      setLateRows(asCheckRows(data.values?.["rows"]));
+    });
+  }, [client, lastCheck]);
+  const rows = (lastCheck ?? lateRows ?? []).filter((row) => row.class !== "log");
   return (
     <Shell
       steps={railSteps(0, 0)}
@@ -332,9 +362,18 @@ function StopScreen(): ReactNode {
         pending: saving,
         onClick: () => {
           setSaving(true);
-          void client.helperRun("report-collect").finally(() => {
-            setSaving(false);
-          });
+          setSaveFailed(false);
+          setSavedTo(null);
+          void startReportSave(client, false).then(
+            (fileName) => {
+              setSaving(false);
+              setSavedTo(fileName);
+            },
+            () => {
+              setSaving(false);
+              setSaveFailed(true);
+            },
+          );
         },
       }}
     >
@@ -349,11 +388,33 @@ function StopScreen(): ReactNode {
               <li>{msg("s03_memory_todo")}</li>
               <li>{msg("s03_win10_todo")}</li>
             </ul>
-            <ul className="flex flex-col gap-2">
-              {items.map((item) => (
-                <CheckRow key={item.code} item={item} />
-              ))}
-            </ul>
+            {rows.length === 0 ? (
+              <Reading />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {rows.map((item) => (
+                  <CheckRow
+                    key={item.id}
+                    row={item}
+                    onFixed={() => undefined}
+                  />
+                ))}
+              </ul>
+            )}
+            {savedTo !== null ? <Banner tone="success">{msg("report_saved", savedTo)}</Banner> : null}
+            {saveFailed ? <Banner tone="danger">{msg("report_failed")}</Banner> : null}
+            {savedTo !== null && savedTo !== "" ? (
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    void client.showInFolder();
+                  }}
+                >
+                  {stripAccessKey(msg("btn_show_in_folder"))}
+                </Button>
+              </div>
+            ) : null}
             <p className="text-sm text-muted-foreground">{msg("s03_wrong")}</p>
           </div>
         </CardBody>
@@ -363,13 +424,20 @@ function StopScreen(): ReactNode {
 }
 
 function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, lastCheck } = useApp();
+  const { init, lastCheck, client } = useApp();
   const [accepted, setAccepted] = useState(false);
-  const cancel = useCancel();
-  // S05 only when the last check result says C26 (VMP/WSL) is not ready;
-  // the host's app.init.entry stays the resume source (resolveScreen).
-  const c26 = lastCheck?.find((i) => i.code === "c26");
-  const needsRestart = c26 !== undefined ? c26.cls !== "pass" : bool(seed, "needsRestart", true);
+  const [notices, setNotices] = useState<{ thirdParty: string; sourceOffer: string } | null>(null);
+  const cancel = useCancel(false);
+  const c26 = lastCheck?.find((i) => i.id.toUpperCase() === "C26");
+  const needsRestart = c26 !== undefined ? c26.class === "auto" : true;
+  useEffect(() => {
+    void client
+      .notices()
+      .then((value) => {
+        setNotices(value);
+      })
+      .catch(() => undefined);
+  }, [client]);
   return (
     <Shell
       steps={railSteps(1, 1)}
@@ -391,7 +459,22 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{licenseFor(seed)}</Well>
+          <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{LICENSE_TEXT}</Well>
+        </CardBody>
+      </Card>
+      <Card>
+        <CardBody>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-semibold">{msg("s04_notices")}</p>
+            {notices === null || (notices.thirdParty === "" && notices.sourceOffer === "") ? (
+              <Reading />
+            ) : (
+              <>
+                <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{notices.thirdParty}</Well>
+                <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{notices.sourceOffer}</Well>
+              </>
+            )}
+          </div>
         </CardBody>
       </Card>
       <Card>
@@ -404,103 +487,105 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function RestartScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
-  const state = str(seed, "state", "restart");
-  const [busy, setBusy] = useState(false);
-  const [resumeFailed, setResumeFailed] = useState<string | null>(null);
-  const cancel = useCancel();
-  const resumeCode = str(seed, "resumeCode", "");
-  const stepsText =
-    resumeCode === "resume_other_user"
-      ? msg("s05_steps_other_user", str(seed, "setupFile", "C:\\Setup.exe"))
-      : resumeCode !== ""
-        ? msg("s05_steps_unsafe", str(seed, "setupFile", "C:\\Setup.exe"))
-        : msg("s05_steps");
+  const { init, client } = useApp();
+  const [flowId, setFlowId] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const started = useRef(false);
+  const run = useFlowRun("setup.preparePc", flowId);
+  const cancel = useCancel(true);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void client.flowStart("setup.preparePc", {}).then(
+      (startedFlow) => {
+        setFlowId(startedFlow.flowId);
+      },
+      (error: unknown) => {
+        setStartError(typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "failed");
+      },
+    );
+  }, [client]);
+  const values = run.done?.values ?? {};
+  const restartNeeded = values["restartNeeded"] === true;
+  const resumeCode = typeof values["resumeCode"] === "string" ? values["resumeCode"] : null;
+  const feature = typeof values["feature"] === "string" ? values["feature"] : "";
+  const wsl = typeof values["wsl"] === "string" ? values["wsl"] : "";
+  const working = flowId === null && run.done === null && startError === null;
   return (
     <Shell
       steps={railSteps(1, 1)}
       title={msg("s05_title")}
-      subtitle={state === "restart" ? msg("s05_done") : msg("s05_subtitle")}
+      subtitle={run.done !== null && restartNeeded ? msg("s05_done") : working ? msg("s05_subtitle") : run.done !== null ? msg("s05_subtitle_ready") : msg("s05_subtitle")}
       version={init.version}
-      busy={state === "working"}
+      busy={working || restarting}
       onCancel={() => {
         cancel.setOpen(true);
       }}
       primary={
-        state === "working"
+        working
           ? {
               label: "Preparing…",
               disabled: true,
-              disabledReason: str(seed, "action", "Turning on Virtual Machine Platform."),
+              disabledReason: msg("s05_subtitle"),
               onClick: () => undefined,
             }
-          : {
-              label: msg("s05_next"),
-              pending: busy,
-              onClick: () => {
-                setBusy(true);
-                setResumeFailed(null);
-                // The PC restarts only after the resume entry is written: a
-                // refused resume.register never restarts and never advances.
-                void client.resumeRegister().then(
-                  () =>
-                    client.helperRun("restart").then(
-                      () => {
-                        setBusy(false);
-                        go("s06");
-                      },
-                      (e: unknown) => {
-                        setBusy(false);
-                        setResumeFailed(
-                          typeof (e as { code?: unknown } | null)?.code === "string"
-                            ? (e as { code: string }).code
-                            : "failed",
-                        );
-                      },
-                    ),
-                  (e: unknown) => {
-                    setBusy(false);
-                    setResumeFailed(
-                      typeof (e as { code?: unknown } | null)?.code === "string"
-                        ? (e as { code: string }).code
-                        : "failed",
-                    );
-                  },
-                );
-              },
-            }
+          : run.done !== null && restartNeeded
+            ? {
+                label: msg("s05_next"),
+                pending: restarting,
+                onClick: () => {
+                  setRestarting(true);
+                  void client
+                    .flowStart("setup.restart", { kind: "feature" })
+                    .then(() => client.close(0))
+                    .catch(() => {
+                      setRestarting(false);
+                      setStartError("failed");
+                    });
+                },
+              }
+            : {
+                label: msg("btn_next"),
+                disabled: run.done === null,
+                disabledReason: run.done === null ? msg("s05_subtitle") : undefined,
+                onClick: () => {
+                  go("s06");
+                },
+              }
       }
     >
-      {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
-      {state === "working" ? (
+      {cancel.open ? <CancelDialog changed onClose={() => { cancel.setOpen(false); }} /> : null}
+      {startError !== null ? <Banner tone="danger">{startError}</Banner> : null}
+      {working ? (
         <Card>
           <CardBody>
-            <ProgressView
-              snapshot={{
-                kind: "prep",
-                weights: "45|75|5|0|0",
-                stages: stageList(msg("s05_stages")),
-                stage: num(seed, "stage", 1),
-                stageSeconds: 10,
-                elapsed: 30,
-                keyDone: 0,
-                keyTotal: 0,
-                action: str(seed, "action", "Turning on Virtual Machine Platform."),
-                slow: false,
-              }}
-            />
+            <p className="text-sm font-semibold">{msg("s05_subtitle")}</p>
+            <Reading />
+          </CardBody>
+        </Card>
+      ) : run.done !== null && run.done.outcome !== "ok" ? (
+        <Card>
+          <CardBody>
+            <div className="flex flex-col gap-4">
+              <Banner tone="danger">{msg("s05_failed")}</Banner>
+              <ReportSaveButton withLinux={false} />
+            </div>
           </CardBody>
         </Card>
       ) : (
         <Card>
           <CardBody>
             <div className="flex flex-col gap-4">
-              <p className="whitespace-pre-line text-sm">{stepsText}</p>
-              {resumeFailed !== null ? <Banner tone="danger">{resumeFailed}</Banner> : null}
-              <details className="text-sm">
-                <summary className="cursor-pointer font-semibold">{msg("btn_details")}</summary>
-                <p className="mt-2 text-muted-foreground">{str(seed, "details", "")}</p>
-              </details>
+              {restartNeeded ? <p className="whitespace-pre-line text-sm">{msg("s05_steps")}</p> : <p className="text-sm">{msg("s05_done_no_restart")}</p>}
+              {resumeCode !== null && resumeCode !== "registered" ? <Banner tone="warning">{resumeCode}</Banner> : null}
+              {feature !== "" || wsl !== "" ? (
+                <details className="text-sm">
+                  <summary className="cursor-pointer font-semibold">{msg("btn_details")}</summary>
+                  <p className="mt-2 text-muted-foreground">{msg("s05_details", init.wslVersion, feature, wsl)}</p>
+                </details>
+              ) : null}
+              {restarting ? <p className="text-sm text-muted-foreground">{msg("later_restarting")}</p> : null}
             </div>
           </CardBody>
         </Card>
@@ -510,25 +595,56 @@ function RestartScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function WelcomeBackScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init } = useApp();
+  const { init } = useApp();
+  const check = useCheckFlow("recheck");
+  const fixCount = check.rows.filter((i) => i.class === "fix").length;
+  const running = check.starting || (check.flowId !== null && check.verdict === "" && !check.failed);
+  const issues = check.rows.filter((i) => i.class !== "pass" && i.class !== "log");
   return (
     <Shell
       steps={railSteps(1, 1)}
       title={msg("s06_title")}
       subtitle={msg("s06_continue")}
       version={init.version}
+      busy={running}
       primary={{
         label: msg("btn_continue"),
+        disabled: running || fixCount > 0,
+        disabledReason: running ? msg("s06_checking") : fixCount > 0 ? msg("s02_needs", String(fixCount)) : undefined,
         onClick: () => {
-          go("s07");
+          go(init.entry.next ?? "s07");
         },
       }}
     >
       <Card>
         <CardBody>
           <div className="flex flex-col gap-2">
-            {bool(seed, "stoppedKey", false) ? <Banner tone="warning">{msg("s06_stopped_key")}</Banner> : null}
-            <p className="text-sm">{bool(seed, "checking", false) ? msg("s06_checking") : msg("s06_still_ready")}</p>
+            {init.entry.newRecoveryKey ? <Banner tone="warning">{msg("s06_stopped_key")}</Banner> : null}
+            {running ? (
+              <>
+                <p className="text-sm">{msg("s06_checking")}</p>
+                <Reading />
+              </>
+            ) : check.startError !== null ? (
+              <Banner tone="danger">{check.startError}</Banner>
+            ) : (
+              <>
+                <p className="text-sm">{msg("s06_still_ready")}</p>
+                {issues.length > 0 ? (
+                  <ul className="flex flex-col gap-2">
+                    {issues.map((item) => (
+                      <CheckRow
+                        key={item.id}
+                        row={item}
+                        onFixed={() => {
+                          check.rerun();
+                        }}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            )}
           </div>
         </CardBody>
       </Card>
@@ -536,16 +652,93 @@ function WelcomeBackScreen({ go }: { go: (s: string) => void }): ReactNode {
   );
 }
 
+interface DriveInfo {
+  letter: string;
+  freeBytes: number;
+}
+
+function eligibleDrives(values: Record<string, unknown>): DriveInfo[] {
+  const raw: unknown = values["drives"];
+  if (!Array.isArray(raw)) return [];
+  const out: DriveInfo[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const drive = entry as Record<string, unknown>;
+    if (drive["drive_type"] !== "Fixed") continue;
+    if (drive["file_system"] !== "NTFS") continue;
+    if (drive["compressed"] === true || drive["encrypted"] === true) continue;
+    if (typeof drive["letter"] !== "string" || typeof drive["free_bytes"] !== "number") continue;
+    if (drive["free_bytes"] < 15 * 1073741824) continue;
+    out.push({ letter: drive["letter"], freeBytes: drive["free_bytes"] });
+  }
+  out.sort((a, b) => b.freeBytes - a.freeBytes);
+  return out;
+}
+
+function gbOf(bytes: number): string {
+  return String(Math.floor(bytes / 1073741824));
+}
+
+interface KeptCard {
+  name: string;
+  version: string;
+  keptOn: string;
+  newer: boolean;
+  older: boolean;
+  unreadable: boolean;
+}
+
+function keptFromCode(code: string, values: Record<string, unknown>): KeptCard | null {
+  if (code === "none") return null;
+  if (code === "kept_unreadable") return { name: "", version: "", keptOn: "", newer: false, older: false, unreadable: true };
+  const name = typeof values["business_name"] === "string" ? values["business_name"] : "";
+  const version = typeof values["version"] === "string" ? values["version"] : "";
+  const keptOn = typeof values["kept_on"] === "string" ? values["kept_on"] : "";
+  if (code === "kept") return { name, version, keptOn, newer: false, older: false, unreadable: false };
+  if (code === "kept_newer") return { name, version, keptOn, newer: true, older: false, unreadable: false };
+  if (code === "kept_older") return { name, version, keptOn, newer: false, older: true, unreadable: false };
+  return null;
+}
+
 function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, setKeptInstall, pendingRoots, setPendingRoots } = useApp();
-  const list = drives(seed);
-  const [selected, setSelected] = useState(str(seed, "selected", list[0] !== undefined ? `${list[0].letter}\\SlateOps` : "E:\\SlateOps"));
+  const { init, client, pendingRoots, setPendingRoots, setKeptInstall } = useApp();
+  const [drives, setDrives] = useState<DriveInfo[] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const error = str(seed, "error", "");
-  const kept = (seed["kept"] ?? null) as null | { name: string; version: string; keptOn: string; newer?: boolean; older?: boolean; unreadable?: boolean; useKept?: boolean };
-  const [useKept, setUseKept] = useState(kept?.useKept ?? true);
-  const cancel = useCancel();
-  const rows = list.map((d) => `${d.letter} (${d.label}) · ${String(d.freeGb)} GB free${d.letter === "E:" ? ` · ${msg("s07_most_space")}` : ""}`);
+  const [error, setError] = useState<string | null>(null);
+  const [errorDefault, setErrorDefault] = useState<string | null>(null);
+  const [kept, setKept] = useState<KeptCard | null>(null);
+  const [useKept, setUseKept] = useState(true);
+  const cancel = useCancel(false);
+
+  useEffect(() => {
+    void client
+      .queryDrives()
+      .then((result) => {
+        const list = eligibleDrives(result.values ?? {});
+        setDrives(list);
+        setSelected((current) => current ?? (list.length > 0 && list[0] !== undefined ? `${list[0].letter}\\SlateOps` : null));
+      })
+      .catch(() => {
+        setDrives([]);
+      });
+  }, [client]);
+
+  useEffect(() => {
+    if (selected === null) return;
+    let alive = true;
+    void client
+      .queryKeptRead(selected)
+      .then((result) => {
+        if (alive) setKept(keptFromCode(result.code, result.values ?? {}));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [client, selected]);
+
+  const usableKept = kept !== null && !kept.unreadable && !kept.newer && !kept.older;
   return (
     <Shell
       steps={railSteps(1, 1)}
@@ -558,24 +751,45 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
       }}
       primary={{
         label: msg("btn_next"),
-        disabled: error !== "" || busy,
-        disabledReason: error !== "" ? error : undefined,
+        disabled: error !== null || busy || selected === null,
+        disabledReason: error ?? (selected === null ? msg("c07_no_drive") : undefined),
         pending: busy,
         onClick: () => {
+          if (selected === null) return;
           setBusy(true);
-          setPendingRoots({ dataRoot: selected, backupDrive: pendingRoots?.backupDrive ?? "" });
+          setError(null);
+          const keep = usableKept && useKept;
           void client
-            .helperRun("data-check", { path: selected })
-            .catch(() => undefined)
+            .queryDataCheck(selected, keep)
+            .then((result) => {
+              if (result.code === "ready") {
+                setPendingRoots({ dataRoot: selected, backupDrive: pendingRoots?.backupDrive ?? "" });
+                if (keep) {
+                  setKeptInstall({ name: kept.name, version: kept.version, keptOn: kept.keptOn });
+                  go("s11");
+                } else {
+                  setKeptInstall(null);
+                  go("s08");
+                }
+                return;
+              }
+              if (result.code === "not_empty") {
+                setError(msg("s07_not_empty"));
+                return;
+              }
+              if (result.code === "data_folder_parent_unsafe") {
+                const fallback = drives !== null && drives.length > 0 && drives[0] !== undefined ? `${drives[0].letter}\\SlateOps` : selected;
+                setError(msg("s07_parent_unsafe", selected, fallback));
+                setErrorDefault(fallback);
+                return;
+              }
+              setError(`Code: ${result.code}`);
+            })
+            .catch(() => {
+              setError(msg("s07_start_failed"));
+            })
             .finally(() => {
               setBusy(false);
-              if (kept !== null && useKept) {
-                setKeptInstall({ name: kept.name, version: kept.version, keptOn: kept.keptOn });
-                go("s11");
-              } else {
-                setKeptInstall(null);
-                go("s08");
-              }
             });
         },
       }}
@@ -585,29 +799,57 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
         <CardBody>
           <div className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">{msg("s07_first")}</p>
-            <RadioCard
-              name="data-drive"
-              options={list.map((d, i) => ({
-                value: `${d.letter}\\SlateOps`,
-                title: d.letter,
-                description: rows[i] ?? "",
-                checked: selected === `${d.letter}\\SlateOps`,
-              }))}
-              onChange={setSelected}
-            />
-            <Well className="p-3 text-sm">
-              {msg("s07_folder", selected)}
-            </Well>
-            <p className="text-sm text-muted-foreground">{msg("s07_usb_note")}</p>
-            {error !== "" ? <Banner tone="danger">{error}</Banner> : null}
-            {str(seed, "useDefault", "") !== "" ? (
+            {drives === null ? (
+              <Reading />
+            ) : drives.length === 0 ? (
+              <Banner tone="danger">{msg("c07_no_drive")}</Banner>
+            ) : (
+              <RadioCard
+                name="data-drive"
+                options={drives.map((d, i) => ({
+                  value: `${d.letter}\\SlateOps`,
+                  title: d.letter,
+                  description: `${msg("s07_free", gbOf(d.freeBytes))}${i === 0 ? ` · ${msg("s07_most_space")}` : ""}`,
+                  checked: selected === `${d.letter}\\SlateOps`,
+                }))}
+                onChange={(value) => {
+                  setKept(null);
+                  setSelected(value);
+                }}
+              />
+            )}
+            {selected !== null ? <Well className="p-3 text-sm">{msg("s07_folder", selected)}</Well> : null}
+            <div>
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setSelected(str(seed, "useDefault", ""));
+                  void client
+                    .pickFolder("data", selected ?? undefined)
+                    .then((chosen) => {
+                      if (chosen.path !== null) {
+                        setKept(null);
+                        setSelected(chosen.path);
+                      }
+                    })
+                    .catch(() => undefined);
                 }}
               >
-                {msg("s07_use_default", str(seed, "useDefault", ""))}
+                {stripAccessKey(msg("s07_change_folder"))}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">{msg("s07_usb_note")}</p>
+            {error !== null ? <Banner tone="danger">{error}</Banner> : null}
+            {errorDefault !== null ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setKept(null);
+                  setSelected(errorDefault);
+                  setError(null);
+                  setErrorDefault(null);
+                }}
+              >
+                {msg("s07_use_default", errorDefault)}
               </Button>
             ) : null}
           </div>
@@ -620,14 +862,14 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
           </CardHeader>
           <CardBody>
             <div className="flex flex-col gap-4">
-              {kept.unreadable === true ? (
+              {kept.unreadable ? (
                 <Banner tone="warning">{msg("s07_kept_unreadable")}</Banner>
               ) : (
                 <p className="text-sm">{msg("s07_kept", kept.name, kept.version, kept.keptOn)}</p>
               )}
-              {kept.newer === true ? <Banner tone="danger">{msg("s07_kept_newer", kept.version)}</Banner> : null}
-              {kept.older === true ? <Banner tone="danger">{msg("s07_kept_older", kept.version)}</Banner> : null}
-              {kept.unreadable !== true && kept.newer !== true && kept.older !== true ? (
+              {kept.newer ? <Banner tone="danger">{msg("s07_kept_newer", kept.version)}</Banner> : null}
+              {kept.older ? <Banner tone="danger">{msg("s07_kept_older", kept.version)}</Banner> : null}
+              {usableKept ? (
                 <RadioCard
                   name="kept"
                   options={[
@@ -653,19 +895,19 @@ function emailError(email: string): string {
 }
 
 function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, setPendingPassword, setPendingOrg } = useApp();
-  const [orgName, setOrgName] = useState(str(seed, "orgName", ""));
-  const [yourName, setYourName] = useState(str(seed, "yourName", ""));
-  const [email, setEmail] = useState(str(seed, "email", ""));
+  const { init, client, setPendingOrg } = useApp();
+  const [orgName, setOrgName] = useState("");
+  const [yourName, setYourName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [shortOpen, setShortOpen] = useState(bool(seed, "shortNameOpen", false));
+  const [shortOpen, setShortOpen] = useState(false);
   const [typedSlug, setTypedSlug] = useState<string | null>(null);
   const [checkingName, setCheckingName] = useState(false);
   const [nameInUse, setNameInUse] = useState(false);
   const [busy, setBusy] = useState(false);
-  const showSeedErrors = bool(seed, "showErrors", false);
-  const cancel = useCancel();
+  const [nameError, setNameError] = useState<string | null>(null);
+  const cancel = useCancel(false);
   const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -675,7 +917,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
     };
   }, []);
 
-  const shownSlug = typedSlug ?? labelFromName(orgName);
+  const shownSlug = (typedSlug ?? labelFromName(orgName)).trim();
   const queueNameCheck = (value: string, open: boolean): void => {
     if (checkTimer.current !== null) clearTimeout(checkTimer.current);
     if (!open || value === "") {
@@ -686,10 +928,9 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
     setCheckingName(true);
     checkTimer.current = setTimeout(() => {
       client
-        .helperRun("name-check", { label: value })
+        .queryNameCheck(value)
         .then((r) => {
-          const code: unknown = r["code"];
-          setNameInUse(code === "in_use");
+          setNameInUse(r.code === "in_use");
         })
         .catch(() => undefined)
         .finally(() => {
@@ -698,14 +939,13 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
     }, 300);
   };
 
-  const orgErr = showSeedErrors || orgName !== "" ? orgNameProblem(orgName) : "";
+  const orgErr = orgName !== "" ? orgNameProblem(orgName) : "";
   const orgErrText = orgErr === "" ? "" : orgErr === "s08_err_name" ? msg("s08_err_name") : msg("s08_err_name_long");
-  const yourErr = showSeedErrors && yourName === "" ? msg("s08_err_your_name") : "";
-  const mailErr = showSeedErrors || email !== "" ? emailError(email) : "";
+  const mailErr = email === "" ? "" : emailError(email);
   const pwProblem = password === "" ? "" : passwordProblem(password);
   const pwErr =
-    showSeedErrors && password === ""
-      ? msg("s08_err_password")
+    password === ""
+      ? ""
       : pwProblem === ""
         ? ""
         : pwProblem === "s08_err_password_long"
@@ -713,7 +953,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
           : pwProblem === "s08_err_password_chars"
             ? msg("s08_err_password_chars")
             : msg("s08_err_password");
-  const confirmErr = (showSeedErrors || confirm !== "") && confirm !== password ? msg("s08_err_confirm") : "";
+  const confirmErr = confirm !== "" && confirm !== password ? msg("s08_err_confirm") : "";
   const slugRuleErr = shortOpen && shownSlug !== "" && !validLabel(shownSlug) ? msg("s08_err_label") : "";
 
   const canNext =
@@ -724,9 +964,6 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
     confirm === password &&
     (!shortOpen || (!nameInUse && !checkingName && validLabel(shownSlug)));
 
-  // Disabled reason names the first thing to fix (D6: always visible).
-  // It reuses the pure validators, not the display errors (pristine fields
-  // show no error yet, but the reason must still name them).
   const orgProblem = orgNameProblem(orgName);
   const disabledReason = canNext
     ? undefined
@@ -748,8 +985,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
                   : msg("s08_err_label")
                 : msg("s08_checking_name", shownSlug);
 
-  // The admin name preview (AC-W5): derived, never typed twice.
-  const adminPreview = userFromName(yourName, email);
+  const adminPreview = yourName === "" && email === "" ? "" : userFromName(yourName, email);
   return (
     <Shell
       steps={railSteps(1, 1)}
@@ -767,15 +1003,42 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
         disabledReason,
         onClick: () => {
           setBusy(true);
-          // The password lives only here until the Install click (PROTOCOL 4).
-          setPendingPassword(password);
-          setPendingOrg({ orgName, yourName, email });
-          setPassword("");
-          setConfirm("");
-          setTimeout(() => {
-            setBusy(false);
-            go("s10");
-          }, 50);
+          setNameError(null);
+          // The answers stay for the S11 summary; the admin password travels
+          // only in secret.set and never stays in the React store (PROTOCOL 4).
+          void client
+            .queryNameCheck(shownSlug)
+            .then((result) => {
+              if (result.code === "in_use") {
+                setNameError(msg("s08_err_label_in_use", shownSlug));
+                setShortOpen(true);
+                return;
+              }
+              if (result.code === "label_invalid") {
+                setNameError(msg("s08_err_label"));
+                setShortOpen(true);
+                return;
+              }
+              if (result.code !== "free" && result.code !== "unreadable") {
+                setNameError(`Code: ${result.code}`);
+                return;
+              }
+              if (result.code === "unreadable") {
+                void client.logAppend("info", "name-check unreadable").catch(() => undefined);
+              }
+              return client.secretSet("adminPassword", password).then(() => {
+                setPendingOrg({ orgName, yourName, email, label: shownSlug });
+                setPassword("");
+                setConfirm("");
+                go("s10");
+              });
+            })
+            .catch(() => {
+              setNameError(msg("s07_start_failed"));
+            })
+            .finally(() => {
+              setBusy(false);
+            });
         },
       }}
     >
@@ -797,7 +1060,6 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
               label={msg("s08_your_name")}
               name="yourName"
               value={yourName}
-              error={yourErr}
               onChange={(e) => {
                 setYourName(e.target.value);
               }}
@@ -873,9 +1135,10 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
                 />
                 {checkingName ? <p className="text-sm text-muted-foreground">{msg("s08_checking_name", shownSlug)}</p> : null}
                 {nameInUse ? <Banner tone="danger">{msg("s08_err_label_in_use", shownSlug)}</Banner> : null}
-                <p className="text-sm text-muted-foreground">Sign-in name: {adminPreview}</p>
+                {adminPreview !== "" ? <p className="text-sm text-muted-foreground">Sign-in name: {adminPreview}</p> : null}
               </div>
             ) : null}
+            {nameError !== null ? <Banner tone="danger">{nameError}</Banner> : null}
           </div>
         </CardBody>
       </Card>
@@ -884,15 +1147,44 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, pendingRoots, setPendingRoots } = useApp();
-  const list = drives(seed);
-  const dataDrive = str(seed, "dataDrive", "D:");
-  const [selected, setSelected] = useState(str(seed, "selected", "E:"));
-  const [confirmed, setConfirmed] = useState(bool(seed, "confirmed", false));
+  const { init, client, pendingRoots, setPendingRoots } = useApp();
+  const [drives, setDrives] = useState<DriveInfo[] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const error = str(seed, "error", "");
-  const confirmNeeded = bool(seed, "confirmNeeded", selected === dataDrive);
-  const cancel = useCancel();
+  const [error, setError] = useState<string | null>(null);
+  const cancel = useCancel(false);
+  const dataDrive = pendingRoots?.dataRoot.slice(0, 2) ?? "";
+
+  useEffect(() => {
+    void client
+      .queryDrives()
+      .then((result) => {
+        const raw: unknown = result.values?.["drives"];
+        const out: DriveInfo[] = [];
+        if (Array.isArray(raw)) {
+          for (const entry of raw) {
+            if (typeof entry !== "object" || entry === null) continue;
+            const drive = entry as Record<string, unknown>;
+            if (typeof drive["letter"] !== "string" || typeof drive["free_bytes"] !== "number") continue;
+            out.push({ letter: drive["letter"], freeBytes: drive["free_bytes"] });
+          }
+        }
+        out.sort((a, b) => b.freeBytes - a.freeBytes);
+        setDrives(out);
+        setSelected((current) => {
+          if (current !== null) return current;
+          const first = out.find((d) => d.letter !== dataDrive) ?? out[0];
+          return first !== undefined ? first.letter : null;
+        });
+      })
+      .catch(() => {
+        setDrives([]);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
+
+  const confirmNeeded = selected !== null && dataDrive !== "" && selected === dataDrive;
   return (
     <Shell
       steps={railSteps(1, 1)}
@@ -906,20 +1198,36 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
       primary={{
         label: msg("btn_next"),
         pending: busy,
-        disabled: error !== "" || (confirmNeeded && !confirmed),
-        disabledReason: error !== "" ? error : confirmNeeded && !confirmed ? msg("s10_confirm", dataDrive) : undefined,
+        disabled: error !== null || (confirmNeeded && !confirmed) || selected === null,
+        disabledReason: error ?? (confirmNeeded && !confirmed ? msg("s10_confirm", selected) : undefined),
         onClick: () => {
+          if (selected === null) return;
           setBusy(true);
-          setPendingRoots({
-            dataRoot: pendingRoots?.dataRoot ?? str(seed, "dataDrive", "D:\\SlateOps"),
-            backupDrive: selected,
-          });
+          setError(null);
+          const drive = selected;
           void client
-            .helperRun("drive-check", { drive: selected })
-            .catch(() => undefined)
+            .queryDriveCheck(drive)
+            .then((result) => {
+              if (result.code !== "ready") {
+                if (result.code === "not_writable") setError(msg("s10_not_writable", drive));
+                else if (result.code === "too_small") {
+                  const values = result.values ?? {};
+                  const free = typeof values["free_gb"] === "number" ? String(values["free_gb"]) : "?";
+                  setError(msg("s10_too_small", drive, free));
+                } else setError(`Code: ${result.code}`);
+                return;
+              }
+              setPendingRoots({
+                dataRoot: pendingRoots?.dataRoot ?? "",
+                backupDrive: drive,
+              });
+              go("s11");
+            })
+            .catch(() => {
+              setError(msg("s07_start_failed"));
+            })
             .finally(() => {
               setBusy(false);
-              go("s11");
             });
         },
       }}
@@ -929,19 +1237,22 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
         <CardBody>
           <div className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">{msg("s10_first")}</p>
-            <RadioCard
-              name="backup-drive"
-              options={list.map((d) => ({
-                value: d.letter,
-                title: d.letter === dataDrive ? `${d.letter} (data)` : d.letter,
-                description:
-                  d.letter === dataDrive
-                    ? msg("s10_data_drive", d.letter)
-                    : `${d.label} · ${String(d.freeGb)} GB free`,
-                checked: selected === d.letter,
-              }))}
-              onChange={setSelected}
-            />
+            {drives === null ? (
+              <Reading />
+            ) : drives.length === 0 ? (
+              <Banner tone="danger">{msg("s10_none")}</Banner>
+            ) : (
+              <RadioCard
+                name="backup-drive"
+                options={drives.map((d) => ({
+                  value: d.letter,
+                  title: d.letter === dataDrive ? `${d.letter} (data)` : d.letter,
+                  description: d.letter === dataDrive ? msg("s10_data_drive", d.letter) : msg("s07_free", gbOf(d.freeBytes)),
+                  checked: selected === d.letter,
+                }))}
+                onChange={setSelected}
+              />
+            )}
             <p className="text-sm text-muted-foreground">{msg("s10_plug")}</p>
             {confirmNeeded ? (
               <Checkbox
@@ -952,7 +1263,7 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
                 }}
               />
             ) : null}
-            {error !== "" ? <Banner tone="danger">{error}</Banner> : null}
+            {error !== null ? <Banner tone="danger">{error}</Banner> : null}
           </div>
         </CardBody>
       </Card>
@@ -961,139 +1272,127 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, pendingPassword, setPendingPassword, pendingOrg, pendingRoots, keptInstall, installError, setInstallError } = useApp();
+  const { init, client, pendingOrg, pendingRoots, keptInstall, lastCheck, setInstallParams, setInstallFlowId, setInstallFailure } = useApp();
   const [busy, setBusy] = useState(false);
   const [startFailed, setStartFailed] = useState<string | null>(null);
-  const cancel = useCancel();
-  // Mock direct entry carries the kept card in the seed; the live flow sets
-  // app state on the S07 Next click.
-  const seedKept = seed["kept"];
-  const kept =
-    keptInstall ??
-    (typeof seedKept === "object" && seedKept !== null
-      ? (seedKept as { name: string; version: string; keptOn: string })
-      : null);
-  // The install input is the old wizard's request (Wizard.iss:5581-5586) from
-  // the answers held since S07/S08/S10; the password travels only in secrets.
-  const org = pendingOrg?.orgName ?? str(seed, "org", "Riverside Learning");
-  const email = pendingOrg?.email ?? str(seed, "email", "maria@example.com");
-  const yourName = pendingOrg?.yourName ?? "";
-  const dataRoot = pendingRoots?.dataRoot ?? str(seed, "data", "E:\\SlateOps");
-  const backupSeed = str(seed, "backups", "F:\\SlateOps-backups");
-  const backupDrive = pendingRoots?.backupDrive ?? backupSeed.slice(0, 2);
-  const slug = labelFromName(org);
-  const publicHost = `${slug}.local`;
-  const backupTarget = `${backupDrive}\\SlateOps-backups`;
-  const driveLetter = dataRoot.slice(0, 2);
-  const freeGb = drives(seed).find((d) => d.letter === driveLetter)?.freeGb ?? 100;
-  const dataVhdMaxGb = Math.min(1024, Math.max(25, Math.floor(freeGb * 0.9)));
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const installInput =
-    kept !== null
-      ? { run_id: init.runId, version: init.version }
-      : buildInstallInput({
-          runId: init.runId,
-          version: init.version,
-          businessName: org,
-          slug,
-          adminEmail: email,
-          adminUsername: userFromName(yourName, email),
-          publicHost,
-          backupTarget,
-          dataVhdMaxGb,
-          timeZone,
-        });
-  const installSecrets: Array<"adminPassword"> = kept !== null || pendingPassword === null ? [] : ["adminPassword"];
-  const fullRows: [string, string, string][] = [    [msg("s11_org", org), "s08", "Your organization"],
-    [msg("s11_admin", email), "s08", "Your organization"],
-    [msg("s11_data", dataRoot), "s07", "Where to keep your data"],
-    [msg("s11_backups", backupTarget), "s10", "Where to keep backups"],
-    [msg("s11_address", `https://${publicHost}`), "s08", "Your organization"],
-  ];
-  // Kept reinstall (S08/S10 skipped): only what kept-read returned.
-  const keptRows: [string, string, string][] = [
-    [msg("s11_address", str(seed, "address", "https://riverside-learning.local")), "s07", "Where to keep your data"],
-    [msg("s11_data", str(seed, "data", "E:\\SlateOps")), "s07", "Where to keep your data"],
-    [msg("s11_backups", str(seed, "backups", "F:\\SlateOps-backups")), "s10", "Where to keep backups"],
-  ];
+  const cancel = useCancel(false);
+  const kept = keptInstall;
+  const dataRoot = pendingRoots?.dataRoot ?? "";
+  const backupDrive = pendingRoots?.backupDrive ?? "";
+  const backupTarget = backupDrive === "" ? "" : `${backupDrive}\\SlateOps-backups`;
+  const ready = kept !== null ? dataRoot !== "" : pendingOrg !== null && dataRoot !== "" && backupDrive !== "";
+  const slug = pendingOrg?.label ?? "";
+  const fullRows: [string, string, string][] =
+    pendingOrg === null
+      ? []
+      : [
+          [msg("s11_org", pendingOrg.orgName), "s08", "Your organization"],
+          [msg("s11_admin", pendingOrg.email), "s08", "Your organization"],
+          [msg("s11_data", dataRoot), "s07", "Where to keep your data"],
+          [msg("s11_backups", backupTarget), "s10", "Where to keep backups"],
+          [msg("s11_address", `https://${slug}.local`), "s08", "Your organization"],
+        ];
+  const keptRows: [string, string, string][] =
+    kept === null
+      ? []
+      : [
+          [msg("s11_address", `https://${slug === "" ? "…" : slug}.local`), "s07", "Where to keep your data"],
+          [msg("s11_data", dataRoot), "s07", "Where to keep your data"],
+        ];
   const rows = kept === null ? fullRows : keptRows;
+  const recheckRows = (lastCheck ?? []).filter((row) => row.class === "fix");
   return (
     <Shell
       steps={railSteps(1, 1)}
       title={msg("s11_title")}
       subtitle={msg("s11_subtitle")}
       version={init.version}
-      back={{ label: msg("btn_go_back"), onClick: () => { go("s10"); } }}
+      back={{ label: msg("btn_go_back"), onClick: () => { go(kept === null ? "s10" : "s07"); } }}
       onCancel={() => {
         cancel.setOpen(true);
       }}
       primary={{
         label: msg("s11_next"),
         pending: busy,
+        disabled: !ready,
+        disabledReason: ready ? undefined : msg("s11_subtitle"),
         onClick: () => {
           setBusy(true);
           setStartFailed(null);
-          setInstallError(null);
-          // A refusal rejects: the screen shows the code and stays (never s12).
-          void startInstallJob(client, installInput, installSecrets, kept === null ? pendingPassword : null).then(
-            () => {
-              // The password leaves memory here, right after the start.
-              setPendingPassword(null);
-              if (pendingPassword !== null) {
-                void client.secretClear("adminPassword").catch(() => undefined);
-              }
+          setInstallFailure(null);
+          // Typed flow params only: answers, roots and the kept flag. No
+          // helper, job or secret fields are built in the UI (PROTOCOL 10).
+          // The admin password was handed to the host at the S08 Next click.
+          const baseAnswers =
+            pendingOrg === null
+              ? { orgName: "", yourName: "", email: "", label: "" }
+              : { orgName: pendingOrg.orgName, yourName: pendingOrg.yourName, email: pendingOrg.email, label: pendingOrg.label };
+          const params =
+            kept === null
+              ? { answers: baseAnswers, dataRoot, backupDrive, kept: false as const }
+              : { answers: { orgName: kept.name }, dataRoot, backupDrive: "", kept: true as const };
+          void client.flowStart("setup.install", params).then(
+            (started) => {
+              setInstallParams(params);
+              setInstallFlowId(started.flowId);
               setBusy(false);
               go("s12");
             },
-            (e: unknown) => {
-              const code =
-                typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : "failed";
-              setPendingPassword(null);
-              if (pendingPassword !== null) {
-                void client.secretClear("adminPassword").catch(() => undefined);
-              }
+            (error: unknown) => {
               setBusy(false);
-              // Never navigate forward on failure: stay and show the code.
-              setStartFailed(code);
-              setInstallError(code);
+              // A refusal rejects: the screen shows the code and stays (never s12).
+              setStartFailed(typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "failed");
             },
           );
         },
       }}
     >
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
-      {startFailed !== null || installError !== null ? <Banner tone="danger">{startFailed ?? installError ?? "failed"}</Banner> : null}
-      <Card>
-        <CardBody>
-          <div className="flex flex-col gap-4">
-          {kept !== null ? (
-            <Banner tone="info">
-              {msg("s07_kept", kept.name, kept.version, kept.keptOn)}
-            </Banner>
-          ) : null}
-          <ul className="flex flex-col gap-2">
-            {rows.map(([text, target, name]) => (
-              <li key={text} className="flex items-center justify-between gap-4 rounded-lg bg-muted px-3 py-2 text-sm shadow-well">
-                <span>{text}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    go(target);
-                  }}
-                  aria-label={`Change ${name}`}
-                  className="h-8 shrink-0 rounded-lg px-2 text-sm font-semibold text-action-text hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {stripAccessKey(msg("s11_change"))}
-                </button>
-              </li>
-            ))}
-            {kept === null ? (
-              <li className="rounded-lg bg-muted px-3 py-2 text-sm shadow-well">{msg("s11_edition")}</li>
-            ) : null}
-          </ul>
-          </div>
-        </CardBody>
-      </Card>
+      {startFailed !== null ? <Banner tone="danger">{startFailed}</Banner> : null}
+      {!ready ? (
+        <Card>
+          <CardBody>
+            <Reading />
+          </CardBody>
+        </Card>
+      ) : (
+        <Card>
+          <CardBody>
+            <div className="flex flex-col gap-4">
+              {kept !== null ? <Banner tone="info">{msg("s07_kept", kept.name, kept.version, kept.keptOn)}</Banner> : null}
+              {recheckRows.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {recheckRows.map((item) => (
+                    <CheckRow
+                      key={item.id}
+                      row={item}
+                      onFixed={() => undefined}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+              <ul className="flex flex-col gap-2">
+                {rows.map(([text, target, name]) => (
+                  <li key={text} className="flex items-center justify-between gap-4 rounded-lg bg-muted px-3 py-2 text-sm shadow-well">
+                    <span>{text}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        go(target);
+                      }}
+                      aria-label={`Change ${name}`}
+                      className="h-8 shrink-0 rounded-lg px-2 text-sm font-semibold text-action-text hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {stripAccessKey(msg("s11_change"))}
+                    </button>
+                  </li>
+                ))}
+                {kept === null ? <li className="rounded-lg bg-muted px-3 py-2 text-sm shadow-well">{msg("s11_edition")}</li> : null}
+              </ul>
+            </div>
+          </CardBody>
+        </Card>
+      )}
       <Card>
         <CardBody>
           <div className="flex flex-col gap-2">
@@ -1110,53 +1409,49 @@ function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
   );
 }
 
-const INSTALL_STAGES = [
-  "s12_stage_data",
-  "bg_stage_service",
-  "bg_stage_wslconfig",
-  "bg_stage_import_distro",
-  "bg_stage_start_boot",
-  "bg_stage_receive",
-  "bg_stage_prepare",
-  "bg_stage_prefetch",
-  "s12_stage1",
-  "s12_stage2",
-  "s12_stage3",
-  "s12_stage4",
-  "s12_stage5",
-  "s12_stage6",
-  "s12_stage7",
-  "s12_stage8",
-];
-
 function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, keptInstall, setInstallError } = useApp();
-  const stages = seed["stages"] === undefined ? INSTALL_STAGES.map((k) => msg(k)) : stageList(str(seed, "stages", ""));
-  const cancel = useCancel();
-  const keptBg = keptInstall !== null || bool(seed, "keptBg", false);
+  const { init, keptInstall, installFlowId, setInstallFailure, setInstallResult, setLastCheck } = useApp();
+  const savedGo = useRef(go);
   useEffect(() => {
-    // A successful install writes the uninstall key and shortcuts
-    // (A-HOST-5) before showing the recovery key.
-    const detach = client.on("exec.done", (data) => {
-      if (!data.ok) {
-        go("s13");
+    savedGo.current = go;
+  }, [go]);
+  useFlowRun("setup.install", installFlowId, (done) => {
+    if (done.code === "recheck_fix") {
+      // The host recheck found fixes: back to the summary with the rows.
+      setLastCheck(asCheckRows(done.values?.["rows"]));
+      setInstallFailure(null);
+      setInstallResult(null);
+      savedGo.current("s11");
+      return;
+    }
+    if (done.outcome === "ok") {
+      const values = done.values ?? {};
+      const address = typeof values["address"] === "string" ? values["address"] : null;
+      const adminEmail = typeof values["adminEmail"] === "string" ? values["adminEmail"] : null;
+      const securityCode = typeof values["securityCode"] === "string" ? values["securityCode"] : null;
+      if (address === null || adminEmail === null || securityCode === null) {
+        setInstallFailure({ code: done.code, detail: "The install finished without its result values." });
+        savedGo.current("s13");
         return;
       }
-      void client.registrationApply("install").then(
-        () => {
-          setInstallError(null);
-          go("s14");
-        },
-        (e: unknown) => {
-          setInstallError(
-            typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : "failed",
-          );
-          go("s13");
-        },
-      );
+      setInstallFailure(null);
+      setInstallResult({ address, adminEmail, securityCode, keyReady: values["keyReady"] === true });
+      savedGo.current(keptInstall !== null ? "s15" : "s14");
+      return;
+    }
+    const values = done.values ?? {};
+    const rows = asCheckRows(values["rows"]);
+    setInstallResult(null);
+    setInstallFailure({
+      code: done.code,
+      stage: done.stage,
+      textKey: typeof values["textKey"] === "string" ? values["textKey"] : undefined,
+      detail: done.detail,
+      rows: rows.length > 0 ? rows : undefined,
     });
-    return detach;
-  }, [client, go, setInstallError]);
+    savedGo.current("s13");
+  });
+  const cancel = useCancel(true);
   return (
     <Shell
       steps={railSteps(2, 2)}
@@ -1177,30 +1472,7 @@ function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <MilestoneProgress
-            jobId={str(seed, "jobId", "") === "" ? undefined : str(seed, "jobId", "")}
-            stageMilestones={installStageMilestones(keptBg)}
-            onProgress={(job, key) => {
-              const copyKey = stepCopyKey(job, key);
-              return {
-                stage: 8 + installKeyStage(key),
-                milestone: milestoneFor(job, key),
-                line: hasCopy(copyKey) ? msg(copyKey) : `${job} ${key}`,
-              };
-            }}
-            snapshot={{
-              kind: str(seed, "kind", "install"),
-              weights: str(seed, "weights", "120|30|10|60|60|60|540|30|330|60|15|10|120|30|15|180|120"),
-              stages,
-              stage: num(seed, "stage", 9),
-              stageSeconds: num(seed, "stageSeconds", 40),
-              elapsed: num(seed, "elapsed", 640),
-              keyDone: num(seed, "keyDone", 8),
-              keyTotal: num(seed, "keyTotal", 13),
-              action: str(seed, "action", "Setting up the database."),
-              slow: bool(seed, "slow", false),
-            }}
-          />
+          <MilestoneFlowProgress flow="setup.install" flowId={installFlowId} />
         </CardBody>
       </Card>
       <Card>
@@ -1212,11 +1484,35 @@ function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
   );
 }
 
+function failureText(stage: number | undefined, textKey: string | undefined): string {
+  if (textKey !== undefined && textKey !== "s13_could_not") {
+    return hasCopy(textKey) ? msg(textKey) : textKey;
+  }
+  const stageText = stage === undefined || stage === 0 ? msg("s12_stage_data") : hasCopy(`s12_fail${String(stage)}`) ? msg(`s12_fail${String(stage)}`) : `step ${String(stage)}`;
+  return msg("s13_could_not", stageText);
+}
+
 function StoppedScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, installError } = useApp();
+  const { init, client, installFailure, installParams, setInstallFlowId, setInstallFailure } = useApp();
+  const [late, setLate] = useState<typeof installFailure>(null);
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const code = installError ?? str(seed, "code", "provisioning_failed");
+  const [removing, setRemoving] = useState(false);
+  const cancel = useCancel(true);
+  useEffect(() => {
+    if (installFailure !== null) return;
+    return client.on("flow.done", (data) => {
+      if (data.flow !== "setup.install" || data.outcome === "ok") return;
+      const values = data.values ?? {};
+      setLate({
+        code: data.code,
+        stage: data.stage,
+        textKey: typeof values["textKey"] === "string" ? values["textKey"] : undefined,
+        detail: data.detail,
+        rows: undefined,
+      });
+    });
+  }, [client, installFailure]);
+  const failure = installFailure ?? late;
   return (
     <Shell
       steps={railSteps(2, 2)}
@@ -1226,75 +1522,148 @@ function StoppedScreen({ go }: { go: (s: string) => void }): ReactNode {
         label: msg("btn_try_again"),
         pending: busy,
         onClick: () => {
+          if (installParams === null) {
+            go("s11");
+            return;
+          }
           setBusy(true);
-          setTimeout(() => {
-            setBusy(false);
-            go("s12");
-          }, 100);
+          void client.flowStart("setup.install", installParams).then(
+            (started) => {
+              setInstallFailure(null);
+              setInstallFlowId(started.flowId);
+              setBusy(false);
+              go("s12");
+            },
+            (error: unknown) => {
+              setBusy(false);
+              setInstallFailure({
+                code: typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "failed",
+              });
+            },
+          );
         },
       }}
     >
-      <Banner tone="danger">{msg("s13_could_not", str(seed, "text", msg("s12_not_ready")))}</Banner>
-      <Card>
-        <CardBody>
-          <div className="flex flex-col gap-4">
-            <p className="whitespace-pre-line text-sm">{msg("s13_what")}</p>
-            <Disclosure title={msg("s13_details")}>
-              {str(seed, "detail", `Code: ${code}`)}
-              {"\n"}
-              {msg("m05_detail_code", code)}
-            </Disclosure>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                pending={saving}
-                onClick={() => {
-                  setSaving(true);
-                  void client.helperRun("report-collect").finally(() => {
-                    setSaving(false);
-                  });
-                }}
-              >
-                {stripAccessKey(msg("btn_save_report"))}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  void client.close(1);
-                }}
-              >
-                {stripAccessKey(msg("s13_remove"))}
-              </Button>
-            </div>
-            <p className="text-sm text-muted-foreground">{msg("s13_remove_what")}</p>
-          </div>
-        </CardBody>
-      </Card>
+      {cancel.open ? <CancelDialog changed onClose={() => { cancel.setOpen(false); }} /> : null}
+      {failure === null ? (
+        <Card>
+          <CardBody>
+            <Reading />
+          </CardBody>
+        </Card>
+      ) : (
+        <>
+          <Banner tone="danger">{failureText(failure.stage, failure.textKey)}</Banner>
+          <Card>
+            <CardBody>
+              <div className="flex flex-col gap-4">
+                <p className="whitespace-pre-line text-sm">{msg("s13_what")}</p>
+                {failure.rows !== undefined && failure.rows.length > 0 ? (
+                  <ul className="flex flex-col gap-2">
+                    {failure.rows.map((item) => (
+                      <CheckRow
+                        key={item.id}
+                        row={item}
+                        onFixed={() => undefined}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+                <Disclosure title={msg("s13_details")}>
+                  {failure.detail ?? `Code: ${failure.code}`}
+                  {"\n"}
+                  {msg("m05_detail_code", failure.code)}
+                </Disclosure>
+                <div className="flex flex-wrap gap-2">
+                  <ReportSaveButton withLinux />
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setRemoving(true);
+                    }}
+                  >
+                    {stripAccessKey(msg("s13_remove"))}
+                  </Button>
+                </div>
+                {removing ? <CancelRemovalDialog onClose={() => { setRemoving(false); }} /> : null}
+                <p className="text-sm text-muted-foreground">{msg("s13_remove_what")}</p>
+              </div>
+            </CardBody>
+          </Card>
+        </>
+      )}
     </Shell>
   );
 }
 
 function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
-  const [key, setKey] = useState("");
-  const [checked, setChecked] = useState(bool(seed, "checked", false));
+  const { init, client } = useApp();
+  const [key, setKey] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savedTo, setSavedTo] = useState(str(seed, "savedTo", ""));
+  const [savedTo, setSavedTo] = useState("");
   const [printed, setPrinted] = useState(false);
-  const making = bool(seed, "making", key === "" && savedTo === "");
-  const busyMaking = making && key === "";
-  const usb = (seed["usb"] ?? []) as { letter: string; label: string }[];
+  const [usb, setUsb] = useState<{ letter: string; label: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyMaking = making || (key === null && loadError === null);
 
   useEffect(() => {
-    const detach = client.on("recovery.key", (data) => {
-      setKey(typeof data.key === "string" ? data.key : "");
-    });
-    return detach;
+    let alive = true;
+    void client
+      .recoveryGet()
+      .then((value) => {
+        if (alive) setKey(value.key);
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        const code = typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "";
+        if (code === "recovery_key_missing") {
+          setMaking(true);
+          void client
+            .flowStart("setup.newKey", {})
+            .then(() => client.recoveryGet())
+            .then(
+              (value) => {
+                if (alive) {
+                  setKey(value.key);
+                  setMaking(false);
+                }
+              },
+              () => {
+                if (alive) {
+                  setMaking(false);
+                  setLoadError("recovery_key_missing");
+                }
+              },
+            )
+            .catch(() => {
+              if (alive) {
+                setMaking(false);
+                setLoadError("recovery_key_missing");
+              }
+            });
+          return;
+        }
+        setLoadError(code === "" ? "failed" : code);
+      });
+    void client
+      .recoveryListUsb()
+      .then((value) => {
+        if (alive) setUsb(value.drives);
+      })
+      .catch(() => {
+        if (alive) setUsb([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [client]);
 
   useEffect(() => {
     return () => {
-      setKey("");
+      setKey(null);
       void client.recoveryDiscard().catch(() => undefined);
     };
   }, [client]);
@@ -1316,11 +1685,20 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
             }
           : {
               label: msg("s15_finish"),
-              disabled: !checked || key === "",
-              disabledReason: !checked ? "Confirm that you saved the key." : key === "" ? msg("s14_making") : undefined,
+              pending: busy,
+              disabled: !checked || key === null,
+              disabledReason: !checked ? "Confirm that you saved the key." : key === null ? msg("s14_making") : undefined,
               onClick: () => {
-                setKey("");
-                go("s15");
+                setBusy(true);
+                void client
+                  .flowStart("setup.keySaved", {})
+                  .then(() => client.recoveryDiscard())
+                  .catch(() => undefined)
+                  .finally(() => {
+                    setKey(null);
+                    setBusy(false);
+                    go("s15");
+                  });
               },
             }
       }
@@ -1329,11 +1707,12 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
         <CardBody>
           <div className="flex flex-col gap-4">
             <p className="text-sm">{msg("s14_text")}</p>
-            {making && key === "" ? (
+            {loadError !== null ? <Banner tone="danger">{msg("s14_key_failed")}</Banner> : null}
+            {busyMaking ? (
               <p className="text-sm font-semibold">{msg("s14_making")}</p>
             ) : (
               <Well className="p-4 text-center font-mono text-base tracking-widest" aria-label="Recovery key">
-                {key === "" ? "···· ···· ···· ···· ···· ····" : key}
+                {key ?? "···· ···· ···· ···· ···· ····"}
               </Well>
             )}
             <div className="flex flex-wrap gap-2">
@@ -1347,7 +1726,9 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
               >
                 {stripAccessKey(msg("s14_print"))}
               </Button>
-              {usb.length === 0 ? (
+              {usb === null ? (
+                <Reading />
+              ) : usb.length === 0 ? (
                 <span className="self-center text-sm text-muted-foreground">{msg("s14_no_usb")}</span>
               ) : (
                 usb.map((d) => (
@@ -1390,9 +1771,25 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function DoneScreen(): ReactNode {
-  const { seed, init, client } = useApp();
-  const address = str(seed, "address", "riverside-learning.local");
-  const email = str(seed, "email", "maria@example.com");
+  const { init, client, installResult } = useApp();
+  const [late, setLate] = useState<typeof installResult>(null);
+  useEffect(() => {
+    if (installResult !== null) return;
+    return client.on("flow.done", (data) => {
+      if (data.flow !== "setup.install" || data.outcome !== "ok") return;
+      const values = data.values ?? {};
+      const address = typeof values["address"] === "string" ? values["address"] : null;
+      const adminEmail = typeof values["adminEmail"] === "string" ? values["adminEmail"] : null;
+      const securityCode = typeof values["securityCode"] === "string" ? values["securityCode"] : null;
+      if (address === null || adminEmail === null || securityCode === null) return;
+      setLate({ address, adminEmail, securityCode, keyReady: values["keyReady"] === true });
+    });
+  }, [client, installResult]);
+  const result = installResult ?? late;
+  const address = result?.address ?? init.address ?? null;
+  const email = result?.adminEmail ?? null;
+  const code = result?.securityCode ?? null;
+  const host = address === null ? "" : address.replace(/^https?:\/\//, "").replace(/\.local$/, "");
   return (
     <Shell
       steps={railSteps(3, 4)}
@@ -1401,7 +1798,7 @@ function DoneScreen(): ReactNode {
       primary={{
         label: msg("s15_finish"),
         onClick: () => {
-          void client.close(0);
+          void client.close(0).catch(() => undefined);
         },
       }}
     >
@@ -1409,22 +1806,28 @@ function DoneScreen(): ReactNode {
         <CardBody>
           <div className="flex flex-col gap-4">
             <StatusBadge variant="success">{msg("word_ready")}</StatusBadge>
-            <p className="text-sm">{msg("s15_step1", address, email)}</p>
-            <p className="text-sm">{msg("s15_step2")}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void client.openExternal(`https://${address}`);
-                }}
-              >
-                {stripAccessKey(msg("s15_open"))}
-              </Button>
-            </div>
+            {address === null ? (
+              <Reading />
+            ) : (
+              <>
+                <p className="text-sm">{email === null ? msg("s15_step1_no_address", host) : msg("s15_step1", host, email)}</p>
+                <p className="text-sm">{msg("s15_step2")}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      void client.openExternal(address).catch(() => undefined);
+                    }}
+                  >
+                    {stripAccessKey(msg("s15_open"))}
+                  </Button>
+                </div>
+              </>
+            )}
             <p className="text-sm">{msg("s15_step3")}</p>
             <div className="flex flex-col items-start gap-2">
-              <QrCode text={`http://${address}/trust`} />
-              <p className="text-sm">{msg("s15_security", str(seed, "code", "482 913"))}</p>
+              {address === null ? <Reading /> : <QrCode text={`http://${host}/trust`} />}
+              {code === null ? <Reading /> : <p className="text-sm">{msg("s15_security", code)}</p>}
             </div>
             <p className="text-sm text-muted-foreground">{msg("s15_desk")}</p>
             <p className="text-sm text-muted-foreground">{msg("s15_starts")}</p>

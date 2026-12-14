@@ -1,57 +1,105 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { Banner } from "../components/banner";
 import { Card, CardBody } from "../components/card";
-import { label as stripAccessKey, msg } from "../copy";
-import { updateKeyStage } from "../progress";
-import { ProgressView } from "../progress-view";
+import { Disclosure } from "../components/disclosure";
+import { hasCopy, msg } from "../copy";
+import { MilestoneFlowProgress, ReportSaveButton } from "../components/flow-progress";
+import { Reading } from "../components/reading";
+import { useFlowRun } from "../ipc/use-flow";
 import { Shell } from "../shell";
 
-function str(seed: Record<string, unknown>, key: string, fallback: string): string {
-  const v = seed[key];
-  return typeof v === "string" ? v : fallback;
-}
+type Phase = "idle" | "running" | "done" | "failed";
 
-function num(seed: Record<string, unknown>, key: string, fallback: number): number {
-  const v = seed[key];
-  return typeof v === "number" ? v : fallback;
-}
-
-function bool(seed: Record<string, unknown>, key: string, fallback: boolean): boolean {
-  const v = seed[key];
-  return typeof v === "boolean" ? v : fallback;
-}
-
-/** Update mode (M05): idle, running, rolled back, needs support. */
+/** Update mode (M05): idle, running, updated, rolled back, needs support. */
 export function UpdateScreens(): ReactNode {
-  const { seed, init, client } = useApp();
-  const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const phase = str(seed, "phase", "idle");
-  const installed = str(seed, "installed", "1.0.1");
-  const next = str(seed, "next", "1.1.0");
-  const running = phase === "update";
+  const { init, client } = useApp();
+  const [flowId, setFlowId] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [failureCode, setFailureCode] = useState<string | null>(null);
+  const [failureValues, setFailureValues] = useState<Record<string, unknown>>({});
+  const [failureDetail, setFailureDetail] = useState<string | null>(null);
+  const run = useFlowRun("update.run", flowId, (done) => {
+    void client.setBusy(false).catch(() => undefined);
+    if (done.outcome === "ok") {
+      setPhase("done");
+      return;
+    }
+    setPhase("failed");
+    setFailureCode(done.code);
+    setFailureValues(done.values ?? {});
+    setFailureDetail(done.detail ?? null);
+  });
+  const started = useRef(false);
+  const installed = init.installedVersion;
+  const next = init.version;
+  const running = phase === "running";
+
+  const start = (): void => {
+    if (started.current) return;
+    started.current = true;
+    void client.setBusy(true).catch(() => undefined);
+    void client.flowStart("update.run", { version: init.version }).then(
+      (startedFlow) => {
+        setFlowId(startedFlow.flowId);
+        setPhase("running");
+        setFailureCode(null);
+      },
+      (error: unknown) => {
+        started.current = false;
+        void client.setBusy(false).catch(() => undefined);
+        setPhase("failed");
+        setFailureCode(typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "failed");
+      },
+    );
+  };
+
+  // A result screen mounted over fixture auto-emits adopts the host flow:
+  // the first step or done for update.run takes over the idle screen.
+  useEffect(() => {
+    if (flowId !== null || phase !== "idle") return;
+    return client.on("flow.step", (data) => {
+      if (data.flow !== "update.run") return;
+      setFlowId(data.flowId);
+      setPhase("running");
+    });
+  }, [client, flowId, phase]);
+
+  const cancel = (): void => {
+    if (flowId !== null) {
+      void client.flowCancel(flowId).catch(() => undefined);
+      started.current = false;
+      setFlowId(null);
+    }
+    void client.setBusy(false).catch(() => undefined);
+    setPhase("idle");
+  };
 
   const steps = [
     { name: "Prepare", state: "done" as const },
-    { name: "Update", state: running ? ("active" as const) : ("upcoming" as const) },
-    { name: "Done", state: "upcoming" as const },
+    { name: "Update", state: running ? ("active" as const) : phase === "idle" ? ("upcoming" as const) : ("done" as const) },
+    { name: "Done", state: phase === "done" ? ("active" as const) : phase === "failed" ? ("done" as const) : ("upcoming" as const) },
   ];
+
+  const failureBanner = (): ReactNode => {
+    if (phase !== "failed" || failureCode === null) return null;
+    if (failureCode === "rolled_back") return <Banner tone="warning">{msg("m05_rolled_back", installed ?? next)}</Banner>;
+    if (failureCode === "needs_support") return <Banner tone="danger">{msg("m05_support")}</Banner>;
+    if (failureCode === "insufficient_space") {
+      const needs = typeof failureValues["needs_gb"] === "number" ? String(failureValues["needs_gb"]) : "?";
+      return <Banner tone="danger">{msg("m05_space", needs)}</Banner>;
+    }
+    return <Banner tone="danger">{msg("m05_not_changed", installed ?? next)}</Banner>;
+  };
 
   return (
     <Shell
       steps={steps}
       title={msg("m05_title")}
-      subtitle={msg("m05_subtitle", installed, next)}
+      subtitle={installed === null ? undefined : msg("m05_subtitle", installed, next)}
       version={init.version}
       busy={running}
-      onCancel={
-        phase === "idle" || phase === "rolled_back"
-          ? () => {
-              void client.close(1);
-            }
-          : undefined
-      }
+      onCancel={phase === "idle" || phase === "failed" || run.slow ? cancel : undefined}
       primary={
         running
           ? {
@@ -60,24 +108,15 @@ export function UpdateScreens(): ReactNode {
               disabledReason: msg("m05_people"),
               onClick: () => undefined,
             }
-          : phase === "idle"
+          : phase === "idle" || phase === "failed"
             ? {
-                label: msg("m05_next"),
-                pending: busy,
-                onClick: () => {
-                  setBusy(true);
-                  void client
-                    .execStart("update", {}, [], 60)
-                    .catch(() => undefined)
-                    .finally(() => {
-                      setBusy(false);
-                    });
-                },
+                label: phase === "failed" ? msg("btn_try_again") : msg("m05_next"),
+                onClick: start,
               }
             : {
                 label: msg("btn_done"),
                 onClick: () => {
-                  void client.close(0);
+                  void client.close(0).catch(() => undefined);
                 },
               }
       }
@@ -85,51 +124,28 @@ export function UpdateScreens(): ReactNode {
       <Card>
         <CardBody>
           <div className="flex flex-col gap-4">
+            {installed === null ? <Reading /> : null}
             {phase === "idle" ? (
               <>
-                <p className="text-sm">{msg("m05_backup", installed)}</p>
+                <p className="text-sm">{msg("m05_backup", installed ?? next)}</p>
                 <p className="text-sm">{msg("m05_people")}</p>
               </>
             ) : null}
-            {running ? (
-              <ProgressView
-                snapshot={{
-                  kind: "update",
-                  weights: str(seed, "weights", "600|300|300|120"),
-                  stages: str(seed, "stages", "").split("|"),
-                  stage: num(seed, "stage", 3),
-                  stageSeconds: num(seed, "stageSeconds", 120),
-                  elapsed: num(seed, "elapsed", 900),
-                  keyDone: 3,
-                  keyTotal: 8,
-                  action: "Loading the programs of version 1.1.0.",
-                  slow: bool(seed, "slow", false),
-                }}
-                jobId={str(seed, "jobId", "") === "" ? undefined : str(seed, "jobId", "")}
-                mapStage={(job, key) => ({ stage: updateKeyStage(key), action: `${job} ${key}` })}
-              />
+            {phase === "running" || (phase === "failed" && flowId !== null) || phase === "done" ? (
+              <MilestoneFlowProgress flow="update.run" flowId={flowId} />
             ) : null}
-            {phase === "rolled_back" ? <Banner tone="warning">{msg("m05_rolled_back", installed)}</Banner> : null}
-            {phase === "support" ? <Banner tone="danger">{msg("m05_support")}</Banner> : null}
             {phase === "done" ? <Banner tone="success">{msg("m05_done", next)}</Banner> : null}
-            {phase === "space" ? (
-              <Banner tone="danger">{msg("m05_space", str(seed, "needGb", "10"))}</Banner>
+            {failureBanner()}
+            {failureDetail !== null && phase === "failed" && hasCopy(failureDetail) ? (
+              <Disclosure title={msg("s13_details")}>
+                {failureDetail}
+                {"\n"}
+                {failureCode !== null ? msg("m05_detail_code", failureCode) : ""}
+              </Disclosure>
             ) : null}
-            {phase !== "idle" && phase !== "update" ? (
+            {phase === "failed" ? (
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => {
-                    setSaving(true);
-                    void client.helperRun("report-collect").finally(() => {
-                      setSaving(false);
-                    });
-                  }}
-                  className="h-9 rounded-lg border border-button-edge bg-card px-4 text-sm font-semibold hover:over-tint-hover focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {stripAccessKey(msg("btn_save_report"))}
-                </button>
+                <ReportSaveButton withLinux />
               </div>
             ) : null}
           </div>

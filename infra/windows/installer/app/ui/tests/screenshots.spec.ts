@@ -1,12 +1,8 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { SCENARIOS, scenarioNames } from "../src/ipc/scenarios";
 
-// Every scenario and state in Light and Dark, at 1040x720 and 880x620,
-// at 100/125/150% scale. Fails on: horizontal overflow or clipped text, any
-// non-local network request, console errors, the filled-button rule (D3),
-// a spacing value off the 4-point grid, a missing focus ring, wrapped
-// button labels (D7), a disabled primary without a visible reason (D6),
-// or active text-overflow ellipsis (D1).
+// Every screen renders from contract fixtures through the mock host. No other
+// mock data exists. Static entries pin a screen with ?screen=; journeys drive
+// the real clicks from s07/u01/m05 to the end.
 
 const THEMES = ["light", "dark"] as const;
 const SIZES = [
@@ -134,13 +130,81 @@ async function audit(page: Page, theme: "light" | "dark", screen: string): Promi
   return failures;
 }
 
-for (const name of scenarioNames()) {
-  const scenario = SCENARIOS[name];
-  if (scenario === undefined) continue;
+interface Shot {
+  mock: string;
+  screen: string;
+  pace?: number;
+  delayMs?: number;
+  clicks?: string[];
+  waitText?: string;
+}
+
+const STATIC: Shot[] = [
+  { mock: "setup-s01", screen: "s01" },
+  { mock: "setup-s01-unsafe", screen: "s01" },
+  { mock: "setup-s01-cleanup", screen: "s01", pace: 40, delayMs: 400 },
+  { mock: "setup-s02", screen: "s02" },
+  { mock: "setup-s02-welcome", screen: "s02" },
+  { mock: "setup-s03", screen: "s03" },
+  { mock: "setup-s04", screen: "s04" },
+  { mock: "setup-s05-restart", screen: "s05" },
+  { mock: "setup-s05-no-restart", screen: "s05" },
+  { mock: "setup-s05-other-user", screen: "s05" },
+  { mock: "setup-s06", screen: "s06" },
+  { mock: "setup-s06-key", screen: "s06" },
+  { mock: "setup-s07", screen: "s07" },
+  { mock: "setup-s07-kept", screen: "s07" },
+  { mock: "setup-s07-kept-newer", screen: "s07" },
+  { mock: "setup-s07-kept-older", screen: "s07" },
+  { mock: "setup-s07-kept-unreadable", screen: "s07" },
+  { mock: "setup-s07-parent-unsafe", screen: "s07", clicks: ["Next"] },
+  { mock: "setup-s07-not-empty", screen: "s07", clicks: ["Next"] },
+  { mock: "setup-s08", screen: "s08" },
+  { mock: "setup-s10", screen: "s10" },
+  { mock: "setup-s10-not-writable", screen: "s10", clicks: ["Next"] },
+  { mock: "setup-s13-provisioning", screen: "s13" },
+  { mock: "setup-s13-https", screen: "s13" },
+  { mock: "setup-s13-prepare-data", screen: "s13" },
+  { mock: "setup-s14", screen: "s14" },
+  { mock: "setup-s15", screen: "s15" },
+  { mock: "update-m05", screen: "m05" },
+  { mock: "update-rolled-back", screen: "m05" },
+  { mock: "update-slow", screen: "m05", pace: 120, delayMs: 800 },
+  { mock: "maint-m01", screen: "m01" },
+  { mock: "maint-m01-not-started", screen: "m01" },
+  { mock: "maint-m02", screen: "m02" },
+  { mock: "maint-m03", screen: "m03" },
+  { mock: "maint-m03-key", screen: "m03-key" },
+  { mock: "maint-m04-confirm", screen: "m04-confirm" },
+  { mock: "maint-m04-key", screen: "m04-key" },
+  { mock: "maint-restore-confirm", screen: "m01-restore-confirm" },
+  { mock: "maint-restore-done", screen: "m01-restore-done" },
+  { mock: "maint-adminpw", screen: "m01-adminpw" },
+  { mock: "maint-stop-confirm", screen: "m01-stop-confirm" },
+  { mock: "maint-code", screen: "m01-code" },
+  { mock: "maint-not-installed", screen: "m01-not-installed" },
+  { mock: "uninstall-u01", screen: "u01" },
+  { mock: "uninstall-u01", screen: "u01-delete", clicks: ["radio:Delete everything"] },
+  { mock: "uninstall-u03", screen: "u03", pace: 250, delayMs: 600 },
+  { mock: "uninstall-u04-kept", screen: "u04" },
+  { mock: "uninstall-u04-deleted", screen: "u04" },
+  { mock: "uninstall-u04-keep-failed", screen: "u04" },
+];
+
+function modeOf(mock: string): string {
+  return mock.split("-")[0] ?? "setup";
+}
+
+for (const shot of STATIC) {
+  // The u01-delete variant screenshots the u01 screen with the Delete choice.
+  const screen = shot.screen === "u01-delete" ? "u01" : shot.screen;
+  const name = `${shot.mock}-${shot.screen}`;
   for (const theme of THEMES) {
     for (const size of SIZES) {
       for (const dpi of DPIS) {
         test(`${name} ${theme} ${String(size.w)}x${String(size.h)}@${String(dpi)}`, async ({ browser }: { browser: Browser }) => {
+          const params = new URLSearchParams({ mock: shot.mock, screen, theme, dpi: String(dpi) });
+          if (shot.pace !== undefined) params.set("pace", String(shot.pace));
           const external: string[] = [];
           const consoleErrors: string[] = [];
           const context = await browser.newContext({
@@ -150,11 +214,11 @@ for (const name of scenarioNames()) {
           });
           const page = await context.newPage();
           await context.route(/^(https?|wss?):\/\//, (route) => {
-            const url = route.request().url();
-            if (url.startsWith("http://127.0.0.1:") || url.startsWith("http://localhost:")) {
+            const requestUrl = route.request().url();
+            if (requestUrl.startsWith("http://127.0.0.1:") || requestUrl.startsWith("http://localhost:")) {
               void route.continue();
             } else {
-              external.push(url);
+              external.push(requestUrl);
               void route.abort();
             }
           });
@@ -164,13 +228,20 @@ for (const name of scenarioNames()) {
           page.on("pageerror", (error) => {
             consoleErrors.push(String(error));
           });
-          await page.goto(`/?mock=${name}&theme=${theme}&dpi=${String(dpi)}`);
-          await page.waitForTimeout(900);
-          // Colors are audited after every CSS transition and animation has finished, so a slow
-          // runner cannot read a mid-transition background.
+          await page.goto(`/?${params.toString()}`);
+          for (const label of shot.clicks ?? []) {
+            if (label.startsWith("radio:")) {
+              await page.getByRole("radio", { name: label.slice("radio:".length) }).check();
+            } else {
+              await page.getByRole("button", { name: label }).click();
+            }
+          }
+          if (shot.waitText !== undefined) {
+            await page.getByText(shot.waitText).waitFor({ timeout: 15000 });
+          }
+          await page.waitForTimeout(shot.delayMs ?? 900);
           await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
-          const problems = await audit(page, theme, scenario.screen);
-          // Visible focus ring on the keyboard path.
+          const problems = await audit(page, theme, screen);
           let focusRing = false;
           for (let i = 0; i < 30 && !focusRing; i += 1) {
             await page.keyboard.press("Tab");
@@ -182,7 +253,7 @@ for (const name of scenarioNames()) {
             });
           }
           await page.screenshot({
-            path: `screenshots/${scenario.mode}/${name}-${theme}-${String(size.w)}x${String(size.h)}@${String(dpi)}.png`,
+            path: `screenshots/${modeOf(shot.mock)}/${name}-${theme}-${String(size.w)}x${String(size.h)}@${String(dpi)}.png`,
           });
           await context.close();
           expect(external, `network requests: ${external.join(", ")}`).toEqual([]);
@@ -193,4 +264,99 @@ for (const name of scenarioNames()) {
       }
     }
   }
+}
+
+async function journeyShot(browser: Browser, theme: "light" | "dark", steps: (page: Page) => Promise<string[]>): Promise<void> {
+  const context = await browser.newContext({ viewport: { width: 1040, height: 720 }, deviceScaleFactor: 1, colorScheme: theme });
+  const page = await context.newPage();
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", (error) => {
+    consoleErrors.push(String(error));
+  });
+  const names = await steps(page);
+  for (const name of names) {
+    await page.screenshot({ path: `screenshots/journey/${name}-${theme}.png` });
+  }
+  await context.close();
+  expect(consoleErrors, `console errors: ${consoleErrors.join(" | ")}`).toEqual([]);
+}
+
+for (const theme of THEMES) {
+  test(`journey setup-fresh ${theme}`, async ({ browser }: { browser: Browser }) => {
+    await journeyShot(browser, theme, async (page) => {
+      const shots: string[] = [];
+      await page.goto(`/?mock=setup-journey&screen=s07&theme=${theme}&dpi=1&pace=100`);
+      await page.getByRole("button", { name: "Next" }).click();
+      await page.getByLabel("Organization name").fill("Test Org");
+      await page.getByLabel("Your name").fill("Test User");
+      await page.getByLabel("Your email address").fill("admin@test-org.local");
+      await page.getByLabel("Password", { exact: true }).fill("Sup3r-secret-password!");
+      await page.getByLabel("Type the password again").fill("Sup3r-secret-password!");
+      await page.getByRole("button", { name: "Next" }).click();
+      await page.getByText("Where to keep backups").waitFor({ timeout: 15000 });
+      shots.push("setup-journey-s10");
+      await page.getByRole("button", { name: "Next" }).click();
+      await page.getByText("Ready to install").waitFor({ timeout: 15000 });
+      shots.push("setup-journey-s11");
+      await page.getByRole("button", { name: "Install" }).click();
+      await page.getByText("Setting up the local environment").waitFor({ timeout: 15000 });
+      shots.push("setup-journey-s12");
+      await page.getByText("Save your recovery key").waitFor({ timeout: 30000 });
+      shots.push("setup-journey-s14");
+      await page.getByRole("checkbox", { name: "I printed or saved the recovery key" }).check();
+      await page.getByRole("button", { name: "Finish" }).click();
+      await page.getByText("Slate Operations is ready").waitFor({ timeout: 15000 });
+      shots.push("setup-journey-s15");
+      return shots;
+    });
+  });
+
+  test(`journey setup-kept ${theme}`, async ({ browser }: { browser: Browser }) => {
+    await journeyShot(browser, theme, async (page) => {
+      await page.goto(`/?mock=setup-journey-kept&screen=s07&theme=${theme}&dpi=1&pace=100`);
+      await page.getByText("Where to keep your data").waitFor({ timeout: 15000 });
+      await page.getByRole("button", { name: "Next" }).click();
+      await page.getByText("Ready to install").waitFor({ timeout: 15000 });
+      const shots = ["setup-journey-kept-s11"];
+      await page.getByRole("button", { name: "Install" }).click();
+      await page.getByText("Slate Operations is ready").waitFor({ timeout: 30000 });
+      shots.push("setup-journey-kept-s15");
+      return shots;
+    });
+  });
+
+  test(`journey uninstall-delete ${theme}`, async ({ browser }: { browser: Browser }) => {
+    await journeyShot(browser, theme, async (page) => {
+      await page.goto(`/?mock=uninstall-journey&screen=u01&theme=${theme}&dpi=1&pace=150`);
+      await page.getByText("Uninstall Slate Operations").waitFor({ timeout: 15000 });
+      await page.getByText("Delete everything").click();
+      await page.getByRole("button", { name: "Uninstall" }).click();
+      await page.getByText("Delete all Slate Operations data?").waitFor({ timeout: 15000 });
+      const shots = ["uninstall-journey-u02"];
+      await page.getByLabel("I understand that this cannot be undone").check();
+      await page.getByRole("button", { name: /Delete everything/ }).click();
+      await page.getByText("Stopping Slate Operations").waitFor({ timeout: 15000 });
+      shots.push("uninstall-journey-u03");
+      await page.getByText("Slate Operations and its data are removed.").first().waitFor({ timeout: 30000 });
+      shots.push("uninstall-journey-u04");
+      return shots;
+    });
+  });
+
+  test(`journey update ${theme}`, async ({ browser }: { browser: Browser }) => {
+    await journeyShot(browser, theme, async (page) => {
+      await page.goto(`/?mock=update-m05&screen=m05&theme=${theme}&dpi=1&pace=120`);
+      await page.getByText("Update Slate Operations").waitFor({ timeout: 15000 });
+      const shots = ["update-journey-m05"];
+      await page.getByRole("button", { name: /Update now/ }).click();
+      await page.getByText("Setting up the local environment").waitFor({ timeout: 15000 });
+      shots.push("update-journey-running");
+      await page.getByText(/is updated to version/).waitFor({ timeout: 30000 });
+      shots.push("update-journey-done");
+      return shots;
+    });
+  });
 }

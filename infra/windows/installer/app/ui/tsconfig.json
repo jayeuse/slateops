@@ -5,7 +5,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
-      "#mock-host": ["./src/ipc/mock.ts"]
+      "#mock-host": ["./src/ipc/mock.ts"],
+      "#contract/*": ["../contract/*"]
     },
     "jsx": "react-jsx",
     "strict": true,

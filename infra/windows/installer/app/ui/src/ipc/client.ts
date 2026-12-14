@@ -1,136 +1,96 @@
-// Typed client for infra/windows/installer/app/PROTOCOL.md.
-// UI owns navigation, copy and validation; the host owns everything that
-// touches the OS. Secrets travel only in secret.set and are never logged.
+// Typed client for infra/windows/installer/app/PROTOCOL.md section 10 (v2).
+// The host runs every multi-step flow as a C# orchestrator. The UI starts a
+// flow with typed parameters, renders flow.* events, and navigates on
+// flow.done. Short read-only helper calls go through query.* and return the
+// normalized helper result envelope {code, message_key, values}. Secrets
+// travel only in secret.set and are never logged.
 
 export type Mode = "setup" | "update" | "maintenance" | "uninstall";
 
 export type ThemeName = "light" | "dark";
 
+export interface AppEntry {
+  screen: string;
+  next: string | null;
+  welcomeBack: boolean;
+  cleanup: boolean;
+  newRecoveryKey: boolean;
+  unsafeCode: string | null;
+}
+
 export interface AppInit {
   mode: Mode;
-  resume: boolean;
   version: string;
+  wslVersion: string;
+  installedVersion: string | null;
   runId: string;
-  installedVersion?: string;
+  entry: AppEntry;
+  address: string | null;
   theme: ThemeName;
   highContrast: boolean;
   dpiScale: number;
-  osBuild: string;
+  osBuild: number;
   locale: "en";
-  entry?: {
-    screen: string;
-    next?: string;
-    welcomeBack?: boolean;
-    unsafeCode?: string;
-  };
   devBuild: boolean;
 }
 
-export type HelperAction =
-  | "state-check"
-  | "check"
-  | "recheck"
-  | "time-zone"
-  | "fix-network-private"
-  | "remove-kit"
-  | "save-progress"
-  | "clear-resume"
-  | "restart"
-  | "prepare-pc"
-  | "prepare-data"
-  | "data-check"
-  | "name-check"
-  | "service"
-  | "job"
-  | "job-result"
-  | "start-boot"
-  | "windows-steps"
-  | "account-sid"
-  | "r7"
-  | "provider-detect"
-  | "drives"
-  | "drive-check"
-  | "prepare-backup"
-  | "printers"
-  | "https-check"
-  | "job-stop"
-  | "report-collect"
-  | "report-zip"
-  | "fix-mdns"
-  | "uninstall-info"
-  | "uninstall-stop"
-  | "uninstall-data"
-  | "remove-windows"
-  | "kept-read"
-  | "restore-kept"
-  | "kept-status"
-  | "kept-return"
-  | "kept-done"
-  | "setup-remove-data"
-  | "remove-features"
-  | "engine-status"
-  | "repair"
-  | "security-code"
-  | "update-prepare"
-  | "update-wsl"
-  | "update-done"
-  | "start-with-windows-on"
-  | "start-with-windows-off";
+/** Normalized helper result envelope (PROTOCOL.md section 10.2). */
+export interface QueryResult {
+  code: string;
+  message_key: string;
+  values?: Record<string, unknown>;
+}
 
-export type ExecJob =
-  | "receive"
-  | "prepare"
-  | "prefetch"
-  | "smtp-test"
-  | "install"
-  | "status"
-  | "update"
-  | "set-email"
-  | "set-backup-target"
-  | "new-recovery-key"
-  | "export-trust"
-  | "log-bundle"
-  | "prepare-uninstall"
-  | "restore"
-  | "admin-password"
-  | "stop"
-  | "start"
-  | "wslconfig"
-  | "import-distro"
-  | "wsl-facts"
-  | "pipe-test"
-  | "terminate-distro"
-  | "unregister-distro"
-  | "import-kept";
+export function resultValues(result: QueryResult): Record<string, unknown> {
+  return result.values ?? {};
+}
 
-export type SecretName = "adminPassword" | "smtpPassword";
+export type FlowOutcome = "ok" | "failed" | "cancelled" | "stopped";
 
-export interface ExecProgressEvent {
-  jobId: string;
-  job: string;
-  key: string;
+export interface FlowStepEvent {
+  flowId: string;
+  flow: string;
+  step: string;
   n: number;
   total: number;
+  milestone: number;
   state: "start" | "done";
   at: number;
 }
 
-export interface ExecSlowEvent {
-  jobId: string;
+export interface FlowLineEvent {
+  flowId: string;
+  job: string;
+  key: string;
+  n: number;
+  total: number;
+}
+
+export interface FlowSlowEvent {
+  flowId: string;
   afterMs: number;
 }
 
-export interface ExecDoneEvent {
-  jobId: string;
-  ok: boolean;
+export interface FlowDoneEvent {
+  flowId: string;
+  flow: string;
+  outcome: FlowOutcome;
   code: string;
+  stage?: number;
+  values?: Record<string, unknown>;
   detail?: string;
-  result?: Record<string, unknown>;
 }
 
-export interface RecoveryKeyEvent {
+export interface FlowRemovalEvent {
+  flowId: string;
+  phase: string;
+  n: number;
+  end?: "done" | "limit" | "kept" | "data";
+}
+
+export interface RecoveryKey {
   key: string;
-  groups: string;
+  groups: string[];
 }
 
 export interface ThemeChangedEvent {
@@ -138,11 +98,17 @@ export interface ThemeChangedEvent {
   highContrast: boolean;
 }
 
+export type SecretName = "adminPassword" | "smtpPassword";
+
+export type OpenSettingsPage = "windowsupdate" | "storagesense" | "dateandtime" | "bitlocker";
+
 export type HostEvent =
-  | { name: "exec.progress"; data: ExecProgressEvent }
-  | { name: "exec.slow"; data: ExecSlowEvent }
-  | { name: "exec.done"; data: ExecDoneEvent }
-  | { name: "recovery.key"; data: RecoveryKeyEvent }
+  | { name: "flow.step"; data: FlowStepEvent }
+  | { name: "flow.line"; data: FlowLineEvent }
+  | { name: "flow.slow"; data: FlowSlowEvent }
+  | { name: "flow.done"; data: FlowDoneEvent }
+  | { name: "flow.removal"; data: FlowRemovalEvent }
+  | { name: "recovery.key"; data: RecoveryKey }
   | { name: "theme.changed"; data: ThemeChangedEvent }
   | { name: "app.closeRequested"; data: Record<string, never> };
 
@@ -150,6 +116,8 @@ export type HostErrorCode =
   | "method_unknown"
   | "params_invalid"
   | "password_invalid"
+  | "recovery_key_missing"
+  | "flow_busy"
   | "refused"
   | "timeout";
 
@@ -235,10 +203,12 @@ export class HostClient {
     });
   }
 
-  on(name: "exec.progress", handler: (data: ExecProgressEvent) => void): () => void;
-  on(name: "exec.slow", handler: (data: ExecSlowEvent) => void): () => void;
-  on(name: "exec.done", handler: (data: ExecDoneEvent) => void): () => void;
-  on(name: "recovery.key", handler: (data: RecoveryKeyEvent) => void): () => void;
+  on(name: "flow.step", handler: (data: FlowStepEvent) => void): () => void;
+  on(name: "flow.line", handler: (data: FlowLineEvent) => void): () => void;
+  on(name: "flow.slow", handler: (data: FlowSlowEvent) => void): () => void;
+  on(name: "flow.done", handler: (data: FlowDoneEvent) => void): () => void;
+  on(name: "flow.removal", handler: (data: FlowRemovalEvent) => void): () => void;
+  on(name: "recovery.key", handler: (data: RecoveryKey) => void): () => void;
   on(name: "theme.changed", handler: (data: ThemeChangedEvent) => void): () => void;
   on(name: "app.closeRequested", handler: (data: Record<string, never>) => void): () => void;
   on(name: string, handler: (data: never) => void): () => void {
@@ -276,7 +246,7 @@ export class HostClient {
     }
   }
 
-  // Typed wrappers (PROTOCOL.md section 5).
+  // Typed wrappers (PROTOCOL.md section 10).
 
   init(): Promise<AppInit> {
     return this.call<AppInit>("app.init");
@@ -284,6 +254,18 @@ export class HostClient {
 
   openExternal(url: string): Promise<Record<string, never>> {
     return this.call("app.openExternal", { url });
+  }
+
+  openSettings(page: OpenSettingsPage): Promise<Record<string, never>> {
+    return this.call("app.openSettings", { page });
+  }
+
+  notices(): Promise<{ thirdParty: string; sourceOffer: string }> {
+    return this.call("app.notices");
+  }
+
+  showInFolder(): Promise<Record<string, never>> {
+    return this.call("app.showInFolder");
   }
 
   close(exitCode: number): Promise<Record<string, never>> {
@@ -294,35 +276,54 @@ export class HostClient {
     return this.call("app.setBusy", { busy });
   }
 
-  helperRun<T = Record<string, unknown>>(
-    action: HelperAction,
-    args: Record<string, unknown> = {},
-    limitMs?: number,
-  ): Promise<T> {
-    const params: Record<string, unknown> = { action, args };
-    if (limitMs !== undefined) params["limitMs"] = limitMs;
-    return this.call<T>("helper.run", params);
+  flowStart(flow: string, params: unknown = {}): Promise<{ flowId: string }> {
+    const body = isRecord(params) ? params : {};
+    return this.call<unknown>("flow.start", { flow, params: body }).then((value) => {
+      if (!isRecord(value) || typeof value["flowId"] !== "string") {
+        throw new HostCallError("params_invalid", "The host did not return a flow.");
+      }
+      return { flowId: value["flowId"] };
+    });
   }
 
-  helperRunLong(action: HelperAction, args: Record<string, unknown> = {}, limitMs?: number): Promise<{ jobId: string }> {
-    const params: Record<string, unknown> = { action, args };
-    if (limitMs !== undefined) params["limitMs"] = limitMs;
-    return this.call("helper.runLong", params);
+  flowCancel(flowId: string): Promise<Record<string, never>> {
+    return this.call("flow.cancel", { flowId });
   }
 
-  execStart(
-    job: ExecJob,
-    input: Record<string, unknown> = {},
-    secrets: SecretName[] = [],
-    limitMinutes?: number,
-  ): Promise<{ jobId: string; requestId: string }> {
-    const params: Record<string, unknown> = { job, input, secrets };
-    if (limitMinutes !== undefined) params["limitMinutes"] = limitMinutes;
-    return this.call("exec.start", params);
+  query(name: string, params: Record<string, unknown> = {}): Promise<QueryResult> {
+    return this.call<QueryResult>(name, params);
   }
 
-  execCancel(jobId: string): Promise<Record<string, never>> {
-    return this.call("exec.cancel", { jobId });
+  queryDrives(): Promise<QueryResult> {
+    return this.query("query.drives");
+  }
+
+  queryKeptRead(dataRoot: string): Promise<QueryResult> {
+    return this.query("query.keptRead", { dataRoot });
+  }
+
+  queryDataCheck(dataRoot: string, useKept: boolean): Promise<QueryResult> {
+    return this.query("query.dataCheck", { dataRoot, useKept });
+  }
+
+  queryNameCheck(label: string): Promise<QueryResult> {
+    return this.query("query.nameCheck", { label });
+  }
+
+  queryDriveCheck(drive: string): Promise<QueryResult> {
+    return this.query("query.driveCheck", { drive });
+  }
+
+  queryProviderDetect(domain: string): Promise<QueryResult> {
+    return this.query("query.providerDetect", { domain });
+  }
+
+  queryUninstallInfo(): Promise<QueryResult> {
+    return this.query("query.uninstallInfo");
+  }
+
+  querySecurityCode(): Promise<QueryResult> {
+    return this.query("query.securityCode");
   }
 
   secretSet(name: SecretName, value: string): Promise<Record<string, never>> {
@@ -335,6 +336,15 @@ export class HostClient {
 
   secretHas(name: SecretName): Promise<{ set: boolean }> {
     return this.call("secret.has", { name });
+  }
+
+  recoveryGet(): Promise<RecoveryKey> {
+    return this.call<unknown>("recovery.get").then((value) => {
+      if (!isRecord(value) || typeof value["key"] !== "string" || !Array.isArray(value["groups"])) {
+        throw new HostCallError("recovery_key_missing", "No recovery key is available.");
+      }
+      return { key: value["key"], groups: value["groups"].filter((g): g is string => typeof g === "string") };
+    });
   }
 
   recoverySave(drive: string): Promise<{ path: string }> {

@@ -29,11 +29,11 @@ describe("production host transport (PROTOCOL.md section 3)", () => {
     // The production transport must listen on the WebView2 message event.
     expect(fakeWebview.addEventListener).toHaveBeenCalledWith("message", expect.any(Function));
     const seen: unknown[] = [];
-    handle.client.on("exec.done", (data) => {
+    handle.client.on("flow.done", (data) => {
       seen.push(data);
     });
     // WebView2 delivers a MessageEvent whose payload is in .data.
-    const hostMessage = { v: 1, type: "event", event: "exec.done", data: { jobId: "j", ok: true, code: "done" } };
+    const hostMessage = { v: 1, type: "event", event: "flow.done", data: { flowId: "f", flow: "setup.check", outcome: "ok", code: "ready" } };
     listeners.get("message")?.({ data: hostMessage });
     expect(seen).toHaveLength(1);
     expect(posted).toHaveLength(0);

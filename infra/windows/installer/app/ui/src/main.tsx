@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useMemo, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client";
 import { Router } from "./app";
 import { AppProvider } from "./provider";
-import { createHost, type HostHandle } from "./ipc/host";
+import { createHost, screenFromQuery, type HostHandle } from "./ipc/host";
 import type { AppInit } from "./ipc/client";
 import "./styles/slate-tokens.css";
 
@@ -37,8 +37,11 @@ export function Boot(): ReactNode {
   }, [failure]);
 
   if (init === null) return fallback;
+  // The screenshot harness pins a screen with ?screen= in mock mode only.
+  // Production always follows the host entry (resolveScreen).
+  const pinned = handle.mockName === null ? undefined : (screenFromQuery() ?? undefined);
   return (
-    <AppProvider client={handle.client} init={init}>
+    <AppProvider client={handle.client} init={init} initialScreen={pinned}>
       <div className="flex h-full min-h-0 bg-background text-foreground">
         <Router />
       </div>
