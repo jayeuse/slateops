@@ -40,8 +40,10 @@ $SlateOpsCheck = @{
     # Windows 11's built-in rule set ("MDNS-In-UDP-<profile>-Active"); W14 shows them.
     MdnsRulePattern      = 'MDNS-In-UDP*'
     DnsClientPolicyKey   = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient'
-    # Uninstall key of the installed program (Inno AppId, see SlateOpsSetup.iss).
-    UninstallKey         = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8B0C1D7E-3F4A-4E52-9A61-5C2D7B9E0F13}_is1'
+    # Uninstall key of the installed program (written by SlateOpsApp.exe), and the
+    # Inno Setup key of earlier setups, still read during migration.
+    UninstallKey         = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SlateOps'
+    LegacyUninstallKey   = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8B0C1D7E-3F4A-4E52-9A61-5C2D7B9E0F13}_is1'
     Kit = @{
         AccountName = 'slateops-svc'
         Root        = (Join-Path $SlateOpsPaths.ProgramData 'SlateOpsBootTest')
@@ -767,10 +769,13 @@ function Get-KitTreeProblem {
 
 function Test-InstalledProgram {
     # Spec 4.1 signal (P3-2, S91-1c): the installed program's version.json, in the folder that
-    # the uninstall key of this setup names.
-    $key = Get-ItemProperty -LiteralPath $SlateOpsCheck.UninstallKey -ErrorAction SilentlyContinue
-    if ((-not $key) -or (-not $key.PSObject.Properties['InstallLocation']) -or (-not $key.InstallLocation)) { return $false }
-    return [bool](Test-Path -LiteralPath (Join-Path ([string]$key.InstallLocation) 'version.json') -PathType Leaf)
+    # the uninstall key of this setup names, or the Inno key of an earlier setup during migration.
+    foreach ($path in @($SlateOpsCheck.UninstallKey, $SlateOpsCheck.LegacyUninstallKey)) {
+        $key = Get-ItemProperty -LiteralPath $path -ErrorAction SilentlyContinue
+        if ((-not $key) -or (-not $key.PSObject.Properties['InstallLocation']) -or (-not $key.InstallLocation)) { continue }
+        if (Test-Path -LiteralPath (Join-Path ([string]$key.InstallLocation) 'version.json') -PathType Leaf) { return $true }
+    }
+    return $false
 }
 
 function Get-LeftoverFact {

@@ -248,3 +248,42 @@ Test-Case 'W9 review item 3 C29 offers to remove the parts of an earlier uninsta
     $installed = $base.Clone(); $installed.installed_program = $true
     Assert-Equal 'pass' (Get-Check C29 @{ leftovers = $installed }).class
 }
+
+Test-Case 'A-HOST-5 the installed program is found through the new uninstall key and the legacy Inno key' {
+    # The keys live under HKCU here: the test points the two constants at them, so no
+    # administrator right is needed. Test-InstalledProgram reads the new key first.
+    Assert-Equal 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SlateOps' $SlateOpsCheck.UninstallKey
+    Assert-Equal 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8B0C1D7E-3F4A-4E52-9A61-5C2D7B9E0F13}_is1' $SlateOpsCheck.LegacyUninstallKey
+    $savedNew = $SlateOpsCheck.UninstallKey
+    $savedLegacy = $SlateOpsCheck.LegacyUninstallKey
+    $root = 'HKCU:\SOFTWARE\SlateOpsW7Keys'
+    try {
+        $newKey = "$root\Uninstall\SlateOps"
+        $legacyKey = "$root\Uninstall\{8B0C1D7E-3F4A-4E52-9A61-5C2D7B9E0F13}_is1"
+        $SlateOpsCheck.UninstallKey = $newKey
+        $SlateOpsCheck.LegacyUninstallKey = $legacyKey
+        $newRoot = New-TestDirectory 'keys-new'
+        [System.IO.File]::WriteAllText((Join-Path $newRoot 'version.json'), '{}')
+        $legacyRoot = New-TestDirectory 'keys-legacy'
+        [System.IO.File]::WriteAllText((Join-Path $legacyRoot 'version.json'), '{}')
+        Assert-Equal $false (Test-InstalledProgram) 'no key, no program'
+        Assert-Equal 'none' (Get-InstalledProgram).state 'no key: nothing installed'
+        [void](New-Item -Path $legacyKey -Force)
+        [void](New-ItemProperty -LiteralPath $legacyKey -Name 'InstallLocation' -PropertyType String -Value $legacyRoot -Force)
+        Assert-Equal $true (Test-InstalledProgram) 'the legacy key is still read during migration'
+        # version.json is '{}' here, so a found record reads as unreadable, never as none.
+        Assert-Equal 'unreadable' (Get-InstalledProgram).state 'Get-InstalledProgram reads the legacy key too'
+        [void](New-Item -Path $newKey -Force)
+        [void](New-ItemProperty -LiteralPath $newKey -Name 'InstallLocation' -PropertyType String -Value $newRoot -Force)
+        Assert-Equal $true (Test-InstalledProgram) 'the new key is read first'
+        Remove-Item -LiteralPath $legacyKey -Recurse -Force
+        Assert-Equal $true (Test-InstalledProgram) 'the new key alone is enough'
+        Remove-Item -LiteralPath $newKey -Recurse -Force
+        Assert-Equal $false (Test-InstalledProgram) 'both keys gone, no program'
+        Assert-Equal 'none' (Get-InstalledProgram).state 'both keys gone: nothing installed'
+    } finally {
+        $SlateOpsCheck.UninstallKey = $savedNew
+        $SlateOpsCheck.LegacyUninstallKey = $savedLegacy
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

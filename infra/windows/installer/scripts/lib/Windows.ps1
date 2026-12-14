@@ -408,8 +408,13 @@ function Get-InstalledProgramState {
 }
 
 function Get-InstalledProgram {
-    # The record of this setup's uninstall key (spec 4.1).
-    $key = Get-ItemProperty -LiteralPath $SlateOpsCheck.UninstallKey -ErrorAction SilentlyContinue
+    # The record of this setup's uninstall key (spec 4.1): the key of SlateOpsApp.exe first, then
+    # the Inno key of an earlier setup, still read during migration.
+    $key = $null
+    foreach ($path in @($SlateOpsCheck.UninstallKey, $SlateOpsCheck.LegacyUninstallKey)) {
+        $key = Get-ItemProperty -LiteralPath $path -ErrorAction SilentlyContinue
+        if ($key) { break }
+    }
     if (-not $key) { return Get-InstalledProgramState -InstallLocation $null }
     $location = ''
     if ($key.PSObject.Properties['InstallLocation']) { $location = [string]$key.InstallLocation }
