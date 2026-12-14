@@ -175,3 +175,9 @@ Wrong: "The assignment named no skill, so read none."
 - Handle small tasks directly; delegate substantial bounded work when it improves quality or time. Planning-only requests produce investigation and a plan, not implementation.
 - MCPs and plugins are inherited capabilities, not authorization. Use Context7 for unresolved library facts. If a skill expects an unavailable database MCP, report it and use the configured CLI path only when sufficient and authorized. Add no MCP without demonstrated need.
 - Change persistent memory, create goals, or schedule continuations only when requested. Do not claim background scheduling, automatic retries, per-worker cost tracing, or isolated worktrees unless actually used and verified.
+
+<!-- agent-runtime:begin -->
+## Agent runtime
+
+Substantial work uses `.agent-runtime/`. Before you start, read `.agent-runtime/PROTOCOL.md` and `.agent-runtime/INDEX.md`. Never commit `.agent-runtime/`.
+<!-- agent-runtime:end -->
