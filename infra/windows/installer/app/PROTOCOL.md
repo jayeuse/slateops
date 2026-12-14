@@ -114,3 +114,33 @@ The UI reproduces the Slate look from `frontend/src/app/globals.css` (tokens in 
 - **A-UI-5** No secret in browser storage; no network request; CSP respected.
 - **A-SPEED-1** `import-distro` hashes and decompresses in one read pass with the same integrity guarantee; existing tests pass.
 - **A-SPEED-2** Per-phase timing is recorded and readable; no behavior change.
+
+## 10. Protocol v2 (real-host integration; wins over sections 1, 5 and 6 where they differ)
+
+Why: the first UI read nearly all data from mock seeds the real host never sent. Rule P1: the host and the PowerShell helper are the single source of truth. The UI owns navigation, copy, validation of typed input and the progress-bar model, and never invents or defaults a value a helper, the engine or install state owns. A missing value is a host defect; the UI shows a neutral "Reading..." state, never a sample value. Rule P2: JSON fixtures under `app/contract/` define every message shape; host tests and UI tests (and the mock transport) read the same files; no other mock data exists (`mockSeed`, `scenarios.ts` and `seedOf` are removed).
+
+### 10.1 `app.init` payload (host-built)
+`{ mode, version, wslVersion, installedVersion, runId, entry, address, theme, highContrast, dpiScale, osBuild, locale, devBuild }`
+- `version` and `wslVersion` come from `scripts\version.json`; no version constant exists in host source.
+- `entry = { screen, next, welcomeBack, cleanup, newRecoveryKey, unsafeCode }`: lower-case UI ids (`s01 s02 s06 m01 m05 u01`), camelCase keys, normalized from the helper's `Get-SetupEntry` (`S01`, `welcome_back`, ...). `unsafeCode` is `unsafe|unsafe_owner|unsafe_access|unsafe_link|program_unreadable|null`.
+- `osBuild` is a number. `--resume` and `init.resume` are removed; resume state comes from `entry` only.
+- The license text stays bundled in the UI (`LICENSE.txt`). `app.notices {}` returns `{thirdParty, sourceOffer}` read from the app folder.
+- Unsafe state: the window opens on `s01` with `unsafeCode` and writes nothing under the state root; `app.close` then exits 4.
+- Routing handoff: the host runs `state-check` once, then mints the final `runId` with the routed prefix (`install|update|maintenance|uninstall`). Setup with entry `M01` becomes `mode:"maintenance"`; `M05` becomes `mode:"update"`. One global mutex `Local\SlateOpsApp` covers all modes.
+
+### 10.2 Methods
+Keep: `app.*`, `secret.*`, `recovery.save|print|discard|listUsb`, `dialog.*`, `log.append`, `registration.apply`.
+Add:
+- `flow.start {flow, params}` -> `{flowId}`; a second write flow gets `flow_busy`. `flow.cancel {flowId}` where the flow is cancellable.
+- `query.drives | keptRead {dataRoot} | dataCheck {dataRoot, useKept} | nameCheck {label} | driveCheck {drive} | providerDetect {domain} | uninstallInfo | securityCode`: short read-only helper calls, result normalized to `{code, message_key, values}`.
+- `recovery.get {}` -> `{key, groups}` or `recovery_key_missing` (pull; fixes the event-before-subscribe race; the `recovery.key` event stays as a hint).
+- `app.openSettings {page}` with `page` in `windowsupdate|storagesense|dateandtime|bitlocker` (host allow-list).
+Events: `flow.step {flowId, flow, step, n, total, milestone, state, at}`, `flow.line`, `flow.slow`, `flow.done {flowId, flow, outcome:"ok|failed|cancelled|stopped", code, stage?, values?, detail?}`, `flow.removal {flowId, phase, n, end?}`.
+Release builds remove `helper.run`, `helper.runLong` and `exec.start` from the UI surface (Debug only). The host runs every multi-step flow as a C# orchestrator (setup check, prepare-PC, install, removal, update, maintenance actions, uninstall, report); secrets, the recovery key and the CA certificate never pass through the UI between steps. Helper switches (`-Keep`, `-UseKept`, `-Lid`, `-PemFile`, ...) are typed host values, never UI strings.
+- Helper result envelope everywhere: `{code, message_key, values, action, run_id}`. A job verdict is `values.exec.code` with `values.exec.exit_code`; `ok` means the job's OK code (per-job table in the host), not the first `"code"` in the file.
+
+### 10.3 Program folder and registration
+Before `registration.apply install`, the host copies `SlateOpsApp.exe`, `scripts\`, `version.json` and the notices to `%ProgramFiles%\Slate Operations` (write: Administrators and SYSTEM; read and run: Users; `run\` Administrators and SYSTEM only), then registers that path. The uninstall key never points at the stub's temp folder. An old Inno v1.0.x record and its files are removed after the new key is written; the old `unins000.exe` is never started. `--mode=uninstall` relaunches from a protected temp copy, then removes the program folder.
+
+### 10.4 Verification rules
+Every screen shows only fixture-shaped host data; the CI end-to-end job drives the real host with the real UI and asserts per-screen text. Only a real PC proves the VMP/WSL restart and resume, the real WSL import and engine install, HTTPS trust, USB key save, printing, UAC and the stub's start time.
