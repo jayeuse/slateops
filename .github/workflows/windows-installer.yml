@@ -105,6 +105,17 @@ jobs:
           & (Join-Path $dir 'ISCC.exe') /Qp /DAppVersion=0.0.0 "/DSettingsExe=$settings" SlateOpsSetup.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem -LiteralPath output | Format-Table -AutoSize Name, Length
+      - name: Compile the bootstrap stub with the published host (no payload)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appDir = (Resolve-Path 'infra\windows\installer\app\host\src\SlateOpsApp\publish').Path
+          $scriptsDir = (Resolve-Path 'infra\windows\installer\scripts').Path
+          Set-Location infra\windows\installer
+          $iscc = Join-Path $env:RUNNER_TEMP 'innosetup\ISCC.exe'
+          & $iscc /Qp /DAppVersion=0.0.0 "/DAppDir=$appDir" "/DScriptsDir=$scriptsDir" /O"$env:RUNNER_TEMP\bootstrap" SlateOpsBootstrap.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'bootstrap') | Format-Table -AutoSize Name, Length
       # The Pascal self-test ISCC step was removed: SlateOpsApp replaces the wizard.
       - name: Run the Windows-side script tests in Windows PowerShell 5.1
         shell: powershell

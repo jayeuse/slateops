@@ -818,13 +818,13 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "The Inno Setup install ended with exit code $($process.ExitCode)." }
           $payload = (Resolve-Path 'payload').Path
           $dist = Join-Path (Get-Location) 'dist'
-          $settingsDir = Join-Path $env:RUNNER_TEMP 'settings'
+          $appDir = (Resolve-Path 'infra\windows\installer\app\dist').Path
+          $scriptsDir = (Resolve-Path 'infra\windows\installer\scripts').Path
           Set-Location infra\windows\installer
-          # W9: the maintenance program, carried inside the setup file (not a release asset).
-          & (Join-Path $dir 'ISCC.exe') /Qp "/DAppVersion=$env:VERSION" /DSettingsBuild "/O$settingsDir" SlateOpsSetup.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $settings = Join-Path $settingsDir 'SlateOpsSettings.exe'
-          & (Join-Path $dir 'ISCC.exe') /Qp "/DAppVersion=$env:VERSION" "/DPayloadDir=$payload" "/DSettingsExe=$settings" "/O$dist" SlateOpsSetup.iss
+          # The bootstrap stub carries the app, the scripts and the payload; the app does the
+          # rest (SlateOpsApp: setup, update, maintenance, uninstall). The asset keeps its
+          # name SlateOpsSetup-<version>.exe so the manifest, SHA256SUMS and docs stay valid.
+          & (Join-Path $dir 'ISCC.exe') /Qp "/DAppVersion=$env:VERSION" "/DAppDir=$appDir" "/DScriptsDir=$scriptsDir" "/DPayloadDir=$payload" "/FSlateOpsSetup-$env:VERSION" "/O$dist" SlateOpsBootstrap.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # W8-7: one file below 2 GiB (the release job checks every asset again).
           $setup = Get-Item -LiteralPath (Join-Path $dist ('SlateOpsSetup-{0}.exe' -f $env:VERSION))
