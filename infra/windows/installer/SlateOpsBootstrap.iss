@@ -57,7 +57,11 @@
 ; Elevation: PrivilegesRequired=admin, matching the host's requireAdministrator manifest.
 ; The child inherits elevation, so no secret ever travels on a command line: only --mode
 ; and --resume are forwarded from the stub command line (both validated against a fixed
-; allow-list), plus --setup-path with the stub's own path ({srcexe}). The one visible
+; allow-list), plus --setup-path with the stub's own path ({srcexe}). The Debug-only smoke
+; flag --selftest-screenshot is forwarded with its PNG path (Program.ScreenshotPath reads
+; the flag plus the next argument; the Release host refuses it), so CI can prove the stub
+; launches the app. Nothing else reaches the app command line: no secret or URL can leak
+; through the stub, and the only path is the smoke PNG. The one visible
 ; UI of a silent-stub launch is Windows' own UAC consent prompt (see integration report).
 
 #ifndef AppVersion
@@ -138,6 +142,9 @@ const
   BOOT_MODE_PREFIX = '--mode=';
   BOOT_RESUME_FLAG = '--resume';
   BOOT_SETUP_PREFIX = '--setup-path=';
+  { The Debug smoke flag takes its PNG path as the next argument, exactly as the host
+    reads it (Program.ScreenshotPath); the Release host refuses it. }
+  BOOT_SCREENSHOT_FLAG = '--selftest-screenshot';
 
 var
   BootStageDir: String;
@@ -157,18 +164,21 @@ begin
 end;
 
 { Accept only --mode=<setup|update|maintenance|uninstall>, --resume and --setup-path.
-  Anything else, including --dev-url (Debug-only) and any unknown argument, is ignored and
-  never reaches the app command line, so no secret, URL or path can leak through the stub.
-  The stub always sets --setup-path itself from its own file below. A double-click with
-  no arguments is a plain setup run. Mirrors the host Cli rules: --mode is required unless
-  there are no arguments at all, --resume and --setup-path are only valid with setup. }
-function BootParseArgs(var Mode: String; var Resume: Boolean): Boolean;
+  --selftest-screenshot is accepted with its PNG path as the next argument (Debug smoke
+  only; the Release host refuses it). Anything else, including --dev-url (Debug-only)
+  and any other unknown argument, is ignored and never reaches the app command line, so
+  no secret or URL can leak through the stub. The stub always sets --setup-path itself
+  from its own file below. A double-click with no arguments is a plain setup run.
+  Mirrors the host Cli rules: --mode is required unless there are no arguments at all,
+  --resume and --setup-path are only valid with setup. }
+function BootParseArgs(var Mode: String; var Resume: Boolean; var ShotPath: String): Boolean;
 var
   I: Integer;
   S, V: String;
 begin
   Mode := '';
   Resume := False;
+  ShotPath := '';
   Result := False;
   for I := 1 to ParamCount do
   begin
@@ -184,6 +194,14 @@ begin
         Mode := V
       else
         Exit;
+    end
+    else if S = BOOT_SCREENSHOT_FLAG then
+    begin
+      { The PNG path is the next argument; a flag with no path is a bad invocation. The
+        path token itself is ignored when the loop reaches it. }
+      if I = ParamCount then
+        Exit;
+      ShotPath := ParamStr(I + 1);
     end;
   end;
   if Mode = '' then
@@ -235,12 +253,13 @@ function InitializeSetup(): Boolean;
 var
   Mode: String;
   Resume: Boolean;
+  ShotPath: String;
   AppPath, AppArgs: String;
   WaitCode: Integer;
 begin
   Result := False;
   BootStageDir := ExpandConstant('{tmp}\stage');
-  if not BootParseArgs(Mode, Resume) then
+  if not BootParseArgs(Mode, Resume, ShotPath) then
     BootHalt(2);
   try
     BootExtractStage;
@@ -259,8 +278,11 @@ begin
     AppArgs := AppArgs + ' --resume';
   { The helper's Register-SetupResume needs the original setup file, and the per-run
     stage folder is deleted on exit: the stub passes its own path to the app, which
-    forwards it to the helper as -SetupPath. }
+    forwards it to the helper as -SetupPath. The smoke PNG path is forwarded only when
+    the caller gave it (Debug smoke; the Release host refuses the flag). }
   AppArgs := AppArgs + ' --setup-path="' + ExpandConstant('{srcexe}') + '"';
+  if ShotPath <> '' then
+    AppArgs := AppArgs + ' --selftest-screenshot "' + ShotPath + '"';
   { Stay alive until the app exits and forward its code (host ExitCodes 0..4). SW_SHOW:
     the app owns its window; the stub creates none. The working dir is the stage dir so
     the exe-relative scripts\ folder resolves even if the host is started elsewhere. }

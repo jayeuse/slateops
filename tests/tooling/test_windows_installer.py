@@ -20,6 +20,7 @@ INSTALLER = ROOT / "infra/windows/installer"
 WORKFLOW = ROOT / ".github/workflows/windows-installer.yml"
 ISS = INSTALLER / "SlateOpsSetup.iss"
 WIZARD = INSTALLER / "wizard/Wizard.iss"
+BOOTSTRAP = INSTALLER / "SlateOpsBootstrap.iss"
 # W9: included after Wizard.iss, in this order (SlateOpsSetup.iss).
 MAINTENANCE = INSTALLER / "wizard/Maintenance.iss"
 UNINSTALL = INSTALLER / "wizard/Uninstall.iss"
@@ -153,8 +154,9 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         run_steps = [step for step in steps if "run: |" in step]
         # Compile, the [Code] self-test (W14-D1, TASK-0097), the script tests, the screenshots
         # (AC-F8), the real Exec job path (W14-D8), the DEC-0039 mDNS spike, and the installer-app
-        # host publish, bootstrap-stub compile, Debug smoke-host publish and host smoke run.
-        self.assertEqual(len(run_steps), 10)
+        # host publish, bootstrap-stub compile, bootstrap-stub smoke run, Debug smoke-host publish
+        # and host smoke run.
+        self.assertEqual(len(run_steps), 11)
         for step in run_steps:
             with self.subTest(step=step.splitlines()[0]):
                 self.assertIn("shell: powershell\n", step)
@@ -169,6 +171,12 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         self.assertEqual(len(publish), 2)
         publish_body = publish[1].split("\n      - name:", 1)[0]
         for text in ("-c Debug", "scripts\\setup-helper.ps1"):
+            with self.subTest(text=text):
+                self.assertIn(text, publish_body)
+        # The smoke host is published self-contained single-file, the same shape the
+        # bootstrap stub extracts (one SlateOpsApp.exe), while staying a Debug build
+        # (asInvoker manifest, --selftest-screenshot compiled in).
+        for text in ("--self-contained", "PublishSingleFile"):
             with self.subTest(text=text):
                 self.assertIn(text, publish_body)
         smoke = self.source.split("Run the host smoke", 1)
@@ -190,6 +198,56 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         upload_body = upload[1].split("\n      - name:", 1)[0]
         self.assertIn("if: always()", upload_body)
         self.assertIn("name: installer-host-smoke", upload_body)
+
+    def test_stub_smoke_runs_the_stub_and_uploads_png_and_log(self) -> None:
+        # The bootstrap stub is not only compiled: a second stub variant (Debug host from
+        # the smoke publish folder, tiny fake payload) runs silently to the first screen
+        # with --mode=setup --selftest-screenshot, and the step asserts the exit code,
+        # the PNG size, the stage extraction, the mode passthrough, no leftover process,
+        # no uninstall registration and the temp cleanup, then uploads PNG + log always.
+        run = self.source.split("Run the bootstrap stub", 1)
+        self.assertEqual(len(run), 2, "the stub smoke run step exists")
+        body = run[1].split("\n      - name:", 1)[0]
+        for text in (
+            "publish-smoke",
+            "version.json",
+            "wsl.3.0.5.0.x64.msi",
+            "slateops-linux-0.0.0-amd64.tar.gz",
+            "--mode=setup",
+            "--selftest-screenshot",
+            "-stub01",
+            "180000",
+            "if ($process.ExitCode -ne 0)",
+            "20480",
+            "stage\\\\SlateOpsApp\\.exe",
+            "--setup-path=\"",
+            "Get-CimInstance",
+            "Get-Process -Name 'SlateOpsApp'",
+            "SlateOpsBootstrap-0.0.0",
+            "Uninstall\\SlateOps",
+            "is-*.tmp",
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, body)
+        self.assertLess(
+            self.source.index("Compile the bootstrap stub with the published host"),
+            self.source.index("Run the bootstrap stub"),
+        )
+        upload = self.source.split("name: Upload the stub smoke PNG and log", 1)
+        self.assertEqual(len(upload), 2, "the stub smoke upload step exists")
+        upload_body = upload[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: always()", upload_body)
+        self.assertIn("name: installer-stub-smoke", upload_body)
+
+    def test_the_stub_forwards_the_selftest_screenshot_to_the_host(self) -> None:
+        # The host reads --selftest-screenshot as a flag plus its PNG path
+        # (Program.ScreenshotPath); the stub forwards exactly that pair and nothing else
+        # new, so the smoke run above can reach the app's screenshot path.
+        source = BOOTSTRAP.read_text(encoding="ascii")
+        self.assertIn("BOOT_SCREENSHOT_FLAG = '--selftest-screenshot';", source)
+        self.assertIn("ShotPath", source)
+        self.assertIn("--selftest-screenshot", source.split("AppArgs :=", 1)[1])
+        self.assertIn("BootParseArgs(Mode, Resume, ShotPath)", source)
 
     def test_installs_the_pinned_inno_setup_after_a_sha256_check_and_compiles(self) -> None:
         self.assertIn(f"INNO_URL: {INNO_URL}", self.source)
