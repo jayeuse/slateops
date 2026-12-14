@@ -166,6 +166,9 @@ for (const name of scenarioNames()) {
           });
           await page.goto(`/?mock=${name}&theme=${theme}&dpi=${String(dpi)}`);
           await page.waitForTimeout(900);
+          // Colors are audited after every CSS transition and animation has finished, so a slow
+          // runner cannot read a mid-transition background.
+          await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
           const problems = await audit(page, theme, scenario.screen);
           // Visible focus ring on the keyboard path.
           let focusRing = false;
