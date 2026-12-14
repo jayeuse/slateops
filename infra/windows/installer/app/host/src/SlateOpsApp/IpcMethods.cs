@@ -5,11 +5,23 @@ namespace SlateOpsApp;
 
 using System.Text.Json.Nodes;
 
+// HostServices stays internal (implementer B's member types are internal).
+// AppInitBuilder (public class, internal members below) is callable from the
+// same assembly with the mandated names and shapes.
 internal sealed class HostServices
 {
     public AppMode Mode;
     public bool Resume;
-    public string Version = "1.0.1";
+    // Implementer A (host foundation): the version default and the fields
+    // below are additive. Version and WslVersion come from
+    // scripts\version.json at runtime (no constant); OsBuild is pinned by
+    // tests. ProgramFolder/Registration carry the spec 6 implementations.
+    public string Version = "";
+    public string WslVersion = "";
+    public int OsBuild;
+    public bool UnsafeState;
+    public IProgramFolder? ProgramFolder;
+    public IRegistration? Registration;
     public string RunId = "";
     public string ScriptsDir = "";
     public string AppDir = "";
@@ -27,10 +39,18 @@ internal sealed class HostServices
     public string InstalledVersion = "";
     public JsonObject? Entry;
     public bool Busy;
+    // Implementer B (flows): the raw state-check reply for app.init
+    // (AppInitBuilder.Build; Program.cs stashes it at startup), the S02 lid
+    // choice (C22, host-held for windows-steps), whether S05 ran this run
+    // (the -Prepared mark), and the single-write-flow gate.
+    public string StateCheckJson = "";
+    public bool LidHeld;
+    public bool PreparedThisRun;
+    public FlowGate FlowGate = new();
     public SecretStore Secrets = new();
     public RecoveryKeyStore RecoveryKey = new();
     public HostLog Log = new(null);
-    public HelperRunner Helper = null!;
+    public IHelperInvoker Helper = null!;
     public ExecJobManager Jobs = null!;
     public Func<string, string> Emit = _ => "";
 }
@@ -41,15 +61,22 @@ internal static class IpcMethods
     {
         dispatcher.Register("app.init", _ => AppInit(s));
         dispatcher.Register("app.openExternal", p => OpenExternal(p));
+        dispatcher.Register("app.openSettings", p => OpenSettings(p));
+        dispatcher.Register("app.notices", _ => AppNotices(s));
         dispatcher.Register("app.close", p => AppClose(p, s));
         dispatcher.Register("app.setBusy", p => SetBusy(p, s));
+#if DEBUG
+        // Release builds remove the raw helpers from the UI surface (spec
+        // 4.1, Q3): the UI drives flows and queries; raw calls stay for dev.
         dispatcher.Register("helper.run", p => HelperRun(p, s));
         dispatcher.Register("helper.runLong", p => HelperRunLong(p, s));
         dispatcher.Register("exec.start", p => ExecStart(p, s));
+#endif
         dispatcher.Register("exec.cancel", p => ExecCancel(p, s));
         dispatcher.Register("secret.set", p => SecretSet(p, s));
         dispatcher.Register("secret.clear", p => SecretClear(p, s));
         dispatcher.Register("secret.has", p => SecretHas(p, s));
+        dispatcher.Register("recovery.get", _ => RecoveryGet(s));
         dispatcher.Register("recovery.save", p => RecoverySave(p, s));
         dispatcher.Register("recovery.print", p => RecoveryPrint(p, s));
         dispatcher.Register("recovery.discard", _ => RecoveryDiscard(s));
@@ -60,6 +87,16 @@ internal static class IpcMethods
         dispatcher.Register("resume.register", p => ResumeRegister(p, s));
         dispatcher.Register("resume.clear", _ => ResumeClear(s));
         dispatcher.Register("log.append", p => LogAppend(p, s));
+        dispatcher.Register("flow.start", p => FlowHost.Start(s, p));
+        dispatcher.Register("flow.cancel", p => FlowHost.Cancel(s, p));
+        dispatcher.Register("query.drives", _ => QueryHelper(s, "drives", new Dictionary<string, string?>(), Limits.HelperLimitMs));
+        dispatcher.Register("query.keptRead", p => QueryKeptRead(s, p));
+        dispatcher.Register("query.dataCheck", p => QueryDataCheck(s, p));
+        dispatcher.Register("query.nameCheck", p => QueryNameCheck(s, p));
+        dispatcher.Register("query.driveCheck", p => QueryDriveCheck(s, p));
+        dispatcher.Register("query.providerDetect", p => QueryProviderDetect(s, p));
+        dispatcher.Register("query.uninstallInfo", _ => QueryHelper(s, "uninstall-info", new Dictionary<string, string?>(), Limits.UShortSec * 1000));
+        dispatcher.Register("query.securityCode", _ => QueryHelper(s, "security-code", new Dictionary<string, string?>(), Limits.HelperLimitMs));
     }
 
     private static (bool, JsonNode?, IpcError?) Ok(JsonNode value) => (true, value, null);
@@ -71,13 +108,25 @@ internal static class IpcMethods
         return v is null ? null : v.GetValue<string>();
     }
 
-    // app.init -> the entry screen group from the state-check helper.
+    // app.init: the host-built payload (spec 3.1). Once Program.cs stashes the
+    // raw state-check reply on HostServices.StateCheckJson, the value comes
+    // from AppInitBuilder.Build; until then the parsed entry fills the legacy
+    // shape so the window still opens.
     private static (bool, JsonNode?, IpcError?) AppInit(HostServices s)
+    {
+        if (s.StateCheckJson != "")
+        {
+            var built = AppInitBuilder.Build(s, s.StateCheckJson);
+            return Ok((JsonObject)built);
+        }
+        return Ok(LegacyAppInit(s));
+    }
+
+    private static JsonObject LegacyAppInit(HostServices s)
     {
         var value = new JsonObject
         {
             ["mode"] = s.Mode.ToString().ToLowerInvariant(),
-            ["resume"] = s.Resume,
             ["version"] = s.Version,
             ["runId"] = s.RunId,
             ["theme"] = s.Theme,
@@ -89,7 +138,7 @@ internal static class IpcMethods
         };
         if (s.InstalledVersion != "") value["installedVersion"] = s.InstalledVersion;
         if (s.Entry is not null) value["entry"] = s.Entry.DeepClone();
-        return Ok(value);
+        return value;
     }
 
     private static (bool, JsonNode?, IpcError?) OpenExternal(JsonObject? p)
@@ -112,6 +161,41 @@ internal static class IpcMethods
         return Ok(new JsonObject());
     }
 
+    // app.openSettings: the S02 fix links (spec 5.1; Wizard.iss:3097-3108).
+    // Fixed targets only; ms-settings: pages go through Explorer so the
+    // Settings app starts as the original user, like app.openExternal.
+    private static (bool, JsonNode?, IpcError?) OpenSettings(JsonObject? p)
+    {
+        var page = Req(p, "page");
+        if (page is null || !AllowLists.OpenSettingsPages.TryGetValue(page, out var target))
+            return Fail("params_invalid", "A settings page is required.");
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = target.File,
+                Arguments = target.Arguments,
+                UseShellExecute = false,
+            });
+        }
+        catch { return Fail("failed", "The settings page did not open."); }
+        return Ok(new JsonObject());
+    }
+
+    // app.notices: the S04 third-party texts, read from the app folder
+    // (spec 3.1). The stub stages both files next to the exe.
+    private static (bool, JsonNode?, IpcError?) AppNotices(HostServices s)
+    {
+        Notices.Texts texts;
+        try { texts = Notices.Read(s.AppDir); }
+        catch { return Fail("failed", "The notices are missing."); }
+        return Ok(new JsonObject
+        {
+            ["thirdParty"] = texts.ThirdParty,
+            ["sourceOffer"] = texts.SourceOffer,
+        });
+    }
+
     private static (bool, JsonNode?, IpcError?) AppClose(JsonObject? p, HostServices s)
     {
         var node = p?["exitCode"];
@@ -119,7 +203,8 @@ internal static class IpcMethods
         int code;
         try { code = node.GetValue<int>(); } catch { return Fail("params_invalid", "An exit code of 0 to 4 is required."); }
         if (code is < 0 or > 4) return Fail("params_invalid", "An exit code of 0 to 4 is required.");
-        Program.RequestExit(code);
+        // An unsafe state folder closes with exit 4 (spec 3.1, I-INIT-4).
+        Program.RequestExit(AppInitBuilder.CloseExitCode(s, code));
         return Ok(new JsonObject());
     }
 
@@ -155,7 +240,7 @@ internal static class IpcMethods
         if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
         var refusal = HelperRunner.Validate(action, runId, outFile, args, s.HelperRoot);
         if (refusal is not null) return Fail(RefusalCode(refusal), "The helper call was refused.");
-        var result = s.Helper.RunAsync(action, runId, outFile, extra, args, limitMs, CancellationToken.None).GetAwaiter().GetResult();
+        var result = s.Helper.RunAsync(action, runId, outFile, extra, args, limitMs, null, CancellationToken.None).GetAwaiter().GetResult();
         if (result.TimedOut) return Fail("helper_timeout", "The helper did not answer in its time.");
         if (result.Code == "") return Fail("helper_failed", "The helper gave no result.");
         JsonNode? fields;
@@ -166,28 +251,10 @@ internal static class IpcMethods
     }
 
     // Maps one action to its setup-helper.ps1 extra arguments (same names), one
-    // argv entry per token (S5: no manual quoting).
-    internal static List<string>? HelperExtra(string action, IReadOnlyDictionary<string, string?> args)
-    {
-        var known = new HashSet<string>(StringComparer.Ordinal)
-            { "domain", "drive", "label", "stage", "job", "requestId", "setupPath", "path" };
-        foreach (var key in args.Keys)
-            if (!known.Contains(key)) return null;
-        var extra = new List<string>();
-        foreach (var key in new[] { "domain", "drive", "label", "stage", "job", "requestId", "setupPath", "path" })
-        {
-            if (!args.TryGetValue(key, out var value) || value is null) continue;
-            var flag = key switch
-            {
-                "domain" => "-Domain", "drive" => "-Drive", "label" => "-Label",
-                "stage" => "-Stage", "job" => "-Job", "requestId" => "-RequestId",
-                "setupPath" => "-SetupPath", _ => "-DataRoot",
-            };
-            extra.Add(flag);
-            extra.Add(value);
-        }
-        return extra;
-    }
+    // argv entry per token (S5: no manual quoting). The UI maps string args
+    // only: switches and file args are host-built (HelperRunner.BuildExtra).
+    internal static List<string>? HelperExtra(string action, IReadOnlyDictionary<string, string?> args) =>
+        HelperRunner.BuildExtra(args);
 
     private static (bool, JsonNode?, IpcError?) HelperRunLong(JsonObject? p, HostServices s)
     {
@@ -217,7 +284,7 @@ internal static class IpcMethods
         _ = Task.Run(async () =>
         {
             var outFile = HostPaths.OutFileFor(runDir, "helper", jobId);
-            var result = await s.Helper.RunAsync(action, runId, outFile, extra, args, limitMs, CancellationToken.None);
+            var result = await s.Helper.RunAsync(action, runId, outFile, extra, args, limitMs, null, CancellationToken.None);
             var data = new JsonObject { ["jobId"] = jobId, ["ok"] = result.Code != "" && !result.TimedOut, ["code"] = result.Code };
             s.Emit(Ipc.Event("helper.done", data));
         });
@@ -330,6 +397,19 @@ internal static class IpcMethods
         return Ok(new JsonObject { ["set"] = s.Secrets.Has(name) });
     }
 
+    // recovery.get: pulls the held key (spec 4.1, D12 fix). The recovery.key
+    // event stays as a hint only; S14 subscribes too late to rely on it.
+    private static (bool, JsonNode?, IpcError?) RecoveryGet(HostServices s)
+    {
+        var key = s.RecoveryKey.Peek();
+        if (key is null) return Fail("recovery_key_missing", "There is no recovery key to show.");
+        return Ok(new JsonObject
+        {
+            ["key"] = key,
+            ["groups"] = RecoveryKeyStore.Group(key),
+        });
+    }
+
     private static (bool, JsonNode?, IpcError?) RecoverySave(JsonObject? p, HostServices s)
     {
         var drive = Req(p, "drive");
@@ -371,7 +451,7 @@ internal static class IpcMethods
         if (key is null) return Fail("recovery_key_missing", "There is no recovery key to print.");
         var result = s.Helper.RunAsync("printers", s.RunId,
             HostPaths.OutFileFor(s.RunDir, "printers", Guid.NewGuid().ToString("N")), new List<string>(),
-            new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
+            new Dictionary<string, string?>(), Limits.HelperLimitMs, null, CancellationToken.None).GetAwaiter().GetResult();
         if (result.Code == "") return Fail("helper_failed", "The printer list did not arrive.");
         JsonObject? json;
         try { json = JsonNode.Parse(result.Raw) as JsonObject; }
@@ -478,7 +558,7 @@ internal static class IpcMethods
         var extra = HelperExtra("save-progress", args);
         if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
         var result = s.Helper.RunAsync("save-progress", s.RunId, outFile,
-            extra, args, Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
+            extra, args, Limits.HelperLimitMs, null, CancellationToken.None).GetAwaiter().GetResult();
         if (result.TimedOut) return Fail("helper_timeout", "The resume entry was not written.");
         if (result.Code == "") return Fail("helper_failed", "The resume entry was not written.");
         if (result.Code is "resume_other_user" or "resume_path_unsafe")
@@ -490,7 +570,7 @@ internal static class IpcMethods
     {
         var outFile = HostPaths.OutFileFor(s.RunDir, "resume", Guid.NewGuid().ToString("N"));
         s.Helper.RunAsync("clear-resume", s.RunId, outFile, new List<string>(),
-            new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
+            new Dictionary<string, string?>(), Limits.HelperLimitMs, null, CancellationToken.None).GetAwaiter().GetResult();
         Registration.RemoveResumeShortcut();
         return Ok(new JsonObject());
     }
@@ -504,6 +584,97 @@ internal static class IpcMethods
         if (upper is not ("INFO" or "WARN" or "ERROR")) return Fail("params_invalid", "A level of info, warn or error is required.");
         s.Log.Append(upper, message);
         return Ok(new JsonObject());
+    }
+
+    // Short read-only helper calls (spec 4.1). Each returns the helper result
+    // normalized to {code, message_key, values}. The UI never supplies
+    // switches or paths: string args validate against the allow-lists, and
+    // flows (not the UI) build switch/file args.
+    private static (bool, JsonNode?, IpcError?) QueryHelper(
+        HostServices s, string action, Dictionary<string, string?> args, int limitMs)
+    {
+        var outFile = HostPaths.OutFileFor(s.RunDir, "query", Guid.NewGuid().ToString("N"));
+        var extra = HelperRunner.BuildExtra(args);
+        if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
+        var refusal = HelperRunner.Validate(action, s.RunId, outFile, args, s.HelperRoot);
+        if (refusal is not null) return Fail(RefusalCode(refusal), "The helper call was refused.");
+        var result = s.Helper.RunAsync(action, s.RunId, outFile, extra, args,
+            limitMs, null, CancellationToken.None).GetAwaiter().GetResult();
+        if (result.TimedOut) return Fail("helper_timeout", "The helper did not answer in its time.");
+        if (result.Code == "") return Fail("helper_failed", "The helper gave no result.");
+        JsonObject? fields;
+        try { fields = JsonNode.Parse(result.Raw) as JsonObject; }
+        catch { fields = null; }
+        if (fields is null) return Fail("helper_failed", "The helper gave no result.");
+        fields.Remove("$source");
+        return Ok(fields);
+    }
+
+    private static (bool, JsonNode?, IpcError?) QueryKeptRead(HostServices s, JsonObject? p)
+    {
+        var dataRoot = Req(p, "dataRoot");
+        if (string.IsNullOrEmpty(dataRoot))
+            return Fail("params_invalid", "A data folder is required.");
+        return QueryHelper(s, "kept-read",
+            new Dictionary<string, string?> { ["path"] = dataRoot }, Limits.HelperLimitMs);
+    }
+
+    private static (bool, JsonNode?, IpcError?) QueryDataCheck(HostServices s, JsonObject? p)
+    {
+        var dataRoot = Req(p, "dataRoot");
+        if (string.IsNullOrEmpty(dataRoot))
+            return Fail("params_invalid", "A data folder is required.");
+        var args = new Dictionary<string, string?> { ["path"] = dataRoot };
+        if (p?["useKept"]?.GetValue<bool>() == true)
+            return QueryHelperWithSwitch(s, "data-check", args, new[] { HelperSwitch.UseKept }, Limits.DataCheckMs);
+        return QueryHelper(s, "data-check", args, Limits.DataCheckMs);
+    }
+
+    private static (bool, JsonNode?, IpcError?) QueryHelperWithSwitch(
+        HostServices s, string action, Dictionary<string, string?> args, HelperSwitch[] switches, int limitMs)
+    {
+        var outFile = HostPaths.OutFileFor(s.RunDir, "query", Guid.NewGuid().ToString("N"));
+        var extra = HelperRunner.BuildExtra(args, switches);
+        if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
+        var refusal = HelperRunner.Validate(action, s.RunId, outFile, args, s.HelperRoot);
+        if (refusal is not null) return Fail(RefusalCode(refusal), "The helper call was refused.");
+        var result = s.Helper.RunAsync(action, s.RunId, outFile, extra, args,
+            limitMs, null, CancellationToken.None).GetAwaiter().GetResult();
+        if (result.TimedOut) return Fail("helper_timeout", "The helper did not answer in its time.");
+        if (result.Code == "") return Fail("helper_failed", "The helper gave no result.");
+        JsonObject? fields;
+        try { fields = JsonNode.Parse(result.Raw) as JsonObject; }
+        catch { fields = null; }
+        if (fields is null) return Fail("helper_failed", "The helper gave no result.");
+        fields.Remove("$source");
+        return Ok(fields);
+    }
+
+    private static (bool, JsonNode?, IpcError?) QueryNameCheck(HostServices s, JsonObject? p)
+    {
+        var label = Req(p, "label");
+        if (string.IsNullOrEmpty(label) || !Validators.ValidLabel(label))
+            return Fail("params_invalid", "A valid short name is required.");
+        return QueryHelper(s, "name-check",
+            new Dictionary<string, string?> { ["label"] = label }, Limits.NameCheckMs);
+    }
+
+    private static (bool, JsonNode?, IpcError?) QueryDriveCheck(HostServices s, JsonObject? p)
+    {
+        var drive = Req(p, "drive");
+        if (drive is null || !AllowLists.DrivePattern.IsMatch(drive))
+            return Fail("params_invalid", "A drive letter is required.");
+        return QueryHelper(s, "drive-check",
+            new Dictionary<string, string?> { ["drive"] = drive.ToUpperInvariant() }, Limits.HelperLimitMs);
+    }
+
+    private static (bool, JsonNode?, IpcError?) QueryProviderDetect(HostServices s, JsonObject? p)
+    {
+        var domain = Req(p, "domain");
+        if (domain is null || !AllowLists.DomainPattern.IsMatch(domain))
+            return Fail("params_invalid", "A domain is required.");
+        return QueryHelper(s, "provider-detect",
+            new Dictionary<string, string?> { ["domain"] = domain }, Limits.HelperLimitMs);
     }
 
     private static string RefusalCode(string refusal) => refusal switch

@@ -1,4 +1,8 @@
 // Program: startup, CLI, single instance, state-folder gate, services wiring.
+// PROTOCOL.md v2 10.1: state-check runs once with a provisional runId, the
+// mode is routed (M01->maintenance, M05->update) before the final runId, run
+// folder or log is written, and one global mutex covers all modes. Unsafe
+// state opens the window on s01 with unsafeCode instead of exiting 4.
 namespace SlateOpsApp;
 
 using System.Runtime.Versioning;
@@ -66,25 +70,38 @@ internal static class Program
         if (!Directory.Exists(scriptsDir)) return ExitCodes.Failed;
 
         var log = new HostLog(HostLog.LogPath(programData));
-        var runId = NewRunId(options.Mode);
         var helperRoot = HostPaths.HelperRootFor(scriptsDir);
-        var runDir = HostPaths.RunDirFor(appDir, runId);
-        Directory.CreateDirectory(runDir);
         var helper = new HelperRunner(PowerShellPath(), Path.Combine(scriptsDir, "setup-helper.ps1"), log);
 
-        // State-folder gate: unsafe states exit 4 (PROTOCOL.md section 1).
-        var entry = GateStateFolder(helper, runId, runDir, helperRoot, log);
-        if (entry is null) return ExitCodes.StateUnsafe;
+        // The single state-check with the provisional install- runId. Nothing
+        // under the state root is written before this returns: the scratch
+        // file lives in the helper root and the log holds its lines.
+        var (code, rawEntry, rawJson) = RunStateCheckOnce(helper, NewRunId(AppMode.Setup), helperRoot);
+        var route = AppRouting.Route(options.Mode, code, rawEntry);
 
-        var jobs = new ExecJobManager(new HelperExecTransport(helper,
-            Path.Combine(programData, "SlateOps", "svc-out"), ServiceSid, runDir));
-        jobs.RunId = runId;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        jobs.Clock = () => clock.ElapsedMilliseconds;
+        // The final runId carries the routed prefix, minted before the run
+        // folder or any log line exists.
+        var runId = NewRunId(route.Mode);
+        var runDir = HostPaths.RunDirFor(appDir, runId);
+        Directory.CreateDirectory(runDir);
+
+        VersionFiles.Versions versions;
+        try
+        {
+            versions = VersionFiles.Read(scriptsDir);
+        }
+        catch (VersionInvalidException)
+        {
+            return ExitCodes.Failed;
+        }
+
+        var folder = new ProgramFolder();
+        string installedVersion;
+        try { installedVersion = InstallState.InstalledVersion(new WindowsRegistryStore()); }
+        catch { installedVersion = ""; }
         var services = new HostServices
         {
-            Mode = options.Mode,
-            Resume = options.Resume,
+            Mode = route.Mode,
             SetupPath = options.SetupPath,
             ProgramData = programData,
             AppDir = appDir,
@@ -95,14 +112,53 @@ internal static class Program
             Log = log,
             RunId = runId,
             Helper = helper,
-            Jobs = jobs,
+            Version = versions.Version,
+            WslVersion = versions.WslVersion,
+            OsBuild = Environment.OSVersion.Version.Build,
+            InstalledVersion = installedVersion,
+            UnsafeState = route.Entry["unsafeCode"]?.GetValue<string>() is string unsafeCode && unsafeCode != "",
+            ProgramFolder = folder,
+            Registration = new RegistrationApplier(),
+            Entry = route.Entry,
+            StateCheckJson = rawJson,
+            Theme = Theme.Current() == AppTheme.Dark ? "dark" : "light",
+            HighContrast = Theme.HighContrast(),
 #if DEBUG
             DevBuild = true,
 #endif
         };
-        services.Entry = entry;
-        services.Theme = Theme.Current() == AppTheme.Dark ? "dark" : "light";
-        services.HighContrast = Theme.HighContrast();
+        var jobs = new ExecJobManager(new HelperExecTransport(helper,
+            Path.Combine(programData, "SlateOps", "svc-out"), ServiceSid, runDir));
+        jobs.RunId = runId;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        jobs.Clock = () => clock.ElapsedMilliseconds;
+        services.Jobs = jobs;
+
+        if (route.Mode == AppMode.Uninstall && !options.FromCopy)
+        {
+            // Spec 6.3: the PF process relaunches from a protected temp copy
+            // and exits; the copy runs the flow and deletes the folder.
+            string copy;
+            try
+            {
+                copy = folder.StageUninstallCopy();
+            }
+            catch
+            {
+                return ExitCodes.Failed;
+            }
+            try
+            {
+                folder.RelaunchForUninstall(copy);
+            }
+            catch
+            {
+                return ExitCodes.Failed;
+            }
+            return ExitCodes.Done;
+        }
+        if (route.Mode == AppMode.Uninstall && !folder.IsFromCopy(Environment.ProcessPath))
+            return ExitCodes.Failed;
 
         System.Windows.Forms.Application.EnableVisualStyles();
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
@@ -148,21 +204,31 @@ internal static class Program
         return $"{ModeKind(mode)}-{stamp}-{new string(suffix)}";
     }
 
-    // Runs state-check once and returns the entry object, or null when unsafe.
-    internal static JsonObject? GateStateFolder(HelperRunner helper, string runId, string runDir, string helperRoot, HostLog log)
+    // Runs state-check once and returns its code and raw entry. Unsafe and
+    // unreadable states return ("", null) or the unsafe code with no entry:
+    // the caller opens the window on s01 instead of exiting 4.
+    internal static (string Code, JsonObject? Entry, string Raw) RunStateCheckOnce(
+        HelperRunner helper, string runId, string helperRoot)
     {
-        var outFile = HostPaths.OutFileFor(runDir, "state-check", Guid.NewGuid().ToString("N"));
-        var result = helper.RunAsync("state-check", runId, outFile, new List<string>(),
-            new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None)
-            .GetAwaiter().GetResult();
-        if (result.TimedOut || result.Code == "") return null;
-        if (result.Code is not ("safe" or "absent")) return null;
+        var outFile = HostPaths.ScratchFileFor(helperRoot, Guid.NewGuid().ToString("N"));
         try
         {
-            var json = JsonNode.Parse(result.Raw) as JsonObject;
-            return json?["values"]?["entry"] as JsonObject;
+            var result = helper.RunAsync("state-check", runId, outFile, new List<string>(),
+                new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            if (result.TimedOut || result.Code == "") return ("", null, "");
+            try
+            {
+                var json = JsonNode.Parse(result.Raw) as JsonObject;
+                return (result.Code, json?["values"]?["entry"] as JsonObject, result.Raw);
+            }
+            catch { return (result.Code, null, ""); }
         }
-        catch { return null; }
+        finally
+        {
+            try { if (File.Exists(outFile)) File.Delete(outFile); }
+            catch { }
+        }
     }
 
     private static string ServiceSid()

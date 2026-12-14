@@ -1,6 +1,7 @@
 // Method contract tests: one test per refusal code, plus app.init shape.
 using System.Text.Json.Nodes;
 using SlateOpsApp;
+using SlateOpsApp.Tests;
 
 public sealed class MethodsTests
 {
@@ -42,9 +43,52 @@ public sealed class MethodsTests
         var json = JsonNode.Parse(Call("app.init", "{}"))!.AsObject();
         Assert.True(json["ok"]!.GetValue<bool>());
         var value = json["value"]!.AsObject();
-        foreach (var key in new[] { "mode", "resume", "version", "runId", "theme", "highContrast", "dpiScale", "osBuild", "locale", "devBuild" })
+        foreach (var key in new[] { "mode", "version", "runId", "theme", "highContrast", "dpiScale", "osBuild", "locale", "devBuild" })
             Assert.True(value.ContainsKey(key), key);
         Assert.Equal("en", value["locale"]!.GetValue<string>());
+        Assert.False(value.ContainsKey("resume"));
+    }
+
+    [Fact]
+    public void AppInitBuildsFromStashedStateCheck()
+    {
+        // AppInitBuilder.Build path (spec 3.1): the stashed raw state-check
+        // reply builds the v2 payload; unsafeCode flips app.close to exit 4.
+        var scripts = Path.Combine(Path.GetTempPath(), $"slateops-scripts-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(scripts);
+        try
+        {
+            File.WriteAllText(Path.Combine(scripts, "version.json"),
+                """{"schema_version":1,"version":"1.2.3","wsl_version":"2.5.4.0","wsl_msi_name":"wsl.2.5.4.0.msi","wsl_msi_sha256":"0"}""");
+            _services.ScriptsDir = scripts;
+            _services.StateCheckJson = File.ReadAllText(Path.Combine(
+                ContractDir(), "helper", "state-check", "safe.s01.json"));
+            var json = JsonNode.Parse(Call("app.init", "{}"))!.AsObject();
+            Assert.True(json["ok"]!.GetValue<bool>());
+            var value = json["value"]!.AsObject();
+            Assert.Equal("setup", value["mode"]!.GetValue<string>());
+            Assert.Equal("1.2.3", value["version"]!.GetValue<string>());
+            Assert.Equal("s01", (value["entry"] as JsonObject)!["screen"]!.GetValue<string>());
+            Assert.False(value.ContainsKey("resume"));
+            _services.StateCheckJson = "";
+            _services.ScriptsDir = "C:\\s";
+        }
+        finally
+        {
+            try { Directory.Delete(scripts, recursive: true); } catch { }
+        }
+    }
+
+    private static string ContractDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, "infra", "windows", "installer", "app", "contract");
+            if (Directory.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+        throw new InvalidOperationException("contract dir not found");
     }
 
     [Fact]
@@ -170,9 +214,146 @@ public sealed class MethodsTests
     }
 
     [Fact]
-    public void MutexNamesDifferPerMode()
+    public void MutexNameIsGlobalAcrossModes()
     {
-        Assert.NotEqual(SingleInstance.MutexName(AppMode.Setup), SingleInstance.MutexName(AppMode.Uninstall));
-        Assert.StartsWith("SlateOpsApp-", SingleInstance.MutexName(AppMode.Maintenance), StringComparison.Ordinal);
+        // PROTOCOL v2 (D21 fix): one named mutex covers every mode, so a
+        // setup->M01 handoff never runs beside a separate maintenance start.
+        Assert.Equal(@"Local\SlateOpsApp", SingleInstance.MutexName(AppMode.Setup));
+        Assert.Equal(SingleInstance.MutexName(AppMode.Setup), SingleInstance.MutexName(AppMode.Uninstall));
+        Assert.Equal(SingleInstance.MutexName(AppMode.Setup), SingleInstance.MutexName(AppMode.Maintenance));
+        Assert.Equal(SingleInstance.MutexName(AppMode.Setup), SingleInstance.MutexName(AppMode.Update));
+    }
+
+    private sealed class QueryHelper : IHelperInvoker
+    {
+        public string ReplyRaw = """{"code":"listed","values":{}}""";
+        public FakeHelper.CallRecord? Last;
+        public Task<HelperResult> RunAsync(
+            string action, string runId, string outFile, IReadOnlyList<string> extraArgs,
+            IReadOnlyDictionary<string, string?> args, int limitMs,
+            IProgress<ProgressLine>? progress, CancellationToken ct)
+        {
+            Last = new FakeHelper.CallRecord(action, runId, outFile,
+                extraArgs.ToList(), args.ToDictionary(kv => kv.Key, kv => kv.Value));
+            Directory.CreateDirectory(Path.GetDirectoryName(outFile) ?? ".");
+            File.WriteAllText(outFile, ReplyRaw);
+            return Task.FromResult(new HelperResult(
+                HelperRunner.ReadResultCode(ReplyRaw), ReplyRaw, 0, false));
+        }
+    }
+
+    [Fact]
+    public void QueriesReturnTheNormalizedHelperResult()
+    {
+        var fake = new QueryHelper
+        {
+            ReplyRaw = """{"code":"listed","message_key":"m","values":{"drives":[]},"action":"drives","run_id":"r"}""",
+        };
+        _services.Helper = fake;
+        try
+        {
+            var json = JsonNode.Parse(Call("query.drives", "{}"))!.AsObject();
+            Assert.True(json["ok"]!.GetValue<bool>());
+            var value = json["value"]!.AsObject();
+            Assert.Equal("listed", value["code"]!.GetValue<string>());
+            Assert.True((value["values"] as JsonObject)!.ContainsKey("drives"));
+            Assert.Equal("drives", fake.Last!.Action);
+        }
+        finally
+        {
+            _services.Helper = new HelperRunner("powershell.exe", "C:\\s\\setup-helper.ps1", _services.Log);
+        }
+    }
+
+    [Fact]
+    public void QueriesValidateTheirParams()
+    {
+        Assert.Contains("params_invalid", Call("query.keptRead", "{}"), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("query.nameCheck", """{"label":"HAS SPACE"}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("query.driveCheck", """{"drive":"C"}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("query.providerDetect", """{"domain":"not a domain!"}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("query.dataCheck", """{"dataRoot":""}"""), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RecoveryGetPullsAndDiscards()
+    {
+        Assert.Contains("recovery_key_missing", Call("recovery.get", "{}"), StringComparison.Ordinal);
+        _services.RecoveryKey.Set("TEST-AAAA-1111-2222-3333-4444-5555");
+        try
+        {
+            var json = JsonNode.Parse(Call("recovery.get", "{}"))!.AsObject();
+            Assert.True(json["ok"]!.GetValue<bool>());
+            Assert.Equal("TEST-AAAA-1111-2222-3333-4444-5555",
+                json["value"]!.AsObject()["key"]!.GetValue<string>());
+            Assert.Contains("\"ok\":true", Call("recovery.discard", "{}"), StringComparison.Ordinal);
+            Assert.Contains("recovery_key_missing", Call("recovery.get", "{}"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            _services.RecoveryKey.Discard();
+        }
+    }
+
+    [Fact]
+    public void AppNoticesReadsTheAppFolder()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"slateops-app-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        var saved = _services.AppDir;
+        _services.AppDir = dir;
+        try
+        {
+            Assert.Contains("failed", Call("app.notices", "{}"), StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(dir, "THIRD-PARTY-NOTICES.txt"), "third");
+            File.WriteAllText(Path.Combine(dir, "SOURCE-OFFER.txt"), "offer");
+            var json = JsonNode.Parse(Call("app.notices", "{}"))!.AsObject();
+            Assert.True(json["ok"]!.GetValue<bool>());
+            Assert.Equal("third", json["value"]!.AsObject()["thirdParty"]!.GetValue<string>());
+            Assert.Equal("offer", json["value"]!.AsObject()["sourceOffer"]!.GetValue<string>());
+        }
+        finally
+        {
+            _services.AppDir = saved;
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void OpenSettingsHonorsTheAllowList()
+    {
+        // Only the mapping is asserted here: launching Settings pages would
+        // pop UI on the test machine.
+        Assert.True(AllowLists.OpenSettingsPages.ContainsKey("windowsupdate"));
+        Assert.True(AllowLists.OpenSettingsPages.ContainsKey("storagesense"));
+        Assert.True(AllowLists.OpenSettingsPages.ContainsKey("dateandtime"));
+        Assert.True(AllowLists.OpenSettingsPages.ContainsKey("bitlocker"));
+        Assert.Contains("params_invalid",
+            Call("app.openSettings", """{"page":"control-panel"}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid", Call("app.openSettings", "{}"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FlowStartValidatesAndCancels()
+    {
+        Assert.Contains("params_invalid",
+            Call("flow.start", """{"flow":"setup.nope","params":{}}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("flow.start", """{"params":{}}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("flow.cancel", """{}"""), StringComparison.Ordinal);
+        Assert.Contains("\"ok\":true",
+            Call("flow.cancel", """{"flowId":"no-such-flow"}"""), StringComparison.Ordinal);
+        var json = JsonNode.Parse(
+            Call("flow.start", """{"flow":"maint.status","params":{}}"""))!.AsObject();
+        Assert.True(json["ok"]!.GetValue<bool>());
+        var flowId = json["value"]!.AsObject()["flowId"]!.GetValue<string>();
+        Assert.True(Guid.TryParseExact(flowId, "D", out _));
+        Assert.Contains("\"ok\":true",
+            Call("flow.cancel", $$"""{"flowId":"{{flowId}}"}"""), StringComparison.Ordinal);
     }
 }

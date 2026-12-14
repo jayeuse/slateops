@@ -100,6 +100,16 @@ internal static class Validators
         return result.Length > 100 ? result.Substring(0, 100) : result;
     }
 
+    // Wizard.iss:4293-4310 DefaultSlug (DEC-0039): the install input slug.
+    // Like Slug but with no 30-char cut, a 100-char cap, and an
+    // 'organization' fallback.
+    public static string DefaultSlug(string name)
+    {
+        var slug = Slug(name);
+        if (slug == "") return "organization";
+        return slug.Length > 100 ? slug.Substring(0, 100) : slug;
+    }
+
     private static string Slug(string name)
     {
         var sb = new System.Text.StringBuilder();

@@ -1,5 +1,8 @@
 // ExecJobs tests (A-HOST-4 + A-HOST-2): AC-W8 timeout, update slow rule,
-// progress/slow events, refusals, and GUID request/job IDs.
+// progress/slow events, refusals, and GUID request/job IDs. The verdict
+// section pins D6: values.exec.code + exit_code decide, pipe frames decide
+// for pipe jobs, one slot runs FIFO, and logon_failed ends as
+// service_logon_failed at the first slow point.
 using System.Text.Json.Nodes;
 using SlateOpsApp;
 
@@ -134,5 +137,218 @@ public sealed class ExecJobsTests
             StoppedRunId = runId;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class ScriptTransport : IExecTransport
+    {
+        public List<string> SubmittedJobs { get; } = new();
+        public Dictionary<string, string?> SubmittedInputs { get; } = new();
+        public Dictionary<string, Queue<PollAnswer>> Polls { get; } = new();
+        public List<string> Stopped { get; } = new();
+        public Task<string> SubmitAsync(string job, string requestId, string runId, string? inputText, CancellationToken ct)
+        {
+            SubmittedJobs.Add(job);
+            SubmittedInputs[requestId] = inputText;
+            return Task.FromResult("started");
+        }
+        public Task<PollAnswer> PollResultAsync(string requestId, string runId, CancellationToken ct) =>
+            Task.FromResult(Polls.TryGetValue(requestId, out var q) && q.Count > 0
+                ? q.Dequeue() : new PollAnswer("", "", ""));
+        public string? ReadStderr(string requestId) => null;
+        public Task StopAsync(string requestId, string runId, CancellationToken ct)
+        {
+            Stopped.Add(requestId);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static string DoneEnvelope(string job, int exit, string code, string? detail = null)
+    {
+        var values = new JsonObject
+        {
+            ["exec"] = new JsonObject
+            {
+                ["request_id"] = "r",
+                ["job"] = job,
+                ["exit_code"] = exit,
+                ["code"] = code,
+                ["stdout_file"] = "r.stdout.json",
+            },
+        };
+        if (detail is not null) values["detail"] = detail;
+        return new JsonObject
+        {
+            ["code"] = "done",
+            ["message_key"] = "exec.done",
+            ["values"] = values,
+            ["action"] = "job-result",
+            ["run_id"] = "install-20261117T032000Z-abc123",
+        }.ToJsonString();
+    }
+
+    private static string WaitingEnvelope(bool logonFailed) =>
+        new JsonObject
+        {
+            ["code"] = "waiting",
+            ["message_key"] = "exec.waiting",
+            ["values"] = new JsonObject
+            {
+                ["last_task_result"] = logonFailed ? 1069 : 267009,
+                ["logon_failed"] = logonFailed,
+            },
+            ["action"] = "job-result",
+            ["run_id"] = "install-20261117T032000Z-abc123",
+        }.ToJsonString();
+
+    // I-EXEC-1 (D6): a finished job with a failing code never reports ok.
+    [Fact]
+    public async Task FailedJobNeverReportsOk()
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        var (_, jobId, requestId) = await manager.StartAsync("install",
+            null, [], _ => null, 45, CancellationToken.None);
+        transport.Polls[requestId] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("done",
+                DoneEnvelope("install", 1, "provisioning_failed", "refused"), ""),
+        });
+        manager.NowMs = Limits.JobAskMs + 1;
+        var dones = await manager.PollAsync(CancellationToken.None);
+        var done = Assert.Single(dones);
+        Assert.Equal(jobId, done.JobId);
+        Assert.False(done.Ok);
+        Assert.Equal("provisioning_failed", done.Code);
+        Assert.Equal("refused", done.Detail);
+    }
+
+    [Theory]
+    [InlineData("install", 0, "installed", true)]
+    [InlineData("set-email", 0, "email_set", true)]
+    [InlineData("set-backup-target", 0, "backup_target_set", true)]
+    [InlineData("admin-password", 0, "reset", true)]
+    [InlineData("restore", 0, "restored", true)]
+    [InlineData("stop", 0, "stopped", true)]
+    [InlineData("start", 0, "started", true)]
+    [InlineData("smtp-test", 0, "smtp_passed", true)]
+    [InlineData("smtp-test", 0, "smtp_auth_refused", false)]
+    [InlineData("wslconfig", 0, "written", true)]
+    [InlineData("receive", 0, "received", true)]
+    [InlineData("update", 1, "version_not_newer", false)]
+    public async Task PerJobOkCodes(string job, int exit, string code, bool ok)
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        var (_, _, requestId) = await manager.StartAsync(job,
+            null, [], _ => null, 45, CancellationToken.None);
+        transport.Polls[requestId] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("done", DoneEnvelope(job, exit, code), ""),
+        });
+        manager.NowMs = Limits.JobAskMs + 1;
+        var done = Assert.Single(await manager.PollAsync(CancellationToken.None));
+        Assert.Equal(ok, done.Ok);
+        Assert.Equal(code, done.Code);
+    }
+
+    [Fact]
+    public async Task PipeFrameDecidesPipeJobs()
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        var (_, _, requestId) = await manager.StartAsync("install",
+            null, [], _ => null, 45, CancellationToken.None);
+        transport.Polls[requestId] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("done", DoneEnvelope("install", 0, "ignored"),
+                """{"code":"installed","recovery_key":"k"}"""),
+        });
+        manager.NowMs = Limits.JobAskMs + 1;
+        var done = Assert.Single(await manager.PollAsync(CancellationToken.None));
+        Assert.True(done.Ok);
+        Assert.Equal("installed", done.Code);
+    }
+
+    [Fact]
+    public async Task PipeTestInputIsRawHexText()
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        const string hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        var (_, _, requestId) = await manager.StartAsync("pipe-test",
+            JsonValue.Create(hex), [], _ => null, 2, CancellationToken.None);
+        Assert.Equal(hex, transport.SubmittedInputs[requestId]);
+    }
+
+    [Fact]
+    public async Task OneSlotRunsFifo()
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        var (_, jobA, reqA) = await manager.StartAsync("receive",
+            null, [], _ => null, 15, CancellationToken.None);
+        var (_, jobB, reqB) = await manager.StartAsync("prepare",
+            null, [], _ => null, 15, CancellationToken.None);
+        // The second job queues behind the first: one submit so far.
+        Assert.Equal(new[] { "receive" }, transport.SubmittedJobs);
+        transport.Polls[reqA] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("done", DoneEnvelope("receive", 0, "received"), ""),
+        });
+        manager.NowMs = Limits.JobAskMs + 1;
+        var first = await manager.PollAsync(CancellationToken.None);
+        Assert.Equal(jobA, Assert.Single(first).JobId);
+        // The slot frees: the queued job submits next.
+        Assert.Equal(new[] { "receive", "prepare" }, transport.SubmittedJobs);
+        transport.Polls[reqB] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("done", DoneEnvelope("prepare", 0, "prepared"), ""),
+        });
+        manager.NowMs += Limits.JobAskMs + 1;
+        var second = await manager.PollAsync(CancellationToken.None);
+        Assert.Equal(jobB, Assert.Single(second).JobId);
+    }
+
+    [Fact]
+    public async Task LogonFailedEndsAsServiceLogonFailed()
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        var (_, jobId, requestId) = await manager.StartAsync("install",
+            null, [], _ => null, 45, CancellationToken.None);
+        transport.Polls[requestId] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("waiting", WaitingEnvelope(logonFailed: true), ""),
+        });
+        // First the wait loop sees the sign-in failure; then the limit ends it.
+        manager.NowMs = Limits.JobAskMs + 1;
+        Assert.Empty(await manager.PollAsync(CancellationToken.None));
+        manager.NowMs = 45L * 60000 + 1;
+        var done = Assert.Single(await manager.PollAsync(CancellationToken.None));
+        Assert.Equal(jobId, done.JobId);
+        Assert.False(done.Ok);
+        Assert.Equal("service_logon_failed", done.Code);
+        Assert.Contains(requestId, transport.Stopped);
+    }
+
+    [Fact]
+    public async Task UpdateLogonFailedStopsInsteadOfSlow()
+    {
+        var transport = new ScriptTransport();
+        var manager = Manager(transport);
+        var (_, jobId, requestId) = await manager.StartAsync("update",
+            null, [], _ => null, 60, CancellationToken.None);
+        transport.Polls[requestId] = new Queue<PollAnswer>(new[]
+        {
+            new PollAnswer("waiting", WaitingEnvelope(logonFailed: true), ""),
+        });
+        manager.NowMs = Limits.JobAskMs + 1;
+        Assert.Empty(await manager.PollAsync(CancellationToken.None));
+        manager.NowMs = 60L * 60000 + 1;
+        var dones = await manager.PollAsync(CancellationToken.None);
+        var done = Assert.Single(dones);
+        Assert.Equal(jobId, done.JobId);
+        Assert.Equal("service_logon_failed", done.Code);
+        Assert.Empty(manager.DrainEvents().OfType<ExecSlow>());
     }
 }

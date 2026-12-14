@@ -106,4 +106,111 @@ public sealed class HelperRunnerTests
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void BuildExtraMapsStringsSwitchesAndFiles()
+    {
+        var extra = HelperRunner.BuildExtra(
+            new Dictionary<string, string?>
+            {
+                ["domain"] = "test-org.local",
+                ["drive"] = "E:",
+                ["stage"] = "install_started",
+                ["path"] = @"D:\SlateOps",
+            },
+            new[] { HelperSwitch.Keep, HelperSwitch.UseKept },
+            new[] { new HelperFileArg("PemFile", @"C:\run\ca.pem") });
+        Assert.Equal(new[]
+        {
+            "-Domain", "test-org.local",
+            "-Drive", "E:",
+            "-Stage", "install_started",
+            "-DataRoot", @"D:\SlateOps",
+            "-Keep", "-UseKept",
+            "-PemFile", @"C:\run\ca.pem",
+        }, extra);
+    }
+
+    [Fact]
+    public void BuildExtraRefusesUnknownKeys()
+    {
+        Assert.Null(HelperRunner.BuildExtra(
+            new Dictionary<string, string?> { ["command"] = "evil" }));
+        Assert.Null(HelperRunner.BuildExtra(
+            new Dictionary<string, string?>(),
+            files: new[] { new HelperFileArg("ExeFile", @"C:\x.exe") }));
+    }
+
+    [Fact]
+    public void RefuseFileArgsStaysInsideRunDir()
+    {
+        var runDir = Path.Combine(Path.GetTempPath(), "slateops-run-x");
+        Assert.Null(HelperRunner.RefuseFileArgs(
+            new[] { new HelperFileArg("PemFile", Path.Combine(runDir, "ca.pem")) }, runDir));
+        Assert.Equal("path_outside_root", HelperRunner.RefuseFileArgs(
+            new[] { new HelperFileArg("PemFile", @"C:\other\ca.pem") }, runDir));
+        Assert.Equal("argument_invalid", HelperRunner.RefuseFileArgs(
+            new[] { new HelperFileArg("ExeFile", Path.Combine(runDir, "x.exe")) }, runDir));
+    }
+
+    [Fact]
+    public void WriteRunFileStaysInsideRunDir()
+    {
+        var runDir = Path.Combine(Path.GetTempPath(), $"slateops-run-{Guid.NewGuid():N}");
+        var path = HelperRunner.WriteRunFile(runDir, "ca.pem", new byte[] { 1, 2, 3 });
+        Assert.Equal(Path.Combine(runDir, "ca.pem"), path);
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
+        try { Directory.Delete(runDir, recursive: true); } catch { }
+    }
+
+    [Fact]
+    public void ImplementsTheFlowInvokerSeam()
+    {
+        Assert.IsAssignableFrom<IHelperInvoker>(new HelperRunner(
+            "powershell.exe", @"C:\s\setup-helper.ps1", new HostLog(null)));
+    }
+
+    private sealed class ScriptProcess : IHelperProcess
+    {
+        public Func<string, Task>? OnRun;
+        public Task<(int ExitCode, bool TimedOut)> RunAsync(
+            string powerShell, string helperScript, IReadOnlyList<string> argv,
+            string outFile, int limitMs, CancellationToken ct)
+        {
+            if (OnRun is not null) return OnRun(outFile).ContinueWith(_ => (0, false));
+            return Task.FromResult((0, false));
+        }
+    }
+
+    [Fact]
+    public async Task ProgressTailsTheHelperProgressFile()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"slateops-tail-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(dir, "scripts"));
+        var script = new ScriptProcess();
+        var runner = new HelperRunner("powershell.exe",
+            Path.Combine(dir, "scripts", "setup-helper.ps1"),
+            new HostLog(null), script);
+        var seen = new List<ProgressLine>();
+        var progress = new Progress<ProgressLine>(line => seen.Add(line));
+        var outFile = Path.Combine(dir, "o.json");
+        try
+        {
+            script.OnRun = async outPath =>
+            {
+                await File.WriteAllTextAsync(outPath, """{"code":"prepared"}""");
+                await File.WriteAllTextAsync(outPath + ".progress",
+                    "progress pc 1/3 vmp done\nprogress pc 2/3 wsl done\n");
+            };
+            var result = await runner.RunAsync("prepare-pc",
+                "install-20261117T032000Z-abc123", outFile, new List<string>(),
+                new Dictionary<string, string?>(), 60000, progress, CancellationToken.None);
+            Assert.Equal("prepared", result.Code);
+            Assert.Contains(seen, l => l.Job == "pc" && l.Key == "wsl" && l.Number == 2 && l.Total == 3);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

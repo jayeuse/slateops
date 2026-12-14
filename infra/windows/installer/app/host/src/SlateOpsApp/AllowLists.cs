@@ -43,6 +43,21 @@ internal static class AllowLists
         "install", "new-recovery-key", "pipe-test", "smtp-test",
     };
 
+    // app.openSettings allow-list (spec 5.1 s02 fix row; Wizard.iss:3097-3108).
+    // ms-settings: pages open through Explorer (de-elevated); the BitLocker
+    // page opens control.exe with a fixed argument only.
+    public static readonly IReadOnlyDictionary<string, (string File, string Arguments)> OpenSettingsPages =
+        new Dictionary<string, (string File, string Arguments)>(StringComparer.Ordinal)
+        {
+            ["windowsupdate"] = ("explorer.exe", "ms-settings:windowsupdate"),
+            ["storagesense"] = ("explorer.exe", "ms-settings:storagesense"),
+            ["dateandtime"] = ("explorer.exe", "ms-settings:dateandtime"),
+            ["bitlocker"] = (BitLockerControlExe, "/name Microsoft.BitLockerDriveEncryption"),
+        };
+
+    internal static string BitLockerControlExe =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "control.exe");
+
     public static bool IsJob(string job) => EngineJobs.Contains(job) || WindowsJobs.Contains(job);
 
     // setup-helper.ps1 param patterns.
@@ -77,6 +92,7 @@ internal static class AllowLists
                 "job" => AllowLists.IsJob(v),
                 "setupPath" => IsSafePath(v),
                 "path" => IsSafePath(v),
+                "dataRoot" => IsSafePath(v),
                 _ => false,
             };
             if (!ok) return "argument_invalid";

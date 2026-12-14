@@ -38,4 +38,24 @@ internal static class ExecDoneHandler
             ["result"] = result?.DeepClone(),
         });
     }
+
+    // Stores a recovery key from a job result without emitting (flows hold the
+    // key silently; the UI pulls it with recovery.get). Returns the key or "".
+    public static string StoreRecoveryKeySilent(HostServices s, JsonNode? result)
+    {
+        if (result is JsonObject obj &&
+            obj.TryGetPropertyValue("recovery_key", out var keyNode) && keyNode is not null)
+        {
+            string keyText;
+            try { keyText = keyNode.GetValue<string>(); } catch { keyText = ""; }
+            if (keyText != "")
+            {
+                s.RecoveryKey.Set(keyText);
+                s.Log.RegisterSecret(keyText);
+                obj.Remove("recovery_key");
+                return keyText;
+            }
+        }
+        return "";
+    }
 }

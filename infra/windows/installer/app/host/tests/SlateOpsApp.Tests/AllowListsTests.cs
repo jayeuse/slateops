@@ -87,4 +87,31 @@ public sealed class AllowListsTests
         Assert.Null(AllowLists.RefuseExecStart("status"));
         Assert.Null(AllowLists.RefuseExecStart("wslconfig"));
     }
+
+    [Fact]
+    public void OpenSettingsPagesAreFixedTargets()
+    {
+        // D19: the S02 fix links open fixed ms-settings:/control.exe targets;
+        // anything else is refused before any process starts.
+        Assert.Equal("ms-settings:windowsupdate",
+            AllowLists.OpenSettingsPages["windowsupdate"].Arguments);
+        Assert.Equal("ms-settings:storagesense",
+            AllowLists.OpenSettingsPages["storagesense"].Arguments);
+        Assert.Equal("ms-settings:dateandtime",
+            AllowLists.OpenSettingsPages["dateandtime"].Arguments);
+        var bitlocker = AllowLists.OpenSettingsPages["bitlocker"];
+        Assert.EndsWith("control.exe", bitlocker.File, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("/name Microsoft.BitLockerDriveEncryption", bitlocker.Arguments);
+        Assert.False(AllowLists.OpenSettingsPages.ContainsKey("control-panel"));
+        Assert.False(AllowLists.OpenSettingsPages.ContainsKey("ms-settings:windowsupdate"));
+    }
+
+    [Fact]
+    public void DataRootValidatesLikeAPath()
+    {
+        Assert.Null(AllowLists.RefuseHelperCall("prepare-data",
+            new Dictionary<string, string?> { ["dataRoot"] = @"D:\SlateOps", ["label"] = "test-org" }));
+        Assert.Equal("argument_invalid", AllowLists.RefuseHelperCall("prepare-data",
+            new Dictionary<string, string?> { ["dataRoot"] = "D:\\x\\", ["label"] = "test-org" }));
+    }
 }

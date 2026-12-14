@@ -58,6 +58,15 @@ internal sealed class HostLog : IDisposable
         return text;
     }
 
+    // Lines held in memory (before Release flushes, or all of them when the
+    // log has no file). Report.save copies them to <runDir>\host-log.txt.
+    public IReadOnlyList<string> Snapshot()
+    {
+        lock (_gate) return _held.ToList();
+    }
+
+    public string DumpHeld() => string.Concat(Snapshot());
+
     // Flushes held lines to the file and switches to direct writes.
     public void Release()
     {

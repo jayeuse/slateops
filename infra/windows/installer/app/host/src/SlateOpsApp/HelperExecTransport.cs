@@ -102,6 +102,21 @@ internal sealed class HelperExecTransport : IExecTransport
         catch { return null; }
     }
 
+    // The engine's small stdout JSON (flows read result fields like backup_time).
+    public string? ReadStdout(string requestId)
+    {
+        var path = Path.Combine(_svcOutDir, requestId.ToLowerInvariant() + ".stdout.json");
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (stream.Length > 64 * 1024) return null;
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+        catch { return null; }
+    }
+
     private void DropPipe(string requestId)
     {
         SecretPipe.Session? session;

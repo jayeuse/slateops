@@ -83,4 +83,14 @@ public sealed class ValidatorsTests
         Assert.Equal("maria-musterfrau", Validators.UserFromName("Maria Musterfrau", "maria@x.local"));
         Assert.Equal("ab_", Validators.UserFromName("!!!", "ab@x.local"));
     }
+
+    [Fact]
+    public void DefaultSlugHasNoCutAndFallsBack()
+    {
+        // Wizard.iss:4293-4310: like the UI slug, but no 30-char cut and an
+        // 'organization' fallback. The install input slug.
+        Assert.Equal("test-org", Validators.DefaultSlug("Test Org"));
+        Assert.Equal("organization", Validators.DefaultSlug("!!!"));
+        Assert.Equal(new string('a', 100), Validators.DefaultSlug(new string('A', 120)));
+    }
 }
