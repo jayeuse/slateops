@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slate Operations</title>
+<style>
+  body { font-family: "Segoe UI", sans-serif; background: #eceef1; color: #0f1115; margin: 0; display: flex; align-items: center; justify-content: center; height: 100vh; }
+  .card { background: #f7f8fa; border-radius: 12px; padding: 32px; max-width: 480px; box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 1px 2px rgba(15,17,21,.12), 0 8px 24px rgba(15,17,21,.10); }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  p { font-size: 14px; line-height: 20px; color: #454d59; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Slate Operations</h1>
+  <p>The setup interface is not bundled with this build yet. Run a build with the UI present to use the installer.</p>
+</div>
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ v: 1, id: "placeholder", type: "call", method: "app.init", params: {} });
+    }
+  });
+</script>
+</body>
+</html>

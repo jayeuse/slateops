@@ -1,0 +1,8 @@
+# Build outputs of the C# host never enter the repo. Build on Windows from a
+# robocopy of this tree (see the task brief); bin/obj stay in the build copy.
+# Kept in the repo only so a stray local build stays untracked.
+bin/
+obj/
+*.user
+.vs/
+TestResults/

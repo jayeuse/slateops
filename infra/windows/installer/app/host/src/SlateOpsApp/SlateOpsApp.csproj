@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>1.0.1</Version>
+    <AssemblyName>SlateOpsApp</AssemblyName>
+    <RootNamespace>SlateOpsApp</RootNamespace>
+    <!-- Manifest: requireAdministrator in Release, asInvoker in Debug (PROTOCOL.md section 1). -->
+    <ApplicationManifest Condition="'$(Configuration)' == 'Release'">app.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(Configuration)' != 'Release'">app.debug.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>SlateOpsApp.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <!-- WebView2 runtime API, exact pin (PROTOCOL.md section 2). -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI bundle: embedded from ../ui/dist when it exists at build time,
+         else the checked-in placeholder page, so the host builds before the UI. -->
+    <EmbeddedResource Include="wwwroot\**\*.*" />
+  </ItemGroup>
+
+  <Target Name="SyncUiDist" BeforeTargets="BeforeBuild">
+    <ItemGroup Condition="Exists('..\..\ui\dist\index.html')">
+      <UiDistFiles Include="..\..\ui\dist\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UiDistFiles)" DestinationFiles="@(UiDistFiles->'wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" Condition="Exists('..\..\ui\dist\index.html')" />
+  </Target>
+
+</Project>
