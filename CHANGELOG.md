@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The Windows installer gets a new Slate-themed window for setup, update, maintenance and uninstall, and unpacking the Linux image is faster. (PR_NUM)
 - Loading screens now show the real layout of each page with placeholders only where data will appear, in every look and in light and dark. (#161)
 - Dark mode has clearer layers (wells sit lower, panels match the page's cards), depth and corners are more consistent across all four looks, spacing follows a 4px grid, and the backdrop behind a dialog or side panel always darkens the page. (#160)
 - Internal: the Google Docs sync writes each Doc through the Docs API, so large Docs finish in seconds instead of timing out. (#159)
