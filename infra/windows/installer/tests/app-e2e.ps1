@@ -326,6 +326,18 @@ try {
   Copy-Item -Recurse -Force -Path (Join-Path $ContractDir '*') -Destination (Join-Path $Fx 'contract')
   Write-ExpectJson
 
+  # Diagnostic: the real check helper alone, timed, with its own log. The host
+  # runs this same helper for the S02 screen; the time and output show whether
+  # a stuck screen is the helper or the host/UI path.
+  $chkOut = Join-Path $Out 'helper-check.json'
+  $chkErr = Join-Path $Out 'helper-check.stderr.log'
+  $chkSw = [System.Diagnostics.Stopwatch]::StartNew()
+  $chkProc = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Hidden -RedirectStandardError $chkErr `
+    -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $InstallerRoot 'scripts\setup-helper.ps1'),
+      '-Action', 'check', '-RunId', 'install-20260101T000000Z-e2echk', '-OutFile', $chkOut)
+  if (-not $chkProc.WaitForExit(330000)) { try { $chkProc.Kill() } catch { }; Write-E2eLog 'diagnostic: helper check did not finish in 330 s' }
+  else { Write-E2eLog ('diagnostic: helper check finished in {0:N1} s, exit {1}' -f $chkSw.Elapsed.TotalSeconds, $chkProc.ExitCode) }
+
   # Phase 1: fresh setup. The real PC check runs first; when the runner is
   # genuinely not suitable the driver asserts the stop text (exit 3) and
   # the ready path is covered through the fallback fixtures.
