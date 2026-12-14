@@ -159,6 +159,8 @@ begin
   try
     if DirExists(BootStageDir) then
       DelTree(BootStageDir, True, True, True);
+    { ExitProcess skips Inno's own cleanup, so remove the whole per-run temp folder. }
+    DelTree(ExpandConstant('{tmp}'), True, True, True);
   except
   end;
 end;

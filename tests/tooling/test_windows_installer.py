@@ -258,6 +258,13 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         make = body.index("ForceDirectories(BootStageDir)")
         self.assertLess(make, body.index("RenameFile(FlatExe"))
 
+    def test_the_stub_removes_its_whole_temp_folder_before_it_halts(self) -> None:
+        # BootHalt ends the process with ExitProcess, which skips Inno's own cleanup of
+        # {tmp} (CI stub smoke left is-*.tmp behind), so BootCleanup removes it itself.
+        source = BOOTSTRAP.read_text(encoding="ascii")
+        body = source.split("procedure BootCleanup;", 1)[1].split("\nend;", 1)[0]
+        self.assertIn("DelTree(ExpandConstant('{tmp}')", body)
+
     def test_installs_the_pinned_inno_setup_after_a_sha256_check_and_compiles(self) -> None:
         self.assertIn(f"INNO_URL: {INNO_URL}", self.source)
         self.assertIn(f"INNO_SHA256: {INNO_SHA256}", self.source)
