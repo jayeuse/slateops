@@ -19,6 +19,7 @@ import { buildInstallInput } from "../ipc/job-inputs";
 import { startInstallJob } from "../ipc/install-start";
 import { checkPrimary, checkShellBusy } from "./check-primary";
 import { MilestoneProgress } from "../components/milestone-progress";
+import { licenseFor } from "../license";
 import { installStageMilestones, milestoneFor, stepCopyKey } from "../progress/milestones";
 import { ProgressView } from "../progress-view";
 import { Shell } from "../shell";
@@ -390,7 +391,7 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{str(seed, "license", "")}</Well>
+          <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{licenseFor(seed)}</Well>
         </CardBody>
       </Card>
       <Card>
