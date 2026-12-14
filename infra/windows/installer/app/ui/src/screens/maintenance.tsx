@@ -9,6 +9,7 @@ import { Field } from "../components/field";
 import { QrCode } from "../components/qr-code";
 import { StatusBadge } from "../components/badge";
 import { label as stripAccessKey, msg } from "../copy";
+import { buildAdminPasswordInput, buildSetEmailInput, buildSmtpTestInput } from "../ipc/job-inputs";
 import { ProgressView } from "../progress-view";
 
 function str(seed: Record<string, unknown>, key: string, fallback: string): string {
@@ -204,21 +205,27 @@ function MaintHome({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function EmailScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, client } = useApp();
+  const { seed, init, client } = useApp();
   const [provider, setProvider] = useState(str(seed, "provider", "gmail"));
   const [sent, setSent] = useState(bool(seed, "sent", false));
   const [busy, setBusy] = useState(false);
   const outlook = bool(seed, "outlook", false);
   const error = str(seed, "error", "");
   const [password, setPassword] = useState("");
+  const [from, setFrom] = useState(str(seed, "from", "office@riverside-learning.example"));
+  const [server, setServer] = useState(str(seed, "server", "mail.example.com"));
+  const [portText, setPortText] = useState(str(seed, "port", "465"));
+  const [user, setUser] = useState(str(seed, "user", "office"));
   const [smtpJob, setSmtpJob] = useState<string | null>(null);
   useEffect(() => {
     if (smtpJob === null) return;
     return client.on("exec.done", (data) => {
       if (data.jobId !== smtpJob || !data.ok) return;
       // The test email went out: save the account, then forget the password.
+      // set-email takes only run_id (Maintenance.iss StartSetEmail): the
+      // staged values come from the pipe, never from this call.
       void client
-        .execStart("set-email", {}, ["smtpPassword"], 2)
+        .execStart("set-email", buildSetEmailInput({ runId: init.runId }), [], 2)
         .catch(() => undefined)
         .finally(() => {
           setPassword("");
@@ -227,7 +234,7 @@ function EmailScreen({ go }: { go: (s: string) => void }): ReactNode {
           setSent(true);
         });
     });
-  }, [client, smtpJob]);
+  }, [client, smtpJob, init.runId]);
   if (outlook) {
     return (
       <MaintPage title={msg("m02_title")}>
@@ -259,16 +266,16 @@ function EmailScreen({ go }: { go: (s: string) => void }): ReactNode {
                 </button>
               ))}
             </div>
-            <Field label={msg("s09_from")} name="from" defaultValue="office@riverside-learning.example" />
+            <Field label={msg("s09_from")} name="from" value={from} onChange={(e) => { setFrom(e.target.value); }} />
             {provider === "gmail" ? (
               <p className="text-sm text-muted-foreground">{msg("s09_gmail_help", msg("s09_gmail_2sv_link"), msg("s09_gmail_link"))}</p>
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label={msg("s09_server")} name="server" defaultValue="mail.example.com" />
-                  <Field label={msg("s09_port")} name="port" defaultValue="465" />
+                  <Field label={msg("s09_server")} name="server" value={server} onChange={(e) => { setServer(e.target.value); }} />
+                  <Field label={msg("s09_port")} name="port" value={portText} onChange={(e) => { setPortText(e.target.value); }} />
                 </div>
-                <Field label={msg("s09_user")} name="user" defaultValue="office" />
+                <Field label={msg("s09_user")} name="user" value={user} onChange={(e) => { setUser(e.target.value); }} />
               </>
             )}
             <Field
@@ -294,9 +301,20 @@ function EmailScreen({ go }: { go: (s: string) => void }): ReactNode {
                 pending={busy}
                 onClick={() => {
                   setBusy(true);
+                  // The old wizard's smtp-test request (Wizard.iss:5154-5156):
+                  // every field in the input, the password only in secrets.
+                  const gmail = provider === "gmail";
+                  const smtpInput = buildSmtpTestInput({
+                    runId: init.runId,
+                    host: gmail ? "smtp.gmail.com" : server.trim(),
+                    port: gmail ? 465 : Number.parseInt(portText.trim(), 10),
+                    user: gmail ? from.trim() : user.trim() === "" ? from.trim() : user.trim(),
+                    senderEmail: from.trim(),
+                    senderName: from.trim(),
+                  });
                   void client
                     .secretSet("smtpPassword", password)
-                    .then(() => client.execStart("smtp-test", {}, ["smtpPassword"], 2))
+                    .then(() => client.execStart("smtp-test", smtpInput, ["smtpPassword"], 2))
                     .then((started) => {
                       setSmtpJob(started.jobId);
                     })
@@ -422,7 +440,7 @@ function NewKeyBody({ firstLine, onDone }: { firstLine: string; onDone: () => vo
 }
 
 export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: string) => void }): ReactNode {
-  const { seed, client } = useApp();
+  const { seed, init, client } = useApp();
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
@@ -618,7 +636,7 @@ export function MaintenanceScreens({ screen, go }: { screen: string; go: (s: str
                           setPwBusy(true);
                           void client
                             .secretSet("adminPassword", pw)
-                            .then(() => client.execStart("admin-password", {}, ["adminPassword"], 2))
+                            .then(() => client.execStart("admin-password", buildAdminPasswordInput({ runId: init.runId }), ["adminPassword"], 2))
                             .catch(() => undefined)
                             .finally(() => {
                               setPw("");

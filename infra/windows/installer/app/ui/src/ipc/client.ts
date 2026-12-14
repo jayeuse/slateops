@@ -10,6 +10,7 @@ export interface AppInit {
   mode: Mode;
   resume: boolean;
   version: string;
+  runId: string;
   installedVersion?: string;
   theme: ThemeName;
   highContrast: boolean;

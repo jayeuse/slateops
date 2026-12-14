@@ -72,6 +72,7 @@ describe("screen routing", () => {
     mode: "setup",
     resume: false,
     version: "1.1.0",
+    runId: "install-20261118T090000Z-abc123",
     theme: "light",
     highContrast: false,
     dpiScale: 1,

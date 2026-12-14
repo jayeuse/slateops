@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { Banner } from "../components/banner";
 import { Button } from "../components/button";
@@ -219,6 +219,12 @@ function ResultScreen(): ReactNode {
   const { seed, init, client } = useApp();
   const [saving, setSaving] = useState(false);
   const result = str(seed, "result", "kept");
+  // The removal is done: drop the uninstall key and shortcuts (A-HOST-5).
+  // A failed keep leaves the installation behind, so the key stays.
+  useEffect(() => {
+    if (result === "keep_failed") return;
+    void client.registrationApply("uninstall").catch(() => undefined);
+  }, [client, result]);
   const leftovers = bool(seed, "leftovers", false);
   const headline =
     result === "kept"

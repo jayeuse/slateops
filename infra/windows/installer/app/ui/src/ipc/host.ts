@@ -10,7 +10,13 @@ declare const __UI_MOCK__: boolean;
 
 declare global {
   interface Window {
-    chrome?: { webview?: { postMessage: (message: unknown) => void } };
+    chrome?: {
+      webview?: {
+        postMessage: (message: unknown) => void;
+        addEventListener?: (event: string, handler: (e: { data: unknown }) => void) => void;
+        removeEventListener?: (event: string, handler: (e: { data: unknown }) => void) => void;
+      };
+    };
     __slateopsHost?: { push: (message: unknown) => void };
   }
 }
@@ -60,11 +66,22 @@ export function createHost(): HostHandle {
     };
   }
   const handlers = new Set<(message: unknown) => void>();
+  // WebView2 delivers host messages as a "message" event whose payload is in
+  // e.data (PROTOCOL.md section 3). The __slateopsHost.push hook stays for
+  // tests and the screenshot harness, which have no WebView2.
+  const onWebViewMessage = (e: { data: unknown }): void => {
+    const message = (e as { data?: unknown }).data ?? e;
+    for (const handler of handlers) handler(message);
+  };
   window.__slateopsHost = {
     push: (message: unknown) => {
       for (const handler of handlers) handler(message);
     },
   };
+  const webview = window.chrome?.webview;
+  if (typeof webview?.addEventListener === "function") {
+    webview.addEventListener("message", onWebViewMessage);
+  }
   const transport: Transport = {
     postMessage: (message) => {
       window.chrome?.webview?.postMessage(message);
@@ -82,6 +99,9 @@ export function createHost(): HostHandle {
     mockName: null,
     dispose: () => {
       client.dispose();
+      if (typeof webview?.removeEventListener === "function") {
+        webview.removeEventListener("message", onWebViewMessage);
+      }
     },
   };
 }

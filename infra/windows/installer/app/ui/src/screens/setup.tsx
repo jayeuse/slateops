@@ -15,6 +15,9 @@ import type { HelperAction } from "../ipc/client";
 import type { ScenarioCheckItem, ScenarioDrive } from "../ipc/scenarios";
 import { installKeyStage, stageList } from "../progress";
 import { hasCopy } from "../copy";
+import { buildInstallInput } from "../ipc/job-inputs";
+import { startInstallJob } from "../ipc/install-start";
+import { checkPrimary, checkShellBusy } from "./check-primary";
 import { MilestoneProgress } from "../components/milestone-progress";
 import { installStageMilestones, milestoneFor, stepCopyKey } from "../progress/milestones";
 import { ProgressView } from "../progress-view";
@@ -221,14 +224,20 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
       title={msg("s02_title")}
       subtitle={msg("s02_subtitle")}
       version={init.version}
+      busy={checkShellBusy(running, busy)}
       onCancel={() => {
         cancel.setOpen(true);
       }}
       primary={{
-        label: verdict === "ready" ? msg("btn_next") : msg("btn_check_again"),
-        disabled: verdict !== "ready" || running,
-        disabledReason: verdict !== "ready" ? verdictLine : running ? msg("s02_checking") : undefined,
-        pending: busy,
+        ...checkPrimary({
+          running,
+          verdict,
+          verdictLine,
+          checkingLine: msg("s02_checking"),
+          nextLabel: msg("btn_next"),
+          checkAgainLabel: msg("btn_check_again"),
+          busy,
+        }),
         onClick: () => {
           if (verdict !== "ready") {
             setBusy(true);
@@ -397,6 +406,7 @@ function RestartScreen({ go }: { go: (s: string) => void }): ReactNode {
   const { seed, init, client } = useApp();
   const state = str(seed, "state", "restart");
   const [busy, setBusy] = useState(false);
+  const [resumeFailed, setResumeFailed] = useState<string | null>(null);
   const cancel = useCancel();
   const resumeCode = str(seed, "resumeCode", "");
   const stepsText =
@@ -428,15 +438,34 @@ function RestartScreen({ go }: { go: (s: string) => void }): ReactNode {
               pending: busy,
               onClick: () => {
                 setBusy(true);
-                void client
-                  .resumeRegister()
-                  .catch(() => undefined)
-                  .then(() => client.helperRun("restart"))
-                  .catch(() => undefined)
-                  .finally(() => {
+                setResumeFailed(null);
+                // The PC restarts only after the resume entry is written: a
+                // refused resume.register never restarts and never advances.
+                void client.resumeRegister().then(
+                  () =>
+                    client.helperRun("restart").then(
+                      () => {
+                        setBusy(false);
+                        go("s06");
+                      },
+                      (e: unknown) => {
+                        setBusy(false);
+                        setResumeFailed(
+                          typeof (e as { code?: unknown } | null)?.code === "string"
+                            ? (e as { code: string }).code
+                            : "failed",
+                        );
+                      },
+                    ),
+                  (e: unknown) => {
                     setBusy(false);
-                    go("s06");
-                  });
+                    setResumeFailed(
+                      typeof (e as { code?: unknown } | null)?.code === "string"
+                        ? (e as { code: string }).code
+                        : "failed",
+                    );
+                  },
+                );
               },
             }
       }
@@ -466,6 +495,7 @@ function RestartScreen({ go }: { go: (s: string) => void }): ReactNode {
           <CardBody>
             <div className="flex flex-col gap-4">
               <p className="whitespace-pre-line text-sm">{stepsText}</p>
+              {resumeFailed !== null ? <Banner tone="danger">{resumeFailed}</Banner> : null}
               <details className="text-sm">
                 <summary className="cursor-pointer font-semibold">{msg("btn_details")}</summary>
                 <p className="mt-2 text-muted-foreground">{str(seed, "details", "")}</p>
@@ -506,7 +536,7 @@ function WelcomeBackScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, setKeptInstall } = useApp();
+  const { seed, init, client, setKeptInstall, pendingRoots, setPendingRoots } = useApp();
   const list = drives(seed);
   const [selected, setSelected] = useState(str(seed, "selected", list[0] !== undefined ? `${list[0].letter}\\SlateOps` : "E:\\SlateOps"));
   const [busy, setBusy] = useState(false);
@@ -532,6 +562,7 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
         pending: busy,
         onClick: () => {
           setBusy(true);
+          setPendingRoots({ dataRoot: selected, backupDrive: pendingRoots?.backupDrive ?? "" });
           void client
             .helperRun("data-check", { path: selected })
             .catch(() => undefined)
@@ -621,7 +652,7 @@ function emailError(email: string): string {
 }
 
 function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, setPendingPassword } = useApp();
+  const { seed, init, client, setPendingPassword, setPendingOrg } = useApp();
   const [orgName, setOrgName] = useState(str(seed, "orgName", ""));
   const [yourName, setYourName] = useState(str(seed, "yourName", ""));
   const [email, setEmail] = useState(str(seed, "email", ""));
@@ -737,6 +768,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
           setBusy(true);
           // The password lives only here until the Install click (PROTOCOL 4).
           setPendingPassword(password);
+          setPendingOrg({ orgName, yourName, email });
           setPassword("");
           setConfirm("");
           setTimeout(() => {
@@ -851,7 +883,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
+  const { seed, init, client, pendingRoots, setPendingRoots } = useApp();
   const list = drives(seed);
   const dataDrive = str(seed, "dataDrive", "D:");
   const [selected, setSelected] = useState(str(seed, "selected", "E:"));
@@ -877,6 +909,10 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
         disabledReason: error !== "" ? error : confirmNeeded && !confirmed ? msg("s10_confirm", dataDrive) : undefined,
         onClick: () => {
           setBusy(true);
+          setPendingRoots({
+            dataRoot: pendingRoots?.dataRoot ?? str(seed, "dataDrive", "D:\\SlateOps"),
+            backupDrive: selected,
+          });
           void client
             .helperRun("drive-check", { drive: selected })
             .catch(() => undefined)
@@ -924,8 +960,9 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, pendingPassword, setPendingPassword, keptInstall } = useApp();
+  const { seed, init, client, pendingPassword, setPendingPassword, pendingOrg, pendingRoots, keptInstall, installError, setInstallError } = useApp();
   const [busy, setBusy] = useState(false);
+  const [startFailed, setStartFailed] = useState<string | null>(null);
   const cancel = useCancel();
   // Mock direct entry carries the kept card in the seed; the live flow sets
   // app state on the S07 Next click.
@@ -935,11 +972,42 @@ function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
     (typeof seedKept === "object" && seedKept !== null
       ? (seedKept as { name: string; version: string; keptOn: string })
       : null);
-  const fullRows: [string, string, string][] = [    [msg("s11_org", str(seed, "org", "Riverside Learning")), "s08", "Your organization"],
-    [msg("s11_admin", str(seed, "email", "maria@example.com")), "s08", "Your organization"],
-    [msg("s11_data", str(seed, "data", "E:\\SlateOps")), "s07", "Where to keep your data"],
-    [msg("s11_backups", str(seed, "backups", "F:\\SlateOps-backups")), "s10", "Where to keep backups"],
-    [msg("s11_address", str(seed, "address", "https://riverside-learning.local")), "s08", "Your organization"],
+  // The install input is the old wizard's request (Wizard.iss:5581-5586) from
+  // the answers held since S07/S08/S10; the password travels only in secrets.
+  const org = pendingOrg?.orgName ?? str(seed, "org", "Riverside Learning");
+  const email = pendingOrg?.email ?? str(seed, "email", "maria@example.com");
+  const yourName = pendingOrg?.yourName ?? "";
+  const dataRoot = pendingRoots?.dataRoot ?? str(seed, "data", "E:\\SlateOps");
+  const backupSeed = str(seed, "backups", "F:\\SlateOps-backups");
+  const backupDrive = pendingRoots?.backupDrive ?? backupSeed.slice(0, 2);
+  const slug = labelFromName(org);
+  const publicHost = `${slug}.local`;
+  const backupTarget = `${backupDrive}\\SlateOps-backups`;
+  const driveLetter = dataRoot.slice(0, 2);
+  const freeGb = drives(seed).find((d) => d.letter === driveLetter)?.freeGb ?? 100;
+  const dataVhdMaxGb = Math.min(1024, Math.max(25, Math.floor(freeGb * 0.9)));
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const installInput =
+    kept !== null
+      ? { run_id: init.runId, version: init.version }
+      : buildInstallInput({
+          runId: init.runId,
+          version: init.version,
+          businessName: org,
+          slug,
+          adminEmail: email,
+          adminUsername: userFromName(yourName, email),
+          publicHost,
+          backupTarget,
+          dataVhdMaxGb,
+          timeZone,
+        });
+  const installSecrets: Array<"adminPassword"> = kept !== null || pendingPassword === null ? [] : ["adminPassword"];
+  const fullRows: [string, string, string][] = [    [msg("s11_org", org), "s08", "Your organization"],
+    [msg("s11_admin", email), "s08", "Your organization"],
+    [msg("s11_data", dataRoot), "s07", "Where to keep your data"],
+    [msg("s11_backups", backupTarget), "s10", "Where to keep backups"],
+    [msg("s11_address", `https://${publicHost}`), "s08", "Your organization"],
   ];
   // Kept reinstall (S08/S10 skipped): only what kept-read returned.
   const keptRows: [string, string, string][] = [
@@ -963,26 +1031,37 @@ function ReadyScreen({ go }: { go: (s: string) => void }): ReactNode {
         pending: busy,
         onClick: () => {
           setBusy(true);
-          const send: Promise<unknown> =
-            pendingPassword === null
-              ? Promise.resolve()
-              : client.secretSet("adminPassword", pendingPassword);
-          void send
-            .then(() => client.execStart("install", {}, pendingPassword === null ? [] : ["adminPassword"], 45))
-            .catch(() => undefined)
-            .finally(() => {
-              // The password leaves memory here, right after secret.set.
+          setStartFailed(null);
+          setInstallError(null);
+          // A refusal rejects: the screen shows the code and stays (never s12).
+          void startInstallJob(client, installInput, installSecrets, kept === null ? pendingPassword : null).then(
+            () => {
+              // The password leaves memory here, right after the start.
               setPendingPassword(null);
               if (pendingPassword !== null) {
                 void client.secretClear("adminPassword").catch(() => undefined);
               }
               setBusy(false);
               go("s12");
-            });
+            },
+            (e: unknown) => {
+              const code =
+                typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : "failed";
+              setPendingPassword(null);
+              if (pendingPassword !== null) {
+                void client.secretClear("adminPassword").catch(() => undefined);
+              }
+              setBusy(false);
+              // Never navigate forward on failure: stay and show the code.
+              setStartFailed(code);
+              setInstallError(code);
+            },
+          );
         },
       }}
     >
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
+      {startFailed !== null || installError !== null ? <Banner tone="danger">{startFailed ?? installError ?? "failed"}</Banner> : null}
       <Card>
         <CardBody>
           <div className="flex flex-col gap-4">
@@ -1050,17 +1129,33 @@ const INSTALL_STAGES = [
 ];
 
 function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client, keptInstall } = useApp();
+  const { seed, init, client, keptInstall, setInstallError } = useApp();
   const stages = seed["stages"] === undefined ? INSTALL_STAGES.map((k) => msg(k)) : stageList(str(seed, "stages", ""));
   const cancel = useCancel();
   const keptBg = keptInstall !== null || bool(seed, "keptBg", false);
   useEffect(() => {
+    // A successful install writes the uninstall key and shortcuts
+    // (A-HOST-5) before showing the recovery key.
     const detach = client.on("exec.done", (data) => {
-      if (data.ok) go("s14");
-      else go("s13");
+      if (!data.ok) {
+        go("s13");
+        return;
+      }
+      void client.registrationApply("install").then(
+        () => {
+          setInstallError(null);
+          go("s14");
+        },
+        (e: unknown) => {
+          setInstallError(
+            typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : "failed",
+          );
+          go("s13");
+        },
+      );
     });
     return detach;
-  }, [client, go]);
+  }, [client, go, setInstallError]);
   return (
     <Shell
       steps={railSteps(2, 2)}
@@ -1117,9 +1212,10 @@ function InstallScreen({ go }: { go: (s: string) => void }): ReactNode {
 }
 
 function StoppedScreen({ go }: { go: (s: string) => void }): ReactNode {
-  const { seed, init, client } = useApp();
+  const { seed, init, client, installError } = useApp();
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const code = installError ?? str(seed, "code", "provisioning_failed");
   return (
     <Shell
       steps={railSteps(2, 2)}
@@ -1143,9 +1239,9 @@ function StoppedScreen({ go }: { go: (s: string) => void }): ReactNode {
           <div className="flex flex-col gap-4">
             <p className="whitespace-pre-line text-sm">{msg("s13_what")}</p>
             <Disclosure title={msg("s13_details")}>
-              {str(seed, "detail", "Code: provisioning_failed")}
+              {str(seed, "detail", `Code: ${code}`)}
               {"\n"}
-              {msg("m05_detail_code", str(seed, "code", "provisioning_failed"))}
+              {msg("m05_detail_code", code)}
             </Disclosure>
             <div className="flex flex-wrap gap-2">
               <Button

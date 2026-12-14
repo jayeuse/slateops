@@ -91,6 +91,7 @@ export class MockTransport implements Transport {
             mode: this.scenario.mode,
             resume: false,
             version: "1.1.0",
+            runId: "install-20261118T090000Z-abc123",
             installedVersion: this.scenario.mode === "setup" ? undefined : "1.0.1",
             theme: this.options.theme,
             highContrast: false,

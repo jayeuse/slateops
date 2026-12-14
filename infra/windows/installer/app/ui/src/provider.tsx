@@ -11,6 +11,9 @@ export function AppProvider({ client, init, children }: { client: HostClient; in
   const [screen, setScreen] = useState(() => resolveScreen(init));
   const [theme, setTheme] = useState<"light" | "dark">(() => themeFromQuery() ?? init.theme);
   const [pendingPassword, setPendingPassword] = useState<string | null>(null);
+  const [pendingOrg, setPendingOrg] = useState<{ orgName: string; yourName: string; email: string } | null>(null);
+  const [pendingRoots, setPendingRoots] = useState<{ dataRoot: string; backupDrive: string } | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
   const [lastCheck, setLastCheck] = useState<CheckItemState[] | null>(null);
   const [keptInstall, setKeptInstall] = useState<{ name: string; version: string; keptOn: string } | null>(null);
   const seed = useMemo(() => seedOf(init), [init]);
@@ -31,8 +34,8 @@ export function AppProvider({ client, init, children }: { client: HostClient; in
   }, []);
 
   const state = useMemo(
-    () => ({ client, init, seed, screen, go, theme, pendingPassword, setPendingPassword, lastCheck, setLastCheck, keptInstall, setKeptInstall }),
-    [client, init, seed, screen, go, theme, pendingPassword, lastCheck, keptInstall],
+    () => ({ client, init, seed, screen, go, theme, pendingPassword, setPendingPassword, pendingOrg, setPendingOrg, pendingRoots, setPendingRoots, installError, setInstallError, lastCheck, setLastCheck, keptInstall, setKeptInstall }),
+    [client, init, seed, screen, go, theme, pendingPassword, pendingOrg, pendingRoots, installError, lastCheck, keptInstall],
   );
   return <AppContext.Provider value={state}>{children}</AppContext.Provider>;
 }

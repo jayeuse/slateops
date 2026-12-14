@@ -17,6 +17,14 @@ export interface AppState {
   /** Admin password held in memory only, from S08 Next to the S11 Install click. */
   pendingPassword: string | null;
   setPendingPassword: (value: string | null) => void;
+  /** Answers held in memory from S08/S07/S10 to the S11 Install click. */
+  pendingOrg: { orgName: string; yourName: string; email: string } | null;
+  setPendingOrg: (value: { orgName: string; yourName: string; email: string } | null) => void;
+  pendingRoots: { dataRoot: string; backupDrive: string } | null;
+  setPendingRoots: (value: { dataRoot: string; backupDrive: string } | null) => void;
+  /** Last install-start failure code (shown on s11/s13, never navigates forward). */
+  installError: string | null;
+  setInstallError: (value: string | null) => void;
   /** Last check result (C26 Virtual Machine Platform/WSL drives S04 routing). */
   lastCheck: CheckItemState[] | null;
   setLastCheck: (value: CheckItemState[] | null) => void;
