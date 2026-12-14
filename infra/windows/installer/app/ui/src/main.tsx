@@ -1,0 +1,55 @@
+import { StrictMode, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { Router } from "./app";
+import { AppProvider } from "./provider";
+import { createHost, type HostHandle } from "./ipc/host";
+import type { AppInit } from "./ipc/client";
+import "./styles/slate-tokens.css";
+
+export function Boot(): ReactNode {
+  const [handle] = useState<HostHandle>(() => createHost());
+  const [init, setInit] = useState<AppInit | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    handle.client
+      .init()
+      .then((value) => {
+        if (alive) setInit(value);
+      })
+      .catch(() => {
+        if (alive) setFailure("Setup could not start. Close setup and open it again.");
+      });
+    const detach = handle.client.on("app.closeRequested", () => {
+      window.close();
+    });
+    return () => {
+      alive = false;
+      detach();
+      handle.dispose();
+    };
+  }, [handle]);
+
+  const fallback = useMemo(() => {
+    if (failure !== null) return <p className="p-5 text-sm">{failure}</p>;
+    return <p className="p-5 text-sm">Starting…</p>;
+  }, [failure]);
+
+  if (init === null) return fallback;
+  return (
+    <AppProvider client={handle.client} init={init}>
+      <div className="flex h-full min-h-0 bg-background text-foreground">
+        <Router />
+      </div>
+    </AppProvider>
+  );
+}
+
+const root = document.getElementById("root");
+if (root === null) throw new Error("Missing #root.");
+createRoot(root).render(
+  <StrictMode>
+    <Boot />
+  </StrictMode>,
+);

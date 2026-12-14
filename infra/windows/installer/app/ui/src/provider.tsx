@@ -1,0 +1,36 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AppContext, resolveScreen, seedOf } from "./app-context";
+import { themeFromQuery } from "./ipc/host";
+import type { AppInit, HostClient } from "./ipc/client";
+
+/**
+ * Root state: host client, boot init, screen and theme. Screens navigate
+ * through go(); the host owns the mode.
+ */
+export function AppProvider({ client, init, children }: { client: HostClient; init: AppInit; children: ReactNode }): ReactNode {
+  const [screen, setScreen] = useState(() => resolveScreen(init));
+  const [theme, setTheme] = useState<"light" | "dark">(() => themeFromQuery() ?? init.theme);
+  const [pendingPassword, setPendingPassword] = useState<string | null>(null);
+  const seed = useMemo(() => seedOf(init), [init]);
+
+  useEffect(() => {
+    document.documentElement.dataset["theme"] = theme;
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+
+  useEffect(() => {
+    return client.on("theme.changed", (data) => {
+      setTheme(data.theme);
+    });
+  }, [client]);
+
+  const go = useCallback((next: string) => {
+    setScreen(next);
+  }, []);
+
+  const state = useMemo(
+    () => ({ client, init, seed, screen, go, theme, pendingPassword, setPendingPassword }),
+    [client, init, seed, screen, go, theme, pendingPassword],
+  );
+  return <AppContext.Provider value={state}>{children}</AppContext.Provider>;
+}
