@@ -81,6 +81,79 @@ jobs:
           $size = (Get-Item -LiteralPath $exe).Length
           "### Installer host size (win-x64)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "- ``SlateOpsApp.exe``: $size bytes, $([math]::Floor($size / 1048576)) MiB" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Publish the Debug smoke host and stage the scripts
+        working-directory: infra/windows/installer/app/host/src/SlateOpsApp
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Debug (not the win-x64 Release publish above): the manifest is asInvoker, so the
+          # host starts with no UAC prompt, and --selftest-screenshot is compiled in. The
+          # screenshot build loads the real UI (the dist embedded above) and writes one PNG.
+          dotnet publish SlateOpsApp.csproj -c Debug -o publish-smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $smoke = Join-Path $env:GITHUB_WORKSPACE 'infra\windows\installer\app\host\src\SlateOpsApp\publish-smoke'
+          # Program.cs needs scripts\ beside the exe; the self-test path reads the same folder.
+          Copy-Item -Recurse -Force (Join-Path $env:GITHUB_WORKSPACE 'infra\windows\installer\scripts') (Join-Path $smoke 'scripts')
+          foreach ($need in @((Join-Path $smoke 'SlateOpsApp.exe'), (Join-Path $smoke 'scripts\setup-helper.ps1'))) {
+            if (-not (Test-Path -LiteralPath $need)) { throw ('Missing staged file: {0}' -f $need) }
+          }
+      - name: "Run the host smoke: gate, first screen and screenshot"
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $smoke = Join-Path $env:GITHUB_WORKSPACE 'infra\windows\installer\app\host\src\SlateOpsApp\publish-smoke'
+          $outDir = Join-Path $env:RUNNER_TEMP 'host-smoke'
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          $log = Join-Path $outDir 'host-smoke.log'
+          function Write-SmokeLog([string]$text) {
+            $line = ('{0:O} {1}' -f [DateTime]::UtcNow, $text)
+            $line | Out-File -FilePath $log -Append -Encoding utf8
+            Write-Host $line
+          }
+          # Read-only gate first, through the real scripts: state-check only reads.
+          $runId = 'install-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-smoke01'
+          $helperDir = Join-Path $smoke 'run\smoke-gate'
+          New-Item -ItemType Directory -Path $helperDir -Force | Out-Null
+          $gateOut = Join-Path $helperDir 'state-check.json'
+          Write-SmokeLog ('gate: state-check run {0}' -f $runId)
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $smoke 'scripts\setup-helper.ps1') -Action state-check -RunId $runId -OutFile $gateOut
+          if ($LASTEXITCODE -ne 0) { throw ('The gate helper ended with exit code {0}.' -f $LASTEXITCODE) }
+          $gate = Get-Content -LiteralPath $gateOut -Raw
+          Write-SmokeLog ('gate result: {0}' -f $gate.Substring(0, [Math]::Min(200, $gate.Length)))
+          if ($gate -notmatch '"code":"(safe|absent)"') { throw 'The state gate did not pass (expected safe or absent).' }
+          Copy-Item -LiteralPath $gateOut (Join-Path $outDir 'state-check.json') -Force
+          # To the first screen: presses nothing, answers nothing, closes itself after the shot.
+          $png = Join-Path $outDir 'host-first-screen.png'
+          Write-SmokeLog 'host: starting to the first screen'
+          $process = Start-Process -FilePath (Join-Path $smoke 'SlateOpsApp.exe') -ArgumentList @('--mode=setup', '--selftest-screenshot', $png) -PassThru
+          $finished = $process.WaitForExit(180000)
+          if (-not $finished) {
+            try { $process.Kill() } catch { }
+            throw 'The smoke host did not finish in 3 minutes.'
+          }
+          Write-SmokeLog ('host exit code: {0}' -f $process.ExitCode)
+          if ($process.ExitCode -ne 0) { throw ('The smoke host ended with exit code {0}.' -f $process.ExitCode) }
+          if (-not (Test-Path -LiteralPath $png)) { throw 'The smoke host wrote no screenshot.' }
+          $size = (Get-Item -LiteralPath $png).Length
+          Write-SmokeLog ('screenshot bytes: {0}' -f $size)
+          if ($size -le 20480) { throw ('The screenshot is too small ({0} bytes).' -f $size) }
+          $left = @(Get-Process -Name 'SlateOpsApp' -ErrorAction SilentlyContinue)
+          if ($left.Count -gt 0) {
+            $left | Stop-Process -Force
+            throw 'A smoke host process was still running.'
+          }
+          if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SlateOps') { throw 'The smoke run registered an uninstall entry.' }
+          Copy-Item (Join-Path $smoke 'logs\*.log') $outDir -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath (Join-Path $smoke 'run') -Recurse -Force -ErrorAction SilentlyContinue
+          Write-SmokeLog 'smoke passed: gate safe, first screen shown, no leftover process'
+      - name: Upload the host smoke PNG and log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-host-smoke
+          path: ${{ runner.temp }}/host-smoke
+          if-no-files-found: error
+          retention-days: 14
       - name: Install the pinned Inno Setup and compile the setup project
         shell: powershell
         env:

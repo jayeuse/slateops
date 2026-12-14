@@ -153,12 +153,43 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         run_steps = [step for step in steps if "run: |" in step]
         # Compile, the [Code] self-test (W14-D1, TASK-0097), the script tests, the screenshots
         # (AC-F8), the real Exec job path (W14-D8), the DEC-0039 mDNS spike, and the installer-app
-        # host publish and bootstrap-stub compile.
-        self.assertEqual(len(run_steps), 8)
+        # host publish, bootstrap-stub compile, Debug smoke-host publish and host smoke run.
+        self.assertEqual(len(run_steps), 10)
         for step in run_steps:
             with self.subTest(step=step.splitlines()[0]):
                 self.assertIn("shell: powershell\n", step)
                 self.assertNotIn("${{", step.split("run: |", 1)[1])
+
+    def test_host_smoke_runs_the_real_host_and_uploads_png_and_log(self) -> None:
+        # The host smoke (windows-installer job): a Debug host plus the real scripts staged
+        # beside it, the read-only state-check gate, --mode=setup to the first screen with
+        # --selftest-screenshot, exit/PNG-size/no-leftover asserts, and an upload with
+        # if: always().
+        publish = self.source.split("Publish the Debug smoke host", 1)
+        self.assertEqual(len(publish), 2)
+        publish_body = publish[1].split("\n      - name:", 1)[0]
+        for text in ("-c Debug", "scripts\\setup-helper.ps1"):
+            with self.subTest(text=text):
+                self.assertIn(text, publish_body)
+        smoke = self.source.split("Run the host smoke", 1)
+        self.assertEqual(len(smoke), 2)
+        body = smoke[1].split("\n      - name:", 1)[0]
+        for text in (
+            "-Action state-check",
+            "--mode=setup",
+            "--selftest-screenshot",
+            "if ($process.ExitCode -ne 0)",
+            "20480",
+            "Get-Process -Name 'SlateOpsApp'",
+            "Uninstall\\SlateOps",
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, body)
+        upload = self.source.split("name: Upload the host smoke PNG and log", 1)
+        self.assertEqual(len(upload), 2)
+        upload_body = upload[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: always()", upload_body)
+        self.assertIn("name: installer-host-smoke", upload_body)
 
     def test_installs_the_pinned_inno_setup_after_a_sha256_check_and_compiles(self) -> None:
         self.assertIn(f"INNO_URL: {INNO_URL}", self.source)
