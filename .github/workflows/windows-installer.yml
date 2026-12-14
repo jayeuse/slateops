@@ -111,7 +111,7 @@ jobs:
             Write-Host $line
           }
           # Read-only gate first, through the real scripts: state-check only reads.
-          $runId = 'install-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-smoke01'
+          $runId = 'install-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-smoke1'
           $helperDir = Join-Path $smoke 'run\smoke-gate'
           New-Item -ItemType Directory -Path $helperDir -Force | Out-Null
           $gateOut = Join-Path $helperDir 'state-check.json'
