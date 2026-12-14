@@ -53,7 +53,7 @@ function ConvertTo-ContractCanonicalJson {
         return ('"{0}"' -f $escaped)
     }
     if ($Value -is [System.Collections.IDictionary]) {
-        $parts = @($Value.Keys | Sort-Object | ForEach-Object { ('{0}:{1}' -f (ConvertTo-ContractCanonicalJson $_), (ConvertTo-ContractCanonicalJson $Value[$_]))) })
+        $parts = @($Value.Keys | Sort-Object | ForEach-Object { ('{0}:{1}' -f (ConvertTo-ContractCanonicalJson $_), (ConvertTo-ContractCanonicalJson $Value[$_])) })
         return ('{{{0}}}' -f ($parts -join ','))
     }
     if ($Value -is [System.Collections.IEnumerable]) {
@@ -61,7 +61,7 @@ function ConvertTo-ContractCanonicalJson {
         return ('[{0}]' -f ($parts -join ','))
     }
     if ($null -ne $Value.PSObject) {
-        $parts = @($Value.PSObject.Properties | Sort-Object Name | ForEach-Object { ('{0}:{1}' -f (ConvertTo-ContractCanonicalJson $_.Name), (ConvertTo-ContractCanonicalJson $_.Value))) })
+        $parts = @($Value.PSObject.Properties | Sort-Object Name | ForEach-Object { ('{0}:{1}' -f (ConvertTo-ContractCanonicalJson $_.Name), (ConvertTo-ContractCanonicalJson $_.Value)) })
         return ('{{{0}}}' -f ($parts -join ','))
     }
     throw ('cannot canonicalize {0}' -f $Value.GetType().FullName)
