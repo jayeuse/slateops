@@ -20,10 +20,14 @@ public sealed class SecretTests : IDisposable
         {
             ProgramData = "C:\\ProgramData",
             ScriptsDir = "C:\\Scripts",
+            AppDir = "C:\\",
+            HelperRoot = "C:\\",
+            RunDir = Path.Combine(Path.GetTempPath(), $"slateops-run-{Guid.NewGuid():N}"),
             RunId = "install-20261117T032000Z-abc123",
             Log = _log,
             Secrets = new SecretStore(),
         };
+        Directory.CreateDirectory(_services.RunDir);
         _services.Helper = new HelperRunner("powershell.exe", "C:\\Scripts\\setup-helper.ps1", _log);
         _services.Jobs = new ExecJobManager(_transport) { RunId = _services.RunId };
         _services.Emit = text => { _events.Add(text); return ""; };
@@ -84,11 +88,49 @@ public sealed class SecretTests : IDisposable
             _events.Add(ExecDoneHandler.Handle(_services, done));
         foreach (var evt in _services.Jobs.DrainEvents()) { }
 
+        // The hold releases once the tree is known safe; the file stays clean.
+        _log.Release();
         Assert.DoesNotContain(Canary, string.Join("\n", _transport.CommandLines), StringComparison.Ordinal);
         var env = string.Join("\n", Environment.GetEnvironmentVariables().Values.Cast<object>().Select(v => v.ToString()));
         Assert.DoesNotContain(Canary, env, StringComparison.Ordinal);
         Assert.DoesNotContain(Canary, File.ReadAllText(_logPath), StringComparison.Ordinal);
         Assert.DoesNotContain(Canary, string.Join("\n", _events), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TakeRemovesTheLogRedactionEntry()
+    {
+        // S6: the redaction list must not keep a secret for the whole process life.
+        const string secret = "fake-password-12-ab";
+        Call("secret.set", new JsonObject { ["name"] = "adminPassword", ["value"] = secret });
+        Assert.Contains("[redacted]", _services.Log.Append("INFO", $"saw {secret} here"), StringComparison.Ordinal);
+        Call("exec.start", new JsonObject
+        {
+            ["job"] = "install", ["secrets"] = new JsonArray("adminPassword"),
+        });
+        Assert.Contains(secret, _services.Log.Append("INFO", $"saw {secret} here"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SecretClearRemovesTheLogRedactionEntry()
+    {
+        const string secret = "fake-password-34-cd";
+        Call("secret.set", new JsonObject { ["name"] = "smtpPassword", ["value"] = secret });
+        Assert.Contains("[redacted]", _services.Log.Append("INFO", $"saw {secret} here"), StringComparison.Ordinal);
+        Call("secret.clear", new JsonObject { ["name"] = "smtpPassword" });
+        Assert.Contains(secret, _services.Log.Append("INFO", $"saw {secret} here"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RecoveryDiscardRemovesTheLogRedactionEntry()
+    {
+        const string key = "rk-probe-key-1234567890";
+        var done = new ExecDone("j1", true, "installed", null,
+            JsonNode.Parse("""{"code":"installed","recovery_key":"rk-probe-key-1234567890"}"""));
+        ExecDoneHandler.Handle(_services, done);
+        Assert.Contains("[redacted]", _services.Log.Append("INFO", $"saw {key} here"), StringComparison.Ordinal);
+        Call("recovery.discard", new JsonObject());
+        Assert.Contains(key, _services.Log.Append("INFO", $"saw {key} here"), StringComparison.Ordinal);
     }
 
     [Fact]

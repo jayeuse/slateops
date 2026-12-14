@@ -15,6 +15,10 @@ public sealed class MethodsTests
         _services.Jobs = new ExecJobManager(new NullTransport()) { RunId = "install-20261117T032000Z-abc123" };
         _services.RunId = "install-20261117T032000Z-abc123";
         _services.ScriptsDir = "C:\\s";
+        _services.HelperRoot = "C:\\";
+        _services.AppDir = "C:\\";
+        _services.RunDir = Path.Combine(Path.GetTempPath(), $"slateops-run-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_services.RunDir);
         IpcMethods.RegisterAll(_dispatcher, _services);
     }
 
@@ -38,7 +42,7 @@ public sealed class MethodsTests
         var json = JsonNode.Parse(Call("app.init", "{}"))!.AsObject();
         Assert.True(json["ok"]!.GetValue<bool>());
         var value = json["value"]!.AsObject();
-        foreach (var key in new[] { "mode", "resume", "version", "theme", "highContrast", "dpiScale", "osBuild", "locale", "devBuild" })
+        foreach (var key in new[] { "mode", "resume", "version", "runId", "theme", "highContrast", "dpiScale", "osBuild", "locale", "devBuild" })
             Assert.True(value.ContainsKey(key), key);
         Assert.Equal("en", value["locale"]!.GetValue<string>());
     }
@@ -120,6 +124,17 @@ public sealed class MethodsTests
     }
 
     [Fact]
+    public void HelperRunRefusesTrailingBackslashAndSwitchShapedPath()
+    {
+        // S5: a trailing backslash escapes the closing quote, turning the
+        // rest of the command line into switches the allow-list never saw.
+        // Refused at the allow-list: the helper is never spawned.
+        var reply = Call("helper.run", """{"action":"uninstall-data","args":{"setupPath":"C:\\x\\","path":" -DeleteBackups -Keep "}}""");
+        Assert.Contains("params_invalid", reply, StringComparison.Ordinal);
+        Assert.DoesNotContain("helper_failed", reply, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void HelperExtraMapsSetupHelperNames()
     {
         var extra = IpcMethods.HelperExtra("save-progress", new Dictionary<string, string?>
@@ -127,9 +142,24 @@ public sealed class MethodsTests
             ["stage"] = "feature_restart",
             ["setupPath"] = @"D:\setup.exe",
         });
-        Assert.Equal("-Stage \"feature_restart\" -SetupPath \"D:\\setup.exe\"", extra);
+        Assert.Equal(new[] { "-Stage", "feature_restart", "-SetupPath", @"D:\setup.exe" }, extra);
         Assert.Null(IpcMethods.HelperExtra("check",
             new Dictionary<string, string?> { ["command"] = "evil" }));
+    }
+
+    // S5 retired the hand-quoted string (ProcessStartInfo.ArgumentList quotes
+    // each entry now); the attack-shaped input is refused by the allow-list
+    // instead (HelperRunRefusesTrailingBackslashAndSwitchShapedPath).
+
+    [Fact]
+    public void HelperRunLongHonorsArgsAndLimit()
+    {
+        Assert.Contains("params_invalid",
+            Call("helper.runLong", """{"action":"check","args":{"command":"evil"}}"""), StringComparison.Ordinal);
+        Assert.Contains("params_invalid",
+            Call("helper.runLong", """{"action":"check","limitMs":99999999}"""), StringComparison.Ordinal);
+        Assert.Contains("action_unknown",
+            Call("helper.runLong", """{"action":"shell"}"""), StringComparison.Ordinal);
     }
 
     [Fact]

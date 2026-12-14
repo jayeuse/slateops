@@ -16,6 +16,7 @@ public sealed class LoggingTests : IDisposable
     public void RedactsSecretFieldsAndRegisteredSecrets()
     {
         var log = new HostLog(_path);
+        log.Release();
         try
         {
             log.RegisterSecret("super-secret-value");

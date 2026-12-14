@@ -12,6 +12,10 @@ internal sealed class HostServices
     public string Version = "1.0.1";
     public string RunId = "";
     public string ScriptsDir = "";
+    public string AppDir = "";
+    public string RunDir = "";
+    public string HelperRoot = "";
+    public string SetupPath = "";
     public string PowerShell = "";
     public string ServiceSid = "";
     public string SvcOutDir = "";
@@ -48,7 +52,7 @@ internal static class IpcMethods
         dispatcher.Register("secret.has", p => SecretHas(p, s));
         dispatcher.Register("recovery.save", p => RecoverySave(p, s));
         dispatcher.Register("recovery.print", p => RecoveryPrint(p, s));
-        dispatcher.Register("recovery.discard", _ => { s.RecoveryKey.Discard(); return Ok(new JsonObject()); });
+        dispatcher.Register("recovery.discard", _ => RecoveryDiscard(s));
         dispatcher.Register("recovery.listUsb", _ => RecoveryListUsb());
         dispatcher.Register("dialog.pickFolder", p => PickFolder(p));
         dispatcher.Register("dialog.saveFile", p => SaveFile(p));
@@ -75,6 +79,7 @@ internal static class IpcMethods
             ["mode"] = s.Mode.ToString().ToLowerInvariant(),
             ["resume"] = s.Resume,
             ["version"] = s.Version,
+            ["runId"] = s.RunId,
             ["theme"] = s.Theme,
             ["highContrast"] = s.HighContrast,
             ["dpiScale"] = s.DpiScale,
@@ -90,7 +95,8 @@ internal static class IpcMethods
     private static (bool, JsonNode?, IpcError?) OpenExternal(JsonObject? p)
     {
         var url = Req(p, "url");
-        if (url is null || !ExternalNav.IsAllowed(url))
+        var args = url is null ? null : ExternalNav.SafeArguments(url);
+        if (args is null)
             return Fail("params_invalid", "The address is not on the allow-list.");
         try
         {
@@ -98,7 +104,7 @@ internal static class IpcMethods
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
                 FileName = "explorer.exe",
-                Arguments = $"\"{url}\"",
+                Arguments = args,
                 UseShellExecute = false,
             });
         }
@@ -143,10 +149,11 @@ internal static class IpcMethods
             if (limitMs <= 0 || limitMs > Limits.HelperLimitMs) return Fail("params_invalid", "The limit is outside the allowed range.");
         }
         var runId = s.RunId;
-        var outFile = Path.Combine(Path.GetTempPath(), $"helper-{Guid.NewGuid():N}.json");
+        Directory.CreateDirectory(s.RunDir);
+        var outFile = HostPaths.OutFileFor(s.RunDir, "helper", Guid.NewGuid().ToString("N"));
         var extra = HelperExtra(action, args);
         if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
-        var refusal = HelperRunner.Validate(action, runId, outFile, args, s.ScriptsDir);
+        var refusal = HelperRunner.Validate(action, runId, outFile, args, s.HelperRoot);
         if (refusal is not null) return Fail(RefusalCode(refusal), "The helper call was refused.");
         var result = s.Helper.RunAsync(action, runId, outFile, extra, args, limitMs, CancellationToken.None).GetAwaiter().GetResult();
         if (result.TimedOut) return Fail("helper_timeout", "The helper did not answer in its time.");
@@ -158,14 +165,15 @@ internal static class IpcMethods
         return Ok(fields);
     }
 
-    // Maps one action to its setup-helper.ps1 extra arguments (same names).
-    internal static string? HelperExtra(string action, IReadOnlyDictionary<string, string?> args)
+    // Maps one action to its setup-helper.ps1 extra arguments (same names), one
+    // argv entry per token (S5: no manual quoting).
+    internal static List<string>? HelperExtra(string action, IReadOnlyDictionary<string, string?> args)
     {
         var known = new HashSet<string>(StringComparer.Ordinal)
             { "domain", "drive", "label", "stage", "job", "requestId", "setupPath", "path" };
         foreach (var key in args.Keys)
             if (!known.Contains(key)) return null;
-        var extra = "";
+        var extra = new List<string>();
         foreach (var key in new[] { "domain", "drive", "label", "stage", "job", "requestId", "setupPath", "path" })
         {
             if (!args.TryGetValue(key, out var value) || value is null) continue;
@@ -175,9 +183,10 @@ internal static class IpcMethods
                 "stage" => "-Stage", "job" => "-Job", "requestId" => "-RequestId",
                 "setupPath" => "-SetupPath", _ => "-DataRoot",
             };
-            extra += $" {flag} \"{value}\"";
+            extra.Add(flag);
+            extra.Add(value);
         }
-        return extra.TrimStart();
+        return extra;
     }
 
     private static (bool, JsonNode?, IpcError?) HelperRunLong(JsonObject? p, HostServices s)
@@ -187,11 +196,28 @@ internal static class IpcMethods
         if (!AllowLists.HelperActions.Contains(action))
             return Fail("action_unknown", "The helper does not have this action.");
         var jobId = Guid.NewGuid().ToString("D");
+        var args = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (p?["args"] is JsonObject ao)
+            foreach (var kv in ao)
+                args[kv.Key] = kv.Value?.GetValue<string>();
+        int limitMs = Limits.HelperLimitFor(action);
+        var limitNode = p?["limitMs"];
+        if (limitNode is not null)
+        {
+            try { limitMs = limitNode.GetValue<int>(); } catch { return Fail("params_invalid", "A number limit is required."); }
+            if (limitMs <= 0 || limitMs > Limits.HelperLimitMs) return Fail("params_invalid", "The limit is outside the allowed range.");
+        }
+        var extra = HelperExtra(action, args);
+        if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
+        var refusal = HelperRunner.Validate(action, s.RunId, HostPaths.OutFileFor(s.RunDir, "helper", "probe"), args, s.HelperRoot);
+        if (refusal is not null) return Fail(RefusalCode(refusal), "The helper call was refused.");
+        var runDir = s.RunDir;
+        var runId = s.RunId;
         // Runs on the caller's thread pool; completion surfaces as helper.done.
         _ = Task.Run(async () =>
         {
-            var outFile = Path.Combine(Path.GetTempPath(), $"helper-{jobId}.json");
-            var result = await s.Helper.RunAsync(action, s.RunId, outFile, "", new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None);
+            var outFile = HostPaths.OutFileFor(runDir, "helper", jobId);
+            var result = await s.Helper.RunAsync(action, runId, outFile, extra, args, limitMs, CancellationToken.None);
             var data = new JsonObject { ["jobId"] = jobId, ["ok"] = result.Code != "" && !result.TimedOut, ["code"] = result.Code };
             s.Emit(Ipc.Event("helper.done", data));
         });
@@ -240,7 +266,22 @@ internal static class IpcMethods
     {
         var bytes = s.Secrets.Take(name);
         if (bytes is null) return null;
-        try { return System.Text.Encoding.UTF8.GetString(bytes); }
+        try
+        {
+            var text = System.Text.Encoding.UTF8.GetString(bytes);
+            // S6: the redaction entry leaves with the secret.
+            s.Log.UnregisterSecret(text);
+            return text;
+        }
+        finally { Array.Clear(bytes, 0, bytes.Length); }
+    }
+
+    // Drops the log redaction entry for a still-held secret, if any.
+    private static void UnregisterHeldSecret(HostServices s, string name)
+    {
+        var bytes = s.Secrets.PeekCopy(name);
+        if (bytes is null) return;
+        try { s.Log.UnregisterSecret(System.Text.Encoding.UTF8.GetString(bytes)); }
         finally { Array.Clear(bytes, 0, bytes.Length); }
     }
 
@@ -259,6 +300,8 @@ internal static class IpcMethods
         {
             return Fail("params_invalid", "A value is required.");
         }
+        // An overwritten secret must not linger in the redaction list (S6).
+        UnregisterHeldSecret(s, name);
         s.Secrets.Set(name, value);
         s.Log.RegisterSecret(value);
         return Ok(new JsonObject());
@@ -269,6 +312,12 @@ internal static class IpcMethods
         var name = p?["name"]?.GetValue<string?>();
         if (name is not null && !SecretNames.IsKnown(name))
             return Fail("params_invalid", "An unknown secret was named.");
+        if (name is null)
+        {
+            UnregisterHeldSecret(s, SecretNames.AdminPassword);
+            UnregisterHeldSecret(s, SecretNames.SmtpPassword);
+        }
+        else UnregisterHeldSecret(s, name);
         s.Secrets.Clear(name);
         return Ok(new JsonObject());
     }
@@ -288,7 +337,11 @@ internal static class IpcMethods
             return Fail("params_invalid", "A drive letter is required.");
         var key = s.RecoveryKey.Peek();
         if (key is null) return Fail("recovery_key_missing", "There is no recovery key to save.");
-        var backup = Req(p, "backupDrive") ?? "";
+        // The backup drive comes from install state, which the UI does not
+        // send (the s14_backup_drive rule). The UI param stays as a fallback
+        // for a state that predates the record.
+        var backup = InstallState.BackupDriveFor(s.ProgramData);
+        if (backup == "") backup = Req(p, "backupDrive") ?? "";
         if (DialogRules.IsBackupDrive(drive, backup, d => Directory.Exists(d)))
             return Fail("s14_backup_drive", "The recovery key never goes on the backup drive.");
         var removable = false;
@@ -317,7 +370,7 @@ internal static class IpcMethods
         var key = s.RecoveryKey.Peek();
         if (key is null) return Fail("recovery_key_missing", "There is no recovery key to print.");
         var result = s.Helper.RunAsync("printers", s.RunId,
-            Path.Combine(Path.GetTempPath(), $"printers-{Guid.NewGuid():N}.json"), "",
+            HostPaths.OutFileFor(s.RunDir, "printers", Guid.NewGuid().ToString("N")), new List<string>(),
             new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
         if (result.Code == "") return Fail("helper_failed", "The printer list did not arrive.");
         JsonObject? json;
@@ -331,6 +384,15 @@ internal static class IpcMethods
         return Printing.PrintText(chosen, "Slate Operations recovery key", key)
             ? Ok(new JsonObject())
             : Fail("failed", "The key did not print.");
+    }
+
+    private static (bool, JsonNode?, IpcError?) RecoveryDiscard(HostServices s)
+    {
+        var key = s.RecoveryKey.Peek();
+        s.RecoveryKey.Discard();
+        // S6: the redaction entry leaves with the key.
+        if (key is not null) s.Log.UnregisterSecret(key);
+        return Ok(new JsonObject());
     }
 
     private static (bool, JsonNode?, IpcError?) RecoveryListUsb()
@@ -391,7 +453,7 @@ internal static class IpcMethods
         try
         {
             if (phase == "uninstall") Registration.Remove();
-            else Registration.ApplyInstall(AppDir(), s.Version);
+            else Registration.ApplyInstall(AppDir(), s.Version, s.ProgramData);
         }
         catch { return Fail("failed", "The registration did not change."); }
         return Ok(new JsonObject());
@@ -399,29 +461,35 @@ internal static class IpcMethods
 
     private static (bool, JsonNode?, IpcError?) ResumeRegister(JsonObject? p, HostServices s)
     {
-        // Reuses the PowerShell logic: save-progress marks the stage, and the
-        // helper writes the RunOnce entry and the desktop shortcut.
-        var setupPath = Req(p, "setupPath") ?? AppDir();
-        var outFile = Path.Combine(Path.GetTempPath(), $"resume-{Guid.NewGuid():N}.json");
+        // The stub's own path arrives as --setup-path (PROTOCOL.md section 1):
+        // the helper's Register-SetupResume needs the original setup file, and
+        // the per-run stage folder is deleted on exit. The host never writes a
+        // resume shortcut itself; the helper writes RunOnce and the shortcut.
+        // A UI setupPath param is ignored: only the CLI flag is trusted.
+        var setupPath = s.SetupPath;
+        if (setupPath == "")
+            return Fail("resume_path_unsafe", "The setup path is missing.");
+        var outFile = HostPaths.OutFileFor(s.RunDir, "resume", Guid.NewGuid().ToString("N"));
         var args = new Dictionary<string, string?>
         {
             ["stage"] = "feature_restart",
             ["setupPath"] = setupPath,
         };
+        var extra = HelperExtra("save-progress", args);
+        if (extra is null) return Fail("params_invalid", "An argument is outside the allow-list.");
         var result = s.Helper.RunAsync("save-progress", s.RunId, outFile,
-            $"-Stage feature_restart", args, Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
+            extra, args, Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
         if (result.TimedOut) return Fail("helper_timeout", "The resume entry was not written.");
         if (result.Code == "") return Fail("helper_failed", "The resume entry was not written.");
         if (result.Code is "resume_other_user" or "resume_path_unsafe")
             return Fail(result.Code, "The resume entry was not written.");
-        Registration.WriteResumeShortcut(setupPath);
         return Ok(new JsonObject());
     }
 
     private static (bool, JsonNode?, IpcError?) ResumeClear(HostServices s)
     {
-        var outFile = Path.Combine(Path.GetTempPath(), $"resume-{Guid.NewGuid():N}.json");
-        s.Helper.RunAsync("clear-resume", s.RunId, outFile, "",
+        var outFile = HostPaths.OutFileFor(s.RunDir, "resume", Guid.NewGuid().ToString("N"));
+        s.Helper.RunAsync("clear-resume", s.RunId, outFile, new List<string>(),
             new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None).GetAwaiter().GetResult();
         Registration.RemoveResumeShortcut();
         return Ok(new JsonObject());

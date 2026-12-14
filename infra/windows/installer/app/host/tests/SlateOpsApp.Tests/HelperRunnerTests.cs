@@ -4,14 +4,20 @@ using SlateOpsApp;
 
 public sealed class HelperRunnerTests
 {
+    // S5: one argv entry per token (ProcessStartInfo.ArgumentList), never a
+    // hand-quoted string a trailing backslash could break out of.
     [Fact]
-    public void BuildArgumentsMatchWizardHelperParams()
+    public void ArgumentListMatchesWizardHelperParams()
     {
-        var args = HelperRunner.BuildArguments(@"C:\s\setup-helper.ps1", "data-check",
-            "install-20261117T032000Z-abc123", @"C:\o.json", "-DataRoot \"D:\"");
-        Assert.Equal("-NoProfile -NonInteractive -ExecutionPolicy Bypass " +
-            "-File \"C:\\s\\setup-helper.ps1\" -Action data-check " +
-            "-RunId install-20261117T032000Z-abc123 -OutFile \"C:\\o.json\" -DataRoot \"D:\"", args);
+        var list = HelperRunner.BuildArgumentList(@"C:\s\setup-helper.ps1", "data-check",
+            "install-20261117T032000Z-abc123", @"C:\o.json", new[] { "-DataRoot", "D:" });
+        Assert.Equal(new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", @"C:\s\setup-helper.ps1", "-Action", "data-check",
+            "-RunId", "install-20261117T032000Z-abc123", "-OutFile", @"C:\o.json",
+            "-DataRoot", "D:",
+        }, list);
     }
 
     [Fact]
@@ -65,7 +71,7 @@ public sealed class HelperRunnerTests
                     @"WindowsPowerShell\v1.0\powershell.exe"),
                 script, log);
             var result = await runner.RunAsync("check",
-                "install-20261117T032000Z-abc123", outFile, "",
+                "install-20261117T032000Z-abc123", outFile, new List<string>(),
                 new Dictionary<string, string?>(), 60000, CancellationToken.None);
             Assert.Equal("ready", result.Code);
             Assert.False(result.TimedOut);
@@ -91,7 +97,7 @@ public sealed class HelperRunnerTests
                     @"WindowsPowerShell\v1.0\powershell.exe"),
                 script, new HostLog(null));
             var result = await runner.RunAsync("check",
-                "install-20261117T032000Z-abc123", Path.Combine(dir, "o.json"), "",
+                "install-20261117T032000Z-abc123", Path.Combine(dir, "o.json"), new List<string>(),
                 new Dictionary<string, string?>(), 500, CancellationToken.None);
             Assert.True(result.TimedOut);
         }

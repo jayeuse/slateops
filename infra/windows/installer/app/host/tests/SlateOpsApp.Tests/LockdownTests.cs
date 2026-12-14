@@ -62,4 +62,38 @@ public sealed class LockdownTests
     {
         Assert.True(NavigationGuard.ShouldCancel(url, out _));
     }
+
+    [Fact]
+    public void OpenExternalCanonicalizesQuotesAndSpaces()
+    {
+        // S7: the raw string never reaches the command line; the canonical
+        // absolute URI (quotes and spaces escaped) is passed quoted.
+        Assert.Equal("\"https://riverside-learning.local/a%22b%20c\"",
+            ExternalNav.SafeArguments("https://riverside-learning.local/a\"b c"));
+    }
+
+    [Fact]
+    public void OpenExternalRejectsOffAllowList()
+    {
+        Assert.Null(ExternalNav.SafeArguments("https://evil.com/x"));
+        Assert.Null(ExternalNav.SafeArguments("not a url"));
+    }
+
+    [Theory]
+    [InlineData("https://app.slateops.invalid/index.html", "", true)]
+    [InlineData("https://app.slateops.invalid/", "", false)]
+    [InlineData("https://app.slateops.invalid.evil.com/index.html", "", false)]
+    [InlineData("https://evil.com/", "", false)]
+    [InlineData("http://localhost:5174/", "http://localhost:5174/", true)]
+    [InlineData("https://app.slateops.invalid/index.html", "http://localhost:5174/", false)]
+    public void MessageSourceCheck(string source, string devUrl, bool expected)
+    {
+        Assert.Equal(expected, WebHost.AcceptsMessageSource(source, devUrl));
+    }
+
+    [Fact]
+    public void MessageSourceRejectsNull()
+    {
+        Assert.False(WebHost.AcceptsMessageSource(null, ""));
+    }
 }

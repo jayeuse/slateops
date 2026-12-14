@@ -13,34 +13,45 @@ internal sealed class HelperExecTransport : IExecTransport
 {
     private readonly HelperRunner _helper;
     private readonly string _svcOutDir;
-    private readonly string _serviceSid;
+    private readonly Func<string> _serviceSidProvider;
+    private readonly string _runDir;
+    private readonly object _gate = new();
     private readonly Dictionary<string, SecretPipe.Session> _pipes = new(StringComparer.Ordinal);
 
     public HelperExecTransport(HelperRunner helper, string svcOutDir, string serviceSid)
+        : this(helper, svcOutDir, () => serviceSid, Path.GetTempPath())
+    {
+    }
+
+    public HelperExecTransport(HelperRunner helper, string svcOutDir, Func<string> serviceSidProvider, string runDir)
     {
         _helper = helper;
         _svcOutDir = svcOutDir;
-        _serviceSid = serviceSid;
+        _serviceSidProvider = serviceSidProvider;
+        _runDir = runDir;
     }
 
     public async Task<string> SubmitAsync(string job, string requestId, string runId, string? inputText, CancellationToken ct)
     {
         var pipeIn = AllowLists.PipeInputJobs.Contains(job);
         var pipeOut = AllowLists.PipeOutputJobs.Contains(job);
-        string extra = $"-Job {job} -RequestId {requestId}";
-        string outFile = Path.Combine(Path.GetTempPath(), $"job-{requestId}.json");
+        var extra = new List<string> { "-Job", job, "-RequestId", requestId };
+        string outFile = HostPaths.OutFileFor(_runDir, "job", requestId);
         if (pipeIn || pipeOut)
         {
-            var handle = SecretPipe.Open(requestId, _serviceSid);
+            // The account does not exist until the service helper runs: resolve
+            // the SID here, at submit time, not once at startup.
+            var handle = SecretPipe.Open(requestId, _serviceSidProvider());
             if (handle.IsInvalid) return "pipe_unavailable";
             var frame = inputText is not null ? SecretPipe.Frame(Encoding.UTF8.GetBytes(inputText)) : [];
-            _pipes[requestId] = new SecretPipe.Session(handle, frame, pipeOut);
+            lock (_gate) _pipes[requestId] = new SecretPipe.Session(handle, frame, pipeOut);
         }
         else if (inputText is not null)
         {
-            var inputFile = Path.Combine(Path.GetTempPath(), requestId + ".input.json");
+            var inputFile = HostPaths.OutFileFor(_runDir, "input", requestId).Replace(".json", ".input.json");
             await File.WriteAllTextAsync(inputFile, inputText, ct).ConfigureAwait(false);
-            extra += $" -InputFile \"{inputFile}\"";
+            extra.Add("-InputFile");
+            extra.Add(inputFile);
         }
         var args = new Dictionary<string, string?>
         {
@@ -55,16 +66,20 @@ internal sealed class HelperExecTransport : IExecTransport
 
     public async Task<PollAnswer> PollResultAsync(string requestId, string runId, CancellationToken ct)
     {
-        if (_pipes.TryGetValue(requestId, out var session)) session.Poll();
-        string outFile = Path.Combine(Path.GetTempPath(), $"job-result-{requestId}.json");
+        SecretPipe.Session? session;
+        lock (_gate) _pipes.TryGetValue(requestId, out session);
+        session?.Poll();
+        string outFile = HostPaths.OutFileFor(_runDir, "job-result", requestId);
         var args = new Dictionary<string, string?> { ["requestId"] = requestId };
         // The job-result helper answers in its own time; JOB_ANSWER_MS guards it.
-        var result = await _helper.RunAsync("job-result", runId, outFile, $"-RequestId {requestId}", args, Limits.JobAnswerMs, ct).ConfigureAwait(false);
+        var result = await _helper.RunAsync("job-result", runId, outFile, new List<string> { "-RequestId", requestId }, args, Limits.JobAnswerMs, ct).ConfigureAwait(false);
         if (result.TimedOut) return new PollAnswer("helper_timeout", "", "");
         if (result.Code == "") return new PollAnswer("", "", "");
         if (result.Code != "done") return new PollAnswer(result.Code, "", "");
         var pipeOut = "";
-        if (_pipes.TryGetValue(requestId, out var done))
+        SecretPipe.Session? done;
+        lock (_gate) _pipes.TryGetValue(requestId, out done);
+        if (done is not null)
         {
             done.Poll();
             pipeOut = done.OutputText();
@@ -89,10 +104,26 @@ internal sealed class HelperExecTransport : IExecTransport
 
     private void DropPipe(string requestId)
     {
-        if (_pipes.TryGetValue(requestId, out var session))
+        SecretPipe.Session? session;
+        lock (_gate)
         {
+            if (!_pipes.TryGetValue(requestId, out session)) return;
             _pipes.Remove(requestId);
-            session.Dispose();
         }
+        session.Dispose();
+    }
+
+    // exec.cancel: run the job-stop helper and drop the pipe session, so the
+    // scheduled task and the pipe end with the job.
+    public async Task StopAsync(string requestId, string runId, CancellationToken ct)
+    {
+        DropPipe(requestId);
+        var outFile = HostPaths.OutFileFor(_runDir, "job-stop", requestId);
+        try
+        {
+            await _helper.RunAsync("job-stop", runId, outFile, new List<string>(),
+                new Dictionary<string, string?>(), Limits.HelperLimitMs, ct).ConfigureAwait(false);
+        }
+        catch { }
     }
 }

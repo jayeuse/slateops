@@ -26,16 +26,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The UI bundle: embedded from ../ui/dist when it exists at build time,
-         else the checked-in placeholder page, so the host builds before the UI. -->
-    <EmbeddedResource Include="wwwroot\**\*.*" />
+    <!-- The UI bundle, embedded from ../ui/dist when it exists at build time,
+         else the checked-in placeholder page, so the host builds before the UI.
+         dist is referenced directly (not copied into wwwroot): the static
+         wwwroot glob below was evaluated before SyncUiDist copied, so a clean
+         publish embedded only index.html. -->
+    <EmbeddedResource Include="..\..\..\ui\dist\**\*.*">
+      <LogicalName>SlateOpsApp.wwwroot.$([System.String]::Copy('%(RecursiveDir)').Replace('\', '.').Replace('/', '.'))%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="wwwroot\**\*.*" Condition="!Exists('..\..\..\ui\dist\index.html')" />
   </ItemGroup>
-
-  <Target Name="SyncUiDist" BeforeTargets="BeforeBuild">
-    <ItemGroup Condition="Exists('..\..\..\ui\dist\index.html')">
-      <UiDistFiles Include="..\..\..\ui\dist\**\*.*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(UiDistFiles)" DestinationFiles="@(UiDistFiles->'wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" Condition="Exists('..\..\..\ui\dist\index.html')" />
-  </Target>
 
 </Project>

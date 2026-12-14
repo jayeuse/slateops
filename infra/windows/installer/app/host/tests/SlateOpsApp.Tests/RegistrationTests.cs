@@ -29,8 +29,36 @@ public sealed class RegistrationTests
     public void ShortcutAndResumeNames()
     {
         Assert.Equal("Slate Operations settings", Registration.SettingsShortcut);
-        Assert.Equal("Slate Operations - Save report", Registration.ReportShortcut);
         Assert.Equal("Continue Slate Operations setup", Registration.ResumeShortcut);
         Assert.Equal("SlateOpsSetup", Registration.ResumeRunOnceName);
+    }
+
+    [Fact]
+    public void DesktopUrlIsAnIniFileWithTheAddress()
+    {
+        Assert.Equal("[InternetShortcut]\r\nURL=https://riverside-learning.local\r\n",
+            Registration.DesktopUrlFileText("riverside-learning"));
+        Assert.Null(Registration.DesktopUrlFileText(""));
+        Assert.Null(Registration.DesktopUrlFileText("not a label!"));
+    }
+
+    [Fact]
+    public void HostLabelComesFromInstallState()
+    {
+        var programData = Path.Combine(Path.GetTempPath(), $"slateops-pd-{Guid.NewGuid():N}");
+        var state = Path.Combine(programData, "SlateOps", "state");
+        Directory.CreateDirectory(state);
+        try
+        {
+            File.WriteAllText(Path.Combine(state, "install.json"),
+                """{"schema_version":1,"data_root":"E:\\SlateOps","vhd_size_gb":100,"host_label":"riverside-learning"}""");
+            Assert.Equal("riverside-learning", SlateOpsApp.InstallState.HostLabelFor(programData));
+            Assert.Equal("", SlateOpsApp.InstallState.HostLabelFor(
+                Path.Combine(Path.GetTempPath(), $"slateops-pd-{Guid.NewGuid():N}")));
+        }
+        finally
+        {
+            try { Directory.Delete(programData, recursive: true); } catch { }
+        }
     }
 }

@@ -95,6 +95,9 @@ internal static class AllowLists
         if (v == "") return true;
         if (v.IndexOfAny(['<', '>', '"', '|', '?', '*']) >= 0) return false;
         if (v.Contains("..", StringComparison.Ordinal)) return false;
+        // S5: a trailing backslash would escape the closing quote, turning the
+        // rest of the command line into switches the allow-list never saw.
+        if (v.EndsWith("\\", StringComparison.Ordinal)) return false;
         return true;
     }
 }

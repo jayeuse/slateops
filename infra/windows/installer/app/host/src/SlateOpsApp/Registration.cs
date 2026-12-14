@@ -13,7 +13,6 @@ internal static class Registration
     public const string Publisher = "Slate Operations";
     public const string DisplayName = "Slate Operations";
     public const string SettingsShortcut = "Slate Operations settings";
-    public const string ReportShortcut = "Slate Operations - Save report";
     public const string ResumeShortcut = "Continue Slate Operations setup";
     public const string ResumeRunOnceName = "SlateOpsSetup";
 
@@ -29,7 +28,7 @@ internal static class Registration
         ModifyPath: $"\"{Path.Combine(appDir, "SlateOpsApp.exe")}\" --mode=maintenance");
 
     // Writes the install registration. Throws on failure (caller maps to failed).
-    public static void ApplyInstall(string appDir, string version)
+    public static void ApplyInstall(string appDir, string version, string programData)
     {
         var values = ValuesFor(appDir, version);
         using var key = Registry.LocalMachine.CreateSubKey(UninstallKeyPath, writable: true)
@@ -43,7 +42,7 @@ internal static class Registration
         key.SetValue("ModifyPath", values.ModifyPath, RegistryValueKind.String);
         key.SetValue("NoModify", 0, RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-        CreateShortcuts(appDir, version);
+        CreateShortcuts(appDir, InstallState.HostLabelFor(programData));
     }
 
     // Removes exactly what ApplyInstall wrote. Never touches the legacy Inno key.
@@ -53,31 +52,27 @@ internal static class Registration
         RemoveShortcuts();
     }
 
-    public static void CreateShortcuts(string appDir, string version)
+    public static void CreateShortcuts(string appDir, string hostLabel)
     {
         var programs = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
         var exe = Path.Combine(appDir, "SlateOpsApp.exe");
+        // No Save report shortcut: no CLI mode saves a report headlessly, and the
+        // settings shortcut (--mode=maintenance) already offers Save report.
         WriteShortcut(Path.Combine(programs, SettingsShortcut + ".lnk"), exe, "--mode=maintenance", "");
-        WriteShortcut(Path.Combine(programs, ReportShortcut + ".lnk"), exe, "--mode=maintenance", "");
+        var desktopUrl = DesktopUrlFileText(hostLabel);
+        if (desktopUrl is null) return;
         var desktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
-        WriteShortcut(Path.Combine(desktop, "Slate Operations.url"), exe, "", HostNameFor(version));
+        File.WriteAllText(Path.Combine(desktop, "Slate Operations.url"), desktopUrl,
+            new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
     public static void RemoveShortcuts()
     {
         var programs = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
-        foreach (var name in new[] { SettingsShortcut + ".lnk", ReportShortcut + ".lnk" })
-            TryDelete(Path.Combine(programs, name));
+        TryDelete(Path.Combine(programs, SettingsShortcut + ".lnk"));
         TryDelete(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
             "Slate Operations.url"));
-    }
-
-    public static void WriteResumeShortcut(string setupPath)
-    {
-        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        WriteShortcut(Path.Combine(desktop, ResumeShortcut + ".lnk"), "explorer.exe",
-            $"\"{setupPath}\" --mode=setup --resume", "");
     }
 
     public static void RemoveResumeShortcut() =>
@@ -85,7 +80,17 @@ internal static class Registration
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             ResumeShortcut + ".lnk"));
 
-    private static string HostNameFor(string version) => version; // address shortcut target detail lives in the UI
+    // The desktop address shortcut as an INI .url file. A .lnk through
+    // WScript.Shell cannot hold a URL (TargetPath must be a file); null when the
+    // install address is unknown, so no bogus shortcut is written.
+    public static string? DesktopUrlFileText(string hostLabel)
+    {
+        if (string.IsNullOrWhiteSpace(hostLabel)) return null;
+        var label = hostLabel.Trim().ToLowerInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(label, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+            return null;
+        return "[InternetShortcut]\r\nURL=https://" + label + ".local\r\n";
+    }
 
     private static void WriteShortcut(string path, string target, string arguments, string extra)
     {

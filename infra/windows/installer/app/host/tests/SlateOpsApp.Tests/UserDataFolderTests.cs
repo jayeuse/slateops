@@ -1,42 +1,74 @@
-// WebView2 data-folder tests: a fresh per-process folder with an
-// Administrators + SYSTEM ACL, and a start-up sweep of stale ones.
-// Uses a temporary base folder; never the real %ProgramData%.
+// WebView2 data-folder tests: a fresh per-process GUID folder in the system
+// temp dir (never the SlateOps state root) with an Administrators + SYSTEM
+// DACL set in one call, failing if it exists; a start-up sweep of stale ones.
 using System.Security.AccessControl;
 using System.Security.Principal;
 using SlateOpsApp;
 
 public sealed class UserDataFolderTests : IDisposable
 {
-    private readonly string _base = Path.Combine(Path.GetTempPath(), $"slateops-wv-{Guid.NewGuid():N}");
+    private readonly List<string> _created = new();
 
     public void Dispose()
     {
-        try { Directory.Delete(_base, recursive: true); } catch { }
+        foreach (var dir in _created)
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
     }
 
     [Fact]
-    public void FreshFolderHasAdminAndSystemOnly()
+    public void FreshFolderHasAdminAndSystemOnlyOutsideTheStateRoot()
     {
-        var path = WebHost.CreateUserDataFolder(_base, Environment.ProcessId);
+        var path = WebHost.CreateUserDataFolder(Environment.ProcessId);
+        _created.Add(path);
         Assert.True(Directory.Exists(path));
-        var rules = new DirectoryInfo(path).GetAccessControl().GetAccessRules(true, false, typeof(NTAccount));
-        var identities = rules.Cast<FileSystemAccessRule>().Select(r => r.IdentityReference.Value).ToList();
-        Assert.Contains(identities, i => i.EndsWith(@"\Administrators", StringComparison.OrdinalIgnoreCase) || i == "BUILTIN\\Administrators");
-        Assert.Contains(identities, i => i.Contains("SYSTEM", StringComparison.OrdinalIgnoreCase));
+        Assert.StartsWith(WebHost.WebViewTempBase() + Path.DirectorySeparatorChar, path, StringComparison.Ordinal);
+        var acl = new DirectoryInfo(path).GetAccessControl();
+        Assert.True(acl.AreAccessRulesProtected);
+        var rules = acl.GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList();
+        Assert.Equal(2, rules.Count);
+        Assert.All(rules, r => Assert.Equal(AccessControlType.Allow, r.AccessControlType));
+        var sids = rules.Select(r => r.IdentityReference.Value).ToList();
+        Assert.Contains(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value, sids);
+        Assert.Contains(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null).Value, sids);
+    }
+
+    [Fact]
+    public void CreateProtectedFolderFailsIfItExists()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"slateops-wv-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        _created.Add(path);
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        Assert.Throws<System.IO.IOException>(() => WebHost.CreateProtectedFolder(path, security));
     }
 
     [Fact]
     public void SweepKeepsLivePidAndDeletesStale()
     {
-        var baseDir = Path.Combine(_base, "SlateOps", "webview2");
-        Directory.CreateDirectory(Path.Combine(baseDir, "123456789"));
-        Directory.CreateDirectory(Path.Combine(baseDir, "not-a-pid"));
-        var live = Path.Combine(baseDir, Environment.ProcessId.ToString());
-        Directory.CreateDirectory(live);
-        WebHost.SweepStaleFolders(_base);
-        Assert.False(Directory.Exists(Path.Combine(baseDir, "123456789")));
-        Assert.True(Directory.Exists(live));
-        Assert.False(Directory.Exists(Path.Combine(baseDir, "not-a-pid")));
+        var baseDir = WebHost.WebViewTempBase();
+        Directory.CreateDirectory(baseDir);
+        var live = Path.Combine(baseDir, $"SlateOps-{Environment.ProcessId}-{Guid.NewGuid():N}");
+        var stale = Path.Combine(baseDir, $"SlateOps-123456789-{new string('f', 32)}");
+        var malformed = Path.Combine(baseDir, "SlateOps-abc");
+        var unrelated = Path.Combine(baseDir, $"unrelated-{Guid.NewGuid():N}");
+        foreach (var dir in new[] { live, stale, malformed, unrelated })
+            Directory.CreateDirectory(dir);
+        _created.Add(live);
+        _created.Add(unrelated);
+        try
+        {
+            WebHost.SweepStaleFolders();
+            Assert.True(Directory.Exists(live));
+            Assert.False(Directory.Exists(stale));
+            Assert.False(Directory.Exists(malformed));
+            Assert.True(Directory.Exists(unrelated));
+        }
+        finally
+        {
+            try { if (Directory.Exists(stale)) Directory.Delete(stale, recursive: true); } catch { }
+            try { if (Directory.Exists(malformed)) Directory.Delete(malformed, recursive: true); } catch { }
+        }
     }
 
     [Fact]

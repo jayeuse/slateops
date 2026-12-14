@@ -39,6 +39,17 @@ public sealed class CliTests
     }
 
     [Fact]
+    public void SetupPathIsForwardedToTheHelper()
+    {
+        var options = Cli.Parse(["--mode=setup", @"--setup-path=D:\SlateOpsSetup.exe"], out _);
+        Assert.NotNull(options);
+        Assert.Equal(@"D:\SlateOpsSetup.exe", options!.SetupPath);
+        // The flag is setup-only, like --resume.
+        Assert.Null(Cli.Parse(["--mode=maintenance", @"--setup-path=D:\SlateOpsSetup.exe"], out _));
+        Assert.Null(Cli.Parse(["--mode=setup", "--setup-path=not-a-path"], out _));
+    }
+
+    [Fact]
     public void RejectsUnknownArguments()
     {
         Assert.Null(Cli.Parse(["--mode=setup", "--fast"], out _));

@@ -37,6 +37,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // S9: WebView2 honors WEBVIEW2_* process environment overrides. Clear
+        // them before anything can create WebView2.
+        SanitizeWebView2Environment();
         var screenshot = ScreenshotPath(args);
         if (screenshot is not null)
         {
@@ -64,21 +67,30 @@ internal static class Program
 
         var log = new HostLog(HostLog.LogPath(programData));
         var runId = NewRunId(options.Mode);
+        var helperRoot = HostPaths.HelperRootFor(scriptsDir);
+        var runDir = HostPaths.RunDirFor(appDir, runId);
+        Directory.CreateDirectory(runDir);
         var helper = new HelperRunner(PowerShellPath(), Path.Combine(scriptsDir, "setup-helper.ps1"), log);
 
         // State-folder gate: unsafe states exit 4 (PROTOCOL.md section 1).
-        var entry = GateStateFolder(helper, runId, scriptsDir, log);
+        var entry = GateStateFolder(helper, runId, runDir, helperRoot, log);
         if (entry is null) return ExitCodes.StateUnsafe;
 
         var jobs = new ExecJobManager(new HelperExecTransport(helper,
-            Path.Combine(programData, "SlateOps", "svc-out"), ServiceSid()));
+            Path.Combine(programData, "SlateOps", "svc-out"), ServiceSid, runDir));
         jobs.RunId = runId;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        jobs.Clock = () => clock.ElapsedMilliseconds;
         var services = new HostServices
         {
             Mode = options.Mode,
             Resume = options.Resume,
+            SetupPath = options.SetupPath,
             ProgramData = programData,
+            AppDir = appDir,
             ScriptsDir = scriptsDir,
+            HelperRoot = helperRoot,
+            RunDir = runDir,
             PowerShell = PowerShellPath(),
             Log = log,
             RunId = runId,
@@ -105,6 +117,17 @@ internal static class Program
     private static string PowerShellPath() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
 
+    internal static void SanitizeWebView2Environment()
+    {
+        foreach (var name in new[]
+        {
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER",
+            "WEBVIEW2_USER_DATA_FOLDER",
+        })
+            Environment.SetEnvironmentVariable(name, null);
+    }
+
     private static string ModeKind(AppMode mode) => mode switch
     {
         AppMode.Setup => "install",
@@ -126,10 +149,10 @@ internal static class Program
     }
 
     // Runs state-check once and returns the entry object, or null when unsafe.
-    internal static JsonObject? GateStateFolder(HelperRunner helper, string runId, string scriptsDir, HostLog log)
+    internal static JsonObject? GateStateFolder(HelperRunner helper, string runId, string runDir, string helperRoot, HostLog log)
     {
-        var outFile = Path.Combine(Path.GetTempPath(), $"state-check-{Guid.NewGuid():N}.json");
-        var result = helper.RunAsync("state-check", runId, outFile, "",
+        var outFile = HostPaths.OutFileFor(runDir, "state-check", Guid.NewGuid().ToString("N"));
+        var result = helper.RunAsync("state-check", runId, outFile, new List<string>(),
             new Dictionary<string, string?>(), Limits.HelperLimitMs, CancellationToken.None)
             .GetAwaiter().GetResult();
         if (result.TimedOut || result.Code == "") return null;

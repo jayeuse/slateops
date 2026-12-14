@@ -2,8 +2,10 @@
 // Embedded UI served from https://app.slateops.invalid/ with the strict CSP
 // header on every response; DevTools, context menu, zoom, drag-drop and new
 // windows off in Release; outside navigation blocked; openExternal uses the
-// allow-list. The userDataFolder is fresh per process under %ProgramData% with
-// an Administrators + SYSTEM ACL, deleted on exit with a stale sweep at start.
+// allow-list. The userDataFolder is a fresh per-process GUID folder in the
+// system temp dir with an Administrators + SYSTEM DACL, deleted on exit with
+// a stale sweep at start. It is never under C:\ProgramData\SlateOps, so a
+// fresh install's state-folder check stays clean (S1).
 namespace SlateOpsApp;
 
 using System.Runtime.Versioning;
@@ -42,7 +44,7 @@ internal sealed class WebHost : Form
         services.Emit = text =>
         {
             if (_web?.CoreWebView2 is not null && !_closing)
-                BeginInvoke(() => _web.CoreWebView2.PostWebMessageAsString(text));
+                BeginInvoke(() => _web.CoreWebView2.PostWebMessageAsJson(text));
             return "";
         };
     }
@@ -59,18 +61,15 @@ internal sealed class WebHost : Form
         return null;
     }
 
-    public static string BaseUserDataFolder(string programData) =>
-        Path.Combine(programData, "SlateOps", "webview2");
+    public static string WebViewTempBase() =>
+        Path.Combine(Path.GetTempPath(), "SlateOpsWebView2");
 
-    // Fresh per-process folder with a DACL for Administrators and SYSTEM only
-    // (protected: no inherited entries; any other explicit entry removed). The
-    // owner stays the creator: assigning another owner needs SeSecurityPrivilege,
-    // and access is governed by the DACL.
-    public static string CreateUserDataFolder(string programData, int pid)
+    // Fresh per-process folder with a DACL for Administrators and SYSTEM only,
+    // created with that DACL in one call (protected: no inherited entries).
+    // Never under the SlateOps state root, and fails if it already exists.
+    public static string CreateUserDataFolder(int pid)
     {
-        var path = Path.Combine(BaseUserDataFolder(programData), pid.ToString());
-        var info = Directory.CreateDirectory(path);
-        var security = info.GetAccessControl();
+        var security = new DirectorySecurity();
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         var admin = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
@@ -79,31 +78,58 @@ internal sealed class WebHost : Form
             inherit, PropagationFlags.None, AccessControlType.Allow));
         security.AddAccessRule(new FileSystemAccessRule(system, FileSystemRights.FullControl,
             inherit, PropagationFlags.None, AccessControlType.Allow));
-        foreach (FileSystemAccessRule rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier)))
-        {
-            if (rule.IdentityReference == admin || rule.IdentityReference == system) continue;
-            security.RemoveAccessRule(rule);
-        }
-        info.SetAccessControl(security);
-        return path;
+        Directory.CreateDirectory(WebViewTempBase());
+        var path = Path.Combine(WebViewTempBase(), $"SlateOps-{pid}-{Guid.NewGuid():N}");
+        return CreateProtectedFolder(path, security);
     }
 
-    public static void SweepStaleFolders(string programData)
+    // Creates one folder with the given security; fails if it already exists,
+    // so a stale or planted folder is never silently reused.
+    internal static string CreateProtectedFolder(string path, DirectorySecurity security)
     {
-        var baseDir = BaseUserDataFolder(programData);
+        var info = new DirectoryInfo(path);
+        if (info.Exists) throw new IOException($"Refusing to reuse an existing folder: {path}");
+        FileSystemAclExtensions.Create(info, security);
+        return info.FullName;
+    }
+
+    public static void SweepStaleFolders()
+    {
+        var baseDir = WebViewTempBase();
         if (!Directory.Exists(baseDir)) return;
-        foreach (var dir in Directory.GetDirectories(baseDir))
+        foreach (var dir in Directory.GetDirectories(baseDir, "SlateOps-*"))
         {
             var name = Path.GetFileName(dir);
-            if (!int.TryParse(name, out var pid) || !IsRunning(pid))
+            if (!TryParsePid(name, out var pid) || !IsRunning(pid))
                 TryDelete(dir);
         }
+    }
+
+    private static bool TryParsePid(string name, out int pid)
+    {
+        pid = 0;
+        var parts = name.Split('-');
+        return parts.Length == 3 && parts[0] == "SlateOps"
+            && int.TryParse(parts[1], out pid) && parts[2].Length == 32;
     }
 
     private static bool IsRunning(int pid)
     {
         try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited; }
         catch { return false; }
+    }
+
+    // S8: host messages are accepted only from the embedded page (the exact
+    // origin document in production, the loopback dev server in Debug builds).
+    internal static bool AcceptsMessageSource(string? source, string devUrl)
+    {
+        if (string.IsNullOrEmpty(source)) return false;
+        if (!string.IsNullOrEmpty(devUrl))
+        {
+            return Uri.TryCreate(source, UriKind.Absolute, out var dev) &&
+                (dev.Scheme == Uri.UriSchemeHttp || dev.Scheme == Uri.UriSchemeHttps) && dev.IsLoopback;
+        }
+        return string.Equals(source, Csp.AppOrigin + "/index.html", StringComparison.Ordinal);
     }
 
     private static void TryDelete(string dir)
@@ -114,9 +140,8 @@ internal sealed class WebHost : Form
     protected override async void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        var programData = _services.ProgramData;
-        SweepStaleFolders(programData);
-        _userDataFolder = CreateUserDataFolder(programData, Environment.ProcessId);
+        SweepStaleFolders();
+        _userDataFolder = CreateUserDataFolder(Environment.ProcessId);
         try
         {
             _env = await CoreWebView2Environment.CreateAsync(userDataFolder: _userDataFolder);
@@ -126,7 +151,7 @@ internal sealed class WebHost : Form
             MissingRuntime();
             return;
         }
-        _web = new WebView2 { Dock = DockStyle.Fill };
+        _web = new WebView2 { Dock = DockStyle.Fill, AllowExternalDrop = false };
         Controls.Add(_web);
         await _web.EnsureCoreWebView2Async(_env);
         var core = _web.CoreWebView2;
@@ -137,7 +162,10 @@ internal sealed class WebHost : Form
 #endif
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPinchZoomEnabled = false;
         core.NewWindowRequested += (_, args) => args.Handled = true;
+        core.DownloadStarting += (_, args) => args.Cancel = true;
         core.NavigationStarting += (_, args) =>
         {
             var cancel = NavigationGuard.ShouldCancel(args.Uri, out var open);
@@ -149,11 +177,14 @@ internal sealed class WebHost : Form
         core.WebResourceRequested += (_, args) => ServeEmbedded(args);
         core.WebMessageReceived += (_, args) =>
         {
-            var reply = "";
+            // S8: ignore messages that did not come from the embedded page.
+            if (!AcceptsMessageSource(args.Source, _devUrl)) return;
+            // Read on the UI thread: the event args are only valid here.
+            var requestText = args.WebMessageAsJson;
             _ = Task.Run(() =>
             {
-                reply = _dispatcher.Dispatch(args.WebMessageAsJson);
-                BeginInvoke(() => core.PostWebMessageAsString(reply));
+                var reply = _dispatcher.Dispatch(requestText);
+                BeginInvoke(() => core.PostWebMessageAsJson(reply));
             });
         };
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => EmitTheme();
@@ -178,12 +209,14 @@ internal sealed class WebHost : Form
 
     private void IpcMethods_OpenExternal(string url)
     {
+        var args = ExternalNav.SafeArguments(url);
+        if (args is null) return;
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
                 FileName = "explorer.exe",
-                Arguments = $"\"{url}\"",
+                Arguments = args,
                 UseShellExecute = false,
             });
         }

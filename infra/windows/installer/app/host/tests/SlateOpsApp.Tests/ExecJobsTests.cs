@@ -21,7 +21,7 @@ public sealed class ExecJobsTests
         public string? ReadStderr(string requestId) => Stderr;
     }
 
-    private static ExecJobManager Manager(FakeTransport transport) =>
+    private static ExecJobManager Manager(IExecTransport transport) =>
         new(transport) { RunId = "install-20261117T032000Z-abc123" };
 
     [Fact]
@@ -104,5 +104,35 @@ public sealed class ExecJobsTests
     {
         var manager = Manager(new FakeTransport());
         manager.Cancel("missing");
+    }
+
+    [Fact]
+    public async Task CancelRunsJobStopAndDropsTheJob()
+    {
+        var transport = new StoppingTransport();
+        var manager = Manager(transport);
+        var (_, jobId, requestId) = await manager.StartAsync("status", null, [], _ => null, 45, CancellationToken.None);
+        manager.Cancel(jobId);
+        Assert.Equal(requestId, transport.StoppedRequestId);
+        Assert.Equal(manager.RunId, transport.StoppedRunId);
+        // A second cancel is a no-op: the job is already gone.
+        manager.Cancel(jobId);
+    }
+
+    private sealed class StoppingTransport : IExecTransport
+    {
+        public string? StoppedRequestId;
+        public string? StoppedRunId;
+        public Task<string> SubmitAsync(string job, string requestId, string runId, string? inputText, CancellationToken ct) =>
+            Task.FromResult("started");
+        public Task<PollAnswer> PollResultAsync(string requestId, string runId, CancellationToken ct) =>
+            Task.FromResult(new PollAnswer("", "", ""));
+        public string? ReadStderr(string requestId) => null;
+        public Task StopAsync(string requestId, string runId, CancellationToken ct)
+        {
+            StoppedRequestId = requestId;
+            StoppedRunId = runId;
+            return Task.CompletedTask;
+        }
     }
 }

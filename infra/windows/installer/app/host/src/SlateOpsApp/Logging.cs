@@ -1,5 +1,12 @@
 // Logging: PROTOCOL.md section 5 log.append. Redacts secrets, caps at 4 KiB
 // per call, writes %ProgramData%\SlateOps\logs\app-<date>.log.
+//
+// S1: nothing is written under C:\ProgramData\SlateOps until the helper has
+// created the protected tree. A new log holds every line in memory; Release
+// flushes the buffer to the file and switches to direct writes. The holder is
+// released when Test-StateFolder returns safe (the state-check helper), or
+// after a helper call that creates the tree (save-progress, prepare-pc,
+// prepare-data). Redaction entries are dropped with the secrets (S6).
 namespace SlateOpsApp;
 
 using System.Text;
@@ -13,8 +20,11 @@ internal sealed class HostLog : IDisposable
         "\"(adminPassword|smtpPassword|password|recovery_key|recoveryKey|admin_password)\"\\s*:\\s*\"[^\"]*\"",
         RegexOptions.Compiled);
 
+    private readonly object _gate = new();
     private readonly List<string> _registered = new();
+    private readonly List<string> _held = new();
     private readonly string? _path;
+    private bool _holding = true;
     private bool _disposed;
 
     public HostLog(string? path) => _path = path;
@@ -24,16 +34,57 @@ internal sealed class HostLog : IDisposable
 
     public void RegisterSecret(string value)
     {
-        if (value.Length < 4 || _registered.Contains(value)) return;
-        _registered.Add(value);
+        if (value.Length < 4) return;
+        lock (_gate)
+        {
+            if (_registered.Contains(value)) return;
+            _registered.Add(value);
+        }
+    }
+
+    // S6: the redaction list must not keep a secret for the whole process life.
+    public void UnregisterSecret(string value)
+    {
+        lock (_gate) _registered.Remove(value);
     }
 
     public string Redact(string message)
     {
         var text = SecretJsonField.Replace(message, "\"$1\":\"[redacted]\"");
-        foreach (var secret in _registered)
+        List<string> registered;
+        lock (_gate) registered = _registered.ToList();
+        foreach (var secret in registered)
             text = text.Replace(secret, "[redacted]", StringComparison.Ordinal);
         return text;
+    }
+
+    // Flushes held lines to the file and switches to direct writes.
+    public void Release()
+    {
+        List<string> held;
+        lock (_gate)
+        {
+            _holding = false;
+            held = _held.ToList();
+            _held.Clear();
+        }
+        foreach (var line in held)
+            WriteLine(line);
+    }
+
+    // Called with every helper result; releases the hold once the protected
+    // tree is known to exist.
+    public void NoteHelperResult(string action, string code, bool timedOut)
+    {
+        if (timedOut || code == "") return;
+        if (action == "state-check")
+        {
+            if (code == "safe") Release();
+            return;
+        }
+        if ((action == "save-progress" || action == "prepare-pc" || action == "prepare-data")
+            && code != "unsafe")
+            Release();
     }
 
     // Caps the call at 4 KiB (UTF-8), appends one line, returns the stored text.
@@ -48,12 +99,24 @@ internal sealed class HostLog : IDisposable
             while (clean.EndsWith("�", StringComparison.Ordinal) || HasCutSequence(bytes, clean))
                 clean = clean.Substring(0, clean.Length - 1);
         }
-        if (_path is not null)
+        var line = $"{DateTime.UtcNow:O} {level} {clean}{Environment.NewLine}";
+        lock (_gate)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.AppendAllText(_path, $"{DateTime.UtcNow:O} {level} {clean}{Environment.NewLine}", Encoding.UTF8);
+            if (_holding)
+            {
+                _held.Add(line);
+                return clean;
+            }
         }
+        WriteLine(line);
         return clean;
+    }
+
+    private void WriteLine(string line)
+    {
+        if (_path is null) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        File.AppendAllText(_path, line, Encoding.UTF8);
     }
 
     private static bool HasCutSequence(byte[] bytes, string cut)
@@ -70,7 +133,11 @@ internal sealed class HostLog : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _registered.Clear();
+        lock (_gate)
+        {
+            _registered.Clear();
+            _held.Clear();
+        }
         GC.SuppressFinalize(this);
     }
 }

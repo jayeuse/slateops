@@ -20,14 +20,23 @@ internal sealed class HelperRunner
         _powerShell = powerShell;
         _helperScript = helperScript;
         _log = log;
+        HelperRoot = HostPaths.HelperRootFor(Path.GetDirectoryName(helperScript) ?? "");
     }
 
-    public static string BuildArguments(string helperScript, string action, string runId, string outFile, string extra)
+    public string HelperRoot { get; }
+
+    // S5: one argv entry per token. ProcessStartInfo.ArgumentList quotes each
+    // entry correctly (including trailing backslashes), so no value can break
+    // out and become a switch the allow-list never saw.
+    public static List<string> BuildArgumentList(string helperScript, string action, string runId, string outFile, IReadOnlyList<string> extraArgs)
     {
-        var args = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + helperScript + "\"" +
-            " -Action " + action + " -RunId " + runId + " -OutFile \"" + outFile + "\"";
-        if (extra != "") args += " " + extra;
-        return args;
+        var list = new List<string>
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", helperScript, "-Action", action, "-RunId", runId, "-OutFile", outFile,
+        };
+        list.AddRange(extraArgs);
+        return list;
     }
 
     // The exact refusal for the call, or null when it may run.
@@ -64,10 +73,19 @@ internal sealed class HelperRunner
     }
 
     public async Task<HelperResult> RunAsync(
-        string action, string runId, string outFile, string extra,
+        string action, string runId, string outFile, IReadOnlyList<string> extraArgs,
         IReadOnlyDictionary<string, string?> args, int limitMs, CancellationToken ct)
     {
-        var refusal = Validate(action, runId, outFile, args, Path.GetDirectoryName(_helperScript) ?? "");
+        var result = await RunAsyncCore(action, runId, outFile, extraArgs, args, limitMs, ct).ConfigureAwait(false);
+        _log.NoteHelperResult(action, result.Code, result.TimedOut);
+        return result;
+    }
+
+    private async Task<HelperResult> RunAsyncCore(
+        string action, string runId, string outFile, IReadOnlyList<string> extraArgs,
+        IReadOnlyDictionary<string, string?> args, int limitMs, CancellationToken ct)
+    {
+        var refusal = Validate(action, runId, outFile, args, HelperRoot);
         if (refusal is not null)
             return new HelperResult(refusal, "", -1, false);
         try { if (File.Exists(outFile)) File.Delete(outFile); } catch { }
@@ -77,11 +95,12 @@ internal sealed class HelperRunner
         var psi = new ProcessStartInfo
         {
             FileName = _powerShell,
-            Arguments = BuildArguments(_helperScript, action, runId, outFile, extra),
             UseShellExecute = false,
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
         };
+        foreach (var token in BuildArgumentList(_helperScript, action, runId, outFile, extraArgs))
+            psi.ArgumentList.Add(token);
         // Secrets never travel in the environment. The child inherits nothing secret:
         // this process never stores secrets in environment variables either.
         using var process = Process.Start(psi);

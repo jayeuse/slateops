@@ -27,6 +27,16 @@ internal static class ExternalNav
             return true;
         return false;
     }
+
+    // S7: the raw UI string never reaches a command line. Returns the single
+    // quoted argument (canonical absolute URI: quotes, spaces and other
+    // specials escaped), or null when the URL is not allow-listed.
+    public static string? SafeArguments(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+        if (!IsAllowed(uri.AbsoluteUri)) return null;
+        return "\"" + uri.AbsoluteUri + "\"";
+    }
 }
 
 // The navigation decision for the WebView2 window (PROTOCOL.md section 2):
