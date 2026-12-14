@@ -17,7 +17,8 @@
 ;               (default "scripts", relative to this file; release.yml passes /DScriptsDir=...)
 ;   PayloadDir  optional release payload folder (version.json, the pinned WSL MSI, the Linux
 ;               image, the engine bundle, the two image archives, the manifest and its
-;               sigstore bundle). Omit it to compile a payload-less stub (CI smoke only).
+;               sigstore bundle, THIRD-PARTY-NOTICES.txt and SOURCE-OFFER.txt). Omit it to
+;               compile a payload-less stub (CI smoke only).
 ;
 ; Staging layout (single extraction, no second copy inside the stub):
 ;   {tmp}\stage\SlateOpsApp.exe          the host; Program.cs requires scripts\ next to it
@@ -48,8 +49,8 @@
 ;
 ; Single-file ceiling: the compiled stub must stay under 2,147,483,648 bytes. The build
 ; asserts this in the release.yml installer job ($setup.Length -ge 2147483648 throws, W8-7);
-; that job currently names SlateOpsSetup-<version>.exe, so it must be extended to the
-; SlateOpsBootstrap-<version>.exe asset when this stub ships (integration step, not here).
+; that job compiles this stub with /F so the shipped file keeps the
+; SlateOpsSetup-<version>.exe name the release job and the notes expect.
 ;
 ; Signing and hashes: unchanged. cosign + SHA-256 verification stay in release.yml; the
 ; stub adds no signing step and changes no ordering assumption.
@@ -135,6 +136,13 @@ Source: "{#PayloadDir}\slateops-server-{#AppVersion}-amd64.oci.tar"; DestDir: "{
 Source: "{#PayloadDir}\slateops-caddy-{#AppVersion}-amd64.oci.tar"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy nocompression
 Source: "{#PayloadDir}\release-manifest.json"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy
 Source: "{#PayloadDir}\release-manifest.json.sigstore.json"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy
+; License texts: the wizard showed THIRD-PARTY-NOTICES.txt from {tmp} and installed both
+; files to {app}. The stub stages both in the payload; the host owns their display and
+; install (registration phase), so they ship inside the single file. skipifsourcedoesntexist:
+; the PR-CI smoke build (windows-installer.yml) compiles with a tiny fake payload without
+; them; the release build always carries them (asset-notices, guarded in release.yml).
+Source: "{#PayloadDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy skipifsourcedoesntexist
+Source: "{#PayloadDir}\SOURCE-OFFER.txt"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy skipifsourcedoesntexist
 #endif
 
 [Code]

@@ -511,12 +511,18 @@ class UninstallAndMaintenanceTest(unittest.TestCase):
         self.assertIn("'NoModify', 0", post)
         self.assertIn("HKLM64", post)
         self.assertIn("SETTINGS_BUILD", routine(pascal_code(), "function PrepareToInstall("))
-        for workflow in (WORKFLOW, RELEASE):
+        for workflow in (WORKFLOW,):
             with self.subTest(workflow=workflow.name):
                 text = workflow.read_text(encoding="utf-8")
                 self.assertLess(
                     text.index("/DSettingsBuild"), text.index('"/DSettingsExe=$settings"')
                 )
+        # The release job ships the thin stub, not the Pascal wizard: no SettingsBuild
+        # pass and no carried settings program (the host owns --mode=maintenance).
+        release_text = RELEASE.read_text(encoding="utf-8")
+        self.assertNotIn("/DSettingsBuild", release_text)
+        self.assertNotIn("SettingsExe", release_text)
+        self.assertIn("SlateOpsBootstrap.iss", release_text)
 
 
 class InstallerReleaseJobTest(unittest.TestCase):
@@ -543,12 +549,38 @@ class InstallerReleaseJobTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(f"name: {name}\n", self.job)
         self.assertIn('"/DPayloadDir=$payload"', self.job)
-        self.assertIn("SlateOpsSetup.iss", self.job)
+        self.assertIn('"/DAppDir=', self.job)
+        self.assertIn('"/DScriptsDir=', self.job)
+        self.assertIn('"/DAppVersion=$env:VERSION"', self.job)
+        self.assertIn("SlateOpsBootstrap.iss", self.job)
+        self.assertNotIn("SlateOpsSetup.iss", self.job)
+        # /F keeps the shipped name the release job and the notes expect.
+        self.assertIn('"/FSlateOpsSetup-$env:VERSION"', self.job)
+        self.assertIn("SlateOpsSetup-{0}.exe", self.job)
+        self.assertNotIn("/DSettingsBuild", self.job)
+        self.assertNotIn("SettingsExe", self.job)
         self.assertIn("-ge 2147483648", self.job)
         self.assertIn("name: asset-installer\n", self.job)
         # The release job takes every asset-* artifact and refuses one of 2 GiB or more.
         self.assertIn("pattern: asset-*", self.release)
         self.assertRegex(self.release, r"(?m)^    needs: \[.*\binstaller\]$")
+
+    def test_the_stub_carries_the_license_texts_of_the_old_wizard(self) -> None:
+        # The old wizard showed THIRD-PARTY-NOTICES.txt and installed both files to
+        # {app}; the stub stages both in its payload (the release payload holds both
+        # from asset-notices), and the host owns their display and install.
+        stub = BOOTSTRAP.read_text(encoding="ascii")
+        payload = stub.split("#ifdef PayloadDir", 1)[1].split("#endif", 1)[0]
+        for name in ("THIRD-PARTY-NOTICES.txt", "SOURCE-OFFER.txt"):
+            with self.subTest(name=name):
+                self.assertIn(
+                    f'"{{#PayloadDir}}\\{name}"; DestDir: "{{tmp}}\\stage\\payload"',
+                    payload,
+                )
+        # skipifsourcedoesntexist: the PR-CI smoke build compiles with a fake payload
+        # without them; the release job refuses a payload without them instead.
+        self.assertEqual(payload.count("Flags: dontcopy skipifsourcedoesntexist"), 2)
+        self.assertIn("THIRD-PARTY-NOTICES.txt', 'SOURCE-OFFER.txt", self.job)
 
     def test_the_wsl_package_and_inno_setup_are_pinned_and_checked_before_use(self) -> None:
         self.assertIn(f"WSL_URL: {WSL_URL}", self.job)

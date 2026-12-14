@@ -719,11 +719,13 @@ jobs:
 
   installer:
     # W8 (TASK-0094): the one setup file SlateOpsSetup-<version>.exe (plan 5.2). Built with
-    # the pinned Inno Setup on Windows from this run's own artifacts: the Linux image, the
-    # five receive parts (engine bundle, signed manifest and its bundle, our two image
-    # archives), the notices and the source offer, plus the pinned WSL package (the newest
-    # stable WSL at the W8 build, checked by its GitHub asset digest). version.json carries
-    # the version and both SHA-256 values. W8-7: the file stays below 2 GiB.
+    # the pinned Inno Setup on Windows from the thin stub SlateOpsBootstrap.iss carrying
+    # this run's own artifacts: the host exe (the 'Build installer app' step), the scripts,
+    # the Linux image, the five receive parts (engine bundle, signed manifest and its
+    # bundle, our two image archives), the notices and the source offer, plus the pinned
+    # WSL package (the newest stable WSL at the W8 build, checked by its GitHub asset
+    # digest). version.json carries the version and both SHA-256 values. W8-7: the file
+    # stays below 2 GiB.
     needs: [check, images, engine-bundle, linux-image, manifest, notices]
     runs-on: windows-latest
     timeout-minutes: 50
@@ -818,13 +820,20 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "The Inno Setup install ended with exit code $($process.ExitCode)." }
           $payload = (Resolve-Path 'payload').Path
           $dist = Join-Path (Get-Location) 'dist'
-          $settingsDir = Join-Path $env:RUNNER_TEMP 'settings'
+          $appDir = Join-Path (Get-Location) 'infra\windows\installer\app\dist'
+          $scriptsDir = Join-Path (Get-Location) 'infra\windows\installer\scripts'
           Set-Location infra\windows\installer
-          # W9: the maintenance program, carried inside the setup file (not a release asset).
-          & (Join-Path $dir 'ISCC.exe') /Qp "/DAppVersion=$env:VERSION" /DSettingsBuild "/O$settingsDir" SlateOpsSetup.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $settings = Join-Path $settingsDir 'SlateOpsSettings.exe'
-          & (Join-Path $dir 'ISCC.exe') /Qp "/DAppVersion=$env:VERSION" "/DPayloadDir=$payload" "/DSettingsExe=$settings" "/O$dist" SlateOpsSetup.iss
+          # The shipped file is the thin stub with the real payload: the host exe from the
+          # 'Build installer app' step, the scripts, and version.json plus the payload parts.
+          # /F keeps the SlateOpsSetup-<version>.exe name the release job, SHA256SUMS and the
+          # notes expect. The host owns --mode=maintenance, so there is no SettingsBuild pass
+          # and no carried settings program.
+          # The license texts ship inside the single file: refuse a payload without them
+          # (the stub tolerates their absence only for the PR-CI smoke build).
+          foreach ($name in @('THIRD-PARTY-NOTICES.txt', 'SOURCE-OFFER.txt')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $payload $name))) { throw "The payload has no $name." }
+          }
+          & (Join-Path $dir 'ISCC.exe') /Qp "/DAppVersion=$env:VERSION" "/DPayloadDir=$payload" "/DAppDir=$appDir" "/DScriptsDir=$scriptsDir" "/O$dist" "/FSlateOpsSetup-$env:VERSION" SlateOpsBootstrap.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # W8-7: one file below 2 GiB (the release job checks every asset again).
           $setup = Get-Item -LiteralPath (Join-Path $dist ('SlateOpsSetup-{0}.exe' -f $env:VERSION))
