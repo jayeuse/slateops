@@ -313,6 +313,15 @@ describe("contract fixtures (INTEGRATION-SPEC 2.2/2.3, I-CON-1)", () => {
     }
   });
 
+  it("every schema file is valid JSON", () => {
+    const dir = path.join(contractDir, "schema");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+    expect(files.length).toBeGreaterThanOrEqual(4);
+    for (const f of files) {
+      expect(() => JSON.parse(readFileSync(path.join(dir, f), "utf8")), f).not.toThrow();
+    }
+  });
+
   it("uses fake secrets only", () => {
     const files: string[] = [];
     listJsonFiles(contractDir, "", files);
