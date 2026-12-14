@@ -326,7 +326,7 @@ export function GuardEditorBody({
         <div
           role="group"
           aria-labelledby={examplesLabelId}
-          className="flex flex-col gap-1.5"
+          className="flex flex-col gap-2"
         >
           <span
             id={examplesLabelId}
@@ -334,7 +334,7 @@ export function GuardEditorBody({
           >
             Start from an example:
           </span>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {examplePresets.map((preset) => (
               <Button
                 key={preset.id}
@@ -343,7 +343,7 @@ export function GuardEditorBody({
                 size="sm"
                 disabled={saving}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -365,7 +365,7 @@ export function GuardEditorBody({
         </div>
       ) : null}
 
-      <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+      <div ref={nameContainerRef} className="flex flex-col gap-2">
         <label htmlFor={nameId} className="text-xs font-medium">
           Name
         </label>
@@ -403,11 +403,11 @@ export function GuardEditorBody({
                 onSeverityChange(value as GuardSeverity)
               }
             >
-              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                 <RadioGroupItem value="refuse" />
                 <span>Refuse the save</span>
               </label>
-              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+              <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
                 <RadioGroupItem value="warn" />
                 <span>Warn only</span>
               </label>
@@ -423,15 +423,15 @@ export function GuardEditorBody({
             className="gap-1"
             onValueChange={(value) => onKindChange(value as GuardKind)}
           >
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="condition" />
               <span>Check a condition</span>
             </label>
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem value="required_when" />
               <span>Require a field</span>
             </label>
-            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
               <RadioGroupItem
                 value="status_path"
                 disabled={saving || mode === "edit"}
@@ -447,7 +447,7 @@ export function GuardEditorBody({
       ) : (
         <>
           {kind === "required_when" ? (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label htmlFor={requiredSelectId} className="text-xs font-medium">
                 Required field
               </label>
@@ -479,7 +479,7 @@ export function GuardEditorBody({
             </div>
           ) : null}
           {conditionRows}
-          <div ref={messageContainerRef} className="flex flex-col gap-1.5">
+          <div ref={messageContainerRef} className="flex flex-col gap-2">
             <label htmlFor={messageId} className="text-xs font-medium">
               Message
             </label>
@@ -499,10 +499,7 @@ export function GuardEditorBody({
               <FieldInlineAlert id={messageErrorId} message={messageError} />
             ) : null}
           </div>
-          <div
-            aria-labelledby={previewLabelId}
-            className="flex flex-col gap-1.5"
-          >
+          <div aria-labelledby={previewLabelId} className="flex flex-col gap-2">
             <p
               id={previewLabelId}
               className="text-muted-foreground text-xs font-medium"
@@ -1488,12 +1485,9 @@ export function GuardDeleteContent({
       {error ? (
         <p
           role="alert"
-          className="text-danger-text mt-3 flex items-start gap-1.5 text-xs"
+          className="text-danger-text mt-3 flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{error}</span>
         </p>
       ) : null}

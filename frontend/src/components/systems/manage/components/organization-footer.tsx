@@ -49,7 +49,7 @@ export function OrganizationFooter({
     <div
       role="group"
       aria-label="Organization actions"
-      className="bg-card border-border sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-b-[var(--radius)] border-t px-4 py-3 sm:px-6"
+      className="bg-card border-border sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-b-[var(--radius-container)] border-t px-4 py-3 sm:px-6"
     >
       {saveError ? (
         <Alert

@@ -62,7 +62,7 @@ export function SheetRow({
       ) : (
         <span className="text-muted-foreground text-sm">{label}</span>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
         {children}
       </div>
     </div>
@@ -170,7 +170,7 @@ function QuickDates({
   }).data?.today;
   if (!today) return null;
   return (
-    <div className="flex basis-full flex-wrap gap-1.5">
+    <div className="flex basis-full flex-wrap gap-2">
       {quickDates(today).map((choice) => (
         <Button
           key={choice.label}

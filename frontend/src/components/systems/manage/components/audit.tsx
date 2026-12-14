@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/table-pagination";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SecurityEventsView } from "../../access/components/security-events-view";
-import { TableSkeleton } from "../../access/components/table-skeleton";
+import { AuditActivitySkeleton } from "./manage-loading-skeletons";
 import {
   accessKeys,
   isAccessSecurityDenied,
@@ -909,7 +909,7 @@ export default function ManageAudit({
               <LoadingRegion
                 loading={listQuery.isPending}
                 label="Loading audit entries…"
-                skeleton={<TableSkeleton columns={4} />}
+                skeleton={<AuditActivitySkeleton />}
                 className="manage-fill"
               >
                 {total === 0 ? (
@@ -927,7 +927,7 @@ export default function ManageAudit({
                     </EmptyHeader>
                   </Empty>
                 ) : (
-                  <div className="manage-fill bg-card flex min-w-0 flex-col overflow-hidden rounded-md border">
+                  <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
                     <AuditRows
                       entries={entries}
                       textFor={textFor}

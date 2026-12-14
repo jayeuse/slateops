@@ -55,7 +55,8 @@ export function BoardCalendarToolbar({
   onSearch,
 }: {
   calendars: ReactNode;
-  title: string;
+  /** The period title; a skeleton bar while the date is unknown. */
+  title: ReactNode;
   view: CalendarView;
   show: CalendarShow;
   showOptions: CalendarShow[];
@@ -122,7 +123,7 @@ export function BoardCalendarToolbar({
         Today
       </Button>
       <span className="hidden flex-1 md:block" />
-      <label className="relative block min-w-0 max-md:order-95 max-md:flex-1 md:w-32 min-[90rem]:w-40">
+      <label className="relative block min-w-0 max-md:order-95 max-md:flex-1 md:w-28 min-[90rem]:w-40">
         <span className="sr-only">Search events</span>
         <Search
           aria-hidden="true"
@@ -142,7 +143,7 @@ export function BoardCalendarToolbar({
         variant="segmented"
         multiple={false}
         value={[view]}
-        className="gap-0.5 p-0.5 max-md:order-90 max-md:w-full md:w-auto"
+        className="gap-1 p-1 max-md:order-90 max-md:w-full md:w-auto"
         onValueChange={(selection) => {
           const next = VIEWS.find((option) => option.value === selection[0]);
           if (next) onView(next.value);
@@ -152,7 +153,7 @@ export function BoardCalendarToolbar({
           <ToggleGroupItem
             key={option.value}
             value={option.value}
-            className="px-3 text-sm whitespace-nowrap md:flex-none xl:px-2.5"
+            className="px-3 text-sm whitespace-nowrap md:flex-none xl:px-2"
           >
             {option.label}
           </ToggleGroupItem>

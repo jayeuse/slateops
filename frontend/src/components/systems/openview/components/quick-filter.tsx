@@ -36,6 +36,8 @@ type QuickFilterChoice = { id: string; label: string; count: number };
 export type QuickFilterCounts = {
   choices: QuickFilterChoice[];
   total: number | null;
+  /** The first counts read; the strip holds its row with pills meanwhile. */
+  pending: boolean;
 };
 
 /**
@@ -83,15 +85,20 @@ export function useQuickFilterCounts({
     placeholderData: keepPreviousData,
   });
   const items = enabled ? (counts.data?.items ?? []) : [];
+  const pending = enabled && items.length === 0 && counts.isPending;
   return {
     choices: items.flatMap((item) =>
       item.key === null
         ? []
         : [{ id: item.key, label: item.label, count: item.recordCount }],
     ),
-    total: counts.data?.pagination.hasMore
+    // No total until the first counts land: "All 0" would assert a count.
+    total: pending
       ? null
-      : items.reduce((sum, item) => sum + item.recordCount, 0),
+      : counts.data?.pagination.hasMore
+        ? null
+        : items.reduce((sum, item) => sum + item.recordCount, 0),
+    pending,
   };
 }
 
@@ -132,7 +139,7 @@ export function QuickFilter({
     >
       <ToggleGroupItem
         value={ALL}
-        className="flex-none gap-1.5 text-sm whitespace-nowrap"
+        className="flex-none gap-2 text-sm whitespace-nowrap"
       >
         All
         {total === null ? null : (
@@ -145,7 +152,7 @@ export function QuickFilter({
         <ToggleGroupItem
           key={choice.id}
           value={choice.id}
-          className="flex-none gap-1.5 text-sm whitespace-nowrap"
+          className="flex-none gap-2 text-sm whitespace-nowrap"
         >
           {choice.label}
           <span className="text-muted-foreground font-normal tabular-nums">

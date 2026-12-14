@@ -84,7 +84,7 @@ function StartCards({
 }) {
   const presets = getRulePresets({ fields: allFields, targets });
   const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-0.5 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2";
+    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-container border p-3 text-left focus-visible:outline-2";
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">What should this workflow do?</p>
@@ -93,7 +93,7 @@ function StartCards({
           <button
             key={preset.id}
             type="button"
-            className={cn(cardClass, "bg-card")}
+            className={cn(cardClass, "bg-popover shadow-xs")}
             onClick={() => simple.onStart(preset.id)}
           >
             <span className="text-sm font-semibold">{preset.label}</span>
@@ -104,7 +104,7 @@ function StartCards({
         ))}
         <button
           type="button"
-          className={cn(cardClass, "border-dashed")}
+          className={cn(cardClass, "bg-popover border-dashed shadow-xs")}
           onClick={() => simple.onStart("blank")}
         >
           <span className="text-sm font-semibold">Start blank</span>
@@ -204,9 +204,9 @@ export function RuleSimpleBody(
       type="button"
       aria-label={watched ? `Change field: ${watched.name}` : "Pick a field"}
       className={cn(
-        "focus-visible:outline-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 text-sm xl:min-h-9",
+        "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
         watched
-          ? "bg-card font-semibold"
+          ? "bg-popover font-semibold shadow-xs"
           : "text-action-text border-dashed font-medium",
         target && "ring-action-text/60 ring-2",
       )}
@@ -476,7 +476,7 @@ export function RuleSimpleBody(
               limit.rightMode !== "literal")
           }
         >
-          <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+          <div ref={nameContainerRef} className="flex flex-col gap-2">
             <label htmlFor={`${id}-name`} className="text-xs font-medium">
               Name
             </label>

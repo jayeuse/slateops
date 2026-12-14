@@ -126,7 +126,7 @@ function ReadOnlyBox({
       role="textbox"
       aria-readonly="true"
       aria-labelledby={labelId}
-      className="bg-muted text-foreground flex min-h-11 items-center rounded-md border px-3 text-base break-words"
+      className="bg-muted shadow-well text-foreground flex min-h-11 items-center rounded-lg border px-3 text-base break-words"
     >
       {children}
     </div>
@@ -252,7 +252,7 @@ export function SheetRowForm({
       }}
     >
       <DialogContent className="-m-4 flex max-h-[88dvh] w-[calc(100%+2rem)] max-w-none flex-col gap-0 self-end rounded-b-none p-0">
-        <header className="flex items-center gap-1 border-b py-1.5 pr-1 pl-4">
+        <header className="flex items-center gap-1 border-b py-2 pr-1 pl-4">
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-base">{title}</DialogTitle>
             <DialogDescription className="text-xs tabular-nums">
@@ -451,7 +451,7 @@ export function SheetRowForm({
               role={notice.kind === "conflict" ? "status" : "alert"}
               className={
                 notice.kind === "conflict"
-                  ? "bg-warn-tint text-foreground rounded-md p-3 text-sm"
+                  ? "bg-warn-tint border-warn-rule text-foreground rounded-lg border p-3 text-sm"
                   : "text-danger-text text-sm"
               }
             >

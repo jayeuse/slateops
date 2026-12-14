@@ -9,7 +9,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  SkeletonAvatar,
+  SkeletonFieldRow,
+  SkeletonParagraphs,
+  SkeletonText,
+} from "@/components/ui/skeleton-parts";
 import { avatarThumbnailUrl, personInitials } from "@/components/person-avatar";
 import {
   GuardedWorkspaceLink,
@@ -88,7 +93,9 @@ function ProfileContent() {
       <LoadingRegion
         loading={view.status === "loading"}
         label="Loading profile…"
-        skeleton={<ProfileSkeleton />}
+        skeleton={
+          <ProfileSkeleton own={view.status === "loading" ? view.own : false} />
+        }
         // Pass the frame's height to the facts column, which scrolls alone.
         className="flex min-h-0 flex-1 flex-col *:flex *:min-h-0 *:flex-1 *:flex-col"
       >
@@ -164,8 +171,8 @@ function ProfileFrame({ children }: { children?: ReactNode }) {
         aria-hidden="true"
         data-slot="profile-band"
         className={cn(
-          "border-border h-24 shrink-0 bg-(--surface-sunken) md:h-30",
-          inShell ? "border-b" : "rounded-[var(--radius)] border",
+          "border-border shadow-well h-24 shrink-0 bg-(--surface-sunken) md:h-30",
+          inShell ? "border-b" : "rounded-container border",
         )}
       />
       {children}
@@ -173,12 +180,42 @@ function ProfileFrame({ children }: { children?: ReactNode }) {
   );
 }
 
-function ProfileSkeleton() {
+function ProfileSkeleton({ own }: { own: boolean }) {
   return (
-    <div className="flex flex-col gap-3 px-4 sm:px-5 xl:px-7">
-      <Skeleton className="-mt-12 size-24 rounded-full" />
-      <Skeleton className="h-7 w-48" />
-      <Skeleton className="h-4 w-36" />
+    <div className="slim-ui flex min-h-0 flex-1 flex-col gap-5 px-4 pb-6 text-sm sm:px-5 xl:grid xl:grid-cols-[18.75rem_minmax(0,1fr)] xl:gap-8 xl:px-7">
+      <section
+        aria-hidden="true"
+        aria-label="Profile"
+        className="-mt-12 flex min-w-0 flex-col items-start"
+      >
+        <SkeletonAvatar size={96} className="ring-background ring-4" />
+        <div className="mt-3 w-full">
+          <SkeletonText size="title" width={192} />
+        </div>
+        <div className="mt-1">
+          <SkeletonText size="label" width={144} seed={3} />
+        </div>
+        {own ? (
+          <div inert className="mt-4 flex min-w-0">
+            <Button asChild variant="secondary" className="min-h-11">
+              <GuardedWorkspaceLink href={"/settings" as Route}>
+                <UserCog aria-hidden="true" />
+                Account settings
+              </GuardedWorkspaceLink>
+            </Button>
+          </div>
+        ) : null}
+      </section>
+      <div className="flex min-h-0 max-w-[47.5rem] flex-col gap-4 xl:overflow-y-auto xl:pt-6">
+        <ProfilePanel id="profile-about" title="About">
+          <SkeletonFieldRow rows={2} seed={7} />
+        </ProfilePanel>
+        <ProfilePanel id="profile-bio" title="Bio">
+          <div className="max-w-[65ch] px-4 pt-3 pb-4">
+            <SkeletonParagraphs paragraphs={[3.75, 2.55]} seed={11} />
+          </div>
+        </ProfilePanel>
+      </div>
     </div>
   );
 }
@@ -207,12 +244,12 @@ function ProfileDetails({
         <h1
           id="profile-name"
           data-slot="page-title"
-          className="mt-3.5 text-2xl leading-8 font-semibold tracking-[-0.02em] wrap-anywhere"
+          className="mt-3 text-2xl leading-8 font-semibold tracking-[-0.02em] wrap-anywhere"
         >
           {profile.displayName}
         </h1>
         {profile.jobTitle?.trim() ? (
-          <p className="text-muted-foreground mt-0.5 wrap-anywhere">
+          <p className="text-muted-foreground mt-1 wrap-anywhere">
             {profile.jobTitle}
           </p>
         ) : null}
@@ -233,14 +270,14 @@ function ProfileDetails({
                 {about.map((row) => (
                   <div
                     key={row.label}
-                    className="border-border grid min-h-14 grid-cols-1 content-center gap-y-0.5 border-b px-4 py-2 last:border-b-0 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)] md:items-center md:gap-x-4 md:py-1"
+                    className="border-border grid min-h-14 grid-cols-1 content-center gap-y-1 border-b px-4 py-2 last:border-b-0 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)] md:items-center md:gap-x-4 md:py-1"
                   >
                     <dt className="text-muted-foreground text-sm">
                       {row.label}
                     </dt>
                     <dd className="min-w-0 wrap-anywhere">
                       {"groups" in row ? (
-                        <ul className="flex flex-wrap gap-1.5 py-1">
+                        <ul className="flex flex-wrap gap-2 py-1">
                           {row.groups.map((group) => (
                             <li key={group.id}>
                               <Badge variant="secondary">{group.name}</Badge>
@@ -280,7 +317,7 @@ function ProfileDetails({
           ) : null}
           {bio ? (
             <ProfilePanel id="profile-bio" title="Bio">
-              <p className="max-w-[65ch] px-4 pt-3 pb-3.5 wrap-anywhere whitespace-pre-wrap">
+              <p className="max-w-[65ch] px-4 pt-3 pb-4 wrap-anywhere whitespace-pre-wrap">
                 {bio}
               </p>
             </ProfilePanel>
@@ -303,7 +340,7 @@ function ProfilePanel({
   return (
     <section
       aria-labelledby={id}
-      className="bg-card border-border shrink-0 rounded-[var(--radius)] border"
+      className="bg-card shadow-card border-border rounded-container shrink-0 border"
     >
       <div className="border-border flex min-h-10 items-center border-b px-4 py-2">
         <h2

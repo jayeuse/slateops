@@ -32,7 +32,7 @@ export function ComboboxInput({ className, ...props }: Primitive.Input.Props) {
       {...props}
       className={cn(
         // 16px below 768px, so iOS Safari does not zoom on focus (PD56).
-        "border-input bg-background focus-visible:outline-ring h-10 w-full rounded-[var(--radius)] border px-3 text-base focus-visible:outline-2 md:text-sm",
+        "border-input bg-muted shadow-well focus-visible:outline-ring rounded-concentric h-10 w-full border px-3 text-base [--r-inset:8px] [--r-parent:var(--radius-container)] focus-visible:outline-2 md:text-sm",
         className,
       )}
     />
@@ -55,7 +55,7 @@ export function ComboboxContent({
         <Primitive.Popup
           {...props}
           data-slot="combobox-popup"
-          className="bg-popover text-popover-foreground border-border overlay-motion flex max-h-[min(20rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] flex-col gap-2 overflow-y-auto rounded-[var(--radius)] border p-2 shadow-md"
+          className="bg-popover text-popover-foreground border-border overlay-motion rounded-container flex max-h-[min(20rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] flex-col gap-2 overflow-y-auto border p-2 shadow-md"
         >
           {children}
         </Primitive.Popup>
@@ -73,7 +73,7 @@ export function ComboboxItem({
     <Primitive.Item
       {...props}
       className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none data-disabled:opacity-50",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground rounded-concentric flex cursor-default items-center gap-2 px-2 py-2 text-sm outline-none [--r-inset:8px] [--r-parent:var(--radius-container)] data-disabled:opacity-50",
         className,
       )}
     >

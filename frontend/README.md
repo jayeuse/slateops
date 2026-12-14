@@ -75,9 +75,11 @@ visual treatment.
   `text-muted-foreground`, `border-border`, `ring-ring`, `bg-primary`, and
   `bg-destructive`. Every surface must remain readable in both `:root` and
   `.dark`.
-- The default radius is `--radius` (`0.65rem`); use the derived
-  `--radius-sm`, `--radius-md`, and `--radius-lg` tokens instead of inventing
-  per-screen radii. The appearance settings can change this token at runtime.
+- The default radius is `--radius` (`0.5rem` in Slate; each look sets its own);
+  use the derived `--radius-sm`, `--radius-md`, and `--radius-lg` tokens, and
+  `--radius-container` (cards, menus) and `--radius-overlay` (dialogs, sheets)
+  with the `rounded-container`, `rounded-overlay`, and `rounded-concentric`
+  utilities, instead of inventing per-screen radii.
 - Comfortable density uses `--density-space: 1rem` and
   `--density-control-height: 2.5rem`; compact density uses `0.75rem` and
   `2.25rem`. Touch-oriented actions and shared search controls use a minimum

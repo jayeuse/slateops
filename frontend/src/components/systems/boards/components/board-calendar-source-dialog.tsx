@@ -121,7 +121,7 @@ export function BoardCalendarSourceDialog({
             void add();
           }}
         >
-          <Field className="gap-1.5">
+          <Field className="gap-2">
             <FieldLabel htmlFor="board-calendar-source-module">
               Module
             </FieldLabel>
@@ -145,7 +145,7 @@ export function BoardCalendarSourceDialog({
               ))}
             </NativeSelect>
           </Field>
-          <Field className="gap-1.5">
+          <Field className="gap-2">
             <FieldLabel htmlFor="board-calendar-source-field">
               Date field
             </FieldLabel>

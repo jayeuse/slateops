@@ -99,7 +99,7 @@ export function MessageReportFields({
 }) {
   return (
     <>
-      <Card className="w-full">
+      <Card className="bg-popover w-full shadow-xs">
         <CardHeader>
           <CardTitle>Reported message</CardTitle>
         </CardHeader>
@@ -185,7 +185,7 @@ export function OutboxFields({
           key={schedule.id}
           role="group"
           aria-label={`Scheduled message: ${schedule.request.body}`}
-          className="w-full"
+          className="bg-popover w-full shadow-xs"
         >
           <CardHeader>
             <CardTitle>Scheduled message</CardTitle>
@@ -215,6 +215,7 @@ export function OutboxFields({
                 }
               >
                 <Button
+                  variant="outline"
                   disabled={dirty || !region || schedule.status !== "pending"}
                   onClick={() => {
                     onSelectSchedule(schedule);
@@ -320,7 +321,7 @@ export function OutboxFields({
           </Button>
           {dirty && <Alert>Save your changes before previewing.</Alert>}
           {preview && selectedSchedule && (
-            <Card className="w-full">
+            <Card className="bg-popover w-full shadow-xs">
               <CardHeader>
                 <CardTitle>Scheduled message preview</CardTitle>
                 <CardDescription>

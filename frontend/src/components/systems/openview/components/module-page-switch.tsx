@@ -74,7 +74,10 @@ export function ModulePageSwitch({
     <nav
       aria-label={`${moduleName} page`}
       data-slot="tabs-list"
-      className={cn(list, "max-sm:flex-wrap")}
+      className={cn(
+        list,
+        automationsHref ? "max-sm:grid max-sm:grid-cols-2" : "max-sm:flex-wrap",
+      )}
     >
       {tab("Records", recordsHref, recordCount, view === "records")}
       {tab("Reports", reportsHref, reportCount, view === "reports")}

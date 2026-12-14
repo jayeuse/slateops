@@ -163,7 +163,7 @@ export function ChartFilterControls({
         return (
           <div
             key={filter.id}
-            className="bg-muted/30 grid gap-3 rounded-[var(--radius)] p-3 sm:grid-cols-2 lg:grid-cols-4"
+            className="bg-muted shadow-well rounded-concentric grid gap-3 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)] sm:grid-cols-2 lg:grid-cols-4"
           >
             <Field>
               <FieldLabel htmlFor={`chart-filter-${filter.id}-field`}>

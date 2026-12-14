@@ -111,7 +111,7 @@ export function CalendarList({
             <Button
               type="button"
               variant="ghost"
-              className="text-muted-foreground min-h-11 justify-start self-start px-1.5 xl:min-h-7"
+              className="text-muted-foreground min-h-11 justify-start self-start px-2 xl:min-h-7"
               onClick={actions.onAddSource}
             >
               <Plus data-icon="inline-start" /> Add record source
@@ -138,7 +138,7 @@ function CalendarGroup({
 }) {
   const headingId = useId();
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       <h2
         id={headingId}
         className="text-muted-foreground flex items-center justify-between px-1 pb-1 text-xs font-medium"
@@ -172,7 +172,7 @@ function CalendarListItem({
   const failed = status === "error";
   const shown = !actions.hidden.has(row.id);
   return (
-    <li className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-md px-1 xl:min-h-8">
+    <li className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-lg px-1 xl:min-h-8">
       <Checkbox
         id={checkboxId}
         checked={shown}
@@ -396,7 +396,7 @@ export function MiniMonth({
             onKeyDown={(event) => moveFocus(event, date)}
             onFocus={() => setFocusDay(date)}
             className={cn(
-              "hover:over-tint-hover focus-visible:outline-ring grid h-[26px] place-items-center rounded-sm outline-none focus-visible:outline-2",
+              "hover:over-tint-hover focus-visible:outline-ring grid h-6 place-items-center rounded-sm outline-none focus-visible:outline-2",
               monthOf(date) !== monthOf(shown) && "text-muted-foreground",
               highlight.includes(date) && "bg-accent rounded-none",
               date === today &&
@@ -442,7 +442,7 @@ export function CalendarsPopover({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-2.5"
+            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-2"
             aria-label={name}
             title={name}
           />
@@ -453,7 +453,7 @@ export function CalendarsPopover({
         {hidden ? (
           <span
             aria-hidden="true"
-            className="bg-action-tint text-action-text inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums"
+            className="bg-action-tint text-action-text inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums"
           >
             {hidden}
           </span>

@@ -193,7 +193,7 @@ function ConflictNotice({
           <p role="status">Checking the latest version…</p>
         ) : null}
         {conflict.status === "ready" && latest?.event ? (
-          <details className="rounded-md border p-3 text-sm">
+          <details className="rounded-lg border p-3 text-sm">
             <summary className="min-h-11 cursor-pointer py-2 font-medium xl:min-h-8 xl:py-1">
               Review the latest saved event
             </summary>

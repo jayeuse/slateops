@@ -35,7 +35,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { personCardOptions } from "@/components/profile/adapters/profile-queries";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
@@ -69,6 +68,7 @@ import {
   type PresencePerson,
 } from "./sheet-presence-avatars";
 import { useSheetPresence } from "./use-sheet-presence";
+import { SheetPageSkeleton } from "./openview-sheet-skeletons";
 import { presenceOutlines } from "../domain/sheet-presence";
 import type { SaveResult } from "./sheet-row-form";
 import { SheetHeaderActions } from "./sheet-header-actions";
@@ -168,19 +168,7 @@ function SheetNotFound() {
 }
 
 function SheetLoading() {
-  return (
-    <div
-      className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:px-5 sm:py-6"
-      aria-busy="true"
-    >
-      <span role="status" className="sr-only">
-        Loading the sheet…
-      </span>
-      <Skeleton className="h-9 w-64" />
-      <Skeleton className="h-5 w-96 max-w-full" />
-      <Skeleton className="min-h-0 w-full flex-1" />
-    </div>
-  );
+  return <SheetPageSkeleton />;
 }
 
 function AccessChip({
@@ -208,10 +196,10 @@ function AccessChip({
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium",
+        "inline-flex min-h-6 items-center gap-2 rounded-full px-3 text-xs font-medium",
         role === "open"
           ? "bg-warn-tint text-warn-text"
-          : "bg-muted text-muted-foreground",
+          : "bg-accent text-accent-foreground",
       )}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -224,7 +212,7 @@ function AccessChip({
 function OpenLine({ sheet }: { sheet: WorksheetDetail }) {
   const organization = useSheetOrganizationName();
   return (
-    <p className="mt-1.5 max-w-3xl text-sm">{openLine(sheet, organization)}</p>
+    <p className="mt-2 max-w-3xl text-sm">{openLine(sheet, organization)}</p>
   );
 }
 
@@ -869,7 +857,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         {!canEdit ? null : conflict ? (
           <span
             role="status"
-            className="text-warn-text ml-auto inline-flex items-center gap-1.5 text-sm"
+            className="text-warn-text ml-auto inline-flex items-center gap-2 text-sm"
           >
             <AlertTriangle aria-hidden="true" className="size-4" />1 change not
             saved
@@ -877,7 +865,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         ) : (
           <span
             role="status"
-            className="text-muted-foreground ml-auto inline-flex items-center gap-1.5 text-sm max-sm:hidden"
+            className="text-muted-foreground ml-auto inline-flex items-center gap-2 text-sm max-sm:hidden"
           >
             <Check aria-hidden="true" className="size-4" />
             {savingCount > 0 ? "Saving…" : "Saved"}

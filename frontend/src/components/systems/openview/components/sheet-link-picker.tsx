@@ -90,7 +90,7 @@ export function PickerFrame({
           onChange={(event) => onType(event.target.value)}
           autoFocus
         />
-        <div className="flex max-h-72 flex-col overflow-y-auto rounded-md border">
+        <div className="bg-popover rounded-container flex max-h-72 flex-col overflow-y-auto border shadow-xs">
           {choices.length > 0 ? (
             <ul className="flex flex-col">
               {choices.map((choice) => (

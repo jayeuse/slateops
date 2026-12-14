@@ -69,13 +69,13 @@ export function PendingInvitationList({
   }
 
   return (
-    <ul className="divide-border border-border bg-card divide-y rounded-lg border">
+    <ul className="divide-border border-card-edge bg-card rounded-container shadow-card divide-y border">
       {invitations.map((invitation) => (
         <li key={invitation.id} className="space-y-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-medium wrap-anywhere">{invitation.name}</p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 {roleLabels[invitation.role]} ·{" "}
                 {expiryLabel(invitation.expiresAt)}
               </p>
@@ -171,7 +171,7 @@ export function OrganizationGate({
       className="w-full max-w-lg px-6 py-8"
       aria-labelledby="organization-gate-title"
     >
-      <div className="bg-muted text-muted-foreground mb-5 grid size-11 place-items-center rounded-full">
+      <div className="bg-accent text-accent-foreground mb-5 grid size-11 place-items-center rounded-full">
         <Building2 aria-hidden="true" className="size-5" />
       </div>
       <h1
@@ -203,7 +203,7 @@ export function OrganizationGate({
           <h2 data-slot="section-title" className="text-sm font-semibold">
             Your organizations
           </h2>
-          <ul className="divide-border border-border bg-card divide-y rounded-lg border">
+          <ul className="divide-border border-card-edge bg-card rounded-container shadow-card divide-y border">
             {memberships.map((organization) => (
               <li key={organization.orgId}>
                 <button
@@ -249,8 +249,11 @@ export function OrganizationGate({
             disabled={opening !== null}
           />
         ) : (
-          <div className="border-border text-muted-foreground flex items-start gap-3 rounded-lg border border-dashed px-4 py-3 text-sm">
-            <MailOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <div className="border-border text-muted-foreground rounded-container flex items-start gap-3 border border-dashed px-4 py-3 text-sm">
+            <MailOpen
+              aria-hidden="true"
+              className="size-4 shrink-0 translate-y-0.5"
+            />
             <p>
               No pending invitations. When an organization invites this account,
               the invitation appears here.

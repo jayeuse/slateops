@@ -219,11 +219,11 @@ export function PersonTemporaryPassword({
                   {sources.map((choice) => (
                     <label
                       key={choice.value}
-                      className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 xl:min-h-8 xl:py-1.5"
+                      className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 xl:min-h-8 xl:py-1"
                     >
                       <RadioGroupItem
                         value={choice.value}
-                        className="mt-0.5"
+                        className="mt-1"
                         aria-labelledby={`${id}-${choice.value}`}
                         aria-describedby={`${id}-${choice.value}-line`}
                       />

@@ -15,7 +15,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import {
   accessNavigationFor,
@@ -91,10 +91,20 @@ function AdministratorContacts({ userId }: { userId: string }) {
       loading={!contacts}
       label="Loading administrator contacts…"
       skeleton={
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-3/4" />
-          <Skeleton className="h-5 w-1/2" />
-        </div>
+        <dl aria-hidden="true" className="space-y-3 text-sm">
+          {(["Email", "Phone"] as const).map((label, index) => (
+            <div key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="mt-1">
+                <SkeletonText
+                  size="label"
+                  seed={7 + index}
+                  width={skeletonWidth(7 + index, 0, 120, 200)}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
       }
     >
       {contacts && !email && !phone ? (
@@ -231,16 +241,16 @@ export function HelpPanel() {
                 {/* For everyone: the header search panel (DR-9.6). */}
                 <div className="space-y-1">
                   <dt className="font-medium">{searchWorkspace.label}</dt>
-                  <dd className="text-muted-foreground flex flex-wrap items-center gap-1.5">
-                    <kbd className="bg-muted rounded border px-1.5 py-0.5 text-xs">
+                  <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
+                    <kbd className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs">
                       {`${searchWorkspace.modifier} + ${searchWorkspace.key.toUpperCase()}`}
                     </kbd>
                   </dd>
                 </div>
                 <div className="space-y-1">
                   <dt className="font-medium">{switchConversation.label}</dt>
-                  <dd className="text-muted-foreground flex flex-wrap items-center gap-1.5">
-                    <kbd className="bg-muted rounded border px-1.5 py-0.5 text-xs">
+                  <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
+                    <kbd className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs">
                       {`${switchConversation.modifier} + ${switchConversation.key.toUpperCase()}`}
                     </kbd>
                     <span className="text-xs">in OpenComms</span>
@@ -260,11 +270,11 @@ export function HelpPanel() {
                     .map((shortcut) => (
                       <div key={shortcut.label} className="space-y-1">
                         <dt className="font-medium">{shortcut.label}</dt>
-                        <dd className="text-muted-foreground flex flex-wrap gap-1.5">
+                        <dd className="text-muted-foreground flex flex-wrap gap-2">
                           {sandboxShortcutKeys(shortcut).map((keys) => (
                             <kbd
                               key={keys}
-                              className="bg-muted rounded border px-1.5 py-0.5 text-xs"
+                              className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs"
                             >
                               {keys}
                             </kbd>

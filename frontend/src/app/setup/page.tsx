@@ -29,7 +29,7 @@ export default function SetupPage() {
           deployment, then return here to sign in.
         </p>
         <Alert variant="warning" className="mt-8 flex gap-3">
-          <CircleAlert className="mt-0.5 shrink-0" size={18} />
+          <CircleAlert className="mt-1 shrink-0" size={18} />
           <div>
             <p className="font-semibold">This is a deployment prerequisite</p>
             <p className="mt-1">
@@ -52,7 +52,7 @@ export default function SetupPage() {
               applies the schema, and the identity bootstrap creates the first
               administrator.
             </p>
-            <pre className="bg-muted text-foreground mt-4 overflow-x-auto rounded-md p-4 text-xs leading-6">
+            <pre className="bg-muted text-foreground shadow-well rounded-concentric mt-4 overflow-x-auto border p-4 text-xs leading-6 [--r-inset:24px] [--r-parent:var(--radius-container)]">
               # Follow the platform setup guide for your installation # or
               development environment.
             </pre>

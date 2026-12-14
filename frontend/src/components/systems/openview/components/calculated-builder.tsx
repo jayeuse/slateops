@@ -10,7 +10,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SelectShellSkeleton } from "./openview-sheet-skeletons";
 import {
   BUILDER_AGGREGATE_OPTIONS,
   BUILDER_OPERATOR_OPTIONS,
@@ -170,7 +170,7 @@ export function OperandPicker({
           fieldSlot
         ) : operand.kind === "field" ? (
           fieldsLoading ? (
-            <Skeleton className="h-11 w-full rounded-[var(--radius)] xl:h-9" />
+            <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
           ) : fieldsError ? (
             <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
               <span>Fields could not load.</span>
@@ -430,7 +430,7 @@ export function CalculatedBuilder({
         <div
           role="group"
           aria-labelledby={examplesLabelId}
-          className="flex flex-col gap-1.5"
+          className="flex flex-col gap-2"
         >
           <span
             id={examplesLabelId}
@@ -438,7 +438,7 @@ export function CalculatedBuilder({
           >
             Start from an example:
           </span>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {examplePresets.map((preset) => (
               <Button
                 key={preset.id}
@@ -447,7 +447,7 @@ export function CalculatedBuilder({
                 size="sm"
                 disabled={disabled}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -492,7 +492,7 @@ export function CalculatedBuilder({
 
       {draft.kind === "lookup" ? (
         fieldsLoading ? (
-          <Skeleton className="h-11 w-full rounded-[var(--radius)] xl:h-9" />
+          <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
         ) : fieldsError ? (
           <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
             <span>Fields could not load.</span>
@@ -513,7 +513,7 @@ export function CalculatedBuilder({
             {moduleName} has no single-valued linked records yet.
           </p>
         ) : (
-          <div className="bg-muted/30 grid grid-cols-1 gap-2 rounded-[var(--radius)] border p-3 sm:grid-cols-2">
+          <div className="bg-popover rounded-container grid grid-cols-1 gap-2 border p-3 shadow-xs sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label
                 htmlFor={`${id}-lookup-link`}
@@ -576,11 +576,11 @@ export function CalculatedBuilder({
           </div>
         )
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           <div
             role="group"
             aria-label="Start with"
-            className="bg-muted/30 flex flex-col gap-2 rounded-[var(--radius)] border p-3"
+            className="bg-popover rounded-container flex flex-col gap-2 border p-3 shadow-xs"
           >
             <span className="text-muted-foreground text-xs font-medium">
               Start with
@@ -604,7 +604,7 @@ export function CalculatedBuilder({
               key={step.key}
               role="group"
               aria-label={`Step ${index + 1}`}
-              className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3"
+              className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
             >
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
                 <div className="flex flex-col gap-1">
@@ -713,12 +713,9 @@ export function CalculatedBuilder({
         <p
           id={`${id}-refusal`}
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{refusal}</span>
         </p>
       ) : null}

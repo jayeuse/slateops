@@ -117,7 +117,7 @@ export function SheetRenameDialog({ sheet, onClose, onGone }: Props) {
           <DialogHeader>
             <DialogTitle>Rename sheet</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <label htmlFor={`${id}-name`} className="text-sm font-medium">
               Name
             </label>

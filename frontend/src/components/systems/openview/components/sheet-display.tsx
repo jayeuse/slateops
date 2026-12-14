@@ -75,7 +75,7 @@ export function SheetAccess({
   short?: boolean;
 }) {
   return (
-    <span className="text-muted-foreground inline-flex min-w-0 items-center gap-1.5">
+    <span className="text-muted-foreground inline-flex min-w-0 items-center gap-2">
       <AccessIcon sheet={sheet} />
       <span className="truncate">
         {short ? shortAccessWords(sheet) : sheetAccessWords(sheet)}
@@ -161,7 +161,7 @@ export function SheetName({
     </>
   );
   const className =
-    "inline-flex max-w-full min-w-0 items-center gap-2.5 font-medium";
+    "inline-flex max-w-full min-w-0 items-center gap-3 font-medium";
   if (!link) return <span className={className}>{content}</span>;
   const linkClass = cn(
     className,

@@ -33,7 +33,7 @@ export type ExpressionEditorProps = {
 };
 
 const CHIP_BUTTON_CLASS =
-  "bg-muted hover:bg-accent focus-visible:outline-ring min-h-11 min-w-11 rounded-sm px-3 text-xs outline-offset-1 focus-visible:outline-2 xl:min-h-6 xl:min-w-0 xl:px-2";
+  "bg-accent text-accent-foreground hover:over-tint-hover focus-visible:outline-ring min-h-11 min-w-11 rounded-md px-3 text-xs outline-offset-1 focus-visible:outline-2 xl:min-h-6 xl:min-w-0 xl:px-2";
 
 const SHARED_TEXTAREA_CLASS =
   "font-mono col-start-1 row-start-1 w-full min-h-16 rounded-[var(--radius)] border px-3 py-2 text-base break-words whitespace-pre-wrap md:text-sm";
@@ -149,7 +149,7 @@ export function ExpressionEditor({
   const describedBy = refusal ? `${id}-result ${id}-refusal` : `${id}-result`;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={`${id}-expression`} className="text-xs font-medium">
         {label}
       </label>
@@ -190,12 +190,9 @@ export function ExpressionEditor({
         <p
           id={`${id}-refusal`}
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{refusal}</span>
         </p>
       ) : null}

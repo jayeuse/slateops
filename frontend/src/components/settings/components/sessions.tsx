@@ -20,11 +20,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   sessionLoadErrorMessage,
   type AccountSecurity,
 } from "../hooks/use-account-security";
+import { SessionsListSkeleton } from "./loading-skeletons";
 import { endSessionTitle, sessionRowWords } from "../domain/sessions";
 import type { SettingsRegion } from "../hooks/use-settings-region";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -51,15 +51,10 @@ export function Sessions({
       <LoadingRegion
         loading={sessions.loading}
         label="Loading active sessions…"
-        skeleton={
-          <div aria-hidden="true" className="grid gap-1">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        }
+        skeleton={<SessionsListSkeleton rows={3} />}
       >
         {sessions.error ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3">
+          <div className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs">
             <p role="alert" className="text-destructive mr-auto text-sm">
               {sessionLoadErrorMessage(sessions.error)}
             </p>
@@ -83,7 +78,7 @@ export function Sessions({
         ) : (
           <ul
             aria-label="Active sessions"
-            className="border-border @container min-w-0 rounded-[var(--radius)] border"
+            className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
           >
             {sessions.list.map((session) => (
               <SessionRow
@@ -101,7 +96,7 @@ export function Sessions({
       {region.state === "failed" ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3"
+          className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs"
         >
           <span className="text-destructive mr-auto text-sm">
             {region.display
@@ -195,12 +190,12 @@ function SessionRow({
       ? "Loading organization date settings…"
       : words.active;
   return (
-    <li className="border-border flex min-h-14 min-w-0 items-center gap-2.5 border-b py-1.5 pr-1.5 pl-3 last:border-b-0 md:min-h-10 md:py-0">
+    <li className="border-border flex min-h-14 min-w-0 items-center gap-2 border-b py-2 pr-2 pl-3 last:border-b-0 md:min-h-10 md:py-0">
       <Icon
         aria-hidden="true"
         className="text-muted-foreground size-4 shrink-0"
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium" title={userAgent ?? undefined}>
             {words.device}

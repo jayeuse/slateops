@@ -270,7 +270,7 @@ export function ExportDialog({
               <legend className="mb-2 text-sm font-medium">Columns</legend>
               <ul
                 aria-label="Export columns"
-                className="divide-y rounded-[var(--radius)] border"
+                className="bg-popover rounded-concentric divide-y border shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
               >
                 {orderedFields.map((field, index) => (
                   <li

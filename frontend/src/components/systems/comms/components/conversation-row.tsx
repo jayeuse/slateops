@@ -29,7 +29,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
       <Badge
         variant="secondary"
         aria-label={`${countLabel(row.mention_count)} ${row.mention_count === 1 ? "mention" : "mentions"}`}
-        className="ml-auto"
+        className="bg-accent ml-auto"
       >
         {countLabel(row.mention_count)}
       </Badge>
@@ -39,7 +39,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
     <Badge
       variant="secondary"
       aria-label={`${countLabel(row.unread_count)} unread`}
-      className="ml-auto"
+      className="bg-accent ml-auto"
     >
       {countLabel(row.unread_count)}
     </Badge>
@@ -241,7 +241,10 @@ export function ConversationRow({
                     />
                     <span className="truncate">{title}</span>
                     {thread.resolved && (
-                      <Badge variant="secondary" className="ml-auto shrink-0">
+                      <Badge
+                        variant="secondary"
+                        className="bg-accent ml-auto shrink-0"
+                      >
                         Resolved
                       </Badge>
                     )}

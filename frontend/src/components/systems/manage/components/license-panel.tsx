@@ -18,9 +18,13 @@ import {
   licenseStateWords,
   limitRows,
 } from "../domain/license-rules";
+import {
+  FactRowsSkeleton,
+  LicenseLimitsSkeleton,
+} from "./manage-loading-skeletons";
 
 const rowClassName =
-  "grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)]";
+  "grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]";
 
 /**
  * The edition (spec editions.md ED-10): what this installation runs, its use
@@ -69,7 +73,7 @@ export function LicensePanel() {
   return (
     <section
       aria-labelledby="manage-license-heading"
-      className="bg-card border-border min-w-0 shrink-0 rounded-[var(--radius)] border"
+      className="bg-card border-card-edge shadow-card rounded-container min-w-0 shrink-0 border"
     >
       <div className="border-border flex min-h-14 flex-wrap items-center gap-x-2 border-b px-4 py-2">
         <h2
@@ -95,19 +99,27 @@ export function LicensePanel() {
           <Alert
             role={message.kind === "error" ? "alert" : "status"}
             variant={message.kind === "error" ? "destructive" : "default"}
-            className="my-1.5"
+            className="my-2"
           >
             {message.text}
           </Alert>
         ) : null}
         {license.isError ? (
-          <Alert role="alert" variant="destructive" className="my-1.5">
+          <Alert role="alert" variant="destructive" className="my-2">
             The edition could not be loaded. Try again.
           </Alert>
         ) : !status ? (
-          <p role="status" className="text-muted-foreground py-1.5 text-sm">
-            Loading the edition…
-          </p>
+          <div className="py-2">
+            <span role="status" className="sr-only">
+              Loading the edition…
+            </span>
+            <FactRowsSkeleton
+              labels={["Edition", "License"]}
+              seed={251}
+              rowClassName={rowClassName}
+            />
+            <LicenseLimitsSkeleton />
+          </div>
         ) : (
           <>
             <dl className="grid min-w-0 text-sm">
@@ -134,13 +146,13 @@ export function LicensePanel() {
               </caption>
               <thead>
                 <tr className="text-muted-foreground text-left">
-                  <th scope="col" className="py-1.5 font-normal">
+                  <th scope="col" className="py-2 font-normal">
                     Item
                   </th>
-                  <th scope="col" className="py-1.5 text-right font-normal">
+                  <th scope="col" className="py-2 text-right font-normal">
                     Used
                   </th>
-                  <th scope="col" className="py-1.5 text-right font-normal">
+                  <th scope="col" className="py-2 text-right font-normal">
                     Limit
                   </th>
                 </tr>
@@ -148,19 +160,19 @@ export function LicensePanel() {
               <tbody>
                 {limitRows(status).map((row) => (
                   <tr key={row.limit} className="border-border border-t">
-                    <th scope="row" className="py-1.5 text-left font-normal">
+                    <th scope="row" className="py-2 text-left font-normal">
                       {row.label}
                     </th>
                     <td
                       className={
                         row.full
-                          ? "text-destructive py-1.5 text-right tabular-nums"
-                          : "py-1.5 text-right tabular-nums"
+                          ? "text-destructive py-2 text-right tabular-nums"
+                          : "py-2 text-right tabular-nums"
                       }
                     >
                       {row.used}
                     </td>
-                    <td className="py-1.5 text-right tabular-nums">
+                    <td className="py-2 text-right tabular-nums">
                       {row.allowed}
                     </td>
                   </tr>
@@ -175,7 +187,7 @@ export function LicensePanel() {
                   aria-current={
                     edition.edition === status.edition ? "true" : undefined
                   }
-                  className="border-border aria-[current=true]:border-primary rounded-[var(--radius)] border p-3 text-sm"
+                  className="border-border bg-popover aria-[current=true]:border-primary rounded-concentric border p-3 text-sm shadow-xs"
                 >
                   <p className="font-medium">
                     {edition.name}

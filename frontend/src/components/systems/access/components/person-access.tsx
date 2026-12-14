@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonBadge, skeletonWidth } from "@/components/ui/skeleton-parts";
 
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 
@@ -31,13 +32,42 @@ import { apiErrorReference } from "@/lib/api-errors";
 // A person's effective access: per department and module, the level and the
 // groups that give it. The backend decides it; this view only names it.
 
+// One access entry per department: the mark and name, the module line, the
+// source line, and the level badge, in the list's divided card.
 function AccessSkeleton() {
   return (
-    <div className="space-y-2">
-      {Array.from({ length: 3 }, (_, index) => (
-        <Skeleton key={index} className="h-16 w-full" />
+    <ul
+      aria-hidden="true"
+      className="divide-border rounded-concentric bg-popover divide-y border px-4 shadow-xs"
+    >
+      {Array.from({ length: 2 }, (_, row) => (
+        <li
+          key={row}
+          className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+          <div className="min-w-0 space-y-2">
+            <p className="flex min-w-0 items-center gap-2">
+              <Skeleton className="size-2 shrink-0 rounded-xs" />
+              <Skeleton
+                className="h-4 min-w-0 flex-1"
+                style={{ width: skeletonWidth(3, row, 96, 180) }}
+              />
+            </p>
+            <Skeleton
+              className="h-4"
+              style={{ width: skeletonWidth(4, row, 72, 128) }}
+            />
+            <Skeleton
+              className="h-4"
+              style={{ width: skeletonWidth(5, row, 120, 220) }}
+            />
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <SkeletonBadge width={skeletonWidth(6, row, 56, 88)} />
+          </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -63,7 +93,7 @@ function AccessEntry({
   return (
     <li className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <p className="flex min-w-0 items-center gap-1.5 font-medium">
+        <p className="flex min-w-0 items-center gap-2 font-medium">
           {mark === null ? null : <DepartmentMark departmentIndex={mark} />}
           <span className="min-w-0 break-words">{row.departmentName}</span>
         </p>
@@ -234,7 +264,7 @@ export function PersonAccess({ person }: { person: AccessUser }) {
               <div className="flex items-start gap-3 rounded-lg border p-4">
                 <ShieldCheck
                   aria-hidden="true"
-                  className="text-muted-foreground mt-0.5 size-5 shrink-0"
+                  className="text-muted-foreground mt-1 size-5 shrink-0"
                 />
                 <div>
                   <p className="font-medium">Full access</p>
@@ -258,7 +288,7 @@ export function PersonAccess({ person }: { person: AccessUser }) {
               {view.rows.length ? (
                 <ul
                   aria-label="Access by department"
-                  className="divide-border divide-y rounded-lg border px-4"
+                  className="divide-border rounded-concentric bg-popover divide-y border px-4 shadow-xs"
                 >
                   {view.rows.map((row) => (
                     <AccessEntry key={row.key} row={row} position={position} />

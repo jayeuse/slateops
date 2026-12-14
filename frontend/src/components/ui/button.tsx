@@ -17,7 +17,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[color-mix(in_srgb,var(--primary)_86%,var(--ink))] aria-disabled:not-data-pending:bg-primary/50",
+          "bg-primary text-primary-foreground shadow-xs hover:bg-[color-mix(in_srgb,var(--primary)_86%,var(--ink))] aria-disabled:not-data-pending:bg-primary/50",
         secondary:
           "bg-secondary text-secondary-foreground hover:over-tint-hover aria-disabled:not-data-pending:bg-none aria-disabled:not-data-pending:text-secondary-foreground/50",
         ghost:

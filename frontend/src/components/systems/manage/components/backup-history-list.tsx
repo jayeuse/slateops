@@ -24,6 +24,7 @@ import { tintRowClassName } from "../../access/components/row-open-button";
 import { StatusWord } from "@/components/ui/status-word";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { useBackupPause } from "./backup-pause-note";
+import { BackupHistorySkeleton } from "./manage-loading-skeletons";
 
 // The list pane of Backup history (MD8), after Sandbox History: the total in
 // the head, the search with Filters (Source, Installation) and Sort, the
@@ -137,11 +138,11 @@ export function BackupHistoryList({
     <section
       aria-labelledby={`${id}-title`}
       className={cn(
-        "bg-card border-border flex min-w-0 flex-col overflow-clip rounded-[var(--radius)] border xl:min-h-0",
+        "bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-clip border xl:min-h-0",
         hidden && "hidden",
       )}
     >
-      <div className="border-border flex min-h-12 items-center gap-2.5 border-b px-4 py-2">
+      <div className="border-border flex min-h-12 items-center gap-2 border-b px-4 py-2">
         <h2
           ref={headingRef}
           id={`${id}-title`}
@@ -225,9 +226,12 @@ export function BackupHistoryList({
 
       <div className="relative min-h-0 min-w-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
         {loading ? (
-          <p role="status" className="text-muted-foreground px-4 py-3 text-sm">
-            Loading backup history…
-          </p>
+          <>
+            <span role="status" className="sr-only">
+              Loading backup history…
+            </span>
+            <BackupHistorySkeleton />
+          </>
         ) : null}
         {failure && failure !== "denied" && pause ? (
           <p className="text-muted-foreground px-4 py-3 text-sm">

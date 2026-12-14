@@ -14,6 +14,7 @@ import {
   boardActivitySentence,
   boardActivityTime,
 } from "../domain/board-settings";
+import { ActivityFeedSkeleton } from "./board-loading-skeletons";
 import { useServerBoardActivity } from "../hooks/use-server-board-activity";
 
 const PAGE_SIZE = 25;
@@ -33,7 +34,7 @@ export function ServerBoardActivityDisplay({
   const now = new Date();
   if (page.items.length === 0)
     return (
-      <div className="flex flex-col gap-1 rounded-lg border border-dashed p-5 text-sm">
+      <div className="bg-muted shadow-well border-border flex flex-col gap-1 rounded-lg border border-dashed p-5 text-sm">
         <p data-slot="empty-title" className="font-medium">
           {page.pagination.total === 0
             ? "No activity yet"
@@ -59,7 +60,7 @@ export function ServerBoardActivityDisplay({
         return (
           <li
             key={item.id}
-            className="flex min-h-14 min-w-0 items-start gap-1.5 px-3 py-2 text-sm xl:min-h-10 xl:items-center xl:py-0"
+            className="flex min-h-14 min-w-0 items-start gap-2 px-3 py-2 text-sm xl:min-h-10 xl:items-center xl:py-0"
           >
             <span className="flex h-lh shrink-0 items-center xl:h-auto">
               <StatusDot tone={tone} />
@@ -139,9 +140,7 @@ export function ServerBackedBoardActivity({
       {page ? (
         <ServerBoardActivityDisplay page={page} region={region} />
       ) : state.status === "loading" ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading activity…
-        </p>
+        <ActivityFeedSkeleton />
       ) : null}
       {page && (page.pagination.total > PAGE_SIZE || offset > 0) ? (
         <TablePagination

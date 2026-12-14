@@ -23,8 +23,9 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
+import { CardSheetSkeleton } from "./board-loading-skeletons";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { reportDone, reportError } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
@@ -142,8 +143,8 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
               </div>
               <CloseCard onClose={onClose} />
             </header>
-            <div className="p-5">
-              {state.kind === "error" ? (
+            {state.kind === "error" ? (
+              <div className="p-5">
                 <Button
                   type="button"
                   variant="outline"
@@ -152,13 +153,12 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
                 >
                   Retry
                 </Button>
-              ) : state.kind === "loading" ? (
-                <div className="flex flex-col gap-3">
-                  <Skeleton className="h-8 w-2/3" />
-                  <Skeleton className="h-24" />
-                </div>
-              ) : null}
-            </div>
+              </div>
+            ) : state.kind === "loading" ? (
+              <CardSheetSkeleton
+                kind={listed?.kind === "record" ? "record" : "objective"}
+              />
+            ) : null}
           </>
         )}
       </SheetContent>
@@ -290,7 +290,7 @@ function ReadySheet({
           the whole width (BR71). */}
       <header className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b p-5 pr-3 sm:flex-nowrap">
         <div className="order-2 min-w-0 flex-1 basis-full sm:order-none sm:basis-auto">
-          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <ListChecks aria-hidden="true" className="size-3.5" />
             Objective
           </p>
@@ -304,7 +304,7 @@ function ReadySheet({
               {cardName(card)}
             </SheetTitle>
           )}
-          <SheetDescription className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
+          <SheetDescription className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 text-sm">
             {stage ? (
               <span
                 aria-hidden="true"
@@ -332,7 +332,7 @@ function ReadySheet({
                   <Button
                     type="button"
                     variant="outline"
-                    className={cn(control, "gap-1.5")}
+                    className={cn(control, "gap-2")}
                     disabled={moving}
                   />
                 }
@@ -461,7 +461,10 @@ function ReadySheet({
                 onBusyChange={() => undefined}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">Loading files…</p>
+              <div className="flex flex-col gap-2" aria-hidden="true">
+                <SkeletonText size="label" width="60%" />
+                <SkeletonText size="label" width="40%" />
+              </div>
             )
           ) : (
             <ServerBoardAttachments
@@ -483,9 +486,10 @@ function ReadySheet({
                 refreshVersions={model.refreshVersions}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">
-                Loading linked records…
-              </p>
+              <div className="flex flex-col gap-2" aria-hidden="true">
+                <SkeletonText size="label" width="55%" />
+                <SkeletonText size="label" width="45%" />
+              </div>
             )
           ) : (
             <ServerBoardRecordLinks
@@ -538,7 +542,7 @@ function TitleField({ context }: { context: CardFieldContext }) {
       aria-label="Card title"
       rows={1}
       maxLength={200}
-      className="hover:border-input focus-visible:border-input focus-visible:outline-ring -mx-2 mt-0.5 field-sizing-content min-h-11 w-full min-w-0 resize-none overflow-hidden rounded-[var(--radius)] border border-transparent bg-transparent px-2 py-1 text-lg leading-tight font-semibold wrap-anywhere text-[color:var(--data-ink)] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed xl:min-h-9"
+      className="hover:border-input focus-visible:border-input focus-visible:outline-ring -mx-2 mt-1 field-sizing-content min-h-11 w-full min-w-0 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-2 py-1 text-lg leading-tight font-semibold wrap-anywhere text-[color:var(--data-ink)] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed xl:min-h-9"
       value={draft?.text ?? saved}
       disabled={context.model.saving === "title"}
       onChange={(event) => {

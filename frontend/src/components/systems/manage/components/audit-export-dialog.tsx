@@ -18,7 +18,7 @@ import {
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
 import { serializeCsv } from "@/lib/csv";
 
 import {
@@ -185,9 +185,13 @@ export function AuditExportDialog({
             <LoadingRegion
               loading={preview.isPending}
               label="Preparing audit export…"
-              skeleton={<Skeleton className="m-4 h-60 w-[calc(100%-2rem)]" />}
+              skeleton={
+                <div className="bg-muted shadow-well rounded-md border p-4">
+                  <SkeletonText size="caption" lines={9.5} seed={221} />
+                </div>
+              }
             >
-              <pre className="bg-muted rounded-md p-4 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">
+              <pre className="bg-muted shadow-well rounded-md border p-4 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">
                 {auditCsv(logs.slice(0, 10))}
               </pre>
             </LoadingRegion>

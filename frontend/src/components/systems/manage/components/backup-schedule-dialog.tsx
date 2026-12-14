@@ -307,7 +307,7 @@ function ScheduleRow({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-1.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-x-3">
+    <div className="grid min-w-0 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-x-3">
       <label htmlFor={id} className="text-muted-foreground text-sm">
         {label}
       </label>

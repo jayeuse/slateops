@@ -35,7 +35,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { usePeopleSearch } from "../hooks/use-people-search";
 import { ApiError } from "@/lib/api";
 import { type WorkspaceRegion } from "@/lib/date-time";
@@ -69,7 +68,10 @@ import {
   initialSecurityEventFilters as initialFilters,
   type SecurityEventFilters as Filters,
 } from "./security-events-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import {
+  SecurityEventFactsSkeleton,
+  SecurityEventsTableSkeleton,
+} from "./table-skeleton";
 import { apiErrorReference } from "@/lib/api-errors";
 
 type Detail =
@@ -407,7 +409,7 @@ export function SecurityEventsView({
         <LoadingRegion
           loading={!denied && events.isPending}
           label="Loading security events…"
-          skeleton={<TableSkeleton columns={3} />}
+          skeleton={<SecurityEventsTableSkeleton />}
           className="manage-fill"
         >
           {page && page.items.length === 0 ? (
@@ -441,7 +443,7 @@ export function SecurityEventsView({
               ) : null}
             </Empty>
           ) : page ? (
-            <div className="manage-fill bg-card flex min-w-0 flex-col overflow-hidden rounded-md border">
+            <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
               <div className="manage-scroll">
                 <div
                   aria-hidden="true"
@@ -461,7 +463,7 @@ export function SecurityEventsView({
                       className={cn(
                         openRowClassName,
                         tintRowClassName,
-                        "grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-1.5 text-sm md:grid-cols-[10rem_minmax(0,1fr)_7rem] xl:h-10 xl:min-h-10 xl:py-0",
+                        "grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-sm md:grid-cols-[10rem_minmax(0,1fr)_7rem] xl:h-10 xl:min-h-10 xl:py-1",
                       )}
                     >
                       <EventTime
@@ -565,12 +567,7 @@ export function SecurityEventsView({
               <LoadingRegion
                 loading={detail?.status === "loading"}
                 label="Loading event details…"
-                skeleton={
-                  <div className="space-y-3 py-4">
-                    <Skeleton className="h-8 w-2/3" />
-                    <Skeleton className="h-36 w-full" />
-                  </div>
-                }
+                skeleton={<SecurityEventFactsSkeleton />}
               >
                 {selectedEvent ? (
                   <SecurityEventFacts

@@ -18,6 +18,7 @@ import {
 } from "../domain/backup-rules";
 import { StatusWord } from "@/components/ui/status-word";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
+import { BackupDetailSkeleton } from "./manage-loading-skeletons";
 
 // One backup's detail (MD8), after Sandbox History: the name, status and
 // installation in the head; the facts as label-left rows; then the export
@@ -33,6 +34,7 @@ function at(
 
 export function BackupDetail({
   run,
+  loading = false,
   hidden,
   phone,
   headingRef,
@@ -43,6 +45,8 @@ export function BackupDetail({
   children,
 }: {
   run: ManageBackupRun | undefined;
+  /** The history read is running and no run is selected yet. */
+  loading?: boolean;
   /** On phones the detail hides while the list shows. */
   hidden: boolean;
   phone: boolean;
@@ -61,13 +65,20 @@ export function BackupDetail({
     return (
       <div
         className={cn(
-          "bg-card border-border @container/detail flex min-w-0 flex-col gap-4 rounded-[var(--radius)] border xl:min-h-0 xl:overflow-y-auto",
+          "bg-card border-card-edge shadow-card rounded-container @container/detail flex min-w-0 flex-col gap-4 border xl:min-h-0 xl:overflow-y-auto",
           hidden && "hidden",
         )}
       >
         {phone ? <BackButton onBack={onBack} /> : null}
         {children ? (
           <div className="p-4">{children}</div>
+        ) : loading ? (
+          <>
+            <span role="status" className="sr-only">
+              Loading backup details…
+            </span>
+            <BackupDetailSkeleton />
+          </>
         ) : (
           <Empty className="border-0 py-10">
             <EmptyHeader>
@@ -110,7 +121,7 @@ export function BackupDetail({
     <section
       aria-label="Selected backup"
       className={cn(
-        "bg-card border-border @container/detail flex min-w-0 flex-col rounded-[var(--radius)] border xl:min-h-0 xl:overflow-clip",
+        "bg-card border-card-edge shadow-card rounded-container @container/detail flex min-w-0 flex-col border xl:min-h-0 xl:overflow-clip",
         hidden && "hidden",
       )}
     >
@@ -162,7 +173,7 @@ export function BackupDetail({
             {exportReason ? (
               <p
                 id={exportReasonId}
-                className="text-muted-foreground mt-1.5 text-sm"
+                className="text-muted-foreground mt-2 text-sm"
               >
                 {exportReason}
               </p>

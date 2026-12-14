@@ -1,6 +1,15 @@
 "use client";
 import { Activity, type CSSProperties, type ReactNode } from "react";
 import {
+  ArrowLeft,
+  ChevronDown,
+  MessageSquare,
+  Pin,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
+import {
   ResizablePanelGroup,
   ResizablePanel,
   ResizableHandle,
@@ -11,10 +20,19 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert } from "@/components/ui/alert";
 import { Action } from "../../shared/components/ui";
+import {
+  CommsComposerFrame,
+  CommsConversationListSkeleton,
+  CommsMembersSkeleton,
+  CommsTimelineSkeleton,
+} from "./comms-skeletons";
+import { SkeletonBadge } from "@/components/ui/skeleton-parts";
 import { ProfilePopoverProvider } from "./floating";
 import { ConnectionBanner } from "./connection-banner";
 import { cn } from "@/lib/utils";
@@ -47,30 +65,53 @@ export function CommsSkeleton({
     >
       <div
         className={cn(
-          "bg-muted/25 min-h-0 w-full shrink-0 flex-col border-r md:flex md:w-(--comms-channel-width)",
+          "bg-card shadow-card min-h-0 w-full shrink-0 flex-col border-r md:flex md:w-(--comms-channel-width)",
           conversationFirst ? "hidden" : "flex",
         )}
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="size-9" />
+          <Button type="button" variant="ghost" disabled className="gap-1 px-2">
+            OpenComms
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </Button>
         </div>
-        <div className="border-b px-4 py-2">
-          <Skeleton className="h-4 w-48 max-w-full" />
+        <div className="border-b px-2 py-2">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled
+            className="h-11 w-full justify-start gap-2 px-2 xl:h-8"
+          >
+            <Search aria-hidden="true" className="size-4" />
+            <span className="min-w-0 truncate">Switch conversation</span>
+          </Button>
         </div>
+        <nav
+          aria-label="OpenComms views"
+          className="grid grid-cols-2 gap-1 px-2 pt-2"
+        >
+          {(["Inbox", "Activity", "Threads", "Browse channels"] as const).map(
+            (label) => (
+              <Button
+                key={label}
+                type="button"
+                variant="ghost"
+                disabled
+                className="h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8"
+              >
+                {label}
+              </Button>
+            ),
+          )}
+        </nav>
         <div className="p-3">
-          <Skeleton className="h-10 w-full" />
+          <Input
+            disabled
+            aria-label="Search conversations"
+            placeholder="Find a conversation…"
+          />
         </div>
-        <div className="flex flex-col px-2">
-          <div className="flex min-h-11 items-center px-1">
-            <Skeleton className="h-4 w-24" />
-          </div>
-          {["w-32", "w-24", "w-36", "w-28", "w-20"].map((width) => (
-            <div key={width} className="flex min-h-11 items-center px-2">
-              <Skeleton className={cn("h-4", width)} />
-            </div>
-          ))}
-        </div>
+        <CommsConversationListSkeleton seed={1} className="min-h-0 flex-1" />
       </div>
       <div className="bg-border hidden w-px shrink-0 md:block" />
       <div
@@ -79,36 +120,99 @@ export function CommsSkeleton({
           conversationFirst ? "flex" : "hidden md:flex",
         )}
       >
-        <div className="flex min-h-14 shrink-0 items-center gap-1.5 border-b px-3 py-2">
-          <Skeleton className="size-5" />
-          <Skeleton className="h-5 w-40" />
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+          <Action
+            type="button"
+            className="md:hidden"
+            size="icon"
+            variant="ghost"
+            aria-label="Conversations"
+            disabled
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+          </Action>
+          <Skeleton className="size-5 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <Skeleton className="h-4 w-40 max-w-full" />
+            <Skeleton className="hidden h-3 w-56 max-w-full lg:block" />
+          </div>
+          <Action
+            type="button"
+            variant="ghost"
+            className="sm:hidden"
+            aria-label="Details"
+            disabled
+          >
+            Details
+          </Action>
+          <span className="hidden shrink-0 sm:inline-flex">
+            <SkeletonBadge width={96} />
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled
+            aria-label="Threads"
+          >
+            <MessageSquare aria-hidden="true" className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled
+            aria-label="Pinned messages"
+          >
+            <Pin aria-hidden="true" className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled
+            aria-label="Members"
+          >
+            <Users aria-hidden="true" className="size-4" />
+          </Button>
+          <div className="order-last w-full sm:w-40 lg:w-48">
+            <Input
+              disabled
+              aria-label="Search messages"
+              placeholder="Search messages"
+              className="h-9 max-sm:min-h-11"
+            />
+          </div>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden px-2 py-4 sm:px-4">
-          {["w-3/4", "w-1/2", "w-2/3", "w-2/5"].map((width) => (
-            <div key={width} className="flex gap-3">
-              <Skeleton className="size-9 shrink-0 rounded-full" />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className={cn("h-4", width)} />
-              </div>
-            </div>
-          ))}
+        <div className="min-h-0 flex-1 overflow-hidden px-2 py-4 sm:px-4">
+          <CommsTimelineSkeleton rows={6} seed={7} />
         </div>
         <div className="shrink-0 border-t p-3">
-          <Skeleton className="h-20 w-full" />
+          <CommsComposerFrame />
         </div>
       </div>
       {members && (
         <>
           <div className="bg-border hidden w-px shrink-0 xl:block" />
-          <div className="bg-muted/15 hidden min-h-0 shrink-0 flex-col gap-4 border-l p-4 xl:flex xl:w-(--comms-member-width)">
-            <Skeleton className="h-4 w-24" />
-            {["one", "two", "three", "four"].map((id) => (
-              <div key={id} className="flex items-center gap-3">
-                <Skeleton className="size-8 shrink-0 rounded-full" />
-                <Skeleton className="h-4 w-28" />
-              </div>
-            ))}
+          <div className="bg-card shadow-card hidden min-h-0 shrink-0 flex-col gap-4 border-l p-4 xl:flex xl:w-(--comms-member-width)">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Members</h3>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                disabled
+                aria-label="Close members"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
+            <Input
+              disabled
+              aria-label="Search members"
+              placeholder="Find a member"
+            />
+            <CommsMembersSkeleton rows={5} seed={3} />
           </div>
         </>
       )}
@@ -177,7 +281,7 @@ export function CommsLayout({
     <ProfilePopoverProvider>
       <div
         ref={container}
-        className="bg-card relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <ConnectionBanner />
         {resource.data && resource.error && !resource.refreshing && (
@@ -216,7 +320,7 @@ export function CommsLayout({
           className="flex min-h-0 min-w-0 flex-1 *:flex *:min-h-0 *:min-w-0 *:flex-1"
         >
           {resource.hydrated && !resource.data && (
-            <div className="bg-card absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6">
+            <div className="bg-background absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6">
               {resource.status === "error" ? (
                 <>
                   <Alert role="alert" variant="destructive">
@@ -327,7 +431,7 @@ export function CommsLayout({
                             ? "Record"
                             : "Channel members"
                       }
-                      className="bg-muted/15 h-full min-h-0 overflow-hidden border-l"
+                      className="bg-card shadow-card h-full min-h-0 overflow-hidden border-l"
                     >
                       {right}
                     </aside>

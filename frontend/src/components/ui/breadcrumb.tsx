@@ -10,7 +10,7 @@ export function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
   return (
     <ol
       className={cn(
-        "text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm",
+        "text-muted-foreground flex flex-wrap items-center gap-2 text-sm",
         className,
       )}
       {...props}
@@ -20,7 +20,7 @@ export function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
 export function BreadcrumbItem({ className, ...props }: ComponentProps<"li">) {
   return (
     <li
-      className={cn("inline-flex items-center gap-1.5", className)}
+      className={cn("inline-flex items-center gap-2", className)}
       {...props}
     />
   );

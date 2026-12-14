@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { listCardActivity } from "../adapters/board-card-sheet-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
 import type { ChecklistItem } from "../adapters/board-kanban-schemas";
@@ -125,7 +126,7 @@ export function CardChecklist({ context }: { context: CardFieldContext }) {
                   onBlur={() => setRenaming(null)}
                 />
               ) : (
-                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-sm xl:min-h-8">
+                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-sm xl:min-h-8">
                   <input
                     type="checkbox"
                     className="accent-foreground size-4 shrink-0"
@@ -295,9 +296,22 @@ export function CardActivityList({
   });
   if (activity.isPending)
     return (
-      <p role="status" className="text-muted-foreground text-sm">
-        Loading activity…
-      </p>
+      <div className="flex flex-col gap-2" aria-hidden="true">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="flex flex-wrap items-baseline gap-x-2 py-2">
+            <SkeletonText
+              size="label"
+              seed={121}
+              width={skeletonWidth(121, row, 30, 55)}
+            />
+            <SkeletonText
+              size="caption"
+              seed={122}
+              width={skeletonWidth(122, row, 25, 50)}
+            />
+          </div>
+        ))}
+      </div>
     );
   if (activity.isError)
     return (

@@ -4,6 +4,7 @@ import { User, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -86,9 +87,53 @@ export function AccessGrantsEditor({
         <ErrorReference id={list.reference} />
       </div>
     ) : (
-      <p role="status" className="text-muted-foreground text-sm">
-        Loading who else has access…
-      </p>
+      <ul
+        role="status"
+        aria-label="Loading who else has access…"
+        className="flex flex-col"
+      >
+        {[0, 1].map((index) => (
+          <li
+            key={index}
+            className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <User
+                aria-hidden="true"
+                size={16}
+                className="text-muted-foreground mt-0 shrink-0"
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-4" width={index === 0 ? "42%" : "58%"} />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+            <div className="flex items-center gap-1 sm:shrink-0">
+              <NativeSelect
+                aria-label="Access level"
+                value=""
+                disabled
+                className="w-full sm:w-40 [&_select]:min-h-11"
+                onChange={() => undefined}
+              >
+                <NativeSelectOption value="">Access level</NativeSelectOption>
+                <NativeSelectOption value="read">Read</NativeSelectOption>
+                <NativeSelectOption value="post">
+                  Read and post
+                </NativeSelectOption>
+              </NativeSelect>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled
+                className="min-h-11 shrink-0 underline-offset-4 hover:underline"
+              >
+                Remove
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     );
   const items = list.data.data.items;
   const inherited = items.filter((item) => item.source !== target.kind);
@@ -162,7 +207,7 @@ export function AccessGrantsEditor({
       </div>
       {items.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
             Only people with a role in <DepartmentName id={departmentId} /> can
             use {where}.
           </span>
@@ -170,7 +215,7 @@ export function AccessGrantsEditor({
       ) : (
         <ul
           aria-label="Groups and people with extra access"
-          className="divide-border flex flex-col divide-y rounded-lg border"
+          className="bg-popover divide-border rounded-container flex flex-col divide-y border shadow-xs"
         >
           {inherited.map((grant) => (
             <GrantRow
@@ -238,7 +283,7 @@ export function AccessGrantsEditor({
       )}
       {!editable ? (
         <p className="text-muted-foreground text-sm">
-          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
             Only an admin or a manager of <DepartmentName id={departmentId} />{" "}
             can change this list.
           </span>
@@ -299,13 +344,13 @@ function GrantRow({
   return (
     <li
       aria-busy={pending || undefined}
-      className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center"
+      className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         <Icon
           size={16}
           aria-hidden="true"
-          className="text-muted-foreground mt-0.5 shrink-0"
+          className="text-muted-foreground mt-0 shrink-0"
         />
         <div className="flex min-w-0 flex-col">
           <bdi className="truncate text-sm font-medium">
@@ -433,7 +478,7 @@ function GiveAccessPanel({
     }
   }
   return (
-    <div className="bg-muted flex flex-col gap-3 rounded-lg p-3">
+    <div className="bg-muted shadow-well rounded-container flex flex-col gap-3 border p-3">
       <SearchSelect
         label="Group or person"
         value={chosen?.value ?? ""}

@@ -40,21 +40,21 @@ export function LookSwatch({ theme }: { theme: OrganizationTheme }) {
       className="overflow-hidden rounded-[var(--radius)] border border-[var(--rule)] bg-[var(--canvas-background)] p-2 font-[family-name:var(--font-ui)] text-xs"
     >
       <div className="overflow-hidden rounded-[var(--radius)] border border-[var(--canvas-dept-frame)] bg-[var(--canvas-dept-fill)]">
-        <div className="flex items-center gap-1.5 bg-[var(--dept-1-band)] px-2 py-1 font-semibold text-[var(--canvas-dept-ink)]">
+        <div className="flex items-center gap-2 bg-[var(--dept-1-band)] px-2 py-1 font-semibold text-[var(--canvas-dept-ink)]">
           <span className="size-2 shrink-0 rounded-sm bg-[var(--dept-1)]" />
           Commerce
         </div>
-        <div className="p-1.5">
+        <div className="p-2">
           <div className="overflow-hidden rounded-[var(--radius)] border border-[var(--canvas-module-frame)] bg-[var(--canvas-module-fill)] text-[var(--canvas-module-ink)]">
-            <div className="flex items-center gap-1.5 bg-[var(--dept-1-card)] px-2 py-1 font-semibold">
+            <div className="flex items-center gap-2 bg-[var(--dept-1-card)] px-2 py-1 font-semibold">
               <span className="size-2 shrink-0 rounded-sm bg-[var(--dept-1)]" />
               Orders
             </div>
-            <div className="flex justify-between gap-2 border-t border-[var(--canvas-row-rule)] px-2 py-0.5 whitespace-nowrap">
+            <div className="flex justify-between gap-2 border-t border-[var(--canvas-row-rule)] px-2 py-1 whitespace-nowrap">
               <span className="truncate">Total</span>
               <span className="text-[var(--canvas-type-ink)]">Number</span>
             </div>
-            <div className="flex justify-between gap-2 border-t border-[var(--canvas-row-rule)] bg-[var(--canvas-row-stripe)] px-2 py-0.5 whitespace-nowrap">
+            <div className="flex justify-between gap-2 border-t border-[var(--canvas-row-rule)] bg-[var(--canvas-row-stripe)] px-2 py-1 whitespace-nowrap">
               <span className="truncate">Paid</span>
               <span className="text-[var(--canvas-type-ink)]">Checkbox</span>
             </div>
@@ -92,7 +92,7 @@ function LookChip({ theme }: { theme: OrganizationTheme }) {
 /** The look's name in its own span, so it reads as the name alone. */
 function LookName({ theme }: { theme: OrganizationTheme }) {
   return (
-    <span className="min-w-0 truncate text-sm font-medium">
+    <span className="min-w-0 truncate text-xs font-medium">
       {LOOKS[theme].name}
     </span>
   );
@@ -125,7 +125,7 @@ export function OrganizationLook({
         <label
           key={id}
           className={cn(
-            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring flex min-w-0 items-center gap-2 rounded-[var(--radius)] border p-1.5 pr-2 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
+            "border-border has-[:checked]:border-primary has-[:focus-visible]:outline-ring flex min-w-0 items-center gap-1 rounded-[var(--radius)] border p-1 has-[:checked]:ring-1 has-[:checked]:ring-[var(--action)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 forced-colors:has-[:checked]:border-[Highlight] forced-colors:has-[:checked]:outline-2 forced-colors:has-[:checked]:outline-[Highlight]",
             disabled ? "cursor-default" : "hover:bg-tint-hover cursor-pointer",
           )}
         >
@@ -139,7 +139,7 @@ export function OrganizationLook({
             className="sr-only"
           />
           <LookChip theme={id} />
-          <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-1">
             <LookName theme={id} />
             {/* The chip shows the look; its words stay for screen readers. */}
             <span className="sr-only">{LOOKS[id].description}</span>
@@ -164,7 +164,7 @@ export function OrganizationLook({
  */
 export function OrganizationLookTile({ theme }: { theme: OrganizationTheme }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-2">
       <LookChip theme={theme} />
       <LookName theme={theme} />
     </div>

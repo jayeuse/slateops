@@ -14,7 +14,7 @@ export default function NotFound() {
           The page you requested does not exist.
         </p>
         <Link
-          className="text-primary mt-8 inline-flex underline underline-offset-4"
+          className="text-primary focus-visible:outline-ring mt-8 inline-flex min-h-11 items-center rounded-md underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           href="/"
         >
           Return home

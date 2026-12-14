@@ -7,14 +7,12 @@ import { RefreshCw } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { SheetDescription } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorReference } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { extendsRead, readStamp } from "../adapters/openview-queries";
@@ -39,9 +37,9 @@ import {
   automationRunBadgeVariant,
   formatAutomationTimestamp,
 } from "./module-rules-section";
+import { RuleRunsRowsSkeleton } from "./openview-sheet-skeletons";
 
 const RUNS_PAGE_SIZE = 25;
-const RUN_SKELETON_ROWS = ["a", "b", "c"] as const;
 
 const RUN_STATES: readonly AutomationRunState[] = [
   "succeeded",
@@ -52,25 +50,7 @@ const RUN_STATES: readonly AutomationRunState[] = [
 ];
 
 function RunsListSkeleton() {
-  return (
-    <Card
-      aria-hidden="true"
-      className="w-full min-w-0 self-auto overflow-hidden"
-    >
-      <ul className="divide-border flex min-w-0 flex-col divide-y">
-        {RUN_SKELETON_ROWS.map((row) => (
-          <li key={row} className="flex min-w-0 flex-col gap-2 px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-3.5 w-24" />
-            </div>
-            <Skeleton className="h-4 w-48 max-w-full" />
-            <Skeleton className="h-3.5 w-64 max-w-full" />
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
+  return <RuleRunsRowsSkeleton />;
 }
 
 function PostDeliveryLabel({ post }: { post: AutomationRunPostInfo }) {
@@ -236,14 +216,14 @@ export function RuleRunsPanelBody({
             </Button>
           </Alert>
         ) : runs.length === 0 ? (
-          <div className="bg-card/50 border-border flex min-h-14 items-center rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+          <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center border border-dashed px-4 py-5 text-sm">
             <span className="font-medium">
               {stateFilter ? "No matching runs" : "No runs yet"}
             </span>
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-3">
-            <Card className="w-full min-w-0 self-auto overflow-hidden">
+            <div className="bg-popover text-popover-foreground rounded-container w-full min-w-0 overflow-hidden border shadow-xs">
               <ul
                 aria-label={`${ruleName} runs`}
                 className="divide-border flex min-w-0 flex-col divide-y"
@@ -268,7 +248,7 @@ export function RuleRunsPanelBody({
                   return (
                     <li
                       key={run.id}
-                      className="flex min-w-0 flex-col gap-1.5 px-4 py-3"
+                      className="flex min-w-0 flex-col gap-2 px-4 py-3"
                     >
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <Badge variant={automationRunBadgeVariant(run.state)}>
@@ -291,7 +271,7 @@ export function RuleRunsPanelBody({
                         </p>
                       ) : null}
                       {run.posts.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        <div className="flex flex-wrap gap-2 pt-0">
                           {run.posts.map((post, idx) => (
                             <PostDeliveryLabel
                               key={`${run.id}-post-${idx}`}
@@ -304,7 +284,7 @@ export function RuleRunsPanelBody({
                   );
                 })}
               </ul>
-            </Card>
+            </div>
 
             {loadMoreError ? (
               <Alert

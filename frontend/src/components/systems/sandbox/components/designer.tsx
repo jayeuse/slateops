@@ -1433,7 +1433,7 @@ export function Designer({
               ) : null}
             </FormField>
             {fieldMappings.length ? (
-              <fieldset className="border-border flex flex-col gap-3 rounded-md border p-3">
+              <fieldset className="border-border rounded-concentric flex flex-col gap-3 border p-3 [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]">
                 <legend className="px-1 text-sm font-medium">
                   Older linked fields
                 </legend>
@@ -1911,10 +1911,10 @@ export function Designer({
       className="flex h-full flex-col gap-5 p-5"
     >
       {inspectedItem ? (
-        <div className="flex items-start gap-2.5">
+        <div className="flex items-start gap-2">
           <DepartmentMark
             departmentIndex={inspectedDepartmentIndex}
-            className="mt-2.5"
+            className="mt-2"
           />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <h2
@@ -1958,7 +1958,7 @@ export function Designer({
             <>
               <section
                 aria-labelledby="sandbox-fields-heading"
-                className="flex flex-col gap-1.5"
+                className="flex flex-col gap-2"
               >
                 <h3
                   id="sandbox-fields-heading"
@@ -2181,7 +2181,7 @@ export function Designer({
               </section>
               <section
                 aria-labelledby="sandbox-relationships-heading"
-                className="flex flex-col gap-1.5"
+                className="flex flex-col gap-2"
               >
                 <h3
                   id="sandbox-relationships-heading"
@@ -2211,7 +2211,7 @@ export function Designer({
           ) : (
             <section
               aria-labelledby="sandbox-modules-heading"
-              className="flex flex-col gap-1.5"
+              className="flex flex-col gap-2"
             >
               <h3
                 id="sandbox-modules-heading"
@@ -2302,7 +2302,7 @@ export function Designer({
         <ResizablePanelGroup
           orientation="horizontal"
           elementRef={panelGroupElementRef}
-          className="sandbox-ui border-card-edge bg-card shadow-card overflow-hidden rounded-2xl border max-xl:h-auto xl:min-h-0 xl:flex-1"
+          className="sandbox-ui border-card-edge bg-card shadow-card rounded-container overflow-hidden border max-xl:h-auto xl:min-h-0 xl:flex-1"
           onLayoutChanged={(layout, meta) => {
             if (
               !meta.isUserInteraction ||
@@ -2368,7 +2368,7 @@ export function Designer({
                       size="sm"
                       variant="ghost"
                       aria-label="Add department"
-                      className="min-h-11 gap-1.5 max-sm:min-w-11 max-sm:px-0"
+                      className="min-h-11 gap-2 max-sm:min-w-11 max-sm:px-0"
                       aria-haspopup="dialog"
                       aria-expanded={create.toolbarEntryOpen}
                       onClick={(event) =>
@@ -2451,7 +2451,7 @@ export function Designer({
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>
-                          <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+                          <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-xs font-medium">
                             Layout
                           </DropdownMenuLabel>
                           <DropdownMenuItem
@@ -2531,7 +2531,7 @@ export function Designer({
                   <section
                     id="sandbox-canvas-help"
                     aria-labelledby="sandbox-canvas-help-title"
-                    className="bg-muted/40 border-b px-4 py-3 text-xs"
+                    className="bg-muted shadow-well border-b px-4 py-3 text-xs"
                   >
                     <h3
                       data-slot="section-title"
@@ -2569,7 +2569,7 @@ export function Designer({
                   </section>
                 ) : null}
                 {canvasNotice ? (
-                  <div className="border-border bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm">
+                  <div className="border-border bg-muted shadow-well flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm">
                     <span className="min-w-0">
                       Part of the design is out of view. Drag the canvas to see
                       the rest.
@@ -2590,7 +2590,7 @@ export function Designer({
                 ) : overlapping && overlapDismissedFor !== layoutKey ? (
                   <div
                     role="status"
-                    className="border-border bg-muted flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm"
+                    className="border-border bg-muted shadow-well flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1 text-sm"
                   >
                     <span className="min-w-0">
                       Some departments or modules overlap.

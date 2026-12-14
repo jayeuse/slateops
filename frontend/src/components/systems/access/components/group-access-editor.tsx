@@ -5,6 +5,8 @@ import { ChevronDown, Search } from "lucide-react";
 
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { skeletonWidth } from "@/components/ui/skeleton-parts";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -104,7 +106,7 @@ function DepartmentReach({
   const index = position(summary.departmentId);
   const count = summary.modules.length;
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
       {index === null ? null : <DepartmentMark departmentIndex={index} />}
       <span className="min-w-0 truncate">{summary.name}</span>
       {summary.level ? (
@@ -143,7 +145,7 @@ export function AccessSummary({
   if (!summary.length)
     return <p className="text-muted-foreground text-sm">{empty}</p>;
   return (
-    <ul className="space-y-1.5 text-sm">
+    <ul className="space-y-2 text-sm">
       {summary.map((item) => (
         <li
           key={item.departmentId}
@@ -158,7 +160,7 @@ export function AccessSummary({
               {item.modules.map((module, moduleIndex) => (
                 <span
                   key={module.id}
-                  className="inline-flex min-w-0 items-center gap-1.5"
+                  className="inline-flex min-w-0 items-center gap-2"
                 >
                   <span className="break-words">{module.name}</span>
                   <span className="sr-only"> · </span>
@@ -289,9 +291,54 @@ export function GroupAccessEditor({
         onChange={departmentSearch.onSearchChange}
       />
       {departmentSearch.loading ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading departments…
-        </p>
+        <>
+          <span role="status" className="sr-only">
+            Loading departments…
+          </span>
+          <ul aria-hidden="true" className="flex flex-col gap-2">
+            {Array.from({ length: 3 }, (_, row) => (
+              <li
+                key={row}
+                className="bg-popover rounded-concentric min-w-0 border shadow-xs"
+              >
+                <div className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="flex min-w-0 items-center gap-2">
+                      <Skeleton className="size-2 shrink-0 rounded-xs" />
+                      <Skeleton
+                        className="h-4"
+                        style={{ width: skeletonWidth(111, row, 96, 168) }}
+                      />
+                    </p>
+                    <Skeleton
+                      className="h-3"
+                      style={{ width: skeletonWidth(112, row, 88, 144) }}
+                    />
+                  </div>
+                  <LevelSelect
+                    id={`${id}-skeleton-${row}-level`}
+                    label="Department level"
+                    value={null}
+                    emptyLabel="None"
+                    disabled
+                    onChange={() => {}}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 justify-between sm:w-32"
+                    aria-label="Modules"
+                    disabled
+                    tabIndex={-1}
+                  >
+                    Modules
+                    <ChevronDown aria-hidden="true" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {departmentSearch.error ? (
         <div role="alert" className="space-y-2 text-sm">
@@ -324,12 +371,15 @@ export function GroupAccessEditor({
             ? `Same as department (${levelLabels[department.level]})`
             : "Same as department (None)";
           return (
-            <li key={row.id} className="bg-card min-w-0 rounded-lg border">
+            <li
+              key={row.id}
+              className="bg-popover rounded-concentric min-w-0 border shadow-xs"
+            >
               <div className="flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3">
                 <div className="min-w-0 flex-1">
                   <p
                     id={`${id}-${row.id}-name`}
-                    className="flex min-w-0 items-center gap-1.5 text-sm font-medium"
+                    className="flex min-w-0 items-center gap-2 text-sm font-medium"
                   >
                     {mark === null ? null : (
                       <DepartmentMark departmentIndex={mark} />
@@ -448,9 +498,33 @@ function DepartmentModules({
         onChange={search.onSearchChange}
       />
       {search.loading ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading modules…
-        </p>
+        <>
+          <span role="status" className="sr-only">
+            Loading modules…
+          </span>
+          <ul aria-hidden="true" className="flex flex-col gap-2">
+            {Array.from({ length: 2 }, (_, row) => (
+              <li
+                key={row}
+                className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+              >
+                <Skeleton
+                  className="h-4 min-w-0 flex-1"
+                  style={{ width: skeletonWidth(113, row, 88, 152) }}
+                />
+                <LevelSelect
+                  id={`${id}-skeleton-${row}-level`}
+                  label="Module level"
+                  value={null}
+                  emptyLabel="Same as department"
+                  disabled
+                  onChange={() => {}}
+                />
+                <span aria-hidden="true" className="hidden sm:block sm:w-32" />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {search.error ? (
         <div role="alert" className="space-y-2 text-sm">

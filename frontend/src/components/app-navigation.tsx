@@ -62,6 +62,8 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { cn } from "@/lib/utils";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { useDepartmentNavigation } from "@/components/department-navigation";
@@ -79,6 +81,7 @@ import {
   boardsGroupRows,
   boardsNavigationKey,
   boardsPlace,
+  type BoardsNavigationRow,
   type NavigationBoard,
 } from "@/components/boards-navigation-model";
 
@@ -151,10 +154,80 @@ const groupActiveInk = `${noActiveFill} data-active:not-data-panel-open:text-act
 
 /**
  * The guide line of a group's pages: 1px down the left, turning into the last
- * page, as a tree line does. The gap between pages (2px) is bridged.
+ * page, as a tree line does. The gap between pages (4px) is bridged.
  */
 const guideLine =
-  "before:pointer-events-none before:absolute before:top-0 before:-bottom-0.5 before:-left-2.5 before:w-px before:bg-(--sidebar-border) last:before:bottom-auto last:before:h-[calc(50%+0.5px)] last:before:w-2 last:before:rounded-bl-md last:before:border-b last:before:border-l last:before:border-(--sidebar-border) last:before:bg-transparent";
+  "before:pointer-events-none before:absolute before:top-0 before:-bottom-1 before:-left-2 before:w-px before:bg-(--sidebar-border) last:before:bottom-auto last:before:h-[calc(50%+0.5px)] last:before:w-2 last:before:rounded-bl-md last:before:border-b last:before:border-l last:before:border-(--sidebar-border) last:before:bg-transparent";
+
+/**
+ * While the board list reads with nothing cached, the project boards hold
+ * five skeleton slots between Company and All boards (the dev shape); the
+ * static rows stay real links.
+ */
+function withBoardSkeletonRows(
+  rows: BoardsNavigationRow[],
+  pending: boolean,
+): (
+  | { id: string; label: string; href: string; active: boolean }
+  | { id: string; skeleton: true; index: number }
+)[] {
+  if (!pending) return rows;
+  const companyAt = rows.findIndex((row) => row.id === "company");
+  const markers = Array.from({ length: 5 }, (_, index) => ({
+    id: `boards-skeleton-${index}`,
+    skeleton: true as const,
+    index,
+  }));
+  if (companyAt === -1) return [...rows, ...markers];
+  return [
+    ...rows.slice(0, companyAt + 1),
+    ...markers,
+    ...rows.slice(companyAt + 1),
+  ];
+}
+
+/**
+ * The Departments section while the department and module reads pend: the
+ * real headings with skeleton group rows (mark + name + chevron) at the real
+ * row heights. The collapsed rail stays hidden until a department is known.
+ */
+function DepartmentsSkeleton({ surface }: { surface: NavigationSurface }) {
+  return (
+    <div aria-hidden="true">
+      <div className="text-sidebar-muted px-2 pb-1 text-xs font-medium">
+        Departments
+      </div>
+      <SidebarMenu className="gap-1">
+        {Array.from({ length: 6 }, (_, row) => (
+          <SidebarMenuItem key={row}>
+            <span
+              className={cn(
+                "flex w-full items-center gap-2 p-2 text-sm",
+                navigationRowSize(surface),
+                navigationIconStroke,
+              )}
+            >
+              <span className="grid size-4 place-items-center">
+                <Skeleton className="size-4 rounded-[var(--radius-sm)]" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <SkeletonText
+                  size="label"
+                  seed={5 + row}
+                  width={skeletonWidth(5, row, 45, 90)}
+                />
+              </span>
+              <ChevronRight aria-hidden="true" className="ml-auto size-4" />
+            </span>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+      <div className="text-sidebar-muted px-2 pt-3 pb-1 text-xs font-medium">
+        Tools
+      </div>
+    </div>
+  );
+}
 
 interface AppNavigationProps {
   pathname: string;
@@ -235,7 +308,10 @@ export function AppNavigation({
     (managedDepartments?.length ?? 0) > 0,
   );
   const tools = getWorkspaceTools(groups, access);
-  const departments = useDepartmentNavigation(pathname, searchParams);
+  const { departments, pending: departmentsPending } = useDepartmentNavigation(
+    pathname,
+    searchParams,
+  );
   const moduleId = currentModuleId(pathname, searchParams);
   const dashboardDepartmentId = currentDashboardDepartmentId(
     pathname,
@@ -258,6 +334,12 @@ export function AppNavigation({
     ? undefined
     : boardList.data?.items;
   const boardRows = boardsGroupRows(place, boardItems);
+  // While the list reads with nothing cached, project rows hold skeleton
+  // slots between Company and All boards; the static rows stay real.
+  const boardsPending =
+    boardList.isFetching &&
+    boardItems === undefined &&
+    !isRefusal(boardList.error);
   // A Board id may name a department's board, which its department group
   // holds (BR1), so the Boards group waits for the list to know it.
   const boardsActive =
@@ -349,7 +431,10 @@ export function AppNavigation({
     /** Open before the person toggles it; the active group by default. */
     defaultOpen?: boolean;
     listLabel?: string;
-    items: { id: string; label: string; href: string; active: boolean }[];
+    items: (
+      | { id: string; label: string; href: string; active: boolean }
+      | { id: string; skeleton: true; index: number }
+    )[];
   }) {
     const open =
       !collapsed && (expanded[group.key] ?? group.defaultOpen ?? group.active);
@@ -392,7 +477,7 @@ export function AppNavigation({
                 navigationRowSize(surface),
                 navigationIconStroke,
                 groupActiveInk,
-                showDescription && "h-auto py-1.5",
+                showDescription && "h-auto py-1",
               )}
             />
           }
@@ -422,37 +507,60 @@ export function AppNavigation({
         </CollapsibleTrigger>
         <CollapsibleContent className="h-(--collapsible-panel-height) overflow-clip transition-[height] duration-(--motion-base) ease-(--ease-out) data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
           <SidebarMenuSub
-            className="mr-0 gap-0.5 border-l-0 pr-0"
+            className="mr-0 gap-1 border-l-0 pr-0"
             aria-label={group.listLabel}
           >
-            {group.items.map((item) => (
-              <SidebarMenuSubItem key={item.id} className={guideLine}>
-                <SidebarMenuSubButton
-                  render={
-                    <Link
-                      href={item.href as Route}
-                      prefetch={false}
-                      onNavigate={(event) => navigate(item.href, event)}
-                      onPointerEnter={() => schedulePrefetch(item.href)}
-                      onPointerLeave={() => cancelPrefetch(item.href)}
-                      onFocus={() => schedulePrefetch(item.href)}
-                      onBlur={() => cancelPrefetch(item.href)}
-                    />
-                  }
-                  isActive={item.active}
-                  aria-current={item.active ? "page" : undefined}
-                  // The nav's one bar marks this page on the guide line, so
-                  // it can glide from page to page.
-                  className={cn(
-                    surface === "drawer" ? "min-h-11" : "min-h-11 xl:min-h-8",
-                    navigationActiveInk,
-                    "data-active:bg-transparent",
-                  )}
+            {group.items.map((item) =>
+              "skeleton" in item ? (
+                <SidebarMenuSubItem
+                  key={item.id}
+                  className={guideLine}
+                  aria-hidden="true"
                 >
-                  <span className="truncate">{item.label}</span>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            ))}
+                  <span
+                    className={cn(
+                      "flex h-7 min-w-0 items-center gap-2 overflow-hidden px-2 text-sm",
+                      surface === "drawer" ? "min-h-11" : "min-h-11 xl:min-h-8",
+                    )}
+                  >
+                    <span className="block w-full">
+                      <SkeletonText
+                        size="label"
+                        seed={17}
+                        width={skeletonWidth(17, item.index, 45, 85)}
+                      />
+                    </span>
+                  </span>
+                </SidebarMenuSubItem>
+              ) : (
+                <SidebarMenuSubItem key={item.id} className={guideLine}>
+                  <SidebarMenuSubButton
+                    render={
+                      <Link
+                        href={item.href as Route}
+                        prefetch={false}
+                        onNavigate={(event) => navigate(item.href, event)}
+                        onPointerEnter={() => schedulePrefetch(item.href)}
+                        onPointerLeave={() => cancelPrefetch(item.href)}
+                        onFocus={() => schedulePrefetch(item.href)}
+                        onBlur={() => cancelPrefetch(item.href)}
+                      />
+                    }
+                    isActive={item.active}
+                    aria-current={item.active ? "page" : undefined}
+                    // The nav's one bar marks this page on the guide line, so
+                    // it can glide from page to page.
+                    className={cn(
+                      surface === "drawer" ? "min-h-11" : "min-h-11 xl:min-h-8",
+                      navigationActiveInk,
+                      "data-active:bg-transparent",
+                    )}
+                  >
+                    <span className="truncate">{item.label}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ),
+            )}
           </SidebarMenuSub>
         </CollapsibleContent>
       </Collapsible>
@@ -506,7 +614,7 @@ export function AppNavigation({
             navigationActiveInk,
             navigationIconStroke,
             navigationNoActiveFill,
-            showDescription && "h-auto py-1.5",
+            showDescription && "h-auto py-1",
           )}
         >
           {row.icon}
@@ -535,7 +643,7 @@ export function AppNavigation({
       >
         {departments.length > 0 && collapsed ? (
           // One rail button for every department (DA6); it opens the sidebar.
-          <SidebarMenu className="gap-0.5">
+          <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               <SidebarMenuButton
                 aria-label="Departments"
@@ -575,7 +683,7 @@ export function AppNavigation({
               Departments
             </div>
             <SidebarMenu
-              className="gap-0.5"
+              className="gap-1"
               aria-labelledby={`${descriptionIdPrefix}-departments`}
             >
               {departments.map((department) =>
@@ -633,8 +741,10 @@ export function AppNavigation({
               Tools
             </div>
           </>
+        ) : departmentsPending && !collapsed ? (
+          <DepartmentsSkeleton surface={surface} />
         ) : null}
-        <SidebarMenu className="gap-0.5">
+        <SidebarMenu className="gap-1">
           {tools.map((tool) => {
             if (tool.kind === "row") {
               const Icon = rowIcons[tool.itemId as keyof typeof rowIcons];
@@ -655,9 +765,9 @@ export function AppNavigation({
             }
             const group = tool.group;
             const Icon = groupIcons[group.id as keyof typeof groupIcons];
-            const items =
+            const rows =
               group.id === "boards"
-                ? boardRows
+                ? withBoardSkeletonRows(boardRows, boardsPending)
                 : group.items.map((item) => ({
                     id: item.id,
                     label: item.label,
@@ -670,6 +780,7 @@ export function AppNavigation({
                       hash,
                     ),
                   }));
+            const items = rows;
             return renderGroup({
               key: group.id,
               label: group.label,
@@ -680,7 +791,9 @@ export function AppNavigation({
               // it still opens on every /platform page.
               ...(group.id === "platform"
                 ? {
-                    active: items.some((item) => item.active),
+                    active: items.some(
+                      (item) => !("skeleton" in item) && item.active,
+                    ),
                     defaultOpen: groupActive(group),
                   }
                 : { active: groupActive(group) }),

@@ -221,7 +221,7 @@ export function SavedViewFilterControls({
         return (
           <div
             key={rowKeyFor(filter, index)}
-            className="bg-muted/40 grid min-w-0 gap-2 rounded-md p-2.5"
+            className="bg-muted shadow-well rounded-concentric grid min-w-0 gap-2 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]"
           >
             <Field>
               <FieldLabel htmlFor={`openview-filter-field-${index}`}>
@@ -304,7 +304,7 @@ export function SavedViewFilterControls({
                   filter.operator === "in" ? (
                   <fieldset
                     aria-describedby={`openview-filter-value-help-${index}`}
-                    className="min-w-0 rounded-md border p-3"
+                    className="bg-card shadow-card min-w-0 rounded-lg border p-3"
                   >
                     <legend className="px-1 text-sm font-medium">Value</legend>
                     <p

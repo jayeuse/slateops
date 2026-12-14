@@ -541,7 +541,7 @@ export function InvitePersonDialog({
                         groupSearch.onSearchChange(event.target.value)
                       }
                     />
-                    <ul className="grid gap-1 rounded-lg border p-2 sm:max-h-56 sm:grid-cols-2 sm:overflow-y-auto">
+                    <ul className="bg-muted rounded-concentric shadow-well grid gap-1 border p-2 sm:max-h-56 sm:grid-cols-2 sm:overflow-y-auto">
                       {groups.map((group) => {
                         const checked = form.group_ids.includes(group.id);
                         // The name stays the checkbox's name; what the group
@@ -550,9 +550,9 @@ export function InvitePersonDialog({
                         const lineId = `${nameId}-gives`;
                         return (
                           <li key={group.id} className="min-w-0">
-                            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 text-sm">
+                            <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 text-sm">
                               <Checkbox
-                                className="mt-0.5"
+                                className="mt-1"
                                 aria-labelledby={nameId}
                                 aria-describedby={lineId}
                                 checked={checked}

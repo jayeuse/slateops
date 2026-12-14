@@ -72,6 +72,10 @@ import {
   type ReportFilterDraft,
   type ReportViewSource,
 } from "./report-draft";
+import {
+  CheckRowsSkeleton,
+  SelectShellSkeleton,
+} from "./openview-sheet-skeletons";
 import { useErrorText } from "@/lib/use-error-text";
 import { readsExact } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
@@ -564,9 +568,15 @@ export function ReportRecipeEditor({
                   </Alert>
                 ) : null}
                 {fieldsLoading && moduleFields.length === 0 ? (
-                  <p role="status" className="text-muted-foreground text-sm">
-                    Loading fields…
-                  </p>
+                  <>
+                    <span role="status" className="sr-only">
+                      Loading fields…
+                    </span>
+                    <CheckRowsSkeleton
+                      rows={4}
+                      rowClassName="flex min-h-11 flex-row items-center gap-3 xl:min-h-9"
+                    />
+                  </>
                 ) : null}
                 {!fieldsLoading &&
                 draft.moduleId &&
@@ -702,12 +712,12 @@ export function ReportRecipeEditor({
                         </FieldDescription>
                       </Field>
                       {assignableUsers.isFetching ? (
-                        <p
-                          role="status"
-                          className="text-muted-foreground text-sm"
-                        >
-                          Loading eligible people…
-                        </p>
+                        <>
+                          <span role="status" className="sr-only">
+                            Loading eligible people…
+                          </span>
+                          <SelectShellSkeleton />
+                        </>
                       ) : null}
                       {assignableUsers.isError ? (
                         <div className="flex flex-wrap items-center gap-2">
@@ -784,7 +794,7 @@ export function ReportRecipeEditor({
                       return (
                         <div
                           key={filter.key}
-                          className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-2"
+                          className="bg-popover rounded-container border-border grid gap-3 border p-3 shadow-xs sm:grid-cols-2"
                         >
                           <Field>
                             <FieldLabel
@@ -878,7 +888,7 @@ export function ReportRecipeEditor({
                                 </Select>
                               ) : filter.expectedType === "select" &&
                                 filter.operator === "in" ? (
-                                <fieldset className="min-w-0 rounded-md border p-3">
+                                <fieldset className="bg-muted shadow-well rounded-concentric min-w-0 border p-3 [--r-inset:12px] [--r-parent:var(--radius-container)]">
                                   <legend className="px-1 text-sm font-medium">
                                     Value
                                   </legend>

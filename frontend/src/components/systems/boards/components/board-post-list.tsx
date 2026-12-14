@@ -37,8 +37,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
+import { PostListRowsSkeleton } from "./board-loading-skeletons";
 import { cn } from "@/lib/utils";
 import type { BoardPostPage } from "../adapters/board-posts-api";
 import { POST_STATE_LABELS, type PostListState } from "../domain/post-list";
@@ -152,7 +153,7 @@ export function BoardPostList({
     <section
       aria-label="Posts"
       data-slot="card"
-      className="border-card-edge bg-card text-card-foreground shadow-card flex min-w-0 flex-col overflow-hidden rounded-[var(--radius)] border lg:min-h-0 xl:flex-1"
+      className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border lg:min-h-0 xl:flex-1"
     >
       <span role="status" className="sr-only">
         {status}
@@ -191,7 +192,7 @@ export function BoardPostList({
               {chips.length ? (
                 <span
                   aria-hidden="true"
-                  className="bg-action-tint text-action-text absolute top-0 right-0 inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums xl:-top-1.5 xl:-right-1.5"
+                  className="bg-action-tint text-action-text absolute top-0 right-0 inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs leading-none font-semibold tabular-nums xl:-top-1.5 xl:-right-1.5"
                 >
                   {chips.length}
                 </span>
@@ -204,8 +205,8 @@ export function BoardPostList({
               collisionPadding={16}
               className="slim-ui w-[340px] max-w-[calc(100vw-2rem)] gap-0 p-0"
             >
-              <div className="grid gap-2 px-3.5 py-3">{filters}</div>
-              <div className="flex items-center justify-between gap-3 border-t px-2.5 py-2">
+              <div className="grid gap-2 px-4 py-3">{filters}</div>
+              <div className="flex items-center justify-between gap-3 border-t px-3 py-2">
                 <Button
                   type="button"
                   variant="ghost"
@@ -306,15 +307,35 @@ export function BoardPostList({
         ) : null}
         {!page && loading ? (
           <div aria-hidden="true" className="flex flex-col">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div
-                key={row}
-                className="flex flex-col gap-1.5 border-b px-4 py-3"
-              >
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-3 w-1/2" />
-              </div>
-            ))}
+            <PostListRowsSkeleton seed={31} />
+            <nav
+              aria-label="Post pages"
+              className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2"
+            >
+              <SkeletonText size="caption" width={96} />
+              <span className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={iconButton}
+                  disabled
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={iconButton}
+                  disabled
+                  aria-label="Next page"
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              </span>
+            </nav>
           </div>
         ) : null}
         {page && rows.length === 0 ? empty : null}
@@ -330,7 +351,7 @@ export function BoardPostList({
                   className={cn(
                     openRowClassName,
                     tintRowClassName,
-                    "flex min-h-14 items-center border-b px-4 py-1.5 xl:min-h-[3.25rem]",
+                    "flex min-h-14 items-center border-b px-4 py-2 xl:min-h-[3.25rem]",
                   )}
                 >
                   <RowOpenButton
@@ -338,7 +359,7 @@ export function BoardPostList({
                     current={selected}
                     className="w-full max-w-none"
                     subtitle={
-                      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2">
                         {row.pinned ? (
                           <span className="text-foreground inline-flex items-center gap-1 font-medium">
                             <Pin aria-hidden="true" className="size-3" />
@@ -350,7 +371,7 @@ export function BoardPostList({
                           // no line ends on a lone dot.
                           <span
                             key={`${index}:${part}`}
-                            className="inline-flex max-w-full min-w-0 items-center gap-x-1.5 whitespace-nowrap"
+                            className="inline-flex max-w-full min-w-0 items-center gap-x-2 whitespace-nowrap"
                           >
                             {row.pinned || index > 0 ? (
                               <span aria-hidden="true">·</span>
@@ -371,7 +392,7 @@ export function BoardPostList({
       {pagination && pagination.total > 0 ? (
         <nav
           aria-label="Post pages"
-          className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-1.5"
+          className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2"
         >
           <span className="text-muted-foreground text-xs tabular-nums">
             {pagination.count > 0

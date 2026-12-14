@@ -80,7 +80,7 @@ export function SavedViewColumnControls({
         </p>
       </div>
       {fields.length ? (
-        <div className="divide-y rounded-[var(--radius)] border">
+        <div className="bg-popover rounded-concentric divide-y border shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]">
           {fields.map((field) => {
             const visible = visibleFieldIds.has(field.id);
             const index = visibleFields.findIndex(

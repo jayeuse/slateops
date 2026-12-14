@@ -12,7 +12,7 @@ import { ErrorReference } from "@/components/ui/error-reference";
  * it). Phones stack the label above.
  */
 const rowGrid =
-  "grid min-w-0 gap-1.5 py-1 md:grid-cols-[8rem_minmax(0,1fr)] md:items-start md:gap-x-4 min-[1440px]:grid-cols-[10rem_minmax(0,1fr)]";
+  "grid min-w-0 gap-2 py-1 md:grid-cols-[8rem_minmax(0,1fr)] md:items-start md:gap-x-4 min-[1440px]:grid-cols-[10rem_minmax(0,1fr)]";
 const labelText =
   "text-sm md:text-muted-foreground md:flex md:min-h-11 md:items-center xl:min-h-8";
 
@@ -50,7 +50,7 @@ export function SettingsSection({
         </h2>
         {end}
       </div>
-      <div className="grid min-w-0 gap-1.5">{children}</div>
+      <div className="grid min-w-0 gap-2">{children}</div>
     </section>
   );
 }
@@ -101,7 +101,7 @@ export function SettingsRow({
           {label}
         </span>
       )}
-      <div className="grid min-w-0 gap-1.5">{children}</div>
+      <div className="grid min-w-0 gap-2">{children}</div>
     </div>
   );
 }

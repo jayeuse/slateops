@@ -30,6 +30,10 @@ import type {
   TemplateValidationResult,
 } from "../domain/rule-words";
 import { ConditionValueInput, FieldInlineAlert } from "./condition-rows";
+import {
+  PeopleCheckSkeleton,
+  SelectShellSkeleton,
+} from "./openview-sheet-skeletons";
 import { TemplateTextInput } from "./template-text-input";
 
 const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
@@ -47,7 +51,7 @@ const ACTION_KIND_LABELS: Record<AutomationActionDraft["kind"], string> = {
 };
 
 const CHIP_BUTTON_CLASS =
-  "bg-muted hover:bg-accent focus-visible:outline-ring min-h-11 min-w-11 rounded-sm px-3 text-xs outline-offset-1 focus-visible:outline-2 xl:min-h-6 xl:min-w-0 xl:px-2";
+  "bg-accent text-accent-foreground hover:over-tint-hover focus-visible:outline-ring min-h-11 min-w-11 rounded-md px-3 text-xs outline-offset-1 focus-visible:outline-2 xl:min-h-6 xl:min-w-0 xl:px-2";
 
 export type ActionFieldErrors = {
   fieldId?: string;
@@ -110,7 +114,7 @@ export function RuleExpressionInput({
   };
 
   return (
-    <div ref={containerRef} className="flex flex-col gap-1.5">
+    <div ref={containerRef} className="flex flex-col gap-2">
       <label htmlFor={id} className="text-muted-foreground text-xs">
         {label}
       </label>
@@ -423,7 +427,7 @@ export function RuleActionEditors({
             key={`${action.kind}-${index}`}
             role="group"
             aria-label={label}
-            className="bg-muted/30 flex flex-col gap-3 rounded-[var(--radius)] border p-3"
+            className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold">
@@ -469,7 +473,7 @@ export function RuleActionEditors({
             </div>
 
             {action.kind === "set_field" ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${actionPrefix}-field`}
@@ -565,9 +569,7 @@ export function RuleActionEditors({
                   ) : null}
                 </div>
               ) : targetsLoading ? (
-                <p className="text-muted-foreground text-xs">
-                  Loading department modules…
-                </p>
+                <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
               ) : (
                 <CreateRecordActionBody
                   actionPrefix={actionPrefix}
@@ -590,14 +592,12 @@ export function RuleActionEditors({
             {action.kind === "notify" ? (
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <fieldset className="flex flex-col gap-1.5">
+                  <fieldset className="flex flex-col gap-2">
                     <legend className="text-muted-foreground text-xs font-medium">
                       People
                     </legend>
                     {targetsLoading ? (
-                      <p className="text-muted-foreground text-xs">
-                        Loading people…
-                      </p>
+                      <PeopleCheckSkeleton />
                     ) : !targets?.people.length ? (
                       <p className="text-muted-foreground text-xs">
                         No module readers listed.
@@ -633,7 +633,7 @@ export function RuleActionEditors({
 
                   <div className="flex flex-col gap-3">
                     {targets?.groups.length ? (
-                      <fieldset className="flex flex-col gap-1.5">
+                      <fieldset className="flex flex-col gap-2">
                         <legend className="text-muted-foreground text-xs font-medium">
                           Groups
                         </legend>
@@ -667,7 +667,7 @@ export function RuleActionEditors({
 
                     {userFields.length > 0 &&
                     (!recordless || action.userFieldIds.length > 0) ? (
-                      <fieldset className="flex flex-col gap-1.5">
+                      <fieldset className="flex flex-col gap-2">
                         <legend className="text-muted-foreground text-xs font-medium">
                           Person fields on this record
                         </legend>
@@ -725,7 +725,7 @@ export function RuleActionEditors({
             ) : null}
 
             {action.kind === "post" ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${actionPrefix}-channel`}
@@ -734,9 +734,7 @@ export function RuleActionEditors({
                     Channel
                   </label>
                   {targetsLoading ? (
-                    <p className="text-muted-foreground text-xs">
-                      Loading channels…
-                    </p>
+                    <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
                   ) : !targets?.channels.length ? (
                     <p className="text-muted-foreground text-xs">
                       No active channels in this department.
@@ -789,7 +787,7 @@ export function RuleActionEditors({
             ) : null}
 
             {action.kind === "board_card" ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`${actionPrefix}-stage`}
@@ -925,7 +923,7 @@ function CreateRecordActionBody({
   const usedTargetIds = new Set(action.values.map((entry) => entry.fieldId));
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       <div
         className={
           recordless
@@ -1034,7 +1032,7 @@ function CreateRecordActionBody({
             return (
               <div
                 key={`${entry.fieldId}-${valIndex}`}
-                className="bg-background/60 flex flex-col gap-2 rounded-[var(--radius)] border p-2.5"
+                className="bg-muted shadow-well rounded-concentric flex flex-col gap-2 border p-3 [--r-inset:12px] [--r-parent:var(--radius-container)]"
               >
                 <div className="flex items-end gap-2">
                   <div className="flex flex-1 flex-col gap-1">

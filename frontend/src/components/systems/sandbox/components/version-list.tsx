@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ import {
   VersionCapacityBanner,
   type VersionCapacityActions,
 } from "./version-capacity-banner";
+import { VersionListSkeleton } from "./sandbox-skeletons";
 
 // The list pane of History (docs/specs/sandbox-relayout.md S8, S9): the
 // total and Save checkpoint in the head, a search and the kind quick filters,
@@ -193,11 +195,11 @@ export function VersionList({
     <section
       aria-label="Version timeline"
       className={cn(
-        "bg-card border-border flex min-w-0 flex-col overflow-clip rounded-xl border xl:h-full xl:min-h-0",
+        "bg-card shadow-card border-card-edge rounded-container flex min-w-0 flex-col overflow-clip border xl:h-full xl:min-h-0",
         hidden && "hidden",
       )}
     >
-      <div className="border-border flex min-h-14 items-center gap-2.5 border-b px-4 py-2">
+      <div className="border-border flex min-h-14 items-center gap-2 border-b px-4 py-2">
         <h2
           ref={headingRef}
           tabIndex={-1}
@@ -207,7 +209,7 @@ export function VersionList({
           Versions
         </h2>
         <span className="text-muted-foreground text-sm tabular-nums">
-          {total}
+          {loading && total === 0 ? <Skeleton className="h-4 w-8" /> : total}
           <span className="sr-only">
             {" "}
             saved version{total === 1 ? "" : "s"}
@@ -277,10 +279,15 @@ export function VersionList({
           !phone && "max-h-80 overflow-y-auto xl:max-h-none",
         )}
       >
-        {loading ? (
-          <p role="status" className="text-muted-foreground px-4 pt-3 text-sm">
+        {loading && body === "none" && !failure ? (
+          <div role="status">
+            <span className="sr-only">Loading versions…</span>
+            <VersionListSkeleton seed={3} />
+          </div>
+        ) : loading && body === "rows" ? (
+          <span role="status" className="sr-only">
             Loading versions…
-          </p>
+          </span>
         ) : null}
         {failure ? (
           <Alert
@@ -326,7 +333,7 @@ export function VersionList({
               <div key={`${group.day}-${groupIndex}`}>
                 <h3
                   id={dayId}
-                  className="bg-card border-border text-muted-foreground sticky top-0 z-10 border-b px-3 py-1.5 text-xs font-medium"
+                  className="bg-card border-border text-muted-foreground sticky top-0 z-10 border-b px-3 py-2 text-xs font-medium"
                 >
                   {group.day}
                 </h3>
@@ -446,7 +453,7 @@ function VersionRow({
         // One line per row, 40px from 1280px (DESIGN "Access rows"); two
         // lines on a phone. Hover and open tints come from the look's ink;
         // the open row is the tint only (the One Selection Rule, S26).
-        "border-border grid h-auto w-full min-w-0 items-center justify-normal gap-x-2.5 rounded-none border-b px-3 text-left font-normal whitespace-nowrap",
+        "border-border grid h-auto w-full min-w-0 items-center justify-normal gap-x-2 rounded-none border-b px-3 text-left font-normal whitespace-nowrap",
         "hover:bg-tint-hover aria-[current=true]:bg-tint-selected",
         phone
           ? "min-h-13 grid-cols-[1rem_minmax(0,1fr)] py-2"

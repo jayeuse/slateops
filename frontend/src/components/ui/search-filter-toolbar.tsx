@@ -105,7 +105,7 @@ export function SearchFilterToolbar<T extends string>({
   return (
     <section
       aria-label={`${searchLabel} controls`}
-      className="bg-card min-w-0 overflow-hidden rounded-lg border"
+      className="bg-popover rounded-concentric min-w-0 overflow-hidden border shadow-xs [--r-inset:20px] [--r-parent:var(--radius-container)]"
     >
       <div
         className={cn(

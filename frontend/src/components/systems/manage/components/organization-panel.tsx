@@ -5,6 +5,7 @@ import { ArrowRight, Layers, UserRound } from "lucide-react";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
 import { WorkspaceLogo } from "../../shared/runtime/workspace-logo";
 import {
@@ -158,13 +159,14 @@ export function OrganizationPanel({
       <div className="grid min-w-0 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-rows-[minmax(0,1fr)]">
         <section
           aria-label="Organization settings"
-          className="bg-card border-border flex min-w-0 flex-col rounded-[var(--radius)] border xl:min-h-0"
+          className="bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col border xl:min-h-0"
         >
           {readOnly ? (
             <div className="@container/org relative min-w-0 px-4 pb-2 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
               <OrganizationReader
                 saved={current}
                 workspace={workspace}
+                loading={workspaceLoading && !workspace}
                 theme={theme}
                 profile={profile}
                 contactsVisible={contactsVisible}
@@ -202,16 +204,27 @@ export function OrganizationPanel({
                   onSetupDefaultChange={onSetupDefaultChange}
                 />
               </div>
-              <OrganizationFooter
-                unsavedCount={unsavedCount}
-                checkingSaved={checkingSaved}
-                saveLabel={staleRevision ? "Save again" : "Save settings"}
-                saving={saving}
-                saveError={saveError}
-                saveErrorReference={saveErrorReference}
-                disabled={editDisabled}
-                onDiscard={() => clearDraft("organization")}
-              />
+              {workspaceLoading && !workspace ? (
+                // No state chip or Save before the settings are known: the
+                // footer keeps its frame and height only.
+                <div
+                  aria-hidden="true"
+                  className="bg-card border-border sticky bottom-0 z-10 rounded-b-[var(--radius-container)] border-t px-4 py-3 sm:px-6"
+                >
+                  <span className="block min-h-11" />
+                </div>
+              ) : (
+                <OrganizationFooter
+                  unsavedCount={unsavedCount}
+                  checkingSaved={checkingSaved}
+                  saveLabel={staleRevision ? "Save again" : "Save settings"}
+                  saving={saving}
+                  saveError={saveError}
+                  saveErrorReference={saveErrorReference}
+                  disabled={editDisabled}
+                  onDiscard={() => clearDraft("organization")}
+                />
+              )}
             </form>
           )}
         </section>
@@ -219,6 +232,7 @@ export function OrganizationPanel({
         <aside className="min-w-0 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain">
           <OrganizationPreview
             workspace={workspace}
+            loading={workspaceLoading && !workspace}
             organizationName={organizationName}
             current={current}
             regionalDate={regionalDate}
@@ -237,6 +251,7 @@ export function OrganizationPanel({
 /** The live preview: the mark, the name, and the region as it will read. */
 function OrganizationPreview({
   workspace,
+  loading,
   organizationName,
   current,
   regionalDate,
@@ -247,6 +262,8 @@ function OrganizationPreview({
   theme,
 }: {
   workspace: ManageWorkspaceProfile | undefined;
+  /** The settings read is running and nothing is cached yet. */
+  loading: boolean;
   organizationName: string;
   current: SettingsPanelForm["current"];
   regionalDate: string;
@@ -262,7 +279,7 @@ function OrganizationPreview({
     <div
       role="region"
       aria-labelledby="manage-organization-preview-title"
-      className="bg-card border-border min-w-0 rounded-[var(--radius)] border"
+      className="bg-card border-card-edge shadow-card rounded-container min-w-0 border"
     >
       <div className="border-border flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b px-4 py-3">
         <h2
@@ -286,14 +303,22 @@ function OrganizationPreview({
           />
           <div className="min-w-0">
             <h3 className="font-semibold break-words">
-              {workspace
-                ? organizationName
-                : "Organization details unavailable"}
+              {workspace ? (
+                organizationName
+              ) : loading ? (
+                <SkeletonText size="body" width="70%" />
+              ) : (
+                "Organization details unavailable"
+              )}
             </h3>
             <p className="text-muted-foreground text-sm break-words">
-              {workspace
-                ? `${organizationLocaleLabel(current.locale)} · ${readableTimezone(current.timezone)}`
-                : "Load the organization settings to preview them here."}
+              {workspace ? (
+                `${organizationLocaleLabel(current.locale)} · ${readableTimezone(current.timezone)}`
+              ) : loading ? (
+                <SkeletonText size="label" width="85%" />
+              ) : (
+                "Load the organization settings to preview them here."
+              )}
             </p>
           </div>
         </div>
@@ -317,11 +342,21 @@ function OrganizationPreview({
           ).map(([label, value]) => (
             <div
               key={label}
-              className="flex min-h-9 min-w-0 items-center justify-between gap-4 py-1.5"
+              className="flex min-h-9 min-w-0 items-center justify-between gap-4 py-1"
             >
               <dt className="text-muted-foreground text-sm">{label}</dt>
               <dd className="min-w-0 text-right text-sm font-medium break-words tabular-nums">
-                {workspace ? value : "Unavailable"}
+                {workspace ? (
+                  value
+                ) : loading ? (
+                  <SkeletonText
+                    size="label"
+                    width={96}
+                    className="ml-auto w-fit"
+                  />
+                ) : (
+                  "Unavailable"
+                )}
               </dd>
             </div>
           ))}
@@ -344,7 +379,7 @@ function OrganizationPreview({
             <GuardedWorkspaceLink
               key={href}
               href={href}
-              className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 items-center gap-2.5 px-4 text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 items-center gap-2 px-4 text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1">{label}</span>

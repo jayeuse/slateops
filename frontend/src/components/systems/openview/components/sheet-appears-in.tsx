@@ -72,8 +72,13 @@ function PersonName({ id }: { id: string }) {
     ...personCardOptions(viewer ?? { id: "", role: "member" }, id),
     enabled: Boolean(viewer),
   });
-  // Nothing while the name loads; never a placeholder that reads as a name.
+  // While the name loads, a short bar holds its place; never a placeholder
+  // that reads as a name.
   if (card.isError) return <>Unknown person</>;
+  if (card.isPending)
+    return (
+      <Skeleton height={10} width={96} className="inline-block max-w-full" />
+    );
   return <>{card.data?.data.display_name ?? null}</>;
 }
 
@@ -105,18 +110,18 @@ function Value({
   if (view.kind === "unlinked") return <>{view.text}</>;
   if (view.kind === "state")
     return (
-      <span className="text-muted-foreground inline-flex items-center gap-1.5 italic">
+      <span className="text-muted-foreground inline-flex items-center gap-2 italic">
         {view.state === "no_access" ? (
           <Lock aria-hidden="true" className="size-3.5 shrink-0" />
         ) : view.state === "deleted" ? (
           <Trash2 aria-hidden="true" className="size-3.5 shrink-0" />
         ) : null}
-        <span className="pr-0.5">{view.words}</span>
+        <span className="pr-1">{view.words}</span>
       </span>
     );
   if (view.kind === "error")
     return (
-      <span className="text-warn-text inline-flex items-center gap-1.5">
+      <span className="text-warn-text inline-flex items-center gap-2">
         <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
         {view.words}
       </span>
@@ -126,8 +131,8 @@ function Value({
 }
 
 // Values line up with the entry's title: the row's padding, its icon and the
-// gap after it (px-3, size-4, gap-x-2.5).
-const VALUES_INSET = "pr-3 pl-[2.375rem]";
+// gap after it (px-3, size-4, gap-x-3).
+const VALUES_INSET = "pr-3 pl-10";
 
 function Values({
   recordId,
@@ -166,8 +171,15 @@ function Values({
         className={`flex flex-col gap-2 pb-3 ${VALUES_INSET}`}
         aria-hidden="true"
       >
-        <Skeleton className="h-3 w-2/3" />
-        <Skeleton className="h-3 w-1/2" />
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3"
+          >
+            <Skeleton height={8} width="60%" />
+            <Skeleton height={10} width={row === 2 ? "50%" : "80%"} />
+          </div>
+        ))}
       </div>
     );
   // The whole row; the column that links here holds this record, by title.
@@ -178,7 +190,7 @@ function Values({
   return (
     <>
       <dl
-        className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm ${VALUES_INSET}`}
+        className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm ${VALUES_INSET}`}
       >
         {columns.map((column) => (
           <div key={column.key} className="contents">
@@ -196,7 +208,7 @@ function Values({
       <div className={`pt-1 pb-3 ${VALUES_INSET}`}>
         <GuardedWorkspaceLink
           href={`${sheetHref(appearance.sheetId)}&${query}` as Route}
-          className="text-action-text inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
+          className="text-action-text inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
         >
           Open the sheet at this row
           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -237,7 +249,7 @@ function Entry({
         aria-expanded={open}
         aria-controls={`${id}-values`}
         onClick={() => setOpen((value) => !value)}
-        className="hover:bg-tint-hover focus-visible:outline-ring grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3 py-2 text-left outline-offset-[-2px] focus-visible:outline-2"
+        className="hover:bg-tint-hover focus-visible:outline-ring grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 text-left outline-offset-[-2px] focus-visible:outline-2"
       >
         <SheetIcon
           aria-hidden="true"
@@ -265,13 +277,32 @@ function Entry({
 
 function AppearsSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-2 rounded-md border p-3"
+    <ul
       aria-hidden="true"
+      className="bg-popover divide-border rounded-container flex flex-col divide-y border shadow-xs"
     >
-      <Skeleton className="h-4 w-1/2" />
-      <Skeleton className="h-3 w-1/3" />
-    </div>
+      {[0, 1].map((row) => (
+        <li
+          key={row}
+          className="grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2"
+        >
+          <SheetIcon
+            aria-hidden="true"
+            className="text-muted-foreground row-span-2 size-4 shrink-0"
+          />
+          <Skeleton
+            height={10}
+            width={row === 0 ? "55%" : "45%"}
+            className="min-w-0"
+          />
+          <ChevronDown
+            aria-hidden="true"
+            className="text-muted-foreground row-span-2 size-4"
+          />
+          <Skeleton height={8} width={row === 0 ? "70%" : "60%"} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -421,7 +452,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
             <ul
               ref={list}
               aria-labelledby={id}
-              className="divide-border divide-y rounded-md border"
+              className="bg-popover divide-border rounded-container divide-y border shadow-xs"
             >
               {items.map((appearance) => (
                 <Entry
@@ -437,9 +468,9 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
           ) : (
             <ul
               aria-labelledby={id}
-              className="rounded-md border border-dashed"
+              className="bg-muted shadow-well rounded-container border border-dashed"
             >
-              <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 px-3 py-3">
+              <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3">
                 <Link2
                   aria-hidden="true"
                   className="text-muted-foreground row-span-2 size-4"

@@ -153,7 +153,7 @@ function useDesktopScreen(): boolean {
  * field on the right; the bottom sheet on a phone stacks the label above.
  */
 export const filterRowClassName =
-  "flex min-w-0 flex-col gap-1.5 md:grid md:grid-cols-[6rem_minmax(0,1fr)] md:items-center md:gap-x-3 md:gap-y-1";
+  "flex min-w-0 flex-col gap-2 md:grid md:grid-cols-[6rem_minmax(0,1fr)] md:items-center md:gap-x-3 md:gap-y-1";
 const filterLabelClassName = "md:text-muted-foreground";
 
 /**
@@ -251,14 +251,14 @@ export function FilterChips({
     <div
       role="group"
       aria-label="Active filters"
-      className="flex min-w-0 shrink-0 flex-wrap items-center gap-1.5"
+      className="flex min-w-0 shrink-0 flex-wrap items-center gap-2"
     >
       <span className="text-muted-foreground mr-1 text-xs">Showing</span>
       {chips.map((chip, index) => (
         <Badge
           key={chip.key}
           variant="secondary"
-          className="min-h-11 gap-1 rounded-full py-0 pr-0 pl-2.5 text-xs font-normal xl:h-[26px] xl:min-h-0 xl:pr-1"
+          className="min-h-11 gap-1 rounded-full py-0 pr-0 pl-3 text-xs font-normal xl:h-7 xl:min-h-0 xl:pr-1"
         >
           <span>
             {chip.label}: <b className="font-semibold">{chip.value}</b>
@@ -409,7 +409,7 @@ export function AccessToolbar<T extends string>({
       disabled={filtersDisabled}
       // The popover trigger replaces the Button's data-slot, so the slim
       // size from 1280px is set here.
-      className="min-h-11 w-auto shrink-0 gap-1.5 px-3 xl:h-8 xl:min-h-8 xl:px-2.5"
+      className="min-h-11 w-auto shrink-0 gap-2 px-3 xl:h-8 xl:min-h-8 xl:px-2"
       aria-describedby={`${id}-filter-count`}
     />
   );
@@ -420,7 +420,7 @@ export function AccessToolbar<T extends string>({
       {count > 0 ? (
         <span
           aria-hidden="true"
-          className="bg-action-tint text-action-text inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-xs font-semibold tabular-nums"
+          className="bg-action-tint text-action-text inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold tabular-nums"
         >
           {count}
         </span>
@@ -429,11 +429,11 @@ export function AccessToolbar<T extends string>({
   );
   const body = (
     <>
-      <div className="grid gap-2 px-3.5 py-3">
+      <div className="grid gap-2 px-4 py-3">
         {sortInFilters ? sortField : null}
         {children}
       </div>
-      <div className="flex items-center justify-between gap-3 border-t px-2.5 py-2">
+      <div className="flex items-center justify-between gap-3 border-t px-3 py-2">
         <Button
           type="button"
           variant="ghost"
@@ -463,7 +463,7 @@ export function AccessToolbar<T extends string>({
         {onQueryChange ? (
           <Field
             className={cn(
-              "min-w-0 gap-1.5",
+              "min-w-0 gap-2",
               sortInFiltersBelowMd
                 ? "flex-1 md:w-72 md:flex-none xl:w-auto xl:max-w-72 xl:min-w-28 xl:flex-1"
                 : "w-full sm:w-72 xl:w-auto xl:max-w-72 xl:min-w-28 xl:flex-1",
@@ -515,7 +515,7 @@ export function AccessToolbar<T extends string>({
               aria-label="Filters"
               className="access-ui slim-ui -mx-4 -mb-4 w-[calc(100%+2rem)] max-w-none self-end rounded-b-none p-0"
             >
-              <DialogTitle className="px-3.5 pt-4 pb-1 text-base">
+              <DialogTitle className="px-4 pt-4 pb-1 text-base">
                 Filters
               </DialogTitle>
               <DialogCloseButton />

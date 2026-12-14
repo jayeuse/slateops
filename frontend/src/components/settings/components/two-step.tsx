@@ -14,8 +14,8 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
+import { TwoStepStatusSkeleton } from "./loading-skeletons";
 import { accessOwnMfaOptions } from "@/components/systems/access/adapters/access-queries";
 import {
   useVerifiedWorkspaceUserId,
@@ -60,7 +60,7 @@ export function TwoStep({ region }: { region: SettingsRegion }) {
     >
       <span data-testid="two-step-status" className="flex min-w-0">
         {own.isPending && !status ? (
-          <Skeleton aria-label="Loading two-step status" className="h-4 w-12" />
+          <TwoStepStatusSkeleton />
         ) : (
           <StatusWord word={word.word} tone={word.tone} />
         )}

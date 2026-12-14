@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Search, UsersRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Empty,
   EmptyContent,
@@ -47,7 +46,7 @@ import {
 } from "../helpers/groups";
 import { AccessHeaderActions } from "./access-header-actions";
 import { AccessToolbar, FilterSelect } from "./access-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import { GroupsTableSkeleton } from "./table-skeleton";
 import { CreateGroupDialog, hasKeptNewGroup } from "./create-group-dialog";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { AccessLevelBadge } from "./access-level-badge";
@@ -149,7 +148,7 @@ function Reach({
         aria-hidden="true"
         className="flex min-w-0 items-center gap-2 whitespace-nowrap"
       >
-        <span className="inline-flex shrink-0 items-center gap-[3px]">
+        <span className="inline-flex shrink-0 items-center gap-1">
           {marks.map((department) =>
             department.index === null ? null : (
               <DepartmentMark
@@ -378,15 +377,11 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             ? " "
             : `${groupTotal} ${groupTotal === 1 ? "group" : "groups"}`}
         </p>
-        {admin ? (
-          <DisabledReason
-            reason={rows === null ? "Wait for the groups to load." : null}
-          >
-            <Button className="min-h-11" onClick={() => setCreateOpen(true)}>
-              <Plus aria-hidden="true" />
-              Create group
-            </Button>
-          </DisabledReason>
+        {admin && rows !== null ? (
+          <Button className="min-h-11" onClick={() => setCreateOpen(true)}>
+            <Plus aria-hidden="true" />
+            Create group
+          </Button>
         ) : null}
       </AccessHeaderActions>
       <AccessToolbar
@@ -427,7 +422,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
       <LoadingRegion
         loading={loading}
         label="Loading groups…"
-        skeleton={<TableSkeleton columns={3} />}
+        skeleton={<GroupsTableSkeleton columns={columns} />}
         className="access-fill"
       >
         {filtered.length === 0 ? (
@@ -477,7 +472,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             ) : null}
           </Empty>
         ) : (
-          <div className="access-fill bg-card flex min-w-0 flex-col overflow-hidden rounded-md border">
+          <div className="access-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
             <div className="access-fill access-scroll-table hidden md:block">
               <Table aria-label="Groups" className="table-fixed">
                 <colgroup>
@@ -532,7 +527,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                   className={cn(
                     openRowClassName,
                     tintRowClassName,
-                    "flex min-h-14 min-w-0 items-center justify-between gap-3 px-3 py-1.5",
+                    "flex min-h-14 min-w-0 items-center justify-between gap-3 px-3 py-2",
                   )}
                 >
                   <RowOpenButton

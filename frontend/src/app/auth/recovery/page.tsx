@@ -137,9 +137,22 @@ export default function RecoveryPage() {
         }
       >
         {!hydrated ? (
-          <p className="text-muted-foreground text-sm" role="status">
-            Preparing password recovery…
-          </p>
+          <>
+            <span role="status" className="sr-only">
+              Preparing password recovery…
+            </span>
+            <div aria-hidden="true" className="flex flex-col gap-4">
+              <Field>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <FieldControl
+                  render={<Input className="min-h-11" id="email" disabled />}
+                />
+              </Field>
+              <Button className="min-h-11 w-full" disabled>
+                Request recovery
+              </Button>
+            </div>
+          </>
         ) : completingRecovery ? (
           <>
             {completionState === "error" ? (

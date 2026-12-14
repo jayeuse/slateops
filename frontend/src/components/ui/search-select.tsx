@@ -117,7 +117,7 @@ export function SearchSelect({
         disabled={option.disabled}
         className="min-h-11"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-col gap-1">
           <span className="break-words">{option.label}</span>
           {option.description && (
             <span className="text-muted-foreground text-xs">

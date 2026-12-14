@@ -194,7 +194,7 @@ function CellContent({
       <span
         className={cn(
           // A block flex fills the cell, so long words truncate inside it.
-          "text-muted-foreground flex max-w-full min-w-0 items-center gap-1.5 pr-px italic",
+          "text-muted-foreground flex max-w-full min-w-0 items-center gap-2 pr-px italic",
           column.numeric && "justify-end",
         )}
       >
@@ -204,14 +204,14 @@ function CellContent({
           <Trash2 aria-hidden="true" className="size-3.5 shrink-0" />
         ) : null}
         {/* Room for the italic's last glyph at the clip edge. */}
-        <span className="truncate pr-0.5">{view.words}</span>
+        <span className="truncate pr-1">{view.words}</span>
       </span>
     );
   if (view.kind === "error")
     return (
       <span
         className={cn(
-          "text-warn-text flex max-w-full min-w-0 items-center gap-1.5",
+          "text-warn-text flex max-w-full min-w-0 items-center gap-2",
           column.numeric && "justify-end",
         )}
       >
@@ -595,7 +595,7 @@ export function SheetGridView({
             shine && LIT_ROW,
           )}
         >
-          <span className="inline-flex items-center gap-0.5">
+          <span className="inline-flex items-center gap-1">
             {canEdit && row && !phone ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -870,7 +870,7 @@ export function SheetGridView({
       ref={pane}
       role="region"
       aria-label={`${sheet.title} rows`}
-      className="bg-card relative min-h-0 flex-1 overflow-auto rounded-md border"
+      className="border-card-edge bg-card shadow-card rounded-container relative min-h-0 flex-1 overflow-auto border"
       style={{
         scrollPaddingTop: headerHeight,
         scrollPaddingBottom: totalKeys.length > 0 ? 48 : 0,
@@ -959,7 +959,7 @@ export function SheetGridView({
               const label = (
                 <span
                   className={cn(
-                    "flex min-w-0 items-center gap-1.5",
+                    "flex min-w-0 items-center gap-2",
                     column.numeric && "justify-end",
                   )}
                 >

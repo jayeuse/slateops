@@ -206,7 +206,7 @@ export function ConfigurationFrame({
       </ScrollArea>
       <Separator className="shrink-0" />
       {(!embedded || onSave || footer || error) && (
-        <footer className="bg-muted/15 flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-4 sm:px-6">
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-4 sm:px-6">
           {error && (
             <Alert
               role="alert"
@@ -296,7 +296,7 @@ export function ConfigurationFrame({
       role="region"
       aria-label={title}
       className={cn(
-        "flex h-full min-h-0 min-w-0 flex-col overflow-hidden",
+        "bg-card shadow-card flex h-full min-h-0 min-w-0 flex-col overflow-hidden",
         className,
       )}
     >

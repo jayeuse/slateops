@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-query";
 import { ArrowUpRight, Search as SearchIcon } from "lucide-react";
 import { SearchField } from "@/components/ui/search-field";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { PersonCardPopover } from "@/components/person-card";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
@@ -24,6 +25,7 @@ import { search as searchMessages } from "@/components/systems/comms/adapters/se
 import type { SearchHit } from "@/components/systems/comms/contract/types";
 import { formatWorkspaceDate } from "@/lib/date-time-display";
 import { Action, Panel } from "../../shared/components/ui";
+import { SearchCardSkeleton } from "./platform-loading-skeletons";
 import {
   SEARCH_KINDS,
   platformSearchOptions,
@@ -250,10 +252,6 @@ export default function Search({ query, onQueryChange }: SearchProps) {
                   <p className="text-muted-foreground text-sm">
                     Enter a search to find {TITLES[kind].toLowerCase()}.
                   </p>
-                ) : waiting || read.isPending ? (
-                  <p role="status" className="text-muted-foreground text-sm">
-                    Searching {TITLES[kind].toLowerCase()}…
-                  </p>
                 ) : read.isError || admissionDenied ? (
                   <div className="space-y-3">
                     <p role="alert" className="text-destructive text-sm">
@@ -273,101 +271,118 @@ export default function Search({ query, onQueryChange }: SearchProps) {
                       }
                     />
                   </div>
-                ) : data && !data.rows.length ? (
-                  <p className="text-muted-foreground text-sm">
-                    No matching {TITLES[kind].toLowerCase()}.
-                  </p>
-                ) : null}
-                {data ? (
-                  <>
-                    <ul className="divide-y">
-                      {data.rows.map((row) => {
-                        const href = row.href;
-                        const content = (
-                          <>
-                            <span className="min-w-0">
-                              <span className="line-clamp-2">{row.title}</span>
-                              <span className="text-muted-foreground mt-1 block text-xs">
-                                {row.context}
-                              </span>
-                            </span>
-                            {href ? (
-                              <ArrowUpRight
-                                aria-hidden="true"
-                                className="size-4 shrink-0"
-                              />
-                            ) : null}
-                          </>
-                        );
-                        return (
-                          <li key={row.id}>
-                            {row.person ? (
-                              <div className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm">
-                                <div className="min-w-0">
-                                  <PersonCardPopover
-                                    personId={row.person.id}
-                                    label={row.person.title}
-                                  />
-                                  <p className="text-muted-foreground text-xs">
+                ) : (
+                  <LoadingRegion
+                    loading={waiting || read.isPending}
+                    label={`Searching ${TITLES[kind].toLowerCase()}…`}
+                    skeleton={<SearchCardSkeleton kind={kind} />}
+                  >
+                    {data && !data.rows.length ? (
+                      <p className="text-muted-foreground text-sm">
+                        No matching {TITLES[kind].toLowerCase()}.
+                      </p>
+                    ) : null}
+                    {data && data.rows.length ? (
+                      <>
+                        <ul className="divide-y">
+                          {data.rows.map((row) => {
+                            const href = row.href;
+                            const content = (
+                              <>
+                                <span className="min-w-0">
+                                  <span className="line-clamp-2">
+                                    {row.title}
+                                  </span>
+                                  <span className="text-muted-foreground mt-1 block text-xs">
                                     {row.context}
-                                  </p>
-                                </div>
+                                  </span>
+                                </span>
                                 {href ? (
+                                  <ArrowUpRight
+                                    aria-hidden="true"
+                                    className="size-4 shrink-0"
+                                  />
+                                ) : null}
+                              </>
+                            );
+                            return (
+                              <li key={row.id}>
+                                {row.person ? (
+                                  <div className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm">
+                                    <div className="min-w-0">
+                                      <PersonCardPopover
+                                        personId={row.person.id}
+                                        label={row.person.title}
+                                      />
+                                      <p className="text-muted-foreground text-xs">
+                                        {row.context}
+                                      </p>
+                                    </div>
+                                    {href ? (
+                                      <GuardedWorkspaceLink
+                                        href={href}
+                                        aria-label={`Open ${row.person.title}`}
+                                        className="text-primary focus-visible:outline-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
+                                      >
+                                        Open{" "}
+                                        <ArrowUpRight
+                                          aria-hidden="true"
+                                          className="size-4"
+                                        />
+                                      </GuardedWorkspaceLink>
+                                    ) : null}
+                                  </div>
+                                ) : href ? (
                                   <GuardedWorkspaceLink
                                     href={href}
-                                    aria-label={`Open ${row.person.title}`}
-                                    className="text-primary focus-visible:outline-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 underline underline-offset-4 focus-visible:outline-2"
+                                    className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm hover:underline"
                                   >
-                                    Open{" "}
-                                    <ArrowUpRight
-                                      aria-hidden="true"
-                                      className="size-4"
-                                    />
+                                    {content}
                                   </GuardedWorkspaceLink>
-                                ) : null}
-                              </div>
-                            ) : href ? (
-                              <GuardedWorkspaceLink
-                                href={href}
-                                className="flex min-h-11 items-center justify-between gap-3 py-3 text-sm hover:underline"
-                              >
-                                {content}
-                              </GuardedWorkspaceLink>
-                            ) : (
-                              <div className="flex min-h-11 items-center gap-3 py-3 text-sm">
-                                {content}
-                              </div>
+                                ) : (
+                                  <div className="flex min-h-11 items-center gap-3 py-3 text-sm">
+                                    {content}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        <p className="text-muted-foreground text-xs">
+                          {listCountText(
+                            data.pagination.total,
+                            data.pagination.total_is_capped,
+                            "result",
+                            "results",
+                          )}{" "}
+                          · showing {data.rows.length}
+                        </p>
+                        {data.pagination.total > PAGE_SIZE ? (
+                          <PaginationControls
+                            ariaLabel={`${TITLES[kind]} result pages`}
+                            pageCount={Math.ceil(
+                              data.pagination.total / PAGE_SIZE,
                             )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <p className="text-muted-foreground text-xs">
-                      {listCountText(
-                        data.pagination.total,
-                        data.pagination.total_is_capped,
-                        "result",
-                        "results",
-                      )}{" "}
-                      · showing {data.rows.length}
-                    </p>
-                    {data.pagination.total > PAGE_SIZE ? (
-                      <PaginationControls
-                        ariaLabel={`${TITLES[kind]} result pages`}
-                        pageCount={Math.ceil(data.pagination.total / PAGE_SIZE)}
-                        pageIndex={offset / PAGE_SIZE}
-                        hasMore={data.pagination.has_more}
-                        pageCountIsLowerBound={data.pagination.total_is_capped}
-                        onPageIndexChange={(page) =>
-                          setPages({
-                            search,
-                            offsets: { ...offsets, [kind]: page * PAGE_SIZE },
-                          })
-                        }
-                      />
+                            pageIndex={offset / PAGE_SIZE}
+                            hasMore={data.pagination.has_more}
+                            pageCountIsLowerBound={
+                              data.pagination.total_is_capped
+                            }
+                            onPageIndexChange={(page) =>
+                              setPages({
+                                search,
+                                offsets: {
+                                  ...offsets,
+                                  [kind]: page * PAGE_SIZE,
+                                },
+                              })
+                            }
+                          />
+                        ) : null}
+                      </>
                     ) : null}
-                  </>
-                ) : null}
+                  </LoadingRegion>
+                )}
               </Panel>
             </section>
           );

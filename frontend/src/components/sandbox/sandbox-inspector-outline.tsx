@@ -651,7 +651,7 @@ export function SandboxInspectorOutline({
               else onAddField(parentId, event.currentTarget);
             }}
             className={cn(
-              "focus-visible:outline-ring hover:bg-tint-hover flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-[var(--radius)] px-2 text-xs outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-xl:pl-5 xl:min-h-9",
+              "focus-visible:outline-ring hover:bg-tint-hover flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-xs outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-xl:pl-5 xl:min-h-9",
               addItemInk,
             )}
           >
@@ -671,7 +671,7 @@ export function SandboxInspectorOutline({
         onClick={(event) => onAddDepartment(event.currentTarget)}
         disabled={pending}
         className={cn(
-          "mt-1 h-11 w-full justify-start gap-1.5 px-2 text-xs font-normal xl:h-9",
+          "mt-1 h-11 w-full justify-start gap-2 px-2 text-xs font-normal xl:h-9",
           addItemInk,
         )}
       >
@@ -772,7 +772,7 @@ export function SandboxInspectorOutline({
                 }
               }}
               className={cn(
-                "focus-visible:outline-ring flex min-h-11 w-full min-w-0 cursor-default items-center gap-1 rounded-[var(--radius)] px-2 text-left text-xs outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid xl:min-h-9",
+                "focus-visible:outline-ring flex min-h-11 w-full min-w-0 cursor-default items-center gap-1 rounded-lg px-2 text-left text-xs outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid xl:min-h-9",
                 kind === "department" && "font-semibold",
                 kind === "field" && "max-xl:pl-5",
                 selectedClasses(selected),
@@ -821,7 +821,7 @@ export function SandboxInspectorOutline({
     return (
       <span
         aria-hidden="true"
-        className="text-muted-foreground hover:text-foreground flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius)] xl:size-8 [&_svg]:size-4"
+        className="text-muted-foreground hover:text-foreground flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg xl:size-8 [&_svg]:size-4"
         onClick={() => toggleOpen(id)}
       >
         {open ? <ChevronDown /> : <ChevronRight />}
@@ -845,7 +845,7 @@ export function SandboxInspectorOutline({
         role="none"
         data-testid="inspector-outline-department"
       >
-        <div className="flex min-w-0 items-center gap-0.5">
+        <div className="flex min-w-0 items-center gap-1">
           {chevron(departmentItem.id, departmentExpanded)}
           <div className="min-w-0 flex-1">
             {itemRow(
@@ -877,7 +877,7 @@ export function SandboxInspectorOutline({
                   role="none"
                   data-testid="inspector-outline-module"
                 >
-                  <div className="flex min-w-0 items-center gap-0.5">
+                  <div className="flex min-w-0 items-center gap-1">
                     {chevron(moduleItem.id, moduleExpanded)}
                     <div className="min-w-0 flex-1">
                       {itemRow(
@@ -931,7 +931,10 @@ export function SandboxInspectorOutline({
 
   return visible ? (
     <div ref={outlineRef}>
-      <Card data-testid="inspector-outline" className="border-0 p-0">
+      <Card
+        data-testid="inspector-outline"
+        className="border-0 bg-transparent p-0 shadow-none"
+      >
         {/* From 1280px the workbench panel scrolls the tree; the title and
             search stay pinned above it, so following a selection never
             leaves the search half out of view (S25). */}
@@ -1028,7 +1031,7 @@ export function SandboxInspectorOutline({
             {state.departments.map(renderDepartment)}
           </ul>
         ) : activeQuery.trim() ? (
-          <Empty className="mt-3 items-start gap-1 border p-3 text-left">
+          <Empty className="rounded-concentric mt-3 items-start gap-1 border p-3 text-left [--r-inset:12px] [--r-parent:var(--radius-container)]">
             <EmptyHeader className="items-start">
               <EmptyDescription className="text-xs">
                 No structure items match.
@@ -1048,7 +1051,7 @@ export function SandboxInspectorOutline({
                 <li key={item.id} className="flex min-w-0 items-center">
                   <button
                     type="button"
-                    className={`min-h-11 min-w-0 flex-1 truncate rounded px-2 text-left text-xs xl:min-h-9 ${selectedClasses(selectedCellId === item.id)}`}
+                    className={`min-h-11 min-w-0 flex-1 truncate rounded-lg px-2 text-left text-xs xl:min-h-9 ${selectedClasses(selectedCellId === item.id)}`}
                     onClick={() => onSelect(item.id)}
                     aria-current={
                       selectedCellId === item.id ? "true" : undefined

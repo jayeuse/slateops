@@ -66,7 +66,7 @@ export function BuilderBlock({
       data-block={kind}
       data-state={state}
       className={cn(
-        "bg-card flex flex-col gap-2 rounded-[var(--radius)] border p-3",
+        "bg-popover rounded-container flex flex-col gap-2 border p-3 shadow-xs",
         tone,
         state === "empty" && "border-dashed",
         state === "dimmed" && "opacity-60",
@@ -75,7 +75,7 @@ export function BuilderBlock({
       <div className="flex items-center gap-2">
         <span
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
+            "inline-flex items-center gap-1 rounded-full px-2 py-0 text-xs font-semibold",
             chip,
           )}
         >

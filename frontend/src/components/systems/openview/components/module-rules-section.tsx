@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
@@ -34,9 +33,8 @@ import {
   type RuleLinkLookup,
 } from "../domain/rule-words";
 import { AUTOMATION_DELETE_DIALOG_CLASS } from "./automation-sheet";
+import { AutomationCardSkeleton } from "./openview-sheet-skeletons";
 import { SentencePartsText } from "./guard-message-preview";
-
-const SKELETON_ROWS = ["a", "b", "c"] as const;
 
 /** Maps an automation run state to a semantic Badge variant. */
 export function automationRunBadgeVariant(
@@ -113,7 +111,7 @@ export function RuleRowStatusBadges({
           </span>
         ))}
       {rule.lastRun ? (
-        <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex flex-wrap items-center gap-2">
           <Badge
             variant={automationRunBadgeVariant(rule.lastRun.state)}
             className="shrink-0"
@@ -133,30 +131,12 @@ export function RuleRowStatusBadges({
 
 function RulesSkeleton() {
   return (
-    <Card
-      aria-hidden="true"
-      className="w-full min-w-0 self-auto overflow-hidden"
-    >
-      <ul className="divide-border flex min-w-0 flex-col divide-y">
-        {SKELETON_ROWS.map((row) => (
-          <li
-            key={row}
-            className="flex min-w-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-          >
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-44 max-w-full" />
-              <Skeleton className="h-3.5 w-72 max-w-full" />
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Skeleton className="h-11 w-10 xl:h-8" />
-              <Skeleton className="h-11 w-14 xl:h-8" />
-              <Skeleton className="h-11 w-14 xl:h-8" />
-              <Skeleton className="h-11 w-16 xl:h-8" />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <AutomationCardSkeleton
+      icon="rule"
+      rows={3}
+      actions={["switch", "runs", "edit", "delete"]}
+      badgeCount={2}
+    />
   );
 }
 
@@ -254,7 +234,7 @@ export function ModuleRulesSection({
       </div>
 
       {isDeskRules ? (
-        <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+        <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
           <Lock
             aria-hidden="true"
             className="text-muted-foreground size-4 shrink-0"
@@ -285,12 +265,12 @@ export function ModuleRulesSection({
               </Button>
             </Alert>
           ) : sortedRules.length === 0 ? (
-            <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+            <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Zap
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="font-medium">No workflows yet</span>
                 <span className="text-muted-foreground text-xs">
                   Add one to tell someone or change a field when a record

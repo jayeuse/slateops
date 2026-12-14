@@ -203,7 +203,7 @@ function NotificationItem({
               item.subjectType === "comms_message" ? item.orgId : undefined
             }
             onAcceptedNavigate={onNavigate}
-            className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-8"
           >
             {actionLabel}
           </GuardedWorkspaceLink>

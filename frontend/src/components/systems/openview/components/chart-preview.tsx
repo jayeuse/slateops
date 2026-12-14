@@ -37,7 +37,7 @@ export function OpenViewChartPreview({
   showPoints = showLabels,
   showLegend = true,
   allowDecimals = true,
-  className = "border-border/70 bg-muted/15 h-[20rem] w-full rounded-[var(--radius)] border p-3",
+  className = "bg-muted shadow-well rounded-container h-80 w-full border p-3",
   barRadius = 7,
   maxBarSize = 58,
   pieInnerRadius = 62,

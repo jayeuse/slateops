@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Action, Panel } from "../../shared/components/ui";
 import { Alert } from "@/components/ui/alert";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { NotificationInboxSkeleton } from "./platform-loading-skeletons";
 import {
   notificationCountOptions,
   notificationKeys,
@@ -123,9 +125,9 @@ export default function ConnectedReportNotifications() {
               )
             : "Current account"}
         </p>
-        {loading && (
+        {loading && page && (
           <p role="status" className="text-muted-foreground text-sm">
-            {page ? "Refreshing notifications…" : "Loading notifications…"}
+            Refreshing notifications…
           </p>
         )}
         {error && (
@@ -145,12 +147,20 @@ export default function ConnectedReportNotifications() {
             </Action>
           </Alert>
         )}
-        {page?.items.length === 0 && (
+        {page?.items.length === 0 && !query.isPending && (
           <p className="text-muted-foreground py-6 text-center text-sm">
             No notifications on this page.
           </p>
         )}
-        {page && <NotificationItems items={page.items} commands={commands} />}
+        <LoadingRegion
+          loading={query.isPending}
+          label="Loading notifications…"
+          skeleton={<NotificationInboxSkeleton rows={5} />}
+        >
+          {page && page.items.length > 0 ? (
+            <NotificationItems items={page.items} commands={commands} />
+          ) : null}
+        </LoadingRegion>
         {pagination && pagination.total > PAGE_LIMIT && (
           <nav
             aria-label="Notification pages"

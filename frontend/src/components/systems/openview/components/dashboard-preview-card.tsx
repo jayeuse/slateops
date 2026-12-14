@@ -43,7 +43,7 @@ export function PreviewCard({
     return (
       <div
         style={style}
-        className="text-muted-foreground flex shrink-0 items-center justify-center rounded-lg border border-dashed p-4 text-center text-sm"
+        className="bg-card border-card-edge shadow-card rounded-container text-muted-foreground flex shrink-0 items-center justify-center border border-dashed p-4 text-center text-sm"
       >
         Update the preview to see this chart with your records.
       </div>
@@ -64,7 +64,7 @@ export function PreviewCard({
         // The last preview stays, dimmed, until the next Update preview.
         <p
           role="status"
-          className="bg-popover absolute inset-x-3 top-12 z-10 rounded-md border px-3 py-2 text-center text-sm shadow-sm"
+          className="bg-popover rounded-container absolute inset-x-3 top-12 z-10 border px-3 py-2 text-center text-sm shadow-md"
         >
           The setup changed. Update the preview.
         </p>

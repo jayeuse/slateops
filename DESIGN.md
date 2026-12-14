@@ -5,6 +5,7 @@ colors:
   ground: "#eceef1"
   surface: "#f7f8fa"
   surface-raised: "#f9fafb"
+  surface-overlay: "#f9fafb"
   surface-sunken: "#e2e5e9"
   surface-hover: "#d3d8de"
   ink: "#0f1115"
@@ -412,7 +413,8 @@ The palette is a set of semantic roles, not a hue list. Each look supplies its o
 ### Neutral
 
 - **Ground** (`--ground`): the page behind everything; also the stripe on alternate field rows.
-- **Surface family** (`--surface`, `--surface-raised`, `--surface-sunken`, `--surface-hover`): cards and inputs, popovers and menus, tab rails and secondary fills, and menu highlights.
+- **Surface family** (`--surface`, `--surface-raised`, `--surface-overlay`, `--surface-sunken`, `--surface-hover`): cards and inputs, popovers and menus, tab rails and secondary fills, and menu highlights.
+- **Dark elevation ladder** (every look): `--surface-sunken` < `--surface` < `--surface-raised` <= `--surface-overlay`, each step lighter. A sunken well (a field, a tab rail) is the darkest step, darker than the card and distinct from the ground, so it reads as a recess. `--surface-raised` fills popovers and menus; `--surface-overlay` is the top step for a surface that must stand above menus. Dialogs, sheets, and toasts take the card fill (`bg-card`), so a panel matches the page's cards rather than glowing above them. In light mode every one of these fills stays at or under `#f9fafb`, and depth comes from shadow. In Slate dark the secondary button fills with `--surface-hover`, a step up from the card, because the sunken fill is now darker than the ground. The contrast guard checks the ladder in every dark look (`tooling/check-theme-contrast.mjs`).
 - **No white in light mode** (Human Owner, 2026-11-13): no light fill is brighter than `#f9fafb`, in every look. Cards are off-white on a darker ground, popovers a step lighter than cards. A page fill (the ground, the Whiteboard board, the Stockroom wall) and the signal tints are never lighter than the card. The contrast guard (`tooling/check-theme-contrast.mjs`) enforces it.
 - **Hover and selected tints** (`--tint-hover`, `--tint-selected`): rows, list items, and quiet controls (ghost and outline buttons, toggles, icon buttons) hover with `--ink` at `--tint-hover` over whatever fill is under them (`bg-tint-hover`), and take `--tint-selected` when selected or open (`bg-tint-selected`). The shares are 10% and 18% in light (Triplicate 11% and 19%, Whiteboard 10% and 19%) and 9% and 14% in dark. A control with its own fill (an outline or secondary button, the sunken Search button, a highlighted day) takes `over-tint-hover`, which lays the tint over that fill, so it darkens a step and keeps its fill. A selected or open state uses a state variant (`aria-current`, `aria-pressed`, `aria-expanded`, `data-[state=selected]`), so it holds under the pointer. Menus highlight with `--accent`, and the sidebar with `--sidebar-accent`. In every mode each hover is at least 1.2:1 against the fill under it and each selected fill at least 1.4:1; `--ink-muted` keeps AA on them. In light mode a hover always darkens: no lighter "pearl" hover. Never hover with the sunken fill: it is a resting fill, and on the ground it is almost the same color.
   Correct: `<li className="hover:bg-tint-hover">` (a clear step on the card, the ground, or a well).
@@ -543,7 +545,7 @@ The app shell is the same in every look. A resizable sidebar holds the workspace
 
 The main region pads 16px on phones and 20px by 28px from 640px up. Manage uses a tighter 12px vertical pad; OpenComms and Access fill the full height. Profile and Account settings set their own frame: Profile cancels the padding so its band spans the content area, and Account settings keeps a 12px vertical pad from 1280px, as Manage does. The shell has no branch for either. `PageHeader` stacks the title, description, and actions on phones and puts the actions on the right from 640px up, with 28px below.
 
-The rhythm is a 4px base: 8px and 12px gaps inside groups, 16px between groups, 20px card padding, 28px between the page header and content. Tables open at 10 rows per page (options 5, 10, 25, 50).
+The rhythm is a 4px base: 8px and 12px gaps inside groups, 16px between groups, 20px card padding, 28px between the page header and content. Padding, margin, gap, and space utilities stay on that grid: whole Tailwind steps only (1, 2, 3, 4, and so on), never the half steps 0.5, 1.5, 2.5, or 3.5. The ESLint rule `slateops/spacing-scale` (`frontend/eslint-rules/spacing-scale.mts`) enforces it across `frontend/src`. The one allowlisted exception is the Badge's 2px vertical padding (`py-0.5` in `badge.tsx`). A control whose height came from half-step padding takes an explicit `h-*` or `min-h-*` instead, so the 28px, 32px, and 44px sizes hold. Tables open at 10 rows per page (options 5, 10, 25, 50).
 
 **The Still Page Rule.** On desktop (1280px and wider) a workspace page fills the viewport and never scrolls; its panels do. The shell header, the page header, and the footer line stay in place, and each panel (canvas, Structure, Properties, a section body) scrolls on its own. Scroll panels are `relative`, so screen-reader text inside them cannot stretch the page. Phones and tablets scroll the page. The Sandbox, Access (People, Groups, Security), Manage, Profile, and Account settings follow it now; inside a still page any panel, card, or list may scroll on its own with the quiet scrollbar. The other workspaces follow it when their pass comes.
 
@@ -557,11 +559,13 @@ Targets stay reachable: below 1280px, sidebar and drawer rows are at least 44px 
 
 ## Elevation & Depth
 
-The system is a hybrid: tonal layering first, and a lift that each look sets. Four tokens carry depth: `--lift` (resting), `--lift-raised` (popovers and raised cards), `--lift-filter` (the SVG `drop-shadow` form of the raised lift, for canvas nodes), and `--card-lift` (a card's own material). Dark modes deepen the same shadows with black instead of tinted ink.
+The system is a hybrid: tonal layering first, and a lift that each look sets. Every lift is three layers: an inset top catch-light (`inset 0 1px 0 var(--edge-highlight)`), a tight contact shadow, and a soft ambient shadow. Five tokens carry depth: `--lift` (resting), `--lift-raised` (popovers and raised cards), `--lift-overlay` (dialogs, sheets, toasts), `--lift-filter` (the SVG `drop-shadow` form of the raised lift, for canvas nodes), and `--card-lift` (a card's own material). `--edge-highlight` is each look's catch-light: transparent in light for Slate and Triplicate (matte), a faint white elsewhere, and 4% to 6% white in dark. Dark modes deepen the same shadows with black instead of tinted ink. Tailwind maps `shadow-xs` and `shadow-sm` to `--lift`, `shadow-md` to `--lift-raised`, and `shadow-lg` up to `--lift-overlay`.
+
+The veil behind a dialog or sheet is `--scrim` (`bg-scrim`): 20% black in every look and mode, so opening one always darkens the page and never brightens it.
 
 ### Shadow Vocabulary
 
-- **Slate:** a soft ambient lift. Cards are flat (`--card-lift` is none) and take a `--rule` edge. Popovers take the two-layer `--lift-raised`. Every Tailwind shadow step maps to a lift token in `globals.css` (`shadow-xs` and `shadow-sm` to `--lift`, `shadow-md` and up to `--lift-raised`), so no component draws a shadow that its look did not set.
+- **Slate:** a soft ambient lift. Cards are flat in light (`--card-lift` is none) and take the top catch-light in dark, with a `--rule` edge. Popovers take `--lift-raised`; dialogs and sheets take `--lift-overlay`. Every Tailwind shadow step maps to a lift token in `globals.css`, so no component draws a shadow that its look did not set.
 - **Whiteboard:** a 1px zero-blur ledge under a soft 6px shadow, like a board sitting on its tray. Cards have no edge (`--card-edge: transparent`) and use the raised lift. Dialogs and sheets take a 3px aluminium frame, a 1px inner highlight, and the raised lift. Canvas modules rest on the board with `--lift-filter`.
 - **Triplicate:** a thin paper shadow. Cards take a `--rule-strong` edge and the resting lift, like a form on a desk. Canvas departments rest with `--lift-filter`, like copies on the desk.
 - **Stockroom:** a 2px zero-blur shelf edge under a soft shadow. Cards take a `--rule-strong` edge and the resting lift. Dialogs and sheets take a 5px inset steel band on top and the raised lift. Canvas modules sit on a 2px solid steel shelf lip (`drop-shadow(0 2px 0 var(--sr-steel))`).
@@ -590,7 +594,9 @@ Wrong: hover scales the table up or slides the connected tables toward it.
 
 ## Shapes
 
-Corners come from one token, `--radius`: 8px in Slate, 6px in Whiteboard, 2px in Triplicate and Stockroom. Tailwind derives the steps: large is `--radius`, medium is 2px less, small is 4px less (and resolves to square in the 2px looks); extra large is 1.5x and 2xl is 2x `--radius`. Buttons, inputs, cards, tab rails, and notices use large; chips use medium; the active tab uses small. Skin rules set a few corners directly: Whiteboard gives tabs a 6px top-only corner; Triplicate squares chips, tabs, notices, dialogs, sheets, and menus; Stockroom sets 1px on chips and 2px on the tab rail and notices.
+Corners come from `--radius` and two steps above it, set per look: `--radius` (controls), `--radius-container` (cards, menus, popovers), `--radius-overlay` (dialogs, sheets, toasts), and `--radius-min` (the floor for a tight child). Slate is 8, 12, 16 and 4px; Whiteboard 6, 8, 12 and 4px; Triplicate 2, 2, 0 and 0px; Stockroom 2, 2, 2 and 1px. The utilities are `rounded-container`, `rounded-overlay`, and `rounded-concentric`.
+
+**Concentric corners.** A child inside a padded parent takes the parent's radius minus the gap between them, never under `--radius-min`: `border-radius: max(var(--radius-min), calc(var(--r-parent) - var(--r-inset)))`. Set `--r-parent` and `--r-inset` on the child or an ancestor (`rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px]`). Menu items inside a menu, tab pills inside the rail, the Sandbox element bar's buttons, and nested cards use it. Inputs and buttons inside a card stay at `--radius`; they are never squared off. Because the radius classes share one merge group, a call site's own `rounded-*` replaces the base class. Tailwind derives the steps: large is `--radius`, medium is 2px less, small is 4px less (and resolves to square in the 2px looks); extra large is 1.5x and 2xl is 2x `--radius`. Buttons, inputs, cards, tab rails, and notices use large; chips use medium; the active tab uses small. Skin rules set a few corners directly: Whiteboard gives tabs a 6px top-only corner; Triplicate squares chips, tabs, notices, dialogs, sheets, and menus; Stockroom sets 1px on chips and 2px on the tab rail and notices.
 
 Borders start as hairlines (1px). A look may thicken or restyle a border for its material:
 
@@ -662,7 +668,10 @@ Motion answers what a person did; it never decorates and never makes them wait. 
 - **One pattern.** Data regions use `LoadingRegion` (`components/ui/loading-region.tsx`) with a skeleton built from `Skeleton` that matches the real layout: the same rows, panes, and heights, so nothing moves when data arrives.
 - **No flash.** For the first 300ms the skeleton holds the space but stays invisible, so a fast load shows no placeholder. After that it shows for at least 300ms. Data that replaces a loading state fades in over `--motion-fast`; cached data appears at once.
 - **Screen readers.** The region is `aria-busy` while it loads, and a `role="status"` label speaks only once the skeleton shows.
-- **Reduced motion.** The skeleton stops pulsing and content appears without the fade.
+- **Reduced motion.** The skeleton's sheen stops (OS setting and the Appearance setting) and content appears without the fade.
+- **Chrome is real, only data is a skeleton.** Titles, tabs, toolbars, search and filter controls, column headers and labels render for real and stay inert while loading. Bars stand in for fetched data only: a name, a status, a count, a date, a body. A skeleton never states data (no counts, "Showing 0", names or action words), and a permission-gated control stays hidden until the permission is known.
+- **Shape follows the data.** A person is an avatar and one name bar, a status a pill or dot with its word, tags one to three chips (some rows have none), media one solid block, a paragraph several lines whose last is shorter. Rows and cards vary in width and line count, lists fill the viewport and clip at the region edge, and a table keeps its real header row.
+- **Tokens.** Bars come from `Skeleton` (`react-loading-skeleton`) and the `skeleton-parts` helpers. Four tokens per look and mode set the color: `--skeleton-base` and `--skeleton-highlight` for cards and the ground, and the well pair (`data-skeleton-well`) for recessed tracks. The sheen always sits between the bar and the surface, so a bar never vanishes under the sweep, and one viewport-wide sweep moves every bar in step. `tooling/check-theme-contrast.mjs` guards both.
 
 ### Named Rules
 
@@ -693,7 +702,7 @@ Quiet and direct. A button is text first, with a 16px icon when it helps.
 - **Shape:** gently curved corners (large radius).
 - **Primary:** `--action` fill, `--action-ink` text, 14px weight 500, 36px tall with 16px sides. Small is 32px with 12px sides and 12px text; large is 44px.
 - **Hover / Focus:** the primary and destructive fills drop to 90% opacity; secondary, outline and ghost take the hover tint (`--tint-hover`) over their own fill. Focus is a 2px `--focus` outline with a 2px offset in every look. In the Sandbox, a press adds a 10% action wash and a 1px inner outline, and color changes take 120ms.
-- **Secondary / Outline / Ghost / Destructive:** secondary on the sunken fill; outline on the card surface with a `--button-edge` border and `--button-ink` text; ghost with no fill; destructive on `--danger`. Disabled is 50% opacity with no pointer events.
+- **Secondary / Outline / Ghost / Destructive:** secondary on the sunken fill (the hover surface in dark, where sunken is darker than the ground); outline on the card surface with a `--button-edge` border and `--button-ink` text; ghost with no fill; destructive on `--danger`. Disabled is 50% opacity with no pointer events.
 - **Looks:** Whiteboard sets every button at weight 700 and the outline edge at 2px. Triplicate sets weight 650 with 0.01em tracking and draws the outline button as a 1.5px pen rule in `--action`. Stockroom condenses buttons to 88% width at weight 700, with a `--ink-muted` outline edge.
 
 **The Primary Button Rules** (Human Owner, 2026-11-14). Every primary and destructive button:
@@ -804,7 +813,7 @@ Wrong: a 145px row with two avatars, the username under the name, and an underli
 
 ### Dialogs, sheets, and menus
 
-Card surface (popover surface for menus), a `--border` edge, and a large shadow; dialogs and menus take the large radius. Whiteboard frames dialogs and sheets in 3px aluminium (`--wb-frame`) with a 1px highlight and the raised lift. Triplicate makes them carbon slips: an `--ink` edge, a 2px dashed `--ink` top (the perforation), and square corners; its dropdown menus take a square 1px `--ink` edge. Stockroom gives dialogs and sheets a 5px inset steel band on top and the raised lift.
+Card surface for dialogs, sheets, and toasts (the popover surface, `--surface-raised`, for menus), a `--border` edge, and the overlay lift (`--lift-overlay`) for dialogs, sheets, and toasts (`--lift-raised` for menus). Dialogs, sheets, and toasts take `--radius-overlay`; a sheet rounds only its inner edge. Menus take `--radius-container`, and their items are concentric with it. The veil behind is `--scrim`. Whiteboard frames dialogs and sheets in 3px aluminium (`--wb-frame`) with a 1px highlight and the raised lift. Triplicate makes them carbon slips: an `--ink` edge, a 2px dashed `--ink` top (the perforation), and square corners; its dropdown menus take a square 1px `--ink` edge. Stockroom gives dialogs and sheets a 5px inset steel band on top and the raised lift.
 
 ### Radio cards
 

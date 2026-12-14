@@ -33,7 +33,7 @@ export function DialogFrameHeader({
 }) {
   return (
     <div className="bg-card sticky -top-5 z-10 -mx-5 -mt-5 flex shrink-0 items-start justify-between gap-3 border-b px-5 pt-3 pb-3">
-      <div className="flex min-w-0 flex-col gap-1 pt-2.5 xl:pt-1.5">
+      <div className="flex min-w-0 flex-col gap-1 pt-2 xl:pt-1">
         {title}
         {description}
       </div>

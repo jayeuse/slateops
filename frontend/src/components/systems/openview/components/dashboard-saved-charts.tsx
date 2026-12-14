@@ -37,6 +37,7 @@ import type { Size, WidgetKind } from "../domain/dashboard-grid";
 import { kindLabel } from "../domain/dashboard-widget-text";
 import type { BuilderResult } from "./dashboard-chart-builder";
 import { PreviewCard } from "./dashboard-preview-card";
+import { SavedChartsSkeleton } from "./openview-skeletons";
 
 function chartKind(chart: SavedChart): WidgetKind {
   if (chart.chartType === "summary") return "number";
@@ -212,86 +213,93 @@ export function DashboardSavedCharts(props: {
             />
             Archived charts
           </label>
-          <ul
-            aria-label={archived ? "Archived saved charts" : "Saved charts"}
-            className="-mx-2 min-h-0 flex-1 overflow-y-auto"
-          >
-            {list.isPending ? (
-              <li role="status" className="text-muted-foreground px-2 text-sm">
+          {list.isPending ? (
+            <>
+              <span role="status" className="sr-only">
                 Loading saved charts…
-              </li>
-            ) : charts.length === 0 ? (
-              <li className="text-muted-foreground px-2 text-sm">
-                {list.error
-                  ? "Saved charts could not be loaded."
-                  : archived
-                    ? "No archived charts."
-                    : "No saved charts for this dashboard yet."}
-              </li>
-            ) : (
-              charts.map((chart) => {
-                const source = props.sources.find(
-                  (candidate) => candidate.id === chart.moduleId,
-                );
-                return (
-                  <li
-                    key={chart.id}
-                    data-state={
-                      chart.id === selectedId ? "selected" : undefined
-                    }
-                    className={cn(
-                      tintRowClassName,
-                      "flex items-center gap-1 rounded-md pr-1",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      aria-current={
-                        chart.id === selectedId ? "true" : undefined
+              </span>
+              <SavedChartsSkeleton
+                label={archived ? "Archived saved charts" : "Saved charts"}
+              />
+            </>
+          ) : (
+            <ul
+              aria-label={archived ? "Archived saved charts" : "Saved charts"}
+              className="-mx-2 min-h-0 flex-1 overflow-y-auto"
+            >
+              {charts.length === 0 ? (
+                <li className="text-muted-foreground px-2 text-sm">
+                  {list.error
+                    ? "Saved charts could not be loaded."
+                    : archived
+                      ? "No archived charts."
+                      : "No saved charts for this dashboard yet."}
+                </li>
+              ) : (
+                charts.map((chart) => {
+                  const source = props.sources.find(
+                    (candidate) => candidate.id === chart.moduleId,
+                  );
+                  return (
+                    <li
+                      key={chart.id}
+                      data-state={
+                        chart.id === selectedId ? "selected" : undefined
                       }
-                      onClick={() => setSelectedId(chart.id)}
-                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md px-2 py-1 text-left xl:min-h-10"
+                      className={cn(
+                        tintRowClassName,
+                        "flex items-center gap-1 rounded-lg pr-1",
+                      )}
                     >
-                      <span className="truncate text-sm font-medium">
-                        {chart.name}
-                      </span>
-                      <span className="text-muted-foreground truncate text-xs">
-                        {source?.name ?? "Module"} ·{" "}
-                        {kindLabel(chartKind(chart))}
-                      </span>
-                    </button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-11 shrink-0"
-                            aria-label={`${chart.name}, actions`}
-                            disabled={busy}
-                          />
+                      <button
+                        type="button"
+                        aria-current={
+                          chart.id === selectedId ? "true" : undefined
                         }
+                        onClick={() => setSelectedId(chart.id)}
+                        className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-2 py-1 text-left xl:min-h-10"
                       >
-                        <MoreHorizontal aria-hidden="true" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="slim-ui min-w-40"
-                      >
-                        <DropdownMenuItem
-                          className="min-h-11 xl:min-h-8"
-                          onClick={() => void lifecycle(chart)}
+                        <span className="truncate text-sm font-medium">
+                          {chart.name}
+                        </span>
+                        <span className="text-muted-foreground truncate text-xs">
+                          {source?.name ?? "Module"} ·{" "}
+                          {kindLabel(chartKind(chart))}
+                        </span>
+                      </button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-11 shrink-0"
+                              aria-label={`${chart.name}, actions`}
+                              disabled={busy}
+                            />
+                          }
                         >
-                          {chart.isDeleted ? "Restore" : "Archive"}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </li>
-                );
-              })
-            )}
-          </ul>
+                          <MoreHorizontal aria-hidden="true" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="end"
+                          className="slim-ui min-w-40"
+                        >
+                          <DropdownMenuItem
+                            className="min-h-11 xl:min-h-8"
+                            onClick={() => void lifecycle(chart)}
+                          >
+                            {chart.isDeleted ? "Restore" : "Archive"}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          )}
           {error ? (
             <p role="alert" className="text-danger-text text-sm">
               {error}
@@ -300,7 +308,7 @@ export function DashboardSavedCharts(props: {
         </div>
         <section
           aria-label="Preview"
-          className="bg-muted/40 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
+          className="bg-muted shadow-well flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
         >
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{selected?.name ?? "Preview"}</h3>

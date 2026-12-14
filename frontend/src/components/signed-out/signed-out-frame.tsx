@@ -25,11 +25,11 @@ export function SignedOutFrame({
     <>
       <header
         data-skin="topbar"
-        className="border-border bg-card flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-5"
+        className="border-card-edge bg-card shadow-card flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-5"
       >
         <a
           href="/"
-          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md text-sm font-semibold xl:min-h-8"
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm font-semibold xl:min-h-8"
         >
           <ProductMark />
           Slate Operations

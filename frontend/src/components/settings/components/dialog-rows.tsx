@@ -14,11 +14,11 @@ export type DialogRow = {
  */
 export function DialogRows({ rows }: { rows: DialogRow[] }) {
   return (
-    <div className="grid min-w-0 gap-2.5">
+    <div className="grid min-w-0 gap-3">
       {rows.map((row) => (
         <div
           key={row.label}
-          className="grid min-w-0 gap-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-start sm:gap-x-4"
+          className="grid min-w-0 gap-2 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-start sm:gap-x-4"
         >
           {row.htmlFor ? (
             <label
@@ -32,7 +32,7 @@ export function DialogRows({ rows }: { rows: DialogRow[] }) {
               {row.label}
             </span>
           )}
-          <div className="grid min-w-0 gap-1.5 sm:min-h-11 sm:items-center xl:min-h-8">
+          <div className="grid min-w-0 gap-2 sm:min-h-11 sm:items-center xl:min-h-8">
             {row.value}
           </div>
         </div>

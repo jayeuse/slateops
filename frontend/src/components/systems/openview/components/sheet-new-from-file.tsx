@@ -200,7 +200,7 @@ export default function SheetNewFromFile({
       />
       <div
         className={cn(
-          "flex flex-wrap items-center gap-3 rounded-md border p-3",
+          "bg-popover rounded-container flex flex-wrap items-center gap-3 border p-3 shadow-xs",
           problem && "border-danger-rule bg-danger-tint",
         )}
       >
@@ -251,7 +251,7 @@ export default function SheetNewFromFile({
         <div
           role="group"
           aria-label="Link columns"
-          className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.6fr)]"
+          className="grid grid-cols-1 items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.6fr)]"
         >
           <span className="text-muted-foreground hidden text-xs font-medium sm:block">
             Link column in the file
@@ -265,7 +265,7 @@ export default function SheetNewFromFile({
             const line = mappingLine(link, chosen, suggested[link.key] ?? null);
             return (
               <div key={link.key} className="contents">
-                <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium max-sm:pt-2">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-medium max-sm:pt-2">
                   <Link2
                     aria-hidden="true"
                     className="text-muted-foreground size-3.5 shrink-0"

@@ -23,6 +23,7 @@ import {
 } from "../domain/record-display";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import { CalculatedDetailsSkeleton } from "./openview-skeletons";
 
 function isCalculatedInRepair(
   field: Pick<OpenViewDataSourceField, "type" | "config">,
@@ -129,6 +130,8 @@ export type RecordCalculatedSectionProps = {
   region: WorkspaceRegion | undefined;
   details?: RecordCalculatedResponse | null;
   detailsError?: boolean;
+  /** The details read is still on its way; its words keep their space. */
+  detailsLoading?: boolean;
   onRetryDetails?: () => void;
 };
 
@@ -145,6 +148,7 @@ export function RecordCalculatedSection({
   region,
   details = null,
   detailsError = false,
+  detailsLoading = false,
   onRetryDetails,
 }: RecordCalculatedSectionProps) {
   if (calculatedFields.length === 0) return null;
@@ -208,7 +212,7 @@ export function RecordCalculatedSection({
           return (
             <div
               key={field.id}
-              className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-start sm:gap-4"
+              className="grid min-w-0 gap-1 py-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-start sm:gap-4"
             >
               <dt id={labelId} className="text-muted-foreground text-sm">
                 {field.name}
@@ -233,12 +237,14 @@ export function RecordCalculatedSection({
                       <p className="text-muted-foreground text-xs tabular-nums">
                         = {words}
                       </p>
+                    ) : detailsLoading ? (
+                      <CalculatedDetailsSkeleton />
                     ) : null}
                     {linkedGroups.map((link) => (
-                      <div key={link.linkId} className="flex flex-col gap-0.5">
+                      <div key={link.linkId} className="flex flex-col gap-1">
                         <ul
                           aria-label={`${link.linkName} linked records`}
-                          className="text-muted-foreground flex flex-col gap-0.5 pl-3 text-xs"
+                          className="text-muted-foreground flex flex-col gap-1 pl-3 text-xs"
                         >
                           {link.linkedRecords.map((item) => (
                             <li key={item.id} className="list-disc">
@@ -296,6 +302,7 @@ export function LiveRecordCalculatedSection(
       {...props}
       details={query.data ?? null}
       detailsError={query.isError}
+      detailsLoading={query.isPending && !query.data}
       onRetryDetails={() => setRetryCount((count) => count + 1)}
     />
   );

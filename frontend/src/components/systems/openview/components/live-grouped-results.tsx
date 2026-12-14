@@ -7,7 +7,9 @@ import type {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { GroupButtonsSkeleton } from "./openview-skeletons";
 
 type GroupOption = {
   key: string;
@@ -16,6 +18,12 @@ type GroupOption = {
   selected: boolean;
   selector: OpenViewGroupSelector;
 };
+
+/** The group-button grid and button base, shared with the loading skeleton. */
+export const GROUP_GRID =
+  "grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+export const GROUP_BUTTON_BASE =
+  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left shadow-xs";
 
 type LiveGroupedResultsProps = {
   fieldName: string;
@@ -93,24 +101,21 @@ export function LiveGroupedResults({
       ) : null}
 
       {loading && !hasPage ? (
-        <p
-          role="status"
-          className="text-muted-foreground px-4 py-8 text-center"
-        >
-          Loading groups…
-        </p>
+        <LoadingRegion
+          loading
+          label="Loading groups…"
+          className="min-w-0"
+          skeleton={<GroupButtonsSkeleton />}
+        />
       ) : groups.length ? (
-        <ul
-          aria-label="View groups"
-          className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-        >
+        <ul aria-label="View groups" className={GROUP_GRID}>
           {groups.map((group) => (
             <li key={group.key} className="min-w-0">
               <button
                 type="button"
                 aria-pressed={group.selected}
                 aria-label={`${group.label}, ${group.count} records`}
-                className={`focus-visible:ring-ring flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-[var(--radius)] border px-3 py-2 text-left focus-visible:ring-2 ${group.selected ? "border-primary bg-primary/5" : "bg-background hover:over-tint-hover"}`}
+                className={`${GROUP_BUTTON_BASE} focus-visible:ring-ring focus-visible:ring-2 ${group.selected ? "border-primary bg-action-tint text-action-text" : "bg-popover hover:over-tint-hover"}`}
                 disabled={pending}
                 onClick={() => onSelectGroup(group.selector)}
               >

@@ -30,7 +30,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonChart, SkeletonText } from "@/components/ui/skeleton-parts";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { StatusWord, type StatusTone } from "@/components/ui/status-word";
 import {
@@ -66,6 +66,12 @@ import {
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
 import { CardHeader, cardClassName } from "./panel-ui";
+import {
+  LogRowsSkeleton,
+  ProcessRowsSkeleton,
+  RoutesBarsSkeleton,
+  WorkersSkeleton,
+} from "./manage-loading-skeletons";
 
 /** One poll every 5 seconds while the tab is visible and not paused (LU-C6). */
 const POLL_MS = 5_000;
@@ -308,7 +314,7 @@ function Tile({
   warn?: boolean;
 }) {
   return (
-    <div className="border-border bg-card min-w-0 rounded-[var(--radius)] border p-3">
+    <div className="border-border bg-popover rounded-concentric min-w-0 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
       <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
       <p
         className={cn(
@@ -327,10 +333,10 @@ function Tile({
 
 function TileSkeleton() {
   return (
-    <div className="border-border bg-card rounded-[var(--radius)] border p-3">
-      <Skeleton className="h-3 w-16" />
-      <Skeleton className="mt-2 h-7 w-20" />
-      <Skeleton className="mt-1.5 h-3 w-24" />
+    <div className="border-border bg-popover rounded-concentric border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
+      <SkeletonText size="caption" width={64} />
+      <SkeletonText size="title" width={80} className="mt-1" />
+      <SkeletonText size="caption" width={96} className="mt-1" />
     </div>
   );
 }
@@ -398,7 +404,7 @@ function MachineAreaTooltip({
   const high =
     sample.cpu_percent >= HIGH_PERCENT || sample.memory_percent >= HIGH_PERCENT;
   return (
-    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
         {formatClock(sample.at, region)}
       </p>
@@ -431,7 +437,7 @@ function RouteBarTooltip({
   const row = payload?.[0]?.payload;
   if (!active || !isRouteRow(row)) return null;
   return (
-    <div className="border-border/50 bg-background grid max-w-[22rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid max-w-[22rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium break-all">
         {row.method} {row.route}
       </p>
@@ -474,7 +480,7 @@ function DatabaseAreaTooltip({
   const point = payload?.[0]?.payload;
   if (!active || !isDatabaseChartPoint(point)) return null;
   return (
-    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
         {formatStamp(point.at, region)}
       </p>
@@ -525,7 +531,7 @@ function TrafficBarTooltip({
       ? Math.round(((point.client_error + point.failed) / total) * 100)
       : 0;
   return (
-    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
         {formatClock(point.at, region)} · {countText(total, region)} requests
       </p>
@@ -703,7 +709,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
               />
             </div>
           </LoadingRegion>
-          <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
+          <div className="flex shrink-0 flex-col items-start gap-2 xl:items-end">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:justify-end">
               {data ? (
                 <p className="text-muted-foreground text-sm tabular-nums">
@@ -827,7 +833,9 @@ function MachineChartCard({
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-48 w-full xl:h-full" />}
+          skeleton={
+            <SkeletonChart kind="line" className="h-[12.5rem] w-full" />
+          }
           className="manage-fill"
         >
           {history.length > 0 ? (
@@ -928,7 +936,7 @@ function ProcessRow({
           CPU {percentText(process.cpu_percent)}
         </span>
       </div>
-      <div className="bg-muted mt-1.5 h-1.5 min-w-0 overflow-hidden rounded-full">
+      <div className="bg-muted shadow-well mt-2 h-2 min-w-0 overflow-hidden rounded-full">
         <div
           className="bg-chart-1 h-full rounded-full"
           style={{ width: `${Math.max(share, share > 0 ? 1.5 : 0)}%` }}
@@ -972,7 +980,7 @@ function Connections({
             <h3 className="text-muted-foreground text-xs font-medium">
               {CONNECTION_PART_NAMES[part]}
             </h3>
-            <ul className="mt-1.5 flex min-w-0 flex-col gap-1.5">
+            <ul className="mt-2 flex min-w-0 flex-col gap-2">
               {rows.map((connection) => {
                 const detail =
                   connection.busy === null
@@ -1024,8 +1032,12 @@ function MachineProcessesCard({
         loading={loading}
         label="Loading live usage"
         skeleton={
-          <div className="px-4 py-3">
-            <Skeleton className="h-40 w-full" />
+          <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
+            <ProcessRowsSkeleton />
+            <p className="border-border text-muted-foreground border-t pt-3 text-xs">
+              Database, sign-in, and file services run in their own containers;
+              their CPU and memory are not visible here.
+            </p>
           </div>
         }
       >
@@ -1077,8 +1089,15 @@ function MachineJobsCard({
         loading={loading}
         label="Loading live usage"
         skeleton={
-          <div className="px-4 py-3">
-            <Skeleton className="h-40 w-full" />
+          <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
+            <WorkersSkeleton>
+              <GuardedWorkspaceLink
+                href="/manage?view=jobs"
+                className={linkClassName}
+              >
+                Open Jobs
+              </GuardedWorkspaceLink>
+            </WorkersSkeleton>
           </div>
         }
       >
@@ -1125,7 +1144,7 @@ function MachineJobsCard({
                 Active job counts are unavailable.
               </p>
             ) : active.length > 0 ? (
-              <ul className="flex min-w-0 flex-col gap-1.5">
+              <ul className="flex min-w-0 flex-col gap-2">
                 {active.map((job) => (
                   <li
                     key={`${job.kind}:${job.state}`}
@@ -1190,7 +1209,7 @@ function RoutesCard({
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-[14.5rem] w-full xl:h-full" />}
+          skeleton={<RoutesBarsSkeleton />}
           className="manage-fill"
         >
           {rows.length > 0 ? (
@@ -1302,7 +1321,7 @@ function RequestLogRow({
         </span>
       </TableCell>
       <TableCell className="py-1">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           <StatusWord word={status.word} tone={status.tone} />
           <span className="text-muted-foreground tabular-nums">
             {request.status}
@@ -1543,7 +1562,7 @@ function LiveRequestLog({
         rowCount={rows.length}
         pageSize={pageSize}
         onPageIndexChange={setPageIndex}
-        className="mt-auto rounded-b-[var(--radius)] px-4 py-2"
+        className="mt-auto rounded-b-[var(--radius-container)] px-4 py-2"
       />
     </>
   );
@@ -1568,11 +1587,16 @@ function LiveRequestLogCard({
       {data ? (
         <LiveRequestLog requests={data.requests} region={region} />
       ) : (
-        <div className="flex flex-1 items-center justify-center p-6">
+        <div className="min-w-0 flex-1 py-3">
           {loading ? (
-            <Skeleton className="h-40 w-full" />
+            <>
+              <span role="status" className="sr-only">
+                Loading live usage
+              </span>
+              <LogRowsSkeleton rows={5} />
+            </>
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground p-6 text-center text-sm">
               Live figures are unavailable.
             </p>
           )}
@@ -1659,7 +1683,23 @@ function DatabaseStorageCard({
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-48 w-full xl:h-full" />}
+          skeleton={
+            <div className="flex min-w-0 flex-col gap-3">
+              <dl className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+                {["Database", "Uploaded files", "Server disk", "DB pool"].map(
+                  (label) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-muted-foreground text-xs font-medium">
+                        {label}
+                      </dt>
+                      <SkeletonText size="heading" width={72} />
+                    </div>
+                  ),
+                )}
+              </dl>
+              <SkeletonChart kind="line" className="h-[11.5rem] w-full" />
+            </div>
+          }
           className="manage-fill"
         >
           {/* Today's figures on one line, so the trend keeps the height. */}
@@ -1760,7 +1800,9 @@ function RequestTrafficCard({
         <LoadingRegion
           loading={loading}
           label="Loading live usage"
-          skeleton={<Skeleton className="h-[12.5rem] w-full xl:h-full" />}
+          skeleton={
+            <SkeletonChart kind="bars" className="h-[12.5rem] w-full" />
+          }
           className="manage-fill"
         >
           {timeline.length > 0 ? (

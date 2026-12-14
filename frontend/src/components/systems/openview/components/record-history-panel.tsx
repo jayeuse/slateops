@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import { HistoryTimelineSkeleton } from "./openview-skeletons";
 
 type RecordHistoryPanelProps = {
   region: WorkspaceRegion | undefined;
@@ -116,9 +117,12 @@ export function RecordHistoryView({
 }) {
   if (state.kind === "loading")
     return (
-      <p role="status" className="text-muted-foreground py-4 text-sm">
-        Loading history…
-      </p>
+      <div className="py-4">
+        <p role="status" className="text-muted-foreground text-sm">
+          Loading history…
+        </p>
+        <HistoryTimelineSkeleton className="mt-1" />
+      </div>
     );
   if (state.kind === "error")
     return (
@@ -159,10 +163,10 @@ export function RecordHistoryView({
               {item.changes.map((change) => (
                 <li
                   key={change.key}
-                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
                 >
                   <span className="text-muted-foreground">{change.label}</span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 wrap-anywhere">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 wrap-anywhere">
                     {change.before === null ? (
                       // A reference without a loaded name says what
                       // happened, never its id (MD20).

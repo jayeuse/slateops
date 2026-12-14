@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
 import { Textarea } from "@/components/ui/textarea";
 import { parseSandboxDocument, type SandboxDocument } from "../domain/document";
 import type { SandboxOrganizationTemplate } from "../domain/templates";
@@ -501,9 +502,10 @@ export function SandboxHeaderActions({
                 </Button>
               </Alert>
             ) : countLoading ? (
-              <p role="status" className="text-muted-foreground text-sm">
-                Loading version count…
-              </p>
+              <div role="status">
+                <span className="sr-only">Loading version count…</span>
+                <SkeletonText size="label" width={160} />
+              </div>
             ) : countReady ? (
               <p className="text-sm">
                 {versionCount.data} saved version

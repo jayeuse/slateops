@@ -70,13 +70,13 @@ export function GuardMessagePreview({
   return (
     <p
       className={cn(
-        "flex items-start gap-2 rounded-[var(--radius)] border px-3 py-2.5 text-sm",
+        "flex min-h-12 items-start gap-2 rounded-[var(--radius)] border px-3 py-3 text-sm",
         warn
           ? "bg-warn-tint text-warn-text border-[color:var(--warn-rule)]"
           : "bg-danger-tint text-danger-text border-[color:var(--danger-rule)]",
       )}
     >
-      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <Icon aria-hidden="true" className="mt-0 size-4 shrink-0" />
       <span className="min-w-0 wrap-anywhere">
         {warn ? "Warning: " : null}
         <span className={isPlaceholder ? "opacity-75" : undefined}>

@@ -105,7 +105,7 @@ export function MembershipPreview({
       {!!members.data?.members.length && (
         <ul
           aria-label="People who can use this channel"
-          className="border-card-edge divide-y overflow-hidden rounded-lg border"
+          className="bg-popover border-card-edge rounded-container divide-y overflow-hidden border shadow-xs"
         >
           {members.data.members.map((member) => (
             <li
@@ -129,7 +129,10 @@ export function MembershipPreview({
       )}
       {members.data?.viewer.capabilities.manageChannel.allowed &&
         members.data.members.length > 0 && (
-          <Card aria-label="Channel managers" className="w-full">
+          <Card
+            aria-label="Channel managers"
+            className="bg-popover w-full shadow-xs"
+          >
             <CardHeader className="p-4">
               <CardTitle>Channel managers</CardTitle>
               <CardDescription>
@@ -196,7 +199,10 @@ export function MembershipPreview({
 
 export function NotificationPreview({ settings }: { settings: CommsSettings }) {
   return (
-    <Card aria-label="Notification preview" className="w-full">
+    <Card
+      aria-label="Notification preview"
+      className="bg-popover w-full shadow-xs"
+    >
       <CardHeader className="p-4">
         <CardTitle>Notification preview</CardTitle>
         <CardDescription>

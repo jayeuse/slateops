@@ -179,7 +179,7 @@ export function SheetCopyDialog({ sheet, onClose }: Props) {
             closeDisabled={pending}
             onClose={close}
           />
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <NameField
               id={id}
               value={name}
@@ -195,8 +195,8 @@ export function SheetCopyDialog({ sheet, onClose }: Props) {
                 : `On ${sheet.moduleName}, the same module.`}
             </p>
           </div>
-          <p className="bg-muted flex items-start gap-2.5 rounded-md p-3 text-sm">
-            <Copy aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="bg-muted shadow-well rounded-container flex items-start gap-3 border p-3 text-sm">
+            <Copy aria-hidden="true" className="mt-0 size-4 shrink-0" />
             <span>
               You get the same columns, rows and links. Only you can see the
               copy until you share it.
@@ -394,7 +394,7 @@ export function SheetFromStructureDialog({ sheet, onClose }: Props) {
               if (missing && value.trim()) setMissing(false);
             }}
           />
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
+          <label className="flex flex-col gap-2 text-sm font-medium">
             Module
             <NativeSelect
               className="w-full [&_select]:h-11 xl:[&_select]:h-8"

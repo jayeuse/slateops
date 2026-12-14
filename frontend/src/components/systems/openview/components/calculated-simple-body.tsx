@@ -9,7 +9,6 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { SampleRow } from "../domain/builder-sample";
 import {
@@ -25,6 +24,7 @@ import {
 import { CALCULATION_CARDS } from "../domain/calculated-simple";
 import { BuilderBlock, StartOverButton } from "./builder-blocks";
 import { OperandPicker } from "./calculated-builder";
+import { PresetCardsSkeleton } from "./openview-sheet-skeletons";
 import { SampleRecord } from "./sample-record";
 
 /** What the plain Calculation builder needs beyond the full form's props. */
@@ -52,7 +52,7 @@ function StartCards({
   simple: CalculatedSimpleOptions;
 }) {
   const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-0.5 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2";
+    "hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border p-3 text-left focus-visible:outline-2";
   const presets = getCalculatedBuilderPresets(catalog).filter(
     (preset) => preset.id !== "a-minus-b" || catalog.localOperands.length >= 2,
   );
@@ -60,14 +60,14 @@ function StartCards({
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">What should this field work out?</p>
       {loading ? (
-        <Skeleton className="h-16 w-full" aria-label="Loading fields" />
+        <PresetCardsSkeleton />
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {presets.map((preset) => (
             <button
               key={preset.id}
               type="button"
-              className={cn(cardClass, "bg-card")}
+              className={cn(cardClass, "bg-popover shadow-xs")}
               onClick={() => simple.onStart(preset.id)}
             >
               <span className="text-sm font-semibold">
@@ -80,7 +80,7 @@ function StartCards({
           ))}
           <button
             type="button"
-            className={cn(cardClass, "border-dashed")}
+            className={cn(cardClass, "bg-popover border-dashed shadow-xs")}
             onClick={() => simple.onStart("blank")}
           >
             <span className="text-sm font-semibold">Start blank</span>
@@ -132,9 +132,9 @@ function FieldSlot({
             : `Pick a field (${labelPrefix})`
         }
         className={cn(
-          "focus-visible:outline-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 text-sm xl:min-h-9",
+          "focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius)] border px-3 text-sm xl:min-h-9",
           field
-            ? "bg-card font-semibold"
+            ? "bg-popover font-semibold shadow-xs"
             : "text-action-text border-dashed font-medium",
           pointing && "ring-action-text/60 ring-2",
         )}
@@ -487,16 +487,16 @@ export function CalculatedSimpleBody({
             {refusal ? (
               <p
                 role="alert"
-                className="text-danger-text flex items-start gap-1.5 text-xs"
+                className="text-danger-text flex items-start gap-2 text-xs"
               >
                 <AlertCircle
                   aria-hidden="true"
-                  className="mt-0.5 size-3.5 shrink-0"
+                  className="mt-0 size-3.5 shrink-0"
                 />
                 <span>{refusal}</span>
               </p>
             ) : null}
-            <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+            <div ref={nameContainerRef} className="flex flex-col gap-2">
               <label htmlFor={`${id}-name`} className="text-xs font-medium">
                 Name
               </label>
@@ -513,11 +513,11 @@ export function CalculatedSimpleBody({
               {nameError ? (
                 <p
                   role="alert"
-                  className="text-danger-text flex items-start gap-1.5 text-xs"
+                  className="text-danger-text flex items-start gap-2 text-xs"
                 >
                   <AlertCircle
                     aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0"
+                    className="mt-0 size-3.5 shrink-0"
                   />
                   <span>{nameError}</span>
                 </p>

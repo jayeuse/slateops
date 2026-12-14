@@ -2,6 +2,7 @@
 
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
 
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { WorkspaceLogo } from "../../shared/runtime/workspace-logo";
 import {
   organizationLocaleLabel,
@@ -34,6 +35,7 @@ import type { OrganizationLogoProps } from "./organization-panel";
 export function OrganizationReader({
   saved,
   workspace,
+  loading,
   theme,
   profile,
   contactsVisible,
@@ -42,6 +44,8 @@ export function OrganizationReader({
 }: {
   saved: ManageSettings;
   workspace: ManageWorkspaceProfile | undefined;
+  /** The settings read is running and nothing is cached yet. */
+  loading: boolean;
   theme: OrganizationTheme;
   profile: WorkspaceProfileFormFields | undefined;
   contactsVisible: boolean;
@@ -49,7 +53,9 @@ export function OrganizationReader({
   organizationName: string;
 }) {
   if (!workspace)
-    return (
+    return loading ? (
+      <LoadingReader />
+    ) : (
       <p role="status" className="text-muted-foreground py-5 text-sm">
         The organization settings are unavailable.
       </p>
@@ -69,7 +75,7 @@ export function OrganizationReader({
                     blob={logo.blob}
                     name={organizationName}
                     mark={saved.logo}
-                    className="size-8 rounded-md"
+                    className="size-8 rounded-[var(--radius)]"
                   />
                 ) : null}
               </ReaderRow>
@@ -113,6 +119,60 @@ export function OrganizationReader({
               </ReaderRows>
             </SettingsGroup>
           ) : null}
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * The reader before its first read: the same label-left rows with the labels
+ * real and only the values as bars.
+ */
+function LoadingReader() {
+  const rows = (labels: readonly string[], seed: number) => (
+    <ReaderRows>
+      {labels.map((label, index) => (
+        <ReaderRow key={label} label={label}>
+          <SkeletonText
+            size="label"
+            seed={seed}
+            width={skeletonWidth(seed, index, 35, 70)}
+          />
+        </ReaderRow>
+      ))}
+    </ReaderRows>
+  );
+  return (
+    <SettingsColumns
+      ruled={false}
+      left={
+        <>
+          <SettingsGroup title="Identity">
+            {rows(["Name", "Mark", "Logo"], 301)}
+          </SettingsGroup>
+          <SettingsGroup title="Region">
+            {rows(
+              [
+                "Format",
+                "Timezone",
+                "Currency",
+                "Week starts",
+                "Business hours",
+              ],
+              311,
+            )}
+          </SettingsGroup>
+        </>
+      }
+      right={
+        <>
+          <SettingsGroup
+            title="Look"
+            hint="Words and layout stay the same; each person still picks light or dark."
+          >
+            {rows(["Look"], 321)}
+          </SettingsGroup>
         </>
       }
     />

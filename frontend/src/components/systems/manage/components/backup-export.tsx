@@ -30,6 +30,7 @@ import {
 import type { useManageMaintenance } from "../state/controller";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
+import { ExportFactsSkeleton } from "./manage-loading-skeletons";
 
 // The encrypted backup flow: the routed export's panel, the passphrase
 // dialog that prepares one, and the password dialog that admits a download.
@@ -87,14 +88,14 @@ export function BackupExportPanel({
   return (
     <section
       aria-label="Encrypted backup"
-      className="border-border min-w-0 overflow-hidden rounded-[var(--radius)] border"
+      className="border-border bg-popover rounded-concentric min-w-0 overflow-hidden border shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]"
     >
       <header className="border-border border-b px-4 py-3">
         <h3 data-slot="section-title" className="font-semibold">
           Encrypted backup
         </h3>
         {maintenance.acceptedExportSource ? (
-          <p className="text-muted-foreground mt-0.5 text-sm break-words">
+          <p className="text-muted-foreground mt-1 text-sm break-words">
             {maintenance.acceptedExportSource.name}
           </p>
         ) : null}
@@ -241,9 +242,12 @@ export function BackupExportPanel({
             ) : null}
           </>
         ) : (
-          <p role="status" className="text-muted-foreground text-sm">
-            Loading export details…
-          </p>
+          <>
+            <span role="status" className="sr-only">
+              Loading export details…
+            </span>
+            <ExportFactsSkeleton />
+          </>
         )}
       </div>
     </section>

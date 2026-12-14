@@ -61,7 +61,7 @@ const SORT_NAMES: Record<CardSort, string> = {
 };
 
 const headerClass =
-  "flex h-11 w-full min-w-0 items-center gap-2 rounded-t-sm px-1.5 text-left text-sm shadow-[inset_0_-2px_0_var(--stage-color)] xl:h-8 data-[over]:shadow-[inset_0_-2px_0_var(--warn)]";
+  "rounded-concentric rounded-b-none [--r-parent:var(--radius-container)] [--r-inset:0px] [--r-border:1px] flex h-11 w-full min-w-0 items-center gap-2 border-b-2 border-[var(--stage-color)] px-2 text-left text-sm xl:h-8 data-[over]:border-[var(--warn)]";
 
 function HeaderFace({ stage, count }: { stage: KanbanStage; count: number }) {
   const shown = stageCount(count, stage.wipLimit);
@@ -69,7 +69,7 @@ function HeaderFace({ stage, count }: { stage: KanbanStage; count: number }) {
     <>
       <span
         aria-hidden="true"
-        className="size-[9px] shrink-0 rounded-full bg-[var(--stage-color)]"
+        className="size-2 shrink-0 rounded-full bg-[var(--stage-color)]"
       />
       <span className="min-w-0 truncate font-semibold">{stage.name}</span>
       <span
@@ -157,7 +157,7 @@ export function StageHeader({
       <PopoverContent
         align="start"
         aria-labelledby={`${titleId}-title`}
-        className="slim-ui w-72 gap-1 p-1.5"
+        className="slim-ui w-72 gap-1 p-2"
       >
         <StageSettings
           titleId={`${titleId}-title`}
@@ -233,7 +233,7 @@ function StageSettings({
   };
   const over = stage.wipLimit !== null && count > stage.wipLimit;
   const row =
-    "grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-0.5";
+    "grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-1";
   const action =
     "min-h-11 w-full justify-start gap-2 px-2 font-normal xl:min-h-8";
   return (
@@ -288,10 +288,10 @@ function StageSettings({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "size-[18px] rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)]",
+                    "size-4 rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)]",
                     checked &&
-                      "shadow-[0_0_0_2px_var(--popover),0_0_0_4px_var(--ink)]",
-                    !color && "shadow-[inset_0_0_0_1.5px_var(--ink-muted)]",
+                      "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--popover)]",
+                    !color && "ring-border ring-1 ring-inset",
                   )}
                   style={color ? { background: chartVar(color) } : undefined}
                 />
@@ -568,7 +568,7 @@ export function AddStage({
       <button
         type="button"
         className={cn(
-          "text-muted-foreground hover:text-foreground flex h-11 items-center justify-center gap-1.5 self-start rounded-md border-[1.5px] border-dashed border-[var(--rule-strong)] bg-[color-mix(in_oklab,var(--card)_40%,transparent)] px-3 text-sm hover:border-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:h-8",
+          "text-muted-foreground hover:text-foreground hover:bg-tint-hover bg-card/40 flex h-11 items-center justify-center gap-2 self-start rounded-lg border-[1.5px] border-dashed border-[var(--rule-strong)] px-3 text-sm hover:border-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:h-8",
           className,
         )}
         onClick={() => setOpen(true)}
@@ -645,20 +645,20 @@ export function KanbanSetup({
   return (
     <div className="flex h-full min-h-60 flex-col gap-4 p-3">
       <div
-        className="grid min-h-0 flex-1 grid-cols-[repeat(3,minmax(0,17rem))] gap-2.5"
+        className="grid min-h-0 flex-1 grid-cols-[repeat(3,minmax(0,17rem))] gap-3"
         aria-hidden="true"
       >
         {STARTER_STAGES.map(({ name, color }) => (
           <div
             key={name}
-            className="flex flex-col gap-2 rounded-md border-[1.5px] border-dashed border-[var(--rule-strong)] p-2"
+            className="bg-muted shadow-well flex flex-col gap-2 rounded-lg border-[1.5px] border-dashed border-[var(--rule-strong)] p-2"
           >
             <span
               className="text-muted-foreground flex h-8 items-center gap-2 border-b-2 px-1 text-sm font-semibold"
               style={{ borderColor: chartVar(color) }}
             >
               <span
-                className="size-[9px] rounded-full"
+                className="size-2 rounded-full"
                 style={{ background: chartVar(color) }}
               />
               {name}

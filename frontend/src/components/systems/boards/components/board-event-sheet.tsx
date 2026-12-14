@@ -20,6 +20,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { PersonCardPopover } from "@/components/person-card";
+import { EventSheetSkeleton } from "./board-loading-skeletons";
 import { reportDone, reportError } from "@/lib/feedback";
 import type { BoardEvent } from "../adapters/board-events-api";
 import { HydratedBoardAttachments } from "./server-backed-board-attachments";
@@ -115,7 +116,7 @@ function Fact({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-4">
+    <div className="grid min-h-10 min-w-0 gap-1 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-4">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 wrap-anywhere">{children}</dd>
     </div>
@@ -192,7 +193,7 @@ export function BoardEventSheet({
                     : "This event is not available."
                   : "Opening event")}
             </SheetTitle>
-            <SheetDescription className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+            <SheetDescription className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               {state.status === "ready" ? (
                 <>
                   <span>{state.when}</span>
@@ -336,6 +337,8 @@ export function BoardEventSheet({
                 Retry
               </Button>
             </Alert>
+          ) : state.status === "loading" ? (
+            <EventSheetSkeleton />
           ) : null}
         </div>
       </SheetContent>

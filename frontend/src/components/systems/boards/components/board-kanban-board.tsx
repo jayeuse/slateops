@@ -317,7 +317,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
       items.push(<DropSlot key="slot" stageName={stage.name} />);
     // The page line sits with Add a card, after the last card (BR67).
     const more = page.line ? (
-      <div className="text-muted-foreground flex shrink-0 items-center justify-between px-1.5 text-xs tabular-nums">
+      <div className="text-muted-foreground flex shrink-0 items-center justify-between px-2 text-xs tabular-nums">
         <span>{page.line}</span>
         <button
           type="button"
@@ -346,7 +346,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
           {items.length > 0 ? (
             items
           ) : (
-            <div className="text-muted-foreground grid min-h-16 place-content-center rounded-md border-[1.5px] border-dashed border-[var(--rule-strong)] p-2 text-center text-xs">
+            <div className="text-muted-foreground rounded-concentric grid min-h-16 place-content-center border-[1.5px] border-dashed border-[var(--rule-strong)] p-2 text-center text-xs [--r-border:1px] [--r-inset:4px] [--r-parent:var(--radius-container)]">
               {props.filtered ? "No matching cards" : "No cards"}
             </div>
           )}
@@ -355,7 +355,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
               className={cn(
                 "flex min-w-0 shrink-0 flex-col gap-1",
                 scroll &&
-                  "sticky bottom-0 z-[1] -mx-1 -mb-1 bg-[var(--canvas-background)] px-1 pb-1.5",
+                  "bg-muted rounded-concentric sticky bottom-0 z-[1] -mx-1 -mb-1 rounded-t-none px-1 pb-2 [--r-border:1px] [--r-inset:0px] [--r-parent:var(--radius-container)]",
               )}
             >
               {end}
@@ -390,7 +390,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
     ) : (
       <button
         type="button"
-        className="text-muted-foreground hover:text-foreground hover:bg-tint-hover flex h-11 w-full items-center gap-1.5 rounded-md px-2 text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:h-8"
+        className="text-muted-foreground hover:text-foreground hover:bg-tint-hover flex h-11 w-full items-center gap-2 rounded-lg px-2 text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:h-8"
         onClick={() => props.onCompose(stage.id)}
       >
         <Plus aria-hidden="true" className="size-4" />
@@ -404,7 +404,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
   const grouped = lanes !== null && !phone;
   const body = grouped ? (
     <div
-      className="grid min-w-min gap-x-2.5 px-3 pb-3"
+      className="grid min-w-min gap-x-3 px-3 pb-3"
       style={{ gridTemplateColumns: columns }}
     >
       {stages.map((stage, index) => (
@@ -424,7 +424,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
       ) : null}
       {lanes.map((lane) => (
         <Fragment key={lane.id}>
-          <div className="col-span-full pt-3 pb-1.5">
+          <div className="col-span-full pt-3 pb-2">
             <span className="text-foreground sticky left-3 text-sm font-semibold">
               {lane.name}
             </span>
@@ -446,7 +446,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
   ) : (
     <div
       className={cn(
-        "grid gap-2.5 p-3",
+        "grid gap-3 p-3",
         phone ? "grid-cols-1" : "h-full min-w-min grid-rows-[minmax(0,1fr)]",
       )}
       style={phone ? undefined : { gridTemplateColumns: columns }}
@@ -487,7 +487,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
       <div
         data-skin="board-surface"
         className={cn(
-          "relative min-w-0 overflow-hidden rounded-lg border",
+          "border-card-edge shadow-card rounded-container relative min-w-0 overflow-hidden border",
           phone ? "" : "h-[40rem] xl:h-auto xl:min-h-0 xl:flex-1",
         )}
       >
@@ -539,10 +539,13 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={sticky ? undefined : stage.name}
+      data-slim-well={sticky ? undefined : "surface"}
       style={stageColorStyle(stage.color)}
       className={cn(
-        "flex min-h-0 min-w-0 flex-col rounded-md",
-        sticky && "sticky top-0 z-10 bg-[var(--canvas-background)] pt-3",
+        "rounded-container flex min-h-0 min-w-0 flex-col",
+        sticky
+          ? "sticky top-0 z-10 bg-[var(--canvas-background)] pt-3"
+          : "bg-muted shadow-well border-border border",
         highlighted && "ring-2 ring-[var(--action)]",
       )}
     >
@@ -577,11 +580,14 @@ function DropCell({
     <div
       ref={setNodeRef}
       data-kanban-drop={id}
+      data-slim-well={scroll ? undefined : "surface"}
       className={cn(
-        "relative flex min-w-0 flex-col gap-2 rounded-md px-1 pt-2 pb-1",
-        scroll && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+        "relative flex min-w-0 flex-col gap-2 px-1 pt-2",
+        scroll
+          ? "rounded-concentric min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1 [--r-border:1px] [--r-inset:0px] [--r-parent:var(--radius-container)]"
+          : "bg-muted shadow-well border-border rounded-container border pb-2",
         targeted &&
-          "bg-[color-mix(in_oklab,var(--action-tint)_65%,transparent)] shadow-[inset_0_0_0_2px_var(--action)]",
+          "bg-[color-mix(in_oklab,var(--action-tint)_65%,transparent)] ring-2 ring-[var(--action)] ring-inset",
       )}
     >
       {children}

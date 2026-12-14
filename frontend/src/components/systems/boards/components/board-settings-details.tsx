@@ -9,6 +9,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
+import { SettingsDetailsSkeleton } from "./board-loading-skeletons";
 import type { BoardPurgePreview } from "../adapters/board-management-api";
 import {
   boardUpdateForDraft,
@@ -32,9 +33,9 @@ function Row({
   htmlFor?: string;
   children: ReactNode;
 }) {
-  const labelClass = "text-muted-foreground text-sm sm:pt-2.5 xl:pt-1.5";
+  const labelClass = "text-muted-foreground text-sm sm:pt-2";
   return (
-    <div className="grid min-w-0 gap-1.5 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+    <div className="grid min-w-0 gap-2 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
       {htmlFor ? (
         <label htmlFor={htmlFor} className={labelClass}>
           {label}
@@ -57,7 +58,7 @@ function ReadOnlyValue({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="bg-muted min-h-10 rounded-lg px-3 py-2.5 text-sm break-words xl:min-h-8 xl:py-1.5">
+      <p className="bg-muted shadow-well border-border min-h-10 rounded-lg border px-3 py-2 text-sm break-words xl:min-h-8 xl:py-1">
         {children}
       </p>
       {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}
@@ -130,9 +131,7 @@ export function ServerBoardManagementDisplay({
     return (
       <section aria-label="Board details" className="flex flex-col gap-3">
         {loading ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            Checking your access to this board…
-          </p>
+          <SettingsDetailsSkeleton />
         ) : (
           // Only a failed read is an error; a manager check is a fact.
           <Alert
@@ -438,7 +437,7 @@ export function ServerBoardManagementDisplay({
             </Button>
             {errorBeside("purge")}
             {purgePreview ? (
-              <div className="border-border flex flex-col gap-4 rounded-lg border p-4">
+              <div className="bg-muted shadow-well border-border flex flex-col gap-4 rounded-lg border p-4">
                 <LifecyclePurgeReview preview={purgePreview} region={region} />
                 {purgePreview.impact.blockers.length > 0 ? null : (
                   <form

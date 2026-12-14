@@ -493,7 +493,7 @@ function BuilderBody({
         <>
           <div className="-mx-5 grid min-h-0 flex-1 lg:grid-cols-[22.5rem_minmax(0,1fr)]">
             <div className="min-h-0 overflow-y-auto border-b px-5 py-4 lg:border-r lg:border-b-0">
-              <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5">
+              <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3">
                 {referenceError ? (
                   <p
                     role="alert"
@@ -506,7 +506,7 @@ function BuilderBody({
                   <div
                     role="radiogroup"
                     aria-labelledby={`${id}-kinds`}
-                    className="grid grid-cols-3 gap-1.5"
+                    className="grid grid-cols-3 gap-2"
                   >
                     {KINDS.map((option, index) => {
                       const room = request.sizes(option.kind).length > 0;
@@ -530,10 +530,10 @@ function BuilderBody({
                             onClick={() => changeKind(option.kind)}
                             onKeyDown={(event) => moveKind(event, index)}
                             className={cn(
-                              "flex h-14 flex-col items-center justify-center gap-1 rounded-md border text-xs",
+                              "flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-xs shadow-xs",
                               checked
                                 ? "border-primary bg-action-tint text-action-text font-medium"
-                                : "bg-card hover:over-tint-hover",
+                                : "bg-popover hover:over-tint-hover",
                               reason && "text-muted-foreground opacity-55",
                             )}
                           >
@@ -612,7 +612,7 @@ function BuilderBody({
                       }}
                     />
                   ) : (
-                    <p id={`${id}-title`} className="truncate py-1.5 text-sm">
+                    <p id={`${id}-title`} className="truncate py-2 text-sm">
                       {titleText}
                     </p>
                   )}
@@ -642,11 +642,11 @@ function BuilderBody({
             </div>
             <section
               aria-label="Preview"
-              className="bg-muted/40 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
+              className="bg-muted shadow-well flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-4"
             >
               <div className="flex items-center gap-2">
                 <h3 className="font-semibold">Preview</h3>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-muted-foreground flex-1 text-xs">
                   {size ? `as it shows at ${sizeText(size)}` : null}
                 </span>
                 <DisabledReason
@@ -661,7 +661,7 @@ function BuilderBody({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="ml-auto min-h-11"
+                    className="min-h-11"
                     onClick={() => {
                       if (compiled)
                         void updatePreview(
@@ -978,7 +978,7 @@ function KindRows({
       ) : null}
       {aggregate ? (
         <Row label="Show" id={`${id}-show`}>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Select
               id={`${id}-show`}
               value={aggregate.aggregation}
@@ -1161,7 +1161,7 @@ function KindRows({
       ) : null}
       {draft.mode === "records" ? (
         <Row label="Order" id={`${id}-order`}>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-1.5">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Select
               id={`${id}-order`}
               value={draft.definition.sort[0]?.fieldId ?? ""}
@@ -1241,7 +1241,7 @@ function DatesRow({
   const series = draft.mode === "date_series";
   const windowOn = series || Boolean(draft.dateField);
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       {series ? null : (
         <Select
           id={id}
@@ -1267,7 +1267,7 @@ function DatesRow({
         </Select>
       )}
       {windowOn ? (
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           <Input
             id={series ? id : undefined}
             type="date"

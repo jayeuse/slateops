@@ -1,7 +1,7 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { LoadingRegion } from "@/components/ui/loading-region";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonMark } from "@/components/ui/skeleton-parts";
 import { Textarea } from "@/components/ui/textarea";
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
 import { timezoneCatalog, timezoneOption } from "@/lib/timezone-options";
@@ -199,7 +200,7 @@ export function OrganizationEditor({
                           name={organizationName}
                           mark={current.logo}
                           hidden={logo.concealed}
-                          className="size-8 rounded-md"
+                          className="size-8 rounded-[var(--radius)]"
                         />
                       </span>
                       <FilePickerButton
@@ -275,7 +276,7 @@ export function OrganizationEditor({
                     {logo.cleanupPending ? (
                       <div
                         role="status"
-                        className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border p-3 text-sm"
+                        className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 text-sm shadow-xs"
                       >
                         <p className="min-w-0 flex-1">
                           Logo saved. The old logo will be removed shortly.
@@ -300,11 +301,32 @@ export function OrganizationEditor({
                     id="organization-name"
                     label="Name"
                     loading={workspaceLoading}
+                    control={<LoadingInput id="organization-name" />}
                   />
                   <PlaceholderRow
                     id="organization-logo"
                     label="Mark"
                     loading={workspaceLoading}
+                    control={<LoadingInput id="organization-logo" />}
+                  />
+                  <PlaceholderRow
+                    id="organization-logo-file"
+                    label="Logo"
+                    loading={workspaceLoading}
+                    control={
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <SkeletonMark size={32} />
+                        <FilePickerButton
+                          id="organization-logo-file"
+                          aria-label="Organization logo, loading"
+                          accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                          disabled
+                          onFiles={() => undefined}
+                        >
+                          Choose logo
+                        </FilePickerButton>
+                      </div>
+                    }
                   />
                 </>
               )}
@@ -418,26 +440,85 @@ export function OrganizationEditor({
                     id="locale"
                     label="Format"
                     loading={workspaceLoading}
+                    control={
+                      <div className={hiddenFieldLabel}>
+                        <SearchSelect
+                          id="locale"
+                          popupClassName="slim-ui"
+                          label="Regional format"
+                          value=""
+                          disabled
+                          options={localeOptions.map((tag) => ({
+                            value: tag,
+                            label: organizationLocaleLabel(tag),
+                          }))}
+                          onValueChange={() => undefined}
+                        />
+                      </div>
+                    }
                   />
                   <PlaceholderRow
                     id="timezone"
                     label="Timezone"
                     loading={workspaceLoading}
+                    control={
+                      <div className={hiddenFieldLabel}>
+                        <SearchSelect
+                          id="timezone"
+                          popupClassName="slim-ui"
+                          label="Timezone"
+                          value=""
+                          disabled
+                          options={timezoneOptions}
+                          onValueChange={() => undefined}
+                        />
+                      </div>
+                    }
                   />
                   <PlaceholderRow
                     id="currency"
                     label="Currency"
                     loading={workspaceLoading}
+                    control={
+                      <div className={hiddenFieldLabel}>
+                        <SearchSelect
+                          id="currency"
+                          popupClassName="slim-ui"
+                          label="Currency"
+                          value=""
+                          disabled
+                          options={currencyOptions}
+                          onValueChange={() => undefined}
+                        />
+                      </div>
+                    }
                   />
                   <PlaceholderRow
                     id="week-start"
                     label="Week starts"
                     loading={workspaceLoading}
+                    control={
+                      <div className="min-w-0 md:max-w-48">
+                        <Select
+                          id="week-start"
+                          aria-label="Week starts on"
+                          value=""
+                          placeholder="Choose a valid option"
+                          disabled
+                          onValueChange={() => undefined}
+                          className="min-h-11"
+                        >
+                          <SelectItem value="Monday">Monday</SelectItem>
+                          <SelectItem value="Sunday">Sunday</SelectItem>
+                        </Select>
+                      </div>
+                    }
                   />
                   <PlaceholderRow
                     id="business-hours"
                     label="Business hours"
                     loading={workspaceLoading}
+                    control={<LoadingInput id="business-hours" />}
                   />
                 </>
               )}
@@ -468,10 +549,9 @@ export function OrganizationEditor({
                   onChange={onSetupDefaultChange}
                 />
               ) : (
-                <PlaceholderRow
-                  id="setup-defaults"
-                  label="Created at publish"
-                  loading={workspaceLoading}
+                <SetupDefaultsRow
+                  value={NO_SETUP_DEFAULTS}
+                  onChange={() => undefined}
                 />
               )}
             </SettingsGroup>
@@ -537,6 +617,14 @@ const profileFieldIds: Record<WorkspaceProfileField, string> = {
   postalAddress: "organization-postal-address",
 };
 
+/** The "New departments" boxes before the read: real labels, no choice yet. */
+const NO_SETUP_DEFAULTS: DepartmentSetupDefaults = {
+  groups: false,
+  dashboard: false,
+  category: false,
+  channel: false,
+};
+
 const profileLimits: Record<WorkspaceProfileField, number> = {
   legalName: 200,
   description: 2000,
@@ -580,7 +668,7 @@ function SetupDefaultsRow({
               />
               <label
                 htmlFor={itemId}
-                className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-sm xl:min-h-8"
+                className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm xl:min-h-8"
               >
                 {label}
                 {detail ? (
@@ -593,7 +681,7 @@ function SetupDefaultsRow({
             {note ? (
               <p
                 id={noteId}
-                className="text-warn-text -mt-1 ml-6 flex items-start gap-1.5 pb-1 text-xs"
+                className="text-warn-text -mt-1 ml-6 flex items-start gap-2 pb-1 text-xs"
               >
                 <TriangleAlert
                   aria-hidden="true"
@@ -616,16 +704,23 @@ function PlaceholderRow({
   id,
   label,
   loading,
+  control,
 }: {
   id: string;
   label: string;
   loading: boolean;
+  /** The real disabled shell; only the fetched value is a shimmer. */
+  control: ReactNode;
 }) {
   return (
     <LoadingRegion
       loading={loading}
       label={`Loading ${label.toLowerCase()}…`}
-      skeleton={<Skeleton className="my-1 h-10 w-full" />}
+      skeleton={
+        <SettingsRow label={label} htmlFor={id}>
+          {control}
+        </SettingsRow>
+      }
     >
       <SettingsRow label={label} htmlFor={id}>
         <p
@@ -637,5 +732,28 @@ function PlaceholderRow({
         </p>
       </SettingsRow>
     </LoadingRegion>
+  );
+}
+
+/**
+ * A text field that waits for data: the real labelled, disabled input with a
+ * short shimmer where the value will be — never a bar the size of the whole
+ * control.
+ */
+function LoadingInput({ id }: { id: string }) {
+  return (
+    <div className="relative min-w-0">
+      <Input
+        id={id}
+        disabled
+        value=""
+        aria-hidden="true"
+        tabIndex={-1}
+        className="min-h-11"
+      />
+      <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
+        <Skeleton height={8} width="40%" className="rounded-full" />
+      </div>
+    </div>
   );
 }

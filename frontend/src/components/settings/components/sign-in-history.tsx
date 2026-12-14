@@ -13,7 +13,6 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   extendsRead,
   readStamp,
@@ -28,6 +27,7 @@ import { cn } from "@/lib/utils";
 
 import { signInEventWords, type SignInEventWords } from "../domain/sessions";
 import type { SettingsRegion } from "../hooks/use-settings-region";
+import { SignInHistorySkeleton } from "./loading-skeletons";
 
 /** The older pages after the first: "none" when no older event exists. */
 export type OlderEvents =
@@ -54,7 +54,7 @@ const TONES: Readonly<Record<SignInEventWords["tone"], string>> = {
 };
 
 const errorBlockClassName =
-  "flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3";
+  "bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs";
 
 /**
  * Your sign-in history (S4-C2, docs/specs/system-health.md D9): the first
@@ -174,13 +174,7 @@ export function SignInHistoryView({
       <LoadingRegion
         loading={state.kind === "loading"}
         label="Loading sign-in history…"
-        skeleton={
-          <div aria-hidden="true" className="grid gap-1">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        }
+        skeleton={<SignInHistorySkeleton rows={3} />}
       >
         {state.kind === "waiting" ? (
           // One cause, one error, one retry: the sessions block above
@@ -210,7 +204,7 @@ export function SignInHistoryView({
         ) : state.kind === "rows" ? (
           <ol
             aria-label="Your sign-in history"
-            className="border-border @container min-w-0 rounded-[var(--radius)] border"
+            className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
           >
             {state.rows.map((row) => (
               <HistoryRow
@@ -276,13 +270,13 @@ function HistoryRow({
     <li
       ref={rowRef}
       tabIndex={-1}
-      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2.5 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset md:min-h-10 md:items-center md:py-1.5"
+      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset md:min-h-10 md:items-center md:py-1"
     >
       <Icon
         aria-hidden="true"
-        className={cn("mt-0.5 size-4 shrink-0 md:mt-0", TONES[row.tone])}
+        className={cn("mt-1 size-4 shrink-0 md:mt-0", TONES[row.tone])}
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2">
         <span className="font-medium md:shrink-0">{row.sentence}</span>
         <span className="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-[0.8125rem] tabular-nums md:ml-auto md:justify-end">
           <span className="whitespace-nowrap">

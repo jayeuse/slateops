@@ -47,6 +47,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardLoadingGrid } from "./openview-skeletons";
 import { Select } from "@/components/ui/select";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import {
@@ -645,53 +646,62 @@ export default function ServerBackedDashboards() {
   });
   const hasArchived = (archivedList.data?.items.length ?? 0) > 0;
 
-  const headerActions =
-    edit || !shown ? null : (
-      <>
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          onClick={refreshAll}
-        >
-          <RefreshCw aria-hidden="true" />
-          Refresh
-        </Button>
-        <DashboardMenu
-          canManage={canManage}
-          isHome={isHome}
-          others={resource.others}
-          home={resource.home}
-          shown={shown}
-          departmentId={effectiveDepartmentId}
-          onSettings={() => setSettingsOpen(true)}
-          onArchive={() => setArchiveOpen(true)}
-          onArchived={() => setArchivedOpen(true)}
-          onOpen={(id) =>
-            router.push(
-              serializeOpenViewUrl({
-                section: "dashboards",
-                department: effectiveDepartmentId,
-                dashboard: id === resource.home?.id ? undefined : id,
-              }) as Route,
-              { scroll: false },
-            )
-          }
-        />
-        {canManage && isHome ? (
-          <DisabledReason stable reason={editReason}>
-            <Button
-              type="button"
-              className="min-h-11"
-              onClick={() => startEdit(shown)}
-            >
-              <LayoutGrid aria-hidden="true" />
-              Edit layout
-            </Button>
-          </DisabledReason>
-        ) : null}
-      </>
-    );
+  // While the dashboard is unknown the header shows data placeholders only:
+  // no title, no actions.
+  const headerLoading = !shown && !edit && resource.loading;
+  const headerActions = edit ? null : !shown ? (
+    headerLoading ? null : (
+      <Button type="button" variant="ghost" className="min-h-11" disabled>
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </Button>
+    )
+  ) : (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        className="min-h-11"
+        onClick={refreshAll}
+      >
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </Button>
+      <DashboardMenu
+        canManage={canManage}
+        isHome={isHome}
+        others={resource.others}
+        home={resource.home}
+        shown={shown}
+        departmentId={effectiveDepartmentId}
+        onSettings={() => setSettingsOpen(true)}
+        onArchive={() => setArchiveOpen(true)}
+        onArchived={() => setArchivedOpen(true)}
+        onOpen={(id) =>
+          router.push(
+            serializeOpenViewUrl({
+              section: "dashboards",
+              department: effectiveDepartmentId,
+              dashboard: id === resource.home?.id ? undefined : id,
+            }) as Route,
+            { scroll: false },
+          )
+        }
+      />
+      {canManage && isHome ? (
+        <DisabledReason stable reason={editReason}>
+          <Button
+            type="button"
+            className="min-h-11"
+            onClick={() => startEdit(shown)}
+          >
+            <LayoutGrid aria-hidden="true" />
+            Edit layout
+          </Button>
+        </DisabledReason>
+      ) : null}
+    </>
+  );
 
   if (accessDenied)
     return (
@@ -715,8 +725,15 @@ export default function ServerBackedDashboards() {
       <div className="shrink-0">
         <PageHeader
           title={title}
+          titleLoading={headerLoading}
           description={
-            meta ? <span className="tabular-nums">{meta}</span> : undefined
+            meta ? (
+              <span className="tabular-nums">{meta}</span>
+            ) : !shown && !edit ? (
+              <span aria-hidden="true" className="tabular-nums">
+                <Skeleton className="h-5 w-72 max-w-full" />
+              </span>
+            ) : undefined
           }
           actions={headerActions}
         />
@@ -725,7 +742,7 @@ export default function ServerBackedDashboards() {
         <div
           role="toolbar"
           aria-label="Edit layout"
-          className="bg-popover mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
+          className="bg-popover rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border px-3 py-2 shadow-md"
         >
           <span className="text-muted-foreground mr-auto text-sm">
             Drag a chart to move it, drag its corner to resize it, or use its
@@ -858,7 +875,7 @@ export default function ServerBackedDashboards() {
       {unplaced.length ? (
         <section
           aria-label="Not on the grid"
-          className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm"
+          className="bg-card border-card-edge shadow-card rounded-container mb-3 flex shrink-0 flex-wrap items-center gap-2 border border-dashed px-3 py-2 text-sm"
         >
           <span className="font-medium">Not on the grid</span>
           {unplaced.map((widget) => {
@@ -902,20 +919,7 @@ export default function ServerBackedDashboards() {
           loading
           label="Loading the dashboard…"
           className="flex min-h-0 flex-col xl:flex-1 [&>div]:xl:flex-1"
-          skeleton={
-            <div className="grid h-full grid-cols-4 grid-rows-[repeat(5,7rem)] gap-3 max-md:flex max-md:flex-col xl:grid-rows-[repeat(5,minmax(7rem,1fr))]">
-              {PRESETS[0].spaces.map((space) => (
-                <Skeleton
-                  key={`${space.placement.column}-${space.placement.row}`}
-                  style={{
-                    gridColumn: `${space.placement.column + 1} / span ${space.placement.columnSpan}`,
-                    gridRow: `${space.placement.row + 1} / span ${space.placement.rowSpan}`,
-                  }}
-                  className="rounded-lg max-md:h-32"
-                />
-              ))}
-            </div>
-          }
+          skeleton={<DashboardLoadingGrid />}
         />
       ) : noDashboard && !effectiveDepartmentId && readable?.length === 0 ? (
         <section className="flex flex-col gap-1 py-6">
@@ -1156,7 +1160,7 @@ function DashboardMenu(props: {
           <>
             {props.canManage ? <DropdownMenuSeparator /> : null}
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-xs font-medium">
+              <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium">
                 Other dashboards
               </DropdownMenuLabel>
               {links.map((dashboard) => (
@@ -1239,11 +1243,11 @@ function EmptyDashboard(props: {
               key={preset.id}
               type="button"
               onClick={() => props.onPreset(preset)}
-              className="bg-card focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+              className="bg-card shadow-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
             >
               <span
                 aria-hidden="true"
-                className="bg-muted/60 grid aspect-[4/3] grid-cols-4 grid-rows-5 gap-1 rounded-md p-1.5"
+                className="bg-muted shadow-well rounded-concentric grid aspect-[4/3] grid-cols-4 grid-rows-5 gap-1 p-2 [--r-border:1px] [--r-inset:12px] [--r-parent:var(--radius-container)]"
               >
                 {preset.spaces.map((space, index) => (
                   <span
@@ -1252,7 +1256,7 @@ function EmptyDashboard(props: {
                       gridColumn: `${space.placement.column + 1} / span ${space.placement.columnSpan}`,
                       gridRow: `${space.placement.row + 1} / span ${space.placement.rowSpan}`,
                     }}
-                    className="bg-card rounded-sm border"
+                    className="bg-card rounded-sm border shadow-xs"
                   />
                 ))}
               </span>
@@ -1263,11 +1267,11 @@ function EmptyDashboard(props: {
             <button
               type="button"
               onClick={props.onEmpty}
-              className="bg-card focus-visible:ring-ring flex flex-col gap-2 rounded-lg border border-dashed p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
+              className="bg-card shadow-card focus-visible:ring-ring rounded-container flex flex-col gap-2 border border-dashed p-3 text-left hover:border-(--ink-muted) focus-visible:ring-2 focus-visible:outline-none"
             >
               <span
                 aria-hidden="true"
-                className="bg-muted/30 grid aspect-[4/3] place-items-center rounded-md"
+                className="bg-muted shadow-well rounded-concentric grid aspect-[4/3] place-items-center [--r-border:1px] [--r-inset:12px] [--r-parent:var(--radius-container)]"
               >
                 <Plus className="text-muted-foreground size-5" />
               </span>

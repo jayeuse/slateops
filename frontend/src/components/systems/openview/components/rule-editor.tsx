@@ -567,7 +567,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         <div
           role="group"
           aria-labelledby={examplesLabelId}
-          className="flex flex-col gap-1.5"
+          className="flex flex-col gap-2"
         >
           <span
             id={examplesLabelId}
@@ -575,7 +575,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           >
             Start from an example:
           </span>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {examplePresets.map((preset) => (
               <Button
                 key={preset.id}
@@ -584,7 +584,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                 size="sm"
                 disabled={saving}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-2.5"
+                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -619,7 +619,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         </div>
       ) : null}
 
-      <div ref={nameContainerRef} className="flex flex-col gap-1.5">
+      <div ref={nameContainerRef} className="flex flex-col gap-2">
         <label htmlFor={nameId} className="text-xs font-medium">
           Name
         </label>
@@ -641,7 +641,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         ) : null}
       </div>
 
-      <fieldset className="flex flex-col gap-2.5">
+      <fieldset className="flex flex-col gap-3">
         <legend className="text-xs font-medium">When</legend>
         <RadioGroup
           value={draft.whenKind}
@@ -649,23 +649,23 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           className="gap-1"
           onValueChange={(value) => updateWhenKind(value as WhenKind)}
         >
-          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
             <RadioGroupItem value="record-created" />
             <span>A {moduleName} record is created</span>
           </label>
-          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
             <RadioGroupItem value="field-changed" />
             <span>A field changes</span>
           </label>
-          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
             <RadioGroupItem value="threshold-crossed" />
             <span>A field crosses a limit</span>
           </label>
-          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
             <RadioGroupItem value="date-reached" />
             <span>A date is reached</span>
           </label>
-          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm xl:min-h-8">
+          <label className="hover:bg-tint-hover flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm xl:min-h-8">
             <RadioGroupItem value="schedule" />
             <span>On a schedule</span>
           </label>
@@ -689,7 +689,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
 
         {draft.whenKind === "field-changed" ||
         draft.whenKind === "threshold-crossed" ? (
-          <div className="bg-muted/30 flex flex-col gap-2.5 rounded-[var(--radius)] border p-3">
+          <div className="bg-popover rounded-container flex flex-col gap-3 border p-3 shadow-xs">
             <div className="flex flex-col gap-1">
               <label
                 htmlFor={whenFieldId}

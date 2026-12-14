@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -82,6 +81,7 @@ import {
   type WidgetLinkInput,
 } from "../domain/widget-records-link";
 import { OpenViewChartPreview } from "./chart-preview";
+import { WidgetBodySkeleton } from "./openview-skeletons";
 import { RecordPersonCard } from "./live-record-cards";
 
 /** What the card's menu offers in edit mode (BD8): sizes, moves, edit, remove. */
@@ -335,14 +335,17 @@ function WidgetCardFrame(
           : undefined
       }
       className={cn(
-        "bg-card border-card-edge relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border",
+        "bg-card border-card-edge shadow-card relative flex min-h-0 min-w-0 flex-col overflow-hidden border",
+        edit
+          ? "rounded-concentric [--r-inset:12px] [--r-parent:var(--radius-container)]"
+          : "rounded-container",
         props.stacked && stackedHeight(kind),
         edit && "ring-1 ring-(--rule-strong)",
         edit?.handles.dragging && "z-20 opacity-90 shadow-lg",
         props.issues.length > 0 && "ring-destructive ring-2",
       )}
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 pr-1.5 pl-3.5 xl:h-9">
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 xl:h-9">
         {edit ? (
           <button
             type="button"
@@ -388,7 +391,7 @@ function WidgetCardFrame(
           />
         )}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-3.5 pb-3">
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
         {props.issues.length ? (
           <p role="alert" className="text-danger-text mb-1 text-xs">
             {props.issues.join(" ")}
@@ -410,7 +413,7 @@ function WidgetCardFrame(
         />
       </div>
       {edit?.handles.sizeTag ? (
-        <span className="text-action-text bg-action-tint pointer-events-none absolute right-6 bottom-2 rounded-sm px-1.5 py-0.5 text-xs font-medium">
+        <span className="text-action-text bg-action-tint pointer-events-none absolute right-6 bottom-2 rounded-sm px-2 py-0 text-xs font-medium">
           {edit.handles.sizeTag}
         </span>
       ) : null}
@@ -494,7 +497,24 @@ function WidgetBody({
         loading
         label="Loading this widget…"
         className="mt-1 flex min-h-0 flex-1 flex-col [&>div]:flex-1"
-        skeleton={<Skeleton className="h-full min-h-8 w-full" />}
+        skeleton={
+          <WidgetBodySkeleton
+            kind={kind}
+            headers={skeletonHeaders(kind, config, fields)}
+            caption={
+              kind === "number"
+                ? numberCaption(moduleName, aggregateQuery(config)) || null
+                : undefined
+            }
+            openHref={kind === "records" ? openHref : undefined}
+            openLabel={
+              kind === "records"
+                ? `Open ${moduleName ?? "the records"}`
+                : undefined
+            }
+            rows={rowsForSpan(widget.placement?.rowSpan ?? null)}
+          />
+        }
       />
     );
   const data = read.snapshot.data;
@@ -540,7 +560,7 @@ function WidgetBody({
                   query?.aggregation === "count",
                   links,
                 )}
-                className="-my-1.75 inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline xl:my-0 xl:min-h-0"
+                className="-my-2 inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline xl:my-0 xl:min-h-0"
               >
                 {value.toLocaleString()}
               </Link>
@@ -619,6 +639,43 @@ function WidgetBody({
       />
     </div>
   );
+}
+
+/**
+ * The widget's real column names while its snapshot reads, from the config
+ * the card already holds. Without one the table keeps its bars.
+ */
+function skeletonHeaders(
+  kind: WidgetKind,
+  config: OpenViewDashboardWidgetConfig | null,
+  fields: readonly OpenViewDataSourceField[],
+): string[] | undefined {
+  if (kind === "table") {
+    const query = aggregateQuery(config);
+    if (!query || !("mode" in query) || query.mode !== "groups")
+      return undefined;
+    const groupLabel =
+      fields.find((field) => field.id === query.dimension.fieldId)?.name ??
+      "Group";
+    const valueLabel =
+      query.aggregation === "count"
+        ? "Records"
+        : (fields.find((field) => field.id === query.measure?.fieldId)?.name ??
+          "Value");
+    return [groupLabel, valueLabel];
+  }
+  if (kind === "records") {
+    const columns = config?.query.definition.columns ?? [];
+    if (columns.length === 0) return undefined;
+    return columns
+      .slice(0, 3)
+      .map(
+        (column, index) =>
+          fields.find((candidate) => candidate.id === column.fieldId)?.name ??
+          `Field ${index + 1}`,
+      );
+  }
+  return undefined;
 }
 
 function kindLabelFor(chartType: "bar" | "line" | "pie") {
@@ -865,7 +922,7 @@ function CompactPager({
   return (
     <nav
       aria-label={label}
-      className="text-muted-foreground mt-auto flex items-center gap-1 pt-1.5 text-xs"
+      className="text-muted-foreground mt-auto flex items-center gap-1 pt-2 text-xs"
     >
       <span className="tabular-nums" aria-live="polite">
         {range}
@@ -986,7 +1043,7 @@ function WidgetMenu({
         {edit ? (
           <>
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-xs font-medium">
+              <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium">
                 Size
               </DropdownMenuLabel>
               {/* Plain items marked as radios: the menu's radio parts would

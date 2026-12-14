@@ -35,6 +35,7 @@ export function LevelBadge({
       aria-description={description}
       className={cn(
         "shrink-0",
+        level === "post" && "bg-accent",
         level === "manage" && "bg-action-tint text-action-text",
         className,
       )}

@@ -35,6 +35,11 @@ import { RecordLinksPanel } from "@/components/systems/openview/components/recor
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  SkeletonFieldRow,
+  SkeletonText,
+  skeletonWidth,
+} from "@/components/ui/skeleton-parts";
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -165,6 +170,43 @@ export function recordTitle(
 }
 
 /**
+ * The Details tab while the record reads: the real field labels (the
+ * module's names, already known) with skeleton values at the real row
+ * heights. Without field metadata it falls back to labelled bars.
+ */
+function RecordDetailsSkeleton({
+  fields,
+  seed = 7,
+}: {
+  fields: readonly OpenViewDataSourceField[];
+  seed?: number;
+}) {
+  const stored = fields.filter((field) => field.type !== "calculated");
+  if (stored.length === 0) return <SkeletonFieldRow rows={8} seed={seed} />;
+  return (
+    <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+      <dl className="divide-y">
+        {stored.slice(0, 8).map((field, index) => (
+          <div
+            key={field.id}
+            className="grid min-h-10 min-w-0 gap-1 py-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+          >
+            <dt className="text-muted-foreground text-sm">{field.name}</dt>
+            <dd className="min-w-0 text-sm">
+              <SkeletonText
+                size="label"
+                seed={seed + index}
+                width={skeletonWidth(seed + index, 0, 40, 85)}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/**
  * Renders synchronous `warn` guard messages attached to a record (AC-10, D9).
  * Each warning renders as a `role="status"` line visible to all readers.
  */
@@ -175,7 +217,7 @@ export function RecordGuardWarnings({
 }) {
   if (warnings.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {warnings.map((warning, index) => (
         <p
           key={`${warning.guardId}:${index}`}
@@ -184,7 +226,7 @@ export function RecordGuardWarnings({
         >
           <AlertTriangle
             aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
+            className="mt-0 size-3.5 shrink-0"
           />
           <span>Warning: {warning.message}</span>
         </p>
@@ -269,7 +311,7 @@ export function LiveRecordInspector({
             return (
               <div
                 key={field.id}
-                className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+                className="grid min-h-10 min-w-0 gap-1 py-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-4"
               >
                 <dt id={labelId} className="text-muted-foreground text-sm">
                   {field.name}
@@ -489,9 +531,12 @@ export function LiveRecordInspector({
           </Button>
         </div>
       ) : recordLoading ? (
-        <p role="status" className="text-muted-foreground px-5 py-6 text-sm">
-          Loading linked record…
-        </p>
+        <div className={panelClassName}>
+          <span role="status" className="sr-only">
+            Loading linked record…
+          </span>
+          <RecordDetailsSkeleton fields={fields} />
+        </div>
       ) : (
         <Empty className="px-5 py-6">
           <EmptyHeader>

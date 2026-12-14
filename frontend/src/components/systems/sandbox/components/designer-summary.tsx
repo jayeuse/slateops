@@ -52,7 +52,7 @@ export function DesignerSummary({
       </h2>
       <section
         aria-labelledby="sandbox-attention-heading"
-        className="flex flex-col gap-1.5"
+        className="flex flex-col gap-2"
       >
         <h3
           id="sandbox-attention-heading"
@@ -132,10 +132,10 @@ export function AttentionRow({
       <span
         aria-hidden="true"
         className={cn(
-          "grid size-7 place-items-center rounded-sm [&_svg]:size-4",
+          "grid size-7 place-items-center rounded-lg [&_svg]:size-4",
           item.tone === "warn"
             ? "bg-[var(--warn-tint)] text-[var(--warn-text)]"
-            : "bg-muted text-muted-foreground",
+            : "bg-accent text-muted-foreground",
         )}
       >
         {attentionIcons[item.kind]}
@@ -153,7 +153,7 @@ export function AttentionRow({
       <DisabledReason stable reason={reason}>
         <Button
           variant="ghost"
-          className="min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2.5"
+          className="min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2"
           aria-label={describe ? undefined : `${item.verb}: ${words}`}
           aria-describedby={describe ? textId : undefined}
           disabled={disabled}

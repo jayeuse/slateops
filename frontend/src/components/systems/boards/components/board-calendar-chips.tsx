@@ -3,8 +3,10 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { compactTime, type CalendarItem } from "../domain/calendar-items";
+import { SKELETON_CALENDAR_ID } from "./board-loading-skeletons";
 
 /**
  * The calendar's marks (BR53, BR54): a timed event is ink on a 3px rule in
@@ -73,7 +75,7 @@ export function itemAccessibleName(
 }
 
 const chipBase =
-  "relative flex min-w-0 cursor-pointer items-start gap-1.5 overflow-hidden rounded-sm text-left text-xs leading-4 text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]";
+  "relative flex min-w-0 cursor-pointer items-start gap-1 overflow-hidden rounded-sm text-left text-xs leading-4 text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]";
 
 /**
  * A mark's look. Hover tints it: `hover:` on the control itself (Week
@@ -100,23 +102,23 @@ function markClass(
 ): string {
   if (bar)
     return cn(
-      "items-center bg-[color-mix(in_oklab,var(--cal)_32%,var(--card))] px-2.5 font-medium",
+      "items-center bg-[color-mix(in_oklab,var(--cal)_32%,var(--card))] px-2 font-medium",
       // A pill that wraps to two lines keeps a softer corner.
       wraps ? "rounded-lg" : "rounded-full",
       HOVER.bar[hover],
     );
   if (item.kind === "source")
     return cn(
-      "rounded-sm px-1.5 py-0.5 ring-1 ring-[var(--cal)] ring-inset",
+      "rounded-sm px-2 py-0 ring-1 ring-[var(--cal)] ring-inset",
       HOVER.outlined[hover],
     );
   if (item.kind === "due")
     return cn(
-      "rounded-sm border border-dashed border-[var(--cal)] px-1.5 py-px",
+      "rounded-sm border border-dashed border-[var(--cal)] px-2 py-px",
       HOVER.outlined[hover],
     );
   return cn(
-    "rounded-sm py-0.5 pr-1 pl-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--cal)]",
+    "rounded-sm py-0 pr-1 pl-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--cal)]",
     HOVER.ruled[hover],
   );
 }
@@ -167,7 +169,7 @@ export function CalendarChip({
       aria-label={itemAccessibleName(item, calendar, region)}
       title={`${item.kind === "due" ? "Due: " : ""}${item.title} · ${calendar?.name ?? ""}`}
       className={cn(
-        "group text-foreground relative flex min-h-6 min-w-0 cursor-pointer rounded-sm py-0.5 text-left text-xs leading-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]",
+        "group text-foreground relative flex min-h-6 min-w-0 cursor-pointer rounded-sm py-1 text-left text-xs leading-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]",
         className,
       )}
       style={{ ...colorStyle(calendar?.color ?? "var(--ink-muted)"), ...style }}
@@ -177,7 +179,7 @@ export function CalendarChip({
     >
       <span
         className={cn(
-          "relative flex min-w-0 flex-1 items-start gap-1.5 overflow-hidden",
+          "relative flex min-w-0 flex-1 items-start gap-1 overflow-hidden",
           markClass(item, bar, "group", lines === 2),
           continuesBefore && "rounded-l-none",
           continuesAfter && "rounded-r-none",
@@ -201,6 +203,50 @@ export function CalendarChip({
         </span>
       </span>
     </button>
+  );
+}
+
+/**
+ * A calendar loading bar: the chip's box with a bar where the title goes.
+ * Non-interactive (a span, never a button): skeleton items open nothing.
+ */
+export function SkeletonCalendarChip({
+  bar = false,
+  lines = 1,
+  continuesBefore = false,
+  continuesAfter = false,
+  className,
+  style,
+}: {
+  bar?: boolean;
+  lines?: 1 | 2;
+  /** A bar that runs on from the previous or into the next week. */
+  continuesBefore?: boolean;
+  continuesAfter?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      style={style}
+      className={cn(
+        "relative flex min-h-6 min-w-0 items-start gap-1 overflow-hidden rounded-sm py-1 text-xs leading-4",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "relative flex min-w-0 flex-1 items-start gap-1 overflow-hidden",
+          bar ? "items-center rounded-full px-2" : "rounded-sm py-0 pr-1 pl-2",
+          lines === 2 && "min-h-10",
+          continuesBefore && "rounded-l-none",
+          continuesAfter && "rounded-r-none",
+        )}
+      >
+        <Skeleton className="h-4 w-full" />
+      </span>
+    </span>
   );
 }
 
@@ -246,6 +292,23 @@ export function CalendarRow({
   date: string;
   onOpen: OpenCalendarItem;
 }) {
+  if (item.calendarId === SKELETON_CALENDAR_ID)
+    return (
+      <li aria-hidden="true">
+        <div className="grid min-h-14 w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b px-4 py-2 outline-none md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,15rem)] md:py-2">
+          <span className="text-muted-foreground text-xs tabular-nums">
+            <Skeleton className="h-4 w-14" />
+          </span>
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            <Skeleton className="size-2.5 shrink-0 rounded-xs" />
+            <Skeleton className="h-4 w-2/3 min-w-0 flex-1" />
+          </span>
+          <span className="col-start-2 flex min-w-0 items-center gap-2 text-xs md:col-start-auto">
+            <Skeleton className="h-4 w-1/2" />
+          </span>
+        </div>
+      </li>
+    );
   const facts: ReactNode[] = [calendar?.name ?? "Calendar"];
   if (item.location) facts.push(item.location);
   return (
@@ -254,7 +317,7 @@ export function CalendarRow({
         type="button"
         aria-label={itemAccessibleName(item, calendar, region)}
         onClick={(event) => onOpen(item, event.currentTarget)}
-        className="hover:bg-tint-hover focus-visible:outline-ring grid min-h-14 w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 border-b px-4 py-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,15rem)] md:py-1.5"
+        className="hover:bg-tint-hover focus-visible:outline-ring grid min-h-14 w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,15rem)] md:py-2"
       >
         <span className="text-muted-foreground text-xs tabular-nums">
           {itemWhen(item, region, date)}
@@ -266,9 +329,9 @@ export function CalendarRow({
           />
           <span className="truncate">{item.title}</span>
         </span>
-        <span className="text-muted-foreground col-start-2 flex min-w-0 items-center gap-1.5 text-xs md:col-start-auto">
+        <span className="text-muted-foreground col-start-2 flex min-w-0 items-center gap-2 text-xs md:col-start-auto">
           {facts.map((fact, index) => (
-            <span key={index} className="flex min-w-0 items-center gap-1.5">
+            <span key={index} className="flex min-w-0 items-center gap-2">
               {index > 0 ? <span aria-hidden="true">·</span> : null}
               <span className="truncate">{fact}</span>
             </span>

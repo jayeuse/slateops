@@ -894,7 +894,7 @@ export default function SheetImportDialog({
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <span
           aria-hidden="true"
-          className="bg-muted text-muted-foreground inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums"
+          className="bg-accent text-accent-foreground inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums"
         >
           {number}
         </span>
@@ -951,7 +951,7 @@ export default function SheetImportDialog({
             1,
             "File",
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-3 rounded-md border p-3">
+              <div className="bg-popover rounded-container flex flex-wrap items-center gap-3 border p-3 shadow-xs">
                 <FileText
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
@@ -1045,7 +1045,7 @@ export default function SheetImportDialog({
                 <p className="text-warn-text flex items-start gap-2 text-sm">
                   <AlertTriangle
                     aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
+                    className="mt-0 size-4 shrink-0"
                   />
                   {source.formulaWithoutValue === 1
                     ? "1 cell has a formula with no saved result. It is added empty."
@@ -1307,7 +1307,7 @@ export default function SheetImportDialog({
                             type="button"
                             variant={filter === value ? "outline" : "ghost"}
                             aria-pressed={filter === value}
-                            className="min-h-11 gap-1.5 xl:h-8 xl:min-h-8"
+                            className="min-h-11 gap-2 xl:h-8 xl:min-h-8"
                             onClick={() => setFilter(value)}
                           >
                             {value === "matched" ? (
@@ -1365,12 +1365,12 @@ export default function SheetImportDialog({
                           ))}
                         </div>
                       ) : null}
-                      <div className="max-h-72 overflow-auto rounded-md border">
+                      <div className="bg-popover rounded-container max-h-72 overflow-auto border shadow-xs">
                         <table
                           aria-label="Rows to add"
                           className="w-full text-sm"
                         >
-                          <thead className="bg-card sticky top-0">
+                          <thead className="bg-popover sticky top-0">
                             <tr className="text-muted-foreground text-left text-xs">
                               <th
                                 scope="col"
@@ -1439,7 +1439,7 @@ export default function SheetImportDialog({
           doubled.length > 0 ||
           tooWide ||
           built.oversized > 0) ? (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             {doubled.map(({ column, files }) => (
               <p key={column} className="text-danger-text text-sm">
                 {`${files.length === 2 ? "Two" : files.length} file columns go into ${column}: ${files.join(" and ")}. Choose one.`}
@@ -1454,7 +1454,7 @@ export default function SheetImportDialog({
               <p className="text-warn-text flex items-start gap-2 text-sm">
                 <AlertTriangle
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0"
+                  className="mt-0 size-4 shrink-0"
                 />
                 {built.oversized === 1
                   ? "1 row is larger than a row can be (32 KiB). It is not added."
@@ -1472,7 +1472,7 @@ export default function SheetImportDialog({
                 >
                   <AlertTriangle
                     aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
+                    className="mt-0 size-4 shrink-0"
                   />
                   {cellProblemWords(target, count)}
                 </p>

@@ -25,7 +25,7 @@ export function PreferenceStatus({ changed }: { changed: boolean }) {
   return (
     <span
       role="status"
-      className="text-muted-foreground inline-flex items-center gap-1.5 text-[0.8125rem]"
+      className="text-muted-foreground inline-flex items-center gap-2 text-[0.8125rem]"
     >
       {changed ? (
         <>

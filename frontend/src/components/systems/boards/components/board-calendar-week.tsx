@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { isWeekend } from "../domain/calendar-dates";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../domain/calendar-week-layout";
 import {
   CalendarChip,
+  SkeletonCalendarChip,
   chipClass,
   colorStyle,
   dayLabel,
@@ -26,6 +28,7 @@ import {
   type CalendarInfo,
   type OpenCalendarItem,
 } from "./board-calendar-chips";
+import { SKELETON_CALENDAR_ID } from "./board-loading-skeletons";
 import { BoardCalendarDayList } from "./board-calendar-month";
 
 /** One hour is 48px tall. */
@@ -82,11 +85,11 @@ export function BoardCalendarWeek({
   return (
     <section
       aria-label={`${label} calendar`}
-      className="bg-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border xl:min-h-0 xl:flex-1"
+      className="border-card-edge bg-card shadow-card rounded-container relative flex min-w-0 flex-col overflow-hidden border xl:min-h-0 xl:flex-1"
     >
       {empty ? (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center p-4">
-          <div className="bg-card pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-sm shadow-xs">
+          <div className="bg-popover rounded-container pointer-events-auto flex flex-wrap items-center justify-center gap-2 border px-4 py-2 text-sm shadow-md">
             {empty}
           </div>
         </div>
@@ -96,7 +99,7 @@ export function BoardCalendarWeek({
         {days.map((date) => (
           <span
             key={date}
-            className="text-muted-foreground flex items-baseline gap-1.5 px-2 text-xs font-medium"
+            className="text-muted-foreground flex items-baseline gap-2 px-2 text-xs font-medium"
           >
             {formatWorkspaceDate(date, region, { weekday: "short" })}
             <b
@@ -104,7 +107,7 @@ export function BoardCalendarWeek({
               className={cn(
                 "text-foreground text-base leading-none font-semibold tabular-nums",
                 date === today &&
-                  "bg-foreground text-background rounded-full px-1.5 py-0.5",
+                  "bg-foreground text-background rounded-full px-2 py-1",
               )}
             >
               {Number(date.slice(8))}
@@ -123,28 +126,47 @@ export function BoardCalendarWeek({
         >
           All day
         </span>
-        {lanes.map((lane) => (
-          <CalendarChip
-            key={lane.item.key}
-            item={lane.item}
-            calendar={calendars.get(lane.item.calendarId)}
-            region={region}
-            bar={lane.item.kind === "event"}
-            lines={lane.lines}
-            continuesBefore={lane.continuesBefore}
-            continuesAfter={lane.continuesAfter}
-            onOpen={onOpen}
-            className={cn(
-              "mx-[3px]",
-              lane.continuesBefore && "ml-0",
-              lane.continuesAfter && "mr-0",
-            )}
-            style={{
-              gridColumn: `${lane.start + 2} / ${lane.end + 3}`,
-              gridRow: lane.lane + 1,
-            }}
-          />
-        ))}
+        {lanes.map((lane) =>
+          lane.item.calendarId === SKELETON_CALENDAR_ID ? (
+            <SkeletonCalendarChip
+              key={lane.item.key}
+              bar
+              lines={lane.lines}
+              continuesBefore={lane.continuesBefore}
+              continuesAfter={lane.continuesAfter}
+              className={cn(
+                "mx-[3px]",
+                lane.continuesBefore && "ml-0",
+                lane.continuesAfter && "mr-0",
+              )}
+              style={{
+                gridColumn: `${lane.start + 2} / ${lane.end + 3}`,
+                gridRow: lane.lane + 1,
+              }}
+            />
+          ) : (
+            <CalendarChip
+              key={lane.item.key}
+              item={lane.item}
+              calendar={calendars.get(lane.item.calendarId)}
+              region={region}
+              bar={lane.item.kind === "event"}
+              lines={lane.lines}
+              continuesBefore={lane.continuesBefore}
+              continuesAfter={lane.continuesAfter}
+              onOpen={onOpen}
+              className={cn(
+                "mx-[3px]",
+                lane.continuesBefore && "ml-0",
+                lane.continuesAfter && "mr-0",
+              )}
+              style={{
+                gridColumn: `${lane.start + 2} / ${lane.end + 3}`,
+                gridRow: lane.lane + 1,
+              }}
+            />
+          ),
+        )}
       </div>
       <div
         ref={bodyRef}
@@ -171,7 +193,7 @@ export function BoardCalendarWeek({
             )}
             {nowMinute !== null && days.includes(today ?? "") ? (
               <span
-                className="bg-foreground text-background absolute right-1 z-10 -translate-y-1/2 rounded-[3px] px-1 text-xs font-semibold whitespace-nowrap tabular-nums"
+                className="bg-foreground text-background absolute right-1 z-10 -translate-y-1/2 rounded-sm px-1 text-xs font-semibold whitespace-nowrap tabular-nums"
                 style={{ top: minuteTop(nowMinute) }}
               >
                 {compactTime(nowMinute, region)}
@@ -222,8 +244,7 @@ function DayColumn({
       role="group"
       className={cn(
         "relative border-l bg-[linear-gradient(var(--rule)_1px,transparent_1px)] bg-[length:100%_48px]",
-        isWeekend(date) &&
-          "bg-[color-mix(in_oklab,var(--surface-sunken)_45%,transparent)]",
+        isWeekend(date) && "bg-tint-hover/60",
       )}
     >
       {placed.map((segment) => {
@@ -231,6 +252,22 @@ function DayColumn({
         const start = Math.max(first, Math.min(last - 15, segment.start));
         const end = Math.min(last, Math.max(start + 15, segment.end));
         const calendar = calendars.get(item.calendarId);
+        if (item.calendarId === SKELETON_CALENDAR_ID)
+          return (
+            <span
+              key={item.key}
+              aria-hidden="true"
+              style={{
+                top: minuteTop(start),
+                height: Math.max(22, ((end - start) / 60) * HOUR - 2),
+                left: `calc(${(column / columns) * 100}% + 3px)`,
+                width: `calc(${100 / columns}% - 6px)`,
+              }}
+              className="absolute flex-col gap-0 rounded-sm bg-[color-mix(in_oklab,var(--cal)_22%,var(--card))] px-2 py-1 pl-3"
+            >
+              <Skeleton className="h-full min-h-4 w-full rounded-xs" />
+            </span>
+          );
         return (
           <button
             key={item.key}
@@ -247,7 +284,7 @@ function DayColumn({
             }}
             className={cn(
               chipClass(item, false),
-              "absolute flex-col gap-0 px-1.5 py-1 pl-2.5",
+              "absolute flex-col gap-0 px-2 py-1 pl-3",
               // Hover rings the block: a darker fill would drop the muted
               // time below AA.
               item.kind === "event" &&
@@ -284,6 +321,7 @@ export function BoardCalendarPhoneWeek({
   days,
   today,
   items,
+  skeleton = false,
   calendars,
   region,
   selected,
@@ -292,13 +330,15 @@ export function BoardCalendarPhoneWeek({
 }: Omit<WeekProps, "label" | "nowMinute"> & {
   selected: string;
   onSelect: (date: string) => void;
+  /** The reads are pending: the day list falls back to skeleton rows. */
+  skeleton?: boolean;
 }) {
   return (
     <>
       <div
         role="group"
         aria-label="Days of this week"
-        className="grid grid-cols-7 gap-0.5"
+        className="grid grid-cols-7 gap-1"
       >
         {days.map((date) => {
           const onDay = itemsOnDay(items, date);
@@ -311,7 +351,7 @@ export function BoardCalendarPhoneWeek({
               aria-current={date === today ? "date" : undefined}
               onClick={() => onSelect(date)}
               className={cn(
-                "focus-visible:outline-ring grid min-h-15 justify-items-center gap-0.5 rounded-md py-1.5 outline-none focus-visible:outline-2",
+                "focus-visible:outline-ring grid min-h-15 justify-items-center gap-1 rounded-lg py-2 outline-none focus-visible:outline-2",
                 date === selected && "bg-accent",
               )}
             >
@@ -351,6 +391,7 @@ export function BoardCalendarPhoneWeek({
         date={selected}
         today={today}
         items={itemsOnDay(items, selected)}
+        skeleton={skeleton}
         calendars={calendars}
         region={region}
         onOpen={onOpen}

@@ -983,7 +983,7 @@ export function RecordDetailsControls({
             </div>
           ) : null}
           {canPurge && purgePreview ? (
-            <div className="border-border space-y-4 rounded-lg border p-4">
+            <div className="bg-popover border-border rounded-concentric space-y-4 border p-4 shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]">
               <LifecyclePurgeReview
                 preview={purgePreview}
                 region={region.data}
@@ -1018,7 +1018,7 @@ export function RecordDetailsControls({
                       value={purgeConfirmationName}
                       autoComplete="off"
                       disabled={busy}
-                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                       onChange={(event) =>
                         setPurgeConfirmationName(event.target.value)
                       }
@@ -1037,7 +1037,7 @@ export function RecordDetailsControls({
                       value={purgePassword}
                       autoComplete="current-password"
                       disabled={busy}
-                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                       onChange={(event) => setPurgePassword(event.target.value)}
                     />
                   </div>

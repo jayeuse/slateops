@@ -32,7 +32,7 @@ export type PeopleRow = DirectoryRow<AccessDirectoryUser> & {
 
 const dotTone = {
   active: "bg-[var(--flow)]",
-  pending: "shadow-[inset_0_0_0_1.5px_var(--ink-muted)]",
+  pending: "border-[1.5px] border-[var(--ink-muted)]",
   disabled: "bg-[var(--rule-strong)]",
   expired: "bg-[var(--rule-strong)]",
   deleted: "bg-[var(--rule-strong)]",
@@ -42,7 +42,7 @@ const dotTone = {
 export function StatusWord({ row, now }: { row: PeopleRow; now: number }) {
   const ending = row.state.expiresSoon && row.user.expires_at;
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 whitespace-nowrap">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2 whitespace-nowrap">
       <span
         aria-hidden="true"
         className={cn(
@@ -62,7 +62,7 @@ export function RoleWord({ role }: { role: AccessDirectoryUser["role"] }) {
   return role === "admin" ? (
     <Badge
       variant="default"
-      className="h-[22px] bg-[var(--action-tint)] text-[var(--action-text)]"
+      className="h-5 bg-[var(--action-tint)] text-[var(--action-text)]"
     >
       {roleLabels.admin}
     </Badge>
@@ -76,7 +76,7 @@ export function TwoStepWord({ person }: { person: AccessDirectoryUser }) {
   if (person.mfa_verified_totp === null)
     return <span className="text-muted-foreground">Unknown</span>;
   return person.mfa_verified_totp ? (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <ShieldCheck
         aria-hidden="true"
         className="size-3.5 shrink-0 text-[var(--flow-text)]"
@@ -115,7 +115,7 @@ export function LastActive({
 // Row chips go through Badge, so each look's chip skin (Triplicate stamps,
 // Stockroom tape) applies in the row as it does in the sheet.
 const chipClassName =
-  "block h-[22px] max-w-40 min-w-0 shrink truncate py-0 leading-[22px]";
+  "block h-5 max-w-40 min-w-0 shrink truncate py-0 leading-5";
 
 /**
  * A person's groups as chips: the first one, then "+n" for the rest of the
@@ -152,7 +152,7 @@ export function GroupChips({ row }: { row: PeopleRow }) {
       ) : null}
       {groups.length && more > 0 ? (
         <span
-          className="text-muted-foreground shrink-0 px-0.5 text-xs tabular-nums"
+          className="text-muted-foreground shrink-0 px-1 text-xs tabular-nums"
           title={groups
             .slice(1)
             .map((group) => group.name)
@@ -255,7 +255,7 @@ export function DepartmentMarks({
     return <span className="text-muted-foreground">None</span>;
   const names = departments.map((department) => department.name).join(", ");
   return (
-    <span className="inline-flex min-w-0 items-center gap-[3px]" title={names}>
+    <span className="inline-flex min-w-0 items-center gap-1" title={names}>
       {departments
         .slice(0, MARKS_SHOWN)
         .map((department) =>
@@ -266,7 +266,7 @@ export function DepartmentMarks({
             />
           ),
         )}
-      <span className="text-muted-foreground ml-1.5 tabular-nums">
+      <span className="text-muted-foreground ml-2 tabular-nums">
         <span aria-hidden="true">
           {departments.length}
           {partial ? "+" : ""}

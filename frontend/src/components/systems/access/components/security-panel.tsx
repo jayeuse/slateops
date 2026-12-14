@@ -7,7 +7,7 @@ import { type MouseEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { AccessToolbar, FilterSelect } from "./access-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import { SessionsTableSkeleton } from "./table-skeleton";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -191,7 +191,7 @@ export function SecurityPanel({
         const DeviceIcon = session.device === "Mobile" ? Smartphone : Monitor;
         const detail = sessionDetail(session);
         return (
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-2">
             <DeviceIcon
               aria-hidden="true"
               className="text-muted-foreground size-4 shrink-0"
@@ -224,7 +224,7 @@ export function SecurityPanel({
       header: "Status",
       width: "w-40",
       cell: (session) => (
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           <span
             aria-hidden="true"
             className={
@@ -361,13 +361,13 @@ export function SecurityPanel({
       <LoadingRegion
         loading={sessions.status === "loading"}
         label="Loading sessions…"
-        skeleton={<TableSkeleton columns={4} rows={4} />}
+        skeleton={<SessionsTableSkeleton />}
         className="access-fill"
       >
         {page ? (
           <Card
             aria-label="Active sessions"
-            className="access-fill w-full min-w-0 overflow-hidden"
+            className="access-fill rounded-container w-full min-w-0 overflow-hidden"
           >
             <CardContent className="access-fill min-w-0 p-0">
               {page.total === 0 ? (
@@ -403,7 +403,7 @@ export function SecurityPanel({
                         <li
                           key={session.id}
                           title={`Last refreshed ${refreshedAt(session.refreshed_at)}`}
-                          className="flex min-h-14 min-w-0 items-center gap-3 py-1.5 pr-1 pl-3"
+                          className="flex min-h-14 min-w-0 items-center gap-3 py-2 pr-1 pl-3"
                         >
                           <DeviceIcon
                             aria-hidden="true"
@@ -428,7 +428,7 @@ export function SecurityPanel({
                           {/* Phones name only the current session; every
                               other row is another device. */}
                           {session.current ? (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm">
+                            <span className="inline-flex shrink-0 items-center gap-2 text-sm">
                               <span
                                 aria-hidden="true"
                                 className="bg-flow size-2 shrink-0 rounded-full"

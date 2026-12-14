@@ -37,7 +37,7 @@ export function SignedOutPanel({
           {title}
         </h1>
         {description ? (
-          <p className="text-muted-foreground mt-1.5 text-sm leading-6">
+          <p className="text-muted-foreground mt-2 text-sm leading-6">
             {description}
           </p>
         ) : null}

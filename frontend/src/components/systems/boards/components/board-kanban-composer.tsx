@@ -111,7 +111,7 @@ export function KanbanComposer({
     );
   return (
     <form
-      className="flex min-w-0 flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         void addTitle();
@@ -144,7 +144,7 @@ export function KanbanComposer({
         }}
       />
       {errorLine}
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <DisabledReason
           reason={title.trim() || pending ? null : "Type a title first."}
           stable
@@ -229,7 +229,7 @@ function RecordFinder({
     );
   return (
     <div
-      className="flex min-w-0 flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
@@ -257,13 +257,13 @@ function RecordFinder({
               : ""}
       </div>
       {found.length > 0 ? (
-        <ul className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+        <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
           {found.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
                 aria-label={`${item.title}, ${item.context_label}`}
-                className="hover:bg-tint-hover flex min-h-11 w-full min-w-0 items-center gap-2 rounded-sm px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:min-h-8"
+                className="hover:bg-tint-hover flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:min-h-8"
                 onClick={() => setPicked(item)}
               >
                 <FileText
@@ -369,7 +369,7 @@ function RecordDates({
   );
   return (
     <form
-      className="flex min-w-0 flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (pending || loading || invalid) return;
@@ -382,7 +382,7 @@ function RecordDates({
         }
       }}
     >
-      <p className="flex min-w-0 items-center gap-1.5 text-sm">
+      <p className="flex min-w-0 items-center gap-2 text-sm">
         <FileText
           aria-hidden="true"
           className="text-muted-foreground size-3.5 shrink-0"
@@ -415,7 +415,7 @@ function RecordDates({
           : `Moving this card changes only the board, never the record.`}
       </p>
       {error}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <DisabledReason
           stable
           reason={

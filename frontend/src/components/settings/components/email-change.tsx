@@ -228,7 +228,7 @@ export default function EmailChange() {
                 },
               ]}
             />
-            <p className="bg-muted flex items-center gap-2 rounded-[var(--radius)] px-3 py-2 text-sm">
+            <p className="bg-muted shadow-well flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
               <Mail
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"

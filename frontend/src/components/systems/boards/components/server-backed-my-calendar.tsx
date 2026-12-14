@@ -88,6 +88,7 @@ import {
   MyLaterWindow,
   shownItems,
 } from "./my-calendar-parts";
+import { MonthGridSkeleton } from "./board-loading-skeletons";
 
 /** A board's own address for one event: it opens from any month. */
 function boardEventHref(board: MyCalendarBoard, eventId: string): string {
@@ -515,9 +516,7 @@ export function ServerBackedMyCalendar({
   const main =
     !period.window || !region || !today ? (
       workspaceDateError ? null : (
-        <p role="status" className="text-muted-foreground py-8 text-sm">
-          Loading today’s date…
-        </p>
+        <MonthGridSkeleton />
       )
     ) : (
       <CalendarViews
@@ -642,7 +641,7 @@ export function ServerBackedMyCalendar({
               {wide ? (
                 <aside
                   aria-label="Calendars"
-                  className="bg-card flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain rounded-lg border p-3"
+                  className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain border p-3"
                 >
                   {region && anchorDate ? (
                     <MiniMonth

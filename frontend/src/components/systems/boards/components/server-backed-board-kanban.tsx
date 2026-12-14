@@ -12,7 +12,6 @@ import { RefreshCw } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { WeekStart } from "../domain/calendar-dates";
 import type { KanbanCard, KanbanStage } from "../adapters/board-kanban-schemas";
@@ -55,6 +54,7 @@ import {
   KanbanToolbar,
   StageSwitcher,
 } from "./board-kanban-toolbar";
+import { KanbanBoardSkeleton } from "./board-loading-skeletons";
 import { apiErrorReference } from "@/lib/api-errors";
 
 /** The Kanban's URL words (BR68, preserved behavior `card=<id>`). */
@@ -311,7 +311,7 @@ export function ServerBackedBoardKanban({
   });
 
   return (
-    <div className="slim-ui flex min-w-0 flex-col gap-2.5 xl:min-h-0 xl:flex-1">
+    <div className="slim-ui flex min-w-0 flex-col gap-3 xl:min-h-0 xl:flex-1">
       {/* Filters need stages to filter; the setup state stands alone. */}
       {stages.length > 0 ? (
         <KanbanToolbar
@@ -386,7 +386,7 @@ export function ServerBackedBoardKanban({
             {stages.length === 0 ? (
               <div
                 data-skin="board-surface"
-                className="relative min-w-0 overflow-hidden rounded-lg border xl:min-h-0 xl:flex-1"
+                className="border-card-edge shadow-card rounded-container relative min-w-0 overflow-hidden border xl:min-h-0 xl:flex-1"
               >
                 <section aria-label="Kanban board" className="relative h-full">
                   <KanbanSetup
@@ -508,18 +508,5 @@ export function ServerBackedBoardKanban({
 }
 
 function KanbanSkeleton() {
-  return (
-    <div className="grid h-[40rem] grid-cols-1 gap-2.5 rounded-lg border p-3 md:grid-cols-3 xl:h-full xl:grid-cols-4">
-      {[0, 1, 2, 3].map((index) => (
-        <div
-          key={index}
-          className="flex flex-col gap-2 max-md:[&:not(:first-child)]:hidden"
-        >
-          <Skeleton className="h-8" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </div>
-      ))}
-    </div>
-  );
+  return <KanbanBoardSkeleton />;
 }

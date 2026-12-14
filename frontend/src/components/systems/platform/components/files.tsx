@@ -29,7 +29,6 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { SearchFilterToolbar } from "@/components/ui/search-filter-toolbar";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { AccessDepartment } from "../../access/state/api-contracts";
 import {
   manageKeys,
@@ -68,6 +67,10 @@ import {
   platformKeys,
   trackLibraryRead,
 } from "../adapters/platform-queries";
+import {
+  FilesLibrarySkeleton,
+  LibraryFilesSkeleton,
+} from "./platform-loading-skeletons";
 import { useErrorText } from "@/lib/use-error-text";
 import {
   checkDroppedFiles,
@@ -351,7 +354,7 @@ export default function Files() {
       <LoadingRegion
         loading={loading}
         label="Loading departments…"
-        skeleton={<Skeleton className="h-24 w-full" />}
+        skeleton={<FilesLibrarySkeleton />}
       >
         {identityReady && !catalogRefused ? (
           department && level ? (
@@ -1035,12 +1038,7 @@ function LibraryContents({
           <LoadingRegion
             loading={files.isPending || waiting}
             label="Loading files…"
-            skeleton={
-              <div className="space-y-2">
-                <Skeleton className="h-20 w-full" />
-                <Skeleton className="h-20 w-full" />
-              </div>
-            }
+            skeleton={<LibraryFilesSkeleton rows={4} />}
           >
             {!items.length && hasFirstPage ? (
               <p className="text-muted-foreground text-sm">
@@ -1073,7 +1071,7 @@ function LibraryContents({
                 {unfinished.map((file) => (
                   <li
                     key={file.id}
-                    className="border-border flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+                    className="border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
                   >
                     <div className="min-w-0 text-sm wrap-anywhere">
                       <p>{file.filename}</p>

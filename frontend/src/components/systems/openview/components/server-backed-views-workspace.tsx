@@ -271,9 +271,11 @@ import { SavedViewColumnControls } from "./saved-view-column-controls";
 import { SavedViewFilterControls } from "./saved-view-filter-controls";
 import { SavedViewAdvancedControls } from "./saved-view-advanced-controls";
 import {
-  ViewsToolbarSkeleton,
+  RecordCardsSkeleton,
+  RecordTableSkeleton,
   ViewsWorkspaceSkeleton,
 } from "./openview-skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -2063,8 +2065,10 @@ export default function ServerBackedViewsWorkspace({
       moduleId && quickField && draft.definition.logic === "and",
     ),
   });
-  // The strip shows its choice; without a strip the choice is a chip.
-  const quickFilterShown = quickFilterCounts.choices.length > 0;
+  // The strip shows its choice; without a strip the choice is a chip. While
+  // the first counts read the strip holds its row with pills.
+  const quickFilterShown =
+    quickFilterCounts.choices.length > 0 || quickFilterCounts.pending;
   const setQuickFilter = (value: string | null) => {
     if (!quickField) return;
     updateDefinition((current) => {
@@ -3586,7 +3590,11 @@ export default function ServerBackedViewsWorkspace({
   // While a record is open the list reads that record only, so its count
   // would read "1 record"; the count waits for the list.
   const recordTotal =
-    currentRecordPage && !generalGroupedView && !isUuid(requestedRecord)
+    currentRecordPage &&
+    !generalGroupedView &&
+    !isUuid(requestedRecord) &&
+    // The first read has no rows yet: its zero is not a count.
+    !(currentRecordPage.loading && pageRows.length === 0)
       ? currentRecordPage.total
       : null;
   // Refreshes report here, in the meta line, so the page never shifts.
@@ -3921,6 +3929,12 @@ export default function ServerBackedViewsWorkspace({
         automationsCount={canManageCalculated ? automationsCount : undefined}
       />
     ) : null;
+  // The module header's tabs, meta line and actions wait on the catalog
+  // and the module: their skeletons hold the title block's height meanwhile.
+  const headerPends =
+    ((catalogLoading && !catalog) || (moduleLoading && !currentWorkspace)) &&
+    !catalogError &&
+    !moduleError;
   // Item 6: its status holds the meta text's place while it is active, even
   // while a page status ("Refreshing records…") shows over it for a moment.
   const createdStatusActive =
@@ -3944,6 +3958,7 @@ export default function ServerBackedViewsWorkspace({
       <div className="shrink-0">
         <PageHeader
           title={moduleName ?? "Records"}
+          titleLoading={!moduleName && headerPends}
           // The actions sit on the title's line, never over the meta line,
           // where a status lies over the meta text from 1280px (DR-6.1).
           className="sm:items-start"
@@ -3958,6 +3973,10 @@ export default function ServerBackedViewsWorkspace({
               {meta ? (
                 <span className={cn(statusOverMeta && overMetaClassName)}>
                   {meta}
+                </span>
+              ) : headerPends ? (
+                <span aria-hidden="true" className="flex items-center">
+                  <Skeleton className="h-5 w-56 max-w-full" />
                 </span>
               ) : null}
               {/* DR-1.2: only a view manager can save, so only they see it.
@@ -4023,7 +4042,7 @@ export default function ServerBackedViewsWorkspace({
                     // Sized to the line (h-auto leaves the slim 32px rule;
                     // min-h-0! the phone 44px floor); the hit area still
                     // reaches 44px, and 32px from 1280px.
-                    className="text-action-text relative h-auto min-h-0! shrink-0 px-1.5 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1"
+                    className="text-action-text relative h-auto min-h-0! shrink-0 px-2 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1"
                     // Opens the record without clearing the status
                     // (fromList false): DR-6.1 clears it only when a record is
                     // opened from the list.
@@ -4429,12 +4448,7 @@ export default function ServerBackedViewsWorkspace({
           loading={catalogLoading && !catalog}
           label="Loading OpenView catalog…"
           className="access-fill"
-          skeleton={
-            <div className="flex min-w-0 flex-col gap-5">
-              <ViewsToolbarSkeleton />
-              <ViewsWorkspaceSkeleton />
-            </div>
-          }
+          skeleton={<ViewsWorkspaceSkeleton />}
         >
           <div className="access-fill flex min-w-0 flex-col gap-3">
             {workspaceCalendar.isError && (
@@ -4654,7 +4668,7 @@ export default function ServerBackedViewsWorkspace({
                           "absolute inset-x-0 top-0 z-10",
                           // A phone: the bar sits on the search row's input line,
                           // under the row's "Search" label.
-                          narrowList && "pt-[1.625rem]",
+                          narrowList && "pt-6",
                         )}
                       >
                         <RecordSelectionBar
@@ -4901,14 +4915,47 @@ export default function ServerBackedViewsWorkspace({
                         </EmptyContent>
                       </Empty>
                     ) : rowPageLoading && pageRows.length === 0 ? (
-                      <div
-                        role="status"
-                        className="text-muted-foreground rounded-[var(--radius)] border px-4 py-12 text-center"
-                      >
-                        {generalGroupedView
-                          ? "Loading records in the selected group…"
-                          : "Loading matching records…"}
-                      </div>
+                      <LoadingRegion
+                        loading
+                        label={
+                          generalGroupedView
+                            ? "Loading records in the selected group…"
+                            : "Loading matching records…"
+                        }
+                        className="access-fill"
+                        skeleton={
+                          isCardPresentation ? (
+                            <RecordCardsSkeleton
+                              layout={
+                                presentationLayout === "gallery"
+                                  ? "gallery"
+                                  : "grid"
+                              }
+                              cardSize={draft.presentation.cardSize}
+                              count={
+                                isUuid(requestedRecord) ? 1 : recordPageSize
+                              }
+                              pairs={Math.max(
+                                1,
+                                Math.min(6, cardFields.length - 2),
+                              )}
+                              pageSize={recordPageSize}
+                            />
+                          ) : (
+                            <RecordTableSkeleton
+                              fields={tableFields}
+                              showSelection={selectionAllowed}
+                              compact={draft.presentation.density === "compact"}
+                              showChip={quickFilterShown}
+                              wrap={draft.presentation.wrap}
+                              rows={
+                                isUuid(requestedRecord) ? 1 : recordPageSize
+                              }
+                              pageSize={recordPageSize}
+                            />
+                          )
+                        }
+                      />
                     ) : pageRows.length === 0 ? (
                       <Empty>
                         <EmptyHeader>
@@ -5146,18 +5193,27 @@ export default function ServerBackedViewsWorkspace({
                       <header className="flex shrink-0 items-start gap-3 border-b p-5 pr-3 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2 max-sm:pt-3">
                         <div className="min-w-0 flex-1">
                           <h2 className="text-lg leading-tight font-semibold wrap-anywhere max-sm:line-clamp-2">
-                            {linkedRecord
-                              ? recordTitle(
-                                  linkedRecord,
-                                  queriedFields,
-                                  draft.presentation.primaryFieldId,
-                                )
-                              : linkedRecordLoading
-                                ? "Loading record…"
-                                : "Record unavailable"}
+                            {linkedRecord ? (
+                              recordTitle(
+                                linkedRecord,
+                                queriedFields,
+                                draft.presentation.primaryFieldId,
+                              )
+                            ) : linkedRecordLoading ? (
+                              <>
+                                <span className="sr-only" role="status">
+                                  Loading record…
+                                </span>
+                                <span aria-hidden="true" className="block">
+                                  <Skeleton className="h-7 w-56 max-w-full" />
+                                </span>
+                              </>
+                            ) : (
+                              "Record unavailable"
+                            )}
                           </h2>
                           {linkedRecord || recordGoneMessage ? (
-                            <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+                            <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                               {linkedRecord ? (
                                 <>
                                   <span>
@@ -5211,12 +5267,19 @@ export default function ServerBackedViewsWorkspace({
                                   ref={recordUndoRef}
                                   type="button"
                                   variant="ghost"
-                                  className="text-action-text min-h-11 px-1.5 underline-offset-4 hover:bg-transparent hover:underline xl:h-8 xl:min-h-8"
+                                  className="text-action-text min-h-11 px-2 underline-offset-4 hover:bg-transparent hover:underline xl:h-8 xl:min-h-8"
                                   onClick={recordInPlaceStatus.undo}
                                 >
                                   Undo
                                 </Button>
                               ) : null}
+                            </p>
+                          ) : linkedRecordLoading ? (
+                            <p
+                              aria-hidden="true"
+                              className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+                            >
+                              <Skeleton className="h-5 w-72 max-w-full" />
                             </p>
                           ) : null}
                         </div>
@@ -5696,7 +5759,7 @@ export default function ServerBackedViewsWorkspace({
                     {archivedViews.map((view) => (
                       <li
                         key={view.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                        className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
                       >
                         <div>
                           <p className="font-medium">{view.name}</p>

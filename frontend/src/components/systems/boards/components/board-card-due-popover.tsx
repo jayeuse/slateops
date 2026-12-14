@@ -60,13 +60,13 @@ export function BoardCardDuePopover({
       >
         {card ? (
           <>
-            <PopoverTitle className="flex items-center gap-1.5 text-sm">
+            <PopoverTitle className="flex items-center gap-2 text-sm">
               {card.record?.locked ? (
                 <Lock aria-hidden="true" className="size-3.5 shrink-0" />
               ) : null}
               <span className="wrap-anywhere">{dueCardTitle(card)}</span>
             </PopoverTitle>
-            <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+            <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
               {boardName ? (
                 <>
                   <dt className="text-muted-foreground">Board</dt>

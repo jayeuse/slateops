@@ -7,6 +7,8 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Skeleton } from "@/components/ui/skeleton";
+import { skeletonWidth } from "@/components/ui/skeleton-parts";
 import { SearchSelect } from "@/components/ui/search-select";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 
@@ -199,13 +201,31 @@ export function PersonGroups({
         Groups
       </h3>
       {!membership || membership.loading ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading groups…
-        </p>
+        <>
+          <span role="status" className="sr-only">
+            Loading groups…
+          </span>
+          <ul
+            aria-hidden="true"
+            className="divide-border rounded-concentric bg-popover divide-y border px-3 shadow-xs"
+          >
+            {Array.from({ length: 2 }, (_, row) => (
+              <li
+                key={row}
+                className="flex min-h-15 min-w-0 items-center gap-3 py-2"
+              >
+                <Skeleton
+                  className="h-4 min-w-0 flex-1"
+                  style={{ width: skeletonWidth(17, row, 96, 168) }}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : !listed ? null : groups.length ? (
         <ul
           aria-label="Groups"
-          className="divide-border divide-y rounded-lg border"
+          className="divide-border rounded-concentric bg-popover divide-y border shadow-xs"
         >
           {groups.map((group) => {
             const busy = removing.has(group.id);
@@ -214,7 +234,7 @@ export function PersonGroups({
               <li
                 key={group.id}
                 aria-busy={busy || undefined}
-                className="flex min-w-0 flex-col gap-1 px-3 py-1.5"
+                className="flex min-w-0 flex-col gap-1 px-3 py-2"
               >
                 <div className="flex min-w-0 items-center justify-between gap-3">
                   <span className="flex min-w-0 items-baseline gap-2">
@@ -222,7 +242,7 @@ export function PersonGroups({
                       href={
                         `/access?view=groups&group=${encodeURIComponent(group.id)}&tab=members` as Route
                       }
-                      className="focus-visible:outline-ring block min-w-0 truncate rounded-sm py-3 text-sm font-medium underline decoration-[var(--rule-strong)] underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 xl:py-0"
+                      className="focus-visible:outline-ring block min-w-0 truncate rounded-sm py-3 text-sm font-medium underline decoration-[var(--rule-strong)] underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 xl:py-1"
                     >
                       {group.name}
                     </GuardedWorkspaceLink>
@@ -308,7 +328,7 @@ export function PersonGroups({
           role="group"
           aria-label="Add to group"
           data-slim-well="surface"
-          className="bg-muted space-y-3 rounded-lg p-3"
+          className="bg-muted rounded-concentric shadow-well space-y-3 p-3"
         >
           <SearchSelect
             id={`${id}-group`}

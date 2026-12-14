@@ -24,7 +24,6 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import {
   GuardedWorkspaceLink,
@@ -51,6 +50,10 @@ import {
   sheetDetails,
   sheetHref,
 } from "./sheet-display";
+import {
+  SheetRowListSkeleton,
+  SheetTableSkeleton,
+} from "./openview-sheet-skeletons";
 
 // The sheets of one record (its Sheets tab) or one module (its Sheets view),
 // with New sheet: docs/specs/sheets.md P2, C1, C3 and Screens 1 and 2. A
@@ -240,8 +243,8 @@ export function NewSheetDialog({
               <label
                 key={value}
                 className={cn(
-                  "has-focus-visible:outline-ring flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 has-focus-visible:outline-2",
-                  start === value && "border-action-text bg-tint-hover",
+                  "bg-popover rounded-container has-focus-visible:outline-ring flex min-h-11 cursor-pointer items-start gap-3 border p-3 shadow-xs has-focus-visible:outline-2",
+                  start === value && "border-action-text bg-action-tint",
                 )}
               >
                 <input
@@ -251,11 +254,11 @@ export function NewSheetDialog({
                   checked={start === value}
                   disabled={pending}
                   onChange={() => setStart(value)}
-                  className="mt-0.5 size-4 shrink-0 accent-[var(--action)]"
+                  className="mt-0 size-4 shrink-0 accent-[var(--action)]"
                 />
                 <Icon
                   aria-hidden="true"
-                  className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                  className="text-muted-foreground mt-0 size-4 shrink-0"
                 />
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm font-medium">{title}</span>
@@ -319,7 +322,7 @@ export function NewSheetDialog({
 function SheetRow({ sheet }: { sheet: WorksheetSummary }) {
   const region = useWorkspaceDisplayRegion();
   return (
-    <li className="hover:bg-tint-hover has-[a:focus-visible]:bg-tint-hover relative grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3 py-2">
+    <li className="hover:bg-tint-hover has-[a:focus-visible]:bg-tint-hover relative grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2">
       <SheetIcon
         aria-hidden="true"
         className="text-muted-foreground row-span-2 size-4 shrink-0"
@@ -340,13 +343,17 @@ function SheetRow({ sheet }: { sheet: WorksheetSummary }) {
   );
 }
 
-function SheetListSkeleton() {
-  return (
-    <div className="flex flex-col gap-2 py-1">
-      {[0, 1].map((row) => (
-        <Skeleton key={row} className="h-12 w-full" />
-      ))}
-    </div>
+function SheetListSkeleton({ table }: { table: boolean }) {
+  return table ? (
+    <SheetTableSkeleton
+      label="Module sheets"
+      columns={moduleColumns}
+      cells={["name", "text", "text", "number", "text"]}
+      grid="34fr 22fr 18fr 10fr 16fr"
+      phoneFramed
+    />
+  ) : (
+    <SheetRowListSkeleton />
   );
 }
 
@@ -410,13 +417,13 @@ function SheetSection({
       <LoadingRegion
         loading={read.isPending}
         label="Loading sheets…"
-        skeleton={<SheetListSkeleton />}
+        skeleton={<SheetListSkeleton table={table} />}
         className={table ? "access-fill" : undefined}
       >
         {read.data && read.data.items.length > 0 ? (
           <>
             {table ? (
-              <div className="bg-card hidden min-h-0 flex-1 overflow-auto overscroll-contain rounded-md border md:block">
+              <div className="border-card-edge bg-card shadow-card rounded-container hidden min-h-0 flex-1 overflow-auto overscroll-contain border md:block">
                 <SheetsTable
                   label={heading}
                   columns={moduleColumns}
@@ -437,8 +444,10 @@ function SheetSection({
             <ul
               aria-labelledby={id}
               className={cn(
-                "divide-border divide-y rounded-md border",
-                table && "md:hidden",
+                "divide-border rounded-container divide-y border",
+                table
+                  ? "border-card-edge bg-card shadow-card md:hidden"
+                  : "bg-popover shadow-xs",
               )}
             >
               {read.data.items.map((sheet) => (
@@ -447,8 +456,11 @@ function SheetSection({
             </ul>
           </>
         ) : (
-          <ul aria-labelledby={id} className="rounded-md border border-dashed">
-            <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 px-3 py-3">
+          <ul
+            aria-labelledby={id}
+            className="bg-muted shadow-well rounded-container border border-dashed"
+          >
+            <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3">
               <SheetIcon
                 aria-hidden="true"
                 className="text-muted-foreground row-span-2 size-4"
@@ -507,7 +519,7 @@ export function RecordSheetsTabLabel({ recordId }: { recordId: string }) {
         <>
           {/* The space names the tab "Sheets 3"; the trigger is a flex
               row, so the margin draws it. */}{" "}
-          <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">
+          <span className="text-muted-foreground ml-2 font-normal tabular-nums">
             {count}
           </span>
         </>

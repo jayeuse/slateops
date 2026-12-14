@@ -49,11 +49,11 @@ import { canManageOpenView } from "../domain/manage-access";
 import { parseOpenViewUrl, serializeOpenViewUrl } from "../domain/model";
 import { ruleSentenceParts } from "../domain/rule-words";
 import { DepartmentAutomationApprovals } from "./department-automation-approvals";
+import { DepartmentAutomationsSkeleton } from "./openview-sheet-skeletons";
 import { SentencePartsText } from "./guard-message-preview";
 import { RuleRowStatusBadges } from "./module-rules-section";
 
 const DEPARTMENT_RULES_PAGE_SIZE = 100;
-const SKELETON_GROUPS = ["a", "b"] as const;
 
 function moduleAutomationsHref(moduleId: string): string {
   return serializeOpenViewUrl({
@@ -64,31 +64,13 @@ function moduleAutomationsHref(moduleId: string): string {
 }
 
 function DepartmentRulesSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">
-      {SKELETON_GROUPS.map((group) => (
-        <div key={group} className="flex flex-col gap-2">
-          <Skeleton className="h-5 w-32" />
-          <Card className="w-full min-w-0 self-auto overflow-hidden">
-            <ul className="divide-border flex min-w-0 flex-col divide-y">
-              <li className="flex flex-col gap-2 px-4 py-3">
-                <Skeleton className="h-4 w-48 max-w-full" />
-                <Skeleton className="h-3.5 w-72 max-w-full" />
-              </li>
-              <li className="flex flex-col gap-2 px-4 py-3">
-                <Skeleton className="h-4 w-40 max-w-full" />
-                <Skeleton className="h-3.5 w-64 max-w-full" />
-              </li>
-            </ul>
-          </Card>
-        </div>
-      ))}
-    </div>
-  );
+  return <DepartmentAutomationsSkeleton />;
 }
 
 export type DepartmentAutomationsBodyProps = {
   departmentName: string;
+  /** The department's name is still being read: the title shows a bar. */
+  departmentPending?: boolean;
   /** Every module of the department, listed whether or not it has a rule. */
   modules?: readonly { id: string; name: string }[];
   rules: readonly ModuleAutomation[];
@@ -108,6 +90,7 @@ export type DepartmentAutomationsBodyProps = {
 /** Presentational OpenView department Automations index grouped by module (D3, AC-E12). */
 export function DepartmentAutomationsBody({
   departmentName,
+  departmentPending = false,
   modules = [],
   rules,
   fieldsByModule = {},
@@ -161,19 +144,20 @@ export function DepartmentAutomationsBody({
   }, [modules, rules, hasMore]);
 
   const ruledModules = groups.filter((group) => group.rules.length > 0).length;
-  const description = loading
-    ? undefined
-    : error
-      ? undefined
-      : rules.length === 0
-        ? "No workflows yet"
-        : `${rules.length} ${rules.length === 1 ? "workflow" : "workflows"} across ${ruledModules} ${ruledModules === 1 ? "module" : "modules"}`;
+  const description: ReactNode = loading ? (
+    <Skeleton height={10} width={180} />
+  ) : error ? undefined : rules.length === 0 ? (
+    "No workflows yet"
+  ) : (
+    `${rules.length} ${rules.length === 1 ? "workflow" : "workflows"} across ${ruledModules} ${ruledModules === 1 ? "module" : "modules"}`
+  );
 
   return (
     <div className="openview-ui slim-ui flex min-h-0 min-w-0 flex-col xl:flex-1">
       <div className="shrink-0">
         <PageHeader
           title={`${departmentName} automations`}
+          titleLoading={departmentPending}
           description={description}
         />
       </div>
@@ -204,7 +188,7 @@ export function DepartmentAutomationsBody({
                 </Button>
               </Alert>
             ) : groups.length === 0 ? (
-              <div className="bg-card/50 border-border flex min-h-14 items-center gap-2.5 rounded-[var(--radius)] border border-dashed px-4 py-5 text-sm">
+              <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                 <Zap
                   aria-hidden="true"
                   className="text-muted-foreground size-4 shrink-0"
@@ -249,7 +233,7 @@ export function DepartmentAutomationsBody({
                       </div>
 
                       {group.rules.length === 0 ? (
-                        <p className="bg-card/50 border-border text-muted-foreground rounded-[var(--radius)] border border-dashed px-4 py-3 text-sm">
+                        <p className="bg-muted shadow-well border-border text-muted-foreground rounded-container flex min-h-12 items-center border border-dashed px-4 py-3 text-sm">
                           No workflows yet
                         </p>
                       ) : (
@@ -550,6 +534,10 @@ export default function DepartmentAutomations() {
   return (
     <DepartmentAutomationsBody
       departmentName={departmentName}
+      departmentPending={
+        departmentsQuery.isPending &&
+        !departmentNames.has(effectiveDepartmentId)
+      }
       modules={
         readable?.find((dept) => dept.id === effectiveDepartmentId)?.modules
       }

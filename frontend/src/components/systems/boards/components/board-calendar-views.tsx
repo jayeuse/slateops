@@ -5,6 +5,10 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { monthGrid, type CalendarShow } from "../domain/calendar-dates";
 import {
+  skeletonCalendarItems,
+  addSkeletonDays,
+} from "./board-loading-skeletons";
+import {
   calendarEmptyStatus,
   calendarFilterEmpty,
   type CalendarItem,
@@ -97,7 +101,7 @@ export function useCalendarEmpty({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 px-1.5 xl:min-h-7"
+              className="min-h-11 px-2 xl:min-h-7"
               onClick={undo}
             >
               {filterEmpty.action}
@@ -109,7 +113,7 @@ export function useCalendarEmpty({
             <Button
               type="button"
               variant="ghost"
-              className="text-action-text min-h-11 px-1.5 xl:min-h-7"
+              className="text-action-text min-h-11 px-2 xl:min-h-7"
               aria-label={monthEmpty.next.name}
               onClick={() => {
                 if (nextOccurrence) period.jump(nextOccurrence.date);
@@ -155,6 +159,22 @@ export function CalendarViews({
   renderLater: (window: { start: string; end: string }) => ReactNode;
 }) {
   const { region, today, view, phone } = period;
+  // While the reads are pending, synthetic items run through the real month
+  // and week layout, so the skeleton bars hold the slots the events will
+  // fill. They carry no data and open nothing (the skeleton chip and row
+  // branches render them as spans).
+  const skeleton = !ready;
+  const viewDays =
+    view === "month"
+      ? monthGrid(period.anchorDate, period.weekStart).flat()
+      : view === "week"
+        ? period.days
+        : Array.from({ length: 6 }, (_, offset) =>
+            addSkeletonDays(today, offset),
+          );
+  const shownItems = skeleton
+    ? [...items, ...skeletonCalendarItems(viewDays)]
+    : items;
   if (view === "month") {
     const grid = monthGrid(period.anchorDate, period.weekStart);
     return phone ? (
@@ -163,7 +183,8 @@ export function CalendarViews({
         anchor={period.anchorDate}
         today={today}
         label={period.title}
-        items={items}
+        items={shownItems}
+        skeleton={skeleton}
         calendars={calendars}
         region={region}
         selected={period.daySelected}
@@ -177,7 +198,7 @@ export function CalendarViews({
         today={today}
         weekStart={period.weekStart}
         label={period.title}
-        items={items}
+        items={shownItems}
         calendars={calendars}
         region={region}
         onOpen={onOpen}
@@ -191,7 +212,8 @@ export function CalendarViews({
       <BoardCalendarPhoneWeek
         days={period.days}
         today={today}
-        items={items}
+        items={shownItems}
+        skeleton={skeleton}
         calendars={calendars}
         region={region}
         selected={period.daySelected}
@@ -204,7 +226,7 @@ export function CalendarViews({
         label={period.title}
         today={today}
         nowMinute={minuteNow(region.timezone)}
-        items={items}
+        items={shownItems}
         calendars={calendars}
         region={region}
         onOpen={onOpen}
@@ -214,7 +236,7 @@ export function CalendarViews({
   return (
     <BoardCalendarUpcoming
       today={today}
-      items={items}
+      items={shownItems}
       ready={ready}
       nextOccurrence={nextOccurrence}
       calendars={calendars}

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { SandboxCommandResult } from "../state/commands";
 import type { ApiErrorText } from "@/lib/api-errors";
 
@@ -56,9 +57,10 @@ export function VersionCapacityBanner({
   return (
     <>
       {state.status === "loading" ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Checking version capacity…
-        </p>
+        <div role="status">
+          <span className="sr-only">Checking version capacity…</span>
+          <SkeletonText size="label" width={220} />
+        </div>
       ) : state.status === "unavailable" ? (
         <Alert
           variant="destructive"

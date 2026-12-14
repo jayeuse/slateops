@@ -4,6 +4,8 @@ import type { Route } from "next";
 import { ArrowRight, Phone } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { LoadingRegion } from "@/components/ui/loading-region";
+import { PreviewPersonSkeleton } from "./loading-skeletons";
 import { personInitials } from "@/components/person-avatar";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import {
@@ -32,7 +34,7 @@ export function SettingsPreview({
   return (
     <aside
       aria-label="Preview"
-      className="bg-card border-border min-w-0 rounded-[var(--radius)] border text-sm xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
+      className="bg-card shadow-card border-border rounded-container min-w-0 border text-sm xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain"
     >
       <div className="border-border border-b px-4 py-3">
         <h2 data-slot="section-title" className="text-base font-semibold">
@@ -41,42 +43,48 @@ export function SettingsPreview({
       </div>
       <section
         aria-labelledby="preview-person"
-        className="border-border border-b px-4 pt-3.5 pb-4"
+        className="border-border border-b px-4 pt-3 pb-4"
       >
         <h3
           id="preview-person"
-          className="text-muted-foreground mb-2.5 text-[0.8125rem] font-semibold"
+          className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold"
         >
           How others see you
         </h3>
-        <div className="border-border bg-background grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-[var(--radius)] border p-3">
-          <Avatar aria-hidden="true" className="row-span-2 size-10">
-            {editor.photo ? (
-              <AvatarImage src={editor.photo.url} alt="" />
-            ) : null}
-            <AvatarFallback className="text-muted-foreground text-sm font-semibold">
-              {personInitials(values.display_name)}
-            </AvatarFallback>
-          </Avatar>
-          <span className="truncate font-semibold">
-            {self ? values.display_name || "Unnamed" : ""}
-          </span>
-          <span className="text-muted-foreground truncate text-[0.8125rem]">
-            {values.job_title}
-          </span>
-          {values.phone ? (
-            <span className="border-border col-span-2 mt-2 flex items-center gap-2 border-t pt-2 text-[0.8125rem] tabular-nums">
-              <Phone
-                aria-hidden="true"
-                className="text-muted-foreground size-3.5"
-              />
-              {values.phone}
+        <LoadingRegion
+          loading={editor.loading}
+          label="Loading preview…"
+          skeleton={<PreviewPersonSkeleton />}
+        >
+          <div className="border-border bg-popover rounded-concentric grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
+            <Avatar aria-hidden="true" className="row-span-2 size-10">
+              {editor.photo ? (
+                <AvatarImage src={editor.photo.url} alt="" />
+              ) : null}
+              <AvatarFallback className="text-muted-foreground text-sm font-semibold">
+                {personInitials(values.display_name)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="truncate font-semibold">
+              {self ? values.display_name || "Unnamed" : ""}
             </span>
-          ) : null}
-        </div>
+            <span className="text-muted-foreground truncate text-[0.8125rem]">
+              {values.job_title}
+            </span>
+            {values.phone ? (
+              <span className="border-border col-span-2 mt-2 flex items-center gap-2 border-t pt-2 text-[0.8125rem] tabular-nums">
+                <Phone
+                  aria-hidden="true"
+                  className="text-muted-foreground size-3.5"
+                />
+                {values.phone}
+              </span>
+            ) : null}
+          </div>
+        </LoadingRegion>
         <GuardedWorkspaceLink
           href={"/profile" as Route}
-          className="text-action-text mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
+          className="text-action-text mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline xl:min-h-8"
         >
           View your profile
           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -84,11 +92,11 @@ export function SettingsPreview({
       </section>
       <section
         aria-labelledby="preview-formats"
-        className="border-border border-b px-4 pt-3.5 pb-4"
+        className="border-border border-b px-4 pt-3 pb-4"
       >
         <h3
           id="preview-formats"
-          className="text-muted-foreground mb-1.5 text-[0.8125rem] font-semibold"
+          className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold"
         >
           Your formats
         </h3>
@@ -123,11 +131,11 @@ export function SettingsPreview({
           </span>
         )}
       </section>
-      <section aria-label="Appearance preview" className="px-4 pt-3.5 pb-4">
-        <h3 className="text-muted-foreground mb-2.5 text-[0.8125rem] font-semibold">
+      <section aria-label="Appearance preview" className="px-4 pt-3 pb-4">
+        <h3 className="text-muted-foreground mb-2 text-[0.8125rem] font-semibold">
           Appearance
         </h3>
-        <div className="border-border bg-background grid gap-2 rounded-[var(--radius)] border p-3">
+        <div className="border-border bg-popover rounded-concentric grid gap-2 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]">
           <div className="flex items-center gap-2">
             <b className="font-semibold">Equipment request</b>
             <Badge variant="secondary">Open</Badge>
@@ -145,7 +153,7 @@ export function SettingsPreview({
           {/* A sample of the primary button, not a control. */}
           <span
             aria-hidden="true"
-            className="bg-primary text-primary-foreground inline-flex h-8 w-fit items-center rounded-[var(--radius)] px-3 text-sm font-semibold"
+            className="bg-primary text-primary-foreground inline-flex h-8 w-fit items-center rounded-lg px-3 text-sm font-semibold shadow-xs"
           >
             Approve
           </span>

@@ -19,6 +19,7 @@ import {
 import { linkWhereItShowsParts } from "../domain/link-words";
 import { BuilderBlock } from "./builder-blocks";
 import { SentencePartsText } from "./guard-message-preview";
+import { SelectShellSkeleton } from "./openview-sheet-skeletons";
 
 const SHAPES: readonly { shape: ConnectionShape; title: string }[] = [
   { shape: "one-to-one", title: "One to one" },
@@ -44,9 +45,9 @@ function Picture({
     openedHoldsOne,
   );
   const side = (name: string, count: "one" | "many") => (
-    <span className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
+    <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
       <span className="text-muted-foreground text-xs">{count}</span>
-      <span className="bg-muted max-w-full rounded-sm px-2 py-1 text-center text-xs font-medium wrap-anywhere">
+      <span className="bg-accent text-accent-foreground max-w-full rounded-md px-2 py-1 text-center text-xs font-medium wrap-anywhere">
         {name}
       </span>
     </span>
@@ -136,7 +137,7 @@ export function ConnectionSimpleFields({
             ) : null}
           </div>
         ) : modulesLoading ? (
-          <p className="text-muted-foreground text-xs">Loading modules…</p>
+          <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
         ) : targetModules.length === 0 ? (
           <p className="text-muted-foreground text-xs">
             No other modules in this department.
@@ -179,7 +180,7 @@ export function ConnectionSimpleFields({
                 aria-checked={checked}
                 disabled={!target || saving}
                 className={cn(
-                  "hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 flex-col items-start gap-2 rounded-[var(--radius)] border p-3 text-left focus-visible:outline-2 disabled:opacity-60",
+                  "bg-popover hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-11 flex-col items-start gap-2 border p-3 text-left shadow-xs focus-visible:outline-2 disabled:opacity-60",
                   checked && "bg-action-tint border-action-text",
                 )}
                 onClick={() => onPick(item.shape)}
@@ -211,7 +212,7 @@ export function ConnectionSimpleFields({
       </BuilderBlock>
 
       {picked && target ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label htmlFor={`${id}-name`} className="text-xs font-medium">
             Name
           </label>
@@ -232,11 +233,11 @@ export function ConnectionSimpleFields({
           {nameError ? (
             <p
               role="alert"
-              className="text-danger-text flex items-start gap-1.5 text-xs"
+              className="text-danger-text flex items-start gap-2 text-xs"
             >
               <AlertCircle
                 aria-hidden="true"
-                className="mt-0.5 size-3.5 shrink-0"
+                className="mt-0 size-3.5 shrink-0"
               />
               <span>{nameError}</span>
             </p>
@@ -247,12 +248,9 @@ export function ConnectionSimpleFields({
       {formError ? (
         <p
           role="alert"
-          className="text-danger-text flex items-start gap-1.5 text-xs"
+          className="text-danger-text flex items-start gap-2 text-xs"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
+          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
           <span>{formError}</span>
         </p>
       ) : null}

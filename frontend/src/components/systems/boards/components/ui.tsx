@@ -42,7 +42,7 @@ export function BoardEmpty({
   children?: ReactNode;
 }) {
   return (
-    <Empty className="min-h-64 rounded-xl border border-dashed">
+    <Empty className="border-card-edge bg-card text-card-foreground shadow-card rounded-container min-h-64 border border-dashed">
       <EmptyHeader>
         {icon && <EmptyMedia variant="icon">{icon}</EmptyMedia>}
         <EmptyTitle>{title}</EmptyTitle>

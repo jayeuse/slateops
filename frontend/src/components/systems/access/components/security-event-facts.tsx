@@ -235,7 +235,7 @@ export function SecurityEventFacts({
         </p>
       ) : null}
       {representative ? (
-        <div className="bg-muted space-y-2 rounded-lg p-4 text-sm">
+        <div className="bg-muted rounded-concentric shadow-well space-y-2 border p-4 text-sm">
           <p className="font-medium">
             {event.event_type === "identity.sign_in_failure"
               ? "Sign-in failures from this address during this hour"

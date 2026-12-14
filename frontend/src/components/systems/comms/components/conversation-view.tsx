@@ -15,7 +15,9 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Alert } from "@/components/ui/alert";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import { Action } from "../../shared/components/ui";
+import { CommsTimelineSkeleton } from "./comms-skeletons";
 import { MessageTimeline, MessageComposer } from "./ui";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import type { NavigationState } from "../state/use-comms-navigation";
@@ -211,7 +213,7 @@ export function ConversationView({
   return (
     <section
       aria-label="Conversation"
-      className="flex h-full min-h-0 min-w-0 flex-col"
+      className="bg-card shadow-card flex h-full min-h-0 min-w-0 flex-col"
     >
       {header}
       {direct && (
@@ -246,7 +248,7 @@ export function ConversationView({
       )}
       {canView && settings.pinnedRecordId && (
         <a
-          className="bg-muted/30 flex min-h-[24px] shrink-0 items-center border-b px-4 py-2 text-xs underline max-sm:min-h-[44px]"
+          className="hover:bg-tint-hover flex min-h-6 shrink-0 items-center border-b px-4 py-2 text-xs underline max-sm:min-h-11"
           href={`/openview?record=${encodeURIComponent(settings.pinnedRecordId)}`}
         >
           Pinned record ·{" "}
@@ -303,6 +305,14 @@ export function ConversationView({
                 Retry history
               </Action>
             </Empty>
+          ) : history.loading && !history.messages.length && !history.error ? (
+            <LoadingRegion
+              loading
+              label="Loading messages…"
+              skeleton={<CommsTimelineSkeleton rows={7} seed={31} />}
+            >
+              <span />
+            </LoadingRegion>
           ) : (
             <MessageTimeline
               header={
@@ -327,7 +337,7 @@ export function ConversationView({
                     history.messages.length === 0 &&
                     !history.page.pagination.has_older && (
                       <div className="mt-4 mb-8 px-3">
-                        <div className="bg-muted mb-3 flex size-12 items-center justify-center rounded-2xl">
+                        <div className="bg-muted shadow-well rounded-container mb-3 flex size-12 items-center justify-center border">
                           {channel ? (
                             <Hash className="text-muted-foreground size-6" />
                           ) : (

@@ -178,7 +178,7 @@ export function DepartmentName({ id }: { id: string }) {
   const department = catalog.departments[index];
   if (!department) return <span>a department</span>;
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+    <span className="inline-flex min-w-0 items-center gap-2">
       <DepartmentMark departmentIndex={index} />
       <bdi className="truncate">{department.name}</bdi>
     </span>
@@ -203,9 +203,9 @@ export function DepartmentList({ names }: { names: readonly string[] }) {
     })
     .sort((a, b) => a.position - b.position);
   return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       {rows.map(({ name, position }, index) => (
-        <span key={name} className="inline-flex min-w-0 items-baseline gap-1.5">
+        <span key={name} className="inline-flex min-w-0 items-baseline gap-2">
           {position < Infinity && <DepartmentMark departmentIndex={position} />}
           <span className="wrap-anywhere">
             <bdi>{name}</bdi>
@@ -325,16 +325,16 @@ export function ChannelScopeChoice({
                   aria-labelledby={ids[scope].title}
                   aria-describedby={ids[scope].note}
                   className={cn(
-                    "h-auto min-h-11 w-full items-start justify-start gap-3 rounded-md border p-3 text-left",
+                    "rounded-container h-auto min-h-11 w-full items-start justify-start gap-3 border p-3 text-left",
                     selected
-                      ? "border-primary bg-action-tint text-action-text"
-                      : "border-border text-foreground hover:bg-tint-hover",
+                      ? "border-primary bg-action-tint text-action-text shadow-xs"
+                      : "border-border bg-popover text-foreground hover:over-tint-hover shadow-xs",
                     reason &&
                       "text-muted-foreground cursor-not-allowed hover:bg-transparent",
                   )}
                 >
-                  <Icon size={18} aria-hidden="true" className="mt-0.5" />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <Icon size={18} aria-hidden="true" className="mt-0" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span
                       id={ids[scope].title}
                       className="text-sm font-semibold"
@@ -351,10 +351,7 @@ export function ChannelScopeChoice({
                   <Mark
                     size={15}
                     aria-hidden="true"
-                    className={cn(
-                      "mt-0.5",
-                      !selected && !reason && "invisible",
-                    )}
+                    className={cn("mt-0", !selected && !reason && "invisible")}
                   />
                 </RadioGroupItem>
               </DisabledReason>
@@ -472,7 +469,7 @@ export function CategoryDepartmentChoice({
   // Without a department a category holds organization channels; a member
   // who must choose one sees no note until they do.
   const note = category.departmentId ? (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
       Channels in this category belong to{" "}
       <DepartmentName id={category.departmentId} />
     </span>
@@ -563,8 +560,8 @@ export function DepartmentsLoadError({
 /** A saved channel's scope: read-only text, visibly different from a disabled control. */
 export function ChannelScopeSummary({ channel }: { channel: Channel }) {
   return (
-    <div className="bg-muted max-w-prose rounded-lg px-3 py-2.5">
-      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
+    <div className="bg-muted shadow-well rounded-container max-w-prose border px-3 py-3">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
         <span className="font-medium">Who can use this channel:</span>
         <ScopeLabel channel={channel} />
       </p>
@@ -597,7 +594,7 @@ function AccessRows({
   return (
     <dl
       aria-label={label}
-      className="bg-muted grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg px-3 py-2.5 text-sm"
+      className="bg-muted shadow-well rounded-container grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 border px-3 py-3 text-sm"
     >
       {rows.map(([subject, outcome]) => (
         <div key={subject} className="contents">
@@ -642,7 +639,7 @@ export function AccessSummary({
       : [
           {
             title: departmentId ? (
-              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
                 {scope === "category"
                   ? "Channels in this category belong to"
                   : "This channel belongs to"}{" "}

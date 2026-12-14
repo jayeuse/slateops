@@ -14,7 +14,6 @@ import type { ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +25,7 @@ import {
   GMAIL_TWO_STEP_URL,
   type EmailHeadline,
 } from "../domain/email-setup-rules";
+import { ManageHeadlineSkeleton } from "./manage-loading-skeletons";
 import { CardHeader, cardClassName, paneClassName } from "./panel-ui";
 
 const TONE_ICONS: Readonly<
@@ -58,7 +58,7 @@ function ExternalTextLink({
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
     <li className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] items-baseline gap-x-2">
-      <span className="bg-muted text-muted-foreground grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums">
+      <span className="bg-accent text-accent-foreground grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums">
         {number}
       </span>
       <div className="min-w-0">{children}</div>
@@ -93,18 +93,13 @@ export function EmailSetupPanel() {
           <LoadingRegion
             loading={status.isPending}
             label="Loading the email status"
-            skeleton={
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-[1.125rem] w-48" />
-                <Skeleton className="h-3.5 w-3/5" />
-              </div>
-            }
+            skeleton={<ManageHeadlineSkeleton lineWidth="55%" />}
           >
             <div className="flex items-start gap-2">
               {icon ? (
                 <icon.icon
                   aria-hidden="true"
-                  className={cn("mt-0.5 size-5 shrink-0", icon.className)}
+                  className={cn("mt-1 size-5 shrink-0", icon.className)}
                 />
               ) : null}
               <div className="min-w-0">

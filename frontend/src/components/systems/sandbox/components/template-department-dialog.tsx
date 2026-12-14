@@ -277,7 +277,7 @@ export function TemplateDepartmentForm({
           id={`${formId}-list`}
           role="listbox"
           aria-label="Template departments"
-          className="grid content-start gap-0.5 md:-ml-2 md:overflow-y-auto md:pr-1 md:pl-2"
+          className="grid content-start gap-1 md:-ml-2 md:overflow-y-auto md:pr-1 md:pl-2"
           onKeyDown={onListKeyDown}
         >
           {groups.map((group) => {
@@ -287,12 +287,12 @@ export function TemplateDepartmentForm({
                 key={group.templateId}
                 role="group"
                 aria-labelledby={headingId}
-                className="grid gap-0.5 pt-2 first:pt-0"
+                className="grid gap-1 pt-2 first:pt-0"
               >
                 <div
                   id={headingId}
                   role="presentation"
-                  className="text-muted-foreground px-2.5 pb-1 text-xs font-medium"
+                  className="text-muted-foreground px-3 pb-1 text-xs font-medium"
                 >
                   {group.templateName}
                 </div>
@@ -308,7 +308,7 @@ export function TemplateDepartmentForm({
                       aria-selected={selected}
                       tabIndex={selected ? 0 : -1}
                       className={cn(
-                        "focus-visible:outline-ring flex min-h-11 cursor-default items-center justify-between gap-3 rounded-md px-2.5 text-sm outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] xl:min-h-9",
+                        "focus-visible:outline-ring flex min-h-11 cursor-default items-center justify-between gap-3 rounded-lg px-3 text-sm outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] xl:min-h-9",
                         selected
                           ? "bg-[var(--action-tint)] font-medium text-[var(--action-text)]"
                           : "hover:bg-tint-hover",
@@ -378,9 +378,9 @@ export function TemplateDepartmentForm({
               return (
                 <li
                   key={item.id}
-                  className="grid content-start rounded-md bg-[var(--surface-sunken)] pb-2"
+                  className="rounded-concentric bg-muted shadow-well border-border grid content-start border pb-2 [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
                 >
-                  <p className="flex items-center gap-2 px-2.5 pt-2 pb-1 text-sm font-semibold">
+                  <p className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold">
                     <Table2
                       aria-hidden="true"
                       className="text-muted-foreground size-4 shrink-0"
@@ -390,7 +390,7 @@ export function TemplateDepartmentForm({
                   {item.firstFields.map((field) => (
                     <p
                       key={field.name}
-                      className="flex items-baseline justify-between gap-3 px-2.5 py-0.5 text-[13px]"
+                      className="flex items-baseline justify-between gap-3 px-3 py-1 text-[13px]"
                     >
                       <span className="min-w-0 truncate">{field.name}</span>
                       <span className="text-muted-foreground shrink-0 font-[family-name:var(--font-code)] text-xs">
@@ -399,7 +399,7 @@ export function TemplateDepartmentForm({
                     </p>
                   ))}
                   {more > 0 ? (
-                    <p className="text-muted-foreground px-2.5 pt-1 text-xs">
+                    <p className="text-muted-foreground px-3 pt-1 text-xs">
                       + {more} more {more === 1 ? "field" : "fields"}
                     </p>
                   ) : null}
@@ -410,7 +410,7 @@ export function TemplateDepartmentForm({
           {department.links.length ? (
             <ul
               aria-label={`${department.name} links`}
-              className="grid gap-1.5 text-sm"
+              className="grid gap-2 text-sm"
             >
               {department.links.map((link) => (
                 <li key={link.id} className="flex items-center gap-2">
@@ -432,7 +432,7 @@ export function TemplateDepartmentForm({
           </Alert>
         ) : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="grid gap-0.5 text-[13px]">
+          <div className="grid gap-1 text-[13px]">
             <p className="text-muted-foreground">
               {templateDepartmentSummary(department)}
             </p>

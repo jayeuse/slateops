@@ -268,7 +268,7 @@ export function ServerBoardPostEditorDisplay({
           {view.error}
         </Alert>
       ) : null}
-      <Field className="gap-1.5">
+      <Field className="gap-2">
         <FieldLabel htmlFor="board-post-title">Title</FieldLabel>
         <Input
           id="board-post-title"
@@ -281,7 +281,7 @@ export function ServerBoardPostEditorDisplay({
           }
         />
       </Field>
-      <Field className="gap-1.5">
+      <Field className="gap-2">
         <FieldLabel htmlFor="board-post-body">Message</FieldLabel>
         <Textarea
           id="board-post-body"
@@ -372,7 +372,7 @@ export function ServerBoardPostEditorDisplay({
             key={index}
             className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end"
           >
-            <Field className="gap-1.5">
+            <Field className="gap-2">
               <FieldLabel htmlFor={`board-post-link-${index}-label`}>
                 {`Link ${index + 1} label`}
               </FieldLabel>
@@ -393,7 +393,7 @@ export function ServerBoardPostEditorDisplay({
                 }
               />
             </Field>
-            <Field className="gap-1.5">
+            <Field className="gap-2">
               <FieldLabel htmlFor={`board-post-link-${index}-url`}>
                 {`Link ${index + 1} URL`}
               </FieldLabel>
@@ -510,7 +510,7 @@ export function ServerBoardPostEditorDisplay({
               Pin to top
             </label>
           </DisabledReason>
-          <Field className="gap-1.5">
+          <Field className="gap-2">
             <FieldLabel htmlFor="board-post-expires-on">Expires on</FieldLabel>
             <Input
               id="board-post-expires-on"
@@ -544,7 +544,7 @@ export function ServerBoardPostEditorDisplay({
             id="board-post-schedule-row"
             className="flex min-w-0 flex-wrap items-end gap-2"
           >
-            <Field className="min-w-0 flex-1 gap-1.5">
+            <Field className="min-w-0 flex-1 gap-2">
               <FieldLabel htmlFor="board-post-scheduled-for">
                 Publish at
               </FieldLabel>

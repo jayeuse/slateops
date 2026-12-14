@@ -30,6 +30,8 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Loading screens now show the real layout of each page with placeholders only where data will appear, in every look and in light and dark. (#161)
+- Dark mode has clearer layers (wells sit lower, panels match the page's cards), depth and corners are more consistent across all four looks, spacing follows a 4px grid, and the backdrop behind a dialog or side panel always darkens the page. (#160)
 - Internal: the Google Docs sync writes each Doc through the Docs API, so large Docs finish in seconds instead of timing out. (#159)
 - Internal: each push to `main` now refreshes a set of Google Docs with the latest code map, docs and contracts, so a linked Gemini notebook stays current. (#158)
 - Organization settings show every group side by side on a usual desktop screen, without scrolling, and the preview draws the chosen look. (#145)

@@ -70,7 +70,7 @@ export function RelationshipList({
             className="flex min-h-11 items-center gap-2 py-1 xl:min-h-10"
           >
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 text-sm font-medium">
+              <p className="flex items-center gap-2 text-sm font-medium">
                 <span className="truncate" title={row.name}>
                   {row.name}
                 </span>

@@ -46,6 +46,7 @@
   --ground: #eceef1;
   --surface: #f7f8fa;
   --surface-raised: #f9fafb;
+  --surface-overlay: #f9fafb;
   --surface-sunken: #e2e5e9;
   --surface-hover: #d3d8de;
   --ink: #0f1115;
@@ -73,12 +74,31 @@
   --danger-rule: #fecdca;
   --danger-ink: #ffffff;
   --focus: #2563eb;
-  --lift: 0 1px 2px rgb(16 24 40 / 0.06);
+  /* Depth is three layers: a top edge catch-light, a tight contact shadow
+     and a soft ambient shadow. Slate resting cards stay flat in light, so the
+     catch-light is clear here and shows only in dark. */
+  --edge-highlight: transparent;
+  --lift:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(16 24 40 / 0.06),
+    0 1px 4px rgb(16 24 40 / 0.03);
   /* The edge shadow of a scrolling panel body while more waits below. */
   --edge-shadow: 0 0 10px 3px rgb(16 24 40 / 0.16);
   --lift-raised:
-    0 2px 4px rgb(16 24 40 / 0.04), 0 12px 32px rgb(16 24 40 / 0.1);
+    inset 0 1px 0 var(--edge-highlight), 0 2px 4px rgb(16 24 40 / 0.04),
+    0 12px 32px rgb(16 24 40 / 0.1);
+  /* Dialogs, sheets and toasts: the highest surface in the ladder. */
+  /* The veil behind a dialog or sheet: the same 20% black in every look and
+     mode, so opening one always darkens the page and never brightens it. */
+  --scrim: rgb(0 0 0 / 0.2);
+  --lift-overlay:
+    inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(16 24 40 / 0.06),
+    0 20px 48px rgb(16 24 40 / 0.16);
   /* --lift-raised as SVG filter steps, for canvas nodes. */
+  /* A recessed well (field, tab rail, lane, track): an inner contact shadow, an
+     inner ambient shadow, and a catch-light on the lower lip. */
+  --inset-well:
+    inset 0 1px 2px rgb(16 24 40 / 0.1), inset 0 2px 6px rgb(16 24 40 / 0.05),
+    inset 0 -1px 0 rgb(255 255 255 / 0.3);
   --lift-filter: drop-shadow(0 2px 3px rgb(16 24 40 / 0.06))
     drop-shadow(0 8px 18px rgb(16 24 40 / 0.12));
 
@@ -118,7 +138,12 @@
   --canvas-grid: #d2d7dd;
   --canvas-grid-major: #b9c0c9;
   --sandbox-node-border: var(--rule-strong);
+  /* Concentric radius: a card or menu is one step above --radius, an
+     overlay two steps, and --radius-min is the floor for tight children. */
   --radius: 0.5rem;
+  --radius-container: 0.75rem;
+  --radius-overlay: 1rem;
+  --radius-min: 0.25rem;
   /* Motion. Durations name the job, not a speed: fast for feedback, base
      for routine state, slow for layout and authored moments. Each look sets
      its own timing. Pages swap at once; nothing animates a navigation. */
@@ -139,7 +164,7 @@
   /* Card material. Themes set these instead of overriding Card, so a card's
      own border or ring classes still win. Slate leaves --card-edge unset;
      it falls back to --border where it is read. */
-  --card-lift: 0 0 #0000;
+  --card-lift: var(--lift);
   /* Canvas skin. Departments, module cards, field rows, lines, and line
      labels; themes restyle the canvas here, not with new markup. */
   --canvas-dept-fill: var(--surface);
@@ -196,6 +221,12 @@
      bg-tint-selected), so the step is the same on every base. */
   --tint-hover: 10%;
   --tint-selected: 18%;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #dddfe1;
+  --skeleton-highlight: #e8eaec;
+  --skeleton-well-base: #cdd0d4;
+  --skeleton-well-highlight: #d6d9dd;
 }
 
 .dark,
@@ -205,7 +236,8 @@
   --ground: #121212;
   --surface: #1b1b1b;
   --surface-raised: #222222;
-  --surface-sunken: #1e1e1e;
+  --surface-overlay: #2a2a2a;
+  --surface-sunken: #0c0c0c;
   --surface-hover: #313131;
   --ink: #ededed;
   --ink-muted: #a6a6a6;
@@ -228,13 +260,30 @@
   --flow-rule: #1e4a45;
   --warn-rule: #5a3d14;
   --danger-text: #ff9c8f;
-  --danger-tint: #2c1210;
+  --danger-tint: #331614;
   --danger-rule: #5c2320;
   --danger-ink: #2a0703;
   --focus: #6ea2ff;
-  --lift: 0 1px 2px rgb(0 0 0 / 0.4);
+  --edge-highlight: rgb(255 255 255 / 0.08);
+  /* Slate cards stay flat in light; in dark they take the full resting lift:
+     the top catch-light, a contact shadow and an ambient shadow. */
+  --card-lift: var(--lift);
+  /* Sunken is darker than the ground in dark, so a secondary button steps up
+     from the card instead of sinking below it. */
+  --secondary: var(--surface-hover);
+  --lift:
+    inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(0 0 0 / 0.4),
+    0 1px 4px rgb(0 0 0 / 0.2);
   --edge-shadow: 0 0 10px 3px rgb(0 0 0 / 0.6);
-  --lift-raised: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.45);
+  --lift-raised:
+    inset 0 1px 0 var(--edge-highlight), 0 2px 4px rgb(0 0 0 / 0.3),
+    0 12px 32px rgb(0 0 0 / 0.45);
+  --lift-overlay:
+    inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(0 0 0 / 0.35),
+    0 20px 48px rgb(0 0 0 / 0.55);
+  --inset-well:
+    inset 0 1px 2px rgb(0 0 0 / 0.5), inset 0 2px 6px rgb(0 0 0 / 0.25),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
   --lift-filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3))
     drop-shadow(0 8px 18px rgb(0 0 0 / 0.45));
   --chart-1: #89a6d0;
@@ -252,6 +301,12 @@
   --canvas-grid-major: color-mix(in srgb, #525252 55%, transparent);
   --tint-hover: 9%;
   --tint-selected: 14%;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #363636;
+  --skeleton-highlight: #454545;
+  --skeleton-well-base: #232323;
+  --skeleton-well-highlight: #2a2a2a;
 }
 
 @theme inline {
@@ -291,6 +346,9 @@
     var(--ink) var(--tint-selected),
     transparent
   );
+  --color-surface-overlay: var(--surface-overlay);
+  --color-scrim: var(--scrim);
+  --shadow-well: var(--inset-well);
   --color-card-edge: var(--card-edge, var(--border));
   --shadow-card: var(--card-lift);
   --color-action-text: var(--action-text);
@@ -328,9 +386,31 @@
   --shadow-xs: var(--lift);
   --shadow-sm: var(--lift);
   --shadow-md: var(--lift-raised);
-  --shadow-lg: var(--lift-raised);
-  --shadow-xl: var(--lift-raised);
-  --shadow-2xl: var(--lift-raised);
+  --shadow-lg: var(--lift-overlay);
+  --shadow-xl: var(--lift-overlay);
+  --shadow-2xl: var(--lift-overlay);
+}
+
+/* Concentric corners. A card or menu uses --radius-container and an overlay
+   --radius-overlay; the rounded-concentric utility rounds a child that sits
+   inside a parent by an inset: `[--r-parent:var(--radius-container)]
+   [--r-inset:4px]` on the child (or an ancestor), parent radius minus inset
+   (and `--r-border` for the parent's border width),
+   never under --radius-min. */
+@utility rounded-container {
+  border-radius: var(--radius-container);
+}
+@utility rounded-overlay {
+  border-radius: var(--radius-overlay);
+}
+@utility rounded-concentric {
+  border-radius: max(
+    var(--radius-min),
+    calc(
+      var(--r-parent, var(--radius-container)) - var(--r-inset, 4px) -
+        var(--r-border, 0px)
+    )
+  );
 }
 
 /* Layered so border-color utilities (border-input, border-primary, …) win. */
@@ -956,7 +1036,7 @@ html[data-density="spacious"]
      opens below its field (PD55). */
   :is(#main-content .slim-ui, .slim-ui) [role="option"] {
     min-height: 2rem;
-    padding-block: 0.375rem;
+    padding-block: 0.25rem;
   }
   /* :where keeps this end padding weaker than the select rules below, so
      a select keeps room for its chevron. */
@@ -967,7 +1047,7 @@ html[data-density="spacious"]
       button[role="combobox"],
       input[role="combobox"]
     ) {
-    padding-inline-end: 0.625rem;
+    padding-inline-end: 0.75rem;
   }
   :is(#main-content .slim-ui, .slim-ui)
     :is(
@@ -976,7 +1056,7 @@ html[data-density="spacious"]
       button[role="combobox"],
       input[role="combobox"]
     ):not([class*="pl-"]) {
-    padding-inline-start: 0.625rem;
+    padding-inline-start: 0.75rem;
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="native-select"] {
     padding-inline-end: 2rem;
@@ -986,7 +1066,7 @@ html[data-density="spacious"]
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="textarea"] {
     min-height: 4rem;
-    padding-inline: 0.625rem;
+    padding-inline: 0.75rem;
   }
   /* A long-text field (a post's Message, a card's Description) keeps room
      to write: it opts out of the 4rem minimum, and only it. */
@@ -1034,7 +1114,7 @@ html[data-density="spacious"]
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="checkbox"] {
     width: 0.875rem;
-    height: 0.875rem;
+    height: 0.875rem; /* spacing: exempt - 14px checkbox glyph box */
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="switch"][data-size] {
     width: 1.75rem;
@@ -1043,8 +1123,8 @@ html[data-density="spacious"]
   /* The 16px track keeps a 44px hit area in the page: its 14px padding box
      plus 15px above and below. */
   #main-content .slim-ui [data-slot="switch"][data-size]::after {
-    top: -15px;
-    bottom: -15px;
+    top: -15px; /* spacing: exempt - switch hit area offsets to 44px */
+    bottom: -15px; /* spacing: exempt - switch hit area offsets to 44px */
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="switch-thumb"] {
     width: 0.75rem;
@@ -1180,7 +1260,7 @@ html[data-density="spacious"]
     flex: 1 1 0%;
     min-height: 0;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    row-gap: 0.875rem;
+    row-gap: 0.875rem; /* spacing: exempt - dashboard row height budget */
     /* Departments keep their head (2.75rem), two rows (4.5rem), the foot
        on one line (2.0625rem with its rule) and the panel's 2px border,
        9.4375rem in all, so 9.5rem; below that, Needs attention's body
@@ -1284,6 +1364,7 @@ html[data-density="spacious"]
   /* A panel that is already sunken sets --slim-well to the card surface
      (data-slim-well), so the well still reads; the rule stays the edge. */
   background-color: var(--slim-well, var(--surface-sunken));
+  box-shadow: var(--inset-well);
   border-color: transparent;
   border-bottom-color: var(--control-edge);
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
@@ -1391,6 +1472,21 @@ html[data-density="spacious"]
   border-bottom-color: var(--rule-strong);
   opacity: 1;
 }
+/* A loading placeholder is not a disabled field: its edge matches the loaded
+   field's solid resting edge, so the field does not change style on load. */
+:root:not([data-theme])
+  .slim-ui
+  :is(
+    [data-slot="input"],
+    [data-slot="select"],
+    [data-slot="native-select"],
+    [data-slot="textarea"],
+    button[role="combobox"],
+    input[role="combobox"]
+  ):disabled[data-skeleton-field] {
+  border-bottom-style: solid;
+  border-bottom-color: var(--ink-muted);
+}
 /* A disabled select reads like a disabled input: no faded wrapper. */
 :root:not([data-theme])
   .slim-ui
@@ -1409,16 +1505,26 @@ html[data-density="spacious"]
   border-color: transparent;
   background-color: var(--surface-sunken);
 }
+/* In dark the sunken fill is darker than the ground, so a quiet button would
+   read as a hole; it takes the hover surface instead. */
+:root:not([data-theme]).dark
+  .slim-ui
+  :is(
+    [data-slot="button"],
+    [data-slot="tooltip-trigger"]
+  )[data-variant="outline"] {
+  background-color: var(--surface-hover);
+}
 
 /* Shared page switches retain a balanced track and thumb at every density. */
 #main-content [data-slot="switch"][data-size="default"] {
   --spacing: 0.25rem;
-  height: 1.15rem;
+  height: 1.15rem; /* spacing: exempt - switch track geometry */
   width: 2rem;
 }
 #main-content [data-slot="switch"][data-size="default"]::after {
-  top: -13px;
-  bottom: -13px;
+  top: -13px; /* spacing: exempt - switch hit area offsets to 44px */
+  bottom: -13px; /* spacing: exempt - switch hit area offsets to 44px */
 }
 
 [data-skin="canvas-frame"] {
@@ -1481,4 +1587,56 @@ html {
 
 [data-skin="canvas-frame"] .rounded {
   border-radius: calc(0.25rem / var(--device-text-scale));
+}
+
+/* Loading placeholders (react-loading-skeleton). The SkeletonTheme in the root
+   layout wires the --skeleton-* tokens; a recessed track sets
+   data-skeleton-well and its bars take the well pair. The Appearance Reduce
+   motion switch stops the sheen (the library handles the device setting). */
+[data-skeleton-well] {
+  --skeleton-base: var(--skeleton-well-base);
+  --skeleton-highlight: var(--skeleton-well-highlight);
+}
+[data-slot="skeleton"] .react-loading-skeleton {
+  vertical-align: top;
+}
+/* The library puts its own span between the wrapper and the bar; the bar's
+   border-radius: inherit would stop there and draw a square slab. */
+[data-slot="skeleton"] > span {
+  border-radius: inherit;
+}
+/* One sweep for the whole screen, not one per bar: the library moves each
+   bar's sheen across its own width, so bars of different widths shimmer out
+   of step and the page looks mottled. A viewport-fixed gradient gives every
+   bar the same slice of one band, as the platforms people already know do. */
+[data-slot="skeleton"] .react-loading-skeleton::after {
+  transform: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-highlight) 50%,
+    transparent 100%
+  );
+  background-size: 40vw 100vh;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation-name: skeleton-sweep;
+  animation-duration: 1.8s;
+  animation-timing-function: linear;
+}
+@keyframes skeleton-sweep {
+  from {
+    background-position: -40vw 0;
+  }
+  to {
+    background-position: 100vw 0;
+  }
+}
+[data-motion="reduced"] .react-loading-skeleton {
+  --pseudo-element-display: none;
+}
+@media (forced-colors: active) {
+  .react-loading-skeleton {
+    forced-color-adjust: none;
+  }
 }

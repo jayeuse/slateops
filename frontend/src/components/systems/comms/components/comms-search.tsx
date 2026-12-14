@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CommsSearchSkeleton } from "./comms-skeletons";
 import { searchRequestSchema } from "../contract/schemas";
 import type { SearchHit, SearchRequest } from "../contract/types";
 import { useCommsClient } from "../state/client-context";
@@ -224,7 +224,7 @@ export default function CommsSearch({
       <DialogContent
         initialFocus={() => document.getElementById(`${id}-what`)}
         finalFocus={returnFocus}
-        className="flex max-h-[90dvh] max-w-2xl flex-col gap-4 p-4 sm:p-5"
+        className="rounded-overlay flex max-h-[90dvh] max-w-2xl flex-col gap-4 p-4 sm:p-5"
       >
         <DialogCloseButton />
         <DialogHeader className="pr-10">
@@ -263,7 +263,7 @@ export default function CommsSearch({
           <div
             role="group"
             aria-label="Search filters"
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-wrap gap-2"
           >
             {chips.map((chip) => (
               <Button
@@ -277,7 +277,7 @@ export default function CommsSearch({
                     ? document.getElementById(`${id}-what`)?.focus()
                     : setEditor(editor === chip ? null : chip)
                 }
-                className="min-h-11 max-w-full px-2.5 text-xs sm:min-h-8"
+                className="min-h-11 max-w-full px-3 text-xs sm:min-h-8"
               >
                 <span className="truncate">
                   <span className="font-semibold">{chip}:</span> {labels[chip]}
@@ -288,7 +288,7 @@ export default function CommsSearch({
           {editor && editor !== "What" && (
             <div
               id={`${id}-filter`}
-              className="bg-muted/40 flex flex-col gap-2 rounded-[var(--radius)] p-3"
+              className="bg-muted shadow-well rounded-container flex flex-col gap-2 border p-3"
             >
               {editor === "Who" && (
                 <>
@@ -426,10 +426,8 @@ export default function CommsSearch({
           loading={!!activeRequest && results.status === "loading"}
           label="Searching messages"
           skeleton={
-            <div className="flex flex-col gap-4 py-3">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
+            <div className="flex flex-col gap-2 py-3">
+              <CommsSearchSkeleton rows={4} seed={5} />
             </div>
           }
         >

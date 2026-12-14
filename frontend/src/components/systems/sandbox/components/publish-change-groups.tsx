@@ -365,9 +365,9 @@ export function ChangeGroup<T>({
       {note ? (
         <p className="text-muted-foreground -mt-1 text-sm">{note}</p>
       ) : null}
-      <ul className="grid gap-1.5 text-sm">
+      <ul className="grid gap-2 text-sm">
         {shown.map((item) => (
-          <li key={itemKey(item)} className="grid gap-1.5">
+          <li key={itemKey(item)} className="grid gap-2">
             {render(item)}
           </li>
         ))}
@@ -430,7 +430,7 @@ function ModuleChanges({ entry }: { entry: ModuleEntry }) {
       {entry.fields.length && fieldsOpen ? (
         <ul
           aria-label={`Fields in ${entry.name}`}
-          className={`border-border grid gap-1.5 border-l pl-3 ${showActions ? "ml-10" : "ml-1"}`}
+          className={`border-border grid gap-2 border-l pl-3 ${showActions ? "ml-10" : "ml-1"}`}
         >
           {entry.fields.map((field) => (
             <li key={changeKey(field)} className="flex items-start gap-2">
@@ -544,12 +544,12 @@ function DepartmentChanges({
       {entry.setup.length ? (
         <ul
           aria-label={`Setup for ${entry.name}`}
-          className={`border-border grid gap-1.5 border-l pl-3 ${showActions ? "ml-10" : "ml-1"}`}
+          className={`border-border grid gap-2 border-l pl-3 ${showActions ? "ml-10" : "ml-1"}`}
         >
           {entry.setup.map((change) => (
             <li
               key={changeKey(change)}
-              className="flex flex-wrap items-start gap-x-2 gap-y-0.5 sm:flex-nowrap"
+              className="flex flex-wrap items-start gap-x-2 gap-y-1 sm:flex-nowrap"
             >
               {showActions ? (
                 chipWord(change) === parentWord ? (

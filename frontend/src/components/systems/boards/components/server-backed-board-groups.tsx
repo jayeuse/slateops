@@ -21,6 +21,7 @@ import {
   type BoardGroups,
 } from "../adapters/board-management-api";
 import { BoardLevelChip } from "./board-page-header";
+import { BoardGroupsSkeleton } from "./board-loading-skeletons";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -371,11 +372,7 @@ export function ServerBackedBoardGroups({
           A person in several groups gets the highest level.
         </p>
       </div>
-      {state.status === "loading" && !rereading && (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading groups…
-        </p>
-      )}
+      {state.status === "loading" && !rereading && <BoardGroupsSkeleton />}
       {state.status === "error" && (
         <Alert variant="destructive" reference={state.reference}>
           <p>{state.error}</p>
@@ -392,7 +389,7 @@ export function ServerBackedBoardGroups({
       {saved && (
         <>
           {entries.length === 0 ? (
-            <p className="text-muted-foreground rounded-md border border-dashed p-4 text-sm">
+            <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
               No groups yet. Only admins open this board.
             </p>
           ) : (

@@ -146,7 +146,7 @@ export function ConversationList({
     <aside
       id="comms-channels"
       aria-label="Conversations"
-      className="bg-muted/25 flex h-full min-h-0 w-full flex-col border-r"
+      className="bg-card shadow-card flex h-full min-h-0 w-full flex-col border-r"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
         <CommsMenu
@@ -188,7 +188,7 @@ export function ConversationList({
           <Button
             key={view}
             variant={navigation.view === view ? "secondary" : "ghost"}
-            className="min-h-11 justify-start px-2 text-xs"
+            className="h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8"
             onClick={() => navigation.showView(view)}
             aria-current={navigation.view === view ? "page" : undefined}
           >
@@ -397,7 +397,7 @@ export function ConversationList({
                         {muteActive(preferences.mute) ? " · Muted" : ""}
                       </span>
                       {department && (
-                        <span className="text-muted-foreground flex items-center gap-1.5 truncate text-xs font-normal">
+                        <span className="text-muted-foreground flex items-center gap-2 truncate text-xs font-normal">
                           <DepartmentMark departmentIndex={departmentIndex} />
                           {department.name}
                         </span>
@@ -460,7 +460,7 @@ export function ConversationList({
                             ? "secondary"
                             : "ghost"
                         }
-                        className="h-auto min-h-11 w-full justify-start gap-2 px-2 py-1.5 text-left font-normal"
+                        className="h-auto min-h-11 w-full justify-start gap-2 px-2 py-2 text-left font-normal"
                         onClick={() => navigation.setRecordId(record.id)}
                       >
                         <Table
