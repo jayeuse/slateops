@@ -21,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { toast } from "@/components/ui/toast";
 import { reportUndoable } from "@/lib/feedback";
@@ -283,10 +282,57 @@ export function InvitationSettings({
       loading={!values}
       label="Loading invitation settings…"
       skeleton={
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Skeleton className="h-[4.5rem] w-full" />
-          <Skeleton className="h-[4.5rem] w-full" />
-        </div>
+        <>
+          <span role="status" className="sr-only">
+            Loading invitation settings…
+          </span>
+          {/* Real field shells while the values load; Save waits for them. */}
+          <div aria-hidden="true" className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <TextField
+              id={`${id}-expiry-skeleton`}
+              label="Invitation link works for (days)"
+              type="number"
+              inputMode="numeric"
+              min={SETTINGS_DAYS_MIN}
+              max={SETTINGS_DAYS_MAX}
+              step={1}
+              value=""
+              disabled
+              tabIndex={-1}
+              description="After this, the person needs a new invitation."
+              onChange={() => {}}
+            />
+            <TextField
+              id={`${id}-guest-skeleton`}
+              label="Guest access length (days)"
+              type="number"
+              inputMode="numeric"
+              min={SETTINGS_DAYS_MIN}
+              max={SETTINGS_DAYS_MAX}
+              step={1}
+              value=""
+              disabled
+              tabIndex={-1}
+              description="The starting length when you invite a guest."
+              onChange={() => {}}
+            />
+          </div>
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            <DisabledReason stable reason="No changes to save.">
+              <Button type="button" className="min-h-11" disabled>
+                Save settings
+              </Button>
+            </DisabledReason>
+          </div>
+        </>
       }
     >
       {values && saved ? (

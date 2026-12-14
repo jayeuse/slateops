@@ -4,6 +4,7 @@ import { User, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -86,9 +87,53 @@ export function AccessGrantsEditor({
         <ErrorReference id={list.reference} />
       </div>
     ) : (
-      <p role="status" className="text-muted-foreground text-sm">
-        Loading who else has access…
-      </p>
+      <ul
+        role="status"
+        aria-label="Loading who else has access…"
+        className="flex flex-col"
+      >
+        {[0, 1].map((index) => (
+          <li
+            key={index}
+            className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <User
+                aria-hidden="true"
+                size={16}
+                className="text-muted-foreground mt-0 shrink-0"
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-4" width={index === 0 ? "42%" : "58%"} />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+            <div className="flex items-center gap-1 sm:shrink-0">
+              <NativeSelect
+                aria-label="Access level"
+                value=""
+                disabled
+                className="w-full sm:w-40 [&_select]:min-h-11"
+                onChange={() => undefined}
+              >
+                <NativeSelectOption value="">Access level</NativeSelectOption>
+                <NativeSelectOption value="read">Read</NativeSelectOption>
+                <NativeSelectOption value="post">
+                  Read and post
+                </NativeSelectOption>
+              </NativeSelect>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled
+                className="min-h-11 shrink-0 underline-offset-4 hover:underline"
+              >
+                Remove
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     );
   const items = list.data.data.items;
   const inherited = items.filter((item) => item.source !== target.kind);

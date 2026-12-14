@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { projectSandboxDocument } from "../domain/document-bridge";
 import type { SandboxVersion, SandboxVersionDetail } from "../state/api";
+import { VersionCompareTableSkeleton } from "./sandbox-skeletons";
 
 // Compare inside the version detail (docs/specs/sandbox-relayout.md S8):
 // Older, then Newer, and Compare; the result is one row per area with its
@@ -187,6 +188,11 @@ export function VersionCompare({
       ) : null}
       {result ? (
         <VersionChangeTable {...result} />
+      ) : comparing ? (
+        <div role="status" className="grid gap-3">
+          <span className="sr-only">Comparing versions…</span>
+          <VersionCompareTableSkeleton seed={3} />
+        </div>
       ) : (
         <p className="text-muted-foreground text-sm">{hint}</p>
       )}

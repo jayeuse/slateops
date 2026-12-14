@@ -49,6 +49,12 @@ import {
   useCommsCommands,
   useCommsRead,
 } from "../state/runtime";
+import {
+  CommsHistorySkeleton,
+  CommsMessageHistorySkeleton,
+  CommsModerationSkeleton,
+  CommsOutboxSkeleton,
+} from "./comms-loading-panels";
 
 export type CommsToolsView =
   | "templates"
@@ -509,9 +515,30 @@ function LifecycleTools({
             {status}
           </Alert>
         )}
-        {!resource.data && resource.status === "loading" && (
-          <p role="status">Loading tool…</p>
-        )}
+        {!resource.data &&
+          resource.status === "loading" &&
+          view !== "thread" &&
+          view !== "report" && (
+            <>
+              <span role="status" className="sr-only">
+                Loading tool
+              </span>
+              {view === "moderation" ? (
+                <CommsModerationSkeleton
+                  channels={channels}
+                  people={people}
+                  moderationChannel={moderationChannel}
+                  restrictionHours={restrictionHours}
+                />
+              ) : view === "retention" ? null : view === "history" ? ( // itself until its read resolves — no placeholder needed. // The retention form renders from local state and disables
+                <CommsHistorySkeleton />
+              ) : view === "outbox" ? (
+                <CommsOutboxSkeleton />
+              ) : (
+                <CommsMessageHistorySkeleton currentMessage={message} />
+              )}
+            </>
+          )}
         {view === "thread" && (
           <ThreadSettingsFields
             thread={thread}

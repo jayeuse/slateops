@@ -30,6 +30,10 @@ import type {
   TemplateValidationResult,
 } from "../domain/rule-words";
 import { ConditionValueInput, FieldInlineAlert } from "./condition-rows";
+import {
+  PeopleCheckSkeleton,
+  SelectShellSkeleton,
+} from "./openview-sheet-skeletons";
 import { TemplateTextInput } from "./template-text-input";
 
 const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
@@ -565,9 +569,7 @@ export function RuleActionEditors({
                   ) : null}
                 </div>
               ) : targetsLoading ? (
-                <p className="text-muted-foreground text-xs">
-                  Loading department modules…
-                </p>
+                <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
               ) : (
                 <CreateRecordActionBody
                   actionPrefix={actionPrefix}
@@ -595,9 +597,7 @@ export function RuleActionEditors({
                       People
                     </legend>
                     {targetsLoading ? (
-                      <p className="text-muted-foreground text-xs">
-                        Loading people…
-                      </p>
+                      <PeopleCheckSkeleton />
                     ) : !targets?.people.length ? (
                       <p className="text-muted-foreground text-xs">
                         No module readers listed.
@@ -734,9 +734,7 @@ export function RuleActionEditors({
                     Channel
                   </label>
                   {targetsLoading ? (
-                    <p className="text-muted-foreground text-xs">
-                      Loading channels…
-                    </p>
+                    <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
                   ) : !targets?.channels.length ? (
                     <p className="text-muted-foreground text-xs">
                       No active channels in this department.

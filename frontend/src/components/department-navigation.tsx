@@ -29,11 +29,14 @@ export const departmentNavigationOptions = () =>
  * (DA2, docs/specs/openview-department-pages.md). The module list is the
  * catalog's first page, shared with OpenView. While an OpenView section that
  * syncs its reads is open, that sync refreshes them; elsewhere this does.
+ *
+ * `pending` is true while either read is in flight and no data is held, so
+ * the sidebar can hold the section's space with a skeleton.
  */
 export function useDepartmentNavigation(
   pathname: string,
   searchParams: URLSearchParams,
-): NavigationDepartment[] {
+): { departments: NavigationDepartment[]; pending: boolean } {
   const suspended = useWorkspaceInteractionSuspended();
   const queryClient = useQueryClient();
   const departments = useQuery({
@@ -65,6 +68,15 @@ export function useDepartmentNavigation(
     isRefusal(departments.error) ||
     isRefusal(modules.error)
   )
-    return [];
-  return departmentNavigation(departments.data.items, modules.data.items);
+    return {
+      departments: [],
+      pending: !suspended && (departments.isPending || modules.isPending),
+    };
+  return {
+    departments: departmentNavigation(
+      departments.data.items,
+      modules.data.items,
+    ),
+    pending: false,
+  };
 }

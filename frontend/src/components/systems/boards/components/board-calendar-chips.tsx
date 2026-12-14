@@ -3,8 +3,10 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { compactTime, type CalendarItem } from "../domain/calendar-items";
+import { SKELETON_CALENDAR_ID } from "./board-loading-skeletons";
 
 /**
  * The calendar's marks (BR53, BR54): a timed event is ink on a 3px rule in
@@ -204,6 +206,50 @@ export function CalendarChip({
   );
 }
 
+/**
+ * A calendar loading bar: the chip's box with a bar where the title goes.
+ * Non-interactive (a span, never a button): skeleton items open nothing.
+ */
+export function SkeletonCalendarChip({
+  bar = false,
+  lines = 1,
+  continuesBefore = false,
+  continuesAfter = false,
+  className,
+  style,
+}: {
+  bar?: boolean;
+  lines?: 1 | 2;
+  /** A bar that runs on from the previous or into the next week. */
+  continuesBefore?: boolean;
+  continuesAfter?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      style={style}
+      className={cn(
+        "relative flex min-h-6 min-w-0 items-start gap-1 overflow-hidden rounded-sm py-1 text-xs leading-4",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "relative flex min-w-0 flex-1 items-start gap-1 overflow-hidden",
+          bar ? "items-center rounded-full px-2" : "rounded-sm py-0 pr-1 pl-2",
+          lines === 2 && "min-h-10",
+          continuesBefore && "rounded-l-none",
+          continuesAfter && "rounded-r-none",
+        )}
+      >
+        <Skeleton className="h-4 w-full" />
+      </span>
+    </span>
+  );
+}
+
 /** A square swatch in the calendar's color; outlined for record sources. */
 export function CalendarSwatch({
   color,
@@ -246,6 +292,23 @@ export function CalendarRow({
   date: string;
   onOpen: OpenCalendarItem;
 }) {
+  if (item.calendarId === SKELETON_CALENDAR_ID)
+    return (
+      <li aria-hidden="true">
+        <div className="grid min-h-14 w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b px-4 py-2 outline-none md:min-h-10 md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,15rem)] md:py-2">
+          <span className="text-muted-foreground text-xs tabular-nums">
+            <Skeleton className="h-4 w-14" />
+          </span>
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            <Skeleton className="size-2.5 shrink-0 rounded-xs" />
+            <Skeleton className="h-4 w-2/3 min-w-0 flex-1" />
+          </span>
+          <span className="col-start-2 flex min-w-0 items-center gap-2 text-xs md:col-start-auto">
+            <Skeleton className="h-4 w-1/2" />
+          </span>
+        </div>
+      </li>
+    );
   const facts: ReactNode[] = [calendar?.name ?? "Calendar"];
   if (item.location) facts.push(item.location);
   return (

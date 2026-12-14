@@ -14,6 +14,7 @@ import {
 import type { useManageMaintenance } from "../state/controller";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
+import { FactRowsSkeleton } from "./manage-loading-skeletons";
 
 const linkClassName =
   "text-action-text inline-flex min-h-11 items-center gap-1 text-sm underline-offset-4 hover:underline xl:min-h-0";
@@ -132,9 +133,16 @@ export function UpdatesPanel({
               : "Version status could not be loaded. Try again."}
           </Alert>
         ) : !version && maintenance.version.isPending ? (
-          <p role="status" className="text-muted-foreground py-2 text-sm">
-            Loading version status…
-          </p>
+          <div className="py-2">
+            <span role="status" className="sr-only">
+              Loading version status…
+            </span>
+            <FactRowsSkeleton
+              labels={["Version", "Release check", "Latest release"]}
+              seed={241}
+              rowClassName="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
+            />
+          </div>
         ) : null}
         <dl className="grid min-w-0 text-sm">
           {rows.map(([label, value]) => (

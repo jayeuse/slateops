@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
@@ -40,6 +42,8 @@ const WORKSPACE_HOME = "/openview" as Route;
 type OrganizationMenuProps = {
   /** The organization name the shell shows. */
   name: string;
+  /** While the brand is unknown the trigger shows a skeleton, never a guess. */
+  namePending?: boolean;
   organizationId: string | null;
   onSwitchOrganization: (orgId: string) => Promise<void>;
   /** Runs once the switch passed the unsaved-work guard (closes a drawer). */
@@ -54,12 +58,50 @@ type OrganizationMenuProps = {
 };
 
 /**
+ * The organization list while the identity reads: the real label above rows
+ * at the real row height (check slot, name line, role line). The selection
+ * and the invitations stay hidden until they are known.
+ */
+function OrganizationMenuSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <>
+      <span role="status" className="sr-only">
+        Loading organizations…
+      </span>
+      <div aria-hidden="true">
+        {Array.from({ length: rows }, (_, row) => (
+          <div
+            key={row}
+            className="flex min-h-11 items-center gap-2 px-2 py-1 xl:min-h-8"
+          >
+            <Skeleton className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <SkeletonText
+                size="label"
+                seed={11 + row}
+                width={skeletonWidth(11, row, 96, 168)}
+              />
+              <SkeletonText
+                size="caption"
+                seed={23 + row}
+                width={skeletonWidth(23, row, 56, 96)}
+              />
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/**
  * The organization name as a menu: the account's organizations, with the
  * current one checked, and its pending invitations. Choosing another
  * organization reopens this tab in it at the workspace home.
  */
 export function OrganizationMenu({
   name,
+  namePending = false,
   organizationId,
   onSwitchOrganization,
   onAccepted,
@@ -107,11 +149,15 @@ export function OrganizationMenu({
           <button
             type="button"
             aria-label={
-              switching ? `Switching from ${name}` : `Organization: ${name}`
+              namePending
+                ? "Organization"
+                : switching
+                  ? `Switching from ${name}`
+                  : `Organization: ${name}`
             }
             aria-busy={switching || undefined}
             disabled={suspended || switching}
-            title={name}
+            title={namePending ? undefined : name}
             className={cn(
               "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
               iconOnly
@@ -125,6 +171,10 @@ export function OrganizationMenu({
           switching ? null : (
             mark
           )
+        ) : namePending ? (
+          <span aria-hidden="true" className="min-w-0 flex-1 py-1">
+            <SkeletonText size="label" width={112} />
+          </span>
         ) : (
           // The full name shows; it wraps to two lines before it truncates.
           <span
@@ -175,12 +225,7 @@ export function OrganizationMenu({
             Organizations
           </DropdownMenuLabel>
           {identity.isPending ? (
-            <p
-              className="text-muted-foreground px-2 py-2 text-sm"
-              role="status"
-            >
-              Loading organizations…
-            </p>
+            <OrganizationMenuSkeleton />
           ) : memberships.length === 0 ? (
             <>
               <p

@@ -77,7 +77,9 @@ test("Person card intent loads one target, keyboard opens and Escape restores fo
     await hold.entered;
     await page.keyboard.press("Enter");
     await expect(card(page)).toBeVisible();
-    await expect(card(page).locator('[aria-busy="true"]')).toBeVisible();
+    await expect(
+      card(page).locator('[data-slot="loading-region"][aria-busy="true"]'),
+    ).toBeVisible();
     await expect(card(page).getByText("ana@example.test")).toHaveCount(0);
     hold.release();
     await expectMemberCard(page);

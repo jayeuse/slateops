@@ -30,6 +30,7 @@ import {
 import type { useManageMaintenance } from "../state/controller";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
+import { ExportFactsSkeleton } from "./manage-loading-skeletons";
 
 // The encrypted backup flow: the routed export's panel, the passphrase
 // dialog that prepares one, and the password dialog that admits a download.
@@ -241,9 +242,12 @@ export function BackupExportPanel({
             ) : null}
           </>
         ) : (
-          <p role="status" className="text-muted-foreground text-sm">
-            Loading export details…
-          </p>
+          <>
+            <span role="status" className="sr-only">
+              Loading export details…
+            </span>
+            <ExportFactsSkeleton />
+          </>
         )}
       </div>
     </section>

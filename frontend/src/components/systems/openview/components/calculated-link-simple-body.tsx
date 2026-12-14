@@ -19,6 +19,7 @@ import {
 import { linkWhereItShowsParts } from "../domain/link-words";
 import { BuilderBlock } from "./builder-blocks";
 import { SentencePartsText } from "./guard-message-preview";
+import { SelectShellSkeleton } from "./openview-sheet-skeletons";
 
 const SHAPES: readonly { shape: ConnectionShape; title: string }[] = [
   { shape: "one-to-one", title: "One to one" },
@@ -136,7 +137,7 @@ export function ConnectionSimpleFields({
             ) : null}
           </div>
         ) : modulesLoading ? (
-          <p className="text-muted-foreground text-xs">Loading modules…</p>
+          <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
         ) : targetModules.length === 0 ? (
           <p className="text-muted-foreground text-xs">
             No other modules in this department.

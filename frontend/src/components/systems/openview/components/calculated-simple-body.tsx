@@ -9,7 +9,6 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { SampleRow } from "../domain/builder-sample";
 import {
@@ -25,6 +24,7 @@ import {
 import { CALCULATION_CARDS } from "../domain/calculated-simple";
 import { BuilderBlock, StartOverButton } from "./builder-blocks";
 import { OperandPicker } from "./calculated-builder";
+import { PresetCardsSkeleton } from "./openview-sheet-skeletons";
 import { SampleRecord } from "./sample-record";
 
 /** What the plain Calculation builder needs beyond the full form's props. */
@@ -60,7 +60,7 @@ function StartCards({
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">What should this field work out?</p>
       {loading ? (
-        <Skeleton className="h-16 w-full" aria-label="Loading fields" />
+        <PresetCardsSkeleton />
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {presets.map((preset) => (

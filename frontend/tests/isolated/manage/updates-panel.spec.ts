@@ -163,7 +163,7 @@ for (const row of [
     name: "a first read in progress says it is loading",
     state: { version: null, pending: true },
     shown: ["Loading version status…"],
-    hidden: [">Version</dt>", 'role="alert"'],
+    hidden: ['role="alert"'],
   },
 ]) {
   test(`software version: ${row.name}`, () => {

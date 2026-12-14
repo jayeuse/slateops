@@ -1,4 +1,6 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
+import { SkeletonTheme } from "react-loading-skeleton";
+import "react-loading-skeleton/dist/skeleton.css";
 import { Toaster } from "@/components/ui/toast";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
@@ -109,7 +111,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               pointer opens at once. 600ms is Base UI's own first delay. */}
           <TooltipProvider delay={600}>
             <OrganizationThemeProvider>
-              {children}
+              {/* Loading placeholders take the look's tokens; Reduce motion
+                  stops the sheen in globals.css. */}
+              <SkeletonTheme
+                baseColor="var(--skeleton-base)"
+                highlightColor="var(--skeleton-highlight)"
+                borderRadius="var(--radius-sm)"
+                duration={1.6}
+                customHighlightBackground="linear-gradient(90deg, transparent 0%, var(--skeleton-highlight) 50%, transparent 100%)"
+              >
+                {children}
+              </SkeletonTheme>
               <Toaster />
             </OrganizationThemeProvider>
           </TooltipProvider>

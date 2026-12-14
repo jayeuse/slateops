@@ -72,8 +72,13 @@ function PersonName({ id }: { id: string }) {
     ...personCardOptions(viewer ?? { id: "", role: "member" }, id),
     enabled: Boolean(viewer),
   });
-  // Nothing while the name loads; never a placeholder that reads as a name.
+  // While the name loads, a short bar holds its place; never a placeholder
+  // that reads as a name.
   if (card.isError) return <>Unknown person</>;
+  if (card.isPending)
+    return (
+      <Skeleton height={10} width={96} className="inline-block max-w-full" />
+    );
   return <>{card.data?.data.display_name ?? null}</>;
 }
 
@@ -166,8 +171,15 @@ function Values({
         className={`flex flex-col gap-2 pb-3 ${VALUES_INSET}`}
         aria-hidden="true"
       >
-        <Skeleton className="h-3 w-2/3" />
-        <Skeleton className="h-3 w-1/2" />
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3"
+          >
+            <Skeleton height={8} width="60%" />
+            <Skeleton height={10} width={row === 2 ? "50%" : "80%"} />
+          </div>
+        ))}
       </div>
     );
   // The whole row; the column that links here holds this record, by title.
@@ -265,13 +277,32 @@ function Entry({
 
 function AppearsSkeleton() {
   return (
-    <div
-      className="bg-popover rounded-container flex flex-col gap-2 border p-3 shadow-xs"
+    <ul
       aria-hidden="true"
+      className="bg-popover divide-border rounded-container flex flex-col divide-y border shadow-xs"
     >
-      <Skeleton className="h-4 w-1/2" />
-      <Skeleton className="h-3 w-1/3" />
-    </div>
+      {[0, 1].map((row) => (
+        <li
+          key={row}
+          className="grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2"
+        >
+          <SheetIcon
+            aria-hidden="true"
+            className="text-muted-foreground row-span-2 size-4 shrink-0"
+          />
+          <Skeleton
+            height={10}
+            width={row === 0 ? "55%" : "45%"}
+            className="min-w-0"
+          />
+          <ChevronDown
+            aria-hidden="true"
+            className="text-muted-foreground row-span-2 size-4"
+          />
+          <Skeleton height={8} width={row === 0 ? "70%" : "60%"} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

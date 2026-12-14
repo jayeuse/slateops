@@ -584,6 +584,11 @@ export function VersionsWorkspace({
           headingRef={detailHeading}
           viewerId={viewerId}
           pending={pending}
+          loading={
+            !denied &&
+            !selectedVersion &&
+            (history.isPending || history.isFetching)
+          }
           onBack={backToList}
           onRestore={(button) => {
             if (!selectedVersion) return;

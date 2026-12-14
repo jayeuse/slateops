@@ -3,6 +3,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { LoadingRegion } from "@/components/ui/loading-region";
+
 import {
   licenseQueryOptions,
   type EditionFeature,
@@ -18,7 +20,8 @@ const EditionPreview = lazy(() =>
 /**
  * Render `children` only when the edition has `feature`; otherwise the
  * "Available in Office" preview (spec editions.md ED-11). Nothing renders until
- * the edition is known, so a Desk installation never starts the feature's
+ * the edition is known (or, with `pending`, a skeleton that follows the
+ * loading-region timing), so a Desk installation never starts the feature's
  * requests. An unreadable edition shows the feature (the API still refuses it
  * on Desk).
  */
@@ -26,13 +29,26 @@ export function EditionGate({
   feature,
   children,
   className,
+  pending,
+  pendingLabel,
 }: {
   feature: EditionFeature;
   children: ReactNode;
   className?: string;
+  /** The feature's skeleton while the edition is read; needs `pendingLabel`. */
+  pending?: ReactNode;
+  pendingLabel?: string;
 }) {
   const license = useQuery(licenseQueryOptions());
-  if (license.isPending) return null;
+  if (license.isPending)
+    return pending && pendingLabel ? (
+      <LoadingRegion
+        loading
+        label={pendingLabel}
+        skeleton={pending}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+      />
+    ) : null;
   if (license.data && !license.data.features.includes(feature)) {
     return (
       <Suspense fallback={null}>

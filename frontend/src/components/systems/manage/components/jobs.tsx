@@ -23,6 +23,7 @@ import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { JobsListSkeleton } from "./manage-loading-skeletons";
 import { workspaceCalendarQueryOptions } from "../adapters/workspace-api";
 import {
   manageJobIdentity,
@@ -322,8 +323,9 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
   // until the role is verified, Jobs waits without a request.
   if (!admitted)
     return (
-      <div role="status" className="flex flex-col gap-4">
+      <div role="status" className="flex min-w-0 flex-col gap-4">
         <span className="sr-only">Checking your access…</span>
+        <Skeleton className="h-9 w-56" />
         <Skeleton className="h-48 w-full" />
       </div>
     );
@@ -405,7 +407,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
               !denied && (readBusy || query.isPending) && rows.length === 0
             }
             label="Loading Jobs…"
-            skeleton={<Skeleton className="m-3 h-64" />}
+            skeleton={<JobsListSkeleton />}
           >
             <JobsRows
               rows={rows}

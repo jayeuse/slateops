@@ -98,6 +98,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { SkeletonMark, SkeletonAvatar } from "@/components/ui/skeleton-parts";
 import {
   membershipRoleLabels,
   requestSessionRecheck,
@@ -460,6 +461,7 @@ export function AppShell({
               organizationId={organizationId}
               onSwitchOrganization={onSwitchOrganization}
               brand={brand}
+              brandPending={brandQuery.isPending}
               blob={logoBlob}
               concealed={suspended || brandDenied}
               failed={logoFailed}
@@ -563,20 +565,25 @@ export function AppShell({
               <div className="flex min-h-15 shrink-0 items-center justify-between gap-1 border-b px-2 py-1">
                 <GuardedWorkspaceLink
                   href={"/openview" as Route}
-                  aria-label={`${brand?.display_name ?? "Slate Operations"} workspace`}
+                  aria-label={`${brandQuery.isPending ? "Organization" : (brand?.display_name ?? "Slate Operations")} workspace`}
                   onAcceptedNavigate={closeMobileNavigation}
                   className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  <WorkspaceLogo
-                    blob={logoBlob}
-                    name={brand?.display_name ?? "Slate Operations"}
-                    mark={brand?.mark ?? "SO"}
-                    hidden={suspended || brandDenied}
-                    className="rounded-concentric [--r-inset:6px] [--r-parent:var(--radius-md)]"
-                  />
+                  {brandQuery.isPending ? (
+                    <SkeletonMark size={32} />
+                  ) : (
+                    <WorkspaceLogo
+                      blob={logoBlob}
+                      name={brand?.display_name ?? "Slate Operations"}
+                      mark={brand?.mark ?? "SO"}
+                      hidden={suspended || brandDenied}
+                      className="rounded-concentric [--r-inset:6px] [--r-parent:var(--radius-md)]"
+                    />
+                  )}
                 </GuardedWorkspaceLink>
                 <OrganizationMenu
                   name={brand?.display_name ?? "Slate Operations"}
+                  namePending={brandQuery.isPending}
                   organizationId={organizationId}
                   onSwitchOrganization={onSwitchOrganization}
                   onAccepted={closeMobileNavigation}
@@ -691,6 +698,7 @@ function AppSidebarHeader({
   organizationId,
   onSwitchOrganization,
   brand,
+  brandPending,
   blob,
   concealed,
   failed,
@@ -700,6 +708,8 @@ function AppSidebarHeader({
   organizationId: string | null;
   onSwitchOrganization: (orgId: string) => Promise<void>;
   brand: WorkspaceBrand | undefined;
+  /** While the brand reads, the name and mark hold skeleton slots. */
+  brandPending: boolean;
   blob: Blob | undefined;
   concealed: boolean;
   failed: boolean;
@@ -707,7 +717,9 @@ function AppSidebarHeader({
 }) {
   const name = brand?.display_name ?? "Slate Operations";
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
-  const logo = (
+  const logo = brandPending ? (
+    <SkeletonMark size={24} />
+  ) : (
     <WorkspaceLogo
       blob={blob}
       name={name}
@@ -731,6 +743,7 @@ function AppSidebarHeader({
           // is the workspace home (PD26).
           <OrganizationMenu
             name={name}
+            namePending={brandPending}
             organizationId={organizationId}
             onSwitchOrganization={onSwitchOrganization}
             mark={logo}
@@ -739,13 +752,14 @@ function AppSidebarHeader({
           <>
             <GuardedWorkspaceLink
               href={"/openview" as Route}
-              aria-label={`${name} workspace`}
+              aria-label={`${brandPending ? "Organization" : name} workspace`}
               className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 xl:size-8"
             >
               {logo}
             </GuardedWorkspaceLink>
             <OrganizationMenu
               name={name}
+              namePending={brandPending}
               organizationId={organizationId}
               onSwitchOrganization={onSwitchOrganization}
             />
@@ -965,7 +979,9 @@ function AppAccountRow({ surface, collapsed }: ShellRowProps) {
             navigationNoActiveFill,
           )}
         >
-          {self ? (
+          {identity.isLoading ? (
+            <SkeletonAvatar size={drawer ? 32 : 24} />
+          ) : self ? (
             <PersonAvatar
               name={name ?? ""}
               avatarUrl={
@@ -1109,7 +1125,9 @@ function AppHeaderActions({
             />
           }
         >
-          {self ? (
+          {identity.isLoading ? (
+            <SkeletonAvatar size={24} />
+          ) : self ? (
             <PersonAvatar
               name={self.displayName ?? self.username}
               avatarUrl={

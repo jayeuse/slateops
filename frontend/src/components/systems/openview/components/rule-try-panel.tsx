@@ -33,6 +33,7 @@ import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
 import { FieldInlineAlert } from "./condition-rows";
 import { formatOpenViewFieldValue } from "./live-record-cards";
+import { SelectShellSkeleton } from "./openview-sheet-skeletons";
 
 const SEARCHABLE_FIELD_TYPES = new Set([
   "text",
@@ -417,9 +418,7 @@ export function RuleTryPanelBody({
                 ) : null}
               </div>
             ) : recordsLoading ? (
-              <p className="text-muted-foreground flex min-h-11 items-center text-xs xl:min-h-9">
-                Loading records…
-              </p>
+              <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
             ) : (
               <NativeSelect
                 id={selectId}

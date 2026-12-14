@@ -123,6 +123,12 @@
   --dept-4-stripe: var(--dept-4-card);
   --wb-board: #eef1f3;
   --wb-grid: #e1e5e8;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #d9dadc;
+  --skeleton-highlight: #e6e7e9;
+  --skeleton-well-base: #d9dcde;
+  --skeleton-well-highlight: #e2e5e7;
 }
 
 .dark[data-theme="whiteboard"],
@@ -236,6 +242,12 @@
   --dept-4-stripe: var(--dept-4-card);
   --wb-board: #1f2729;
   --wb-grid: #263033;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #3d4446;
+  --skeleton-highlight: #4b5254;
+  --skeleton-well-base: #2a3031;
+  --skeleton-well-highlight: #30393b;
 }
 
 /* Motion: quick and light, like a marker on a board. Timing is the same in

@@ -17,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StatusWord } from "@/components/ui/status-word";
 import {
   openRowClassName,
@@ -42,6 +41,10 @@ import {
 import type { OpenViewDataSourceField } from "../adapters/views-api";
 import { isScheduled, lowerName, reportListLine } from "../domain/report-words";
 import { ReportDetail } from "./report-detail";
+import {
+  ReportDetailSkeleton,
+  ReportListRowsSkeleton,
+} from "./openview-sheet-skeletons";
 import {
   emptyReportDraft,
   reportDraftFrom,
@@ -106,16 +109,7 @@ type LinkedReport =
   | { id: string; status: "ready"; report: OpenViewReport };
 
 function ReportListSkeleton() {
-  return (
-    <ul aria-hidden="true" className="flex flex-col">
-      {["a", "b", "c"].map((row) => (
-        <li key={row} className="flex flex-col gap-2 border-b px-4 py-3">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-3 w-1/2" />
-        </li>
-      ))}
-    </ul>
-  );
+  return <ReportListRowsSkeleton />;
 }
 
 /**
@@ -569,9 +563,8 @@ export function ModuleReports({
               }}
             />
           ) : linkLoading ? (
-            <div role="status" aria-label="Opening the report" className="p-4">
-              <Skeleton className="mb-3 h-6 w-1/3" />
-              <Skeleton className="h-20 w-full" />
+            <div role="status" aria-label="Opening the report">
+              <ReportDetailSkeleton />
             </div>
           ) : (
             <p className="text-muted-foreground p-4 text-sm">

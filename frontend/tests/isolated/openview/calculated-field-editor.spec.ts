@@ -380,7 +380,7 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     titleAsPlainHeading: true,
   });
   expect(loadingHtml).toContain('aria-label="Loading fields"');
-  expect(loadingHtml).toContain("animate-pulse");
+  expect(loadingHtml).toContain('data-slot="skeleton"');
 
   const fieldsFailedHtml = staticMarkup(CalculatedFieldEditorBody, {
     mode: "create",

@@ -9,6 +9,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
+import { SettingsDetailsSkeleton } from "./board-loading-skeletons";
 import type { BoardPurgePreview } from "../adapters/board-management-api";
 import {
   boardUpdateForDraft,
@@ -130,9 +131,7 @@ export function ServerBoardManagementDisplay({
     return (
       <section aria-label="Board details" className="flex flex-col gap-3">
         {loading ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            Checking your access to this board…
-          </p>
+          <SettingsDetailsSkeleton />
         ) : (
           // Only a failed read is an error; a manager check is a fact.
           <Alert

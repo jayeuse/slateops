@@ -371,6 +371,10 @@ const LIGHT_FILLS = [
   "flow-tint",
   "warn-tint",
   "danger-tint",
+  "skeleton-base",
+  "skeleton-highlight",
+  "skeleton-well-base",
+  "skeleton-well-highlight",
   ...[1, 2, 3, 4].flatMap((n) =>
     ["band", "card", "sheet", "module", "stripe"].map((p) => `dept-${n}-${p}`),
   ),
@@ -419,6 +423,43 @@ for (const [mode, tokens] of Object.entries(modes)) {
     check(
       y <= FILL_CAP,
       `--${fill} luminance ${y.toFixed(3)} (cap ${FILL_CAP})`,
+    );
+  }
+  // Loading placeholders: a bar reads on the surface it sits on, a clear but
+  // soft step (decorative, so not the 3:1 of a control edge), and the sheen is
+  // a visible step from the bar. The well pair sits on the recessed fill.
+  for (const [bar, surface] of [
+    ["skeleton-base", "card"],
+    ["skeleton-base", "popover"],
+    ["skeleton-base", "background"],
+    ["skeleton-well-base", "muted"],
+  ]) {
+    const ratio = contrast(resolve(tokens, bar), resolve(tokens, surface));
+    check(
+      ratio >= 1.1 && ratio <= 1.7,
+      `--${bar} on --${surface} is a soft, legible step: ${ratio.toFixed(2)}:1 (1.10 to 1.70)`,
+    );
+  }
+  // The sheen sweeps over bars, so at its peak a bar must still read on its
+  // surface: a light-mode sheen that matches the card erases the bar.
+  for (const [sheen, surface] of [
+    ["skeleton-highlight", "card"],
+    ["skeleton-well-highlight", "muted"],
+  ]) {
+    const ratio = contrast(resolve(tokens, sheen), resolve(tokens, surface));
+    check(
+      ratio >= 1.08,
+      `--${sheen} peak still reads on --${surface}: ${ratio.toFixed(2)}:1 (min 1.08)`,
+    );
+  }
+  for (const [bar, sheen] of [
+    ["skeleton-base", "skeleton-highlight"],
+    ["skeleton-well-base", "skeleton-well-highlight"],
+  ]) {
+    const ratio = contrast(resolve(tokens, bar), resolve(tokens, sheen));
+    check(
+      ratio >= 1.08 && ratio <= 1.5,
+      `--${sheen} over --${bar} is a visible sheen: ${ratio.toFixed(2)}:1 (1.08 to 1.50)`,
     );
   }
   for (const fill of light ? ["background", ...LOOK_PAGE_FILLS] : []) {

@@ -156,7 +156,18 @@ export default function AccountSettings() {
               }}
             />
           </div>
-          <IdentityFooter editor={editor} />
+          {editor.loading ? (
+            // No state chip or Save before the profile is known: the footer
+            // keeps its frame and height only.
+            <div
+              aria-hidden="true"
+              className="bg-popover border-border sticky bottom-0 z-10 rounded-b-[max(0px,calc(var(--radius-container)-1px))] border-t px-4 py-3 shadow-xs sm:px-6 xl:static"
+            >
+              <span className="block min-h-11" />
+            </div>
+          ) : (
+            <IdentityFooter editor={editor} />
+          )}
         </section>
         <SettingsPreview editor={editor} region={region} />
       </div>

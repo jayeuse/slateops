@@ -24,6 +24,7 @@ import { tintRowClassName } from "../../access/components/row-open-button";
 import { StatusWord } from "@/components/ui/status-word";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { useBackupPause } from "./backup-pause-note";
+import { BackupHistorySkeleton } from "./manage-loading-skeletons";
 
 // The list pane of Backup history (MD8), after Sandbox History: the total in
 // the head, the search with Filters (Source, Installation) and Sort, the
@@ -225,9 +226,12 @@ export function BackupHistoryList({
 
       <div className="relative min-h-0 min-w-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
         {loading ? (
-          <p role="status" className="text-muted-foreground px-4 py-3 text-sm">
-            Loading backup history…
-          </p>
+          <>
+            <span role="status" className="sr-only">
+              Loading backup history…
+            </span>
+            <BackupHistorySkeleton />
+          </>
         ) : null}
         {failure && failure !== "denied" && pause ? (
           <p className="text-muted-foreground px-4 py-3 text-sm">

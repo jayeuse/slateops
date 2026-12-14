@@ -305,6 +305,7 @@ export function BackupPanel({
         />
         <BackupDetail
           run={selected}
+          loading={maintenance.history.isPending && !failure && !page}
           hidden={phone && phoneView === "list"}
           phone={phone}
           headingRef={detailHeading}

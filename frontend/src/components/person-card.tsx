@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import {
   Popover,
   PopoverContent,
@@ -281,13 +282,7 @@ function BoundPersonCard({
           <LoadingRegion
             loading={!current}
             label="Loading person card…"
-            skeleton={
-              <div className="space-y-3">
-                <Skeleton className="size-14 rounded-full" />
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-4 w-48" />
-              </div>
-            }
+            skeleton={<PersonCardSkeleton />}
           >
             {current ? (
               <>
@@ -328,6 +323,49 @@ function BoundPersonCard({
         ) : null}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The person card body while the card reads: the real header and footer
+ * stay, the avatar row and contact rows hold skeleton slots at the real
+ * heights (labels real, values bars). No SkeletonAvatar 56 exists, so the
+ * 56px photo slot is a local circle.
+ */
+function PersonCardSkeleton({ seed = 3 }: { seed?: number }) {
+  return (
+    <div aria-hidden="true" className="min-w-0 space-y-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <Skeleton circle className="size-14 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <SkeletonText
+            size="body"
+            seed={seed}
+            width={skeletonWidth(seed, 0, 120, 200)}
+          />
+          <SkeletonText
+            size="label"
+            seed={seed + 1}
+            width={skeletonWidth(seed + 1, 0, 96, 152)}
+            className="mt-1"
+          />
+        </div>
+      </div>
+      <dl className="space-y-3">
+        {(["Email", "Phone", "Bio"] as const).map((label, index) => (
+          <div key={label}>
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd className="mt-1">
+              <SkeletonText
+                size="label"
+                seed={seed + 2 + index}
+                width={skeletonWidth(seed + 2 + index, 0, 96, 184)}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

@@ -20,11 +20,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   sessionLoadErrorMessage,
   type AccountSecurity,
 } from "../hooks/use-account-security";
+import { SessionsListSkeleton } from "./loading-skeletons";
 import { endSessionTitle, sessionRowWords } from "../domain/sessions";
 import type { SettingsRegion } from "../hooks/use-settings-region";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -51,12 +51,7 @@ export function Sessions({
       <LoadingRegion
         loading={sessions.loading}
         label="Loading active sessions…"
-        skeleton={
-          <div aria-hidden="true" className="grid gap-1">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        }
+        skeleton={<SessionsListSkeleton rows={3} />}
       >
         {sessions.error ? (
           <div className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs">

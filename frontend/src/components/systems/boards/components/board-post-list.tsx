@@ -37,8 +37,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SkeletonText } from "@/components/ui/skeleton-parts";
+import { PostListRowsSkeleton } from "./board-loading-skeletons";
 import { cn } from "@/lib/utils";
 import type { BoardPostPage } from "../adapters/board-posts-api";
 import { POST_STATE_LABELS, type PostListState } from "../domain/post-list";
@@ -306,12 +307,35 @@ export function BoardPostList({
         ) : null}
         {!page && loading ? (
           <div aria-hidden="true" className="flex flex-col">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="flex flex-col gap-2 border-b px-4 py-3">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-3 w-1/2" />
-              </div>
-            ))}
+            <PostListRowsSkeleton seed={31} />
+            <nav
+              aria-label="Post pages"
+              className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2"
+            >
+              <SkeletonText size="caption" width={96} />
+              <span className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={iconButton}
+                  disabled
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={iconButton}
+                  disabled
+                  aria-label="Next page"
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              </span>
+            </nav>
           </div>
         ) : null}
         {page && rows.length === 0 ? empty : null}

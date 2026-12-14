@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 
@@ -54,7 +55,20 @@ export function PersonFacts({
           {admin ? (
             "All departments"
           ) : !membership || membership.loading ? (
-            <span className="text-muted-foreground">Loading departments…</span>
+            <span
+              className="flex flex-wrap items-center gap-x-3 gap-y-1"
+              aria-hidden="true"
+            >
+              {[0, 1].map((mark) => (
+                <span
+                  key={mark}
+                  className="inline-flex min-w-0 items-center gap-2"
+                >
+                  <Skeleton className="size-2 shrink-0 rounded-xs" />
+                  <Skeleton className="h-4" style={{ width: 72 + mark * 24 }} />
+                </span>
+              ))}
+            </span>
           ) : departments.length ? (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {departments.map((department) => (

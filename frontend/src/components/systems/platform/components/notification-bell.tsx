@@ -29,6 +29,7 @@ import {
   NotificationItems,
   useNotificationCommands,
 } from "./notification-items";
+import { NotificationInboxSkeleton } from "./platform-loading-skeletons";
 import { apiErrorReference } from "@/lib/api-errors";
 
 export function NotificationBell({ accountId }: { accountId: string | null }) {
@@ -220,12 +221,10 @@ export function NotificationBell({ accountId }: { accountId: string | null }) {
           className="max-h-[min(32rem,60dvh)] overflow-y-auto"
           aria-busy={page.isFetching}
         >
-          {page.isFetching && !visiblePage && (
-            <p role="status" className="text-muted-foreground py-4 text-sm">
-              Loading notifications…
-            </p>
-          )}
-          {visiblePage?.items.length === 0 && (
+          {page.isPending && !visiblePage ? (
+            <NotificationInboxSkeleton rows={3} compact />
+          ) : null}
+          {visiblePage?.items.length === 0 && !page.isPending && (
             <p className="text-muted-foreground py-4 text-sm">
               No notifications yet.
             </p>

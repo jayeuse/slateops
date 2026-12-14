@@ -28,7 +28,11 @@ import {
 } from "../../shared/adapters/invalidation-events";
 import { useInvalidationRefresh } from "../../shared/adapters/use-invalidation-refresh";
 import { Skeleton } from "@/components/ui/skeleton";
-import { linkTabsListClass } from "@/components/ui/link-tabs";
+import {
+  linkTabsIndicatorClass,
+  linkTabsListClass,
+  linkTabsTriggerClass,
+} from "@/components/ui/link-tabs";
 import { cn } from "@/lib/utils";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
@@ -55,7 +59,17 @@ import {
   type BoardGanttParams,
 } from "./server-backed-board-gantt";
 import { BoardDirectory } from "./board-directory";
-import { BoardPageHeader, boardPageTitle } from "./board-page-header";
+import {
+  BoardPageHeader,
+  boardPageTitle,
+  BOARD_TABS,
+} from "./board-page-header";
+import {
+  CalendarBoardSkeleton,
+  GanttBoardSkeleton,
+  KanbanBoardSkeleton,
+  PostsBoardSkeleton,
+} from "./board-loading-skeletons";
 import { BoardEmpty, ConfirmAction } from "./ui";
 import {
   BOARD_UNAVAILABLE,
@@ -84,27 +98,60 @@ const MY_CALENDAR_DRAFT = "my-calendar";
 
 function BoardsLoadingHeader({
   placeholders = true,
+  section = "posts",
 }: {
   placeholders?: boolean;
+  /** The tab the link names; Posts when it names none. */
+  section?: BoardSection;
 }) {
   return (
     <div className="slim-ui shrink-0">
       <PageHeader
         className="mb-3"
         title="Boards"
+        titleLoading={placeholders}
         description={
           placeholders ? (
-            <span
-              aria-hidden="true"
-              className="bg-foreground/10 inline-block h-4 w-48 animate-pulse rounded-lg align-middle motion-reduce:animate-none"
-            />
+            <span aria-hidden="true" className="inline-block align-middle">
+              <Skeleton className="h-5 w-48 rounded-lg" />
+            </span>
           ) : undefined
         }
       />
       {placeholders ? (
-        <div aria-hidden="true" className={cn(linkTabsListClass, "mb-3")}>
-          <span className="min-h-11 w-40 xl:min-h-7" />
-        </div>
+        <nav
+          aria-label="Board views"
+          data-slot="tabs-list"
+          className={cn(linkTabsListClass, "mb-3")}
+        >
+          {BOARD_TABS.map((tab) => {
+            // The link names the tab (Posts by default); the board is unknown, so the
+            // rail is real but inert until the board arrives.
+            const current = tab.id === section;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled
+                aria-current={current ? "page" : undefined}
+                data-slot="tabs-trigger"
+                data-active={current ? "" : undefined}
+                className={linkTabsTriggerClass}
+              >
+                {current ? (
+                  <span
+                    aria-hidden="true"
+                    data-slot="tabs-indicator"
+                    className={linkTabsIndicatorClass}
+                  />
+                ) : null}
+                <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
       ) : null}
     </div>
   );
@@ -112,22 +159,13 @@ function BoardsLoadingHeader({
 
 /**
  * Matches the section a loaded Board opens on: the section in the link when
- * there is one, otherwise Posts.
+ * there is one, otherwise Posts. Each branch mirrors its tab's own skeleton.
  */
 function BoardsSkeleton({ section }: { section: BoardSection | null }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <Skeleton className="h-11 w-48" />
-      {section === "calendar" || section === "kanban" || section === "gantt" ? (
-        <Skeleton className="rounded-container h-[28rem]" />
-      ) : (
-        <div className="flex min-w-0 flex-col gap-4">
-          <Skeleton className="rounded-container h-32" />
-          <Skeleton className="rounded-container h-32" />
-        </div>
-      )}
-    </div>
-  );
+  if (section === "kanban") return <KanbanBoardSkeleton />;
+  if (section === "gantt") return <GanttBoardSkeleton />;
+  if (section === "calendar") return <CalendarBoardSkeleton />;
+  return <PostsBoardSkeleton />;
 }
 
 function ServerBackedBoardsLoading() {
@@ -546,7 +584,7 @@ function ServerBackedBoardsContent() {
           primary={<div ref={setPrimarySlot} className="contents" />}
         />
       ) : (
-        <BoardsLoadingHeader placeholders={loading} />
+        <BoardsLoadingHeader placeholders={loading} section={section} />
       )}
       {createDialog}
       {board && canManage && (
@@ -671,7 +709,11 @@ function ServerBackedBoardsContent() {
             )}
 
             {section === "gantt" ? (
-              <EditionGate feature="gantt">
+              <EditionGate
+                feature="gantt"
+                pending={<GanttBoardSkeleton />}
+                pendingLabel="Loading the Gantt chart…"
+              >
                 <ServerBackedBoardGantt
                   key={board.id}
                   board={board}

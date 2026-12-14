@@ -72,6 +72,10 @@ import {
   type ReportFilterDraft,
   type ReportViewSource,
 } from "./report-draft";
+import {
+  CheckRowsSkeleton,
+  SelectShellSkeleton,
+} from "./openview-sheet-skeletons";
 import { useErrorText } from "@/lib/use-error-text";
 import { readsExact } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
@@ -564,9 +568,15 @@ export function ReportRecipeEditor({
                   </Alert>
                 ) : null}
                 {fieldsLoading && moduleFields.length === 0 ? (
-                  <p role="status" className="text-muted-foreground text-sm">
-                    Loading fields…
-                  </p>
+                  <>
+                    <span role="status" className="sr-only">
+                      Loading fields…
+                    </span>
+                    <CheckRowsSkeleton
+                      rows={4}
+                      rowClassName="flex min-h-11 flex-row items-center gap-3 xl:min-h-9"
+                    />
+                  </>
                 ) : null}
                 {!fieldsLoading &&
                 draft.moduleId &&
@@ -702,12 +712,12 @@ export function ReportRecipeEditor({
                         </FieldDescription>
                       </Field>
                       {assignableUsers.isFetching ? (
-                        <p
-                          role="status"
-                          className="text-muted-foreground text-sm"
-                        >
-                          Loading eligible people…
-                        </p>
+                        <>
+                          <span role="status" className="sr-only">
+                            Loading eligible people…
+                          </span>
+                          <SelectShellSkeleton />
+                        </>
                       ) : null}
                       {assignableUsers.isError ? (
                         <div className="flex flex-wrap items-center gap-2">

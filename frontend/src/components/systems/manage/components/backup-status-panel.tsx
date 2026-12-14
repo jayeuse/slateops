@@ -12,6 +12,7 @@ import type { useManageMaintenance } from "../state/controller";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useBackupPause } from "./backup-pause-note";
+import { FactRowsSkeleton } from "./manage-loading-skeletons";
 
 type Maintenance = ReturnType<typeof useManageMaintenance>;
 
@@ -150,9 +151,16 @@ export function BackupStatusPanel({
           </Alert>
         </div>
       ) : (
-        <p role="status" className="text-muted-foreground px-4 py-3 text-sm">
-          Loading backup status…
-        </p>
+        <div className="px-4 py-2">
+          <span role="status" className="sr-only">
+            Loading backup status…
+          </span>
+          <FactRowsSkeleton
+            labels={["Schedule", "Last good backup", "Service", "Queue"]}
+            seed={231}
+            rowClassName="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3 py-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
+          />
+        </div>
       )}
     </section>
   );

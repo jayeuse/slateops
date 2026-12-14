@@ -12,7 +12,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, Settings2, UserRoundPlus, UsersRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Empty,
   EmptyContent,
@@ -57,7 +56,7 @@ import {
 import type { AccessDirectoryUser } from "../state/api";
 import { AccessHeaderActions } from "./access-header-actions";
 import { AccessToolbar } from "./access-toolbar";
-import { TableSkeleton } from "./table-skeleton";
+import { PeopleTableSkeleton } from "./table-skeleton";
 import { hasKeptInvitation, InvitePersonDialog } from "./invite-person-dialog";
 import {
   hasKeptInvitationSettings,
@@ -425,22 +424,23 @@ export function PeopleView() {
         People directory
       </h2>
       <AccessHeaderActions>
-        <Button
-          variant="outline"
-          className="min-h-11"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <Settings2 aria-hidden="true" />
-          Invitation settings
-        </Button>
-        <DisabledReason
-          reason={rows === null ? "Wait for the people to load." : null}
-        >
-          <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
-            <UserRoundPlus aria-hidden="true" />
-            Invite person
-          </Button>
-        </DisabledReason>
+        {/* Actions appear with the people: a loading header holds data bars only. */}
+        {rows === null ? null : (
+          <>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <Settings2 aria-hidden="true" />
+              Invitation settings
+            </Button>
+            <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
+              <UserRoundPlus aria-hidden="true" />
+              Invite person
+            </Button>
+          </>
+        )}
       </AccessHeaderActions>
       <AccessToolbar
         searchLabel="Search people"
@@ -482,7 +482,7 @@ export function PeopleView() {
       <LoadingRegion
         loading={loading}
         label="Loading people…"
-        skeleton={<TableSkeleton columns={columns.length} />}
+        skeleton={<PeopleTableSkeleton columns={columns} />}
         className="access-fill"
       >
         {page.items.length === 0 ? (

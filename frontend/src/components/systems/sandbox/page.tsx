@@ -17,7 +17,6 @@ import { reportDone, reportError, reportUndoable } from "@/lib/feedback";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceNavigationGuard } from "@/components/workspace-navigation-guard";
 import {
   accessNavigationFor,
@@ -42,10 +41,7 @@ import {
 } from "./domain/document";
 import type { SandboxOrganizationTemplate } from "./domain/templates";
 import { sandboxIssueDestination } from "./domain/issue-destination";
-import {
-  SANDBOX_WORKBENCH_DEFAULT_WIDTH,
-  clearSandboxViewPreferences,
-} from "./helpers/view-preferences";
+import { clearSandboxViewPreferences } from "./helpers/view-preferences";
 import { sandboxWorkInProgress } from "./helpers/work-in-progress";
 import { Designer } from "./components/designer";
 import {
@@ -97,6 +93,10 @@ import { DISCARD_CHECKPOINT } from "./domain/version-history";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { ReviewPublishDialog } from "./components/review-publish-dialog";
 import { withSetupItem } from "./domain/department-setup";
+import {
+  SandboxBuildSkeleton,
+  SandboxHistorySkeleton,
+} from "./components/sandbox-skeletons";
 import { SandboxHeaderActions } from "./components/sandbox-header-actions";
 import {
   SandboxHistoryButtons,
@@ -265,61 +265,13 @@ const sandboxPanelClass =
   "slim-ui relative xl:min-h-0 xl:flex-1 xl:overflow-y-auto";
 
 /**
- * The Build canvas and its properties panel (phones and tablets: the pane
- * tabs over the canvas), or one panel for the other sections, then the
- * footer line.
+ * The Build canvas and Properties, or the History timeline and detail, while
+ * the first load is on its way. Chrome (pane tabs, toolbars, search boxes,
+ * filter chips, buttons, section titles) renders as the real component,
+ * disabled; only fetched data is a silhouette.
  */
 function SandboxSkeleton({ build }: { build: boolean }) {
-  return (
-    <>
-      {build ? (
-        <div className="flex flex-col gap-3 xl:min-h-0 xl:flex-1">
-          <Skeleton className="h-13 w-full xl:hidden" />
-          <div className="sandbox-ui border-card-edge bg-card shadow-card rounded-container flex overflow-hidden border xl:min-h-0 xl:flex-1">
-            <div className="border-border flex min-w-0 flex-1 flex-col xl:border-r">
-              <div className="flex items-center gap-2 border-b px-4 py-1">
-                <Skeleton className="hidden h-4 w-24 sm:block" />
-                <div className="flex flex-1 items-center gap-1 py-1">
-                  <Skeleton className="size-11" />
-                  <Skeleton className="h-4 w-12" />
-                  <Skeleton className="size-11" />
-                  <Skeleton className="h-11 w-16" />
-                  <Skeleton className="h-11 w-16" />
-                </div>
-              </div>
-              <div className="flex h-[420px] flex-wrap content-start gap-6 overflow-hidden p-6 xl:h-auto xl:min-h-0 xl:flex-1">
-                <Skeleton className="rounded-container h-36 w-56" />
-                <Skeleton className="rounded-container h-36 w-56" />
-                <Skeleton className="rounded-container h-36 w-56" />
-              </div>
-            </div>
-            <div className="bg-border hidden w-px shrink-0 xl:block" />
-            <div
-              className="hidden shrink-0 flex-col gap-4 p-4 xl:flex"
-              style={{ width: SANDBOX_WORKBENCH_DEFAULT_WIDTH }}
-            >
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-5 w-32" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="border-card-edge bg-card shadow-card rounded-container flex flex-col gap-4 overflow-hidden border p-4 xl:min-h-0 xl:flex-1">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-3/4" />
-        </div>
-      )}
-      <div className="border-border flex justify-between gap-2 border-t pt-3">
-        <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-4 w-12" />
-      </div>
-    </>
-  );
+  return build ? <SandboxBuildSkeleton /> : <SandboxHistorySkeleton />;
 }
 
 /**

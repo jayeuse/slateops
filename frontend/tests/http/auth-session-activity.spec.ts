@@ -192,6 +192,9 @@ test("trusted activity keeps a workspace usable beyond its original 15-minute de
           })
           .toBeGreaterThan(renewalsBefore),
       ]);
+    // The results skeleton, once shown, holds its 300ms minimum on this fake
+    // clock before the rows replace it.
+    await page.clock.runFor(300);
     // A protected fetch can first refuse expired access. Wait for its accepted
     // retry while progressing query notification timers within normal timeout.
     await Promise.all([
@@ -307,7 +310,8 @@ test("an API request sharing a pending activity probe still refreshes a live ses
     probe.release();
   }
   await retriedSearch;
-  await page.clock.runFor(1);
+  // The results skeleton holds its 300ms minimum on this fake clock.
+  await page.clock.runFor(300);
   await expect(
     page.getByText("Concurrent protected search result", { exact: true }),
   ).toBeVisible();

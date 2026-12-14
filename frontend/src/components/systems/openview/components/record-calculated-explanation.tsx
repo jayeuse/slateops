@@ -23,6 +23,7 @@ import {
 } from "../domain/record-display";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import { CalculatedDetailsSkeleton } from "./openview-skeletons";
 
 function isCalculatedInRepair(
   field: Pick<OpenViewDataSourceField, "type" | "config">,
@@ -129,6 +130,8 @@ export type RecordCalculatedSectionProps = {
   region: WorkspaceRegion | undefined;
   details?: RecordCalculatedResponse | null;
   detailsError?: boolean;
+  /** The details read is still on its way; its words keep their space. */
+  detailsLoading?: boolean;
   onRetryDetails?: () => void;
 };
 
@@ -145,6 +148,7 @@ export function RecordCalculatedSection({
   region,
   details = null,
   detailsError = false,
+  detailsLoading = false,
   onRetryDetails,
 }: RecordCalculatedSectionProps) {
   if (calculatedFields.length === 0) return null;
@@ -233,6 +237,8 @@ export function RecordCalculatedSection({
                       <p className="text-muted-foreground text-xs tabular-nums">
                         = {words}
                       </p>
+                    ) : detailsLoading ? (
+                      <CalculatedDetailsSkeleton />
                     ) : null}
                     {linkedGroups.map((link) => (
                       <div key={link.linkId} className="flex flex-col gap-1">
@@ -296,6 +302,7 @@ export function LiveRecordCalculatedSection(
       {...props}
       details={query.data ?? null}
       detailsError={query.isError}
+      detailsLoading={query.isPending && !query.data}
       onRetryDetails={() => setRetryCount((count) => count + 1)}
     />
   );

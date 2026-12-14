@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { PaginationControls } from "@/components/ui/pagination-controls";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
@@ -26,6 +25,7 @@ import {
   type PeriodRow,
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
+import { TimelineRowsSkeleton } from "./manage-loading-skeletons";
 
 /** A page after the first: "idle" once shown, or why it is not shown yet. */
 export type PeriodPage = "idle" | "loading" | { failed: string | undefined };
@@ -171,13 +171,7 @@ export function TimelineView({
       <LoadingRegion
         loading={state.kind === "loading"}
         label="Loading the last 30 days…"
-        skeleton={
-          <div aria-hidden="true" className="grid gap-1">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        }
+        skeleton={<TimelineRowsSkeleton />}
       >
         {state.kind === "error" ? (
           <div className={errorBlockClassName}>

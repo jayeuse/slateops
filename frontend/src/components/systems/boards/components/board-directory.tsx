@@ -16,7 +16,6 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
@@ -36,6 +35,7 @@ import {
 import { tintRowClassName } from "@/components/systems/access/components/row-open-button";
 import { cn } from "@/lib/utils";
 import { BoardLevelChip } from "./board-page-header";
+import { DirectoryRowsSkeleton } from "./board-loading-skeletons";
 import { BoardEmpty } from "./ui";
 import { apiErrorReference } from "@/lib/api-errors";
 
@@ -177,13 +177,7 @@ export function BoardDirectory({
         loading={read.isPending}
         label="Loading boards…"
         className="flex min-w-0 flex-col *:flex *:min-w-0 *:flex-col *:gap-3 xl:min-h-0 xl:flex-1 xl:*:min-h-0 xl:*:flex-1"
-        skeleton={
-          <div className="bg-card border-card-edge shadow-card rounded-container flex flex-col gap-px overflow-hidden border">
-            {[0, 1, 2, 3].map((row) => (
-              <Skeleton key={row} className="h-10" />
-            ))}
-          </div>
-        }
+        skeleton={<DirectoryRowsSkeleton />}
       >
         {read.isError && !read.data ? (
           <Alert

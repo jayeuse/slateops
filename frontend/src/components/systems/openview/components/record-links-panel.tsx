@@ -51,6 +51,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   Table,
   TableBody,
@@ -67,6 +68,7 @@ import {
   useOpenViewDepartmentNames,
   useOpenViewSource,
 } from "../hooks/use-openview-catalog";
+import { LinksPanelSkeleton } from "./openview-skeletons";
 
 const SEARCHABLE = new Set(["text", "long_text", "email", "url", "select"]);
 
@@ -1360,9 +1362,20 @@ export function RecordLinksPanel({
 
   if (fields.isPending || links.isPending)
     return (
-      <p role="status" className="text-muted-foreground py-4 text-sm">
-        Loading linked records…
-      </p>
+      <LoadingRegion
+        loading
+        label="Loading linked records…"
+        className="min-w-0"
+        skeleton={
+          <LinksPanelSkeleton
+            fieldNames={
+              fields.data ? fieldItems.map((field) => field.name) : undefined
+            }
+            showLinkedFrom={Boolean(fields.data) && fieldItems.length === 0}
+            showActions={canWrite && !record.isDeleted}
+          />
+        }
+      />
     );
   if (fields.isError || links.isError)
     return (

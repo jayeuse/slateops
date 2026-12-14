@@ -221,6 +221,12 @@
      bg-tint-selected), so the step is the same on every base. */
   --tint-hover: 10%;
   --tint-selected: 18%;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #dddfe1;
+  --skeleton-highlight: #e8eaec;
+  --skeleton-well-base: #cdd0d4;
+  --skeleton-well-highlight: #d6d9dd;
 }
 
 .dark,
@@ -295,6 +301,12 @@
   --canvas-grid-major: color-mix(in srgb, #525252 55%, transparent);
   --tint-hover: 9%;
   --tint-selected: 14%;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #363636;
+  --skeleton-highlight: #454545;
+  --skeleton-well-base: #232323;
+  --skeleton-well-highlight: #2a2a2a;
 }
 
 @theme inline {
@@ -1460,6 +1472,21 @@ html[data-density="spacious"]
   border-bottom-color: var(--rule-strong);
   opacity: 1;
 }
+/* A loading placeholder is not a disabled field: its edge matches the loaded
+   field's solid resting edge, so the field does not change style on load. */
+:root:not([data-theme])
+  .slim-ui
+  :is(
+    [data-slot="input"],
+    [data-slot="select"],
+    [data-slot="native-select"],
+    [data-slot="textarea"],
+    button[role="combobox"],
+    input[role="combobox"]
+  ):disabled[data-skeleton-field] {
+  border-bottom-style: solid;
+  border-bottom-color: var(--ink-muted);
+}
 /* A disabled select reads like a disabled input: no faded wrapper. */
 :root:not([data-theme])
   .slim-ui
@@ -1560,4 +1587,56 @@ html {
 
 [data-skin="canvas-frame"] .rounded {
   border-radius: calc(0.25rem / var(--device-text-scale));
+}
+
+/* Loading placeholders (react-loading-skeleton). The SkeletonTheme in the root
+   layout wires the --skeleton-* tokens; a recessed track sets
+   data-skeleton-well and its bars take the well pair. The Appearance Reduce
+   motion switch stops the sheen (the library handles the device setting). */
+[data-skeleton-well] {
+  --skeleton-base: var(--skeleton-well-base);
+  --skeleton-highlight: var(--skeleton-well-highlight);
+}
+[data-slot="skeleton"] .react-loading-skeleton {
+  vertical-align: top;
+}
+/* The library puts its own span between the wrapper and the bar; the bar's
+   border-radius: inherit would stop there and draw a square slab. */
+[data-slot="skeleton"] > span {
+  border-radius: inherit;
+}
+/* One sweep for the whole screen, not one per bar: the library moves each
+   bar's sheen across its own width, so bars of different widths shimmer out
+   of step and the page looks mottled. A viewport-fixed gradient gives every
+   bar the same slice of one band, as the platforms people already know do. */
+[data-slot="skeleton"] .react-loading-skeleton::after {
+  transform: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-highlight) 50%,
+    transparent 100%
+  );
+  background-size: 40vw 100vh;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation-name: skeleton-sweep;
+  animation-duration: 1.8s;
+  animation-timing-function: linear;
+}
+@keyframes skeleton-sweep {
+  from {
+    background-position: -40vw 0;
+  }
+  to {
+    background-position: 100vw 0;
+  }
+}
+[data-motion="reduced"] .react-loading-skeleton {
+  --pseudo-element-display: none;
+}
+@media (forced-colors: active) {
+  .react-loading-skeleton {
+    forced-color-adjust: none;
+  }
 }

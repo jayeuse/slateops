@@ -37,6 +37,7 @@ import {
 } from "../state/lifecycle-api";
 import { useErrorText } from "@/lib/use-error-text";
 import { ChangeGroup } from "./publish-change-groups";
+import { LifecycleReviewSkeleton } from "./sandbox-skeletons";
 
 const CHANNEL_NOUNS = ["channel", "channels"] as const;
 
@@ -248,7 +249,12 @@ export function SandboxLifecycleDialog({
             {error}
           </Alert>
         ) : null}
-        {busy === "review" ? <p role="status">Preparing review…</p> : null}
+        {busy === "review" ? (
+          <div role="status" className="grid gap-3">
+            <p className="text-muted-foreground text-sm">Preparing review…</p>
+            <LifecycleReviewSkeleton operation={operation} seed={3} />
+          </div>
+        ) : null}
         {preview &&
         operation === "purge" &&
         "last_successful_backup_at" in preview ? (

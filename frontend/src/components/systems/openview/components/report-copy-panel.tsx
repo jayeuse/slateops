@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ReportCopySkeleton } from "./openview-sheet-skeletons";
 import {
   downloadOpenViewReportRunCsv,
   getOpenViewReportRun,
@@ -95,14 +95,7 @@ function printCopy(printWindow: Window, csv: string, title: string): void {
 }
 
 function CopySkeleton() {
-  return (
-    <div className="p-4">
-      <Skeleton className="mb-3 h-5 w-1/3" />
-      <Skeleton className="mb-2 h-8 w-full" />
-      <Skeleton className="mb-2 h-8 w-full" />
-      <Skeleton className="h-8 w-2/3" />
-    </div>
-  );
+  return <ReportCopySkeleton />;
 }
 
 function CopyRows({

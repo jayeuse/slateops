@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { skeletonWidth } from "@/components/ui/skeleton-parts";
 import { toast } from "@/components/ui/toast";
 import { TablePagination } from "@/components/ui/table-pagination";
 
@@ -144,7 +145,32 @@ export function PersonSessions({
         <LoadingRegion
           loading={sessions.isPending}
           label="Loading sessions…"
-          skeleton={<Skeleton className="h-20 w-full" />}
+          skeleton={
+            <ul
+              aria-hidden="true"
+              className="divide-border rounded-concentric bg-popover divide-y border px-4 shadow-xs"
+            >
+              {Array.from({ length: 2 }, (_, row) => (
+                <li
+                  key={row}
+                  className="flex min-w-0 flex-col justify-center gap-2 py-3"
+                >
+                  <Skeleton
+                    className="h-4"
+                    style={{ width: skeletonWidth(7, row, 120, 200) }}
+                  />
+                  <Skeleton
+                    className="h-4"
+                    style={{ width: skeletonWidth(8, row, 140, 240) }}
+                  />
+                  <Skeleton
+                    className="h-4"
+                    style={{ width: skeletonWidth(9, row, 160, 260) }}
+                  />
+                </li>
+              ))}
+            </ul>
+          }
         >
           {items.length === 0 ? (
             <p className="text-muted-foreground rounded-lg border p-4 text-sm">

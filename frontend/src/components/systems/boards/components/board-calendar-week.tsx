@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { isWeekend } from "../domain/calendar-dates";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../domain/calendar-week-layout";
 import {
   CalendarChip,
+  SkeletonCalendarChip,
   chipClass,
   colorStyle,
   dayLabel,
@@ -26,6 +28,7 @@ import {
   type CalendarInfo,
   type OpenCalendarItem,
 } from "./board-calendar-chips";
+import { SKELETON_CALENDAR_ID } from "./board-loading-skeletons";
 import { BoardCalendarDayList } from "./board-calendar-month";
 
 /** One hour is 48px tall. */
@@ -123,28 +126,47 @@ export function BoardCalendarWeek({
         >
           All day
         </span>
-        {lanes.map((lane) => (
-          <CalendarChip
-            key={lane.item.key}
-            item={lane.item}
-            calendar={calendars.get(lane.item.calendarId)}
-            region={region}
-            bar={lane.item.kind === "event"}
-            lines={lane.lines}
-            continuesBefore={lane.continuesBefore}
-            continuesAfter={lane.continuesAfter}
-            onOpen={onOpen}
-            className={cn(
-              "mx-[3px]",
-              lane.continuesBefore && "ml-0",
-              lane.continuesAfter && "mr-0",
-            )}
-            style={{
-              gridColumn: `${lane.start + 2} / ${lane.end + 3}`,
-              gridRow: lane.lane + 1,
-            }}
-          />
-        ))}
+        {lanes.map((lane) =>
+          lane.item.calendarId === SKELETON_CALENDAR_ID ? (
+            <SkeletonCalendarChip
+              key={lane.item.key}
+              bar
+              lines={lane.lines}
+              continuesBefore={lane.continuesBefore}
+              continuesAfter={lane.continuesAfter}
+              className={cn(
+                "mx-[3px]",
+                lane.continuesBefore && "ml-0",
+                lane.continuesAfter && "mr-0",
+              )}
+              style={{
+                gridColumn: `${lane.start + 2} / ${lane.end + 3}`,
+                gridRow: lane.lane + 1,
+              }}
+            />
+          ) : (
+            <CalendarChip
+              key={lane.item.key}
+              item={lane.item}
+              calendar={calendars.get(lane.item.calendarId)}
+              region={region}
+              bar={lane.item.kind === "event"}
+              lines={lane.lines}
+              continuesBefore={lane.continuesBefore}
+              continuesAfter={lane.continuesAfter}
+              onOpen={onOpen}
+              className={cn(
+                "mx-[3px]",
+                lane.continuesBefore && "ml-0",
+                lane.continuesAfter && "mr-0",
+              )}
+              style={{
+                gridColumn: `${lane.start + 2} / ${lane.end + 3}`,
+                gridRow: lane.lane + 1,
+              }}
+            />
+          ),
+        )}
       </div>
       <div
         ref={bodyRef}
@@ -230,6 +252,22 @@ function DayColumn({
         const start = Math.max(first, Math.min(last - 15, segment.start));
         const end = Math.min(last, Math.max(start + 15, segment.end));
         const calendar = calendars.get(item.calendarId);
+        if (item.calendarId === SKELETON_CALENDAR_ID)
+          return (
+            <span
+              key={item.key}
+              aria-hidden="true"
+              style={{
+                top: minuteTop(start),
+                height: Math.max(22, ((end - start) / 60) * HOUR - 2),
+                left: `calc(${(column / columns) * 100}% + 3px)`,
+                width: `calc(${100 / columns}% - 6px)`,
+              }}
+              className="absolute flex-col gap-0 rounded-sm bg-[color-mix(in_oklab,var(--cal)_22%,var(--card))] px-2 py-1 pl-3"
+            >
+              <Skeleton className="h-full min-h-4 w-full rounded-xs" />
+            </span>
+          );
         return (
           <button
             key={item.key}
@@ -283,6 +321,7 @@ export function BoardCalendarPhoneWeek({
   days,
   today,
   items,
+  skeleton = false,
   calendars,
   region,
   selected,
@@ -291,6 +330,8 @@ export function BoardCalendarPhoneWeek({
 }: Omit<WeekProps, "label" | "nowMinute"> & {
   selected: string;
   onSelect: (date: string) => void;
+  /** The reads are pending: the day list falls back to skeleton rows. */
+  skeleton?: boolean;
 }) {
   return (
     <>
@@ -350,6 +391,7 @@ export function BoardCalendarPhoneWeek({
         date={selected}
         today={today}
         items={itemsOnDay(items, selected)}
+        skeleton={skeleton}
         calendars={calendars}
         region={region}
         onOpen={onOpen}

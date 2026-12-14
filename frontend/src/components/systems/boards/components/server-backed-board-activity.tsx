@@ -14,6 +14,7 @@ import {
   boardActivitySentence,
   boardActivityTime,
 } from "../domain/board-settings";
+import { ActivityFeedSkeleton } from "./board-loading-skeletons";
 import { useServerBoardActivity } from "../hooks/use-server-board-activity";
 
 const PAGE_SIZE = 25;
@@ -139,9 +140,7 @@ export function ServerBackedBoardActivity({
       {page ? (
         <ServerBoardActivityDisplay page={page} region={region} />
       ) : state.status === "loading" ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading activity…
-        </p>
+        <ActivityFeedSkeleton />
       ) : null}
       {page && (page.pagination.total > PAGE_SIZE || offset > 0) ? (
         <TablePagination

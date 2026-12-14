@@ -47,6 +47,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardLoadingGrid } from "./openview-skeletons";
 import { Select } from "@/components/ui/select";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import {
@@ -645,53 +646,62 @@ export default function ServerBackedDashboards() {
   });
   const hasArchived = (archivedList.data?.items.length ?? 0) > 0;
 
-  const headerActions =
-    edit || !shown ? null : (
-      <>
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          onClick={refreshAll}
-        >
-          <RefreshCw aria-hidden="true" />
-          Refresh
-        </Button>
-        <DashboardMenu
-          canManage={canManage}
-          isHome={isHome}
-          others={resource.others}
-          home={resource.home}
-          shown={shown}
-          departmentId={effectiveDepartmentId}
-          onSettings={() => setSettingsOpen(true)}
-          onArchive={() => setArchiveOpen(true)}
-          onArchived={() => setArchivedOpen(true)}
-          onOpen={(id) =>
-            router.push(
-              serializeOpenViewUrl({
-                section: "dashboards",
-                department: effectiveDepartmentId,
-                dashboard: id === resource.home?.id ? undefined : id,
-              }) as Route,
-              { scroll: false },
-            )
-          }
-        />
-        {canManage && isHome ? (
-          <DisabledReason stable reason={editReason}>
-            <Button
-              type="button"
-              className="min-h-11"
-              onClick={() => startEdit(shown)}
-            >
-              <LayoutGrid aria-hidden="true" />
-              Edit layout
-            </Button>
-          </DisabledReason>
-        ) : null}
-      </>
-    );
+  // While the dashboard is unknown the header shows data placeholders only:
+  // no title, no actions.
+  const headerLoading = !shown && !edit && resource.loading;
+  const headerActions = edit ? null : !shown ? (
+    headerLoading ? null : (
+      <Button type="button" variant="ghost" className="min-h-11" disabled>
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </Button>
+    )
+  ) : (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        className="min-h-11"
+        onClick={refreshAll}
+      >
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </Button>
+      <DashboardMenu
+        canManage={canManage}
+        isHome={isHome}
+        others={resource.others}
+        home={resource.home}
+        shown={shown}
+        departmentId={effectiveDepartmentId}
+        onSettings={() => setSettingsOpen(true)}
+        onArchive={() => setArchiveOpen(true)}
+        onArchived={() => setArchivedOpen(true)}
+        onOpen={(id) =>
+          router.push(
+            serializeOpenViewUrl({
+              section: "dashboards",
+              department: effectiveDepartmentId,
+              dashboard: id === resource.home?.id ? undefined : id,
+            }) as Route,
+            { scroll: false },
+          )
+        }
+      />
+      {canManage && isHome ? (
+        <DisabledReason stable reason={editReason}>
+          <Button
+            type="button"
+            className="min-h-11"
+            onClick={() => startEdit(shown)}
+          >
+            <LayoutGrid aria-hidden="true" />
+            Edit layout
+          </Button>
+        </DisabledReason>
+      ) : null}
+    </>
+  );
 
   if (accessDenied)
     return (
@@ -715,8 +725,15 @@ export default function ServerBackedDashboards() {
       <div className="shrink-0">
         <PageHeader
           title={title}
+          titleLoading={headerLoading}
           description={
-            meta ? <span className="tabular-nums">{meta}</span> : undefined
+            meta ? (
+              <span className="tabular-nums">{meta}</span>
+            ) : !shown && !edit ? (
+              <span aria-hidden="true" className="tabular-nums">
+                <Skeleton className="h-5 w-72 max-w-full" />
+              </span>
+            ) : undefined
           }
           actions={headerActions}
         />
@@ -902,20 +919,7 @@ export default function ServerBackedDashboards() {
           loading
           label="Loading the dashboard…"
           className="flex min-h-0 flex-col xl:flex-1 [&>div]:xl:flex-1"
-          skeleton={
-            <div className="grid h-full grid-cols-4 grid-rows-[repeat(5,7rem)] gap-3 max-md:flex max-md:flex-col xl:grid-rows-[repeat(5,minmax(7rem,1fr))]">
-              {PRESETS[0].spaces.map((space) => (
-                <Skeleton
-                  key={`${space.placement.column}-${space.placement.row}`}
-                  style={{
-                    gridColumn: `${space.placement.column + 1} / span ${space.placement.columnSpan}`,
-                    gridRow: `${space.placement.row + 1} / span ${space.placement.rowSpan}`,
-                  }}
-                  className="rounded-container max-md:h-32"
-                />
-              ))}
-            </div>
-          }
+          skeleton={<DashboardLoadingGrid />}
         />
       ) : noDashboard && !effectiveDepartmentId && readable?.length === 0 ? (
         <section className="flex flex-col gap-1 py-6">

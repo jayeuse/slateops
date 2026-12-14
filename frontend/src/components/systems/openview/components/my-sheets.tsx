@@ -8,7 +8,6 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
@@ -33,6 +32,7 @@ import {
   sheetRowsWords,
   sheetShortDate,
 } from "./sheet-display";
+import { SheetTableSkeleton } from "./openview-sheet-skeletons";
 
 // docs/specs/sheets.md P4 and Screens 7: the sheets a person owns and the
 // sheets shared with them. Users read "sheet" only (P7).
@@ -93,13 +93,21 @@ const deletedColumns = [
   ["Actions", "w-[18%]"],
 ] as const;
 
-function TableSkeleton() {
-  return (
-    <div className="flex flex-col gap-3 p-4">
-      {[0, 1, 2, 3].map((row) => (
-        <Skeleton key={row} className="h-6 w-full" />
-      ))}
-    </div>
+function TableSkeleton({ deleted }: { deleted: boolean }) {
+  return deleted ? (
+    <SheetTableSkeleton
+      label="Sheets"
+      columns={deletedColumns}
+      cells={["name", "text", "text", "empty"]}
+      grid="34fr 32fr 16fr 18fr"
+    />
+  ) : (
+    <SheetTableSkeleton
+      label="Sheets"
+      columns={liveColumns}
+      cells={["name", "text", "text", "text", "number", "text"]}
+      grid="24fr 22fr 18fr 14fr 8fr 14fr"
+    />
   );
 }
 
@@ -259,7 +267,7 @@ export function MySheets() {
           <LoadingRegion
             loading={read.isPending}
             label="Loading your sheets…"
-            skeleton={<TableSkeleton />}
+            skeleton={<TableSkeleton deleted={isDeleted} />}
             className="min-h-0 flex-1 overflow-auto"
           >
             <div className="hidden md:block">

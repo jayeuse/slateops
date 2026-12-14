@@ -120,6 +120,12 @@
   --sr-tape: #1c1e21;
   --sr-tape-ink: #ffffff;
   --sr-wall: #e6e5e0;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #e0e0de;
+  --skeleton-highlight: #eaeae8;
+  --skeleton-well-base: #d9d9d6;
+  --skeleton-well-highlight: #e2e2de;
 }
 
 .dark[data-theme="stockroom"],
@@ -232,6 +238,12 @@
   --sr-tape: #ecedea;
   --sr-tape-ink: #16181b;
   --sr-wall: #16181b;
+  /* Loading placeholders: bar and sheen on a card or popover; the well pair
+     is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
+  --skeleton-base: #393c3e;
+  --skeleton-highlight: #474a4c;
+  --skeleton-well-base: #262829;
+  --skeleton-well-highlight: #2d3033;
 }
 
 /* Motion: heavy steel, like a drawer on runners, with a long slow-down. */

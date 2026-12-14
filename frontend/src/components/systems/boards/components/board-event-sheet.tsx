@@ -20,6 +20,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { PersonCardPopover } from "@/components/person-card";
+import { EventSheetSkeleton } from "./board-loading-skeletons";
 import { reportDone, reportError } from "@/lib/feedback";
 import type { BoardEvent } from "../adapters/board-events-api";
 import { HydratedBoardAttachments } from "./server-backed-board-attachments";
@@ -336,6 +337,8 @@ export function BoardEventSheet({
                 Retry
               </Button>
             </Alert>
+          ) : state.status === "loading" ? (
+            <EventSheetSkeleton />
           ) : null}
         </div>
       </SheetContent>

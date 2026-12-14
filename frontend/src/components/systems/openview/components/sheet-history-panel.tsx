@@ -10,7 +10,6 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { ApiError } from "@/lib/api";
 import { formatWorkspaceDateTime } from "@/lib/date-time";
@@ -20,13 +19,13 @@ import {
   type WorksheetDetail,
   type WorksheetRevision,
 } from "../adapters/worksheets-api";
-import {
-  cellView,
-  gridColumns,
-  type GridColumn,
-  type GridFormat,
-} from "../domain/sheet-grid";
-import { usePersonName } from "./sheet-grid-view";
+import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@/components/ui/skeleton";
+import { personCardOptions } from "@/components/profile/adapters/profile-queries";
+import { authMeOptions } from "../adapters/openview-queries";
+import { SheetHistorySkeleton } from "./openview-sheet-skeletons";
+import { cellView, gridColumns } from "../domain/sheet-grid";
+import type { GridColumn, GridFormat } from "../domain/sheet-grid";
 
 // Sheet history (docs/specs/sheets.md H3, SH-46): every row change of the
 // sheet, newest first, with its author, time and values. Cells read as the
@@ -40,7 +39,20 @@ const ACTION_WORDS: Record<WorksheetRevision["action"], string> = {
 };
 
 function PersonValue({ id }: { id: string }) {
-  return <>{usePersonName(id)}</>;
+  const identity = useQuery(authMeOptions());
+  const viewer = identity.data
+    ? { id: identity.data.id, role: identity.data.role ?? "guest" }
+    : null;
+  const card = useQuery({
+    ...personCardOptions(viewer ?? { id: "", role: "member" }, id),
+    enabled: Boolean(viewer),
+  });
+  if (card.isError) return <>Unknown person</>;
+  if (card.isPending)
+    return (
+      <Skeleton height={10} width={96} className="inline-block max-w-full" />
+    );
+  return <>{card.data?.data.display_name ?? "Person"}</>;
 }
 
 function CellText({
@@ -196,8 +208,7 @@ export default function SheetHistoryPanel({
             <span role="status" className="sr-only">
               Loading the history…
             </span>
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
+            <SheetHistorySkeleton />
           </div>
         ) : null}
         {entries && entries.length === 0 ? (
