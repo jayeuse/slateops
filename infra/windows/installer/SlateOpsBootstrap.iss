@@ -232,6 +232,9 @@ var
   FlatVersion: String;
 #endif
 begin
+  { The flat file is moved into the stage folder below: it must exist first. }
+  if not ForceDirectories(BootStageDir) then
+    RaiseException('Cannot create the stage folder');
   ExtractTemporaryFile('SlateOpsApp.exe');
   FlatExe := ExpandConstant('{tmp}\SlateOpsApp.exe');
   if not RenameFile(FlatExe, BootStageDir + '\SlateOpsApp.exe') then

@@ -249,6 +249,14 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         self.assertIn("--selftest-screenshot", source.split("AppArgs :=", 1)[1])
         self.assertIn("BootParseArgs(Mode, Resume, ShotPath)", source)
 
+    def test_the_stub_creates_the_stage_folder_before_it_moves_the_host_into_it(self) -> None:
+        # ExtractTemporaryFile drops the exe flat in {tmp}; RenameFile into {tmp}\\stage
+        # fails (stub exit 2) unless the stage folder exists first. CI stub smoke, 3593c31.
+        source = BOOTSTRAP.read_text(encoding="ascii")
+        body = source.split("procedure BootExtractStage;", 1)[1].split("\nend;", 1)[0]
+        self.assertIn("ForceDirectories(BootStageDir)", body)
+        self.assertLess(body.index("ForceDirectories(BootStageDir)"), body.index("RenameFile(FlatExe"))
+
     def test_installs_the_pinned_inno_setup_after_a_sha256_check_and_compiles(self) -> None:
         self.assertIn(f"INNO_URL: {INNO_URL}", self.source)
         self.assertIn(f"INNO_SHA256: {INNO_SHA256}", self.source)
