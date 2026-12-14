@@ -668,6 +668,54 @@ jobs:
             proof/containers.txt
           if-no-files-found: warn
           retention-days: 7
+      - name: Record the install timing (CI runner)
+        # A-SPEED-2: per-phase install timing from the install's engine
+        # report.json (step_timings and phases; safe values only). The proof
+        # saves the redacted log bundle (which carries report.json) only on
+        # failure, so a green run has no timing data: warn and pass, never
+        # fail this job. Reads only the report; no secrets involved.
+        if: always()
+        working-directory: backend
+        run: |
+          set -u
+          bundle="../proof/log-bundle.tar.gz"
+          if [ ! -f "$bundle" ]; then
+            echo "::warning::No install timing data: the proof saves its log bundle only on failure."
+            exit 0
+          fi
+          report="../proof/report.json"
+          if ! uv run python - "$bundle" "$report" <<'PY'
+          import sys, tarfile
+          with tarfile.open(sys.argv[1]) as archive:
+              member = archive.extractfile("report.json")
+              if member is None:
+                  raise SystemExit("no report.json in the log bundle")
+              open(sys.argv[2], "wb").write(member.read())
+          PY
+          then
+            echo "::warning::No install timing data: report.json is not in the log bundle."
+            exit 0
+          fi
+          table="../proof/installer-timing.md"
+          if ! {
+            echo "### Install timing (CI runner: GitHub-hosted, not customer-PC time)"
+            echo
+            uv run python ../scripts/installer_timing.py "$report"
+          } > "$table"; then
+            echo "::warning::installer_timing.py refused the engine report."
+            exit 0
+          fi
+          cat "$table" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the install timing table and report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-timing
+          path: |
+            proof/installer-timing.md
+            proof/report.json
+          if-no-files-found: warn
+          retention-days: 14
 
   installer:
     # W8 (TASK-0094): the one setup file SlateOpsSetup-<version>.exe (plan 5.2). Built with
@@ -678,7 +726,7 @@ jobs:
     # the version and both SHA-256 values. W8-7: the file stays below 2 GiB.
     needs: [check, images, engine-bundle, linux-image, manifest, notices]
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     permissions:
       contents: read
     steps:
@@ -705,6 +753,34 @@ jobs:
         with:
           name: asset-notices
           path: payload
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: infra/windows/installer/app/ui/package-lock.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Build installer app (UI + host)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          # Documented output: the single-file installer carries this folder;
+          # infra/windows/installer/app/dist holds SlateOpsApp.exe (win-x64
+          # self-contained single file, UI embedded). The stub's [Files]
+          # section is wired to it by the installer-stub delegate.
+          $appDist = Join-Path (Get-Location) 'infra\windows\installer\app\dist'
+          New-Item -ItemType Directory -Path $appDist -Force | Out-Null
+          Set-Location infra\windows\installer\app\ui
+          npm ci --prefer-offline --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location ..\host\src\SlateOpsApp
+          dotnet publish SlateOpsApp.csproj /p:PublishProfile=win-x64 "/p:PublishDir=$appDist\"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -LiteralPath $appDist | Format-Table -AutoSize Name, Length
       - name: Download the pinned WSL package and write version.json
         shell: powershell
         env:

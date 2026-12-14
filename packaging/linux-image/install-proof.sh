@@ -65,8 +65,9 @@ fail() { log "FAILED: $*"; exit 1; }
 
 collect() {
     local status=$?
-    if [ "$status" -ne 0 ] && docker inspect --format '{{.State.Running}}' "$machine" >/dev/null 2>&1; then
-        log "collecting the engine log bundle, the console and the journal"
+    if docker inspect --format '{{.State.Running}}' "$machine" >/dev/null 2>&1; then
+        # The bundle carries report.json (install timing), so it is saved on success too.
+        log "collecting the engine log bundle"
         printf '{"run_id":"report-%s-proof1"}' "$stamp" | "${engine[@]}" log-bundle \
             > "$output/log-bundle.json" 2>/dev/null || true
         python3 - "$output/log-bundle.json" "$output/log-bundle.tar.gz" <<'PY' || true
@@ -76,6 +77,9 @@ open(sys.argv[2], "wb").write(base64.b64decode(result["bundle_base64"]))
 print("log bundle:", result.get("files"), "files,", result.get("left_out"), "left out")
 PY
         rm -f "$output/log-bundle.json"
+    fi
+    if [ "$status" -ne 0 ] && docker inspect --format '{{.State.Running}}' "$machine" >/dev/null 2>&1; then
+        log "collecting the console and the journal"
         docker logs "$machine" > "$output/console.log" 2>&1 || true
         docker exec "$machine" journalctl --no-pager --lines 400 > "$output/journal.txt" 2>&1 || true
         docker exec "$machine" docker ps --all --format '{{.Names}}\t{{.Status}}' \
