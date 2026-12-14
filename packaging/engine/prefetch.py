@@ -19,7 +19,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from engine import release
+from engine import release, report
 from engine.context import Context, Dependencies
 from engine.core import (
     JobError,
@@ -211,6 +211,7 @@ def worker(deps: Dependencies, run_id: str, version: str) -> int:
     paths = deps.paths
     log = RunLog(paths, run_id, "prefetch", Redactor(*load_held(paths)), deps.clock)
     step = "prefetch.02.pull"
+    prefetch_started = deps.clock()
     lock = held_lock(paths.prefetch_lock, "prefetch_running")
     try:
         lock.__enter__()
@@ -225,6 +226,15 @@ def worker(deps: Dependencies, run_id: str, version: str) -> int:
         write_state(paths, {"run_id": run_id, "version": version, "code": code})
     finally:
         lock.__exit__(None, None, None)
+    prefetch_ended = deps.clock()
+    report.record_phase(
+        paths,
+        phase="prefetch",
+        started_at=prefetch_started.isoformat(),
+        ended_at=prefetch_ended.isoformat(),
+        duration_seconds=(prefetch_ended - prefetch_started).total_seconds(),
+        extra={"code": code},
+    )
     log.line(step, "INFO" if code == "prefetch_done" else "ERROR", f"result {code}")
     return 0 if code == "prefetch_done" else 3
 

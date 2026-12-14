@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from engine import report
 from engine.context import Context
 from engine.core import Paths, failed
 
@@ -154,8 +155,24 @@ def wait_api_ready(ctx: Context, step: str, project: str) -> None:
         code, body = api_read(ctx, step, project, "/api/ready")
         if code == 200:
             ctx.log.line(step, "INFO", "internal /api/ready: 200")
+            ended = ctx.deps.clock()
+            report.record_phase(
+                ctx.paths,
+                phase="api_ready_wait",
+                started_at=started.isoformat(),
+                ended_at=ended.isoformat(),
+                duration_seconds=(ended - started).total_seconds(),
+            )
             return
         if (ctx.deps.clock() - started).total_seconds() > HEALTH_SECONDS:
             ctx.log.line(step, "ERROR", f"internal /api/ready: {code} {body[:2000]}")
+            ended = ctx.deps.clock()
+            report.record_phase(
+                ctx.paths,
+                phase="api_ready_wait",
+                started_at=started.isoformat(),
+                ended_at=ended.isoformat(),
+                duration_seconds=(ended - started).total_seconds(),
+            )
             raise failed("api_not_ready")
         ctx.deps.sleep(POLL_SECONDS)

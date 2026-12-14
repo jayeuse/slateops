@@ -18,6 +18,8 @@ from typing import Any
 from engine.core import Paths, private_dir, write_private
 
 EVENT_LIMIT = 200
+TIMING_LIMIT = 500
+TIMING_SECTIONS = ("step_timings", "phases")
 
 
 def load(paths: Paths) -> dict[str, Any]:
@@ -68,3 +70,73 @@ def record_versions(paths: Paths, now: datetime, versions: dict[str, str]) -> No
 
 def record(paths: Paths, section: str, values: dict[str, Any]) -> None:
     update(paths, lambda data: data.__setitem__(section, values))
+
+
+def _append(paths: Paths, section: str, entry: dict[str, Any]) -> None:
+    """Append one timing entry; never rewrite or drop a kept one except the oldest
+    past the cap (append-only per-phase timing, A-SPEED-2)."""
+    if section not in TIMING_SECTIONS:
+        raise ValueError(f"timing section {section!r}")
+
+    def mutate(data: dict[str, Any]) -> None:
+        items = data.setdefault(section, [])
+        if not isinstance(items, list):
+            items = []
+            data[section] = items
+        items.append(entry)
+        del items[:-TIMING_LIMIT]
+
+    # Timing only observes the install. A full disk or a lock error must never fail a step.
+    try:
+        update(paths, mutate)
+    except OSError:
+        return
+
+
+def record_step_timing(
+    paths: Paths,
+    *,
+    job: str,
+    number: int,
+    name: str,
+    started_at: str,
+    ended_at: str,
+    duration_seconds: float,
+) -> None:
+    """One finished install/update step: fixed names and numbers only, no secrets."""
+    _append(
+        paths,
+        "step_timings",
+        {
+            "job": job,
+            "step": number,
+            "name": name,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "duration_seconds": duration_seconds,
+        },
+    )
+
+
+def record_phase(
+    paths: Paths,
+    *,
+    phase: str,
+    started_at: str,
+    ended_at: str,
+    duration_seconds: float,
+    extra: dict[str, str | int | float | bool | None] | None = None,
+) -> None:
+    """One named phase (``api_ready_wait``, ``https_wait``, ``first_backup``,
+    ``receive``, ``prefetch``): fixed names and whole numbers only, no secrets."""
+    _append(
+        paths,
+        "phases",
+        {
+            "phase": phase,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "duration_seconds": duration_seconds,
+            **(extra or {}),
+        },
+    )

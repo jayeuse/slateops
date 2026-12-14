@@ -55,12 +55,14 @@ from engine import (
     prefetch,
     progress,
     release,
+    report,
     subnet,
     trust,
 )
 from engine.context import Context
 from engine.core import (
     INSTANCE_ID,
+    JobError,
     failed,
     held_lock,
     is_run_id,
@@ -526,10 +528,26 @@ def wait_https(ctx: Context, step: str, host: str) -> None:
         else:
             if code == 200:
                 ctx.log.line(step, "INFO", f"https://{host}/api/ready through loopback: 200")
+                ended = ctx.deps.clock()
+                report.record_phase(
+                    ctx.paths,
+                    phase="https_wait",
+                    started_at=started.isoformat(),
+                    ended_at=ended.isoformat(),
+                    duration_seconds=(ended - started).total_seconds(),
+                )
                 return
             seen = f"HTTP {code}"
         ctx.deps.sleep(compose.POLL_SECONDS)
     ctx.log.line(step, "ERROR", f"https://{host}/api/ready through loopback: {seen}")
+    ended = ctx.deps.clock()
+    report.record_phase(
+        ctx.paths,
+        phase="https_wait",
+        started_at=started.isoformat(),
+        ended_at=ended.isoformat(),
+        duration_seconds=(ended - started).total_seconds(),
+    )
     raise failed("https_not_ready")
 
 
@@ -715,11 +733,35 @@ def handle(ctx: Context, request: dict[str, Any]) -> dict[str, Any]:
         if number > 1:
             _space(ctx, step)
         ctx.log.line(step, "INFO", f"start {name}")
-        if number == 11:
-            assert isinstance(password, str)  # _start refuses a missing one before step 11
-            step_admin(ctx, step, state, given, password)
-        else:
-            RUNNERS[number](ctx, step, state, given, manifest)
+        step_started = ctx.deps.clock()
+        try:
+            if number == 11:
+                assert isinstance(password, str)  # _start refuses a missing one before step 11
+                step_admin(ctx, step, state, given, password)
+            else:
+                RUNNERS[number](ctx, step, state, given, manifest)
+        except JobError:
+            step_ended = ctx.deps.clock()
+            report.record_step_timing(
+                ctx.paths,
+                job=ctx.job,
+                number=number,
+                name=name,
+                started_at=step_started.isoformat(),
+                ended_at=step_ended.isoformat(),
+                duration_seconds=(step_ended - step_started).total_seconds(),
+            )
+            raise
+        step_ended = ctx.deps.clock()
+        report.record_step_timing(
+            ctx.paths,
+            job=ctx.job,
+            number=number,
+            name=name,
+            started_at=step_started.isoformat(),
+            ended_at=step_ended.isoformat(),
+            duration_seconds=(step_ended - step_started).total_seconds(),
+        )
         if number in (4, 5):
             hold_new_values(ctx)
         journal.mark(ctx.paths, state, number, name, _at(ctx))

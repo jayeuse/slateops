@@ -24,7 +24,7 @@ import tarfile
 from pathlib import Path
 from typing import IO, Any, BinaryIO
 
-from engine import progress, release
+from engine import progress, release, report
 from engine.context import Context
 from engine.core import RUN_ID, Paths, failed, is_run_id, is_version, private_dir, refused
 
@@ -125,6 +125,7 @@ def _store(source: IO[bytes], target: Path) -> tuple[str, int]:
 
 def handle(ctx: Context, request: dict[str, Any]) -> dict[str, Any]:
     paths, version = ctx.paths, request["setup_version"]
+    receive_started = ctx.deps.clock()
     tar: tarfile.TarFile = request["_tar"]
     progress.report(ctx, "space")
     free = ctx.deps.disk_free(private_dir(paths.state))
@@ -150,6 +151,15 @@ def handle(ctx: Context, request: dict[str, Any]) -> dict[str, Any]:
     for name in (release.MANIFEST, release.SIGNATURE, release.bundle_name(version)):
         os.replace(staging / name, keep / name)
     ctx.log.line(ctx.step(6, "keep"), "INFO", f"kept the verified release {version}")
+    receive_ended = ctx.deps.clock()
+    report.record_phase(
+        ctx.paths,
+        phase="receive",
+        started_at=receive_started.isoformat(),
+        ended_at=receive_ended.isoformat(),
+        duration_seconds=(receive_ended - receive_started).total_seconds(),
+        extra={"bytes_total": sum(size for _, size in received.values())},
+    )
     return {"code": "received", "version": version}
 
 

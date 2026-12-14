@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from engine import compose, drive, journal, progress, release
+from engine import compose, drive, journal, progress, release, report
 from engine.context import Context
 from engine.core import (
     Paths,
@@ -272,6 +272,7 @@ def _first_backup(
     if not ctx.runner.run(step, compose.argv(paths, project, "stop"), timeout=300).ok:
         restart()
         raise failed("first_backup_failed")
+    backup_started = ctx.deps.clock()
     try:
         try:
             result = ctx.runner.run(step, argv, timeout=RUNNER_SECONDS)
@@ -279,6 +280,14 @@ def _first_backup(
             remove_container(ctx, step)
     finally:
         restart()
+    backup_ended = ctx.deps.clock()
+    report.record_phase(
+        ctx.paths,
+        phase="first_backup",
+        started_at=backup_started.isoformat(),
+        ended_at=backup_ended.isoformat(),
+        duration_seconds=(backup_ended - backup_started).total_seconds(),
+    )
     if not result.ok:
         raise failed("first_backup_failed")
     ctx.log.line(step, "INFO", "first backup and restic check passed")
