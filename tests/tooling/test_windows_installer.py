@@ -289,7 +289,8 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         script = (INSTALLER / "tests/app-e2e.ps1").read_text(encoding="utf-8")
         self.assertIn("$env:RUNNER_TEMP", script)
         make = script.index("New-Item -ItemType Directory -Path (Join-Path $Fx 'contract')")
-        self.assertLess(make, script.index("Copy-Item -Recurse -Force -Path (Join-Path $ContractDir"))
+        copy = script.index("Copy-Item -Recurse -Force -Path (Join-Path $ContractDir")
+        self.assertLess(make, copy)
 
     def test_the_stub_creates_the_stage_folder_before_it_moves_the_host_into_it(self) -> None:
         # ExtractTemporaryFile drops the exe flat in {tmp}; RenameFile into {tmp}\\stage
