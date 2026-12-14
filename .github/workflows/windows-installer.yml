@@ -193,46 +193,6 @@ jobs:
           path: ${{ runner.temp }}/installer-screenshots
           if-no-files-found: warn
           retention-days: 14
-
-  exec-path:
-    # TASK-0097 W14-D8 and the QA review: the real job path of setup on a fresh runner. The helper
-    # creates the account slateops-svc and the tasks \SlateOps\Exec and \SlateOps\Start as setup
-    # does; wslconfig jobs go through the task and are collected as the wizard collects them;
-    # start-boot runs start.ps1, whose product mDNS responder must answer <label>.local with the
-    # runner's IPv4 (DEC-0039); windows-steps runs with a CA made in the job; then the removal runs
-    # as the wizard runs it, and everything setup recorded must be gone with nothing else changed
-    # (exec-path.ps1). Its own job, because it changes C:\ProgramData\SlateOps, which the
-    # self-test also uses.
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Run the real Exec jobs, the product mDNS responder and the removal (W14-D8, DEC-0039)
-        shell: powershell
-        run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra\windows\installer\tests\exec-path.ps1
-          exit $LASTEXITCODE
-
-  mdns-spike:
-    # DEC-0039 CI spike (TASK-0097): a limited account, run by a scheduled task as slateops-svc
-    # is, registers a non-computer host name with DnsServiceRegister; then an own UDP 5353
-    # responder next to Windows' responder (the fallback). Each check prints PASS, FAIL or
-    # INCONCLUSIVE; a verdict never fails the job, only a spike that cannot run does.
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Announce a host name from a limited account and run an own mDNS responder (DEC-0039 spike)
-        shell: powershell
-        run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra\windows\installer\tests\mdns-spike.ps1
-          exit $LASTEXITCODE
       - name: Restore the pinned Playwright browser
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

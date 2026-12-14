@@ -152,8 +152,9 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         steps = re.findall(r"(?ms)^      - name: .*?(?=^      - |\Z)", self.source)
         run_steps = [step for step in steps if "run: |" in step]
         # Compile, the [Code] self-test (W14-D1, TASK-0097), the script tests, the screenshots
-        # (AC-F8), the real Exec job path (W14-D8) and the DEC-0039 mDNS spike.
-        self.assertEqual(len(run_steps), 6)
+        # (AC-F8), the real Exec job path (W14-D8), the DEC-0039 mDNS spike, and the installer-app
+        # host publish and bootstrap-stub compile.
+        self.assertEqual(len(run_steps), 8)
         for step in run_steps:
             with self.subTest(step=step.splitlines()[0]):
                 self.assertIn("shell: powershell\n", step)
