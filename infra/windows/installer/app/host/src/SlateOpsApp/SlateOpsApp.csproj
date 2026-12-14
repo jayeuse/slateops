@@ -32,10 +32,10 @@
   </ItemGroup>
 
   <Target Name="SyncUiDist" BeforeTargets="BeforeBuild">
-    <ItemGroup Condition="Exists('..\..\ui\dist\index.html')">
-      <UiDistFiles Include="..\..\ui\dist\**\*.*" />
+    <ItemGroup Condition="Exists('..\..\..\ui\dist\index.html')">
+      <UiDistFiles Include="..\..\..\ui\dist\**\*.*" />
     </ItemGroup>
-    <Copy SourceFiles="@(UiDistFiles)" DestinationFiles="@(UiDistFiles->'wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" Condition="Exists('..\..\ui\dist\index.html')" />
+    <Copy SourceFiles="@(UiDistFiles)" DestinationFiles="@(UiDistFiles->'wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" Condition="Exists('..\..\..\ui\dist\index.html')" />
   </Target>
 
 </Project>
