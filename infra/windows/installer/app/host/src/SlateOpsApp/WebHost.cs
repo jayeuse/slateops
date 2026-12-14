@@ -64,8 +64,13 @@ internal sealed class WebHost : Form
     public static string WebViewTempBase() =>
         Path.Combine(Path.GetTempPath(), "SlateOpsWebView2");
 
-    // Fresh per-process folder with a DACL for Administrators and SYSTEM only,
-    // created with that DACL in one call (protected: no inherited entries).
+    // Fresh per-process folder with a DACL for Administrators, SYSTEM and the user running
+    // this process, created with that DACL in one call (protected: no inherited entries).
+    // The user entry is required: on a split-token PC the WebView2 browser process does
+    // not use the Administrators group, and an Administrators/SYSTEM-only folder makes it
+    // fail with "can't read and write to its data directory" (measured on Windows 11 with
+    // the folder ACL variants; the CI runner, whose user is the admin, hid it). Only the
+    // installing user is added; nothing else is in this folder but the WebView2 profile.
     // Never under the SlateOps state root, and fails if it already exists.
     public static string CreateUserDataFolder(int pid)
     {
@@ -78,6 +83,10 @@ internal sealed class WebHost : Form
             inherit, PropagationFlags.None, AccessControlType.Allow));
         security.AddAccessRule(new FileSystemAccessRule(system, FileSystemRights.FullControl,
             inherit, PropagationFlags.None, AccessControlType.Allow));
+        var user = WindowsIdentity.GetCurrent().User;
+        if (user is not null)
+            security.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl,
+                inherit, PropagationFlags.None, AccessControlType.Allow));
         Directory.CreateDirectory(WebViewTempBase());
         var path = Path.Combine(WebViewTempBase(), $"SlateOps-{pid}-{Guid.NewGuid():N}");
         return CreateProtectedFolder(path, security);

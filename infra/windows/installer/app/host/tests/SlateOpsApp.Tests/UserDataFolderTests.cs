@@ -1,6 +1,6 @@
 // WebView2 data-folder tests: a fresh per-process GUID folder in the system
-// temp dir (never the SlateOps state root) with an Administrators + SYSTEM
-// DACL set in one call, failing if it exists; a start-up sweep of stale ones.
+// temp dir (never the SlateOps state root) with an Administrators + SYSTEM +
+// running-user DACL set in one call, failing if it exists; a start-up sweep of stale ones.
 using System.Security.AccessControl;
 using System.Security.Principal;
 using SlateOpsApp;
@@ -16,7 +16,7 @@ public sealed class UserDataFolderTests : IDisposable
     }
 
     [Fact]
-    public void FreshFolderHasAdminAndSystemOnlyOutsideTheStateRoot()
+    public void FreshFolderHasAdminSystemAndTheRunningUserOnlyOutsideTheStateRoot()
     {
         var path = WebHost.CreateUserDataFolder(Environment.ProcessId);
         _created.Add(path);
@@ -25,11 +25,12 @@ public sealed class UserDataFolderTests : IDisposable
         var acl = new DirectoryInfo(path).GetAccessControl();
         Assert.True(acl.AreAccessRulesProtected);
         var rules = acl.GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList();
-        Assert.Equal(2, rules.Count);
+        Assert.Equal(3, rules.Count);
         Assert.All(rules, r => Assert.Equal(AccessControlType.Allow, r.AccessControlType));
         var sids = rules.Select(r => r.IdentityReference.Value).ToList();
         Assert.Contains(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value, sids);
         Assert.Contains(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null).Value, sids);
+        Assert.Contains(WindowsIdentity.GetCurrent().User!.Value, sids);
     }
 
     [Fact]
