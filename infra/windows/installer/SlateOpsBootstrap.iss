@@ -56,7 +56,8 @@
 ;
 ; Elevation: PrivilegesRequired=admin, matching the host's requireAdministrator manifest.
 ; The child inherits elevation, so no secret ever travels on a command line: only --mode
-; and --resume are forwarded, both validated against a fixed allow-list. The one visible
+; and --resume are forwarded from the stub command line (both validated against a fixed
+; allow-list), plus --setup-path with the stub's own path ({srcexe}). The one visible
 ; UI of a silent-stub launch is Windows' own UAC consent prompt (see integration report).
 
 #ifndef AppVersion
@@ -111,7 +112,9 @@ Compression=lzma2
 SolidCompression=no
 
 [Files]
-; dontcopy: staged only, extracted once by [Code] below straight to the run position.
+; dontcopy: staged only, extracted once by [Code] below. Wildcard extracts
+; recreate the entry path below {tmp}; the two single-file extracts land flat
+; in {tmp} and are moved into the stage tree (see BootExtractStage).
 ; The host exe and the small files compress; the large payload parts do not.
 Source: "{#AppDir}\SlateOpsApp.exe"; DestDir: "{tmp}\stage"; Flags: dontcopy
 Source: "{#ScriptsDir}\*.ps1"; DestDir: "{tmp}\stage\scripts"; Flags: dontcopy
@@ -134,6 +137,7 @@ Source: "{#PayloadDir}\release-manifest.json.sigstore.json"; DestDir: "{tmp}\sta
 const
   BOOT_MODE_PREFIX = '--mode=';
   BOOT_RESUME_FLAG = '--resume';
+  BOOT_SETUP_PREFIX = '--setup-path=';
 
 var
   BootStageDir: String;
@@ -152,10 +156,12 @@ begin
   end;
 end;
 
-{ Accept only --mode=<setup|update|maintenance|uninstall> and --resume. Everything else,
-  including --dev-url (Debug-only) and any unknown argument, is ignored and never reaches
-  the app command line, so no secret, URL or path can leak through the stub. Mirrors the
-  host Cli rules: --mode is required, --resume is only valid with setup. }
+{ Accept only --mode=<setup|update|maintenance|uninstall>, --resume and --setup-path.
+  Anything else, including --dev-url (Debug-only) and any unknown argument, is ignored and
+  never reaches the app command line, so no secret, URL or path can leak through the stub.
+  The stub always sets --setup-path itself from its own file below. A double-click with
+  no arguments is a plain setup run. Mirrors the host Cli rules: --mode is required unless
+  there are no arguments at all, --resume and --setup-path are only valid with setup. }
 function BootParseArgs(var Mode: String; var Resume: Boolean): Boolean;
 var
   I: Integer;
@@ -169,6 +175,8 @@ begin
     S := ParamStr(I);
     if S = BOOT_RESUME_FLAG then
       Resume := True
+    else if Pos(BOOT_SETUP_PREFIX, S) = 1 then
+      S := S { ignored: the stub sets setup-path from its own file below }
     else if Pos(BOOT_MODE_PREFIX, S) = 1 then
     begin
       V := Copy(S, Length(BOOT_MODE_PREFIX) + 1, MaxInt);
@@ -179,21 +187,44 @@ begin
     end;
   end;
   if Mode = '' then
+  begin
+    { Double-click with no arguments: a plain setup run. }
+    if ParamCount = 0 then
+    begin
+      Mode := 'setup';
+      Result := True;
+    end;
     Exit;
+  end;
   if Resume and (Mode <> 'setup') then
     Exit;
   Result := True;
 end;
 
-(* One extraction pass per file, each straight to its run position under {tmp}\stage.
-   {tmp} itself is a fresh per-run folder (is-*.tmp), so {tmp}\stage is per-run. *)
+(* Extraction layout (Setup.ExtractFileFunc): ExtractTemporaryFiles recreates
+   the entry path below {tmp}, so the wildcard extracts land straight in
+   {tmp}\stage. ExtractTemporaryFile instead drops the bare file name directly
+   in {tmp}, ignoring DestDir: the two single files are moved into the stage
+   tree here. {tmp} itself is a fresh per-run folder, so {tmp}\stage is per-run.
+   Without the moves FileExists(AppPath) below fails and the stub exits 2. *)
 procedure BootExtractStage;
+var
+  FlatExe: String;
+#ifdef PayloadDir
+  FlatVersion: String;
+#endif
 begin
   ExtractTemporaryFile('SlateOpsApp.exe');
+  FlatExe := ExpandConstant('{tmp}\SlateOpsApp.exe');
+  if not RenameFile(FlatExe, BootStageDir + '\SlateOpsApp.exe') then
+    RaiseException('Cannot stage SlateOpsApp.exe');
   ExtractTemporaryFiles('{tmp}\stage\scripts\*.ps1');
   ExtractTemporaryFiles('{tmp}\stage\scripts\lib\*.ps1');
 #ifdef PayloadDir
   ExtractTemporaryFile('version.json');
+  FlatVersion := ExpandConstant('{tmp}\version.json');
+  if not RenameFile(FlatVersion, BootStageDir + '\scripts\version.json') then
+    RaiseException('Cannot stage version.json');
   ExtractTemporaryFiles('{tmp}\stage\payload\*');
 #endif
 end;
@@ -226,6 +257,10 @@ begin
   AppArgs := '--mode=' + Mode;
   if Resume then
     AppArgs := AppArgs + ' --resume';
+  { The helper's Register-SetupResume needs the original setup file, and the per-run
+    stage folder is deleted on exit: the stub passes its own path to the app, which
+    forwards it to the helper as -SetupPath. }
+  AppArgs := AppArgs + ' --setup-path="' + ExpandConstant('{srcexe}') + '"';
   { Stay alive until the app exits and forward its code (host ExitCodes 0..4). SW_SHOW:
     the app owns its window; the stub creates none. The working dir is the stage dir so
     the exe-relative scripts\ folder resolves even if the host is started elsewhere. }
