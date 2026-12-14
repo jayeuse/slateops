@@ -263,6 +263,30 @@ for (const viewport of [
   });
 }
 
+test("the History skeleton does not scroll the page at 1280px while the first read is held", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openAuthenticatedSandbox(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/sandbox/document", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/sandbox?section=history");
+  await expect(
+    page.locator('[data-slot="loading-region"][aria-busy="true"]'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Version timeline" }),
+  ).toBeVisible();
+  await expectNoPageScroll(page);
+  release();
+});
+
 // Phase 3 of the Sandbox follow-up pass: overlap notice (F2, O2).
 test("overlapping frames show a notice that Auto-arrange clears and Undo brings back", async ({
   page,

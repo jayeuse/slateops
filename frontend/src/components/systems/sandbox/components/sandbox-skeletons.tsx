@@ -575,8 +575,8 @@ export function VersionDetailSkeleton({ seed = 0 }: { seed?: number }) {
 export function SandboxHistorySkeleton() {
   return (
     <>
-      <div className="slim-ui relative min-w-0 xl:min-h-0 xl:flex-1">
-        <div className="@container/history grid min-w-0 gap-4 xl:min-h-0 xl:flex-1 @min-[900px]/history:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
+      <div className="slim-ui @container/history relative flex min-w-0 flex-col xl:min-h-0 xl:flex-1">
+        <div className="grid min-w-0 gap-4 xl:min-h-0 xl:flex-1 @min-[900px]/history:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
           <section
             aria-label="Version timeline"
             className="bg-card shadow-card border-card-edge rounded-container flex min-w-0 flex-col overflow-clip border xl:h-full xl:min-h-0"
