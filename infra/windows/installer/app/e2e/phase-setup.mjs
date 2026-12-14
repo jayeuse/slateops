@@ -54,7 +54,9 @@ await clickButton(page, out, "s01", "Check this PC");
 // s02: the REAL verdict and row count from the runner's own check.
 text = await waitText(page, out, "s02", ["Check this PC", /ready|Fix|needs|passed|Checking/i], 420000);
 await snap(page, out, "s02-checking");
-text = await waitText(page, out, "s02-done", [/This PC is ready|Fix \d+|Not suitable|checks passed|Checking this PC/i], 420000);
+// Done means a RESULT is on screen and neither "Checking this PC" nor "Reading..." is.
+const checkDone = /^(?![\s\S]*Checking this PC)(?![\s\S]*Reading\.\.\.)[\s\S]*(This PC is ready|Fix \d+|cannot be the Slate Operations server|Not suitable|checks passed)/i;
+text = await waitText(page, out, "s02-done", [checkDone], 420000);
 const ready = text.includes("This PC is ready to be your Slate Operations server.");
 const needsFix = /Fix \d+ thing/.test(text);
 const notSuitable = text.includes("This PC cannot be the Slate Operations server") || text.includes("Not suitable");
