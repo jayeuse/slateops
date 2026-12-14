@@ -1,0 +1,242 @@
+; SlateOpsBootstrap.iss - thin headless bootstrapper for the WebView2 installer app.
+;
+; What this is: a silent self-extracting stub, not an installer. It extracts the published
+; SlateOpsApp.exe plus the installer scripts and the release payload into a per-run staging
+; folder under {tmp}, launches SlateOpsApp.exe elevated (this stub already runs elevated),
+; waits for it, deletes the staging folder, and exits with the app's exit code. It shows no
+; window of its own and defines no wizard pages. The Pascal wizard in wizard\*.iss is still
+; the reference for behavior, but this stub does not include any of it. DO NOT delete
+; wizard\*.iss here; a later step removes it after integration is verified.
+;
+; Build inputs (ISPP defines, passed with ISCC /D from release.yml or the command line):
+;   AppVersion  release version, e.g. 1.2.3 (default 0.0.0; baked into payload file names)
+;   AppDir      host publish output holding SlateOpsApp.exe, the self-contained single-file
+;               publish of app\host\src\SlateOpsApp (default "app\host\publish", relative to
+;               this file; release.yml passes an absolute folder with /DAppDir=...)
+;   ScriptsDir  installer scripts folder holding setup-helper.ps1 and lib\*.ps1
+;               (default "scripts", relative to this file; release.yml passes /DScriptsDir=...)
+;   PayloadDir  optional release payload folder (version.json, the pinned WSL MSI, the Linux
+;               image, the engine bundle, the two image archives, the manifest and its
+;               sigstore bundle). Omit it to compile a payload-less stub (CI smoke only).
+;
+; Staging layout (single extraction, no second copy inside the stub):
+;   {tmp}\stage\SlateOpsApp.exe          the host; Program.cs requires scripts\ next to it
+;   {tmp}\stage\scripts\*.ps1            setup-helper.ps1 and version.json (next to scripts,
+;   {tmp}\stage\scripts\lib\*.ps1        read by Read-SetupVersion, as today)
+;   {tmp}\stage\payload\<parts>          WSL MSI, Linux image, engine bundle, server and
+;               caddy archives, manifest + bundle. This is exactly the folder the unmodified
+;               scripts already read staging payload from: setup-helper.ps1 sets
+;               $helperRoot to the parent of scripts\ (the stage dir), and prepare-data,
+;               update-prepare, prepare-pc and update-wsl read (Join-Path $helperRoot
+;               'payload'). The engine's receive stream reads Layout.Payload instead, which
+;               is a different folder (see below); the existing Copy-PayloadPart step moves
+;               the parts there once, unchanged.
+;
+; Payload folder the engine expects (Exec.ps1 receive path, for the record):
+;   <DataRoot>\payload, i.e. Join-Path $DataRoot 'payload' (Common.ps1 Set-LayoutDataRoot),
+;   where DataRoot is the user-chosen data folder recorded as data_root in
+;   %ProgramData%\SlateOps\state\install.json (e.g. D:\SlateOps\payload). The stub cannot
+;   place files there directly: DataRoot is chosen at runtime in the app UI, after the stub
+;   has run. Placing them there with zero copies needs an app-side change (list in the
+;   integration report, not done here), e.g. a --payload-dir flag or a move/hardlink in
+;   Copy-PayloadPart instead of Copy-Item.
+;
+; Exit codes: the stub forwards the app's code unchanged (host ExitCodes: 0 done, 1
+; cancelled, 2 failed, 3 WebView2 Runtime missing, 4 state folder unsafe). Stub-side
+; failures (bad arguments, missing files, launch failure) exit 2. Inno has no SetExitCode
+; for InitializeSetup, so the stub ends with ExitProcess after deleting the staging folder.
+;
+; Single-file ceiling: the compiled stub must stay under 2,147,483,648 bytes. The build
+; asserts this in the release.yml installer job ($setup.Length -ge 2147483648 throws, W8-7);
+; that job currently names SlateOpsSetup-<version>.exe, so it must be extended to the
+; SlateOpsBootstrap-<version>.exe asset when this stub ships (integration step, not here).
+;
+; Signing and hashes: unchanged. cosign + SHA-256 verification stay in release.yml; the
+; stub adds no signing step and changes no ordering assumption.
+;
+; Elevation: PrivilegesRequired=admin, matching the host's requireAdministrator manifest.
+; The child inherits elevation, so no secret ever travels on a command line: only --mode
+; and --resume are forwarded, both validated against a fixed allow-list. The one visible
+; UI of a silent-stub launch is Windows' own UAC consent prompt (see integration report).
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+#ifndef AppDir
+  #define AppDir "app\\host\\publish"
+#endif
+#ifndef ScriptsDir
+  #define ScriptsDir "scripts"
+#endif
+
+#if !FileExists(AddBackslash(AppDir) + "SlateOpsApp.exe")
+  #error "SlateOpsBootstrap: SlateOpsApp.exe not found. Pass the host publish folder with /DAppDir=<folder>."
+#endif
+
+[Setup]
+AppName=Slate Operations
+AppVersion={#AppVersion}
+AppVerName=Slate Operations {#AppVersion}
+AppPublisher=Slate Operations
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Slate Operations setup bootstrapper
+; The stub installs nothing and registers nothing: the app's registration phase owns the
+; uninstall key and the shortcuts (PROTOCOL.md section 5).
+Uninstallable=no
+CreateUninstallRegKey=no
+CreateAppDir=no
+; Silent by construction: no welcome / dir / program-group / ready / finished pages, no
+; startup prompt, no setup log left in {tmp} (the app writes its own HostLog to
+; %ProgramData%\SlateOps\logs; a setup log would leak on the ExitProcess path below).
+DisableWelcomePage=yes
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
+DisableStartupPrompt=yes
+SetupLogging=no
+; The host manifest requires administrator; the stub elevates first so the child starts
+; elevated without its own prompt. A second stub instance exits on this mutex.
+PrivilegesRequired=admin
+SetupMutex=SlateOpsBootstrapSetupMutex
+; Same floor as the full setup: Windows 10+, x64. The PC check still decides.
+MinVersion=10.0
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=output
+OutputBaseFilename=SlateOpsBootstrap-{#AppVersion}
+Compression=lzma2
+; The big parts are archives already and are extracted on demand below; a solid block
+; would make that slow (same reason as in SlateOpsSetup.iss).
+SolidCompression=no
+
+[Files]
+; dontcopy: staged only, extracted once by [Code] below straight to the run position.
+; The host exe and the small files compress; the large payload parts do not.
+Source: "{#AppDir}\SlateOpsApp.exe"; DestDir: "{tmp}\stage"; Flags: dontcopy
+Source: "{#ScriptsDir}\*.ps1"; DestDir: "{tmp}\stage\scripts"; Flags: dontcopy
+Source: "{#ScriptsDir}\lib\*.ps1"; DestDir: "{tmp}\stage\scripts\lib"; Flags: dontcopy
+#ifdef PayloadDir
+; version.json lives next to the scripts, as Read-SetupVersion expects.
+Source: "{#PayloadDir}\version.json"; DestDir: "{tmp}\stage\scripts"; Flags: dontcopy
+; The five large parts stream with nocompression: MSI, Linux image, engine bundle and the
+; two image archives. Manifest and bundle compress (small).
+Source: "{#PayloadDir}\wsl.*.x64.msi"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy nocompression
+Source: "{#PayloadDir}\slateops-linux-{#AppVersion}-amd64.tar.gz"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy nocompression
+Source: "{#PayloadDir}\slateops-engine-{#AppVersion}.tar.gz"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy nocompression
+Source: "{#PayloadDir}\slateops-server-{#AppVersion}-amd64.oci.tar"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy nocompression
+Source: "{#PayloadDir}\slateops-caddy-{#AppVersion}-amd64.oci.tar"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy nocompression
+Source: "{#PayloadDir}\release-manifest.json"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy
+Source: "{#PayloadDir}\release-manifest.json.sigstore.json"; DestDir: "{tmp}\stage\payload"; Flags: dontcopy
+#endif
+
+[Code]
+const
+  BOOT_MODE_PREFIX = '--mode=';
+  BOOT_RESUME_FLAG = '--resume';
+
+var
+  BootStageDir: String;
+
+{ Inno has no SetExitCode for the InitializeSetup path, so the stub ends the process
+  itself with the app's code after deleting the staging folder (see InitializeSetup). }
+procedure BootHalt(ExitCode: Longword); external 'ExitProcess@kernel32.dll stdcall';
+
+procedure BootCleanup;
+begin
+  if BootStageDir <> '' then
+  try
+    if DirExists(BootStageDir) then
+      DelTree(BootStageDir, True, True, True);
+  except
+  end;
+end;
+
+{ Accept only --mode=<setup|update|maintenance|uninstall> and --resume. Everything else,
+  including --dev-url (Debug-only) and any unknown argument, is ignored and never reaches
+  the app command line, so no secret, URL or path can leak through the stub. Mirrors the
+  host Cli rules: --mode is required, --resume is only valid with setup. }
+function BootParseArgs(var Mode: String; var Resume: Boolean): Boolean;
+var
+  I: Integer;
+  S, V: String;
+begin
+  Mode := '';
+  Resume := False;
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    S := ParamStr(I);
+    if S = BOOT_RESUME_FLAG then
+      Resume := True
+    else if Pos(BOOT_MODE_PREFIX, S) = 1 then
+    begin
+      V := Copy(S, Length(BOOT_MODE_PREFIX) + 1, MaxInt);
+      if (V = 'setup') or (V = 'update') or (V = 'maintenance') or (V = 'uninstall') then
+        Mode := V
+      else
+        Exit;
+    end;
+  end;
+  if Mode = '' then
+    Exit;
+  if Resume and (Mode <> 'setup') then
+    Exit;
+  Result := True;
+end;
+
+(* One extraction pass per file, each straight to its run position under {tmp}\stage.
+   {tmp} itself is a fresh per-run folder (is-*.tmp), so {tmp}\stage is per-run. *)
+procedure BootExtractStage;
+begin
+  ExtractTemporaryFile('SlateOpsApp.exe');
+  ExtractTemporaryFiles('{tmp}\stage\scripts\*.ps1');
+  ExtractTemporaryFiles('{tmp}\stage\scripts\lib\*.ps1');
+#ifdef PayloadDir
+  ExtractTemporaryFile('version.json');
+  ExtractTemporaryFiles('{tmp}\stage\payload\*');
+#endif
+end;
+
+{ No wizard is ever shown: everything happens here, then the process ends with the app's
+  exit code. Returning False is only a fallback; the normal path never returns. }
+function InitializeSetup(): Boolean;
+var
+  Mode: String;
+  Resume: Boolean;
+  AppPath, AppArgs: String;
+  WaitCode: Integer;
+begin
+  Result := False;
+  BootStageDir := ExpandConstant('{tmp}\stage');
+  if not BootParseArgs(Mode, Resume) then
+    BootHalt(2);
+  try
+    BootExtractStage;
+  except
+    BootCleanup;
+    BootHalt(2);
+  end;
+  AppPath := BootStageDir + '\SlateOpsApp.exe';
+  if not FileExists(AppPath) then
+  begin
+    BootCleanup;
+    BootHalt(2);
+  end;
+  AppArgs := '--mode=' + Mode;
+  if Resume then
+    AppArgs := AppArgs + ' --resume';
+  { Stay alive until the app exits and forward its code (host ExitCodes 0..4). SW_SHOW:
+    the app owns its window; the stub creates none. The working dir is the stage dir so
+    the exe-relative scripts\ folder resolves even if the host is started elsewhere. }
+  if Exec(AppPath, AppArgs, BootStageDir, SW_SHOW, ewWaitUntilTerminated, WaitCode) then
+  begin
+    BootCleanup;
+    BootHalt(WaitCode);
+  end
+  else
+  begin
+    BootCleanup;
+    BootHalt(2);
+  end;
+end;
