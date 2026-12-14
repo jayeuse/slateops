@@ -26,6 +26,8 @@
       :root {
         --ground: #eceef1;
         --surface: #f7f8fa;
+        --surface-raised: #f9fafb;
+        --surface-overlay: #f9fafb;
         --surface-sunken: #e2e5e9;
         --ink: #0f1115;
         --ink-muted: #454d59;
@@ -41,7 +43,16 @@
         --warn-text: #8a5300;
         --warn-tint: #fcf2de;
         --warn-rule: #f2d3a0;
+        --danger: #d92d20;
+        --danger-ink: #ffffff;
+        --danger-text: #b42318;
+        --danger-tint: #fef3f2;
+        --danger-rule: #fecdca;
         --focus: #2563eb;
+        --scrim: rgb(0 0 0 / 0.2);
+        --radius: 0.5rem;
+        --radius-container: 0.75rem;
+        --radius-min: 0.25rem;
         --edge-highlight: transparent;
         --inset-well:
           inset 0 1px 2px rgb(16 24 40 / 0.1), inset 0 2px 6px rgb(16 24 40 / 0.05),
@@ -49,6 +60,9 @@
         --lift:
           inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(16 24 40 / 0.06),
           0 1px 4px rgb(16 24 40 / 0.03);
+        --lift-overlay:
+          inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(16 24 40 / 0.06),
+          0 20px 48px rgb(16 24 40 / 0.16);
         --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Roboto Mono", monospace;
       }
@@ -56,6 +70,8 @@
         :root {
           --ground: #121212;
           --surface: #1b1b1b;
+          --surface-raised: #222222;
+          --surface-overlay: #2a2a2a;
           --surface-sunken: #0c0c0c;
           --ink: #ededed;
           --ink-muted: #a6a6a6;
@@ -71,14 +87,22 @@
           --warn-text: #f6b870;
           --warn-tint: #2b1d0c;
           --warn-rule: #5a3d14;
+          --danger: #ff8a7a;
+          --danger-ink: #2a0703;
+          --danger-text: #ff9c8f;
+          --danger-tint: #331614;
+          --danger-rule: #5c2320;
           --focus: #6ea2ff;
-          --edge-highlight: rgb(255 255 255 / 0.06);
+          --edge-highlight: rgb(255 255 255 / 0.08);
           --inset-well:
             inset 0 1px 2px rgb(0 0 0 / 0.5), inset 0 2px 6px rgb(0 0 0 / 0.25),
             inset 0 -1px 0 rgb(255 255 255 / 0.04);
           --lift:
             inset 0 1px 0 var(--edge-highlight), 0 1px 2px rgb(0 0 0 / 0.4),
             0 1px 4px rgb(0 0 0 / 0.2);
+          --lift-overlay:
+            inset 0 1px 0 var(--edge-highlight), 0 4px 8px rgb(0 0 0 / 0.35),
+            0 20px 48px rgb(0 0 0 / 0.55);
         }
       }
 
@@ -131,7 +155,7 @@
         place-items: center;
         width: 32px;
         height: 32px;
-        border-radius: 6px;
+        border-radius: calc(var(--radius) - 2px);
         background: var(--ink);
         color: var(--ground);
         font-size: 12px;
@@ -152,11 +176,16 @@
 
       h1 {
         margin: 0;
-        font-size: 30px;
+        font-size: 24px;
         line-height: 1.25;
         font-weight: 700;
         letter-spacing: -0.025em;
         text-wrap: balance;
+      }
+      @media (min-width: 640px) {
+        h1 {
+          font-size: 30px;
+        }
       }
       h2 {
         margin: 0;
@@ -177,7 +206,7 @@
         margin-top: 20px;
         padding: 16px;
         border: 1px solid var(--rule-strong);
-        border-radius: 12px;
+        border-radius: var(--radius-container);
         background: var(--surface);
       }
       .status svg {
@@ -218,7 +247,7 @@
         margin-top: 20px;
         padding: 16px;
         border: 1px solid var(--rule-strong);
-        border-radius: 12px;
+        border-radius: var(--radius-container);
         background: var(--surface);
       }
       .open {
@@ -232,7 +261,7 @@
         gap: 8px;
         min-height: 44px;
         padding: 10px 16px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         font-size: 15px;
         line-height: 20px;
         font-weight: 600;
@@ -244,7 +273,7 @@
         box-shadow: var(--lift);
       }
       .button-primary:hover {
-        filter: brightness(1.08);
+        background: color-mix(in srgb, var(--action) 86%, var(--ink));
       }
       .button svg {
         width: 18px;
@@ -270,7 +299,7 @@
         align-items: center;
         min-height: 44px;
         padding: 0 10px;
-        border-radius: 6px;
+        border-radius: calc(var(--radius) - 2px);
         color: var(--action-text);
         font-weight: 600;
         text-decoration: underline;
@@ -365,7 +394,7 @@
         margin-top: 24px;
         padding: 16px;
         border: 1px solid var(--rule);
-        border-radius: 8px;
+        border-radius: var(--radius);
       }
       .code h2 {
         font-size: 18px;
@@ -406,7 +435,7 @@
         .aside {
           padding: 20px;
           border: 1px solid var(--rule);
-          border-radius: 12px;
+          border-radius: var(--radius-container);
           background: var(--surface);
         }
         .aside > * + * {
