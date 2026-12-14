@@ -1,0 +1,1 @@
+{"v":1,"type":"event","event":"flow.line","data":{"flowId":"$id","job":"install","key":"install","n":3,"total":5},"$source":"derived:infra/windows/installer/app/PROTOCOL.md:138"}

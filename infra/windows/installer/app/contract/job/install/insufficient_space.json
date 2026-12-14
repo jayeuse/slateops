@@ -1,0 +1,1 @@
+{"code":"done","message_key":"exec.done","values":{"exec":{"request_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6","job":"install","exit_code":1,"code":"insufficient_space","stdout_file":"3fa85f64-5717-4562-b3fc-2c963f66afa6.stdout.json"},"needs_gb":12},"action":"job-result","run_id":"install-20261214T000000Z-aaaa01","$source":"derived:scripts/lib/Exec.ps1:612"}

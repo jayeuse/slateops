@@ -1,0 +1,1 @@
+{"v":1,"type":"event","event":"flow.step","data":{"flowId":"$id","flow":"setup.install","step":"data","n":1,"total":18,"milestone":0,"state":"start","at":"$at"},"$source":"derived:infra/windows/installer/app/PROTOCOL.md:138"}

@@ -1,0 +1,1 @@
+{"code":"prepared","message_key":"prepare.prepared","values":{"restart_needed":false,"feature":"enabled","wsl":"present"},"action":"prepare-pc","run_id":"install-20261214T000000Z-aaaa01","$source":"derived:scripts/setup-helper.ps1:389"}

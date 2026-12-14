@@ -1,0 +1,1 @@
+{"code":"keep_failed","message_key":"uninstall.keep_failed","values":{"reason":"unregister"},"action":"uninstall-data","run_id":"uninstall-20261214T000000Z-dddd04","$source":"derived:scripts/lib/Uninstall.ps1:114"}

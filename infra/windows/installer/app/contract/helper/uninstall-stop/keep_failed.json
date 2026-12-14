@@ -1,0 +1,1 @@
+{"code":"keep_failed","message_key":"uninstall.keep_failed","values":{"reason":"engine"},"action":"uninstall-stop","run_id":"uninstall-20261214T000000Z-dddd04","$source":"derived:scripts/setup-helper.ps1:179"}

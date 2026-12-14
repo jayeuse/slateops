@@ -1,0 +1,1 @@
+{"code":"leftovers","message_key":"uninstall.leftovers","values":{"items":["state_folder:scripts"]},"action":"remove-windows","run_id":"uninstall-20261214T000000Z-dddd04","$source":"derived:scripts/setup-helper.ps1:237"}

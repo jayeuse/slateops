@@ -1,0 +1,1 @@
+{"code":"ready","message_key":"setup.backup.ready","values":{"target":"E:\\SlateOps-backups"},"action":"prepare-backup","run_id":"install-20261214T000000Z-aaaa01","$source":"derived:scripts/lib/Windows.ps1:1199"}

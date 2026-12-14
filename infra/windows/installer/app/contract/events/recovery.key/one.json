@@ -1,0 +1,1 @@
+{"v":1,"type":"event","event":"recovery.key","data":{"key":"TEST-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF","groups":["TEST","AAAA","BBBB","CCCC"]},"$source":"derived:infra/windows/installer/app/PROTOCOL.md:77"}

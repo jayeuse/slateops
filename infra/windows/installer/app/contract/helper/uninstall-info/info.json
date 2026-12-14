@@ -1,0 +1,1 @@
+{"code":"info","message_key":"uninstall.info","values":{"data_root":"D:\\SlateOps","backup_folder":"E:\\SlateOps-backups","disk_gb":60},"action":"uninstall-info","run_id":"uninstall-20261214T000000Z-dddd04","$source":"derived:scripts/setup-helper.ps1:170"}

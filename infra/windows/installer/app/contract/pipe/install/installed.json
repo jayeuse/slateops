@@ -1,0 +1,1 @@
+{"code":"installed","recovery_key":"TEST-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF","ca_certificate_pem":"-----BEGIN CERTIFICATE-----\nFAKE-CERTIFICATE-FOR-TESTS-ONLY-NOT-A-REAL-CA\n-----END CERTIFICATE-----","ca_security_code":"DE:AD:BE:EF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB","$source":"derived:scripts/lib/Exec.ps1:678"}

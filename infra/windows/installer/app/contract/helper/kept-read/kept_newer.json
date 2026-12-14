@@ -1,0 +1,1 @@
+{"code":"kept_newer","message_key":"setup.kept.kept_newer","values":{"version":"9.9.9","business_name":"Test Org","kept_on":"14 December 2026","host_label":"test-org"},"action":"kept-read","run_id":"install-20261214T000000Z-aaaa01","$source":"derived:scripts/lib/Uninstall.ps1:183"}

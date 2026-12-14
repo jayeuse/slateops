@@ -1,0 +1,1 @@
+{"code":"done","message_key":"install.windows.done","values":{"security_code":"DE:AD:BE:EF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB"},"action":"windows-steps","run_id":"install-20261214T000000Z-aaaa01","$source":"derived:scripts/setup-helper.ps1:469"}

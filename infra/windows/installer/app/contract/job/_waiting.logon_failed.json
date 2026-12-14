@@ -1,0 +1,1 @@
+{"code":"waiting","message_key":"exec.waiting","values":{"last_task_result":1069,"logon_failed":true},"action":"job-result","run_id":"install-20261214T000000Z-aaaa01","$source":"derived:scripts/setup-helper.ps1:431"}
