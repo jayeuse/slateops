@@ -21,7 +21,7 @@ export default defineConfig({
     launchOptions: executablePath === undefined ? undefined : { executablePath },
   },
   webServer: {
-    command: "vite build --mode test && vite preview --port 5174 --strictPort",
+    command: "vite build --mode test && vite preview --host 127.0.0.1 --port 5174 --strictPort",
     url: "http://127.0.0.1:5174",
     reuseExistingServer: false,
     timeout: 120000,
