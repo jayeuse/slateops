@@ -149,11 +149,12 @@ async function openBoardsWithHeldList(page: Page) {
   await page.clock.install({ time: new Date("2026-09-27T09:00:00Z") });
   await page.clock.pauseAt(new Date("2026-09-27T09:00:01Z"));
   await page.goto("/boards");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Boards" }),
-  ).toBeVisible();
+  // The title is data, so the held frame shows a bar, not a named heading.
   const region = page.locator('[data-slot="loading-region"]');
   await expect(region).toHaveAttribute("aria-busy", "true");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Boards" }),
+  ).toHaveCount(0);
   return {
     region,
     label: page.getByRole("status").filter({ hasText: "Loading boards" }),
