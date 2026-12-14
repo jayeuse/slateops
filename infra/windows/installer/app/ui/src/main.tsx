@@ -4,6 +4,7 @@ import { Router } from "./app";
 import { AppProvider } from "./provider";
 import { createHost, screenFromQuery, type HostHandle } from "./ipc/host";
 import type { AppInit } from "./ipc/client";
+import { isUsableInit } from "./ipc/init-check";
 import "./styles/slate-tokens.css";
 
 export function Boot(): ReactNode {
@@ -16,7 +17,9 @@ export function Boot(): ReactNode {
     handle.client
       .init()
       .then((value) => {
-        if (alive) setInit(value);
+        if (!alive) return;
+        if (isUsableInit(value)) setInit(value);
+        else setFailure("Setup could not read this PC. Close setup and open it again.");
       })
       .catch(() => {
         if (alive) setFailure("Setup could not start. Close setup and open it again.");
