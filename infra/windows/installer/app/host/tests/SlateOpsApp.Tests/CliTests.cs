@@ -86,6 +86,11 @@ public sealed class CliTests
         var hits = new List<string>();
         foreach (var file in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
         {
+            // Build output (obj, bin) lists NuGet package versions: not source.
+            var relative = Path.GetRelativePath(src, file);
+            if (relative.StartsWith("obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || relative.StartsWith("bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                continue;
             string text;
             try { text = File.ReadAllText(file); }
             catch { continue; }
