@@ -283,6 +283,14 @@ class WindowsInstallerWorkflowTest(unittest.TestCase):
         self.assertIn("--selftest-screenshot", source.split("AppArgs :=", 1)[1])
         self.assertIn("BootParseArgs(Mode, ShotPath)", source)
 
+    def test_the_e2e_script_works_under_runner_temp_and_creates_the_fixture_folder(self) -> None:
+        # CI run 49420323245: the artifact path is runner.temp but the script worked under the
+        # user temp folder, and Copy-Item onto a missing folder failed with several items.
+        script = (INSTALLER / "tests/app-e2e.ps1").read_text(encoding="utf-8")
+        self.assertIn("$env:RUNNER_TEMP", script)
+        make = script.index("New-Item -ItemType Directory -Path (Join-Path $Fx 'contract')")
+        self.assertLess(make, script.index("Copy-Item -Recurse -Force -Path (Join-Path $ContractDir"))
+
     def test_the_stub_creates_the_stage_folder_before_it_moves_the_host_into_it(self) -> None:
         # ExtractTemporaryFile drops the exe flat in {tmp}; RenameFile into {tmp}\\stage
         # fails (stub exit 2) unless the stage folder exists first. CI stub smoke, 3593c31.

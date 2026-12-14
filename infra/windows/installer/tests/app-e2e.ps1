@@ -40,11 +40,14 @@ $PfPath = Join-Path $env:ProgramFiles 'Slate Operations'
 $ArpKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SlateOps'
 $StartMenuLink = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Slate Operations settings.lnk'
 
-$Work = Join-Path ([System.IO.Path]::GetTempPath()) 'app-e2e'
+# The workflow uploads ${{ runner.temp }}/app-e2e/artifacts, so work under RUNNER_TEMP on CI.
+$WorkBase = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetTempPath() }
+$Work = Join-Path $WorkBase 'app-e2e'
 $Stage = Join-Path $Work 'stage'
 $Fx = Join-Path $Work 'fixtures'
 $Out = Join-Path $Work 'artifacts'
 $LogFile = Join-Path $Work 'app-e2e.log'
+New-Item -ItemType Directory -Path $Out -Force | Out-Null
 $HostProj = Join-Path $AppRoot 'host\src\SlateOpsApp\SlateOpsApp.csproj'
 
 $preKey = $false
@@ -318,6 +321,8 @@ try {
   }
 
   New-Item -ItemType Directory -Path $Fx -Force | Out-Null
+  # The destination must exist first: copying several items onto a missing folder fails.
+  New-Item -ItemType Directory -Path (Join-Path $Fx 'contract') -Force | Out-Null
   Copy-Item -Recurse -Force -Path (Join-Path $ContractDir '*') -Destination (Join-Path $Fx 'contract')
   Write-ExpectJson
 
