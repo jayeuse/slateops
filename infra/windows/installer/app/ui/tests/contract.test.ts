@@ -325,7 +325,7 @@ describe("contract fixtures (INTEGRATION-SPEC 2.2/2.3, I-CON-1)", () => {
     const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
     expect(files.length).toBeGreaterThanOrEqual(4);
     for (const f of files) {
-      expect(() => JSON.parse(readFileSync(path.join(dir, f), "utf8")), f).not.toThrow();
+      expect(() => { JSON.parse(readFileSync(path.join(dir, f), "utf8")); }, f).not.toThrow();
     }
   });
 
