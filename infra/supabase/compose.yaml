@@ -366,7 +366,7 @@ services:
     entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
       retries: 3
     user: "1000:1000"

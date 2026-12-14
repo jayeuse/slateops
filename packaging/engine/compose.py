@@ -23,7 +23,7 @@ FILES = ("compose.yaml", "compose.production.yaml", "compose.installer.yaml")
 PROVIDER_SERVICES = ("db", "auth", "storage", "realtime", "api-gw")
 APP_SERVICES = ("api", "caddy")
 HEALTH_SECONDS = 300  # planning value, plan 10.2 (readiness time limit)
-POLL_SECONDS = 3.0
+POLL_SECONDS = 1.0
 # The API's own readiness reads, inside its container (the image has Python, no curl).
 _READ = (
     "import sys, urllib.request, urllib.error\n"
