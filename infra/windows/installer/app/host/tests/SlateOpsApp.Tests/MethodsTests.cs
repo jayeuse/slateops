@@ -290,6 +290,12 @@ public sealed class MethodsTests
             Assert.True(json["ok"]!.GetValue<bool>());
             Assert.Equal("TEST-AAAA-1111-2222-3333-4444-5555",
                 json["value"]!.AsObject()["key"]!.GetValue<string>());
+            // The contract (PROTOCOL.md 4, contract/events/recovery.key) says groups is
+            // an array of 4-character strings; the UI refuses anything else.
+            var groups = json["value"]!.AsObject()["groups"]!.AsArray();
+            Assert.Equal(
+                new[] { "TEST", "AAAA", "1111", "2222", "3333", "4444", "5555" },
+                groups.Select(g => g!.GetValue<string>()).ToArray());
             Assert.Contains("\"ok\":true", Call("recovery.discard", "{}"), StringComparison.Ordinal);
             Assert.Contains("recovery_key_missing", Call("recovery.get", "{}"), StringComparison.Ordinal);
         }

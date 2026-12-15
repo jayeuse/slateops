@@ -8,13 +8,15 @@ internal sealed class RecoveryKeyStore : IDisposable
     private PinnedSecret? _key;
     private bool _disposed;
 
-    public static string Group(string key)
+    // The key in groups of four characters, as the IPC contract sends them
+    // (recovery.get and recovery.key: groups is an array of strings).
+    public static System.Text.Json.Nodes.JsonArray Group(string key)
     {
         var clean = key.Replace("-", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal);
-        var parts = new List<string>();
+        var parts = new System.Text.Json.Nodes.JsonArray();
         for (var i = 0; i < clean.Length; i += 4)
             parts.Add(clean.Substring(i, Math.Min(4, clean.Length - i)));
-        return string.Join("  ", parts);
+        return parts;
     }
 
     public void Set(string key)
