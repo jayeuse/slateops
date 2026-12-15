@@ -329,7 +329,9 @@ try {
   # Diagnostic: the real check helper alone, timed, with its own log. The host
   # runs this same helper for the S02 screen; the time and output show whether
   # a stuck screen is the helper or the host/UI path.
-  $chkOut = Join-Path $Out 'helper-check.json'
+  $chkDir = Join-Path $InstallerRoot 'e2e-check'
+  New-Item -ItemType Directory -Path $chkDir -Force | Out-Null
+  $chkOut = Join-Path $chkDir 'helper-check.json'
   $chkErr = Join-Path $Out 'helper-check.stderr.log'
   $chkSw = [System.Diagnostics.Stopwatch]::StartNew()
   $chkProc = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Hidden -RedirectStandardError $chkErr `
@@ -337,6 +339,8 @@ try {
       '-Action', 'check', '-RunId', 'install-20260101T000000Z-e2echk', '-OutFile', $chkOut)
   if (-not $chkProc.WaitForExit(330000)) { try { $chkProc.Kill() } catch { }; Write-E2eLog 'diagnostic: helper check did not finish in 330 s' }
   else { Write-E2eLog ('diagnostic: helper check finished in {0:N1} s, exit {1}' -f $chkSw.Elapsed.TotalSeconds, $chkProc.ExitCode) }
+  Copy-Item -Path (Join-Path $chkDir '*') -Destination $Out -Force -ErrorAction SilentlyContinue
+  Remove-Item -Recurse -Force $chkDir -ErrorAction SilentlyContinue
 
   # Phase 1: fresh setup. The real PC check runs first; when the runner is
   # genuinely not suitable the driver asserts the stop text (exit 3) and
