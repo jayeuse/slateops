@@ -12,7 +12,7 @@ $script:ContractDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'app\contract
 function Read-ContractJson {
     param([Parameter(Mandatory = $true)][string]$Rel)
     $text = [System.IO.File]::ReadAllText((Join-Path $script:ContractDir $Rel))
-    return (ConvertFrom-Json -InputObject $text -Depth 10)
+    return (ConvertFrom-Json -InputObject $text)
 }
 
 function Get-ContractKeySet {
@@ -81,18 +81,20 @@ Test-Case 'I-CON-2 state-check fixtures equal Get-SetupEntry with the matching i
     )
     foreach ($case in $cases) {
         $fixture = Read-ContractJson $case.File
-        $entry = Get-SetupEntry -Progress $case.Progress -Installed $case.Installed -SetupVersion $case.SetupVersion -Leftover:([bool]$case.Leftover) -ProgramUnreadable:([bool]$case.ProgramUnreadable)
+        $entry = Get-SetupEntry -Progress $case.Progress -Installed $case.Installed -SetupVersion $case.SetupVersion -Leftover:($case.ContainsKey('Leftover') -and [bool]$case['Leftover']) -ProgramUnreadable:($case.ContainsKey('ProgramUnreadable') -and [bool]$case['ProgramUnreadable'])
         Assert-Equal (ConvertTo-ContractCanonicalJson $fixture.values.entry) (ConvertTo-ContractCanonicalJson $entry) $case.File
     }
     # An unsafe state carries no entry: the host opens s01 with the code.
     $unsafe = Read-ContractJson 'helper/state-check/unsafe_owner.json'
-    Assert-True ($null -eq $unsafe.values) 'unsafe_owner has no values'
+    Assert-True ($null -eq $unsafe.PSObject.Properties['values']) 'unsafe_owner has no values'
 }
 
 Test-Case 'I-CON-2 check key sets match the fixtures' {
-    # Every check row is built by New-CheckResult (Checks.ps1), including the
-    # unreadable fallback, so its key set is the producer key set.
-    $liveRowKeys = @(Get-ContractKeySet (New-CheckResult -Id 'C01' -Class 'pass' -Code 'ok' -Values @{}))
+    # The helper projects every New-CheckResult row (Checks.ps1) to
+    # [ordered]@{ id; class; code; values } (setup-helper.ps1 check), so that
+    # projection is the producer key set; message_key is dropped there.
+    $live = New-CheckResult -Id 'C01' -Class 'pass' -Code 'ok' -Values @{}
+    $liveRowKeys = @(Get-ContractKeySet ([ordered]@{ id = $live.id; class = $live.class; code = $live.code; values = $live.values }))
     $files = @(Get-ChildItem -LiteralPath (Join-Path $script:ContractDir 'helper\check') -Filter '*.json') +
         @(Get-ChildItem -LiteralPath (Join-Path $script:ContractDir 'helper\recheck') -Filter '*.json')
     Assert-True ($files.Count -gt 0) 'check fixtures exist'
@@ -100,7 +102,7 @@ Test-Case 'I-CON-2 check key sets match the fixtures' {
         $rel = $file.FullName.Substring($script:ContractDir.Length + 1)
         $fixture = Read-ContractJson $rel
         Assert-Equal @('rows', 'verdict') @(Get-ContractKeySet $fixture.values) ($rel + ' values')
-        $rows = @(Get-ContractArray $fixture.rows)
+        $rows = @(Get-ContractArray $fixture.values.rows)
         Assert-True ($rows.Count -gt 0) ($rel + ' has rows')
         $rowKeys = @(Get-ContractKeySet $rows[0])
         Assert-Equal $liveRowKeys $rowKeys ($rel + ' first row')
