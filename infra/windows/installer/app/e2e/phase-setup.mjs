@@ -277,6 +277,7 @@ if (!failing) {
   await clickButton(page, out, "s14", "Finish");
   // s15: the address, admin email and security code from the fixture.
   text = await waitText(page, out, "s15", "Slate Operations is ready", 180000);
+  await snap(page, out, "s15-top");
   mustInclude(out, "s15", text, [
     "https://test-org.local",
     EMAIL,
