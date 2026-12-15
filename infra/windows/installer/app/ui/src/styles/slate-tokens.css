@@ -8,6 +8,7 @@
 
 /* ============ 1. Slate light (:root in globals.css) ============ */
 :root {
+  color-scheme: light;
   --ground: #eceef1;
   --surface: #f7f8fa;
   --surface-raised: #f9fafb;
@@ -142,6 +143,7 @@
 /* ============ 2. Slate dark (.dark in globals.css) ============ */
 .dark,
 [data-theme="dark"] {
+  color-scheme: dark;
   --ground: #121212;
   --surface: #1b1b1b;
   --surface-raised: #222222;
