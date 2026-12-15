@@ -236,13 +236,19 @@ function Assert-Installed([string]$wantVersion, [string]$stageDir) {
   # The staged tree matches by SHA-256 (the host verified at install time;
   # this re-verifies from disk), except the per-run folder and the Debug
   # symbols (spec 6.1 names the product tree: exe, version.json, notices,
-  # scripts; the .pdb rides along the stage only).
+  # scripts; the .pdb rides along the stage only). Only what the host copies:
+  # the exe, scripts\**, the notices, and scripts\version.json as the root version.json.
   $staged = @{}
-  foreach ($file in @(Get-ChildItem -LiteralPath $stageDir -File -Recurse | Where-Object {
-      $_.FullName -notmatch '\\run\\' -and $_.Extension -ne '.pdb' })) {
-    $rel = $_.FullName.Substring($stageDir.Length + 1)
-    $staged[$rel] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+  $productFiles = @(Get-ChildItem -LiteralPath (Join-Path $stageDir 'scripts') -File -Recurse | Where-Object { $_.Extension -ne '.pdb' })
+  foreach ($file in $productFiles) {
+    $staged[$file.FullName.Substring($stageDir.Length + 1)] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
   }
+  foreach ($name in @('SlateOpsApp.exe', 'THIRD-PARTY-NOTICES.txt', 'SOURCE-OFFER.txt')) {
+    $path = Join-Path $stageDir $name
+    if (Test-Path -LiteralPath $path) { $staged[$name] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+  }
+  $versionSource = Join-Path $stageDir 'scripts\version.json'
+  if (Test-Path -LiteralPath $versionSource) { $staged['version.json'] = (Get-FileHash -LiteralPath $versionSource -Algorithm SHA256).Hash }
   $compared = 0
   foreach ($rel in $staged.Keys) {
     $target = Join-Path $PfPath $rel
