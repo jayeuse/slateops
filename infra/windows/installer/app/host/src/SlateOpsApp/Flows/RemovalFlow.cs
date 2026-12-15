@@ -16,6 +16,8 @@ internal static class RemovalFlow
         string after, bool emitDone = true)
     {
         var ct = CancellationToken.None;
+        // What setup added is going away: no install step counts as done any more.
+        s.InstallDone.Reset();
         var phases = new List<(string Phase, string? End)>();
         // The cancel sub-flow runs silently: its phases batch as flow.removal
         // only (no per-phase step pairs), like the fixture emits.

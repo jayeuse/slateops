@@ -47,6 +47,7 @@ internal sealed class HostServices
     public bool LidHeld;
     public bool PreparedThisRun;
     public FlowGate FlowGate = new();
+    public InstallMemory InstallDone = new();
     public SecretStore Secrets = new();
     public RecoveryKeyStore RecoveryKey = new();
     public HostLog Log = new(null);

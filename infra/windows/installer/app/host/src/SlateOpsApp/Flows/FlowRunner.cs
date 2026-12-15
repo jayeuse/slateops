@@ -301,11 +301,13 @@ internal sealed class FlowRunner
         string[]? secrets = null,
         Action<long>? slowCallback = null,
         bool emitSteps = true,
-        CancellationToken? ct = null)
+        CancellationToken? ct = null,
+        bool newUnit = true)
     {
         var token = ct ?? _ct;
         token.ThrowIfCancellationRequested();
-        _units++;
+        // A repeat of the same step (a retry) is not a new unit of work.
+        if (newUnit) _units++;
         var n = _units;
         if (emitSteps) EmitStep(step, "start", startMilestone, n);
         var progress = new SyncProgress<ProgressLine>(line => Line(line.Job, line.Key, line.Number, line.Total));

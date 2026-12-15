@@ -129,6 +129,27 @@ public sealed class FlowFixtureTests : IDisposable
         Assert.Contains("recovery_key_missing", missing, StringComparison.Ordinal);
     }
 
+    // The release check can find the Linux part's network not up yet: the
+    // receive job is tried again, and the run ends the same as a first-try run.
+    [Fact]
+    public async Task ReceiveIsTriedAgainWhenTheReleaseCheckCannotReachTheInternet()
+    {
+        var fixture = JsonNode.Parse(
+            File.ReadAllText(Path.Combine(ContractDir(), "flows", "setup.install", "fresh-ok.json")))
+            as JsonObject;
+        var script = (fixture!["script"] as JsonArray)!;
+        var at = script.ToList().FindIndex(step => (step as JsonObject)?["expect"]?["job"]?.GetValue<string>() == "receive");
+        Assert.True(at >= 0);
+        var failing = JsonNode.Parse(script[at]!.ToJsonString()) as JsonObject;
+        failing!["reply"] = "job/receive/manifest_check_unreachable";
+        failing["retry"] = true;
+        script.Insert(at, failing);
+        var harness = new Harness(this, ContractDir(), "setup.install",
+            fixture["params"] as JsonObject ?? new JsonObject(), script, (fixture["emits"] as JsonArray)!,
+            "setup.install/fresh-ok.json (receive tried again)");
+        await harness.RunAsync();
+    }
+
     // I-SET-2: the UI cannot pass the setup path (param refused).
     [Fact]
     public async Task PreparePcRefusesASetupPathParam()
@@ -374,6 +395,12 @@ public sealed class FlowFixtureTests : IDisposable
             var cursor = 0;
             for (var i = 0; i < _script.Count; i++)
             {
+                // A scripted retry repeats the previous step: it owns no emits.
+                if ((_script[i] as JsonObject)?["retry"]?.GetValue<bool?>() == true)
+                {
+                    _progressByStep[i] = [];
+                    continue;
+                }
                 // flow.slow is a position-independent marker (it can sit
                 // between a step's neighbors); it never owns progress lines.
                 while (cursor < _emits.Count &&

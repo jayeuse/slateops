@@ -84,22 +84,47 @@ internal static class InstallFlow
     {
         if (!FlowShared.PayloadPresent(s.HelperRoot, FlowShared.InstallPayloadPatterns))
             return FailPrep(r, "payload_part_missing", dataRoot);
-        var data = await r.HelperAsync("data", 0, 0, "prepare-data", Limits.DataLimitMs,
-            new Dictionary<string, string?> { ["dataRoot"] = dataRoot, ["label"] = label }, ct: ct)
-            .ConfigureAwait(false);
-        if (data.TimedOut || data.Code != "ready")
-            return FailPrep(r, data.TimedOut ? "helper_timeout" : data.Code == "" ? "helper_failed" : data.Code, dataRoot);
-        var vhdGb = FlowShared.VhdSizeGb(FlowRunner.ParseObject(data.Raw)?["values"] as JsonObject);
-        await BgServiceAccount(s, ctx, r, dataRoot, ct).ConfigureAwait(false);
+        // Try again after a failed step continues at that step: the steps that
+        // already finished in this session are not run again.
+        var memory = s.InstallDone;
+        memory.Begin(dataRoot, label);
+        if (!memory.IsDone("data"))
+        {
+            var data = await r.HelperAsync("data", 0, 0, "prepare-data", Limits.DataLimitMs,
+                new Dictionary<string, string?> { ["dataRoot"] = dataRoot, ["label"] = label }, ct: ct)
+                .ConfigureAwait(false);
+            if (data.TimedOut || data.Code != "ready")
+                return FailPrep(r, data.TimedOut ? "helper_timeout" : data.Code == "" ? "helper_failed" : data.Code, dataRoot);
+            memory.VhdGb = FlowShared.VhdSizeGb(FlowRunner.ParseObject(data.Raw)?["values"] as JsonObject);
+            memory.Mark("data");
+        }
+        var vhdGb = memory.VhdGb;
+        if (!memory.IsDone("service"))
+        {
+            await BgServiceAccount(s, ctx, r, dataRoot, ct).ConfigureAwait(false);
+            memory.Mark("service");
+        }
         // wslconfig through prefetch: 15-minute engine jobs (W:4146-4150).
-        await BgJob(r, "wslconfig", 0, "wslconfig", null, ct).ConfigureAwait(false);
-        await BgJob(r, "import", 0, "import-distro", null, ct).ConfigureAwait(false);
-        var boot = await r.HelperAsync("boot", 0, 0, "start-boot", Limits.HelperLimitMs, ct: ct)
+        if (!memory.IsDone("wslconfig"))
+        {
+            await BgJob(r, "wslconfig", 0, "wslconfig", null, ct).ConfigureAwait(false);
+            memory.Mark("wslconfig");
+        }
+        if (!memory.IsDone("import"))
+        {
+            await BgJob(r, "import", 0, "import-distro", null, ct).ConfigureAwait(false);
+            memory.Mark("import");
+        }
+        if (!memory.IsDone("boot"))
+        {
+            var boot = await r.HelperAsync("boot", 0, 0, "start-boot", Limits.HelperLimitMs, ct: ct)
+                .ConfigureAwait(false);
+            if (boot.TimedOut || boot.Code != "started")
+                return FailPrep(r, boot.TimedOut ? "helper_timeout" : boot.Code == "" ? "helper_failed" : boot.Code, dataRoot);
+            memory.Mark("boot");
+        }
+        await BgReceive(ctx, r, new JsonObject { ["run_id"] = ctx.RunId, ["setup_version"] = s.Version }, ct)
             .ConfigureAwait(false);
-        if (boot.TimedOut || boot.Code != "started")
-            return FailPrep(r, boot.TimedOut ? "helper_timeout" : boot.Code == "" ? "helper_failed" : boot.Code, dataRoot);
-        await BgJob(r, "receive", 1, "receive",
-            new JsonObject { ["run_id"] = ctx.RunId, ["setup_version"] = s.Version }, ct).ConfigureAwait(false);
         await BgJob(r, "prepare", 1, "prepare",
             new JsonObject { ["run_id"] = ctx.RunId, ["version"] = s.Version }, ct).ConfigureAwait(false);
         await BgJob(r, "prefetch", 1, "prefetch",
@@ -183,6 +208,7 @@ internal static class InstallFlow
         ProgramFolderApply(s, ctx, "install", label);
         await r.HelperAsync("save", 5, 5, "save-progress", Limits.HelperLimitMs,
             new Dictionary<string, string?> { ["stage"] = "install_finished" }, ct: ct).ConfigureAwait(false);
+        memory.Reset();
         return r.DoneOk("ok", new JsonObject
         {
             ["address"] = address,
@@ -226,8 +252,8 @@ internal static class InstallFlow
             }
             return FailPrep(r, kept.TimedOut ? "helper_timeout" : kept.Code == "" ? "helper_failed" : kept.Code, dataRoot);
         }
-        await BgJob(r, "receive", 1, "receive",
-            new JsonObject { ["run_id"] = ctx.RunId, ["setup_version"] = s.Version }, ct).ConfigureAwait(false);
+        await BgReceive(ctx, r, new JsonObject { ["run_id"] = ctx.RunId, ["setup_version"] = s.Version }, ct)
+            .ConfigureAwait(false);
         await BgJob(r, "prepare", 1, "prepare",
             new JsonObject { ["run_id"] = ctx.RunId, ["version"] = s.Version }, ct).ConfigureAwait(false);
         var save = await r.HelperAsync("save", 2, 2, "save-progress", Limits.InstallStepMs,
@@ -305,6 +331,30 @@ internal static class InstallFlow
             var code = sid.TimedOut ? "helper_timeout" : sid.Code == "" ? "helper_failed" : sid.Code;
             var (textKey, textArg) = FlowShared.PrepFail(code, dataRoot);
             throw new FlowStepException(code, 0, textKey, textArg);
+        }
+    }
+
+    // The release check needs the internet from inside the Linux part, whose
+    // network can need a moment after it starts. An unreachable answer is
+    // tried again a few times before the step fails.
+    private const int ReceiveAttempts = 4;
+    private const int ReceiveWaitMs = 20_000;
+
+    private static async Task BgReceive(
+        FlowContext ctx, FlowRunner r, JsonObject input, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var res = await r.JobAsync("receive", 1, 1, "receive", BgJobMinutes, input,
+                emitSteps: attempt == 1, ct: ct, newUnit: attempt == 1).ConfigureAwait(false);
+            if (res.Done.Ok) return;
+            var code = res.Done.Code == "" ? "helper_failed" : res.Done.Code;
+            if (code != "manifest_check_unreachable" || attempt >= ReceiveAttempts)
+            {
+                var (textKey, textArg) = FlowShared.PrepFail(code, "");
+                throw new FlowStepException(code, 0, textKey, textArg);
+            }
+            await ctx.SleepAsync(ReceiveWaitMs, ct).ConfigureAwait(false);
         }
     }
 

@@ -108,6 +108,7 @@ const expectedFixtures: string[] = [
   "job/prepare/ok.json",
   "job/prefetch/ok.json",
   "job/receive/engine_busy.json",
+  "job/receive/manifest_check_unreachable.json",
   "job/update/updated.json",
   "job/update/version_not_newer.json",
   "job/update/rolled_back.json",
