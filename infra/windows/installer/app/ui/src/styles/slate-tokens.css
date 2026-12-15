@@ -261,8 +261,8 @@
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);
   --font-heading: var(--font-display);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 0.25rem);
+  --radius-md: calc(var(--radius) - 0.125rem);
   --radius-lg: var(--radius);
   --radius-chip: calc(var(--radius) * 0.5);
   --radius-xl: calc(var(--radius) * 1.5);
@@ -325,8 +325,8 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-ui), system-ui, sans-serif;
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
     margin: 0;
   }
 
@@ -352,7 +352,7 @@
 
   h1 {
     font-family: var(--font-display);
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 700;
     line-height: 1.25;
     letter-spacing: -0.025em;
@@ -360,7 +360,7 @@
 
   @media (width >= 640px) {
     h1 {
-      font-size: 30px;
+      font-size: 1.875rem;
     }
   }
 }
