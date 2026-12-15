@@ -119,3 +119,16 @@ export function startReportSave(client: HostClient, withLinux: boolean): Promise
       }),
   );
 }
+
+/** Resolves with the flow.done of one flow, also when it came in before this call. */
+export function waitFlowDone(client: HostClient, flowId: string): Promise<FlowDoneEvent> {
+  const early = client.flowEvents(flowId).find((e) => e.name === "flow.done");
+  if (early !== undefined) return Promise.resolve(early.data as FlowDoneEvent);
+  return new Promise<FlowDoneEvent>((resolve) => {
+    const off = client.on("flow.done", (data) => {
+      if (data.flowId !== flowId) return;
+      off();
+      resolve(data);
+    });
+  });
+}

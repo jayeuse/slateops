@@ -17,7 +17,7 @@ import { CheckRow } from "./check-row";
 import { MilestoneFlowProgress, ReportSaveButton } from "../components/flow-progress";
 import { CancelRemovalDialog, RemovalPhases } from "../components/cancel-removal";
 import { Reading } from "../components/reading";
-import { useFlowRun, startReportSave } from "../ipc/use-flow";
+import { useFlowRun, startReportSave, waitFlowDone } from "../ipc/use-flow";
 import { LICENSE_TEXT } from "../license";
 import { Shell } from "../shell";
 import {
@@ -1638,7 +1638,8 @@ function KeyScreen({ go }: { go: (s: string) => void }): ReactNode {
           setMaking(true);
           void client
             .flowStart("setup.newKey", {})
-            .then(() => client.recoveryGet())
+            .then((started) => waitFlowDone(client, started.flowId))
+            .then((finished) => (finished.outcome === "ok" ? client.recoveryGet() : Promise.reject(new Error(finished.code))))
             .then(
               (value) => {
                 if (alive) {

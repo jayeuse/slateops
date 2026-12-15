@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppProvider } from "../src/provider";
 import { HostClient, type Transport } from "../src/ipc/client";
 import type { AppInit } from "../src/ipc/client";
-import { useFlowRun } from "../src/ipc/use-flow";
+import { useFlowRun, waitFlowDone } from "../src/ipc/use-flow";
 import { MockTransport } from "../src/ipc/mock";
 
 function fakeTransport(): { transport: Transport; push: (message: unknown) => void } {
@@ -80,5 +80,20 @@ describe("flow events that arrive before a screen subscribes", () => {
     view.unmount();
     client.dispose();
     mock.dispose();
+  });
+});
+
+describe("waitFlowDone", () => {
+  it("answers with a done that already came in, and with one that comes later", async () => {
+    const fake = fakeTransport();
+    const client = new HostClient(fake.transport, 1000);
+    fake.push(done("early"));
+    await expect(waitFlowDone(client, "early")).resolves.toMatchObject({ flowId: "early", code: "payload_part_missing" });
+    const later = waitFlowDone(client, "late");
+    fake.push(step("late", 1));
+    fake.push(done("other"));
+    fake.push(done("late"));
+    await expect(later).resolves.toMatchObject({ flowId: "late" });
+    client.dispose();
   });
 });
