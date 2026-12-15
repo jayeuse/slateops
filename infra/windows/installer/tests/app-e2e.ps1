@@ -314,7 +314,7 @@ try {
     ConvertTo-Json | Out-File -LiteralPath (Join-Path $scriptsDir 'version.json') -Encoding ascii -NoNewline
   'Third-party notices for E2E (test placeholder).' | Out-File -LiteralPath (Join-Path $Stage 'THIRD-PARTY-NOTICES.txt') -Encoding ascii -NoNewline
   'Source offer for E2E (test placeholder).' | Out-File -LiteralPath (Join-Path $Stage 'SOURCE-OFFER.txt') -Encoding ascii -NoNewline
-  $payload = Join-Path $scriptsDir 'payload'
+  $payload = Join-Path $Stage 'payload'
   New-Item -ItemType Directory -Path $payload -Force | Out-Null
   foreach ($name in @('wsl.3.0.5.0.x64.msi', 'slateops-linux-0.0.0-amd64.tar.gz', 'slateops-engine-0.0.0.tar.gz', 'slateops-server-0.0.0-amd64.oci.tar', 'slateops-caddy-0.0.0-amd64.oci.tar', 'release-manifest.json', 'release-manifest.json.sigstore.json')) {
     'e2e fake payload' | Out-File -LiteralPath (Join-Path $payload $name) -Encoding ascii -NoNewline
