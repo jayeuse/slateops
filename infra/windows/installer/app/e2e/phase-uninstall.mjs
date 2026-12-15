@@ -22,7 +22,7 @@ const page = await firstPage(browser, out);
 let text = await waitText(page, out, "u01", "Uninstall Slate Operations", 120000);
 mustInclude(out, "u01", text, ["Keep my data (recommended)", "Delete everything"]);
 await snap(page, out, "u01");
-await page.locator('input[name="keep-choice"][value="delete"]').check();
+await page.locator("label", { hasText: "Delete everything" }).first().click();
 await clickButton(page, out, "u01", "Uninstall");
 
 // u02: the delete confirmation.
