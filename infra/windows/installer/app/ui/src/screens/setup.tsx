@@ -760,7 +760,7 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
       primary={{
         label: msg("btn_next"),
         disabled: error !== null || busy || selected === null,
-        disabledReason: error ?? (selected === null ? msg("c07_no_drive") : undefined),
+        disabledReason: error ?? (drives === null ? "Reading..." : selected === null ? msg("c07_no_drive") : undefined),
         pending: busy,
         onClick: () => {
           if (selected === null) return;
