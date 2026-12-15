@@ -140,7 +140,7 @@ if (expect !== null) {
     if (group === null) return [];
     return [...group.querySelectorAll('input[type="radio"]')].map((el) => el.value);
   });
-  const wanted = (expect.drives ?? []).map((d) => `${d.letter}:\\SlateOps`).sort();
+  const wanted = (expect.drives ?? []).map((d) => `${d.letter.replace(/:$/, "")}:\\SlateOps`).sort();
   if (JSON.stringify([...shown].sort()) !== JSON.stringify(wanted)) {
     fail(out, `s07: drive list [${shown}] does not equal the eligible drives [${wanted}]`);
   }
