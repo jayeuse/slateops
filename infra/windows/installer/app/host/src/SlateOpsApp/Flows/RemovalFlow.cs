@@ -30,13 +30,19 @@ internal static class RemovalFlow
         if (emitDone) r.RecordDone(done);
         return done;
     }
+    // The stop and unregister jobs run through the Exec task. When an earlier
+    // run already removed that task (or the account), the job cannot even
+    // start (helper_failed): there is nothing left to stop, and the data and
+    // Windows steps below do the rest. Any other failure still stops the removal.
+    internal static bool NothingLeftToStop(string code) => code == "helper_failed";
+
     private static async Task<(bool Ok, string Code)> RunInner(
         HostServices s, FlowContext ctx, FlowRunner r, CancellationToken ct,
         List<(string Phase, string? End)> phases, bool emitSteps)
     {
         var terminate = await r.JobAsync("terminate", 0, 0,
             "terminate-distro", 1, emitSteps: emitSteps, ct: ct).ConfigureAwait(false);
-        if (!terminate.Done.Ok)
+        if (!terminate.Done.Ok && !NothingLeftToStop(terminate.Done.Code))
         {
             phases.Add(("terminate", "limit"));
             return (false, terminate.Done.Code);
@@ -44,7 +50,7 @@ internal static class RemovalFlow
         phases.Add(("terminate", null));
         var unregister = await r.JobAsync("unregister", 0, 0,
             "unregister-distro", 1, emitSteps: emitSteps, ct: ct).ConfigureAwait(false);
-        if (!unregister.Done.Ok)
+        if (!unregister.Done.Ok && !NothingLeftToStop(unregister.Done.Code))
         {
             phases.Add(("unregister", "limit"));
             return (false, unregister.Done.Code);
