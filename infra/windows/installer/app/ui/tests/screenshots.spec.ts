@@ -231,7 +231,7 @@ for (const shot of STATIC) {
           await page.goto(`/?${params.toString()}`);
           for (const label of shot.clicks ?? []) {
             if (label.startsWith("radio:")) {
-              await page.getByRole("radio", { name: label.slice("radio:".length) }).check();
+              await page.locator("label", { hasText: label.slice("radio:".length) }).first().click();
             } else {
               await page.getByRole("button", { name: label }).click();
             }

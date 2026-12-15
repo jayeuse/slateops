@@ -1835,7 +1835,7 @@ function DoneScreen(): ReactNode {
             <p className="text-sm">{msg("s15_step3")}</p>
             <div className="flex flex-col items-start gap-2">
               {address === null ? <Reading /> : <QrCode text={`http://${host}/trust`} />}
-              {code === null ? <Reading /> : <p className="text-sm">{msg("s15_security", code)}</p>}
+              {code === null ? <Reading /> : <p className="text-sm [overflow-wrap:anywhere]">{msg("s15_security", code)}</p>}
             </div>
             <p className="text-sm text-muted-foreground">{msg("s15_desk")}</p>
             <p className="text-sm text-muted-foreground">{msg("s15_starts")}</p>

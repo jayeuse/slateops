@@ -1033,7 +1033,7 @@ function PhoneCodeScreen({ go }: { go: (s: string) => void }): ReactNode {
         <CardBody>
           <div className="flex flex-col items-start gap-4">
             <QrCode text={url} />
-            {failed ? <Banner tone="danger">{msg("m01_reading_code")}</Banner> : code === null ? <Reading /> : <p className="text-sm">{msg("s15_security", code)}</p>}
+            {failed ? <Banner tone="danger">{msg("m01_reading_code")}</Banner> : code === null ? <Reading /> : <p className="text-sm [overflow-wrap:anywhere]">{msg("s15_security", code)}</p>}
             <Button variant="primary" onClick={() => { go("m01"); }}>
               {stripAccessKey(msg("btn_done"))}
             </Button>
