@@ -823,6 +823,8 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
                 onChange={(value) => {
                   setKept(null);
                   setSelected(value);
+                  setError(null);
+                  setErrorDefault(null);
                 }}
               />
             )}
@@ -837,6 +839,8 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
                       if (chosen.path !== null) {
                         setKept(null);
                         setSelected(chosen.path);
+                        setError(null);
+                        setErrorDefault(null);
                       }
                     })
                     .catch(() => undefined);
@@ -1258,7 +1262,10 @@ function BackupScreen({ go }: { go: (s: string) => void }): ReactNode {
                   description: d.letter === dataDrive ? msg("s10_data_drive", d.letter) : msg("s07_free", gbOf(d.freeBytes)),
                   checked: selected === d.letter,
                 }))}
-                onChange={setSelected}
+                onChange={(value) => {
+                  setSelected(value);
+                  setError(null);
+                }}
               />
             )}
             <p className="text-sm text-muted-foreground">{msg("s10_plug")}</p>

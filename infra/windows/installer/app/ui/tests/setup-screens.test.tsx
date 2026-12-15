@@ -244,3 +244,27 @@ describe("check row helpers (fixture rows, copy names)", () => {
     }
   });
 });
+
+describe("s07 after a refused folder", () => {
+  it("clears the refusal and enables Next when another drive is chosen", async () => {
+    const harness = await renderMock("setup-s07-parent-unsafe", "s07");
+    try {
+      const next = await harness.result.findByRole("button", { name: "Next" });
+      await waitFor(() => {
+        expect(next.hasAttribute("disabled") || next.getAttribute("aria-disabled") === "true").toBe(false);
+      });
+      await userEvent.click(next);
+      expect((await harness.result.findAllByText(/cannot protect a folder above it/)).length).toBeGreaterThan(0);
+      const radios = harness.result.getAllByRole("radio");
+      const other = radios.find((r) => !(r as HTMLInputElement).checked);
+      expect(other).toBeDefined();
+      await userEvent.click(other as HTMLElement);
+      await waitFor(() => {
+        expect(harness.result.queryAllByText(/cannot protect a folder above it/)).toHaveLength(0);
+      });
+      expect(harness.result.queryByRole("button", { name: /^Use / })).toBeNull();
+    } finally {
+      harness.unmount();
+    }
+  });
+});
