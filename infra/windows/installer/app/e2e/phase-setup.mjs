@@ -132,7 +132,7 @@ await snap(page, out, "s06");
 await clickButton(page, out, "s06", "Continue");
 
 // s07: the drive list equals the runner's eligible drives (from expect.json).
-text = await waitText(page, out, "s07", "Where to keep your data", 120000);
+text = await waitText(page, out, "s07", /^(?![\s\S]*Reading\.\.\.)[\s\S]*Where to keep your data/, 120000);
 await snap(page, out, "s07");
 if (expect !== null) {
   const shown = await page.evaluate(() => {

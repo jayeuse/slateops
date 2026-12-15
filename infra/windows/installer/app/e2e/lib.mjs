@@ -79,6 +79,24 @@ export async function snap(page, out, name) {
   return text;
 }
 
+// A screen shows its title before the host answers; the "Reading..." line goes
+// away when the real data lands. Give it up to 20 s, then return the latest text.
+async function settle(page, text, list) {
+  const wantsReading = list.some((p) => (typeof p === "string" ? p.includes("Reading...") : p.test("Reading...")));
+  if (wantsReading || !text.includes("Reading...")) return text;
+  const deadline = Date.now() + 20000;
+  let latest = text;
+  while (latest.includes("Reading...") && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+      latest = await bodyText(page);
+    } catch {
+      return text;
+    }
+  }
+  return latest;
+}
+
 export async function waitText(page, out, step, patterns, timeoutMs) {
   const list = Array.isArray(patterns) ? patterns : [patterns];
   const deadline = Date.now() + timeoutMs;
@@ -90,7 +108,7 @@ export async function waitText(page, out, step, patterns, timeoutMs) {
       fail(out, `${step}: the page went away while waiting for text (${String(error).split("\n")[0]})`);
     }
     if (list.every((p) => (typeof p === "string" ? text.includes(p) : p.test(text)))) {
-      return text;
+      return await settle(page, text, list);
     }
     if (Date.now() > deadline) {
       await snap(page, out, `${step}-timeout`);
