@@ -5,24 +5,12 @@ import { AppProvider } from "./provider";
 import { createHost, screenFromQuery, type HostHandle } from "./ipc/host";
 import type { AppInit } from "./ipc/client";
 import { isUsableInit } from "./ipc/init-check";
-import { applyUiScale } from "./ui-scale";
 import "./styles/slate-tokens.css";
 
 export function Boot(): ReactNode {
   const [handle] = useState<HostHandle>(() => createHost());
   const [init, setInit] = useState<AppInit | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-
-  useEffect(() => {
-    const scale = (): void => {
-      applyUiScale(document.documentElement, window.innerWidth, window.innerHeight);
-    };
-    scale();
-    window.addEventListener("resize", scale);
-    return () => {
-      window.removeEventListener("resize", scale);
-    };
-  }, []);
 
   useEffect(() => {
     let alive = true;

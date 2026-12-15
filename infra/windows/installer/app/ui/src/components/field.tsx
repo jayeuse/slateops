@@ -76,7 +76,7 @@ export interface RuleCheck {
 /** Live password rule checklist under the password row. */
 export function RuleChecklist({ rules }: { rules: RuleCheck[] }): ReactNode {
   return (
-    <ul className="flex flex-col gap-1" aria-label="Password rules">
+    <ul className="flex flex-col gap-1 xl:col-span-2" aria-label="Password rules">
       {rules.map((rule) => (
         <li
           key={rule.label}

@@ -36,13 +36,13 @@ function statusFromValues(values: Record<string, unknown>, code: string): MaintS
   };
 }
 
-function MaintPage({ title, children, onClose, busy = false }: { title: string; children: ReactNode; onClose?: () => void; busy?: boolean }): ReactNode {
+function MaintPage({ title, children, onClose, busy = false, wide = false }: { title: string; children: ReactNode; onClose?: () => void; busy?: boolean; wide?: boolean }): ReactNode {
   const { init } = useApp();
   const address = init.address ?? "";
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-busy={busy ? "true" : undefined}>
-      <main className="min-h-0 flex-1 overflow-y-auto p-5" aria-label={title}>
-        <div className="mx-auto flex max-w-160 flex-col gap-4">
+      <main className="min-h-0 flex-1 overflow-y-auto p-5 xl:px-10 xl:py-8" aria-label={title}>
+        <div className={`mx-auto flex max-w-160 flex-col gap-4 ${wide ? "xl:max-w-6xl" : "xl:max-w-5xl"}`}>
           <header className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1">
               <h1>{title}</h1>
@@ -132,7 +132,7 @@ function MaintHome({ go }: { go: (s: string) => void }): ReactNode {
   const running = status !== null && !status.notStarted && !status.stopped;
   const statusLine = status === null ? "" : status.notStarted ? msg("m01_not_started") : status.stopped ? msg("m01_stopped") : status.state === "running" ? msg("m01_running") : msg("m01_not_ready");
   return (
-    <MaintPage title={msg("m01_title")}>
+    <MaintPage title={msg("m01_title")} wide>
       <Card>
         <CardBody>
           <div className="flex flex-col gap-2">
@@ -168,7 +168,7 @@ function MaintHome({ go }: { go: (s: string) => void }): ReactNode {
           </div>
         </CardBody>
       </Card>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <ActionCard title={msg("m01_open")} hint={msg("m01_open_hint")} action="Open" onAction={() => { if (address !== "") void client.openExternal(address); }} />
         <ActionCard title={msg("m01_email")} hint={msg("m01_email_hint")} action="Set up" onAction={() => { setNotice(null); go("m02"); }} />
         <ActionCard title={msg("m01_backup")} hint={msg("m01_backup_hint")} action="Change" onAction={() => { setNotice(null); go("m03"); }} />

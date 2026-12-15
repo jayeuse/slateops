@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { Children, useId, type ReactNode } from "react";
 import { Button } from "./components/button";
 import { StepRail, type RailStep } from "./components/step-rail";
 import { label as stripAccessKey } from "./copy";
@@ -45,18 +45,29 @@ export function Shell({
   busy = false,
 }: ShellProps): ReactNode {
   const reasonId = useId();
+  // From 1280 px the screen fills the window: several cards flow into two
+  // columns, a single card gets a wider column. Narrower windows keep one column.
+  const multi = Children.toArray(children).length > 1;
   const showReason = primary.disabled === true && primary.disabledReason !== undefined;
   return (
     <div className="flex min-h-0 flex-1" data-busy={busy ? "true" : undefined}>
       <StepRail steps={steps} version={version} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <main className="min-h-0 flex-1 overflow-y-auto p-5" aria-label={title}>
-          <div className="mx-auto flex max-w-160 flex-col gap-4">
+        <main className="min-h-0 flex-1 overflow-y-auto p-5 xl:px-10 xl:py-8" aria-label={title}>
+          <div className={`mx-auto flex max-w-160 flex-col gap-4 ${multi ? "xl:max-w-7xl" : "xl:max-w-5xl"}`}>
             <header className="flex flex-col gap-2">
               <h1>{title}</h1>
               {subtitle !== undefined ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
             </header>
-            {children}
+            <div
+              className={
+                multi
+                  ? "flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid"
+                  : "contents"
+              }
+            >
+              {children}
+            </div>
           </div>
         </main>
         <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-border bg-card px-5 py-4">

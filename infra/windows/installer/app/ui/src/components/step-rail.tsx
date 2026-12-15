@@ -25,7 +25,7 @@ export interface RailStep {
  */
 export function StepRail({ steps, version }: { steps: RailStep[]; version: string }): ReactNode {
   return (
-    <aside aria-label="Setup steps" className="flex w-44 shrink-0 flex-col gap-4 bg-sidebar p-4">
+    <aside aria-label="Setup steps" className="flex w-44 shrink-0 flex-col gap-4 bg-sidebar p-4 xl:w-64 xl:gap-6 xl:p-6">
       <div className="flex items-center gap-2">
         <ProductMark />
         <div className="flex min-w-0 flex-col">

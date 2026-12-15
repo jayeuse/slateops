@@ -497,7 +497,7 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <Well className="max-h-[45vh] overflow-auto p-4 text-sm whitespace-pre-line">{LICENSE_TEXT}</Well>
+          <Well className="max-h-[45vh] overflow-auto p-4 text-sm whitespace-pre-line xl:max-h-[calc(100vh-15rem)]">{LICENSE_TEXT}</Well>
         </CardBody>
       </Card>
       <Card>
@@ -1095,7 +1095,7 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Field
               label={msg("s08_name")}
               name="orgName"
@@ -1125,7 +1125,19 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
                 setEmail(e.target.value);
               }}
             />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <p className="text-sm text-muted-foreground xl:mt-7 xl:self-start">
+              {msg("s08_address_line", shownSlug === "" ? "…" : shownSlug)}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setShortOpen((v) => !v);
+                }}
+                className="font-semibold text-action-text hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {stripAccessKey(msg("s08_address_change"))}
+              </button>
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:col-span-2">
               <Field
                 label={msg("s08_password")}
                 name="password"
@@ -1157,20 +1169,8 @@ function OrgScreen({ go }: { go: (s: string) => void }): ReactNode {
                 ]}
               />
             ) : null}
-            <p className="text-sm text-muted-foreground">
-              {msg("s08_address_line", shownSlug === "" ? "…" : shownSlug)}{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setShortOpen((v) => !v);
-                }}
-                className="font-semibold text-action-text hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {stripAccessKey(msg("s08_address_change"))}
-              </button>
-            </p>
             {shortOpen ? (
-              <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
+              <div className="flex flex-col gap-4 rounded-lg border border-border p-4 xl:col-span-2">
                 <Field
                   label={msg("s08_slug")}
                   name="slug"
