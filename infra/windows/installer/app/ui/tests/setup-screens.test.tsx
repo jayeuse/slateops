@@ -62,18 +62,19 @@ describe("setup entry screens (I-UI-2, I-UI-3)", () => {
     }
   });
 
-  it("s01 cleanup shows the removal phases and enables Next afterwards", async () => {
+  it("s01 cleanup starts the removal itself, shows its phases and enables Next afterwards", async () => {
     const harness = await renderMock("setup-s01-cleanup", "s01");
     try {
-      // The host runs setup.removal with after:"start" (auto-replayed by the mock).
+      // The real host never starts it: the screen has to ask for setup.removal with after:"start".
       await waitFor(() => {
-        expect(harness.transport.sentCalls.filter((c) => c.method === "flow.start").length).toBeGreaterThanOrEqual(0);
+        const starts = harness.transport.sentCalls.filter((c) => c.method === "flow.start");
+        expect(starts.length).toBe(1);
+        expect(starts[0]?.params).toMatchObject({ flow: "setup.removal", params: { after: "start" } });
       });
-      const phases = await harness.result.findByText(/Stop the install step that is running/);
-      expect(phases).toBeDefined();
+      expect(await harness.result.findByText(/Stop the install step that is running/)).toBeDefined();
       await waitFor(
         () => {
-          expect(harness.state().screen).toBe("s01");
+          expect(harness.result.getByRole("button", { name: /Check this PC/ }).hasAttribute("disabled")).toBe(false);
         },
         { timeout: 8000 },
       );

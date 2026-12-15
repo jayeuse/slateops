@@ -99,9 +99,26 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
             : unsafe !== ""
               ? msg("s01_state_unsafe")
               : "";
+  const { client } = useApp();
   const cancel = useCancel(false);
   const [cleaned, setCleaned] = useState(false);
+  const [cleanupFlowId, setCleanupFlowId] = useState<string | null>(null);
+  const [cleanupProblem, setCleanupProblem] = useState(false);
   const showCleanup = cleanup && !cleaned;
+  const cleanupStarted = useRef(false);
+  // An earlier setup did not finish: the host does not start the removal, this screen does.
+  useEffect(() => {
+    if (!cleanup || cleanupStarted.current) return;
+    cleanupStarted.current = true;
+    client.flowStart("setup.removal", { after: "start" }).then(
+      (started) => {
+        setCleanupFlowId(started.flowId);
+      },
+      () => {
+        setCleanupProblem(true);
+      },
+    );
+  }, [cleanup, client]);
   return (
     <Shell
       steps={railSteps(0, 0)}
@@ -132,7 +149,16 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
           </CardHeader>
           <CardBody>
             <p className="text-sm text-muted-foreground">{msg("remove_start")}</p>
-            <RemovalPhases flowId={null} onDone={() => { setCleaned(true); }} />
+            <RemovalPhases
+              flowId={cleanupFlowId}
+              onDone={(ok) => {
+                if (ok) setCleaned(true);
+                else setCleanupProblem(true);
+              }}
+            />
+            {cleanupProblem ? (
+              <p className="text-sm text-danger-text">{msg("remove_problem")}</p>
+            ) : null}
           </CardBody>
         </Card>
       ) : null}

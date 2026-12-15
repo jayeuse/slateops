@@ -139,7 +139,7 @@ export const MOCKS: Record<string, MockCase> = {
   // ---- Setup ----
   "setup-s01": { init: "ipc/app.init/setup-s01.json" },
   "setup-s01-unsafe": { init: "ipc/app.init/setup-unsafe.json" },
-  "setup-s01-cleanup": { init: "ipc/app.init/setup-s01-cleanup.json", autoFlows: ["setup.removal"] },
+  "setup-s01-cleanup": { init: "ipc/app.init/setup-s01-cleanup.json", flows: { "setup.removal": "flows/setup.removal/start-cleanup.json" } },
   "setup-s02": { init: "ipc/app.init/setup-s01.json", flows: { "setup.check": "flows/setup.check/ready.json" } },
   "setup-s02-welcome": { init: "ipc/app.init/setup-s02-welcome-back.json" },
   "setup-s03": { init: "ipc/app.init/setup-s01.json", autoFlows: ["setup.check"] , flows: { "setup.check": "flows/setup.check/not-suitable.json" } },

@@ -7,13 +7,13 @@ import { useFlowRun } from "../ipc/use-flow";
 import { Reading } from "./reading";
 
 /** The 5 removal phases from flow.removal events. onDone fires on flow.done. */
-export function RemovalPhases({ flowId, onDone }: { flowId: string | null; onDone?: () => void }): ReactNode {
+export function RemovalPhases({ flowId, onDone }: { flowId: string | null; onDone?: (ok: boolean) => void }): ReactNode {
   const savedOnDone = useRef(onDone);
   useEffect(() => {
     savedOnDone.current = onDone;
   }, [onDone]);
-  const run = useFlowRun("setup.removal", flowId, () => {
-    savedOnDone.current?.();
+  const run = useFlowRun("setup.removal", flowId, (data) => {
+    savedOnDone.current?.(data.outcome === "ok");
   });
   const titles = msg("remove_stages").split("|");
   const lastRemoval = run.removals.length > 0 ? run.removals[run.removals.length - 1] : null;

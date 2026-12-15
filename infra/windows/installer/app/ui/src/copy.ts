@@ -566,6 +566,8 @@ const COPY: Record<string, string> = {
     "Setup could not check this PC. Select Check again. If it fails again, select Save report and send the file to Slate Operations support.",
   later_saving: "Saving your progress…",
   later_restarting: "Restarting this PC…",
+  remove_problem:
+    "Setup could not remove everything the earlier setup added. Close setup and open it again. If it stays, restart this PC first.",
   remove_stopping: "Stopping Slate Operations…",
   remove_title: "Removing what setup added",
   remove_text: "Setup removes everything it added to this PC. Kept data from an earlier installation stays.",
