@@ -429,6 +429,7 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
   const { init, lastCheck, client } = useApp();
   const [accepted, setAccepted] = useState(false);
   const [notices, setNotices] = useState<{ thirdParty: string; sourceOffer: string } | null>(null);
+  const [noticesFailed, setNoticesFailed] = useState(false);
   const cancel = useCancel(false);
   const c26 = lastCheck?.find((i) => i.id.toUpperCase() === "C26");
   const needsRestart = c26 !== undefined ? c26.class === "auto" : true;
@@ -437,8 +438,11 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
       .notices()
       .then((value) => {
         setNotices(value);
+        if (value.thirdParty === "" && value.sourceOffer === "") setNoticesFailed(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        setNoticesFailed(true);
+      });
   }, [client]);
   return (
     <Shell
@@ -461,14 +465,16 @@ function LicenseScreen({ go }: { go: (s: string) => void }): ReactNode {
       {cancel.open ? <CancelDialog changed={false} onClose={() => { cancel.setOpen(false); }} /> : null}
       <Card>
         <CardBody>
-          <Well className="max-h-60 overflow-auto p-4 text-sm whitespace-pre-line">{LICENSE_TEXT}</Well>
+          <Well className="max-h-[45vh] overflow-auto p-4 text-sm whitespace-pre-line">{LICENSE_TEXT}</Well>
         </CardBody>
       </Card>
       <Card>
         <CardBody>
           <div className="flex flex-col gap-2">
             <p className="text-sm font-semibold">{msg("s04_notices")}</p>
-            {notices === null || (notices.thirdParty === "" && notices.sourceOffer === "") ? (
+            {noticesFailed ? (
+              <p className="text-sm text-muted-foreground">{msg("s04_notices_failed")}</p>
+            ) : notices === null ? (
               <Reading />
             ) : (
               <>

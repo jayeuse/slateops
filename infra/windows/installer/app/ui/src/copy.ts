@@ -166,6 +166,9 @@ const COPY: Record<string, string> = {
   c24_btn: "Show me how",
   c25_name: "Docker Desktop",
   c25_installed: "Docker Desktop is on this PC. Quit it while Slate Operations runs, so the two do not compete for memory.",
+  c27_name: "Keeps this PC awake",
+  c27_keep_awake:
+    "Setup turns off sleep and hibernate while this PC is plugged in, so Slate Operations stays available. You do not need to do anything.",
   c29_name: "Parts of an earlier test",
   c29_earlier_test: "This PC has parts of an earlier Slate Operations test. Setup removes them before it continues.",
   c29_leftover_account: "This PC has a leftover of an earlier Slate Operations uninstall. Setup removes it before it continues.",
@@ -180,6 +183,7 @@ const COPY: Record<string, string> = {
 
   s04_subtitle: "Read the license, then select I accept.",
   s04_notices: "Third-party notices",
+  s04_notices_failed: "The third-party notices could not be read. Setup can continue. They are also in the program folder after the install.",
 
   s05_title: "Restart this PC once",
   s05_subtitle: "Windows finishes Virtual Machine Platform and WSL when this PC restarts.",

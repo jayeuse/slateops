@@ -21,6 +21,14 @@ describe("the folder setup offers when a parent folder is unsafe", () => {
   });
 });
 
+describe("the keep-awake row", () => {
+  it("has a name and a plain message, not the raw check id", () => {
+    const row = { id: "C27", class: "auto", code: "keep_awake", values: {} } as const;
+    expect(rowName(row)).toBe("Keeps this PC awake");
+    expect(rowMessage(row)).toContain("Setup turns off sleep and hibernate");
+  });
+});
+
 describe("a check that did not run", () => {
   it("is a failed flow whose verdict is none of the three check results", () => {
     expect(checkCouldNotRun(true, "not_administrator")).toBe(true);
@@ -117,12 +125,12 @@ describe("setup entry screens (I-UI-2, I-UI-3)", () => {
     }
   });
 
-  it("s04 shows the bundled license and the notices Reading state", async () => {
+  it("s04 shows the bundled license and says so when the notices cannot be read", async () => {
     const harness = await renderMock("setup-s04", "s04");
     try {
       expect(await harness.result.findByText("Third-party notices")).toBeDefined();
-      const wells = await harness.result.findAllByText("Reading...");
-      expect(wells.length).toBeGreaterThan(0);
+      expect(await harness.result.findByText(/The third-party notices could not be read/)).toBeDefined();
+      expect(harness.result.queryByText("Reading...")).toBeNull();
       const checkbox = harness.result.getByRole("checkbox", { name: "I accept" });
       await userEvent.click(checkbox);
       const next = harness.result.getByRole("button", { name: "Next" });
