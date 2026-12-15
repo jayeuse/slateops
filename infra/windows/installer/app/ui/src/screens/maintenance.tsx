@@ -1025,7 +1025,7 @@ function PhoneCodeScreen({ go }: { go: (s: string) => void }): ReactNode {
         setFailed(true);
       });
   }, [client]);
-  const host = (init.address ?? "").replace(/^https?:\/\//, "").replace(/\.local$/, "");
+  const host = (init.address ?? "").replace(/^https?:\/\//, "");
   const url = `http://${host === "" ? "…" : host}/trust`;
   return (
     <MaintPage title={msg("m01_code")}>

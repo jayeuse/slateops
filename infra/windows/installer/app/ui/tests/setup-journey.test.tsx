@@ -161,8 +161,10 @@ describe("setup fresh journey (I-UI-3 s07-s15, I-UI-4)", () => {
       await waitFor(() => {
         expect(harness.state().screen).toBe("s15");
       });
-      expect(await harness.result.findByText(/test-org\.local/)).toBeDefined();
-      expect(await harness.result.findByText(/admin@test-org\.local/)).toBeDefined();
+      // The full address, with .local: the same line that tells the admin where to sign in.
+      expect(
+        await harness.result.findByText("1. Open Slate Operations on this PC at https://test-org.local. Sign in with admin@test-org.local and the password that you typed in setup."),
+      ).toBeDefined();
       const finish = harness.result.getByRole("button", { name: "Finish" });
       await userEvent.click(finish);
       await waitFor(() => {

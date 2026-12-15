@@ -1805,7 +1805,7 @@ function DoneScreen(): ReactNode {
   const address = result?.address ?? init.address ?? null;
   const email = result?.adminEmail ?? null;
   const code = result?.securityCode ?? null;
-  const host = address === null ? "" : address.replace(/^https?:\/\//, "").replace(/\.local$/, "");
+  const host = address === null ? "" : address.replace(/^https?:\/\//, "");
   return (
     <Shell
       steps={railSteps(3, 4)}
