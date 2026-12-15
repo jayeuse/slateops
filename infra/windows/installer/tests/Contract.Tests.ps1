@@ -163,7 +163,7 @@ Test-Case 'I-CON-2 kept-read key sets match the fixtures' {
             Assert-Equal $pair.Code $fixture.code ($pair.Rel + ' code')
             $live = Get-KeptData -DataRoot $layout.DataRoot -SetupVersion '0.2.1'
             if ($pair.Code -eq 'kept_unreadable') {
-                Remove-Item -LiteralPath (Join-Path $layout.Distro 'ext4.vhdx') -Force
+                Remove-Item -LiteralPath (Get-KeptPaths -Layout $layout).Disk -Force
                 $live = Get-KeptData -DataRoot $layout.DataRoot -SetupVersion '0.2.1'
             } elseif ($pair.Code -eq 'none') {
                 $live = Get-KeptData -DataRoot (Join-Path $script:TestRoot 'no-such\SlateOps') -SetupVersion '0.2.1'
