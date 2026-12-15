@@ -12,7 +12,7 @@ import { RadioCard } from "../components/radio-card";
 import { StatusBadge } from "../components/badge";
 import { label as stripAccessKey, hasCopy, msg } from "../copy";
 import { checkPrimary, checkShellBusy } from "./check-primary";
-import { asCheckRows } from "./check-rows";
+import { asCheckRows, checkCouldNotRun } from "./check-rows";
 import { CheckRow } from "./check-row";
 import { MilestoneFlowProgress, ReportSaveButton } from "../components/flow-progress";
 import { CancelRemovalDialog, RemovalPhases } from "../components/cancel-removal";
@@ -158,6 +158,7 @@ function useCheckFlow(kind: "check" | "recheck", onDone?: (verdict: string, rows
   rows: CheckRowData[];
   needPrepare: boolean;
   failed: boolean;
+  notRun: boolean;
   rerun: () => void;
 } {
   const { client } = useApp();
@@ -215,6 +216,7 @@ function useCheckFlow(kind: "check" | "recheck", onDone?: (verdict: string, rows
     rows,
     needPrepare,
     failed: done !== null && done.outcome !== "ok",
+    notRun: checkCouldNotRun(done !== null && done.outcome !== "ok", verdict),
     rerun: () => {
       started.current = false;
       setFlowId(null);
@@ -283,7 +285,7 @@ function CheckScreen({ go }: { go: (s: string) => void }): ReactNode {
         <Card>
           <CardBody>
             <div className="flex flex-col gap-4">
-              <p className="text-sm font-semibold">{verdictLine}</p>
+              {check.notRun ? <Banner tone="danger">{msg("s02_not_run")}</Banner> : <p className="text-sm font-semibold">{verdictLine}</p>}
               {check.needPrepare ? <Banner tone="info">{msg("s02_ready_restart")}</Banner> : null}
               {init.entry.welcomeBack ? <Banner tone="info">{msg("s02_welcome_back")}</Banner> : null}
               {issues.length > 0 ? (
@@ -609,8 +611,14 @@ function WelcomeBackScreen({ go }: { go: (s: string) => void }): ReactNode {
       busy={running}
       primary={{
         label: msg("btn_continue"),
-        disabled: running || fixCount > 0,
-        disabledReason: running ? msg("s06_checking") : fixCount > 0 ? msg("s02_needs", String(fixCount)) : undefined,
+        disabled: running || fixCount > 0 || check.notRun,
+        disabledReason: running
+          ? msg("s06_checking")
+          : check.notRun
+            ? msg("s02_not_run")
+            : fixCount > 0
+              ? msg("s02_needs", String(fixCount))
+              : undefined,
         onClick: () => {
           go(init.entry.next ?? "s07");
         },
@@ -629,7 +637,7 @@ function WelcomeBackScreen({ go }: { go: (s: string) => void }): ReactNode {
               <Banner tone="danger">{check.startError}</Banner>
             ) : (
               <>
-                <p className="text-sm">{msg("s06_still_ready")}</p>
+                {check.notRun ? <Banner tone="danger">{msg("s02_not_run")}</Banner> : <p className="text-sm">{msg("s06_still_ready")}</p>}
                 {issues.length > 0 ? (
                   <ul className="flex flex-col gap-2">
                     {issues.map((item) => (

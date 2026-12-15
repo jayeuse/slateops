@@ -7,8 +7,20 @@ import { HostClient } from "../src/ipc/client";
 import { MockTransport } from "../src/ipc/mock";
 import { CheckRow } from "../src/screens/check-row";
 import type { CheckRowData } from "../src/app-context";
-import { asCheckRows, fixFor, rowMessage, rowName } from "../src/screens/check-rows";
+import { asCheckRows, checkCouldNotRun, fixFor, rowMessage, rowName } from "../src/screens/check-rows";
 import { renderMock } from "./helpers";
+
+describe("a check that did not run", () => {
+  it("is a failed flow whose verdict is none of the three check results", () => {
+    expect(checkCouldNotRun(true, "not_administrator")).toBe(true);
+    expect(checkCouldNotRun(true, "helper_timeout")).toBe(true);
+    expect(checkCouldNotRun(true, "")).toBe(true);
+    expect(checkCouldNotRun(true, "needs_fixes")).toBe(false);
+    expect(checkCouldNotRun(true, "not_suitable")).toBe(false);
+    expect(checkCouldNotRun(false, "ready")).toBe(false);
+    expect(checkCouldNotRun(false, "")).toBe(false);
+  });
+});
 
 describe("setup entry screens (I-UI-2, I-UI-3)", () => {
   it("s01 shows the entry banners and unsafe state from init", async () => {

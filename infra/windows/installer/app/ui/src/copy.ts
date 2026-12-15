@@ -556,6 +556,8 @@ const COPY: Record<string, string> = {
   m04_confirm_text: "Your current recovery key stops working. Have a printer or a USB drive ready to save the new key.",
   m04_confirm_go: "&Make a new key",
   s02_draw_failed: "Setup could not show the result of the check.",
+  s02_not_run:
+    "Setup could not check this PC. Select Check again. If it fails again, select Save report and send the file to Slate Operations support.",
   later_saving: "Saving your progress…",
   later_restarting: "Restarting this PC…",
   remove_stopping: "Stopping Slate Operations…",

@@ -75,3 +75,11 @@ export function asCheckRows(values: unknown): CheckRowData[] {
   }
   return out;
 }
+
+/**
+ * True when the check flow ended without a check result: the helper timed out,
+ * was refused, or crashed. The screen then says so instead of "Fix 0 things".
+ */
+export function checkCouldNotRun(failed: boolean, verdict: string): boolean {
+  return failed && verdict !== "needs_fixes" && verdict !== "not_suitable" && verdict !== "ready";
+}
