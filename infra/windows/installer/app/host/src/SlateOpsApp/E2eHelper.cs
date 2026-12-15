@@ -151,13 +151,14 @@ internal sealed class E2eExecTransport : IExecTransport
             string pipeCode;
             if (entry.Job == "pipe-test")
             {
-                var input = "";
-                try
+                // ExecJobs passes a string input through as raw 64-hex text; a
+                // JSON-quoted string is accepted too.
+                var input = (entry.Input ?? "").Trim();
+                if (input.StartsWith('"'))
                 {
-                    // pipe-test input is raw 64-hex text as a JSON string.
-                    input = JsonNode.Parse(entry.Input ?? "")?.GetValue<string>() ?? "";
+                    try { input = JsonNode.Parse(input)?.GetValue<string>() ?? ""; }
+                    catch { input = ""; }
                 }
-                catch { }
                 pipeCode = "pipe_ok";
                 pipeOut = new JsonObject
                 {

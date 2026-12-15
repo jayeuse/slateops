@@ -201,6 +201,25 @@ public sealed class E2eHooksTests : IDisposable
     }
 
     [Fact]
+    public void PipeTestHashesTheRawHexTheHostSends()
+    {
+        // Break: ExecJobs hands a string input to the transport as the raw
+        // 64-hex text (no JSON quotes), like the engine receives it. A fake
+        // that only understood a quoted string answered the hash of nothing
+        // and the install stopped at "cannot pass the password safely".
+        WritePlan("{}");
+        var transport = new E2eExecTransport(_fixtures);
+        var rid = Guid.NewGuid().ToString("D");
+        const string challenge = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        transport.SubmitAsync("pipe-test", rid, "install-20261214T000000Z-aaaa01",
+            challenge, CancellationToken.None).GetAwaiter().GetResult();
+        var poll = transport.PollResultAsync(rid, "install-20261214T000000Z-aaaa01", CancellationToken.None)
+            .GetAwaiter().GetResult();
+        var pipe = System.Text.Json.Nodes.JsonNode.Parse(poll.PipeOutput) as JsonObject;
+        Assert.Equal(FlowShared.PipeChallengeSha(challenge), pipe!["sha256"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void PipeJobFailureMayComeFromAJobEnvelopeWithoutAPipeFrame()
     {
         // The negative E2E path: job.install answers the provisioning_failed
