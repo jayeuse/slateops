@@ -108,6 +108,7 @@ if (total <= 0 || (passed > 0 && total !== passed + issueCount)) {
 const verdict = { verdict: "ready", passed, issueCount, total };
 fs.writeFileSync(path.join(out, "verdict.json"), JSON.stringify(verdict, null, 2) + "\n");
 await snap(page, out, "s02");
+await clickButton(page, out, "s02", "Next");
 
 // s04: license first line + third-party notices, then I accept.
 text = await waitText(page, out, "s04", "Read the license, then select I accept.", 120000);
