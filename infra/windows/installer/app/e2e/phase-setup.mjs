@@ -118,12 +118,12 @@ await page.getByRole("checkbox", { name: "I accept" }).check();
 await clickButton(page, out, "s04", "Next");
 
 // s05 only when the check asked for Prepare this PC (C26 auto).
-text = await waitText(page, out, "s05-or-s06", [/Restart this PC once|Welcome back/], 180000);
+text = await waitText(page, out, "s05-or-s06", [/Restart this PC once|This PC is still ready\. Setup checked it again\./], 180000);
 await snap(page, out, "s05-or-s06");
 if (text.includes("Restart this PC once")) {
   mustInclude(out, "s05", text, "Virtual Machine Platform and Windows Subsystem for Linux (WSL) are ready on this PC.");
   await clickButton(page, out, "s05", "Next");
-  text = await waitText(page, out, "s06", "Welcome back", 180000);
+  text = await waitText(page, out, "s06", "This PC is still ready. Setup checked it again.", 180000);
 }
 
 // s06: the recheck passes on the ready runner.
