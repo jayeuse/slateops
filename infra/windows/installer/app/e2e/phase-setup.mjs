@@ -148,6 +148,23 @@ if (expect !== null) {
 }
 await clickButton(page, out, "s07", "Next");
 
+// A drive whose root lets other users change it is refused by the real
+// data-check (S91-2). A user then picks another drive; so does the driver.
+let dataDrive = expect === null ? "" : expect.dataDrive;
+{
+  const after = await waitText(page, out, "s07-next", [/Your organization|Setup cannot keep your data/], 120000);
+  if (after.includes("Setup cannot keep your data")) {
+    await snap(page, out, "s07-refused");
+    const values = await page.evaluate(() =>
+      [...document.querySelectorAll('div[aria-label="data-drive"] input[type="radio"]')].map((el) => el.value));
+    const other = values.find((v) => !v.startsWith(dataDrive.replace(/:$/, "")));
+    if (other === undefined) fail(out, `s07: the only drive was refused: ${after.split("\n").find((l) => l.startsWith("Setup cannot keep")) ?? ""}`);
+    await page.locator('div[aria-label="data-drive"] label', { hasText: other.slice(0, 2) }).first().click();
+    dataDrive = other.slice(0, 2);
+    await clickButton(page, out, "s07", "Next");
+  }
+}
+
 // s08: live validation first, then the real answers.
 text = await waitText(page, out, "s08", "Your organization", 120000);
 await snap(page, out, "s08");
@@ -178,8 +195,12 @@ if (/No other drive was found on this PC/.test(text)) {
   const confirm = text.match(/I understand: if drive ([A-Z]:) breaks/)?.[1];
   if (confirm === undefined) fail(out, "s10: single-drive confirm text missing");
   await page.getByRole("checkbox", { name: /I understand: if drive/ }).check();
-} else if (expect !== null && expect.backupDrive && expect.backupDrive !== expect.dataDrive) {
-  await page.locator(`input[name="backup-drive"][value="${expect.backupDrive}"]`).check();
+} else {
+  // Another drive than the data drive, like a user who has two drives.
+  const backupValues = await page.evaluate(() =>
+    [...document.querySelectorAll('input[name="backup-drive"]')].map((el) => el.value));
+  const backup = backupValues.find((v) => v.replace(/:$/, "") !== dataDrive.replace(/:$/, ""));
+  if (backup !== undefined) await page.locator("label", { hasText: backup }).first().click();
 }
 await clickButton(page, out, "s10", "Next");
 
