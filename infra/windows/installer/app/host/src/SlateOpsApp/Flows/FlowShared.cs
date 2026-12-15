@@ -32,6 +32,7 @@ internal static class FlowShared
         "job_timeout" => ("s12_step_limit", null),
         "manifest_check_unreachable" => ("s12_no_internet", null),
         "service_logon_failed" => ("s12_logon_failed", null),
+        "account_exists" => ("s12_account_exists", null),
         "kept_mismatch" => ("s07_kept_unreadable", null),
         "data_folder_parent_unsafe" => ("s12_folder_changed", dataRoot),
         "payload_part_missing" => ("s12_folder_changed", dataRoot),

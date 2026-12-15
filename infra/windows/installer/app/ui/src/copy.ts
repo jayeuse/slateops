@@ -356,6 +356,8 @@ const COPY: Record<string, string> = {
   s12_step_limit: "This step took longer than setup allows.",
   s12_no_internet:
     "The server part of Slate Operations cannot reach the internet to check the programs. Restart this PC, then start setup again.",
+  s12_account_exists:
+    "An earlier try of setup already made the Slate Operations account on this PC. Select Remove and close, then start setup again.",
   s12_invalid_input:
     "Slate Operations did not accept the details from Your organization. Start setup again and check them: the password needs 12 to 72 characters.",
   s12_av_blocked:
