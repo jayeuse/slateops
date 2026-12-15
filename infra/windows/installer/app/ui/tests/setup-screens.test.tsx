@@ -83,6 +83,19 @@ describe("setup entry screens (I-UI-2, I-UI-3)", () => {
     }
   });
 
+  it("s01 cleanup that stops shows where it stopped, its code and Save report, not all steps Done", async () => {
+    const harness = await renderMock("setup-s01-cleanup-failed", "s01");
+    try {
+      expect(await harness.result.findByText(/Stopped: Remove the server part and its data/)).toBeDefined();
+      expect(harness.result.getByText(/Code: keep_failed/)).toBeDefined();
+      expect(harness.result.getByRole("button", { name: /Save report/ })).toBeDefined();
+      expect(harness.result.queryByText(/Done: Remove the Windows settings/)).toBeNull();
+      expect(harness.result.getByRole("button", { name: /Check this PC/ }).hasAttribute("disabled")).toBe(true);
+    } finally {
+      harness.unmount();
+    }
+  });
+
   it("s02 runs setup.check on mount and gates Next on the real verdict", async () => {
     const harness = await renderMock("setup-s02", "s02");
     try {

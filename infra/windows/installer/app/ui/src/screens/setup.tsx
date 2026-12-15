@@ -103,7 +103,7 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
   const cancel = useCancel(false);
   const [cleaned, setCleaned] = useState(false);
   const [cleanupFlowId, setCleanupFlowId] = useState<string | null>(null);
-  const [cleanupProblem, setCleanupProblem] = useState(false);
+  const [cleanupProblem, setCleanupProblem] = useState<string | null>(null);
   const showCleanup = cleanup && !cleaned;
   const cleanupStarted = useRef(false);
   // An earlier setup did not finish: the host does not start the removal, this screen does.
@@ -115,7 +115,7 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
         setCleanupFlowId(started.flowId);
       },
       () => {
-        setCleanupProblem(true);
+        setCleanupProblem("could_not_start");
       },
     );
   }, [cleanup, client]);
@@ -151,13 +151,19 @@ function WelcomeScreen({ go }: { go: (s: string) => void }): ReactNode {
             <p className="text-sm text-muted-foreground">{msg("remove_start")}</p>
             <RemovalPhases
               flowId={cleanupFlowId}
-              onDone={(ok) => {
+              onDone={(ok, code) => {
                 if (ok) setCleaned(true);
-                else setCleanupProblem(true);
+                else setCleanupProblem(code === "" ? "failed" : code);
               }}
             />
-            {cleanupProblem ? (
-              <p className="text-sm text-danger-text">{msg("remove_problem")}</p>
+            {cleanupProblem !== null ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-danger-text">{msg("remove_problem")}</p>
+                <p className="font-mono text-xs text-muted-foreground">Code: {cleanupProblem}</p>
+                <div>
+                  <ReportSaveButton withLinux={false} />
+                </div>
+              </div>
             ) : null}
           </CardBody>
         </Card>

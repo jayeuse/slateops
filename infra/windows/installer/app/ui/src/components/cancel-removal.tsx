@@ -7,31 +7,60 @@ import { useFlowRun } from "../ipc/use-flow";
 import { Reading } from "./reading";
 
 /** The 5 removal phases from flow.removal events. onDone fires on flow.done. */
-export function RemovalPhases({ flowId, onDone }: { flowId: string | null; onDone?: (ok: boolean) => void }): ReactNode {
+export function RemovalPhases({
+  flowId,
+  onDone,
+}: {
+  flowId: string | null;
+  onDone?: (ok: boolean, code: string) => void;
+}): ReactNode {
   const savedOnDone = useRef(onDone);
   useEffect(() => {
     savedOnDone.current = onDone;
   }, [onDone]);
   const run = useFlowRun("setup.removal", flowId, (data) => {
-    savedOnDone.current?.(data.outcome === "ok");
+    savedOnDone.current?.(data.outcome === "ok", data.code);
   });
   const titles = msg("remove_stages").split("|");
   const lastRemoval = run.removals.length > 0 ? run.removals[run.removals.length - 1] : null;
   const position = lastRemoval === null || lastRemoval === undefined ? 0 : lastRemoval.n;
   const finished = run.done !== null;
+  const succeeded = run.done?.outcome === "ok";
   if (position === 0 && run.steps.length === 0 && !finished) return <Reading />;
   return (
     <ol className="flex flex-col gap-1" aria-label="Removal">
       {titles.map((name, index) => {
         const number = index + 1;
-        const state = number < position || finished ? "done" : number === position ? "now" : "next";
+        const state =
+          number < position || (finished && succeeded)
+            ? "done"
+            : number === position
+              ? finished
+                ? "stopped"
+                : "now"
+              : "next";
         return (
           <li key={name} className="flex items-center gap-2 text-sm">
             <span aria-hidden className="flex size-4 items-center justify-center text-xs font-semibold">
-              {state === "done" ? <span className="text-flow-text">✓</span> : state === "now" ? "●" : "○"}
+              {state === "done" ? (
+                <span className="text-flow-text">✓</span>
+              ) : state === "stopped" ? (
+                <span className="text-danger-text">✕</span>
+              ) : state === "now" ? (
+                "●"
+              ) : (
+                "○"
+              )}
             </span>
             <span className={state === "now" ? "font-semibold" : state === "next" ? "text-muted-foreground" : ""}>
-              {state === "done" ? msg("s12_done_word") : state === "now" ? msg("s12_now_word") : msg("wait_next_word")}: {name}
+              {state === "done"
+                ? msg("s12_done_word")
+                : state === "stopped"
+                  ? msg("remove_stopped_word")
+                  : state === "now"
+                    ? msg("s12_now_word")
+                    : msg("wait_next_word")}
+              : {name}
             </span>
           </li>
         );
