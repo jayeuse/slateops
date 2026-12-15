@@ -7,8 +7,19 @@ import { HostClient } from "../src/ipc/client";
 import { MockTransport } from "../src/ipc/mock";
 import { CheckRow } from "../src/screens/check-row";
 import type { CheckRowData } from "../src/app-context";
-import { asCheckRows, checkCouldNotRun, fixFor, rowMessage, rowName } from "../src/screens/check-rows";
+import { asCheckRows, checkCouldNotRun, defaultFolderFor, fixFor, rowMessage, rowName } from "../src/screens/check-rows";
 import { renderMock } from "./helpers";
+
+describe("the folder setup offers when a parent folder is unsafe", () => {
+  it("is SlateOps in the root of the chosen folder's drive when that drive is listed", () => {
+    expect(defaultFolderFor("D:\\Docs\\SlateOps", ["C:", "D:"])).toBe("D:\\SlateOps");
+    expect(defaultFolderFor("d:\\x", ["C:", "D:"])).toBe("D:\\SlateOps");
+  });
+  it("falls back to the first listed drive, then to the chosen drive", () => {
+    expect(defaultFolderFor("E:\\x", ["C:", "D:"])).toBe("C:\\SlateOps");
+    expect(defaultFolderFor("E:\\x", [])).toBe("E:\\SlateOps");
+  });
+});
 
 describe("a check that did not run", () => {
   it("is a failed flow whose verdict is none of the three check results", () => {

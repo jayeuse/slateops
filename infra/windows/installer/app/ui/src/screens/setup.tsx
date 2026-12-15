@@ -12,7 +12,7 @@ import { RadioCard } from "../components/radio-card";
 import { StatusBadge } from "../components/badge";
 import { label as stripAccessKey, hasCopy, msg } from "../copy";
 import { checkPrimary, checkShellBusy } from "./check-primary";
-import { asCheckRows, checkCouldNotRun } from "./check-rows";
+import { asCheckRows, checkCouldNotRun, defaultFolderFor } from "./check-rows";
 import { CheckRow } from "./check-row";
 import { MilestoneFlowProgress, ReportSaveButton } from "../components/flow-progress";
 import { CancelRemovalDialog, RemovalPhases } from "../components/cancel-removal";
@@ -786,7 +786,7 @@ function DataScreen({ go }: { go: (s: string) => void }): ReactNode {
                 return;
               }
               if (result.code === "data_folder_parent_unsafe") {
-                const fallback = drives !== null && drives.length > 0 && drives[0] !== undefined ? `${drives[0].letter}\\SlateOps` : selected;
+                const fallback = defaultFolderFor(selected, (drives ?? []).map((d) => d.letter));
                 setError(msg("s07_parent_unsafe", selected, fallback));
                 setErrorDefault(fallback);
                 return;

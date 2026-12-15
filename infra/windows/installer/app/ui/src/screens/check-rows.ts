@@ -83,3 +83,15 @@ export function asCheckRows(values: unknown): CheckRowData[] {
 export function checkCouldNotRun(failed: boolean, verdict: string): boolean {
   return failed && verdict !== "needs_fixes" && verdict !== "not_suitable" && verdict !== "ready";
 }
+
+/**
+ * The folder setup offers when it cannot protect a folder above the chosen one:
+ * <drive of the chosen folder>\SlateOps when that drive is listed, else the
+ * first listed drive (the old wizard's DefaultFolderFor).
+ */
+export function defaultFolderFor(root: string, driveLetters: readonly string[]): string {
+  const letter = root.slice(0, 2);
+  const own = driveLetters.find((d) => d.toUpperCase() === letter.toUpperCase());
+  const first = driveLetters[0];
+  return `${own ?? first ?? letter}\\SlateOps`;
+}
