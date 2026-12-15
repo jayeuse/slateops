@@ -242,6 +242,27 @@ if (!failing) {
   }
   fs.writeFileSync(path.join(out, "milestones.json"), JSON.stringify([...seen], null, 2) + "\n");
   // s14: the fake fixture key, save/discard, then on.
+  // Diagnostic: when the key is not on screen after a while, ask the host
+  // directly and keep its answer (the test key is masked).
+  await new Promise((r) => setTimeout(r, 8000));
+  if (!(await bodyTextOf(page)).includes(FAKE_KEY)) {
+    const probe = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const w = window.chrome.webview;
+          const handler = (e) => {
+            if (e.data !== null && typeof e.data === "object" && e.data.id === "probe1") {
+              w.removeEventListener("message", handler);
+              resolve(JSON.stringify(e.data));
+            }
+          };
+          w.addEventListener("message", handler);
+          w.postMessage({ v: 1, id: "probe1", type: "call", method: "recovery.get", params: {} });
+          setTimeout(() => resolve("no answer in 5 s"), 5000);
+        }),
+    );
+    fs.writeFileSync(path.join(out, "recovery-probe.json"), String(probe).replace(/"key":"[^"]*"/, '"key":"<present>"').replace(/"groups":"[^"]*"/, '"groups":"<present>"') + "\n");
+  }
   text = await waitText(page, out, "s14", ["Save your recovery key", FAKE_KEY], 120000);
   mustInclude(out, "s14", text, FAKE_KEY);
   await snap(page, out, "s14");
