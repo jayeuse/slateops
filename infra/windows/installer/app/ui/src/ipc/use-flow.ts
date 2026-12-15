@@ -35,8 +35,29 @@ export function useFlowRun(flow: string, flowId: string | null, onDone?: (data: 
     savedOnDone.current = onDone;
   }, [onDone]);
 
+  const doneHandledFor = useRef<string | null>(null);
   useEffect(() => {
     const accept = (id: string): boolean => flowId === null || id === flowId;
+    // Events that came in before this screen subscribed (see HostClient.flowEvents):
+    // a one-time sync from the client's flow log into this run's state.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (flowId !== null) {
+      const early = client.flowEvents(flowId);
+      setSteps(early.filter((e) => e.name === "flow.step" && (e.data as FlowStepEvent).flow === flow).map((e) => e.data as FlowStepEvent));
+      setLines(early.filter((e) => e.name === "flow.line").map((e) => e.data as FlowLineEvent));
+      setRemovals(early.filter((e) => e.name === "flow.removal").map((e) => e.data as FlowRemovalEvent));
+      if (early.some((e) => e.name === "flow.slow")) setSlow(true);
+      const earlyDone = early.find((e) => e.name === "flow.done" && (e.data as FlowDoneEvent).flow === flow);
+      if (earlyDone !== undefined) {
+        const data = earlyDone.data as FlowDoneEvent;
+        setDone(data);
+        if (doneHandledFor.current !== flowId) {
+          doneHandledFor.current = flowId;
+          savedOnDone.current?.(data);
+        }
+      }
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
     const offStep = client.on("flow.step", (data) => {
       if (data.flow !== flow || !accept(data.flowId)) return;
       setSteps((prev) => [...prev, data]);
@@ -52,6 +73,7 @@ export function useFlowRun(flow: string, flowId: string | null, onDone?: (data: 
     const offDone = client.on("flow.done", (data) => {
       if (data.flow !== flow || !accept(data.flowId)) return;
       setDone(data);
+      if (flowId !== null) doneHandledFor.current = flowId;
       savedOnDone.current?.(data);
     });
     const offRemoval = client.on("flow.removal", (data) => {

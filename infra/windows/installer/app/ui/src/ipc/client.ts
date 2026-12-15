@@ -167,6 +167,10 @@ export class HostClient {
   private readonly handlers = new Map<string, Set<(data: never) => void>>();
   private readonly detach: () => void;
   private readonly callTimeoutMs: number;
+  // flow.* events by flowId. The host starts a flow and answers flow.start; the
+  // screen that shows the flow mounts a moment later and would miss what came
+  // in between (a flow that failed at once would leave it waiting forever).
+  private readonly flowLog = new Map<string, { name: string; data: never }[]>();
 
   constructor(transport: Transport, callTimeoutMs = 60000) {
     this.transport = transport;
@@ -239,11 +243,31 @@ export class HostClient {
       return;
     }
     if (message["type"] === "event" && typeof message["event"] === "string") {
+      const data = (isRecord(message["data"]) ? message["data"] : {}) as never;
+      this.recordFlowEvent(message["event"], data);
       const set = this.handlers.get(message["event"]);
       if (set === undefined) return;
-      const data = (isRecord(message["data"]) ? message["data"] : {}) as never;
       for (const handler of set) handler(data);
     }
+  }
+
+  private recordFlowEvent(name: string, data: unknown): void {
+    if (!name.startsWith("flow.") || !isRecord(data) || typeof data["flowId"] !== "string") return;
+    const flowId = data["flowId"];
+    let list = this.flowLog.get(flowId);
+    if (list === undefined) {
+      list = [];
+      this.flowLog.set(flowId, list);
+      // Keep the last few flows only.
+      const oldest = this.flowLog.keys().next();
+      if (this.flowLog.size > 16 && oldest.done !== true) this.flowLog.delete(oldest.value);
+    }
+    if (list.length < 500) list.push({ name, data: data as never });
+  }
+
+  /** The flow.* events already received for one flow, in order. */
+  flowEvents(flowId: string): { name: string; data: never }[] {
+    return [...(this.flowLog.get(flowId) ?? [])];
   }
 
   // Typed wrappers (PROTOCOL.md section 10).
