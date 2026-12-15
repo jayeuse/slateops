@@ -41,7 +41,12 @@ internal static class FlowHost
             try { await RunFlowAsync(s, ctx, flow, @params, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { }
             catch (FlowParamsException) { }
-            catch { }
+            catch (Exception ex)
+            {
+                // Never silent: the UI waits on flow.done. Type only, no message.
+                try { s.Log.Append("ERROR", $"flow {flow} crashed: {ex.GetType().Name}"); }
+                catch { }
+            }
             finally { s.FlowGate.Exit(flowId); }
         });
         return Ok(new JsonObject { ["flowId"] = flowId });

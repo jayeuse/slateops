@@ -41,10 +41,14 @@ internal sealed class WebHost : Form
         ClientSize = new Size(DefaultWidth, DefaultHeight);
         MinimumSize = new Size(MinWidth, MinHeight);
         Icon = LoadIcon();
+        // Emit runs on any thread; CoreWebView2 is read only on the UI thread.
+        var poster = new UiPoster(
+            action => BeginInvoke(action),
+            () => _closing,
+            () => _web?.CoreWebView2 is { } core ? core.PostWebMessageAsJson : null);
         services.Emit = text =>
         {
-            if (_web?.CoreWebView2 is not null && !_closing)
-                BeginInvoke(() => _web.CoreWebView2.PostWebMessageAsJson(text));
+            poster.Post(text);
             return "";
         };
     }
