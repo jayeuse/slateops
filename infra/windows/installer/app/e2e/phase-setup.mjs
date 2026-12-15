@@ -242,7 +242,7 @@ if (!failing) {
   }
   fs.writeFileSync(path.join(out, "milestones.json"), JSON.stringify([...seen], null, 2) + "\n");
   // s14: the fake fixture key, save/discard, then on.
-  text = await waitText(page, out, "s14", "Save your recovery key", 120000);
+  text = await waitText(page, out, "s14", ["Save your recovery key", FAKE_KEY], 120000);
   mustInclude(out, "s14", text, FAKE_KEY);
   await snap(page, out, "s14");
   await page.getByRole("checkbox", { name: "I printed or saved the recovery key" }).check();
