@@ -14,10 +14,6 @@ const twMerge = extendTailwindMerge({
   },
 });
 
-export function compactId(id: string) {
-  return `${id.slice(0, 8)}…${id.slice(-8)}`;
-}
-
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

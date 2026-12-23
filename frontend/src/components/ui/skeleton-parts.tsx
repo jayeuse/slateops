@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import { cn } from "@/lib/utils";
 
 import { Input } from "./input";
@@ -190,29 +188,6 @@ export function SkeletonStatus({
   );
 }
 
-/**
- * A labelled form field: the label line, then a control at the real height:
- * 44px under 1280px, the slim 32px from 1280px (the slim-ui rule).
- */
-export function SkeletonField({
-  label = true,
-  labelWidth = 80,
-  className,
-  controlClassName,
-}: {
-  label?: boolean;
-  labelWidth?: number | string;
-  className?: string;
-  controlClassName?: string;
-}) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      {label ? <SkeletonText size="label" width={labelWidth} /> : null}
-      <Skeleton className={cn("h-11 xl:h-8", controlClassName)} />
-    </div>
-  );
-}
-
 export type SkeletonCell =
   | { kind: "text"; width?: number | string; className?: string }
   | { kind: "avatar-name"; sub?: boolean; className?: string }
@@ -367,16 +342,6 @@ export function SkeletonFieldRow({
   );
 }
 
-/** A KPI: a large number over its label, as a dashboard tile. */
-export function SkeletonKpi({ className }: { className?: string }) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
-      <SkeletonText size="title" width={96} />
-      <SkeletonText size="caption" width={64} />
-    </div>
-  );
-}
-
 const BAR_HEIGHTS = [40, 64, 52, 88, 72, 100, 60, 80, 48, 92, 68, 56];
 
 /**
@@ -448,24 +413,6 @@ export function SkeletonChart({
   );
 }
 
-/** A recessed track: skeletons inside it take the well pair of tokens. */
-export function SkeletonWell({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      data-skeleton-well=""
-      className={cn("bg-muted shadow-well rounded-concentric", className)}
-    >
-      {children}
-    </div>
-  );
-}
-
 /**
  * A search or text field that waits for data: the real field shell (recessed
  * well, edge, radius, 32px slim / 44px touch height), disabled, with one
@@ -491,19 +438,6 @@ export function SkeletonInput({
         <Skeleton height={8} width={width} className="rounded-full" />
       </div>
     </div>
-  );
-}
-
-/** A square icon button's frame: hollow, bordered, at the slim 32px size. */
-export function SkeletonIconButton({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "border-border block size-11 shrink-0 rounded-[var(--radius)] border xl:size-8",
-        className,
-      )}
-    />
   );
 }
 

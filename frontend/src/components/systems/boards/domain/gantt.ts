@@ -29,8 +29,6 @@ export type GanttWindow = { start: string; end: string; days: number };
 export type CardDates = { startOn: string | null; dueOn: string | null };
 export type CardSpan = { start: string; end: string };
 
-export const GANTT_ZOOMS: readonly GanttZoom[] = ["week", "month", "quarter"];
-
 /** Quarter on desktop, Month on phones (BR72, BR76); unknown words fall back. */
 export function parseGanttZoom(
   value: string | null,

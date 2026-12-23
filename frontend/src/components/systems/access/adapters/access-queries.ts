@@ -399,8 +399,6 @@ export function overviewSignInRequests(
 export const OVERVIEW_GROUP_LIMIT = 100;
 export const overviewGroupsOptions = () =>
   groupListOptions("exclude", { limit: OVERVIEW_GROUP_LIMIT, offset: 0 });
-/** The activity windows of the last-sign-in bar, in days. */
-export const OVERVIEW_WINDOWS = [1, 7, 30] as const;
 
 export function afterAccessSecurityChange(
   client: QueryClient,

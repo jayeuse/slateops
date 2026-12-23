@@ -3,7 +3,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
-  SkeletonBadge,
   SkeletonInput,
   SkeletonText,
   skeletonWidth,
@@ -349,18 +348,4 @@ export function ExportPreviewTableSkeleton({
   return (
     <ImportPreviewTableSkeleton rows={rows} columns={columns} seed={seed} />
   );
-}
-
-/** The pill counts beside the skeleton rows (e.g. "465 notifications"). */
-export function SkeletonCountLine({ width = 120 }: { width?: number }) {
-  return (
-    <div aria-hidden="true">
-      <SkeletonText size="label" width={width} />
-    </div>
-  );
-}
-
-/** The small badge on the first session row ("This device"). */
-export function SkeletonHereBadge() {
-  return <SkeletonBadge shape="tag" width={72} />;
 }

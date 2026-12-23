@@ -2,7 +2,6 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { NativeSelectOption } from "@/components/ui/native-select";
 import {
   Field,
@@ -12,11 +11,7 @@ import {
 } from "@/components/ui/field";
 import { Choice, Toggle } from "../../shared/components/ui";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  SkeletonText,
-  SkeletonInput,
-  skeletonWidth,
-} from "@/components/ui/skeleton-parts";
+import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { DEFAULT_COMMS_PREFERENCES } from "../domain/configuration";
 import type { Channel } from "../domain/view-model";
 import type { Person } from "../../shared/data/sample-people";
@@ -335,38 +330,5 @@ export function CommsAccessSkeleton() {
         Check one person
       </Button>
     </>
-  );
-}
-
-export function CommsEditorSkeleton({
-  kind,
-}: {
-  kind: "channel" | "category";
-}) {
-  const nameLabel = kind === "channel" ? "Channel name" : "Category name";
-  return (
-    <FieldSet disabled className="flex flex-col gap-4">
-      <DisabledField label={nameLabel}>
-        <SkeletonInput width="55%" />
-      </DisabledField>
-      {kind === "channel" && (
-        <DisabledField label="Department">
-          <SkeletonInput width="40%" />
-        </DisabledField>
-      )}
-      <DisabledField label="Category">
-        <SkeletonInput width="45%" />
-      </DisabledField>
-      {kind === "channel" && (
-        <DisabledField label="Channel topic">
-          <Textarea
-            disabled
-            rows={3}
-            aria-label="Channel topic"
-            className="resize-y"
-          />
-        </DisabledField>
-      )}
-    </FieldSet>
   );
 }
