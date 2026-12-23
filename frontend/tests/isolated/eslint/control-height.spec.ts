@@ -52,7 +52,7 @@ new RuleTester({
     // A constant of the same file, at the top and inside the component.
     {
       code: 'const control = "min-h-11";\nexport const K = () => { const tall = `${control} h-9`; return <Select className={cn(tall, "w-40")} />; };',
-      errors: refused("min-h-11", "h-9"),
+      errors: refused("h-9", "min-h-11"),
     },
   ],
 });
