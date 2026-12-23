@@ -388,12 +388,12 @@ test("D7-C1: the Reference filter accepts the 8 characters or the full ID, lower
   for (const input of ["4f9c2e1", "4f9c2e1a0", "zz9c2e1a", "019a4c2e7b1d"])
     expect(referenceSearch(input), input).toEqual({
       value: "",
-      error: "Enter the 8 characters of a reference, or its full ID.",
+      error: "Enter the 8 characters of an error code, or its full ID.",
     });
 });
 
 test("D7-C1, D13 item 3: the Reference field checks on blur and Enter, never while typing", () => {
-  const error = "Enter the 8 characters of a reference, or its full ID.";
+  const error = "Enter the 8 characters of an error code, or its full ID.";
   let state = { draft: "", applied: "", error: "" };
   // While typing, no error and nothing applied: the list stays.
   state = referenceField(state, { type: "type", value: "4F9C" });

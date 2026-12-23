@@ -159,7 +159,7 @@ export function SecurityEventsToolbar({
   if (filters.reference)
     chips.push({
       key: "reference",
-      label: "Reference",
+      label: "Error code",
       value: filters.reference,
       onRemove: () => onChange({ reference: "" }),
     });
