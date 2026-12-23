@@ -121,7 +121,7 @@ Findings BF-1 to BF-30 (Boards) and LF-1 to LF-5 (OpenView layouts) are in the f
 | BR77 | (Owner) OpenView keeps Table, Grid, Gallery; `layout=kanban|calendar|timeline` opens Table. Supersedes DA11, DA20, OD4 and OD8. |
 | BR78 | (Owner) Saved views of the removed layouts are deleted by a migration (data safety B). |
 | BR79 | Boards never change a record by drag; a record card's stage and dates belong to the board. |
-| BR80 | Every reader sees Kanban and Gantt; with no stages, managers see a setup state and others see "No stages yet". |
+| BR80 | Every reader sees Kanban and Gantt; with no stages, managers set them up on the Kanban, and others see "No stages yet". (Owner, 2026-12-23) The Gantt draws no setup: it says "No stages yet" and links managers to the Kanban. |
 | BR81 | Card activity reads the audit log, not a new table. |
 | BR82 | Board settings gains no Kanban or Gantt settings. |
 | BR83 | The OpenView record sheet is shared, not copied (`frontend/src/components/systems/openview/components/record-sheet.tsx`). |

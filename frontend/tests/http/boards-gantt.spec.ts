@@ -621,6 +621,33 @@ test("a board with stages but no cards says where cards are added", async ({
   await expect(page).toHaveURL(/section=kanban/);
 });
 
+for (const { level, line, links } of [
+  {
+    level: "manage",
+    line: "Set up the Kanban first; its cards show here by their dates.",
+    links: 1,
+  },
+  { level: "write", line: "Board managers add stages.", links: 0 },
+] as const)
+  test(`with no stages the Gantt draws none itself, for a person who can ${level}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installKanbanApi(page, { level, stages: [] });
+    await page.goto(ganttHref());
+    await expect(gantt(page).getByText("No stages yet")).toBeVisible();
+    await expect(gantt(page).getByText(line)).toBeVisible();
+    // The setup, with its three sample stages, belongs to the Kanban alone.
+    await expect(gantt(page).getByRole("button")).toHaveCount(0);
+    const kanban = gantt(page).getByRole("link", { name: "Open the Kanban" });
+    await expect(kanban).toHaveCount(links);
+    if (!links) return;
+    await kanban.click();
+    await expect(
+      page.getByRole("button", { name: "Start with To do · Doing · Done" }),
+    ).toBeVisible();
+  });
+
 test("at Quarter the Today chip covers no week label", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installKanbanApi(page, {
