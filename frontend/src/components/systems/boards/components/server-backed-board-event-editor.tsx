@@ -34,8 +34,6 @@ import { ServerBoardRecordLinks } from "./server-backed-board-record-links";
 type Recurrence = BoardEvent["recurrence"];
 
 /** 44px fields on phones and tablets; the slim 32px from 1280px. */
-const field = "min-h-11 xl:min-h-8";
-const select = "w-full [&_select]:min-h-11 xl:[&_select]:min-h-8";
 
 /**
  * A checkbox row: the 44px row is the target (32px from 1280px), and the
@@ -506,7 +504,6 @@ export function ServerBoardEventEditorForm({
         <Field className="gap-2">
           <FieldLabel htmlFor="live-board-event-title">Event title</FieldLabel>
           <Input
-            className={field}
             id="live-board-event-title"
             required
             maxLength={100}
@@ -544,7 +541,6 @@ export function ServerBoardEventEditorForm({
               </FieldLabel>
               <div className="flex min-w-0 items-center gap-2">
                 <Input
-                  className={field}
                   id="live-board-event-start"
                   type={draft.allDay ? "date" : "datetime-local"}
                   step={draft.allDay ? undefined : "any"}
@@ -564,7 +560,6 @@ export function ServerBoardEventEditorForm({
               </FieldLabel>
               <div className="flex min-w-0 items-center gap-2">
                 <Input
-                  className={field}
                   id="live-board-event-end"
                   type={draft.allDay ? "date" : "datetime-local"}
                   step={draft.allDay ? undefined : "any"}
@@ -584,7 +579,7 @@ export function ServerBoardEventEditorForm({
               <FieldLabel htmlFor="live-board-event-repeat">Repeats</FieldLabel>
               <NativeSelect
                 id="live-board-event-repeat"
-                className={select}
+                className="w-full"
                 disabled={busy}
                 value={draft.recurrence}
                 onChange={(event) =>
@@ -607,7 +602,6 @@ export function ServerBoardEventEditorForm({
                   Repeat until
                 </FieldLabel>
                 <Input
-                  className={field}
                   id="live-board-event-until"
                   type="date"
                   required
@@ -624,7 +618,6 @@ export function ServerBoardEventEditorForm({
         <Field className="gap-2">
           <FieldLabel htmlFor="live-board-event-location">Location</FieldLabel>
           <Input
-            className={field}
             id="live-board-event-location"
             maxLength={240}
             disabled={busy}
@@ -730,7 +723,6 @@ export function ServerBoardEventEditorForm({
               Event timezone
             </FieldLabel>
             <Input
-              className={field}
               id="live-board-event-timezone"
               required
               maxLength={80}
@@ -757,7 +749,7 @@ export function ServerBoardEventEditorForm({
                   </FieldLabel>
                   <NativeSelect
                     id="live-board-event-start-offset"
-                    className={select}
+                    className="w-full"
                     required
                     disabled={busy}
                     value={draft.startOffset}
@@ -781,7 +773,7 @@ export function ServerBoardEventEditorForm({
                   </FieldLabel>
                   <NativeSelect
                     id="live-board-event-end-offset"
-                    className={select}
+                    className="w-full"
                     required
                     disabled={busy}
                     value={draft.endOffset}
@@ -818,7 +810,6 @@ export function ServerBoardEventEditorForm({
                       Link label
                     </FieldLabel>
                     <Input
-                      className={field}
                       id={`live-board-event-link-label-${index}`}
                       maxLength={100}
                       required
@@ -840,7 +831,6 @@ export function ServerBoardEventEditorForm({
                       Link URL
                     </FieldLabel>
                     <Input
-                      className={field}
                       id={`live-board-event-link-url-${index}`}
                       type="url"
                       maxLength={2048}
@@ -861,7 +851,7 @@ export function ServerBoardEventEditorForm({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-end xl:min-h-8"
+                    className="self-end"
                     disabled={busy}
                     onClick={() =>
                       onChange({
@@ -878,7 +868,7 @@ export function ServerBoardEventEditorForm({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 self-start xl:min-h-8"
+                className="self-start"
                 disabled={busy || draft.links.length >= 20}
                 onClick={() =>
                   onChange({ links: [...draft.links, { label: "", url: "" }] })
@@ -903,7 +893,6 @@ export function ServerBoardEventEditorForm({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 xl:min-h-8"
             disabled={busy}
             onClick={onCancel}
           >
@@ -917,7 +906,6 @@ export function ServerBoardEventEditorForm({
           >
             <Button
               type="submit"
-              className="min-h-11 xl:min-h-8"
               disabled={saveBlocked}
               pending={busy && !saveBlocked}
               pendingLabel="Saving…"

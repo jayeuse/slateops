@@ -72,7 +72,7 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 max-md:hidden"
+              className="max-md:hidden"
               disabled
             >
               <Columns3 aria-hidden="true" />
@@ -190,7 +190,7 @@ export function ResultsPager({
             </span>
             <NativeSelect
               aria-label="Rows per page"
-              className="w-20 [&_select]:min-h-11"
+              className="w-20"
               value={String(pageSize)}
               disabled
               onChange={noop}
@@ -209,7 +209,6 @@ export function ResultsPager({
             type="button"
             variant="secondary"
             size="icon"
-            className="size-11"
             aria-label="Go to previous page"
             disabled
           >
@@ -219,7 +218,6 @@ export function ResultsPager({
             type="button"
             variant="secondary"
             size="icon"
-            className="size-11"
             aria-label="Go to next page"
             disabled
           >
@@ -694,12 +692,7 @@ export function LinksPanelSkeleton({
                 />
               )}
               {showActions ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  disabled
-                >
+                <Button type="button" variant="outline" disabled>
                   Add link
                 </Button>
               ) : null}
@@ -719,7 +712,7 @@ export function LinksPanelSkeleton({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-h-11 shrink-0"
+                    className="shrink-0"
                     disabled
                   >
                     Remove link
@@ -812,21 +805,11 @@ export function FilesPanelSkeleton({
             />
           </span>
           <span className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled
-            >
+            <Button type="button" variant="outline" disabled>
               Download
             </Button>
             {showArchive ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled
-              >
+              <Button type="button" variant="outline" disabled>
                 Archive
               </Button>
             ) : null}
@@ -905,7 +888,7 @@ export function SavedChartsSkeleton({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0"
+            className="shrink-0"
             aria-label="Saved chart actions"
             disabled
           >

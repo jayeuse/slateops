@@ -226,7 +226,7 @@ export function ModuleRulesSection({
             <Button
               type="button"
               variant="outline"
-              className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+              className="ml-auto shrink-0"
               aria-label="Add workflow"
               onClick={(event) => onAdd(event.currentTarget)}
             >
@@ -343,7 +343,7 @@ export function ModuleRulesSection({
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                            className="shrink-0"
                             aria-label={`Runs for ${rule.name}`}
                             onClick={(event) =>
                               onViewRuns(rule, event.currentTarget)
@@ -354,7 +354,7 @@ export function ModuleRulesSection({
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                            className="shrink-0"
                             aria-label={`Edit ${rule.name}`}
                             aria-describedby={sentenceId}
                             onClick={(event) =>
@@ -366,7 +366,7 @@ export function ModuleRulesSection({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="text-destructive hover:text-destructive min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                            className="text-destructive hover:text-destructive shrink-0"
                             aria-label={`Delete ${rule.name}`}
                             onClick={(event) =>
                               onDelete(rule, event.currentTarget)
@@ -423,7 +423,6 @@ function RuleDeleteContent({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 xl:min-h-9"
           disabled={deleting}
           onClick={onCancel}
         >
@@ -432,7 +431,6 @@ function RuleDeleteContent({
         <Button
           type="button"
           variant="destructive"
-          className="min-h-11 xl:min-h-9"
           pending={deleting}
           pendingLabel="Deleting…"
           onClick={onConfirm}

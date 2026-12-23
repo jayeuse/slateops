@@ -95,7 +95,6 @@ export function TextField({
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy(id, description, error)}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-11"
       />
       {description ? (
         <FieldDescription
@@ -151,7 +150,7 @@ export function SelectField({
         disabled={disabled}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy(id, description, error)}
-        className="w-full [&_select]:min-h-11"
+        className="w-full"
         onChange={(event) => onChange(event.target.value)}
       >
         {options.map((option) => (

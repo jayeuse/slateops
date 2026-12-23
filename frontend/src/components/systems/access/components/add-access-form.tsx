@@ -427,19 +427,13 @@ export function AddAccessForm({
             reasonId={hasShown ? resultId : undefined}
             stable
           >
-            <Button
-              type="submit"
-              className="min-h-11"
-              pending={pending}
-              pendingLabel="Adding…"
-            >
+            <Button type="submit" pending={pending} pendingLabel="Adding…">
               {action}
             </Button>
           </DisabledReason>
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={pending}
             onClick={onCancel}
           >

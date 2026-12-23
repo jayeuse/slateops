@@ -236,7 +236,6 @@ function AccessControlCenter() {
           </p>
         </div>
         <Button
-          className="min-h-11"
           onClick={async () => {
             const cycle = verification.current;
             const current = await identity.refetch();

@@ -370,7 +370,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             : `${groupTotal} ${groupTotal === 1 ? "group" : "groups"}`}
         </p>
         {admin && rows !== null ? (
-          <Button className="min-h-11" onClick={() => setCreateOpen(true)}>
+          <Button onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden="true" />
             Create group
           </Button>
@@ -443,7 +443,6 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                 {narrowed ? (
                   <Button
                     variant="outline"
-                    className="min-h-11"
                     onClick={() => {
                       setFilters(defaultGroupFilters);
                       setPageIndex(0);
@@ -452,10 +451,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                     Clear search and filters
                   </Button>
                 ) : (
-                  <Button
-                    className="min-h-11"
-                    onClick={() => setCreateOpen(true)}
-                  >
+                  <Button onClick={() => setCreateOpen(true)}>
                     <Plus aria-hidden="true" />
                     Create group
                   </Button>

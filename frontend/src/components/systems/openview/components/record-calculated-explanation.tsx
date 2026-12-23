@@ -174,7 +174,7 @@ export function RecordCalculatedSection({
             type="button"
             variant="ghost"
             size="sm"
-            className="text-muted-foreground h-7 px-2 text-xs"
+            className="text-muted-foreground px-2 text-xs"
             onClick={onRetryDetails}
             aria-label="Try again: details"
           >

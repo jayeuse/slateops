@@ -61,7 +61,7 @@ function CanvasToolbarSkeleton() {
           variant="ghost"
           disabled
           aria-label="Add department"
-          className="min-h-11 gap-2 max-sm:min-w-11 max-sm:px-0"
+          className="gap-2 max-sm:min-w-11 max-sm:px-0"
         >
           <Plus aria-hidden="true" />
           <span className="max-sm:sr-only">Add department</span>
@@ -76,7 +76,7 @@ function CanvasToolbarSkeleton() {
           variant="ghost"
           disabled
           aria-label="Zoom out"
-          className="size-11 aria-disabled:opacity-50"
+          className="aria-disabled:opacity-50"
         >
           <ZoomOut aria-hidden="true" />
         </Button>
@@ -93,7 +93,7 @@ function CanvasToolbarSkeleton() {
           variant="ghost"
           disabled
           aria-label="Zoom in"
-          className="size-11 aria-disabled:opacity-50"
+          className="aria-disabled:opacity-50"
         >
           <ZoomIn aria-hidden="true" />
         </Button>
@@ -103,7 +103,7 @@ function CanvasToolbarSkeleton() {
           variant="outline"
           disabled
           aria-label="Fit canvas"
-          className="min-h-11 max-sm:min-w-11 max-sm:px-0"
+          className="max-sm:min-w-11 max-sm:px-0"
         >
           <Maximize2 aria-hidden="true" />
           <span className="max-sm:sr-only">Fit</span>
@@ -113,7 +113,7 @@ function CanvasToolbarSkeleton() {
           size="sm"
           variant="outline"
           disabled
-          className="min-h-11 max-sm:min-w-11 max-sm:px-0"
+          className="max-sm:min-w-11 max-sm:px-0"
         >
           <LayoutGrid aria-hidden="true" />
           <span className="max-sm:sr-only">Auto-arrange</span>
@@ -124,7 +124,6 @@ function CanvasToolbarSkeleton() {
           variant="ghost"
           disabled
           aria-label="View canvas"
-          className="min-h-11"
         >
           View
         </Button>
@@ -453,7 +452,7 @@ function CompareControlsSkeleton() {
           id="sandbox-compare-older-skeleton"
           disabled
           value=""
-          className="w-full [&_select]:min-h-11 [&_select]:truncate xl:[&_select]:min-h-8"
+          className="w-full [&_select]:truncate"
           data-skeleton-field
         >
           <NativeSelectOption value=""> </NativeSelectOption>
@@ -474,7 +473,7 @@ function CompareControlsSkeleton() {
           id="sandbox-compare-newer-skeleton"
           disabled
           value=""
-          className="w-full [&_select]:min-h-11 [&_select]:truncate xl:[&_select]:min-h-8"
+          className="w-full [&_select]:truncate"
           data-skeleton-field
         >
           <NativeSelectOption value=""> </NativeSelectOption>
@@ -484,7 +483,7 @@ function CompareControlsSkeleton() {
         type="button"
         variant="ghost"
         disabled
-        className="min-h-11 justify-self-start xl:min-h-8"
+        className="justify-self-start"
       >
         <GitCompareArrows aria-hidden="true" />
         Compare<span className="sr-only"> versions</span>
@@ -529,7 +528,7 @@ export function VersionDetailSkeleton({ seed = 0 }: { seed?: number }) {
           type="button"
           variant="ghost"
           disabled
-          className="-ml-1 min-h-11 px-2 md:hidden"
+          className="-ml-1 px-2 md:hidden"
         >
           <ChevronLeft aria-hidden="true" />
           <span className="sr-only">Back to </span>
@@ -546,7 +545,7 @@ export function VersionDetailSkeleton({ seed = 0 }: { seed?: number }) {
           type="button"
           variant="ghost"
           disabled
-          className="ml-auto min-h-11 shrink-0 px-3 xl:min-h-8"
+          className="ml-auto shrink-0 px-3"
         >
           <RotateCcw aria-hidden="true" />
           Restore<span className="sr-only"> version</span>
@@ -593,7 +592,7 @@ export function SandboxHistorySkeleton() {
                 type="button"
                 variant="ghost"
                 disabled
-                className="ml-auto min-h-11 xl:min-h-8"
+                className="ml-auto"
               >
                 <Bookmark aria-hidden="true" />
                 Save checkpoint
@@ -612,7 +611,7 @@ export function SandboxHistorySkeleton() {
                     disabled
                     aria-label="Find a version"
                     placeholder="Search labels and notes"
-                    className="min-h-11 pl-9"
+                    className="pl-9"
                     data-skeleton-field
                   />
                 </div>

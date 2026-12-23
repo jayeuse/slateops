@@ -76,7 +76,6 @@ export function SavedViewAdvancedControls({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 disabled={
                   draft.definition.sort.length >= 3 ||
                   fields.every((field) =>
@@ -127,7 +126,6 @@ export function SavedViewAdvancedControls({
                   </FieldLabel>
                   <Select
                     id={`openview-sort-field-${index}`}
-                    className="min-h-11"
                     value={sort.fieldId}
                     onValueChange={(fieldId) => {
                       const field = fields.find(
@@ -182,7 +180,6 @@ export function SavedViewAdvancedControls({
                   </FieldLabel>
                   <Select
                     id={`openview-sort-direction-${index}`}
-                    className="min-h-11"
                     value={sort.direction}
                     onValueChange={(direction) => {
                       if (direction !== "asc" && direction !== "desc") return;
@@ -204,7 +201,6 @@ export function SavedViewAdvancedControls({
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-11"
                   aria-label={`Remove sort rule ${index + 1}`}
                   onClick={() =>
                     updateDefinition((current) => ({
@@ -228,7 +224,6 @@ export function SavedViewAdvancedControls({
               </FieldLabel>
               <Select
                 id="openview-general-group-field"
-                className="min-h-11"
                 value={draft.presentation.groupByFieldId ?? ""}
                 onValueChange={(value) =>
                   updatePresentation((current) => ({

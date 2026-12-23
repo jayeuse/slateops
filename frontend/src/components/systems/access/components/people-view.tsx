@@ -413,15 +413,11 @@ export function PeopleView() {
         {/* Actions appear with the people: a loading header holds data bars only. */}
         {rows === null ? null : (
           <>
-            <Button
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setSettingsOpen(true)}
-            >
+            <Button variant="outline" onClick={() => setSettingsOpen(true)}>
               <Settings2 aria-hidden="true" />
               Invitation settings
             </Button>
-            <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
+            <Button onClick={() => setInviteOpen(true)}>
               <UserRoundPlus aria-hidden="true" />
               Invite person
             </Button>
@@ -490,16 +486,12 @@ export function PeopleView() {
               {narrowed ? (
                 <Button
                   variant="outline"
-                  className="min-h-11"
                   onClick={() => applyFilters(defaultDirectoryFilters)}
                 >
                   Clear search and filters
                 </Button>
               ) : (
-                <Button
-                  className="min-h-11"
-                  onClick={() => setInviteOpen(true)}
-                >
+                <Button onClick={() => setInviteOpen(true)}>
                   <UserRoundPlus aria-hidden="true" />
                   Invite person
                 </Button>

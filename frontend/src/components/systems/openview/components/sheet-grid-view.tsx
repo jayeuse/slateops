@@ -609,6 +609,7 @@ export function SheetGridView({
                       }
                       onFocus={() => setActive({ row: item.index, col: -1 })}
                       aria-label={`Row ${item.index + 1} actions`}
+                      // eslint-disable-next-line slateops/control-height -- It sits inside a grid row.
                       className="size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
                     />
                   }
@@ -823,16 +824,11 @@ export function SheetGridView({
               </span>
               <Button
                 variant="outline"
-                className="min-h-11 xl:h-8 xl:min-h-8"
                 onClick={() => requestEditAgain(conflict)}
               >
                 Edit {conflict.columnName} again
               </Button>
-              <Button
-                variant="ghost"
-                className="min-h-11 xl:h-8 xl:min-h-8"
-                onClick={onDismissConflict}
-              >
+              <Button variant="ghost" onClick={onDismissConflict}>
                 Dismiss
               </Button>
             </div>
@@ -1029,7 +1025,6 @@ export function SheetGridView({
                         setActive({ row: -1, col: columns.length })
                       }
                       aria-label="Add column"
-                      className="size-8"
                     />
                   }
                 >
@@ -1050,7 +1045,7 @@ export function SheetGridView({
               >
                 <Button
                   variant="ghost"
-                  className="sticky left-1 min-h-11 xl:h-8 xl:min-h-8"
+                  className="sticky left-1"
                   onClick={onAddRow}
                 >
                   <Plus aria-hidden="true" />

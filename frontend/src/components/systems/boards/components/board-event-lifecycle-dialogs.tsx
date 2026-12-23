@@ -168,20 +168,11 @@ export function BoardEventPurgeDialog({
           </div>
         ) : null}
         <AlertDialogFooter>
-          <Button
-            className="min-h-11 xl:min-h-8"
-            variant="ghost"
-            disabled={pending}
-            onClick={onClose}
-          >
+          <Button variant="ghost" disabled={pending} onClick={onClose}>
             Cancel
           </Button>
           {!preview && !pending ? (
-            <Button
-              className="min-h-11 xl:min-h-8"
-              variant="outline"
-              onClick={onReviewAgain}
-            >
+            <Button variant="outline" onClick={onReviewAgain}>
               Review again
             </Button>
           ) : null}
@@ -204,7 +195,6 @@ export function BoardEventPurgeDialog({
                 type="submit"
                 form={formId}
                 variant="destructive"
-                className="min-h-11 xl:min-h-8"
                 pending={pending}
                 pendingLabel="Deleting…"
               >

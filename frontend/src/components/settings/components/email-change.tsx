@@ -137,7 +137,6 @@ export default function EmailChange() {
           ref={opener}
           variant="outline"
           aria-label="Change email"
-          className="min-h-11 xl:min-h-8"
           disabled={blocked}
           onClick={() => {
             setOpen(true);
@@ -202,7 +201,6 @@ export default function EmailChange() {
                       autoComplete="email"
                       maxLength={255}
                       required
-                      className="min-h-11"
                       placeholder="name@example.com"
                       value={email}
                       disabled={blocked || accepted}
@@ -219,7 +217,6 @@ export default function EmailChange() {
                       type="password"
                       autoComplete="current-password"
                       required
-                      className="min-h-11"
                       value={password}
                       disabled={blocked || accepted}
                       onChange={(event) => setPassword(event.target.value)}
@@ -256,7 +253,6 @@ export default function EmailChange() {
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
                 disabled={pending}
                 onClick={close}
               >
@@ -266,7 +262,6 @@ export default function EmailChange() {
                 <Button
                   type="submit"
                   form="email-change-form"
-                  className="min-h-11"
                   disabled={sendBlockedReason !== null}
                   pending={pending}
                   pendingLabel="Sending…"

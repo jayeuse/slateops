@@ -269,7 +269,7 @@ export function ServerBoardPostHistory({
           variant="ghost"
           size="icon"
           aria-label="Close edit history"
-          className="absolute top-3 right-3 size-11"
+          className="absolute top-3 right-3"
           onClick={onClose}
         >
           <X aria-hidden="true" />

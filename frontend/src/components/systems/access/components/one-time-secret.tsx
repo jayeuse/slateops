@@ -64,13 +64,13 @@ export function OneTimeSecret({
           readOnly
           value={value}
           aria-describedby={`${id}-about`}
-          className="min-h-11 min-w-0 flex-1 font-mono"
+          className="min-w-0 flex-1 font-mono"
           onFocus={(event) => event.currentTarget.select()}
         />
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 shrink-0"
+          className="shrink-0"
           onClick={() => copyText(value)}
         >
           {copy === "copied" ? (

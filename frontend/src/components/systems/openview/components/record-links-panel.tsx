@@ -652,7 +652,6 @@ function LinkPicker({
           </FieldLabel>
           <Input
             id={searchId}
-            className="min-h-11"
             value={search}
             maxLength={240}
             disabled={unresolvedCheck}
@@ -683,7 +682,6 @@ function LinkPicker({
           <Button
             type="submit"
             variant="outline"
-            className="min-h-11"
             disabled={!targetFields.isSuccess || unresolvedCheck}
           >
             Search records
@@ -692,7 +690,6 @@ function LinkPicker({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11"
           onClick={onCancel}
           disabled={unresolvedCheck || running !== null}
         >
@@ -717,7 +714,6 @@ function LinkPicker({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
               disabled={pendingId !== null}
               onClick={() => void checkAgain()}
             >
@@ -833,7 +829,7 @@ function LinkPicker({
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-11 shrink-0"
+                      className="shrink-0"
                       aria-label={
                         pendingId === row.id &&
                         currentCheck?.state === "unknown"
@@ -862,7 +858,7 @@ function LinkPicker({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 self-start"
+          className="self-start"
           disabled={
             results.isFetching ||
             unresolvedCheck ||
@@ -899,7 +895,6 @@ function LinkPicker({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={busy}
             onClick={() => {
               setPicked([]);
@@ -910,7 +905,7 @@ function LinkPicker({
           </Button>
           <Button
             type="button"
-            className="ml-auto min-h-11"
+            className="ml-auto"
             disabled={busy}
             onClick={() => void linkPicked()}
           >
@@ -1097,7 +1092,6 @@ function FieldLinks({
             ref={addRef}
             type="button"
             variant="outline"
-            className="min-h-11"
             onClick={() => setPicking(true)}
             disabled={allWritesBlocked}
           >
@@ -1144,7 +1138,7 @@ function FieldLinks({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="min-h-11 shrink-0"
+                      className="shrink-0"
                       aria-describedby={`${namePrefix}-${link.id}`}
                       disabled={pendingId !== null || allWritesBlocked}
                       onClick={() => void unlink(link)}
@@ -1178,7 +1172,6 @@ function FieldLinks({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
               disabled={pendingId !== null}
               onClick={() => void checkUnlinkAgain()}
             >
@@ -1491,7 +1484,7 @@ export function RecordLinksPanel({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 self-start"
+          className="self-start"
           disabled={loadingMore}
           onClick={() => void loadMore()}
         >

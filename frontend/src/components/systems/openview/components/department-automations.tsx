@@ -204,11 +204,7 @@ export function DepartmentAutomationsBody({
                         >
                           {group.moduleName}
                         </h2>
-                        <Button
-                          asChild
-                          variant="outline"
-                          className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                        >
+                        <Button asChild variant="outline" className="shrink-0">
                           <Link
                             href={
                               `${moduleAutomationsHref(group.moduleId)}&add=rule` as Route
@@ -289,7 +285,7 @@ export function DepartmentAutomationsBody({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-start xl:min-h-9"
+                    className="self-start"
                     pending={loadingMore}
                     pendingLabel="Loading more…"
                     onClick={onLoadMore}

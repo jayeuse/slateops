@@ -417,6 +417,7 @@ function ModuleChanges({ entry }: { entry: ModuleEntry }) {
             type="button"
             variant="ghost"
             size="sm"
+            // eslint-disable-next-line slateops/control-height -- It sits inside a line of text.
             className="text-muted-foreground ml-auto h-6 shrink-0 px-2 text-xs"
             data-inline-toggle
             aria-expanded={fieldsOpen}

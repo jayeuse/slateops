@@ -118,7 +118,7 @@ export function JobsToolbar({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 xl:size-8"
+              className="shrink-0"
               aria-label="Refresh Jobs"
               disabled={refreshDisabled}
               onClick={onRefresh}

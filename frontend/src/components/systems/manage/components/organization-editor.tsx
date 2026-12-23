@@ -156,7 +156,6 @@ export function OrganizationEditor({
                       onChange={(event) =>
                         changeSetting("name", event.target.value)
                       }
-                      className="min-h-11"
                     />
                     <RowError id="organization-name-error">
                       {errors.name}
@@ -176,7 +175,7 @@ export function OrganizationEditor({
                       onChange={(event) =>
                         changeSetting("logo", event.target.value)
                       }
-                      className="min-h-11 md:max-w-28"
+                      className="md:max-w-28"
                     />
                     <RowNote id="organization-logo-description">
                       Up to 3 letters or numbers.
@@ -223,7 +222,6 @@ export function OrganizationEditor({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="min-h-11"
                           onClick={logo.onRemove}
                         >
                           Remove logo
@@ -233,7 +231,6 @@ export function OrganizationEditor({
                         <Button
                           type="button"
                           variant="outline"
-                          className="min-h-11"
                           onClick={logo.onCheckUpload}
                         >
                           Check upload
@@ -279,7 +276,6 @@ export function OrganizationEditor({
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-11"
                             onClick={logo.onRetryCleanup}
                           >
                             Retry cleanup
@@ -397,7 +393,6 @@ export function OrganizationEditor({
                           errors.week && "week-start-error",
                         )}
                         onValueChange={(value) => changeSetting("week", value)}
-                        className="min-h-11"
                       >
                         <SelectItem value="Monday">Monday</SelectItem>
                         <SelectItem value="Sunday">Sunday</SelectItem>
@@ -418,7 +413,7 @@ export function OrganizationEditor({
                       onChange={(event) =>
                         changeSetting("hours", event.target.value)
                       }
-                      className="min-h-11 md:max-w-48"
+                      className="md:max-w-48"
                     />
                     <RowNote id="business-hours-description">
                       Use 24-hour time and a dash, for example 09:00–18:00.
@@ -500,7 +495,6 @@ export function OrganizationEditor({
                           placeholder="Choose a valid option"
                           disabled
                           onValueChange={() => undefined}
-                          className="min-h-11"
                         >
                           <SelectItem value="Monday">Monday</SelectItem>
                           <SelectItem value="Sunday">Sunday</SelectItem>
@@ -589,7 +583,6 @@ export function OrganizationEditor({
                       onChange={(event) =>
                         onProfileChange(key, event.target.value)
                       }
-                      className="min-h-11"
                     />
                   )}
                   <RowError id={`${id}-error`}>{error}</RowError>
@@ -742,14 +735,7 @@ function PlaceholderRow({
 function LoadingInput({ id }: { id: string }) {
   return (
     <div className="relative min-w-0">
-      <Input
-        id={id}
-        disabled
-        value=""
-        aria-hidden="true"
-        tabIndex={-1}
-        className="min-h-11"
-      />
+      <Input id={id} disabled value="" aria-hidden="true" tabIndex={-1} />
       <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
         <Skeleton height={8} width="40%" className="rounded-full" />
       </div>

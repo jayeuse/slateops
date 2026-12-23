@@ -222,7 +222,7 @@ export function CreateGroupDialog({
             type="button"
             variant="ghost"
             size="icon"
-            className="absolute top-3 right-3 z-10 size-11"
+            className="absolute top-3 right-3 z-10"
             aria-label="Close new group"
             disabled={pending}
             onClick={requestClose}
@@ -282,7 +282,6 @@ export function CreateGroupDialog({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
                 disabled={pending}
                 onClick={requestClose}
               >
@@ -291,7 +290,6 @@ export function CreateGroupDialog({
               <DisabledReason reason={verifying ? verifyingReason : null}>
                 <Button
                   type="submit"
-                  className="min-h-11"
                   pending={pending}
                   pendingLabel="Creating…"
                 >

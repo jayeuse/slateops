@@ -241,7 +241,6 @@ function CreateForm({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={pending !== null}
             onClick={onCancel}
           >
@@ -250,7 +249,6 @@ function CreateForm({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             disabled={pending !== null}
             onClick={() => void create(true)}
           >
@@ -266,7 +264,6 @@ function CreateForm({
           >
             <Button
               type="submit"
-              className="min-h-11"
               pending={pending === "create"}
               pendingLabel="Creating…"
             >

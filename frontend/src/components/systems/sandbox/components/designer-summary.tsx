@@ -88,7 +88,6 @@ export function DesignerSummary({
           <Button
             variant="ghost"
             size="sm"
-            className="max-xl:min-h-11"
             disabled={pending}
             onClick={onStartFromTemplate}
           >
@@ -153,7 +152,7 @@ export function AttentionRow({
       <DisabledReason stable reason={reason}>
         <Button
           variant="ghost"
-          className="min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2"
+          className="px-3 xl:px-2"
           aria-label={describe ? undefined : `${item.verb}: ${words}`}
           aria-describedby={describe ? textId : undefined}
           disabled={disabled}

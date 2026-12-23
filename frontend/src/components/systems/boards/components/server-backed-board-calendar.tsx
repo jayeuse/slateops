@@ -762,7 +762,6 @@ export function ServerBackedBoardCalendar({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 xl:min-h-8"
                 disabled={lifecycle.archived.offset === 0}
                 onClick={() =>
                   lifecycle.archived.setOffset((current) =>
@@ -775,7 +774,6 @@ export function ServerBackedBoardCalendar({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 xl:min-h-8"
                 disabled={!archivedPage.pagination.hasMore}
                 onClick={() =>
                   lifecycle.archived.setOffset((current) => current + 25)
@@ -865,7 +863,6 @@ export function ServerBackedBoardCalendar({
         createPortal(
           <Button
             type="button"
-            className="min-h-11 xl:min-h-8"
             onClick={() =>
               editor.newEvent(calendarPage.boardRevision, selectedCalendarDate)
             }

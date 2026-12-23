@@ -117,7 +117,7 @@ export function ModuleSettings({
         <NativeSelect
           id="sandbox-move-module-department"
           aria-label="Move module to department"
-          className="w-full [&_select]:min-h-10"
+          className="w-full"
           value={module.department}
           disabled={pending}
           aria-invalid={moveError ? true : undefined}
@@ -159,7 +159,7 @@ export function ModuleSettings({
       >
         <NativeSelect
           id="sandbox-record-title-field"
-          className="w-full [&_select]:min-h-10"
+          className="w-full"
           value={module.titleFieldId ?? ""}
           disabled={pending}
           aria-invalid={titleFieldError ? true : undefined}

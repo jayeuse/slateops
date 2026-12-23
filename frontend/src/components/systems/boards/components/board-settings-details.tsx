@@ -18,8 +18,6 @@ import {
   type BoardManagementView,
 } from "../domain/board-details";
 
-const control = "min-h-11 xl:min-h-8";
-
 /**
  * One label-left row of Details (DESIGN "Slim controls"): a 128px muted label
  * column and the value on the right, stacked on phones.
@@ -147,7 +145,7 @@ export function ServerBoardManagementDisplay({
           <Button
             type="button"
             variant="outline"
-            className={`${control} self-start`}
+            className="self-start"
             onClick={onRetryAccess}
           >
             Try again
@@ -223,7 +221,6 @@ export function ServerBoardManagementDisplay({
               <Button
                 type="button"
                 variant="outline"
-                className={control}
                 disabled={view.pending}
                 onClick={onRefreshLatest}
               >
@@ -233,7 +230,6 @@ export function ServerBoardManagementDisplay({
                 <Button
                   type="button"
                   variant="outline"
-                  className={control}
                   disabled={view.pending}
                   onClick={onUseLatest}
                 >
@@ -244,7 +240,6 @@ export function ServerBoardManagementDisplay({
                 <Button
                   type="button"
                   variant="outline"
-                  className={control}
                   disabled={view.pending}
                   onClick={onRetryWithDraft}
                 >
@@ -290,7 +285,6 @@ export function ServerBoardManagementDisplay({
                 maxLength={200}
                 required
                 disabled={view.pending}
-                className="h-11"
                 onChange={(event) =>
                   onChange({ ...view.draft, name: event.target.value })
                 }
@@ -316,7 +310,6 @@ export function ServerBoardManagementDisplay({
             >
               <Button
                 type="submit"
-                className={control}
                 disabled={saveReason !== null}
                 pending={view.pending}
                 pendingLabel="Saving…"
@@ -328,7 +321,6 @@ export function ServerBoardManagementDisplay({
               <Button
                 type="button"
                 variant="ghost"
-                className={control}
                 disabled={view.pending}
                 onClick={onUseLatest}
               >
@@ -367,7 +359,7 @@ export function ServerBoardManagementDisplay({
             <Button
               type="button"
               variant="outline"
-              className={`${control} self-start`}
+              className="self-start"
               data-lifecycle-action=""
               // Locked while it runs but focusable: the board's Archive
               // button takes this one's place, and focus stays on it (R5).
@@ -390,7 +382,7 @@ export function ServerBoardManagementDisplay({
             <Button
               type="button"
               variant="outline"
-              className={`${control} self-start`}
+              className="self-start"
               data-lifecycle-action=""
               // Locked while a save runs but focusable: after Restore this
               // button takes Restore's place and focus moves to it (R5).
@@ -425,7 +417,7 @@ export function ServerBoardManagementDisplay({
             <Button
               type="button"
               variant="outline"
-              className={`${control} border-danger-rule text-danger-text self-start`}
+              className="border-danger-rule text-danger-text self-start"
               disabled={view.pending || view.conflict || purgePreviewLoading}
               onClick={onBeginPurge}
             >
@@ -469,7 +461,6 @@ export function ServerBoardManagementDisplay({
                         value={purgeConfirmationName}
                         autoComplete="off"
                         disabled={view.pending}
-                        className="h-11"
                         onChange={(event) =>
                           onChangePurgeConfirmationName(event.target.value)
                         }
@@ -488,7 +479,6 @@ export function ServerBoardManagementDisplay({
                         value={purgePassword}
                         autoComplete="current-password"
                         disabled={view.pending}
-                        className="h-11"
                         onChange={(event) =>
                           onChangePurgePassword(event.target.value)
                         }
@@ -498,7 +488,6 @@ export function ServerBoardManagementDisplay({
                       <Button
                         type="button"
                         variant="ghost"
-                        className={control}
                         disabled={view.pending}
                         onClick={onCancelPurge}
                       >
@@ -520,7 +509,6 @@ export function ServerBoardManagementDisplay({
                         <Button
                           type="submit"
                           variant="destructive"
-                          className={control}
                           pending={view.pending}
                           pendingLabel="Deleting…"
                         >

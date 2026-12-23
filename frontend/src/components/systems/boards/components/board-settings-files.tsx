@@ -28,8 +28,6 @@ import type {
 import { ErrorReference } from "@/components/ui/error-reference";
 import { listNumberText, listTotalText } from "@/lib/list-pagination";
 
-const control = "min-h-11 xl:min-h-8";
-
 export type BoardFileStatus = "exclude" | "only";
 
 /**
@@ -104,7 +102,6 @@ export function BoardUnattachedFiles({
             </label>
             <NativeSelect
               id={`${id}-status`}
-              className="[&_select]:min-h-11"
               value={status}
               disabled={pending}
               onChange={(event) =>
@@ -158,7 +155,6 @@ export function BoardUnattachedFiles({
                         <Button
                           type="button"
                           variant="ghost"
-                          className={control}
                           aria-label={`Archive ${file.filename}`}
                           disabled={locked || loading || stale}
                           onClick={() => onArchive(file)}
@@ -169,7 +165,7 @@ export function BoardUnattachedFiles({
                         <Button
                           type="button"
                           variant="ghost"
-                          className={`${control} text-danger-text`}
+                          className="text-danger-text"
                           aria-label={`Delete ${file.filename} forever`}
                           disabled={locked || loading || stale}
                           onClick={() => onPurge(file)}
@@ -186,7 +182,6 @@ export function BoardUnattachedFiles({
                   <Button
                     type="button"
                     variant="outline"
-                    className={control}
                     disabled={pending || loading || offset === 0}
                     onClick={onPrevious}
                   >
@@ -200,7 +195,6 @@ export function BoardUnattachedFiles({
                   <Button
                     type="button"
                     variant="outline"
-                    className={control}
                     disabled={
                       pending || loading || stale || !page.pagination.hasMore
                     }
@@ -306,7 +300,6 @@ export function BoardFilePurgeDialog({
                     autoComplete="off"
                     value={confirmationName}
                     disabled={pending}
-                    className="h-11"
                     onChange={(event) => onConfirmationName(event.target.value)}
                   />
                 </label>
@@ -317,7 +310,6 @@ export function BoardFilePurgeDialog({
                     autoComplete="current-password"
                     value={password}
                     disabled={pending}
-                    className="h-11"
                     onChange={(event) => onPassword(event.target.value)}
                   />
                 </label>
@@ -326,18 +318,12 @@ export function BoardFilePurgeDialog({
           </>
         ) : null}
         <AlertDialogFooter>
-          <Button
-            variant="ghost"
-            className={control}
-            disabled={pending}
-            onClick={onCancel}
-          >
+          <Button variant="ghost" disabled={pending} onClick={onCancel}>
             Cancel
           </Button>
           {!preview && canReviewAgain ? (
             <Button
               variant="outline"
-              className={control}
               disabled={pending}
               onClick={onReviewAgain}
             >
@@ -348,7 +334,6 @@ export function BoardFilePurgeDialog({
             <DisabledReason stable reason={pending ? null : confirmBlocked}>
               <Button
                 variant="destructive"
-                className={control}
                 type="submit"
                 form={formId}
                 disabled={confirmBlocked !== null}

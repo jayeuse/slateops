@@ -297,7 +297,7 @@ function CanvasZoomControls({
         variant="ghost"
         aria-label="Zoom out"
         aria-disabled={atMinZoom}
-        className="size-11 aria-disabled:opacity-50"
+        className="aria-disabled:opacity-50"
         onClick={() => {
           if (!atMinZoom) graphRef.current?.zoomOut();
         }}
@@ -318,7 +318,7 @@ function CanvasZoomControls({
         variant="ghost"
         aria-label="Zoom in"
         aria-disabled={atMaxZoom}
-        className="size-11 aria-disabled:opacity-50"
+        className="aria-disabled:opacity-50"
         onClick={() => {
           if (!atMaxZoom) graphRef.current?.zoomIn();
         }}
@@ -1369,7 +1369,7 @@ export function Designer({
               </FieldLabel>
               <NativeSelect
                 id="sandbox-editor-source-module"
-                className="w-full [&_select]:min-h-10"
+                className="w-full"
                 disabled={pending}
                 value={source}
                 onChange={(e) => changeRelationshipSource(e.target.value)}
@@ -1383,7 +1383,7 @@ export function Designer({
               </FieldLabel>
               <NativeSelect
                 id="sandbox-editor-target-module"
-                className="w-full [&_select]:min-h-10"
+                className="w-full"
                 disabled={pending}
                 aria-describedby={
                   crossDepartment ? "sandbox-editor-departments" : undefined
@@ -1400,7 +1400,7 @@ export function Designer({
               </FieldLabel>
               <NativeSelect
                 id="sandbox-editor-cardinality"
-                className="w-full [&_select]:min-h-10"
+                className="w-full"
                 disabled={pending}
                 aria-describedby={
                   relationshipKind(cardinality).hint
@@ -1458,7 +1458,6 @@ export function Designer({
                       <Button
                         type="button"
                         variant="outline"
-                        className="min-h-11"
                         disabled={pending}
                         onClick={() =>
                           setFieldMappings((current) =>
@@ -1924,7 +1923,7 @@ export function Designer({
             data-sandbox-inspector-primary
             size="icon"
             variant="ghost"
-            className="size-11 shrink-0 xl:size-8"
+            className="shrink-0"
             disabled={pending}
             onClick={() => open("rename")}
             aria-label={`Rename ${inspectedKind}`}
@@ -2361,7 +2360,7 @@ export function Designer({
                       size="sm"
                       variant="ghost"
                       aria-label="Add department"
-                      className="min-h-11 gap-2 max-sm:min-w-11 max-sm:px-0"
+                      className="gap-2 max-sm:min-w-11 max-sm:px-0"
                       aria-haspopup="dialog"
                       aria-expanded={create.toolbarEntryOpen}
                       onClick={(event) =>
@@ -2389,7 +2388,7 @@ export function Designer({
                         icons so View stays on screen; the names stay. */}
                     <Button
                       size="sm"
-                      className="min-h-11 max-sm:min-w-11 max-sm:px-0"
+                      className="max-sm:min-w-11 max-sm:px-0"
                       variant="outline"
                       aria-label="Fit canvas"
                       onClick={fitCanvas}
@@ -2399,7 +2398,7 @@ export function Designer({
                     </Button>
                     <Button
                       size="sm"
-                      className="min-h-11 max-sm:min-w-11 max-sm:px-0"
+                      className="max-sm:min-w-11 max-sm:px-0"
                       variant="outline"
                       disabled={pending}
                       onClick={() => void autoArrange()}
@@ -2412,7 +2411,6 @@ export function Designer({
                         render={
                           <Button
                             size="sm"
-                            className="min-h-11"
                             variant="ghost"
                             aria-label="View canvas"
                           />
@@ -2565,7 +2563,6 @@ export function Designer({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="min-h-9"
                         onClick={() => {
                           setCanvasNotice(null);
                         }}
@@ -2586,7 +2583,6 @@ export function Designer({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="min-h-9"
                         disabled={pending}
                         onClick={() => void autoArrange()}
                       >
@@ -2595,7 +2591,6 @@ export function Designer({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="min-h-9"
                         onClick={() => setOverlapDismissedFor(layoutKey)}
                       >
                         Dismiss

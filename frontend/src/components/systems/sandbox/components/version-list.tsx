@@ -220,7 +220,7 @@ export function VersionList({
         >
           <Button
             variant="ghost"
-            className="ml-auto min-h-11 xl:min-h-8"
+            className="ml-auto"
             disabled={pending || !canCheckpoint}
             onClick={onSaveCheckpoint}
           >
@@ -243,7 +243,7 @@ export function VersionList({
               placeholder="Search labels and notes"
               autoComplete="off"
               maxLength={100}
-              className="min-h-11 pl-9"
+              className="pl-9"
               value={search}
               onChange={(event) => onSearch(event.target.value)}
             />
@@ -354,7 +354,7 @@ export function VersionList({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-action-text min-h-11 px-2 text-sm xl:min-h-8"
+                          className="text-action-text px-2 text-sm"
                           onClick={() => onShowAutomatic(!entry.shown)}
                         >
                           {entry.shown ? "Hide" : "Show"}

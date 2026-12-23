@@ -65,7 +65,6 @@ function RestoreButton({
   return (
     <Button
       variant="outline"
-      className="min-h-11 xl:h-8 xl:min-h-8"
       aria-label={`Restore ${sheet.title}`}
       aria-disabled={pending || undefined}
       onClick={() => {
@@ -197,7 +196,7 @@ export function MySheets() {
             aria-label="Search sheets"
             placeholder="Search sheets"
             maxLength={100}
-            className="min-h-11 pl-9 xl:h-8 xl:min-h-8"
+            className="pl-9"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />

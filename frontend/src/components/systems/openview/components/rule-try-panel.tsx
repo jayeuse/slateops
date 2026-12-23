@@ -411,7 +411,6 @@ export function RuleTryPanelBody({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="min-h-11 xl:min-h-7"
                     onClick={onRetryRecords}
                   >
                     Try again
@@ -419,11 +418,11 @@ export function RuleTryPanelBody({
                 ) : null}
               </div>
             ) : recordsLoading ? (
-              <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
+              <SelectShellSkeleton />
             ) : (
               <NativeSelect
                 id={selectId}
-                className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                className="w-full"
                 value={selectedRecordId}
                 disabled={disabled || running || records.length === 0}
                 onChange={(event) => onSelectRecord(event.target.value)}
@@ -448,7 +447,7 @@ export function RuleTryPanelBody({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 max-sm:w-full xl:min-h-9"
+          className="max-sm:w-full"
           disabled={disabled || (!isSchedule && !selectedRecordId)}
           pending={running}
           pendingLabel="Trying…"

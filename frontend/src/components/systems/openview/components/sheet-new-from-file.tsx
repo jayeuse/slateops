@@ -241,7 +241,6 @@ export default function SheetNewFromFile({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 xl:h-8 xl:min-h-8"
           disabled={pending}
           onClick={() => fileInput.current?.click()}
         >
@@ -280,7 +279,7 @@ export default function SheetNewFromFile({
                 <NativeSelect
                   aria-label={`${link.name} links to`}
                   aria-describedby={line ? `${id}-${link.key}` : undefined}
-                  className="w-full [&_select]:h-11 xl:[&_select]:h-8"
+                  className="w-full"
                   value={chosen ?? ""}
                   disabled={pending}
                   onChange={(event) =>
@@ -333,7 +332,6 @@ export default function SheetNewFromFile({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={pending}
             onClick={onClose}
           >
@@ -342,7 +340,6 @@ export default function SheetNewFromFile({
           <DisabledReason stable reason={pending ? null : blocked}>
             <Button
               type="button"
-              className="min-h-11"
               pending={pending}
               pendingLabel="Creating…"
               onClick={submit}

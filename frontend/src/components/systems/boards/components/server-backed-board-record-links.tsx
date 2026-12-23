@@ -355,7 +355,6 @@ export function ServerBoardRecordLinks(props: Props) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
                     disabled={pending !== null || editable.locked}
                     onClick={() => void mutate("remove", item.id)}
                     aria-label={`Remove ${item.label} record link`}
@@ -376,7 +375,7 @@ export function ServerBoardRecordLinks(props: Props) {
             <NativeSelect
               id={`${fieldId}-module`}
               aria-label="Record module"
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-8"
+              className="w-full"
               value={moduleId}
               onChange={(event) => {
                 setModuleId(event.currentTarget.value);
@@ -421,7 +420,7 @@ export function ServerBoardRecordLinks(props: Props) {
               <label className="block space-y-1 text-sm">
                 <span>Search records</span>
                 <Input
-                  className="bg-background text-foreground min-h-11 rounded-lg"
+                  className="bg-background text-foreground rounded-lg"
                   maxLength={240}
                   value={search}
                   onChange={(event) => {
@@ -448,7 +447,7 @@ export function ServerBoardRecordLinks(props: Props) {
                     <NativeSelect
                       id={`${fieldId}-record`}
                       aria-label="Record to link"
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-8"
+                      className="w-full"
                       value={recordId}
                       onChange={(event) => {
                         const id = event.currentTarget.value;
@@ -509,7 +508,6 @@ export function ServerBoardRecordLinks(props: Props) {
             >
               <Button
                 type="button"
-                className="min-h-11"
                 disabled={!selectedRecord}
                 pending={pending === "add"}
                 pendingLabel="Linking…"

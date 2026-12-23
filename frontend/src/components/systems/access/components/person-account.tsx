@@ -434,7 +434,7 @@ export function PersonAccount({
               key={item}
               ref={bindButton(item)}
               variant="secondary"
-              className="min-h-11 w-full sm:w-auto"
+              className="w-full sm:w-auto"
               onClick={() => open(item)}
             >
               {actionCopy(item, person).button}
@@ -472,8 +472,8 @@ export function PersonAccount({
                   variant="ghost"
                   className={
                     itemCopy.destructive
-                      ? "text-danger-text min-h-11 w-full sm:w-auto"
-                      : "min-h-11 w-full sm:w-auto"
+                      ? "text-danger-text w-full sm:w-auto"
+                      : "w-full sm:w-auto"
                   }
                   onClick={() => open(item)}
                 >
@@ -520,11 +520,7 @@ export function PersonAccount({
               </OneTimeSecret>
               <AlertDialogFooter>
                 {/* The copy above is the one filled button (parent D4). */}
-                <Button
-                  variant="secondary"
-                  className="min-h-11"
-                  onClick={closeDialog}
-                >
+                <Button variant="secondary" onClick={closeDialog}>
                   Close
                 </Button>
               </AlertDialogFooter>
@@ -547,7 +543,6 @@ export function PersonAccount({
               <AlertDialogFooter>
                 <Button
                   variant="ghost"
-                  className="min-h-11"
                   disabled={pending}
                   onClick={() => setAction(null)}
                 >
@@ -556,7 +551,6 @@ export function PersonAccount({
                 <DisabledReason reason={verifying ? verifyingReason : null}>
                   <Button
                     variant={copy?.destructive ? "destructive" : "default"}
-                    className="min-h-11"
                     pending={pending}
                     pendingLabel={copy?.pending}
                     onClick={() => void confirm()}

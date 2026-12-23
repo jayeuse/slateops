@@ -98,7 +98,6 @@ function PersonSelect({
     <>
       <Select
         id={id}
-        className="min-h-11"
         value={value}
         // While the read by name runs, the options would still move.
         disabled={disabled || people.isPending || (lookUp && found.isPending)}
@@ -196,13 +195,12 @@ export function FieldControl({
         }
       : {}),
   };
-  // In place, a control is 32px from 1280px and 44px below it (G5). The
-  // saving control looks busy at once; the others, locked against input,
+  // In place, the saving control looks busy at once; the others, locked against input,
   // take the disabled look only when the save runs past 300 ms (DR-2.13).
   // Nothing fades: only the control the person used changes at once (G1).
   const locked =
     "transition-none aria-busy:cursor-progress aria-busy:opacity-50 aria-disabled:cursor-not-allowed data-[waiting]:opacity-50";
-  const height = inPlace ? `min-h-11 xl:h-8 xl:min-h-8 ${locked}` : "min-h-11";
+  const look = inPlace ? locked : undefined;
   if (field.type === "boolean")
     return (
       <Checkbox
@@ -234,7 +232,7 @@ export function FieldControl({
     return (
       <Select
         {...common}
-        className={height}
+        className={look}
         value={text}
         onValueChange={onChange}
       >
@@ -271,7 +269,7 @@ export function FieldControl({
   return (
     <Input
       {...common}
-      className={height}
+      className={look}
       onBlur={inPlace?.onBlur}
       onKeyDown={inPlace?.onKeyDown}
       readOnly={inPlace?.locked || undefined}

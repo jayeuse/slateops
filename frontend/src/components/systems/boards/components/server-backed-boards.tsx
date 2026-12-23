@@ -505,7 +505,7 @@ function ServerBackedBoardsContent() {
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 px-2 xl:min-h-8"
+              className="px-2"
               onClick={refreshBoard}
             >
               Try again
@@ -654,15 +654,11 @@ function ServerBackedBoardsContent() {
             icon={<LayoutDashboard aria-hidden="true" />}
           >
             {refused ? (
-              <Button asChild variant="outline" className="min-h-11 xl:min-h-8">
+              <Button asChild variant="outline">
                 <Link href="/boards">Go to Company board</Link>
               </Button>
             ) : unavailable || resource.list.error ? (
-              <Button
-                variant="outline"
-                className="min-h-11 xl:min-h-8"
-                onClick={refreshBoard}
-              >
+              <Button variant="outline" onClick={refreshBoard}>
                 <RefreshCw data-icon="inline-start" /> Try again
               </Button>
             ) : null}
@@ -678,10 +674,7 @@ function ServerBackedBoardsContent() {
             {/* An empty workspace has its first step in view. The server
                 still decides who may create. */}
             {!unavailable && !resource.list.error && noBoards && isAdmin && (
-              <Button
-                className="min-h-11 xl:min-h-8"
-                onClick={() => setCreating(true)}
-              >
+              <Button onClick={() => setCreating(true)}>
                 New project board
               </Button>
             )}

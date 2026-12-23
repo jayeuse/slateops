@@ -323,17 +323,11 @@ export function ModuleReports({
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  className="min-h-11"
                   onClick={() => onOpenDialog(fromView(view))}
                 >
                   Make a report from the current view
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={fromScratch}
-                >
+                <Button type="button" variant="outline" onClick={fromScratch}>
                   Start from scratch
                 </Button>
               </div>
@@ -375,7 +369,7 @@ export function ModuleReports({
                       <Button
                         type="button"
                         variant="ghost"
-                        className="min-h-11 px-2"
+                        className="px-2"
                         aria-label={`Show: ${listFilter === "only" ? "Archived" : "Active"}`}
                       />
                     }
@@ -410,12 +404,7 @@ export function ModuleReports({
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={fromScratch}
-                >
+                <Button type="button" variant="outline" onClick={fromScratch}>
                   <Plus aria-hidden="true" />
                   New report
                 </Button>

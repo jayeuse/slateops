@@ -212,7 +212,7 @@ export function RuleSimpleBody(
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-11 shrink-0 xl:min-h-7"
+                className="shrink-0"
                 onClick={onFocusBrokenPart}
               >
                 Go to broken part
@@ -232,7 +232,7 @@ export function RuleSimpleBody(
           <div className="flex flex-wrap items-center gap-2">
             <NativeSelect
               aria-label="When"
-              className="w-auto max-w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              className="w-auto max-w-full"
               value={draft.whenKind}
               disabled={saving}
               onChange={(event) =>
@@ -253,7 +253,7 @@ export function RuleSimpleBody(
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-11 text-xs xl:min-h-8"
+                    className="text-xs"
                     onClick={() => pick("")}
                   >
                     Any field
@@ -262,7 +262,7 @@ export function RuleSimpleBody(
                 {target && withoutRow.length > 0 ? (
                   <NativeSelect
                     aria-label="Or choose another field"
-                    className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                    className="w-auto"
                     value=""
                     onChange={(event) => pick(event.target.value)}
                   >
@@ -288,7 +288,7 @@ export function RuleSimpleBody(
               <NativeSelect
                 ref={whenConditionRef}
                 aria-label="Crossing"
-                className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                className="w-auto"
                 value={limit.operator}
                 disabled={saving}
                 onChange={(event) =>
@@ -399,7 +399,6 @@ export function RuleSimpleBody(
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-11 xl:min-h-8"
                   disabled={saving}
                   onClick={() => {
                     setConditionsOpen(true);

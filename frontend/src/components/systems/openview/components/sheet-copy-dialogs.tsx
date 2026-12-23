@@ -114,7 +114,6 @@ function NameField({
       <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
       <Input
         id={`${id}-name`}
-        className="min-h-11 xl:h-8 xl:min-h-8"
         maxLength={TITLE_MAX}
         autoComplete="off"
         value={value}
@@ -215,18 +214,12 @@ export function SheetCopyDialog({ sheet, onClose }: Props) {
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
                 disabled={pending}
                 onClick={close}
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                className="min-h-11"
-                pending={pending}
-                pendingLabel="Copying…"
-              >
+              <Button type="submit" pending={pending} pendingLabel="Copying…">
                 Make a copy
               </Button>
             </DialogFooter>
@@ -397,7 +390,7 @@ export function SheetFromStructureDialog({ sheet, onClose }: Props) {
           <label className="flex flex-col gap-2 text-sm font-medium">
             Module
             <NativeSelect
-              className="w-full [&_select]:h-11 xl:[&_select]:h-8"
+              className="w-full"
               value={place?.moduleId ?? ""}
               disabled={pending}
               onChange={(event) =>
@@ -444,7 +437,7 @@ export function SheetFromStructureDialog({ sheet, onClose }: Props) {
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 self-start xl:h-8 xl:min-h-8"
+              className="self-start"
               disabled={pending || !place}
               onClick={() => setPicking(true)}
             >
@@ -469,7 +462,6 @@ export function SheetFromStructureDialog({ sheet, onClose }: Props) {
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
                 disabled={pending}
                 onClick={close}
               >
@@ -485,7 +477,6 @@ export function SheetFromStructureDialog({ sheet, onClose }: Props) {
               >
                 <Button
                   type="submit"
-                  className="min-h-11"
                   pending={pending}
                   pendingLabel="Creating…"
                 >

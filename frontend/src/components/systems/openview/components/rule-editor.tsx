@@ -460,7 +460,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         </label>
         <NativeSelect
           id={whenModeId}
-          className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+          className="w-full"
           value={draft.whenCondition.rightMode}
           disabled={saving}
           onChange={(event) => {
@@ -513,7 +513,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           </label>
           <NativeSelect
             id={whenCompareId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+            className="w-full"
             value={draft.whenCondition.rightFieldId}
             disabled={saving}
             onChange={(event) =>
@@ -578,7 +578,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                 size="sm"
                 disabled={saving}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
+                className="rounded-full px-3 text-xs font-normal xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -604,7 +604,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 shrink-0 xl:min-h-7"
+              className="shrink-0"
               onClick={onFocusBrokenPart}
             >
               Go to broken part
@@ -694,7 +694,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
               <NativeSelect
                 ref={whenFieldRef}
                 id={whenFieldId}
-                className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                className="w-full"
                 value={draft.whenFieldId}
                 disabled={saving}
                 aria-invalid={whenFieldError ? true : undefined}
@@ -747,7 +747,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                     <NativeSelect
                       ref={whenConditionRef}
                       id={whenOpId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={draft.whenCondition.operator}
                       disabled={saving}
                       aria-invalid={whenConditionError ? true : undefined}

@@ -158,7 +158,7 @@ export function AuditToolbar({
           <NativeSelect
             id={`${id}-department`}
             aria-label="Department"
-            className="[&_select]:field-sizing-content [&_select]:min-h-11 [&_select]:font-medium xl:[&_select]:min-h-8"
+            className="[&_select]:field-sizing-content [&_select]:font-medium"
             value={departments.value}
             disabled={disabled}
             onChange={(event) => departments.onChange(event.target.value)}
@@ -285,7 +285,6 @@ export function AuditToolbar({
           id={`${id}-from`}
           type="date"
           value={filters.from}
-          className="min-h-11"
           disabled={disabled || !region}
           aria-invalid={Boolean(dateRangeError) || undefined}
           aria-describedby={dateRangeError ? `${id}-range-error` : undefined}
@@ -301,7 +300,6 @@ export function AuditToolbar({
           type="date"
           value={filters.to}
           min={filters.from || undefined}
-          className="min-h-11"
           disabled={disabled || !region}
           aria-invalid={Boolean(dateRangeError) || undefined}
           aria-describedby={dateRangeError ? `${id}-range-error` : undefined}

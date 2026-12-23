@@ -699,7 +699,7 @@ export function MessageComposer({
               aria-label={person.name}
               aria-selected={index === choice}
               variant={index === choice ? "secondary" : "ghost"}
-              className="rounded-concentric min-h-11 w-full justify-start [--r-inset:4px] [--r-parent:var(--radius-container)]"
+              className="rounded-concentric h-auto min-h-11 w-full justify-start [--r-inset:4px] [--r-parent:var(--radius-container)]"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseMention(person)}
             >

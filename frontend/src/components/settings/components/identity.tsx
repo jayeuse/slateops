@@ -73,7 +73,6 @@ export function IdentitySection({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 xl:min-h-8"
                 disabled={editor.photoDisabled}
                 onClick={() => input.current?.click()}
               >
@@ -102,7 +101,6 @@ export function IdentitySection({
                   type="button"
                   variant="outline"
                   aria-label="Remove photo"
-                  className="min-h-11 xl:min-h-8"
                   disabled={editor.photoDisabled}
                   onClick={editor.removePhoto}
                 >
@@ -164,9 +162,7 @@ export function IdentitySection({
                     <Input
                       {...props}
                       className={
-                        key === "phone"
-                          ? "min-h-11 md:max-w-70"
-                          : "min-h-11 md:max-w-[35rem]"
+                        key === "phone" ? "md:max-w-70" : "md:max-w-[35rem]"
                       }
                       type={key === "phone" ? "tel" : "text"}
                     />

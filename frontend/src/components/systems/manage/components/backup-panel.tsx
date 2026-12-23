@@ -454,7 +454,6 @@ export function BackupPanel({
                     setCreateName(event.target.value);
                     setNameError(null);
                   }}
-                  className="min-h-11"
                 />
                 <FieldError id={`${id}-name-error`}>{nameError}</FieldError>
               </Field>
@@ -474,7 +473,6 @@ export function BackupPanel({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
                 disabled={maintenance.pending}
                 onClick={() => setCreateOpen(false)}
               >
@@ -483,7 +481,6 @@ export function BackupPanel({
               <Button
                 type="submit"
                 form={`${id}-backup-form`}
-                className="min-h-11"
                 pending={maintenance.pending}
                 pendingLabel="Queueing…"
               >

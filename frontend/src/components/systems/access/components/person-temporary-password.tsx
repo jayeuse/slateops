@@ -152,7 +152,7 @@ export function PersonTemporaryPassword({
           }
         >
           <Button
-            className="min-h-11 w-full sm:w-auto"
+            className="w-full sm:w-auto"
             variant="outline"
             onClick={start}
           >
@@ -188,9 +188,7 @@ export function PersonTemporaryPassword({
                 </OneTimeSecret>
               </div>
               <DialogFooter>
-                <Button className="min-h-11" onClick={close}>
-                  Done
-                </Button>
+                <Button onClick={close}>Done</Button>
               </DialogFooter>
             </>
           ) : (
@@ -279,7 +277,6 @@ export function PersonTemporaryPassword({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11"
                   disabled={pending}
                   onClick={close}
                 >
@@ -288,7 +285,6 @@ export function PersonTemporaryPassword({
                 <Button
                   type="submit"
                   variant="destructive"
-                  className="min-h-11"
                   pending={pending}
                   pendingLabel="Setting…"
                 >

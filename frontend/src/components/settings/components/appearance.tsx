@@ -100,7 +100,6 @@ export function AppearanceSection({
         <div className={narrowSelect}>
           <Select
             id="profile-text-size"
-            className="min-h-11"
             value={preference.device.textSize}
             onValueChange={(value) => {
               onChange();
@@ -117,7 +116,6 @@ export function AppearanceSection({
         <div className={narrowSelect}>
           <Select
             id="profile-density"
-            className="min-h-11"
             aria-describedby="profile-density-note"
             value={preference.device.density}
             onValueChange={(value) => {
@@ -170,7 +168,6 @@ export function AppearanceSection({
           <Select
             id="profile-start-page"
             aria-label="Start page after sign-in"
-            className="min-h-11"
             disabled={preference.disabled}
             value={saved ?? ""}
             onValueChange={(value) => {

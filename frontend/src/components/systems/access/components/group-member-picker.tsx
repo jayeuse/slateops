@@ -194,7 +194,7 @@ export function GroupMemberPicker({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="min-h-11 shrink-0 px-2"
+                  className="shrink-0 px-2"
                   aria-label={`Remove ${member.name}`}
                   data-member-id={member.id}
                   disabled={disabled || remote.error !== ""}
@@ -225,7 +225,7 @@ export function GroupMemberPicker({
             type="search"
             aria-label="Search people to add"
             placeholder="Name or email"
-            className="min-h-11 pl-9"
+            className="pl-9"
             value={query}
             onChange={(event) => remote.onSearchChange(event.target.value)}
           />
@@ -278,7 +278,7 @@ export function GroupMemberPicker({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="min-h-11 shrink-0 px-2"
+                  className="shrink-0 px-2"
                   aria-label={`Add ${option.name}`}
                   disabled={
                     disabled ||
@@ -311,7 +311,6 @@ export function GroupMemberPicker({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             disabled={remote.loadingMore || remote.loading}
             onClick={() => void remote.loadMore()}
           >

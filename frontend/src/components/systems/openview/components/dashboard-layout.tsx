@@ -400,7 +400,6 @@ export function DashboardLayout(props: LayoutProps) {
                         <Button
                           type="button"
                           variant="ghost"
-                          className="min-h-11"
                           onClick={() => props.edit?.onFillSpace(space.key)}
                         >
                           <Plus aria-hidden="true" />
@@ -410,7 +409,7 @@ export function DashboardLayout(props: LayoutProps) {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="absolute top-1 right-1 size-11"
+                          className="absolute top-1 right-1"
                           aria-label={`Remove this ${SIZE_RULES[space.kind].label} space`}
                           onClick={() => props.edit?.onRemoveSpace(space.key)}
                         >

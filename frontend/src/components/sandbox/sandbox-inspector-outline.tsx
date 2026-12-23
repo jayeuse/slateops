@@ -102,7 +102,7 @@ function NamedIconButton({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0 xl:size-9"
+            className="shrink-0"
             aria-label={label}
             disabled={disabled}
             onClick={onClick}
@@ -226,7 +226,7 @@ function OutlineName({
             onCancel();
           }
         }}
-        className="h-11 min-w-0 px-2 text-xs xl:h-8"
+        className="min-w-0 px-2 text-xs"
       />
     );
   }
@@ -544,7 +544,7 @@ export function SandboxInspectorOutline({
         <Button
           variant="ghost"
           size="icon"
-          className="size-11 shrink-0 xl:size-8"
+          className="shrink-0"
           aria-label={`Edit relationship ${name}`}
           disabled={pending}
           onClick={() => onEdit?.(id)}
@@ -554,7 +554,7 @@ export function SandboxInspectorOutline({
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-destructive size-11 shrink-0 xl:size-8"
+          className="text-muted-foreground hover:text-destructive shrink-0"
           aria-label={`Delete relationship ${name}`}
           disabled={pending}
           onClick={() => onDeleteSelected({ kind: "link", id })}
@@ -671,7 +671,7 @@ export function SandboxInspectorOutline({
         onClick={(event) => onAddDepartment(event.currentTarget)}
         disabled={pending}
         className={cn(
-          "mt-1 h-11 w-full justify-start gap-2 px-2 text-xs font-normal xl:h-9",
+          "mt-1 w-full justify-start gap-2 px-2 text-xs font-normal",
           addItemInk,
         )}
       >
@@ -953,7 +953,7 @@ export function SandboxInspectorOutline({
                 disabled={state.departments.length === 0}
                 value={structureQuery}
                 onChange={(event) => setStructureQuery(event.target.value)}
-                className="h-11 pl-8 xl:h-9"
+                className="pl-8"
               />
             </div>
             {/* One toggle: it offers whichever of expand or collapse applies. */}
@@ -997,7 +997,7 @@ export function SandboxInspectorOutline({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-11 shrink-0 xl:size-9"
+                  className="shrink-0"
                   aria-label="Jump to selection"
                   disabled
                 >
@@ -1072,7 +1072,7 @@ export function SandboxInspectorOutline({
             data-testid="inspector-add-relationship"
             disabled={pending || state.modules.length < 2}
             onClick={(event) => onAddRelationship?.(event.currentTarget)}
-            className="text-muted-foreground mt-1 min-h-11 w-full justify-start px-2 text-xs font-normal xl:min-h-9"
+            className="text-muted-foreground mt-1 w-full justify-start px-2 text-xs font-normal"
           >
             Add relationship
           </Button>

@@ -36,7 +36,6 @@ function HistoryButton({
       variant="ghost"
       size="icon"
       aria-label={label}
-      className="max-xl:size-11"
       disabled={busy || emptyReason !== null}
       onClick={onClick}
     >
@@ -180,7 +179,7 @@ export function SandboxPageHeader({
             ) : null}
             <DisabledReason stable reason={review.reason}>
               <Button
-                className="min-h-11 max-md:px-3"
+                className="max-md:px-3"
                 disabled={review.disabled}
                 onClick={review.open}
               >

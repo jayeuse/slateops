@@ -215,7 +215,6 @@ export function NewSheetDialog({
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
               id={`${id}-name`}
-              className="min-h-11 xl:h-8 xl:min-h-8"
               maxLength={TITLE_MAX}
               autoComplete="off"
               value={name}
@@ -297,7 +296,6 @@ export function NewSheetDialog({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11"
                   disabled={pending}
                   onClick={close}
                 >
@@ -305,7 +303,6 @@ export function NewSheetDialog({
                 </Button>
                 <Button
                   type="submit"
-                  className="min-h-11"
                   pending={pending}
                   pendingLabel="Creating…"
                 >
@@ -481,7 +478,7 @@ function SheetSection({
         {canCreate ? (
           <Button
             variant="ghost"
-            className="ml-auto min-h-11 xl:h-8 xl:min-h-8"
+            className="ml-auto"
             onClick={() => setCreating(true)}
           >
             <Plus aria-hidden="true" />

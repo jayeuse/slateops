@@ -722,7 +722,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
                 type="button"
                 variant="ghost"
                 aria-pressed={paused || undefined}
-                className="min-h-11 shrink-0 max-sm:-ml-3 xl:min-h-8"
+                className="shrink-0 max-sm:-ml-3"
                 onClick={() => setPaused((current) => !current)}
               >
                 {paused ? (
@@ -760,7 +760,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
                 variant="ghost"
                 size="icon"
                 aria-label="Dismiss this message"
-                className="size-8 shrink-0"
+                className="shrink-0"
                 onClick={() => setDismissed(true)}
               >
                 <X aria-hidden="true" />
@@ -1344,7 +1344,6 @@ function RequestLogRow({
             variant="ghost"
             size="icon"
             aria-label={`Copy reference ${request.reference.slice(-8)}`}
-            className="size-8"
             onClick={onCopy}
           >
             {copied ? (

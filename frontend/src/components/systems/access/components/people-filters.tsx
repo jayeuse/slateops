@@ -164,7 +164,7 @@ function InactiveDaysInput({
       value={draft}
       aria-invalid={invalid}
       aria-describedby={invalid ? errorId : undefined}
-      className="min-h-11 w-16 shrink-0 tabular-nums"
+      className="w-16 shrink-0 tabular-nums"
       onChange={(event) => {
         const value = event.target.value;
         setDraft(value);
@@ -204,7 +204,7 @@ function ActivityRow({
       <div className="flex min-w-0 items-center gap-2">
         <NativeSelect
           id="people-history-filter"
-          className="min-w-0 flex-1 [&_select]:min-h-11"
+          className="min-w-0 flex-1"
           value={history}
           onChange={(event) => {
             const option = options.find(

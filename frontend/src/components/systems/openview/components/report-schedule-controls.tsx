@@ -315,7 +315,6 @@ export function ReportScheduleControls({
         <ScheduleRow label="Day" htmlFor={id("weekday")}>
           <Select
             id={id("weekday")}
-            className="min-h-11"
             value={String(draft.weekday)}
             disabled={saving}
             onValueChange={(value) => updateDraft({ weekday: Number(value) })}
@@ -332,7 +331,6 @@ export function ReportScheduleControls({
         <ScheduleRow label="Day" htmlFor={id("month-day")}>
           <Select
             id={id("month-day")}
-            className="min-h-11"
             value={draft.monthDay}
             disabled={saving}
             onValueChange={(value) => updateDraft({ monthDay: value })}
@@ -350,7 +348,6 @@ export function ReportScheduleControls({
           <ScheduleRow label="Time" htmlFor={id("time")}>
             <Input
               id={id("time")}
-              className="min-h-11"
               type="time"
               value={draft.localTime}
               disabled={saving}
@@ -362,7 +359,6 @@ export function ReportScheduleControls({
           <ScheduleRow label="Time zone" htmlFor={id("timezone")}>
             <Select
               id={id("timezone")}
-              className="min-h-11"
               value={draft.timezoneName}
               disabled={saving}
               onValueChange={(value) => updateDraft({ timezoneName: value })}
@@ -438,7 +434,6 @@ export function ReportScheduleControls({
           <Button
             type="submit"
             variant="outline"
-            className="min-h-11"
             disabled={!changed || stale}
             pending={saving}
             pendingLabel="Saving schedule…"
@@ -450,7 +445,6 @@ export function ReportScheduleControls({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={saving}
             onClick={reload}
           >

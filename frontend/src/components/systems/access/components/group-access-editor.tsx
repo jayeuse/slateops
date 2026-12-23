@@ -201,7 +201,7 @@ function SearchField({
         type="search"
         aria-label={label}
         placeholder={placeholder}
-        className="min-h-11 pl-9"
+        className="pl-9"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -230,7 +230,7 @@ function LevelSelect({
       aria-label={label}
       value={value ?? ""}
       disabled={disabled}
-      className="w-full shrink-0 sm:w-60 [&_select]:min-h-11"
+      className="w-full shrink-0 sm:w-60"
       onChange={(event) => {
         const next = event.target.value;
         onChange(isAccessLevel(next) ? next : null);
@@ -326,7 +326,7 @@ export function GroupAccessEditor({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-h-11 justify-between sm:w-32"
+                    className="justify-between sm:w-32"
                     aria-label="Modules"
                     disabled
                     tabIndex={-1}
@@ -404,7 +404,7 @@ export function GroupAccessEditor({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11 justify-between sm:w-32"
+                  className="justify-between sm:w-32"
                   aria-expanded={open}
                   aria-controls={`${id}-${row.id}-modules`}
                   aria-label={`Modules in ${row.name}`}
@@ -439,7 +439,6 @@ export function GroupAccessEditor({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={departmentSearch.loadingMore}
           onClick={() => void departmentSearch.loadMore()}
         >
@@ -566,7 +565,6 @@ function DepartmentModules({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={search.loadingMore}
           onClick={() => void search.loadMore()}
         >

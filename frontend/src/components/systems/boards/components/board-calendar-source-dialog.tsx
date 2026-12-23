@@ -195,7 +195,6 @@ export function BoardCalendarSourceDialog({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11 xl:min-h-8"
                 disabled={pending}
                 onClick={close}
               >
@@ -215,7 +214,6 @@ export function BoardCalendarSourceDialog({
               >
                 <Button
                   type="submit"
-                  className="min-h-11 xl:min-h-8"
                   disabled={!moduleId || !dateFieldId}
                   pending={pending}
                   pendingLabel="Adding…"

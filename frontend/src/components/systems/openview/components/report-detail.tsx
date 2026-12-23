@@ -234,7 +234,6 @@ export function ReportDetail({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11"
             aria-label="More report actions"
             disabled={lifecyclePending}
           />
@@ -281,7 +280,7 @@ export function ReportDetail({
           type="button"
           variant="ghost"
           size="icon"
-          className="-ml-2 size-11 md:hidden"
+          className="-ml-2 md:hidden"
           aria-label="Back to reports"
           onClick={onBack}
         >
@@ -313,7 +312,7 @@ export function ReportDetail({
             <DisabledReason stable reason={copyBlockedReason}>
               <Button
                 type="button"
-                className="min-h-11 max-md:flex-1"
+                className="max-md:flex-1"
                 pending={making}
                 pendingLabel={
                   <>

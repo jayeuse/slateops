@@ -120,7 +120,7 @@ export function CalculatedFieldDeleteContent({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 w-full justify-start xl:min-h-9"
+                  className="w-full justify-start"
                   onClick={() => onEditDependent(dependent)}
                 >
                   Edit {dependent.name}
@@ -148,7 +148,6 @@ export function CalculatedFieldDeleteContent({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 xl:min-h-9"
           disabled={deleting}
           onClick={onCancel}
         >
@@ -158,7 +157,6 @@ export function CalculatedFieldDeleteContent({
           <Button
             type="button"
             variant="destructive"
-            className="min-h-11 xl:min-h-9"
             pending={deleting}
             pendingLabel="Deleting…"
             onClick={onConfirm}

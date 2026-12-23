@@ -51,7 +51,6 @@ import { RecordCardSheetBody } from "./board-record-card-sheet";
 import { ServerBoardAttachments } from "./server-backed-board-attachments";
 import { ServerBoardRecordLinks } from "./server-backed-board-record-links";
 
-const control = "min-h-11 xl:min-h-8";
 const tab = "shrink-0";
 
 export type KanbanCardSheetProps = {
@@ -145,12 +144,7 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
             </header>
             {state.kind === "error" ? (
               <div className="p-5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  onClick={state.retry}
-                >
+                <Button type="button" variant="outline" onClick={state.retry}>
                   Try again
                 </Button>
               </div>
@@ -178,7 +172,7 @@ function CloseCard({
       type="button"
       variant="ghost"
       size="icon"
-      className="size-11 shrink-0"
+      className="shrink-0"
       aria-label="Close card"
       disabled={disabled}
       onClick={onClose}
@@ -331,7 +325,7 @@ function ReadySheet({
                   <Button
                     type="button"
                     variant="outline"
-                    className={cn(control, "gap-2")}
+                    className="gap-2"
                     disabled={moving}
                   />
                 }
@@ -364,7 +358,6 @@ function ReadySheet({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-11"
                   aria-label="More card actions"
                 />
               }

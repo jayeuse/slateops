@@ -41,8 +41,6 @@ export type CalculatedSimpleOptions = {
   autoName: string;
 };
 
-const SELECT_CLASS = "w-full [&_select]:min-h-11 xl:[&_select]:min-h-9";
-
 /** Pick a field by pointing at the sample record, with a list for the rest. */
 function FieldSlot({
   labelPrefix,
@@ -98,7 +96,7 @@ function FieldSlot({
       {pointing && others.length > 0 ? (
         <NativeSelect
           aria-label={`Or choose another field (${labelPrefix})`}
-          className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+          className="w-auto"
           value=""
           onChange={(event) => onPick(event.target.value)}
         >
@@ -303,7 +301,7 @@ export function CalculatedSimpleBody({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <NativeSelect
                   aria-label="Linked record"
-                  className={SELECT_CLASS}
+                  className="w-full"
                   value={draft.linkId}
                   disabled={saving}
                   onChange={(event) =>
@@ -325,7 +323,7 @@ export function CalculatedSimpleBody({
                 </NativeSelect>
                 <NativeSelect
                   aria-label="Linked field"
-                  className={SELECT_CLASS}
+                  className="w-full"
                   value={draft.fieldId}
                   disabled={saving || !lookupLink}
                   onChange={(event) =>
@@ -365,7 +363,7 @@ export function CalculatedSimpleBody({
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                   <NativeSelect
                     aria-label={`Step ${index + 1} operator`}
-                    className={SELECT_CLASS}
+                    className="w-full"
                     value={step.operator}
                     disabled={saving}
                     onChange={(event) =>
@@ -395,7 +393,7 @@ export function CalculatedSimpleBody({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
+                    className="text-destructive hover:text-destructive shrink-0"
                     aria-label={`Remove step ${index + 1}`}
                     disabled={saving}
                     onClick={() =>
@@ -415,7 +413,7 @@ export function CalculatedSimpleBody({
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 self-start xl:min-h-8"
+              className="self-start"
               disabled={saving}
               onClick={addStep}
             >

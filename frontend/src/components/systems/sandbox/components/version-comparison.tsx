@@ -86,7 +86,7 @@ function VersionChoice({
       {/* A long label ends in an ellipsis; the title holds all of it (S25). */}
       <NativeSelect
         id={controlId}
-        className="w-full [&_select]:min-h-11 [&_select]:truncate xl:[&_select]:min-h-8"
+        className="w-full [&_select]:truncate"
         title={chosen ? versionName(chosen) : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -170,7 +170,7 @@ export function VersionCompare({
           />
           <Button
             variant="ghost"
-            className="min-h-11 justify-self-start xl:min-h-8"
+            className="justify-self-start"
             disabled={disabled || !older || !newer}
             pending={comparing}
             pendingLabel="Comparing…"

@@ -45,7 +45,7 @@ export function EmptyCanvasPanel({
             reason={pending ? "Finish the current change first." : null}
           >
             <Button
-              className="whitespace-nowrap max-sm:min-h-11"
+              className="whitespace-nowrap"
               disabled={pending}
               onClick={onStartFromTemplate}
             >
@@ -54,7 +54,7 @@ export function EmptyCanvasPanel({
           </DisabledReason>
           <Button
             variant="outline"
-            className="whitespace-nowrap max-sm:min-h-11"
+            className="whitespace-nowrap"
             disabled={pending}
             onClick={onAddDepartment}
           >

@@ -104,7 +104,7 @@ function ApprovalRow({
         <Button
           type="button"
           variant={waiting ? "secondary" : "outline"}
-          className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+          className="shrink-0"
           aria-label={`${waiting ? "Approve" : "Withdraw"} ${item.automationName}`}
           pending={busy}
           pendingLabel={waiting ? "Approving…" : "Withdrawing…"}

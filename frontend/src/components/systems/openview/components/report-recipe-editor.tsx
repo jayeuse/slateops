@@ -498,7 +498,7 @@ export function ReportRecipeEditor({
                   <Button
                     type="button"
                     variant="outline"
-                    className="ml-3 min-h-11"
+                    className="ml-3"
                     onClick={() => {
                       if (dirty) setConfirmReload(true);
                       else void reloadLatest();
@@ -516,7 +516,6 @@ export function ReportRecipeEditor({
                   <FieldLabel htmlFor="report-name">Name</FieldLabel>
                   <Input
                     id="report-name"
-                    className="min-h-11"
                     maxLength={80}
                     value={draft.name}
                     disabled={!canEdit}
@@ -532,7 +531,6 @@ export function ReportRecipeEditor({
                   <FieldLabel htmlFor="report-subtitle">Subtitle</FieldLabel>
                   <Input
                     id="report-subtitle"
-                    className="min-h-11"
                     maxLength={160}
                     value={draft.subtitle}
                     disabled={!canEdit}
@@ -612,7 +610,6 @@ export function ReportRecipeEditor({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-11 xl:size-8"
                               aria-label={`Move ${field.name} up`}
                               disabled={!canEdit || position === 0}
                               onClick={() => moveColumn(field, position, -1)}
@@ -624,7 +621,6 @@ export function ReportRecipeEditor({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-11 xl:size-8"
                               aria-label={`Move ${field.name} down`}
                               disabled={
                                 !canEdit || position === draft.fields.length - 1
@@ -655,7 +651,7 @@ export function ReportRecipeEditor({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-start"
+                    className="self-start"
                     disabled={fieldsLoading}
                     onClick={() => void loadMoreFields()}
                   >
@@ -686,7 +682,6 @@ export function ReportRecipeEditor({
                         </FieldLabel>
                         <Input
                           id="report-eligible-user-search"
-                          className="min-h-11"
                           type="search"
                           maxLength={100}
                           value={userSearch}
@@ -719,7 +714,6 @@ export function ReportRecipeEditor({
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-11"
                             disabled={!canEdit}
                             onClick={() => void assignableUsers.refetch()}
                             aria-label="Try again: people"
@@ -752,7 +746,6 @@ export function ReportRecipeEditor({
                       </FieldLabel>
                       <Select
                         id="report-filter-logic"
-                        className="min-h-11"
                         value={draft.logic}
                         disabled={!canEdit}
                         onValueChange={(logic) =>
@@ -800,7 +793,6 @@ export function ReportRecipeEditor({
                             </FieldLabel>
                             <Select
                               id={`report-filter-field-${filter.key}`}
-                              className="min-h-11"
                               value={filter.fieldId}
                               disabled={!canEdit}
                               onValueChange={(fieldId) => {
@@ -841,7 +833,6 @@ export function ReportRecipeEditor({
                             </FieldLabel>
                             <Select
                               id={`report-filter-operator-${filter.key}`}
-                              className="min-h-11"
                               value={filter.operator}
                               disabled={!canEdit}
                               onValueChange={(operator) =>
@@ -871,7 +862,6 @@ export function ReportRecipeEditor({
                               {filter.expectedType === "boolean" ? (
                                 <Select
                                   id={`report-filter-value-${filter.key}`}
-                                  className="min-h-11"
                                   value={filter.value}
                                   disabled={!canEdit}
                                   onValueChange={(value) =>
@@ -951,7 +941,6 @@ export function ReportRecipeEditor({
                                       <Button
                                         type="button"
                                         variant="ghost"
-                                        className="min-h-9"
                                         disabled={!canEdit}
                                         onClick={() =>
                                           updateFilter(filter.key, {
@@ -974,7 +963,6 @@ export function ReportRecipeEditor({
                               ) : filter.expectedType === "select" ? (
                                 <Select
                                   id={`report-filter-value-${filter.key}`}
-                                  className="min-h-11"
                                   value={filter.value}
                                   disabled={!canEdit}
                                   onValueChange={(value) =>
@@ -999,7 +987,6 @@ export function ReportRecipeEditor({
                               ) : filter.expectedType === "user" ? (
                                 <Select
                                   id={`report-filter-value-${filter.key}`}
-                                  className="min-h-11"
                                   value={filter.value}
                                   disabled={
                                     !canEdit ||
@@ -1032,7 +1019,6 @@ export function ReportRecipeEditor({
                               ) : (
                                 <Input
                                   id={`report-filter-value-${filter.key}`}
-                                  className="min-h-11"
                                   type={
                                     effectiveType === "int" ||
                                     effectiveType === "number"
@@ -1070,7 +1056,7 @@ export function ReportRecipeEditor({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-11 self-end justify-self-start"
+                            className="self-end justify-self-start"
                             disabled={!canEdit}
                             onClick={() =>
                               setDraft((current) => ({
@@ -1090,7 +1076,7 @@ export function ReportRecipeEditor({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-start"
+                    className="self-start"
                     disabled={
                       !canEdit ||
                       !moduleFields.length ||
@@ -1132,7 +1118,6 @@ export function ReportRecipeEditor({
                           </FieldLabel>
                           <Select
                             id={`report-sort-field-${index}`}
-                            className="min-h-11"
                             value={sort.fieldId}
                             disabled={!canEdit}
                             onValueChange={(fieldId) => {
@@ -1183,7 +1168,6 @@ export function ReportRecipeEditor({
                           </FieldLabel>
                           <Select
                             id={`report-sort-direction-${index}`}
-                            className="min-h-11"
                             value={sort.direction}
                             disabled={!canEdit}
                             onValueChange={(direction) =>
@@ -1209,7 +1193,7 @@ export function ReportRecipeEditor({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="min-h-11 min-w-11 self-end"
+                          className="min-w-11 self-end"
                           aria-label={`Remove sort ${index + 1}`}
                           disabled={!canEdit}
                           onClick={() =>
@@ -1229,7 +1213,7 @@ export function ReportRecipeEditor({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-start"
+                    className="self-start"
                     disabled={
                       !canEdit ||
                       draft.sorts.length >= 3 ||
@@ -1266,7 +1250,6 @@ export function ReportRecipeEditor({
                   </FieldLabel>
                   <Select
                     id="report-group-field"
-                    className="min-h-11"
                     value={draft.groupBy?.fieldId ?? ""}
                     disabled={!canEdit}
                     onValueChange={(fieldId) => {
@@ -1318,7 +1301,6 @@ export function ReportRecipeEditor({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11"
                   disabled={pending}
                   onClick={close}
                 >
@@ -1327,7 +1309,6 @@ export function ReportRecipeEditor({
                 <DisabledReason reason={saveBlocked} stable>
                   <Button
                     type="submit"
-                    className="min-h-11"
                     pending={pending}
                     pendingLabel="Saving…"
                   >

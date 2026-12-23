@@ -401,7 +401,6 @@ export function CreateEntryForm({
   const word = KIND_WORD[kind];
   const title =
     kind === "department" ? "Add department" : `Add ${word} to ${parentName}`;
-  const control = "h-11 xl:h-8";
   return (
     <form
       noValidate
@@ -456,7 +455,6 @@ export function CreateEntryForm({
                 .filter(Boolean)
                 .join(" ") || undefined
             }
-            className={control}
             onChange={(event) => onDraftChange({ name: event.target.value })}
           />
           {nameRefusal ? (
@@ -486,7 +484,6 @@ export function CreateEntryForm({
                   value={draft.choices}
                   aria-invalid={choicesRefusal ? true : undefined}
                   aria-describedby={choicesRefusal ? refusalId : undefined}
-                  className={control}
                   onChange={(event) =>
                     onDraftChange({ choices: event.target.value })
                   }
@@ -523,7 +520,6 @@ export function CreateEntryForm({
             type="button"
             variant="ghost"
             className={cn(
-              control,
               "gap-2 px-2 whitespace-nowrap text-[var(--action-text)]",
               sheet ? "w-full justify-start" : "-ml-2",
             )}
@@ -537,13 +533,13 @@ export function CreateEntryForm({
           <Button
             type="button"
             variant="ghost"
-            className={cn(control, sheet && "flex-1")}
+            className={sheet ? "flex-1" : undefined}
             onClick={onDone}
           >
             Done
           </Button>
           <DisabledReason reason={blockedReason} reasonId={blockedId} stable>
-            <Button type="submit" className={cn(control, sheet && "flex-1")}>
+            <Button type="submit" className={sheet ? "flex-1" : undefined}>
               {`Add ${word}`}
             </Button>
           </DisabledReason>

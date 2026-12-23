@@ -193,6 +193,7 @@ export function EmojiPicker({
                     variant="ghost"
                     size="icon"
                     aria-label={`Insert ${emoji}`}
+                    // eslint-disable-next-line slateops/control-height -- An emoji is a picture to pick: it stays large.
                     className="size-11 text-xl"
                     onClick={() => {
                       onSelect(emoji);
@@ -424,6 +425,7 @@ export function MessageMenu({
           aria-label={`Message actions: ${label}`}
           aria-haspopup="menu"
           aria-expanded={open}
+          // eslint-disable-next-line slateops/control-height -- It covers a message, so it stays small; its tap area is 44px.
           className="bg-popover absolute top-1 right-1 size-8 border opacity-100 shadow-xs sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
           onClick={(event) => {
             event.stopPropagation();

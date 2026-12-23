@@ -119,7 +119,7 @@ export function GroupPanel({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="absolute top-3 right-3 size-11"
+                    className="absolute top-3 right-3"
                     aria-label="Close"
                   />
                 }

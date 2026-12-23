@@ -198,7 +198,7 @@ export function FilterSelect<V extends string>({
       <NativeSelect
         id={id}
         aria-label={ariaLabel}
-        className="w-full [&_select]:min-h-11"
+        className="w-full"
         value={value}
         onChange={(event) => {
           const option = options.find(
@@ -285,7 +285,7 @@ export function FilterChips({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11 px-2 xl:min-h-7"
+        className="px-2"
         disabled={disabled}
         onClick={() => {
           focusAfter.current = "";
@@ -357,8 +357,8 @@ export function AccessToolbar<T extends string>({
       // supports field-sizing (to its longest option elsewhere).
       className={
         inToolbar
-          ? "[&_select]:field-sizing-content [&_select]:min-h-11 [&_select]:font-medium xl:[&_select]:min-h-8"
-          : "w-full [&_select]:min-h-11"
+          ? "[&_select]:field-sizing-content [&_select]:font-medium"
+          : "w-full"
       }
       value={sort}
       disabled={sortDisabled}
@@ -409,7 +409,7 @@ export function AccessToolbar<T extends string>({
       disabled={filtersDisabled}
       // The popover trigger replaces the Button's data-slot, so the slim
       // size from 1280px is set here.
-      className="min-h-11 w-auto shrink-0 gap-2 px-3 xl:h-8 xl:min-h-8 xl:px-2"
+      className="w-auto shrink-0 gap-2 px-3 xl:px-2"
       aria-describedby={`${id}-filter-count`}
     />
   );
@@ -437,7 +437,7 @@ export function AccessToolbar<T extends string>({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 px-2 xl:min-h-8"
+          className="px-2"
           onClick={onClearFilters}
         >
           Clear all
@@ -480,7 +480,7 @@ export function AccessToolbar<T extends string>({
                 aria-label={searchLabel}
                 type="search"
                 maxLength={searchMaxLength}
-                className="min-h-11 pl-9"
+                className="pl-9"
                 placeholder={placeholder}
                 value={query}
                 onChange={(event) => onQueryChange(event.target.value)}

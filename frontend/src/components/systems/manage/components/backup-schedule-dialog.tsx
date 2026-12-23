@@ -136,7 +136,7 @@ export function BackupScheduleDialog({
                     <Button
                       type="button"
                       variant="outline"
-                      className="mt-2 min-h-11"
+                      className="mt-2"
                       disabled={maintenance.pending}
                       onClick={() => void maintenance.reviewLatestPolicy()}
                     >
@@ -162,7 +162,6 @@ export function BackupScheduleDialog({
                       id={`${id}-schedule`}
                       aria-label="Backup schedule"
                       value={current.schedule}
-                      className="min-h-11"
                       onValueChange={(value) => {
                         if (
                           value === "disabled" ||
@@ -187,7 +186,6 @@ export function BackupScheduleDialog({
                     <Select
                       id={`${id}-retention`}
                       value={String(current.retention_days)}
-                      className="min-h-11"
                       onValueChange={(value) => {
                         const days = Number(value);
                         if (days === 7 || days === 30 || days === 90) {
@@ -228,7 +226,6 @@ export function BackupScheduleDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
                   disabled={maintenance.pending}
                   onClick={close}
                 >
@@ -240,7 +237,6 @@ export function BackupScheduleDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
                     disabled={maintenance.pending}
                     onClick={maintenance.discardDraft}
                   >
@@ -253,7 +249,6 @@ export function BackupScheduleDialog({
                     <Button
                       type="submit"
                       form={`${id}-form`}
-                      className="min-h-11"
                       pending={maintenance.pending}
                       pendingLabel="Saving…"
                     >

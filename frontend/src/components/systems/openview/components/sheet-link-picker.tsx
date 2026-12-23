@@ -87,7 +87,6 @@ export function PickerFrame({
           type="search"
           aria-label={searchLabel}
           placeholder={searchLabel}
-          className="min-h-11"
           value={typed}
           onChange={(event) => onType(event.target.value)}
           autoFocus
@@ -112,13 +111,13 @@ export function PickerFrame({
         </div>
         <div className="flex justify-between gap-2">
           {removeLabel ? (
-            <Button variant="ghost" className="min-h-11" onClick={onRemove}>
+            <Button variant="ghost" onClick={onRemove}>
               {removeLabel}
             </Button>
           ) : (
             <span />
           )}
-          <Button variant="outline" className="min-h-11" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
         </div>

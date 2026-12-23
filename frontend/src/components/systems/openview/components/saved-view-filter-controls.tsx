@@ -140,7 +140,7 @@ export function SavedViewFilterControls({
         </FieldLabel>
         <Select
           id="openview-filter-logic"
-          className="min-h-11 w-full"
+          className="w-full"
           value={logic}
           onValueChange={(value) => {
             if (value === "and" || value === "or") onLogicChange(value);
@@ -158,7 +158,6 @@ export function SavedViewFilterControls({
             </FieldLabel>
             <Input
               id="openview-eligible-user-search"
-              className="min-h-11"
               type="search"
               maxLength={100}
               value={userSearch}
@@ -182,7 +181,6 @@ export function SavedViewFilterControls({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 onClick={() => void assignableUsers.refetch()}
                 aria-label="Try again: people"
               >
@@ -238,7 +236,6 @@ export function SavedViewFilterControls({
               </FieldLabel>
               <Select
                 id={`openview-filter-field-${index}`}
-                className="min-h-11"
                 value={filter.fieldId}
                 onValueChange={(fieldId) => {
                   const nextField = activeFields.get(fieldId);
@@ -266,7 +263,6 @@ export function SavedViewFilterControls({
               </FieldLabel>
               <Select
                 id={`openview-filter-operator-${index}`}
-                className="min-h-11"
                 value={filter.operator}
                 onValueChange={(operator) => {
                   if (!isFilterOperator(operator, filter.expectedType)) return;
@@ -296,7 +292,6 @@ export function SavedViewFilterControls({
                 {filter.expectedType === "boolean" ? (
                   <Select
                     id={`openview-filter-value-${index}`}
-                    className="min-h-11"
                     value={String(filter.value ?? "")}
                     onValueChange={(value) =>
                       onUpdateFilter(index, (item) => ({
@@ -378,7 +373,6 @@ export function SavedViewFilterControls({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="min-h-11 xl:min-h-8"
                           onClick={() =>
                             onUpdateFilter(index, (item) => ({
                               ...item,
@@ -399,7 +393,6 @@ export function SavedViewFilterControls({
                 ) : filter.expectedType === "select" ? (
                   <Select
                     id={`openview-filter-value-${index}`}
-                    className="min-h-11"
                     value={value}
                     onValueChange={(nextValue) =>
                       onUpdateFilter(index, (item) => ({
@@ -423,7 +416,6 @@ export function SavedViewFilterControls({
                 ) : filter.expectedType === "user" ? (
                   <Select
                     id={`openview-filter-value-${index}`}
-                    className="min-h-11"
                     value={value}
                     disabled={
                       assignableUsers.isFetching || assignableUsers.isError
@@ -451,7 +443,6 @@ export function SavedViewFilterControls({
                   <>
                     <Input
                       id={`openview-filter-value-${index}`}
-                      className="min-h-11"
                       aria-invalid={unsafeIntegerValue || undefined}
                       aria-describedby={
                         unsafeIntegerValue ? valueErrorId : undefined
@@ -493,7 +484,7 @@ export function SavedViewFilterControls({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 self-end"
+              className="self-end"
               aria-label={`Remove filter ${index + 1}`}
               onClick={() => onRemoveFilter(index)}
             >
@@ -522,7 +513,7 @@ export function SavedViewFilterControls({
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 self-start"
+        className="self-start"
         disabled={fields.length === 0 || filters.length >= 10}
         onClick={() => {
           focusAddedRow.current = true;

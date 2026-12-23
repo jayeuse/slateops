@@ -329,7 +329,7 @@ export function PostsBoardSkeleton() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 shrink-0 xl:size-8 [&_svg]:size-4"
+                className="shrink-0 [&_svg]:size-4"
                 disabled
                 aria-label="Filters"
               >
@@ -339,7 +339,7 @@ export function PostsBoardSkeleton() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 shrink-0 xl:size-8 [&_svg]:size-4"
+                className="shrink-0 [&_svg]:size-4"
                 disabled
                 aria-label="Sort"
               >
@@ -361,7 +361,7 @@ export function PostsBoardSkeleton() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 shrink-0 xl:size-8"
+                className="shrink-0"
                 disabled
                 aria-label="Previous page"
               >
@@ -371,7 +371,7 @@ export function PostsBoardSkeleton() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 shrink-0 xl:size-8"
+                className="shrink-0"
                 disabled
                 aria-label="Next page"
               >

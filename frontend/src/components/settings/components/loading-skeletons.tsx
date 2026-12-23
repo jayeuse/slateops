@@ -34,13 +34,7 @@ export function IdentityFieldsSkeleton({ seed = 11 }: { seed?: number }) {
       <SettingsRow label="Photo" htmlFor="profile-photo">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <SkeletonAvatar size={40} />
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            disabled
-            tabIndex={-1}
-          >
+          <Button type="button" variant="outline" disabled tabIndex={-1}>
             Choose photo
           </Button>
         </div>

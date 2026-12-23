@@ -257,7 +257,7 @@ export function PersonGroups({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="min-h-11 shrink-0 px-2"
+                      className="shrink-0 px-2"
                       aria-label={`Remove from ${group.name}`}
                       pending={busy}
                       onClick={() => void remove(group.id, group.name)}
@@ -301,7 +301,6 @@ export function PersonGroups({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={membership.recovering}
           onClick={() => void membership.retry()}
           aria-label="Try again: groups"
@@ -317,7 +316,6 @@ export function PersonGroups({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={membership.loadingMore}
           onClick={() => void membership.loadMore()}
         >
@@ -366,7 +364,6 @@ export function PersonGroups({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={addPending}
               onClick={closeAdd}
             >
@@ -379,7 +376,6 @@ export function PersonGroups({
             >
               <Button
                 type="button"
-                className="min-h-11"
                 pending={addPending}
                 pendingLabel="Adding…"
                 onClick={() => void add()}
@@ -394,7 +390,7 @@ export function PersonGroups({
           ref={addButton}
           type="button"
           variant="outline"
-          className="min-h-11 w-full sm:w-auto"
+          className="w-full sm:w-auto"
           onClick={() => {
             setAddError("");
             setAdding(true);

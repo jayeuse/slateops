@@ -174,7 +174,6 @@ function ChangePanel({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 xl:min-h-8"
           disabled={busy}
           onClick={onCancel}
         >
@@ -183,7 +182,6 @@ function ChangePanel({
         <DisabledReason stable reason={busy ? null : final.reason}>
           <Button
             type="button"
-            className="min-h-11 xl:min-h-8"
             disabled={final.reason !== null}
             pending={busy}
             pendingLabel="Changing…"
@@ -249,9 +247,7 @@ export function RecordSelectionBar({
         <DropdownMenuTrigger
           ref={changeButton}
           disabled={busy || fields.length === 0}
-          render={
-            <Button type="button" variant="outline" className="min-h-11" />
-          }
+          render={<Button type="button" variant="outline" />}
         >
           Change
           <ChevronDown aria-hidden="true" className="text-muted-foreground" />
@@ -267,7 +263,7 @@ export function RecordSelectionBar({
       <Button
         type="button"
         variant="ghost"
-        className="ml-auto min-h-11"
+        className="ml-auto"
         disabled={busy}
         onClick={onClear}
       >

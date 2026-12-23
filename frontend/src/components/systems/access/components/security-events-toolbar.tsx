@@ -211,7 +211,6 @@ export function SecurityEventsToolbar({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 xl:size-8"
           aria-label="Refresh security events"
           disabled={refreshDisabled}
           onClick={onRefresh}
@@ -246,7 +245,6 @@ export function SecurityEventsToolbar({
               id={`${id}-exact-type`}
               value={filters.exactType}
               maxLength={100}
-              className="min-h-11"
               aria-invalid={Boolean(errors.type)}
               aria-describedby={errors.type ? `${id}-type-error` : undefined}
               onChange={(event) => onChange({ exactType: event.target.value })}
@@ -299,7 +297,6 @@ export function SecurityEventsToolbar({
           id={`${id}-from`}
           type="date"
           value={filters.from}
-          className="min-h-11"
           disabled={pending}
           aria-invalid={Boolean(errors.day) || undefined}
           aria-describedby={errors.day ? `${id}-day-error` : undefined}
@@ -317,7 +314,6 @@ export function SecurityEventsToolbar({
           id={`${id}-through`}
           type="date"
           value={filters.through}
-          className="min-h-11"
           disabled={pending}
           aria-invalid={Boolean(errors.day) || undefined}
           aria-describedby={errors.day ? `${id}-day-error` : undefined}

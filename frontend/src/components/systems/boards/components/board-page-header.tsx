@@ -130,8 +130,6 @@ function HeaderReasonChip({
   );
 }
 
-const quietControl = "min-h-11 xl:min-h-8";
-
 /**
  * The one header of a board page (BR6, BR7, BR50): the department's mark,
  * the title, the level and Archived chips, one meta line that also carries a
@@ -211,7 +209,7 @@ export function BoardPageHeader({
               <Button
                 type="button"
                 variant="outline"
-                className={cn(quietControl, "max-sm:min-w-11 max-sm:px-0")}
+                className="max-sm:min-w-11 max-sm:px-0"
                 aria-label="Board settings"
                 onClick={onOpenSettings}
               >

@@ -50,7 +50,6 @@ export function TwoStep({ region }: { region: SettingsRegion }) {
           type="button"
           variant="outline"
           aria-label="Manage two-step verification"
-          className="min-h-11 xl:min-h-8"
           disabled={suspended || flow.pending || flow.mode !== "workspace"}
           onClick={flow.openManage}
         >
@@ -70,7 +69,7 @@ export function TwoStep({ region }: { region: SettingsRegion }) {
           type="button"
           variant="ghost"
           aria-label="Try again: two-step status"
-          className="ml-1 min-h-11 xl:min-h-8"
+          className="ml-1"
           disabled={own.isFetching}
           onClick={() => void own.refetch()}
         >

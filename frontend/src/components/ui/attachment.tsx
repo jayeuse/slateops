@@ -155,6 +155,7 @@ function AttachmentAction({
       data-slot="attachment-action"
       variant={variant ?? "ghost"}
       size={size}
+      // eslint-disable-next-line slateops/control-height -- It sits inside an attachment card.
       className={cn("size-7", className)}
       {...props}
     />

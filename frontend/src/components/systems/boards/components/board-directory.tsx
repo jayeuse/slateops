@@ -133,7 +133,7 @@ export function BoardDirectory({
         }
         actions={
           isAdmin ? (
-            <Button className="min-h-11 xl:min-h-8" onClick={onCreate}>
+            <Button onClick={onCreate}>
               <Plus aria-hidden="true" />
               New project board
             </Button>
@@ -192,11 +192,7 @@ export function BoardDirectory({
             icon={<FolderKanban aria-hidden="true" />}
           >
             {search ? (
-              <Button
-                variant="outline"
-                className="min-h-11 xl:min-h-8"
-                onClick={() => setDraft("")}
-              >
+              <Button variant="outline" onClick={() => setDraft("")}>
                 Clear search
               </Button>
             ) : null}

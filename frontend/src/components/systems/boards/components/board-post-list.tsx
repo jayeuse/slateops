@@ -63,7 +63,7 @@ export type PostListRow = {
   meta: string[];
 };
 
-const iconButton = "size-11 shrink-0 xl:size-8 [&_svg]:size-4";
+const iconButton = "shrink-0 [&_svg]:size-4";
 
 /**
  * The Posts list panel (BR10, BR11): a slim toolbar (search, Filters with
@@ -210,7 +210,7 @@ export function BoardPostList({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11 px-2 xl:min-h-8"
+                  className="px-2"
                   onClick={onClearFilters}
                 >
                   Clear all

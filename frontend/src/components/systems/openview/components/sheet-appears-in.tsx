@@ -488,7 +488,6 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
               </span>
               <Button
                 variant="ghost"
-                className="min-h-11 xl:h-8 xl:min-h-8"
                 pending={first.isFetching}
                 pendingLabel="Retrying…"
                 onClick={() => void retry()}
@@ -500,7 +499,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
           {hasMore ? (
             <Button
               variant="ghost"
-              className="min-h-11 self-start xl:h-8 xl:min-h-8"
+              className="self-start"
               pending={loadingMore}
               pendingLabel="Loading…"
               onClick={() => void loadMore()}

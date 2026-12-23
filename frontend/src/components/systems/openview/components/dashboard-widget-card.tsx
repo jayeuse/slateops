@@ -356,7 +356,7 @@ function WidgetCardFrame(
             onKeyDown={edit.handles.onHandleKeyDown}
             aria-label={`Move or resize ${title}`}
             aria-describedby="dashboard-handle-hint"
-            className="text-muted-foreground hover:bg-tint-hover focus-visible:ring-ring -ml-2 grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-sm focus-visible:ring-2 focus-visible:outline-none xl:size-6"
+            className="text-muted-foreground hover:bg-tint-hover focus-visible:ring-ring -ml-2 grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-sm focus-visible:ring-2 focus-visible:outline-none"
           >
             <GripVertical aria-hidden="true" className="size-4" />
           </button>
@@ -480,12 +480,7 @@ function WidgetBody({
           <ErrorReference id={read.reference} />
         </p>
         {read.refresh ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            onClick={read.refresh}
-          >
+          <Button type="button" variant="outline" onClick={read.refresh}>
             Try again
           </Button>
         ) : null}
@@ -939,7 +934,7 @@ function CompactPager({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 xl:size-6"
+
             aria-label="Previous rows"
             disabled={!previous}
             onClick={previous ?? undefined}
@@ -950,7 +945,7 @@ function CompactPager({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 xl:size-6"
+
             aria-label="Next rows"
             disabled={!next}
             onClick={next ?? undefined}
@@ -1037,7 +1032,7 @@ function WidgetMenu({
             type="button"
             variant="ghost"
             size="icon"
-            className="ml-auto size-11 shrink-0 xl:size-8"
+            className="ml-auto shrink-0"
             aria-label={`${title}, actions`}
           />
         }

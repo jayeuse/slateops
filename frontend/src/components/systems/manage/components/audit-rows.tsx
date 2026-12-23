@@ -129,7 +129,7 @@ function FoldToggle({
       type="button"
       variant="ghost"
       size="sm"
-      className="text-action-text min-h-11 px-2 text-sm xl:min-h-8"
+      className="text-action-text px-2 text-sm"
       onClick={onToggle}
     >
       {shown ? "Hide" : "Show"}

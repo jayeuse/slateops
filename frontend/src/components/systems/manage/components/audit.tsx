@@ -728,7 +728,7 @@ export default function ManageAudit({
           ref={exportTrigger}
           variant="ghost"
           aria-label="Export audit preview"
-          className="min-h-11 gap-2 px-3"
+          className="gap-2 px-3"
           onClick={openExport}
           disabled={Boolean(dateRangeError) || auditConcealed}
         >

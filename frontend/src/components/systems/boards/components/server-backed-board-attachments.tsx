@@ -483,7 +483,7 @@ export function ServerBoardAttachments(props: Props) {
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 px-2"
+          className="px-2"
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
         >
@@ -530,7 +530,7 @@ export function ServerBoardAttachments(props: Props) {
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 self-start"
+              className="self-start"
               disabled={listStatus === "loading" || busy}
               onClick={() => void loadMore()}
             >
@@ -573,7 +573,6 @@ export function ServerBoardAttachments(props: Props) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
                     disabled={busy || editable.locked === true}
                     onClick={() => void attachReadyFile(pendingFile)}
                   >

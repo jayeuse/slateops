@@ -133,7 +133,6 @@ export function ConnectionSimpleFields({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-11 xl:min-h-7"
                 onClick={onRetryModules}
               >
                 Try again
@@ -141,7 +140,7 @@ export function ConnectionSimpleFields({
             ) : null}
           </div>
         ) : modulesLoading ? (
-          <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
+          <SelectShellSkeleton />
         ) : targetModules.length === 0 ? (
           <p className="text-muted-foreground text-xs">
             No other modules in this department.
@@ -149,7 +148,7 @@ export function ConnectionSimpleFields({
         ) : (
           <NativeSelect
             aria-label="Connect to"
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+            className="w-full"
             value={targetModuleId}
             disabled={saving}
             onChange={(event) => onTargetModuleChange(event.target.value)}
@@ -205,7 +204,7 @@ export function ConnectionSimpleFields({
             type="button"
             variant="ghost"
             size="sm"
-            className="min-h-11 self-start text-xs xl:min-h-8"
+            className="self-start text-xs"
             disabled={saving}
             onClick={onSwap}
           >
