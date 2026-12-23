@@ -1161,6 +1161,13 @@ html[data-density="spacious"]
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Keyboard focus never lands under the sticky head. */
+    scroll-padding-top: 2.25rem;
+  }
+  /* A table inside a Manage scroll panel sticks its head to that panel,
+     not to Table's own horizontal overflow wrapper. */
+  .manage-ui .manage-scroll [data-slot="table-container"] {
+    overflow: visible;
   }
 
   /* In Access and on the module page only the table container scrolls. */
