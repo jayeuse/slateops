@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  DataTableCard,
+  DataTableHeader,
+  type DataTableHeaderColumn,
+} from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
@@ -14,7 +18,7 @@ import {
   skeletonWidth,
   type SkeletonCell,
 } from "@/components/ui/skeleton-parts";
-import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table } from "@/components/ui/table";
 
 /**
  * Schema-driven loading frames for the Access tables (DESIGN.md, Loading:
@@ -28,9 +32,7 @@ import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
  */
 
 // The fixed column widths the Access tables use, as grid tracks.
-export function gridFromWidths(
-  widths: readonly (string | undefined)[],
-): string {
+function gridFromWidths(widths: readonly (string | undefined)[]): string {
   return widths
     .map((width) => {
       switch (width) {
@@ -61,25 +63,6 @@ export function gridFromWidths(
     .join(" ");
 }
 
-function CardShell({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "access-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
 /**
  * The real header row, rendered as the real table head: its labels are known
  * before the data, so they draw at once, like the frame around them. The body
@@ -88,85 +71,42 @@ function CardShell({
  */
 function HeadRow({
   label,
-  headers,
-  widths,
+  columns,
 }: {
   /** The table's accessible name, as in the loaded table. */
   label: string;
-  headers: readonly string[];
-  widths: readonly (string | undefined)[];
+  columns: readonly DataTableHeaderColumn[];
 }) {
   return (
     <Table aria-label={label} className="hidden table-fixed md:table">
-      <colgroup>
-        {headers.map((header, index) => (
-          <col key={header} className={widths[index]} />
-        ))}
-      </colgroup>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          {headers.map((header) => (
-            <TableHead
-              key={header}
-              className="text-muted-foreground h-9 px-3 text-xs"
-            >
-              {header}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
+      <DataTableHeader columns={columns} />
     </Table>
-  );
-}
-
-/** The footer bar, shaped like the table pagination: a count and controls.
- * Kept for the generic `TableSkeleton` path (Manage › Audit); the schema
- * presets hide the footer until its totals are known instead. */
-function FootBar() {
-  return (
-    <div
-      aria-hidden="true"
-      className="mt-auto flex shrink-0 flex-col gap-3 border-t px-3 py-2 lg:flex-row lg:items-center lg:justify-between"
-    >
-      <Skeleton className="h-4 w-32" />
-      <div className="flex min-w-0 flex-wrap items-center gap-3 lg:justify-end">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-11 w-20 rounded-md" />
-        <div className="flex items-center gap-1">
-          {Array.from({ length: 5 }, (_, page) => (
-            <Skeleton key={page} className="h-9 w-9 rounded-md" />
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
 
 function SchemaTable({
   label,
-  headers,
-  widths,
+  columns,
   body,
   mobile,
 }: {
   label: string;
-  headers: readonly string[];
-  widths: readonly (string | undefined)[];
+  columns: readonly DataTableHeaderColumn[];
   /** The desktop rows: schema cells on the real grid, no gaps. */
   body: ReactNode;
   /** The real phone list rows. */
   mobile: ReactNode;
 }) {
   return (
-    <CardShell>
-      <HeadRow label={label} headers={headers} widths={widths} />
+    <DataTableCard className="access-fill">
+      <HeadRow label={label} columns={columns} />
       <div className="access-fill access-scroll-table hidden min-h-0 flex-col md:flex">
         {body}
       </div>
       <div aria-hidden="true" className="min-w-0 md:hidden">
         {mobile}
       </div>
-    </CardShell>
+    </DataTableCard>
   );
 }
 
@@ -295,8 +235,7 @@ export function PeopleTableSkeleton({
   return (
     <SchemaTable
       label="People"
-      headers={columns.map((column) => column.header)}
-      widths={columns.map((column) => column.width)}
+      columns={columns}
       body={
         <DirectoryRows
           grid={grid}
@@ -391,8 +330,7 @@ export function GroupsTableSkeleton({
   return (
     <SchemaTable
       label="Groups"
-      headers={columns.map((column) => column.header)}
-      widths={columns.map((column) => column.width)}
+      columns={columns}
       body={
         <DirectoryRows
           grid={grid}
@@ -431,43 +369,32 @@ export function GroupsTableSkeleton({
   );
 }
 
+const SESSION_SKELETON_COLUMNS: readonly DataTableHeaderColumn[] = [
+  { id: "person-device", header: "Person & device" },
+  { id: "last-refreshed", header: "Last refreshed", width: "w-52" },
+  { id: "status", header: "Status", width: "w-40" },
+  { id: "action", header: "Action", width: "w-24" },
+];
+
 /**
  * Sessions (Security): Person & device, Last refreshed, Status. The Action
  * column takes no placeholder: row actions stay hidden until the data admits
  * them, and the pagination footer waits for the totals.
  */
 export function SessionsTableSkeleton() {
-  const grid = gridFromWidths([undefined, "w-52", "w-40", "w-24"]);
+  const grid = gridFromWidths(
+    SESSION_SKELETON_COLUMNS.map((column) => column.width),
+  );
   // Three data cells on the four-track grid: the Action track stays empty.
   const cells: readonly SkeletonCell[] = [
     { kind: "text", width: 200 },
     { kind: "text", width: 120 },
     { kind: "status" },
   ];
-  const headers = ["Person & device", "Last refreshed", "Status", "Action"];
-  const widths = [undefined, "w-52", "w-40", "w-24"] as const;
   return (
     <Card className="access-fill rounded-container w-full min-w-0 overflow-hidden">
       <CardContent className="access-fill min-w-0 p-0">
-        <Table aria-label="Sessions" className="hidden table-fixed md:table">
-          <colgroup>
-            {headers.map((header, index) => (
-              <col key={header} className={widths[index]} />
-            ))}
-          </colgroup>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {headers.map((header) => (
-                <TableHead
-                  key={header}
-                  className="text-muted-foreground h-9 px-3 text-xs"
-                >
-                  {header}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-        </Table>
+        <HeadRow label="Sessions" columns={SESSION_SKELETON_COLUMNS} />
         <div
           aria-hidden="true"
           className="access-fill access-scroll-table hidden min-w-0 md:block"
@@ -516,7 +443,7 @@ export function SessionsTableSkeleton() {
 export function SecurityEventsTableSkeleton() {
   const grid = "10rem minmax(0,1fr) 7rem";
   return (
-    <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+    <DataTableCard className="manage-fill">
       <div className="manage-scroll">
         <div
           aria-hidden="true"
@@ -558,7 +485,7 @@ export function SecurityEventsTableSkeleton() {
           ))}
         </ul>
       </div>
-    </div>
+    </DataTableCard>
   );
 }
 
@@ -595,76 +522,5 @@ export function SecurityEventFactsSkeleton() {
         ))}
       </div>
     </div>
-  );
-}
-
-/**
- * The loading frame of an Access table: the real card shell with a schema
- * body when the caller passes one, else the old generic bars. Kept for
- * callers (and tests) that still use `columns`/`rows` only.
- */
-export function TableSkeleton({
-  columns = 4,
-  rows = 10,
-  cells,
-  grid,
-  seed = 0,
-}: {
-  columns?: number;
-  rows?: number;
-  cells?: readonly SkeletonCell[];
-  grid?: string;
-  seed?: number;
-}) {
-  if (cells && grid) {
-    return (
-      <CardShell>
-        <div className="access-fill hidden min-h-0 flex-col md:flex">
-          <SkeletonRows cells={cells} grid={grid} rows={rows} seed={seed} />
-        </div>
-        <div aria-hidden="true" className="md:hidden">
-          <SkeletonRows cells={cells.slice(0, 2)} rows={6} seed={seed} />
-        </div>
-        <FootBar />
-      </CardShell>
-    );
-  }
-  const generic = Array.from({ length: columns }, (_, index) => index);
-  const lines = Array.from({ length: rows }, (_, index) => index);
-  return (
-    <CardShell>
-      <div className="access-fill hidden min-h-0 flex-col overflow-hidden md:flex">
-        <div className="flex h-9 shrink-0 items-center gap-6 border-b px-3">
-          {generic.map((cell) => (
-            <Skeleton key={cell} className="h-3 w-16" />
-          ))}
-        </div>
-        {lines.map((line) => (
-          <div
-            key={line}
-            className="flex h-10 shrink-0 items-center gap-6 border-b px-3"
-          >
-            {generic.map((cell) => (
-              <Skeleton
-                key={cell}
-                className={cell === 0 ? "h-4 w-48" : "h-4 w-20"}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="divide-border divide-y md:hidden">
-        {lines.slice(0, 6).map((line) => (
-          <div key={line} className="flex h-14 items-center gap-3 px-3">
-            <Skeleton className="size-8 rounded-full" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-44" />
-            </div>
-          </div>
-        ))}
-      </div>
-      <FootBar />
-    </CardShell>
   );
 }

@@ -17,6 +17,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DataTableCard } from "@/components/ui/data-table";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Empty,
@@ -898,7 +899,7 @@ export default function ManageAudit({
                     </EmptyHeader>
                   </Empty>
                 ) : (
-                  <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+                  <DataTableCard className="manage-fill">
                     <AuditRows
                       entries={entries}
                       textFor={textFor}
@@ -932,7 +933,7 @@ export default function ManageAudit({
                         setPages(emptyAuditPages);
                       }}
                     />
-                  </div>
+                  </DataTableCard>
                 )}
               </LoadingRegion>
             )}

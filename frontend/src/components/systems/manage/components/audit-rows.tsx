@@ -3,6 +3,7 @@
 import { ChevronRight, Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { dataTableHeadClassName } from "@/components/ui/data-table";
 import {
   Table,
   TableBody,
@@ -173,10 +174,7 @@ export function AuditRows({
           <TableHeader className="bg-card sticky top-0 z-10">
             <TableRow className="hover:bg-transparent">
               {["When", "Person", "What happened", "Area"].map((head) => (
-                <TableHead
-                  key={head}
-                  className="text-muted-foreground h-9 px-3 text-xs"
-                >
+                <TableHead key={head} className={dataTableHeadClassName}>
                   {head}
                 </TableHead>
               ))}

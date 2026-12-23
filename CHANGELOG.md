@@ -31,6 +31,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 ### Changed
 
 - An error code shows only when something failed. A refusal or a conflict no longer shows one, and failures in the check and workflow editors and in sheets now do. (#181)
+- The column names of the Activity list in Manage stay in view while you scroll, and the lists in Access and Manage share one table. (#180)
 - Every menu row has the same height: 44px on phones and tablets, 32px on desktops. (#179)
 - The Reference filter in Audit and Security events is now called Error code, the same words a failure shows. (#178)
 - More failed actions show an error code, for example deleting a workflow, sharing a sheet and linking records. (#177)
