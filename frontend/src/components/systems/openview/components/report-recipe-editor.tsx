@@ -415,13 +415,10 @@ export function ReportRecipeEditor({
     }
   }
 
+  // Reloading over changes asks first (Keep editing, Reload report).
+  const [confirmReload, setConfirmReload] = useState(false);
   async function reloadLatest(): Promise<void> {
     if (!baselineReport || pending) return;
-    if (
-      dirty &&
-      !window.confirm("Replace your changes with the latest saved report?")
-    )
-      return;
     setPending(true);
     try {
       const latest = await getOpenViewReport(baselineReport.id);
@@ -503,7 +500,10 @@ export function ReportRecipeEditor({
                     type="button"
                     variant="outline"
                     className="ml-3 min-h-11"
-                    onClick={() => void reloadLatest()}
+                    onClick={() => {
+                      if (dirty) setConfirmReload(true);
+                      else void reloadLatest();
+                    }}
                   >
                     Reload latest
                   </Button>
@@ -1349,6 +1349,36 @@ export function ReportRecipeEditor({
               }}
             >
               Discard changes
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={confirmReload} onOpenChange={setConfirmReload}>
+        <AlertDialogContent className="slim-ui">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reload report?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The latest saved version of “{baselineReport?.name}” replaces your
+              unsaved changes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              variant="ghost"
+              className="min-h-11"
+              onClick={() => setConfirmReload(false)}
+            >
+              Keep editing
+            </Button>
+            <Button
+              variant="destructive"
+              className="min-h-11"
+              onClick={() => {
+                setConfirmReload(false);
+                void reloadLatest();
+              }}
+            >
+              Reload report
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

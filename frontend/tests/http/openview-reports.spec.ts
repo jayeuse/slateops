@@ -598,8 +598,16 @@ test("editing a report saves its revision, and a conflict offers the latest", as
     dialog.getByRole("alert").filter({ hasText: /reload/i }),
   ).toBeVisible();
   await expect(dialog.getByLabel("Subtitle")).toHaveValue("Mondays");
-  page.once("dialog", (prompt) => void prompt.accept());
   await dialog.getByRole("button", { name: "Reload latest" }).click();
+  const reload = page.getByRole("alertdialog", { name: "Reload report?" });
+  await expect(reload).toContainText(
+    "The latest saved version of “Weekly assets” replaces your unsaved changes.",
+  );
+  await reload.getByRole("button", { name: "Keep editing" }).click();
+  await expect(reload).toBeHidden();
+  await expect(dialog.getByLabel("Subtitle")).toHaveValue("Mondays");
+  await dialog.getByRole("button", { name: "Reload latest" }).click();
+  await reload.getByRole("button", { name: "Reload report" }).click();
   await expect(dialog.getByLabel("Subtitle")).toHaveValue("");
   await dialog.getByLabel("Subtitle").fill("Mondays");
   await dialog.getByRole("button", { name: "Save report" }).click();
