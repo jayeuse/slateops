@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { useErrorText } from "@/lib/use-error-text";
 import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import {
   Dialog,
@@ -73,7 +75,7 @@ export function ReportPurgeDialog({
   const [pending, setPending] = useState(false);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useErrorText();
   const request = useRef(0);
 
   async function review(): Promise<void> {
@@ -82,7 +84,7 @@ export function ReportPurgeDialog({
     setPreview(null);
     setName("");
     setPassword("");
-    setError("");
+    setError(null);
     try {
       const next = await previewReportPurge(report.id);
       if (sequence === request.current) setPreview(next);
@@ -93,6 +95,7 @@ export function ReportPurgeDialog({
             failure,
             "The report review could not be prepared. Request a new review.",
           ),
+          failure,
         );
     } finally {
       if (sequence === request.current) setReviewing(false);
@@ -118,7 +121,7 @@ export function ReportPurgeDialog({
       return;
     const sequence = ++request.current;
     setPending(true);
-    setError("");
+    setError(null);
     try {
       await purgeReport(report.id, {
         token: preview.token,
@@ -133,6 +136,7 @@ export function ReportPurgeDialog({
           failure,
           "The report was not deleted. Request a new review.",
         ),
+        failure,
       );
       setPreview(null);
       setName("");
@@ -166,7 +170,8 @@ export function ReportPurgeDialog({
         {reviewing ? <p role="status">Preparing review…</p> : null}
         {error ? (
           <p role="alert" className="text-destructive text-sm">
-            {error}
+            {error.message}
+            <ErrorReference id={error.reference} />
           </p>
         ) : null}
         {preview ? (

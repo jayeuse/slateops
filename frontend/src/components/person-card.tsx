@@ -13,8 +13,10 @@ import Image from "next/image";
 import type { Route } from "next";
 import { ChevronRight, X, UserRound } from "lucide-react";
 import { ApiError } from "@/lib/api";
+import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
@@ -186,15 +188,24 @@ function BoundPersonCard({
       >
         {read.error ? unavailableLabel : "Loading person…"}
         {read.error ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="ml-1 min-h-11"
-            onClick={() => void read.refetch()}
-            aria-label="Try again: person card"
-          >
-            Try again
-          </Button>
+          <>
+            <ErrorReference
+              id={
+                read.error instanceof ApiError && read.error.status === 403
+                  ? undefined
+                  : apiErrorReference(read.error)
+              }
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              className="ml-1 min-h-11"
+              onClick={() => void read.refetch()}
+              aria-label="Try again: person card"
+            >
+              Try again
+            </Button>
+          </>
         ) : null}
       </span>
     );
@@ -268,6 +279,13 @@ function BoundPersonCard({
           <div className="space-y-3">
             <p role="alert" className="text-destructive">
               Person unavailable. Check your access or try again.
+              <ErrorReference
+                id={
+                  read.error instanceof ApiError && read.error.status === 403
+                    ? undefined
+                    : apiErrorReference(read.error)
+                }
+              />
             </p>
             <Button
               type="button"

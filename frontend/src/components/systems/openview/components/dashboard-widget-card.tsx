@@ -19,6 +19,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   DropdownMenu,
@@ -180,6 +181,7 @@ function RecordsWidgetCard(props: CardProps) {
         snapshot: read.snapshot,
         loading: read.loading,
         error: read.error,
+        reference: read.reference,
         locked: read.locked,
         refresh: read.refresh,
       }}
@@ -473,7 +475,10 @@ function WidgetBody({
   if (read.error && !read.snapshot)
     return (
       <div role="alert" className="mt-auto flex flex-col items-start gap-1">
-        <p className="text-danger-text text-sm">{read.error}</p>
+        <p className="text-danger-text text-sm">
+          {read.error}
+          <ErrorReference id={read.reference} />
+        </p>
         {read.refresh ? (
           <Button
             type="button"

@@ -11,7 +11,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Input } from "@/components/ui/input";
+import { apiErrorReference } from "@/lib/api-errors";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { recordTitle } from "@/components/systems/shared/components/record-sheet";
 
@@ -132,11 +134,13 @@ export function pickerStatus(state: {
   failed: boolean;
   noMatch: string;
   failure: string;
+  reference?: string | null;
 }): ReactNode {
   if (state.failed)
     return (
       <p role="alert" className="text-destructive px-3 py-3 text-sm">
         {state.failure}
+        <ErrorReference id={state.reference} />
       </p>
     );
   if (state.searching)
@@ -231,6 +235,7 @@ export function SheetLinkPicker({
         failed: results.isError,
         noMatch: "No records match.",
         failure: "Records could not be searched.",
+        reference: apiErrorReference(results.error),
       })}
       removeLabel={current ? "Remove link" : null}
       onRemove={() => onPick(null, "")}

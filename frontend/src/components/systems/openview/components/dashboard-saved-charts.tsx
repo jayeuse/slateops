@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFrameFooter } from "@/components/ui/dialog-frame";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ErrorReference } from "@/components/ui/error-reference";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +16,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { apiErrorMessage } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  apiErrorText,
+  errorTextFor,
+  type ApiErrorText,
+} from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { tintRowClassName } from "@/components/systems/access/components/row-open-button";
 import {
@@ -103,13 +110,13 @@ export function DashboardSavedCharts(props: {
   const [preview, setPreview] = useState<{
     id: string;
     data: DashboardWidgetData | null;
-    error: string;
+    error: ApiErrorText | null;
   } | null>(null);
   const [usage, setUsage] = useState<{ id: string; names: string[] } | null>(
     null,
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ApiErrorText | null>(null);
   const kind = selected ? chartKind(selected) : null;
   const sizes = kind ? props.sizes(kind) : [];
   const [chosen, setChosen] = useState<Size | null>(null);
@@ -134,14 +141,14 @@ export function DashboardSavedCharts(props: {
     )
       .then((data) => {
         if (!controller.signal.aborted)
-          setPreview({ id: selected.id, data, error: "" });
+          setPreview({ id: selected.id, data, error: null });
       })
       .catch((failure: unknown) => {
         if (!controller.signal.aborted)
           setPreview({
             id: selected.id,
             data: null,
-            error: apiErrorMessage(failure, "This chart could not be read."),
+            error: apiErrorText(failure, "This chart could not be read."),
           });
       });
     void getOpenViewChartUsage(selected.id, 0, controller.signal)
@@ -163,7 +170,7 @@ export function DashboardSavedCharts(props: {
 
   async function lifecycle(chart: SavedChart) {
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       if (chart.isDeleted) await restoreOpenViewChart(chart.id, chart.revision);
       else await archiveOpenViewChart(chart.id, chart.revision);
@@ -173,8 +180,13 @@ export function DashboardSavedCharts(props: {
       const used = chartArchiveUsage(failure);
       setError(
         used
-          ? `“${chart.name}” is still used on ${used.items.map((item) => item.name).join(", ") || "a page you cannot see"}. Remove it there first.`
-          : apiErrorMessage(failure, "The saved chart could not be changed."),
+          ? errorTextFor(
+              `“${chart.name}” is still used on ${used.items.map((item) => item.name).join(", ") || "a page you cannot see"}. Remove it there first.`,
+            )
+          : errorTextFor(
+              apiErrorMessage(failure, "The saved chart could not be changed."),
+              failure,
+            ),
       );
     } finally {
       setBusy(false);
@@ -229,11 +241,16 @@ export function DashboardSavedCharts(props: {
             >
               {charts.length === 0 ? (
                 <li className="text-muted-foreground px-2 text-sm">
-                  {list.error
-                    ? "Saved charts could not be loaded."
-                    : archived
-                      ? "No archived charts."
-                      : "No saved charts for this dashboard yet."}
+                  {list.error ? (
+                    <>
+                      Saved charts could not be loaded.
+                      <ErrorReference id={apiErrorReference(list.error)} />
+                    </>
+                  ) : archived ? (
+                    "No archived charts."
+                  ) : (
+                    "No saved charts for this dashboard yet."
+                  )}
                 </li>
               ) : (
                 charts.map((chart) => {
@@ -302,7 +319,8 @@ export function DashboardSavedCharts(props: {
           )}
           {error ? (
             <p role="alert" className="text-danger-text text-sm">
-              {error}
+              {error.message}
+              <ErrorReference id={error.reference} />
             </p>
           ) : null}
         </div>
@@ -352,7 +370,8 @@ export function DashboardSavedCharts(props: {
               />
               {shownPreview?.error ? (
                 <p role="alert" className="text-danger-text text-sm">
-                  {shownPreview.error}
+                  {shownPreview.error.message}
+                  <ErrorReference id={shownPreview.error.reference} />
                 </p>
               ) : null}
               <p className="text-muted-foreground text-sm">

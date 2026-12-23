@@ -76,6 +76,7 @@ import {
   useCommsRead,
 } from "../state/runtime";
 import { useErrorText } from "@/lib/use-error-text";
+import { apiErrorReference } from "@/lib/api-errors";
 
 export interface CommsSettingsDialogProps {
   scope: CommsScope | "personal";
@@ -222,7 +223,8 @@ function SettingsLoadingPanel({
 }
 
 export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
-  const { requestCatalog, retryCatalog, catalogStatus } = useCommsClient();
+  const { requestCatalog, retryCatalog, catalogStatus, catalogReference } =
+    useCommsClient();
   const personal = props.scope === "personal";
   const target: CommsScope =
     props.scope === "personal"
@@ -279,6 +281,15 @@ export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
       locks.error ||
       catalogStatus === "error" ||
       (existingChannel && detail.isError);
+    const errorReference = admission.error
+      ? admission.reference
+      : locks.error
+        ? locks.reference
+        : catalogStatus === "error"
+          ? catalogReference
+          : existingChannel && detail.isError
+            ? apiErrorReference(detail.error)
+            : undefined;
     return (
       <ConfigurationFrame
         title={
@@ -295,7 +306,11 @@ export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
         <div className="p-5">
           {error || admission.data === false ? (
             <>
-              <Alert role="alert" variant="destructive">
+              <Alert
+                role="alert"
+                variant="destructive"
+                reference={error ? errorReference : undefined}
+              >
                 {error
                   ? "Settings data could not be loaded. Try again."
                   : "You cannot manage these settings."}

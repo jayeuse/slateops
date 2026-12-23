@@ -12,6 +12,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { useErrorText } from "@/lib/use-error-text";
 import {
   deleteCalculatedField,
   getCalculatedFieldConflict,
@@ -61,6 +63,7 @@ export type CalculatedFieldDeleteContentProps = {
   moduleName: string;
   dependents: readonly CalculatedFieldDependent[] | null;
   error: string | null;
+  errorReference?: string | null;
   deleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -75,6 +78,7 @@ export function CalculatedFieldDeleteContent({
   moduleName,
   dependents,
   error,
+  errorReference,
   deleting,
   onCancel,
   onConfirm,
@@ -133,7 +137,10 @@ export function CalculatedFieldDeleteContent({
           className="text-danger-text mt-3 flex items-start gap-2 text-xs"
         >
           <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>{error}</span>
+          <span>
+            {error}
+            <ErrorReference id={errorReference} />
+          </span>
         </p>
       ) : null}
 
@@ -184,7 +191,7 @@ export function CalculatedFieldDeleteDialog({
   const [dependents, setDependents] = useState<
     CalculatedFieldDependent[] | null
   >(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorText();
   const [deleting, setDeleting] = useState(false);
   const [deletedMessage, setDeletedMessage] = useState<string | null>(null);
   const deleteLock = useRef(false);
@@ -220,14 +227,14 @@ export function CalculatedFieldDeleteDialog({
         } else if (refusal?.kind === "not_manager_link") {
           setError(refusal.message);
         } else {
-          setError(`${field.name} could not be deleted. Try again.`);
+          setError(`${field.name} could not be deleted. Try again.`, caught);
         }
       } else {
         const conflict = getCalculatedFieldConflict(caught);
         if (conflict?.code === "field_in_use") {
           setDependents(conflict.dependents);
         } else {
-          setError(`${field.name} could not be deleted. Try again.`);
+          setError(`${field.name} could not be deleted. Try again.`, caught);
         }
       }
     } finally {
@@ -255,7 +262,8 @@ export function CalculatedFieldDeleteDialog({
               fieldName={field.name}
               moduleName={moduleName}
               dependents={dependents}
-              error={error}
+              error={error?.message ?? null}
+              errorReference={error?.reference}
               deleting={deleting}
               onCancel={() => {
                 if (!deleting) onClose();

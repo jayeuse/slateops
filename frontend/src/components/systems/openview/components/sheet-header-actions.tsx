@@ -128,7 +128,7 @@ export function SheetHeaderActions({
   sheet: WorksheetDetail;
   role: SheetRole;
   /** A refused action's words, shown over the grid. */
-  onFailure: (message: string | null) => void;
+  onFailure: (message: string | null, cause?: unknown) => void;
   /** The sheet is hidden or gone (404). */
   onGone: () => void;
   /** Rows were imported: the page reads its rows again. */
@@ -158,7 +158,13 @@ export function SheetHeaderActions({
       saveFile(file.blob, file.filename);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) onGone();
-      else onFailure(exportFailure(error));
+      else
+        onFailure(
+          exportFailure(error),
+          error instanceof ApiError && error.status === 403 && !error.code
+            ? undefined
+            : error,
+        );
     } finally {
       exportLock.current = false;
       setExporting(false);

@@ -24,6 +24,7 @@ import {
   apiErrorMessage,
   apiErrorReference,
   isEditionRefusal,
+  type ApiErrorText,
 } from "@/lib/api-errors";
 import {
   ChevronDown,
@@ -584,7 +585,7 @@ export default function ServerBackedViewsWorkspace({
   const [inspectionContext, setInspectionContext] =
     useState<RecordInspectionContext | null>(null);
   const [inspectionLoading, setInspectionLoading] = useState(false);
-  const [inspectionError, setInspectionError] = useState("");
+  const [inspectionError, setInspectionError] = useErrorText();
   const inspectionRequest = useRef(0);
   const [generalGroupOffset, setGeneralGroupOffset] = useState(0);
   const [generalSelectedGroup, setGeneralSelectedGroup] =
@@ -1052,7 +1053,7 @@ export default function ServerBackedViewsWorkspace({
   useEffect(() => {
     inspectionRequest.current += 1;
     setInspectionLoading(false);
-    setInspectionError("");
+    setInspectionError(null);
     return () => {
       inspectionRequest.current += 1;
     };
@@ -1695,7 +1696,7 @@ export default function ServerBackedViewsWorkspace({
         ? context.offset + pageSize
         : Math.max(0, context.offset - pageSize);
     setInspectionLoading(true);
-    setInspectionError("");
+    setInspectionError(null);
     try {
       const page = context.source.group
         ? await queryOpenViewGroupedRecords({
@@ -1734,9 +1735,12 @@ export default function ServerBackedViewsWorkspace({
         total: page.pagination.total,
       });
       setRoute({ record: adjacent.id });
-    } catch {
+    } catch (error) {
       if (request === inspectionRequest.current && stillInspecting())
-        setInspectionError("Adjacent records could not be loaded. Try again.");
+        setInspectionError(
+          "Adjacent records could not be loaded. Try again.",
+          error,
+        );
     } finally {
       if (request === inspectionRequest.current) setInspectionLoading(false);
     }
@@ -1770,7 +1774,7 @@ export default function ServerBackedViewsWorkspace({
       );
     }
     setInspectionContext(null);
-    setInspectionError("");
+    setInspectionError(null);
     setRoute({ record: undefined });
   };
 
@@ -2963,7 +2967,7 @@ export default function ServerBackedViewsWorkspace({
     () => new Set(),
   );
   const [ruleToggleErrors, setRuleToggleErrors] = useState<
-    Record<string, string>
+    Record<string, ApiErrorText>
   >({});
   const calculatedEditorOpenerRef = useRef<HTMLElement | null>(null);
   const linkEditorOpenerRef = useRef<HTMLElement | null>(null);
@@ -3379,7 +3383,12 @@ export default function ServerBackedViewsWorkspace({
       } else if (refusal) {
         message = refusal.message;
       }
-      setRuleToggleErrors((current) => ({ ...current, [rule.id]: message }));
+      // A refusal says what to do; only a failure carries its error code.
+      const reference = refusal ? undefined : apiErrorReference(error);
+      setRuleToggleErrors((current) => ({
+        ...current,
+        [rule.id]: { message, reference },
+      }));
     } finally {
       setTogglingRuleIds((current) => {
         const next = new Set(current);
@@ -4834,7 +4843,11 @@ export default function ServerBackedViewsWorkspace({
                     ) : null}
 
                     {generalGroupedView && generalGroupError ? (
-                      <Alert role="alert" variant="destructive">
+                      <Alert
+                        role="alert"
+                        variant="destructive"
+                        reference={currentGeneralGroupSnapshot?.reference}
+                      >
                         Grouped results are unavailable. Use the retry action
                         above.
                       </Alert>
@@ -4846,7 +4859,10 @@ export default function ServerBackedViewsWorkspace({
                       <Empty>
                         <EmptyHeader>
                           <EmptyTitle>Records could not be loaded</EmptyTitle>
-                          <EmptyDescription>{rowError}</EmptyDescription>
+                          <EmptyDescription>
+                            {rowError}
+                            <ErrorReference id={currentRecordPage?.reference} />
+                          </EmptyDescription>
                         </EmptyHeader>
                         <EmptyContent>
                           <Button
@@ -5293,7 +5309,8 @@ export default function ServerBackedViewsWorkspace({
                         recordError={ordinaryRecordPage?.error ?? ""}
                         recordErrorReference={ordinaryRecordPage?.reference}
                         inspectionLoading={inspectionLoading}
-                        inspectionError={inspectionError}
+                        inspectionError={inspectionError?.message ?? ""}
+                        inspectionErrorReference={inspectionError?.reference}
                         fields={queriedFields}
                         onRetryRecord={() =>
                           setRecordRetry((value) => value + 1)

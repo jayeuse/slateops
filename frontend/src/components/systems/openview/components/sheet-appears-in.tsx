@@ -23,7 +23,9 @@ import {
 
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { useErrorText } from "@/lib/use-error-text";
 import { Skeleton } from "@/components/ui/skeleton";
 import { personCardOptions } from "@/components/profile/adapters/profile-queries";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
@@ -332,7 +334,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
   // Later pages belong to the read of the first page that they follow.
   const [more, setMore] = useState<MorePages | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [moreFailed, setMoreFailed] = useState(false);
+  const [moreError, setMoreError] = useErrorText();
   // The entry to focus once it renders: the first new one after Show more;
   // the first one after Retry, once a newer read than `after` has arrived.
   const [focusAt, setFocusAt] = useState<{
@@ -373,7 +375,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
     const at = readAt;
     const shown = items.length;
     setLoadingMore(true);
-    setMoreFailed(false);
+    setMoreError(null);
     try {
       const page = await listRecordAppearances(
         recordId,
@@ -391,8 +393,9 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
         nextOffset: page.nextOffset,
       }));
       if (page.items.length > 0) setFocusAt({ index: shown });
-    } catch {
-      if (!controller.signal.aborted) setMoreFailed(true);
+    } catch (caught) {
+      if (!controller.signal.aborted)
+        setMoreError("More rows could not be loaded. Try again.", caught);
     } finally {
       if (reading.current === controller) reading.current = null;
       setLoadingMore(false);
@@ -479,7 +482,10 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
               role="status"
               className="text-danger-text flex flex-wrap items-center gap-x-2 text-sm"
             >
-              Appears in could not be refreshed.
+              <span>
+                Appears in could not be refreshed.
+                <ErrorReference id={apiErrorReference(first.error)} />
+              </span>
               <Button
                 variant="ghost"
                 className="min-h-11 xl:h-8 xl:min-h-8"
@@ -502,9 +508,10 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
               Show more
             </Button>
           ) : null}
-          {moreFailed ? (
+          {moreError ? (
             <p role="alert" className="text-danger-text text-sm">
-              More rows could not be loaded. Try again.
+              {moreError.message}
+              <ErrorReference id={moreError.reference} />
             </p>
           ) : null}
         </LoadingRegion>

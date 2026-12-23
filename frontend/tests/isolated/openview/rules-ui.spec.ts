@@ -147,7 +147,10 @@ test("AC-20 ModuleRulesSection renders sorted rules, sentences, state badges, sw
     error: null,
     region,
     toggleErrorByRuleId: {
-      [rule2Id]: "Fix the broken reference before turning this rule on.",
+      [rule2Id]: {
+        message: "Fix the broken reference before turning this rule on.",
+        reference: "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c",
+      },
     },
     onRetry: () => {},
     onAdd: () => {},
@@ -180,6 +183,7 @@ test("AC-20 ModuleRulesSection renders sorted rules, sentences, state badges, sw
   expect(html).toContain(
     "Fix the broken reference before turning this rule on.",
   );
+  expect(html).toContain('aria-label="Copy error code 2e1a0b2c"');
 });
 
 test("ModuleRulesSection renders empty, delayed loading, Desk Available in Office, and error states", () => {

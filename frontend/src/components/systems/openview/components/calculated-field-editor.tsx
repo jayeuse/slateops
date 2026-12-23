@@ -17,6 +17,9 @@ import { AlertCircle } from "lucide-react";
 import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { apiErrorReference } from "@/lib/api-errors";
+import { useErrorText } from "@/lib/use-error-text";
 import { SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -239,6 +242,7 @@ export type CalculatedFieldEditorBodyProps = {
   expressionRefusal: string | null;
   expressionInvalid: boolean;
   formError: string | null;
+  formErrorReference?: string | null;
   staleConflict: boolean;
   reloading?: boolean;
   onReloadField: () => void;
@@ -288,6 +292,7 @@ export function CalculatedFieldEditorBody({
   expressionRefusal,
   expressionInvalid,
   formError,
+  formErrorReference,
   staleConflict,
   reloading = false,
   onReloadField,
@@ -426,7 +431,10 @@ export function CalculatedFieldEditorBody({
           className="text-danger-text flex items-start gap-2 text-xs"
         >
           <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>{formError}</span>
+          <span>
+            {formError}
+            <ErrorReference id={formErrorReference} />
+          </span>
         </p>
       ) : null}
     </>
@@ -740,7 +748,7 @@ export function CalculatedFieldEditor({
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitExpressionError, setSubmitExpressionError] =
     useState<unknown>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useErrorText();
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1139,7 +1147,10 @@ export function CalculatedFieldEditor({
   } else if (checkFailedUnexpectedly) {
     resultLine = (
       <span className="text-muted-foreground inline-flex flex-wrap items-center gap-2">
-        <span>The example could not be checked.</span>
+        <span>
+          The example could not be checked.
+          <ErrorReference id={apiErrorReference(checkQuery.error)} />
+        </span>
         <button
           type="button"
           className="text-action-text underline underline-offset-4"
@@ -1214,8 +1225,8 @@ export function CalculatedFieldEditor({
           : await fetchFieldWithRevision(moduleId, activeField.id);
       setLoadedField(fresh);
       setStaleConflict(false);
-    } catch {
-      setFormError("The field could not be reloaded. Try again.");
+    } catch (caught) {
+      setFormError("The field could not be reloaded. Try again.", caught);
     } finally {
       setReloading(false);
     }
@@ -1306,7 +1317,7 @@ export function CalculatedFieldEditor({
         setFormError(refusal.message);
       } else {
         // Includes 428 missing_precondition and unexpected server failures.
-        setFormError("Changes could not be saved. Try again.");
+        setFormError("Changes could not be saved. Try again.", error);
       }
     } finally {
       submitLock.current = false;
@@ -1409,7 +1420,8 @@ export function CalculatedFieldEditor({
             localProblem ? null : (activeMarks?.message ?? null)
           }
           expressionInvalid={Boolean(localProblem || activeMarks)}
-          formError={formError}
+          formError={formError?.message ?? null}
+          formErrorReference={formError?.reference}
           staleConflict={staleConflict}
           reloading={reloading}
           onReloadField={() => void handleReloadField()}

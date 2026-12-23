@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { apiErrorReference } from "@/lib/api-errors";
 import { worksheetKeys } from "../adapters/worksheet-queries";
 import { searchWorksheetPeople } from "../adapters/worksheets-api";
 import {
@@ -51,6 +52,7 @@ export default function SheetPersonPicker({
         failed: people.isError,
         noMatch: "No people match.",
         failure: "People could not be listed.",
+        reference: apiErrorReference(people.error),
       })}
       removeLabel={hasPerson ? "Remove person" : null}
       onRemove={() => onPick(null, "")}

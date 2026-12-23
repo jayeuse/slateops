@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { ApiError } from "@/lib/api";
+import { apiErrorReference } from "@/lib/api-errors";
 import {
   importLicense,
   licenseKeys,
@@ -38,6 +39,7 @@ export function LicensePanel() {
   const [message, setMessage] = useState<{
     kind: "error" | "success";
     text: string;
+    reference?: string;
   } | null>(null);
 
   async function onFiles(files: File[]) {
@@ -57,12 +59,13 @@ export function LicensePanel() {
         text: `License imported. This installation now runs ${status.edition_name}.`,
       });
     } catch (error) {
+      const invalidFile = error instanceof ApiError && error.status === 422;
       setMessage({
         kind: "error",
-        text:
-          error instanceof ApiError && error.status === 422
-            ? error.message
-            : "The license file could not be imported. Try again.",
+        text: invalidFile
+          ? error.message
+          : "The license file could not be imported. Try again.",
+        reference: invalidFile ? undefined : apiErrorReference(error),
       });
     } finally {
       setPending(false);
@@ -99,13 +102,19 @@ export function LicensePanel() {
           <Alert
             role={message.kind === "error" ? "alert" : "status"}
             variant={message.kind === "error" ? "destructive" : "default"}
+            reference={message.kind === "error" ? message.reference : undefined}
             className="my-2"
           >
             {message.text}
           </Alert>
         ) : null}
         {license.isError ? (
-          <Alert role="alert" variant="destructive" className="my-2">
+          <Alert
+            role="alert"
+            variant="destructive"
+            reference={apiErrorReference(license.error)}
+            className="my-2"
+          >
             The edition could not be loaded. Try again.
           </Alert>
         ) : !status ? (

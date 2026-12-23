@@ -4,6 +4,7 @@ import { useId } from "react";
 import { AlertCircle, ArrowLeftRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -85,6 +86,7 @@ export function ConnectionSimpleFields({
   multipleTargets,
   multipleSources,
   formError,
+  formErrorReference,
   saving,
 }: {
   moduleName: string;
@@ -105,6 +107,7 @@ export function ConnectionSimpleFields({
   multipleTargets: boolean;
   multipleSources: boolean;
   formError: string | null;
+  formErrorReference?: string | null;
   saving: boolean;
 }) {
   const id = useId();
@@ -251,7 +254,10 @@ export function ConnectionSimpleFields({
           className="text-danger-text flex items-start gap-2 text-xs"
         >
           <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>{formError}</span>
+          <span>
+            {formError}
+            <ErrorReference id={formErrorReference} />
+          </span>
         </p>
       ) : null}
     </>

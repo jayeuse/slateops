@@ -8,11 +8,14 @@ import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
-  apiErrorMessage,
   apiErrorReference,
+  apiErrorText,
+  errorTextFor,
   isEditionRefusal,
+  type ApiErrorText,
 } from "@/lib/api-errors";
 import {
   approveAutomationApproval,
@@ -51,7 +54,7 @@ function ApprovalRow({
 }: {
   item: AutomationApprovalItem;
   busy: boolean;
-  error: string | null;
+  error: ApiErrorText | null;
   onApprove: () => void;
   onWithdraw: () => void;
 }) {
@@ -91,7 +94,8 @@ function ApprovalRow({
         ) : null}
         {error ? (
           <p role="alert" className="text-danger-text text-xs wrap-anywhere">
-            {error}
+            {error.message}
+            <ErrorReference id={error.reference} />
           </p>
         ) : null}
       </div>
@@ -132,7 +136,7 @@ export function DepartmentAutomationApprovals({
   const queryClient = useQueryClient();
   const query = useQuery(departmentApprovalsOptions(departmentId, enabled));
   const [pending, setPending] = useState<string | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, ApiErrorText>>({});
 
   if (!enabled || isEditionRefusal(query.error)) return null;
 
@@ -162,18 +166,19 @@ export function DepartmentAutomationApprovals({
       await invalidateAutomationApprovalQueries(queryClient, departmentId);
     } catch (error) {
       const refusal = getAutomationApprovalRefusal(error);
-      const message =
+      const failure =
         refusal?.kind === "stale"
-          ? "This automation changed. Reload to review it."
+          ? errorTextFor("This automation changed. Reload to review it.")
           : refusal?.kind === "missing"
-            ? "This workflow no longer targets this department."
-            : apiErrorMessage(
+            ? errorTextFor("This workflow no longer targets this department.")
+            : apiErrorText(
                 error,
                 action === "approve"
                   ? "Could not approve this workflow. Try again."
                   : "Could not withdraw this approval. Try again.",
               );
-      setErrors((current) => ({ ...current, [item.automationId]: message }));
+      if (failure)
+        setErrors((current) => ({ ...current, [item.automationId]: failure }));
       if (refusal) void query.refetch();
     } finally {
       setPending(null);

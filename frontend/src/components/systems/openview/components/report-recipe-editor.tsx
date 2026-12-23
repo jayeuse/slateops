@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
+import { ErrorReference } from "@/components/ui/error-reference";
 import {
   ConfirmDialog,
   DiscardChangesDialog,
@@ -711,6 +712,9 @@ export function ReportRecipeEditor({
                         <div className="flex flex-wrap items-center gap-2">
                           <p role="alert" className="text-destructive text-sm">
                             Eligible people could not be loaded.
+                            <ErrorReference
+                              id={apiErrorReference(assignableUsers.error)}
+                            />
                           </p>
                           <Button
                             type="button"
