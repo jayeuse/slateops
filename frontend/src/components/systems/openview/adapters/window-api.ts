@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
 import { recordGuardWarningWireSchema } from "./guards-api";
 import { openViewReadFetch } from "./openview-access";
 import type {
@@ -92,21 +93,6 @@ const windowQueryRequestSchema = z.union([
   timelineUnscheduledRequestSchema,
 ]);
 
-const paginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict()
-  .transform(({ has_more, total_is_capped, ...pagination }) => ({
-    ...pagination,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
 const recordSchema = z
   .object({
     id: uuidSchema,

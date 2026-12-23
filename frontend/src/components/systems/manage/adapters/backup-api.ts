@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/table-pagination";
 import { ApiError, apiFetch } from "@/lib/api";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 export const backupScheduleSchema = z.enum(["disabled", "daily", "weekly"]);
 const retentionSchema = z.union([z.literal(7), z.literal(30), z.literal(90)]);
@@ -65,12 +66,8 @@ const backupPatchSchema = z
 const backupsSchema = z.object({
   items: z.array(backupRunSchema),
   pagination: z.object({
+    ...wirePaginationShape,
     limit: z.number().int().positive(),
-    offset: z.number().int().nonnegative(),
-    count: z.number().int().nonnegative(),
-    total: z.number().int().nonnegative(),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
   }),
 });
 const versionSchema = z.object({

@@ -11,6 +11,7 @@ import {
   hasMoreAgreesWithTotal,
   pageEndsWithinTotal,
 } from "@/lib/list-pagination";
+import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
 
 const uuidSchema = z.string().uuid();
 const utcTimestampSchema = z.iso
@@ -253,22 +254,6 @@ const wireNotificationSchema = z
       occurrenceStartAt: notification.occurrence_start_at,
     };
   });
-
-const paginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict()
-  .transform(({ has_more, total_is_capped, ...pagination }) => ({
-    ...pagination,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
 
 const wireNotificationListSchema = z
   .object({

@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  wirePaginationSchema,
+  wirePaginationShape,
+} from "@/lib/list-pagination-schema";
+
 const uuidSchema = z.string().uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -64,22 +69,6 @@ const savedViewListRequestSchema = z
     deleted: z.enum(["exclude", "include", "only"]).optional(),
   })
   .strict();
-const wirePaginationShape = {
-  limit: z.number().int().min(1).max(100),
-  offset: z.number().int().min(0),
-  count: z.number().int().min(0),
-  total: z.number().int().min(0),
-  has_more: z.boolean(),
-  total_is_capped: z.boolean(),
-};
-const paginationSchema = z
-  .object(wirePaginationShape)
-  .strict()
-  .transform(({ has_more, total_is_capped, ...pagination }) => ({
-    ...pagination,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
 /**
  * A keyset list (relationships, record history). `next_cursor` is opaque and
  * names the position after the page; on the default order, which the
@@ -502,7 +491,7 @@ const recordSchema = z
 
 function listSchema<Item extends z.ZodType>(item: Item) {
   return z
-    .object({ items: z.array(item), pagination: paginationSchema })
+    .object({ items: z.array(item), pagination: wirePaginationSchema })
     .strict();
 }
 
@@ -571,7 +560,7 @@ export type OpenViewPresentation = z.infer<typeof presentationSchema>;
 export type OpenViewSavedView = z.output<typeof savedViewResponseSchema>;
 export type OpenViewPage<T> = {
   items: T[];
-  pagination: z.output<typeof paginationSchema>;
+  pagination: z.output<typeof wirePaginationSchema>;
 };
 export type OpenViewKeysetPage<T> = {
   items: T[];

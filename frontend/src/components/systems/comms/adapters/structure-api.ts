@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetchWithMetadata } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import * as S from "../contract/schemas";
 import type * as C from "../contract/types";
 import {
@@ -20,14 +21,6 @@ function conversationPath(id: string) {
 function categoryPath(id: string) {
   z.uuid().parse(id);
   return `/comms/categories/${encodeURIComponent(id)}`;
-}
-
-function queryString(request: object) {
-  return new URLSearchParams(
-    Object.entries(request)
-      .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [key, String(value)]),
-  ).toString();
 }
 
 export async function listConversations(

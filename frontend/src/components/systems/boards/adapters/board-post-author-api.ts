@@ -5,6 +5,7 @@ import {
   pageEndsWithinTotal,
   wirePageCounts,
 } from "@/lib/list-pagination";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const uuid = z.string().uuid();
 const authorSchema = z
@@ -21,16 +22,7 @@ const pageRequestSchema = z
 const choicesSchema = z
   .object({
     items: z.array(authorSchema).max(100),
-    pagination: z
-      .object({
-        limit: z.number().int().min(1).max(100),
-        offset: z.number().int().min(0),
-        count: z.number().int().min(0),
-        total: z.number().int().min(0),
-        has_more: z.boolean(),
-        total_is_capped: z.boolean(),
-      })
-      .strict(),
+    pagination: z.object(wirePaginationShape).strict(),
   })
   .strict()
   .superRefine(({ items, pagination }, context) => {

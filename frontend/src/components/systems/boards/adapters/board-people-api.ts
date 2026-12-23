@@ -5,6 +5,7 @@ import {
   pageEndsWithinTotal,
   wirePageCounts,
 } from "@/lib/list-pagination";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const uuid = z.string().uuid();
 /** The board people read sends at most this many people a page. */
@@ -27,12 +28,8 @@ const pageWire = z
     items: z.array(personWire).max(BOARD_PEOPLE_PAGE_SIZE),
     pagination: z
       .object({
+        ...wirePaginationShape,
         limit: z.number().int().min(1).max(BOARD_PEOPLE_PAGE_SIZE),
-        offset: z.number().int().min(0),
-        count: z.number().int().min(0),
-        total: z.number().int().min(0),
-        has_more: z.boolean(),
-        total_is_capped: z.boolean(),
       })
       .strict(),
   })

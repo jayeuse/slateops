@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
 import { isEditionRefusal } from "@/lib/api-errors";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { automationApprovalSummarySchema } from "./automation-approvals-api";
 import { type OpenViewPage, uuidSchema } from "./views-schemas";
 
@@ -379,11 +380,7 @@ export type ModuleAutomation = z.output<typeof automationResponseSchema>;
 
 const paginationSchema = z
   .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
+    ...wirePaginationShape,
     total_is_capped: z.boolean().default(false),
   })
   .strict()

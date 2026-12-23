@@ -17,6 +17,8 @@ import {
   type LifecyclePurgePreview,
   type LifecyclePurgeResult,
 } from "@/lib/lifecycle";
+import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
+import { queryString } from "@/lib/query-string";
 import {
   isReadRequest,
   openViewReadFetch,
@@ -223,21 +225,6 @@ const wireReportSchema = z
     updatedAt: report.updated_at,
   }));
 
-const paginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict()
-  .transform(({ has_more, total_is_capped, ...pagination }) => ({
-    ...pagination,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
 const wireReportListSchema = z
   .object({
     items: z.array(wireReportSchema),
@@ -401,14 +388,6 @@ export type OpenViewReportCreateInput = z.input<typeof createInputSchema>;
 export type OpenViewReportUpdateInput = z.input<typeof updateInputSchema>;
 export type OpenViewReportRunInput = z.input<typeof runInputSchema>;
 export type OpenViewReportRunListOptions = z.input<typeof runListOptionsSchema>;
-
-function queryString(values: Record<string, string | number>): string {
-  const parameters = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) {
-    parameters.set(key, String(value));
-  }
-  return parameters.toString();
-}
 
 function serializeFieldReference(reference: OpenViewQueryFieldReference) {
   return {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetchWithMetadata } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import * as S from "../contract/schemas";
 import type * as C from "../contract/types";
 import {
@@ -29,11 +30,6 @@ function sameScope(left: C.SettingsScope, right: C.SettingsScope) {
     (left.kind === "workspace" ||
       (right.kind !== "workspace" && left.id === right.id))
   );
-}
-function queryString(request: object) {
-  return new URLSearchParams(
-    Object.entries(request).map(([key, value]) => [key, String(value)]),
-  ).toString();
 }
 function templateSchemaFor(context: C.CommsContext, id?: string) {
   return S.templateSchema.refine(

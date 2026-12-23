@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasMoreAgreesWithTotal, wirePageCounts } from "@/lib/list-pagination";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 /**
  * The board Kanban's wire shapes (BE7): stages, labels, and cards, shared by
@@ -25,16 +26,7 @@ const chartColor = z.enum(CHART_COLORS);
 export const CARD_SORTS = ["manual", "due", "newest", "title"] as const;
 export type CardSort = (typeof CARD_SORTS)[number];
 
-export const pagination = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict();
+export const pagination = z.object(wirePaginationShape).strict();
 
 const recordField = z
   .object({ field_id: uuid, name: z.string(), value: z.string() })

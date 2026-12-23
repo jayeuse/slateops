@@ -6,6 +6,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 
 import {
   assertLifecyclePurgePreviewFor,
@@ -139,13 +140,6 @@ async function eventJson<Schema extends z.ZodType>(
       return throwSafeEventError(error.status, error.details, error);
     throw error;
   }
-}
-
-function queryString(values: Record<string, string | number>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(values))
-    query.set(key, String(value));
-  return query.toString();
 }
 
 export async function listBoardEvents(

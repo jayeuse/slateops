@@ -5,6 +5,7 @@ import {
   type ApiRequestInit,
   apiContractError,
 } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import {
   departmentSchema,
   directoryUserSchema,
@@ -72,12 +73,7 @@ function queryPath(
     string | number | boolean | readonly string[] | undefined
   >,
 ): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) {
-    if (Array.isArray(value)) value.forEach((item) => query.append(key, item));
-    else if (value !== undefined) query.set(key, String(value));
-  }
-  const serialized = query.toString();
+  const serialized = queryString(values);
   return serialized ? `${path}?${serialized}` : path;
 }
 

@@ -18,6 +18,10 @@ import {
   type OpenViewQueryFieldType,
   type OpenViewRecord,
 } from "./views-api";
+import {
+  wirePaginationSchema as paginationSchema,
+  wirePaginationShape,
+} from "@/lib/list-pagination-schema";
 
 const uuidSchema = z.string().uuid();
 const fieldTypeSchema = z.enum([
@@ -46,39 +50,11 @@ const groupSelectorSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("unspecified") }).strict(),
 ]);
 
-const paginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict()
-  .transform(({ has_more, total_is_capped, ...page }) => ({
-    ...page,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
-const wirePaginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict();
+const strictPaginationSchema = z.object(wirePaginationShape).strict();
 const wireDateSeriesPaginationSchema = z
   .object({
+    ...wirePaginationShape,
     limit: z.number().int().min(1).max(366),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
   })
   .strict();
 const dateSeriesPaginationSchema = wireDateSeriesPaginationSchema.transform(
@@ -138,9 +114,9 @@ const recordGroupSchema = z
 const wireGroupedResponseSchema = z
   .object({
     items: z.array(wireRecordSchema),
-    pagination: wirePaginationSchema.nullable(),
+    pagination: strictPaginationSchema.nullable(),
     groups: z.array(recordGroupSchema),
-    group_pagination: wirePaginationSchema,
+    group_pagination: strictPaginationSchema,
     selected_group: groupSelectorSchema.nullable(),
   })
   .strict();
@@ -164,17 +140,16 @@ const aggregateDatumSchema = z
 const wireAggregateResponseSchema = z
   .object({
     items: z.array(aggregateDatumSchema),
-    pagination: z.union([wirePaginationSchema, wireDateSeriesPaginationSchema]),
+    pagination: z.union([
+      strictPaginationSchema,
+      wireDateSeriesPaginationSchema,
+    ]),
   })
   .strict();
 const wireAggregateSnapshotPaginationSchema = z
   .object({
+    ...wirePaginationShape,
     limit: z.number().int().min(1).max(10_000),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
   })
   .strict();
 const aggregateSnapshotPaginationSchema =

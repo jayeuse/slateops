@@ -1,16 +1,11 @@
 import { z } from "zod";
 import { ApiError, apiFetch, keepRequestId } from "@/lib/api";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { queryString } from "@/lib/query-string";
 
 const uuidSchema = z.string().uuid();
 const paginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
+  .object(wirePaginationShape)
   .strict()
   .refine(({ count, limit }) => count <= limit)
   .transform(({ has_more, total_is_capped, ...page }) => ({
@@ -134,13 +129,6 @@ export type BoardPreviewUserListOptions = z.input<
 export type BoardActivityListOptions = z.input<
   typeof activityListOptionsSchema
 >;
-
-function queryString(values: Record<string, string | number>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(values))
-    query.set(key, String(value));
-  return query.toString();
-}
 
 export async function getMyBoardAccess(
   boardId: string,

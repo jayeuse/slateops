@@ -8,6 +8,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import {
   retryAfterSeconds,
   retryFilesBusy,
@@ -32,11 +33,6 @@ function schedulePath(id: string) {
 function exportPath(id: string) {
   z.uuid().parse(id);
   return `/comms/exports/${encodeURIComponent(id)}`;
-}
-function queryString(request: object) {
-  return new URLSearchParams(
-    Object.entries(request).map(([key, value]) => [key, String(value)]),
-  ).toString();
 }
 function sameScheduleRequest(
   actual: z.output<typeof S.scheduleRequestSchema>,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetchWithMetadata, apiContractError } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import * as S from "../contract/schemas";
 import type * as C from "../contract/types";
 import {
@@ -50,14 +51,6 @@ function messageSchemaFor(
         ).safeParse(value.thread).success),
   );
 }
-function queryString(request: object) {
-  return new URLSearchParams(
-    Object.entries(request)
-      .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [key, String(value)]),
-  ).toString();
-}
-
 export async function getThread(
   context: C.CommsContext,
   conversationId: string,
