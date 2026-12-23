@@ -356,7 +356,6 @@ function CardMenu({
               key={stage.id}
               role="menuitemradio"
               aria-checked={stage.id === card.stageId}
-              className="min-h-11 xl:min-h-8"
               onClick={() => {
                 if (stage.id !== card.stageId) onMoveTo(card, stage.id);
               }}
@@ -382,7 +381,6 @@ function CardMenu({
                   role="menuitemcheckbox"
                   aria-checked={card.labelIds.includes(label.id)}
                   closeOnClick={false}
-                  className="min-h-11 xl:min-h-8"
                   onClick={() => onToggleLabel(card, label.id)}
                 >
                   <Check
@@ -398,10 +396,7 @@ function CardMenu({
           </>
         ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="min-h-11 xl:min-h-8"
-          onClick={() => onArchive(card)}
-        >
+        <DropdownMenuItem onClick={() => onArchive(card)}>
           Archive card
         </DropdownMenuItem>
       </DropdownMenuContent>

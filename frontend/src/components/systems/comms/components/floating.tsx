@@ -447,17 +447,13 @@ export function MessageMenu({
           anchor={buttonAnchor ?? undefined}
           sideOffset={4}
           collisionPadding={10}
-
           aria-label={`Message actions: ${label}`}
           finalFocus={() => buttonAnchor ?? article.current}
-          className="w-56 max-sm:[&_[role=menuitem]]:min-h-11"
+          className="w-56"
         >
           <ContextMenuGroup>
             <ContextMenuSub>
-              <ContextMenuSubTrigger
-                className="min-h-9"
-                disabled={!mutable || !canReact}
-              >
+              <ContextMenuSubTrigger disabled={!mutable || !canReact}>
                 <Smile />
                 Add reaction
               </ContextMenuSubTrigger>
@@ -466,9 +462,8 @@ export function MessageMenu({
                 align="start"
                 sideOffset={5}
                 collisionPadding={10}
-
                 aria-label="Common reactions"
-                className="w-44 max-sm:[&_[role=menuitem]]:min-h-11"
+                className="w-44"
               >
                 <ContextMenuGroup>
                   {EMOTES.filter(
@@ -477,7 +472,6 @@ export function MessageMenu({
                   ).map(({ emoji, label }) => (
                     <ContextMenuItem
                       key={emoji}
-                      className="min-h-9"
                       aria-label={`React with ${emoji}`}
                       onClick={() => onReaction(emoji)}
                     >
@@ -492,20 +486,12 @@ export function MessageMenu({
           <ContextMenuSeparator />
           <ContextMenuGroup>
             {canEdit && (
-              <ContextMenuItem
-                className="min-h-9"
-                disabled={editExpired}
-                onClick={onEdit}
-              >
+              <ContextMenuItem disabled={editExpired} onClick={onEdit}>
                 <Pencil />
                 Edit message
               </ContextMenuItem>
             )}
-            <ContextMenuItem
-              className="min-h-9"
-              disabled={!mutable || !canReply}
-              onClick={onReply}
-            >
+            <ContextMenuItem disabled={!mutable || !canReply} onClick={onReply}>
               <Reply />
               Reply
             </ContextMenuItem>
@@ -513,7 +499,6 @@ export function MessageMenu({
           <ContextMenuSeparator />
           <ContextMenuGroup>
             <ContextMenuItem
-              className="min-h-9"
               disabled={!mutable || !canCreateThread}
               onClick={onThread}
             >
@@ -521,7 +506,7 @@ export function MessageMenu({
               Create thread
             </ContextMenuItem>
             {canElevate && (
-              <ContextMenuItem className="min-h-9" onClick={onPin}>
+              <ContextMenuItem onClick={onPin}>
                 <Pin />
                 {pinned ? "Unpin message" : "Pin message"}
               </ContextMenuItem>
@@ -538,7 +523,6 @@ export function MessageMenu({
             ).map(([view, itemLabel]) => (
               <ContextMenuItem
                 key={view}
-                className="min-h-9"
                 disabled={
                   view === "report" ? !canReport : view === "outbox" && !mutable
                 }
@@ -555,11 +539,7 @@ export function MessageMenu({
             <>
               <ContextMenuSeparator />
               <ContextMenuGroup>
-                <ContextMenuItem
-                  variant="destructive"
-                  className="min-h-9"
-                  onClick={onDelete}
-                >
+                <ContextMenuItem variant="destructive" onClick={onDelete}>
                   <Trash2 />
                   Delete message
                 </ContextMenuItem>
@@ -659,7 +639,6 @@ export function RowEditMenu({
         anchor={buttonAnchor ?? undefined}
         sideOffset={4}
         collisionPadding={10}
-
         aria-label={actionsLabel}
         finalFocus={() =>
           openingEditor.current
@@ -671,7 +650,6 @@ export function RowEditMenu({
         <ContextMenuGroup>
           {onEdit && (
             <ContextMenuItem
-              className="min-h-11 sm:min-h-9"
               onClick={() => {
                 const opener = row.current?.querySelector("button");
                 if (!opener) return;
@@ -687,7 +665,6 @@ export function RowEditMenu({
             <ContextMenuItem
               key={action.label}
               disabled={action.disabled}
-              className="min-h-11 sm:min-h-9"
               onClick={() => {
                 const opener = row.current?.querySelector("button");
                 if (opener) {
@@ -701,10 +678,7 @@ export function RowEditMenu({
           ))}
           {notification && (
             <ContextMenuSub>
-              <ContextMenuSubTrigger
-                disabled={notification.disabled}
-                className="min-h-11 sm:min-h-9"
-              >
+              <ContextMenuSubTrigger disabled={notification.disabled}>
                 Notify:{" "}
                 {
                   { all: "All", mentions: "Mentions", mute: "Mute" }[
@@ -726,11 +700,7 @@ export function RowEditMenu({
                   aria-label="Conversation notifications"
                 >
                   {(["all", "mentions", "mute"] as const).map((value) => (
-                    <ContextMenuRadioItem
-                      key={value}
-                      value={value}
-                      className="min-h-11 sm:min-h-9"
-                    >
+                    <ContextMenuRadioItem key={value} value={value}>
                       {
                         { all: "All", mentions: "Mentions", mute: "Mute" }[
                           value

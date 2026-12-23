@@ -231,7 +231,6 @@ function ReadySheet({
   };
   const copyLink = (
     <DropdownMenuItem
-      className={control}
       onClick={() => {
         void navigator.clipboard
           .writeText(cardLink(window.location.origin, boardId, card.id))
@@ -346,7 +345,6 @@ function ReadySheet({
                     key={item.id}
                     role="menuitemradio"
                     aria-checked={item.id === card.stageId}
-                    className={control}
                     onClick={() => void move(item)}
                   >
                     <Check
@@ -378,7 +376,7 @@ function ReadySheet({
               {canWrite ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className={control} onClick={archive}>
+                  <DropdownMenuItem onClick={archive}>
                     Archive card
                   </DropdownMenuItem>
                 </>

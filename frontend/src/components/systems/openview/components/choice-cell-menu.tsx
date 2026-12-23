@@ -72,10 +72,7 @@ export function ChoiceCellMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent className="slim-ui min-w-48">
         {onShowOnly ? (
-          <DropdownMenuItem
-            className="min-h-11 xl:min-h-8"
-            onClick={onShowOnly}
-          >
+          <DropdownMenuItem onClick={onShowOnly}>
             Show only {label}
           </DropdownMenuItem>
         ) : null}
@@ -95,7 +92,6 @@ export function ChoiceCellMenu({
                     key={String(option.value)}
                     role="menuitemradio"
                     aria-checked={checked}
-                    className="min-h-11 xl:min-h-8"
                     onClick={() => {
                       // A pick of the checked value only closes the menu.
                       if (!checked) change.onPick(option.value);

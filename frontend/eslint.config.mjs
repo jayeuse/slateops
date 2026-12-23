@@ -71,7 +71,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // Browser steps, list page fields and field errors with one owner. Keep every selector in this block: a
+    // Browser steps, list page fields, field errors and menu rows with one owner. Keep every selector in this block: a
     // second no-restricted-syntax block for the same files replaces this one.
     files: ["src/**/*.{ts,tsx}"],
     ignores: [
@@ -108,6 +108,12 @@ const eslintConfig = defineConfig([
             "JSXOpeningElement[name.name=/^(p|div|span)$/]:has(JSXAttribute[name.name='id']):has(JSXAttribute[name.name='role'][value.value='alert']):has(JSXAttribute[name.name='className'] Literal[value=/text-(destructive|danger-text)/])",
           message:
             "Show a field error with FieldError or FieldErrorText from @/components/ui/field.",
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name=/^(DropdownMenu|ContextMenu)(Item|CheckboxItem|RadioItem|SubTrigger)$/] > JSXAttribute[name.name='className'] :matches(Literal[value=/\\b(min-)?h-/], TemplateElement[value.raw=/\\b(min-)?h-/])",
+          message:
+            "Leave the height of a menu row to menuItemHeight in @/components/ui/menu-item.",
         },
       ],
     },

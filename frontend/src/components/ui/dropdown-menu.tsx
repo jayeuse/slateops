@@ -2,6 +2,7 @@
 import { Menu } from "@base-ui/react/menu";
 import type { ComponentProps } from "react";
 import { ChevronRight } from "lucide-react";
+import { menuItemHeight } from "@/components/ui/menu-item";
 import { cn } from "@/lib/utils";
 export const DropdownMenu = Menu.Root;
 export const DropdownMenuTrigger = Menu.Trigger;
@@ -52,7 +53,8 @@ export function DropdownMenuItem({
   return (
     <Menu.Item
       className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground rounded-concentric flex min-h-8 cursor-default items-center gap-2 px-2 py-1 text-sm outline-none [--r-inset:4px] [--r-parent:var(--radius-container)] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground rounded-concentric flex cursor-default items-center gap-2 px-2 py-1 text-sm outline-none [--r-inset:4px] [--r-parent:var(--radius-container)] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
+        menuItemHeight,
         variant === "destructive" && "text-destructive",
         className,
       )}
@@ -85,7 +87,8 @@ export function DropdownMenuSubTrigger({
   return (
     <Menu.SubmenuTrigger
       className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-popup-open:bg-accent rounded-concentric flex min-h-8 cursor-default items-center gap-2 px-2 py-1 text-sm outline-none [--r-inset:4px] [--r-parent:var(--radius-container)] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-popup-open:bg-accent rounded-concentric flex cursor-default items-center gap-2 px-2 py-1 text-sm outline-none [--r-inset:4px] [--r-parent:var(--radius-container)] data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
+        menuItemHeight,
         className,
       )}
       {...props}

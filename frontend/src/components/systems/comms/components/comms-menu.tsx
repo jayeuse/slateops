@@ -190,7 +190,6 @@ export function CommsMenu({
               {group.map(({ id, label, icon: Icon }) => (
                 <DropdownMenuItem
                   key={id}
-                  className="min-h-10"
                   disabled={id.startsWith("edit-") && !hasChannel}
                   onClick={() => select(id)}
                 >
@@ -203,7 +202,7 @@ export function CommsMenu({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="min-h-10">
+                <DropdownMenuSubTrigger>
                   <ShieldCheck aria-hidden="true" /> Admin tools
                   {recoverableCount !== undefined && recoverableCount > 0 && (
                     <RecoverableBadge
@@ -241,11 +240,7 @@ export function CommsMenu({
                         {group.label}
                       </DropdownMenuLabel>
                       {group.tools.map(({ id, label }) => (
-                        <DropdownMenuItem
-                          key={id}
-                          className="min-h-10"
-                          onClick={() => select(id)}
-                        >
+                        <DropdownMenuItem key={id} onClick={() => select(id)}>
                           {label}
                           {id === "moderation" &&
                             recoverableCount !== undefined &&

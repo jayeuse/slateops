@@ -991,7 +991,6 @@ function recordRowName(cell: string, title: string, cellIsTitle: boolean) {
     ? `${title}, open record`
     : `${cell}, open record ${title}`;
 }
-const MENU_ROW = "min-h-11 xl:min-h-8";
 /**
  * A row that cannot be chosen dims only its label: the reason beside it stays
  * in full muted ink, so it keeps its contrast (the menu dims a whole
@@ -1064,7 +1063,7 @@ function WidgetMenu({
                     role="menuitemradio"
                     aria-checked={checked}
                     disabled={!size.allowed}
-                    className={cn(MENU_ROW, REASON_ROW)}
+                    className={REASON_ROW}
                     onClick={() => edit.onSize(size.columns, size.rows)}
                   >
                     <span
@@ -1092,7 +1091,7 @@ function WidgetMenu({
               <DropdownMenuItem
                 key={direction}
                 disabled={!change.ok}
-                className={cn(MENU_ROW, REASON_ROW)}
+                className={REASON_ROW}
                 onClick={() => edit.onMove(direction)}
               >
                 <span className={cn(!change.ok && "opacity-50")}>
@@ -1106,44 +1105,33 @@ function WidgetMenu({
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <DropdownMenuItem className={MENU_ROW} onClick={edit.onEdit}>
+            <DropdownMenuItem onClick={edit.onEdit}>
               Edit chart…
             </DropdownMenuItem>
-            <DropdownMenuItem
-              className={MENU_ROW}
-              variant="destructive"
-              onClick={edit.onRemove}
-            >
+            <DropdownMenuItem variant="destructive" onClick={edit.onRemove}>
               Remove from dashboard
             </DropdownMenuItem>
           </>
         ) : view ? (
           <>
             {view.openHref ? (
-              <DropdownMenuItem
-                className={MENU_ROW}
-                render={<Link href={view.openHref as Route} />}
-              >
+              <DropdownMenuItem render={<Link href={view.openHref as Route} />}>
                 {view.openLabel}
               </DropdownMenuItem>
             ) : null}
             {view.onDownload ? (
-              <DropdownMenuItem className={MENU_ROW} onClick={view.onDownload}>
+              <DropdownMenuItem onClick={view.onDownload}>
                 Download data (CSV)
               </DropdownMenuItem>
             ) : null}
             {view.onEdit || view.onRemove ? <DropdownMenuSeparator /> : null}
             {view.onEdit ? (
-              <DropdownMenuItem className={MENU_ROW} onClick={view.onEdit}>
+              <DropdownMenuItem onClick={view.onEdit}>
                 Edit chart…
               </DropdownMenuItem>
             ) : null}
             {view.onRemove ? (
-              <DropdownMenuItem
-                className={MENU_ROW}
-                variant="destructive"
-                onClick={view.onRemove}
-              >
+              <DropdownMenuItem variant="destructive" onClick={view.onRemove}>
                 Remove from dashboard
               </DropdownMenuItem>
             ) : null}

@@ -3583,10 +3583,7 @@ export default function ServerBackedViewsWorkspace({
     !linkedRecordRow,
   );
   const copyRecordLinkItem = (
-    <DropdownMenuItem
-      className="min-h-11 xl:min-h-8"
-      onClick={() => void copyInspectedRecordLink()}
-    >
+    <DropdownMenuItem onClick={() => void copyInspectedRecordLink()}>
       Copy link
     </DropdownMenuItem>
   );
@@ -3723,28 +3720,24 @@ export default function ServerBackedViewsWorkspace({
         <DropdownMenuContent align="end" className="slim-ui min-w-56">
           <DropdownMenuGroup>
             <DropdownMenuItem
-              className="min-h-11 sm:hidden xl:min-h-8"
+              className="sm:hidden"
               disabled={!canExport}
               onClick={openExport}
             >
               Export…
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="min-h-11 md:hidden xl:min-h-8"
+              className="md:hidden"
               disabled={Boolean(pendingAction)}
               onClick={() => setViewPanel({ kind: "columns", open: true })}
             >
               Columns…
             </DropdownMenuItem>
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              onClick={() => void copyViewLink()}
-            >
+            <DropdownMenuItem onClick={() => void copyViewLink()}>
               Copy link
             </DropdownMenuItem>
             {dirty ? (
               <DropdownMenuItem
-                className="min-h-11 xl:min-h-8"
                 disabled={Boolean(pendingAction) || Boolean(saveConflict)}
                 onClick={resetChanges}
               >
@@ -3752,7 +3745,6 @@ export default function ServerBackedViewsWorkspace({
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
               disabled={!currentWorkspace || Boolean(pendingAction)}
               onClick={() => setArchivedOpen(true)}
             >
@@ -3778,7 +3770,6 @@ export default function ServerBackedViewsWorkspace({
               <DropdownMenuGroup>
                 {saving ? null : (
                   <DropdownMenuItem
-                    className="min-h-11 xl:min-h-8"
                     disabled={savePending}
                     onClick={() => openSaveDialog(true)}
                   >
@@ -3787,7 +3778,6 @@ export default function ServerBackedViewsWorkspace({
                 )}
                 {saveTarget ? (
                   <DropdownMenuItem
-                    className="min-h-11 xl:min-h-8"
                     disabled={
                       Boolean(pendingAction) || dirty || Boolean(saveConflict)
                     }
@@ -3798,7 +3788,6 @@ export default function ServerBackedViewsWorkspace({
                 ) : null}
                 {activeSaved ? (
                   <DropdownMenuItem
-                    className="min-h-11 xl:min-h-8"
                     disabled={savePending || incompleteFilters}
                     onClick={() => void duplicateActiveView()}
                   >
@@ -3807,7 +3796,6 @@ export default function ServerBackedViewsWorkspace({
                 ) : null}
                 {canEditSaved ? (
                   <DropdownMenuItem
-                    className="min-h-11 xl:min-h-8"
                     disabled={Boolean(pendingAction)}
                     onClick={() => {
                       if (currentDefault && !routedView)
@@ -3828,7 +3816,6 @@ export default function ServerBackedViewsWorkspace({
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem
-                  className="min-h-11 xl:min-h-8"
                   disabled={Boolean(pendingAction)}
                   onClick={() => setArchiveOpen(true)}
                 >

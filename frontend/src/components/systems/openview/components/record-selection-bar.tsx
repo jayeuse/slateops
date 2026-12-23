@@ -258,11 +258,7 @@ export function RecordSelectionBar({
         </DropdownMenuTrigger>
         <DropdownMenuContent className="slim-ui min-w-48">
           {fields.map((field) => (
-            <DropdownMenuItem
-              key={field.id}
-              className="min-h-11 xl:min-h-8"
-              onClick={() => setEditing(field)}
-            >
+            <DropdownMenuItem key={field.id} onClick={() => setEditing(field)}>
               {field.name}
             </DropdownMenuItem>
           ))}

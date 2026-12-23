@@ -126,7 +126,6 @@ function RowMenu({
       />
       <DropdownMenuContent align="end" className="slim-ui min-w-36">
         <DropdownMenuItem
-          className="min-h-11 xl:min-h-0"
           aria-label={`Retry ${name}`}
           disabled={blocked}
           onClick={() => onRetry(job)}

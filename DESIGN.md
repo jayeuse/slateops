@@ -843,6 +843,12 @@ Wrong: a 145px row with two avatars, the username under the name, and an underli
 
 Card surface for dialogs, sheets, and toasts (the popover surface, `--surface-raised`, for menus), a `--border` edge, and the overlay lift (`--lift-overlay`) for dialogs, sheets, and toasts (`--lift-raised` for menus). Dialogs, sheets, and toasts take `--radius-overlay`; a sheet rounds only its inner edge. Menus take `--radius-container`, and their items are concentric with it. The veil behind is `--scrim`. Whiteboard frames dialogs and sheets in 3px aluminium (`--wb-frame`) with a 1px highlight and the raised lift. Triplicate makes them carbon slips: an `--ink` edge, a 2px dashed `--ink` top (the perforation), and square corners; its dropdown menus take a square 1px `--ink` edge. Stockroom gives dialogs and sheets a 5px inset steel band on top and the raised lift.
 
+**Menu rows.** A row in a dropdown or context menu is 44px tall below 1280px and 32px from 1280px; a row with two lines grows. `components/ui/menu-item.ts` owns the height, and the menu parts apply it, so a screen sets no height on a row (a lint rule refuses it).
+
+Correct: `<DropdownMenuItem onClick={rename}>Rename</DropdownMenuItem>`.
+
+Wrong: `<DropdownMenuItem className="min-h-9" onClick={rename}>Rename</DropdownMenuItem>`.
+
 ### Radio cards
 
 A choice of two to four options, drawn as cards with `RadioGroupItem`. "Who can use this channel" (`channel-scope.tsx`) uses it. Color in Account settings is a radio group drawn as a segmented rail instead (Profile and Account settings).

@@ -241,7 +241,6 @@ export function BoardPostList({
                   key={option.value}
                   role="menuitemradio"
                   aria-checked={option.value === sort}
-                  className="min-h-11 xl:min-h-8"
                   onClick={() => onSortChange(option.value)}
                 >
                   <Check

@@ -349,7 +349,6 @@ export function LabelsRow({
                   role="menuitemcheckbox"
                   aria-checked={on}
                   closeOnClick={false}
-                  className={control}
                   onClick={() =>
                     void context.model.save("labels", {
                       labelIds: on

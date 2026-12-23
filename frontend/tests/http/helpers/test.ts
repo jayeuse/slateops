@@ -703,6 +703,21 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
 }
 
 /** The page itself does not scroll at the current viewport; panels may. */
+/**
+ * The different heights of the rows in the open menus: one value when every
+ * row follows the rule (DESIGN.md "Dialogs, sheets, and menus"). A row with
+ * two lines grows, so measure menus with one-line rows.
+ */
+export async function menuRowHeights(page: Page): Promise<number[]> {
+  const rows = page.locator('[role="menu"] [role^="menuitem"]');
+  await baseExpect(rows.first()).toBeVisible();
+  // offsetHeight ignores the scale of the opening motion.
+  const heights = await rows.evaluateAll((items) =>
+    items.map((item) => (item as HTMLElement).offsetHeight),
+  );
+  return [...new Set(heights)];
+}
+
 export async function expectNoPageScroll(page: Page): Promise<void> {
   baseExpect(
     await page.evaluate(() => {

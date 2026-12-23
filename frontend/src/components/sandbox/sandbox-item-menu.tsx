@@ -83,7 +83,6 @@ export function SandboxItemMenuItems({
   const item = (entry: (typeof entries)[number]) => (
     <ContextMenuItem
       key={entry.action}
-      className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
       variant={
         entry.action === "purge" || entry.action === "delete"
           ? "destructive"

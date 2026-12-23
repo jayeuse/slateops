@@ -243,29 +243,15 @@ function ItemMenu({
         <MoreHorizontal aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="slim-ui min-w-40">
-        <DropdownMenuItem className={control} onClick={onRename}>
-          Rename
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className={control}
-          disabled={first}
-          onClick={() => onMove(-1)}
-        >
+        <DropdownMenuItem onClick={onRename}>Rename</DropdownMenuItem>
+        <DropdownMenuItem disabled={first} onClick={() => onMove(-1)}>
           Move up
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className={control}
-          disabled={last}
-          onClick={() => onMove(1)}
-        >
+        <DropdownMenuItem disabled={last} onClick={() => onMove(1)}>
           Move down
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          className={control}
-          onClick={onRemove}
-        >
+        <DropdownMenuItem variant="destructive" onClick={onRemove}>
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>

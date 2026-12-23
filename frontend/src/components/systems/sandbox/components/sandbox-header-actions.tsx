@@ -296,7 +296,7 @@ export function SandboxHeaderActions({
         />
         <DropdownMenuContent align="end" className="slim-ui">
           <DropdownMenuItem
-            className="min-h-11 flex-col items-start justify-center gap-0 data-disabled:opacity-100"
+            className="flex-col items-start justify-center gap-0 data-disabled:opacity-100"
             disabled={!canCheckpoint}
             aria-labelledby={`${menuId}-checkpoint`}
             aria-describedby={
@@ -319,21 +319,15 @@ export function SandboxHeaderActions({
               </span>
             ) : null}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className="min-h-11"
-            onClick={() => onTemplatesOpenChange(true)}
-          >
+          <DropdownMenuItem onClick={() => onTemplatesOpenChange(true)}>
             Start from a template
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className="min-h-11"
-            onClick={() => setImportOpen(true)}
-          >
+          <DropdownMenuItem onClick={() => setImportOpen(true)}>
             Import or export
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="text-danger-text data-highlighted:bg-danger-tint data-highlighted:text-danger-text min-h-11 flex-col items-start justify-center gap-0 data-disabled:opacity-100"
+            className="text-danger-text data-highlighted:bg-danger-tint data-highlighted:text-danger-text flex-col items-start justify-center gap-0 data-disabled:opacity-100"
             disabled={!canDiscard}
             aria-labelledby={`${menuId}-discard`}
             aria-describedby={

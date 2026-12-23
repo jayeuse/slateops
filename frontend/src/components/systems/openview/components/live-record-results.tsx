@@ -296,7 +296,6 @@ function CalculatedColumnHeader({
             <DropdownMenuItem
               key={item.kind}
               variant={item.kind === "delete" ? "destructive" : "default"}
-              className="min-h-11 xl:min-h-8"
               onClick={() => {
                 if (item.kind === "edit") onEdit?.(field, triggerRef.current);
                 else onDelete?.(field, triggerRef.current);

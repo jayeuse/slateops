@@ -206,7 +206,6 @@ export function OrganizationMenu({
         {iconOnly ? (
           <>
             <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
               render={
                 <GuardedWorkspaceLink
                   href={WORKSPACE_HOME}
@@ -235,7 +234,6 @@ export function OrganizationMenu({
                 Organizations could not be loaded.
               </p>
               <DropdownMenuItem
-                className="min-h-11"
                 closeOnClick={false}
                 onClick={() => void identity.refetch()}
               >
@@ -248,7 +246,6 @@ export function OrganizationMenu({
             return (
               <DropdownMenuItem
                 key={organization.orgId}
-                className="min-h-11"
                 aria-current={selected ? "true" : undefined}
                 onClick={() => choose(organization.orgId)}
               >
@@ -273,7 +270,6 @@ export function OrganizationMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="min-h-11"
               render={
                 <GuardedWorkspaceLink
                   href={"/auth/setup" as Route}

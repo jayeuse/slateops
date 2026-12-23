@@ -95,7 +95,6 @@ export function MakeReportFromViewItem({
 }) {
   return (
     <DropdownMenuItem
-      className="min-h-11 xl:min-h-8"
       disabled={disabled}
       onClick={() => onOpen(fromView(view))}
     >
@@ -398,7 +397,6 @@ export function ModuleReports({
                         key={value}
                         role="menuitemradio"
                         aria-checked={listFilter === value}
-                        className="min-h-11 xl:min-h-8"
                         onClick={() => {
                           setFilter(value);
                           onRoute({ report: undefined });
