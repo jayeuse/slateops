@@ -74,7 +74,6 @@ export type CommsClientState = {
   retryDepartments?: () => void;
 };
 const ClientContext = createContext<CommsClientState | null>(null);
-export const CommsClientStateProvider = ClientContext.Provider;
 const emptyCatalog: CommsClientState["catalog"] = {
   departments: [],
   modules: [],

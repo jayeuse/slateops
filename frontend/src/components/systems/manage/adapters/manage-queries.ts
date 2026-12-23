@@ -16,7 +16,6 @@ import {
 } from "./workspace-api";
 import {
   getWorkspaceLogo,
-  listWorkspaceLogoFiles,
   type WorkspaceLogoListInput,
 } from "./workspace-logo-api";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
@@ -247,11 +246,6 @@ export const workspaceLogoOptions = (id: string) =>
     queryFn: ({ signal }) => getWorkspaceLogo(id, signal),
     enabled: Boolean(id),
   });
-export const workspaceLogoFilesOptions = (input: WorkspaceLogoListInput) =>
-  queryOptions({
-    queryKey: manageKeys.logoFilePage(input),
-    queryFn: ({ signal }) => listWorkspaceLogoFiles(input, signal),
-  });
 
 /** Brand reads share the existing stream; an open settings draft is untouched. */
 export function subscribeWorkspaceBrand(client: QueryClient) {
@@ -356,23 +350,6 @@ export const manageAuditExportOptions = (request: ManageAuditFilters) =>
     queryKey: manageKeys.auditExport(request),
     queryFn: ({ signal }) => getManageAuditExportPreview(request, signal),
   });
-
-/** Use from Manage navigation intent to prefill the account-scoped list cache. */
-export function prefetchManageAudit(
-  client: QueryClient,
-  reader: AuditPageReader,
-): Promise<void> {
-  return Promise.all([
-    client.prefetchQuery(
-      manageAuditListOptions(reader, {
-        sortOrder: "desc",
-        limit: 10,
-        offset: 0,
-      }),
-    ),
-    client.prefetchQuery(manageAuditOptionsOptions()),
-  ]).then(() => undefined);
-}
 
 export type ManageJobsRecovery = ManageJobIdentity & {
   key?: string;

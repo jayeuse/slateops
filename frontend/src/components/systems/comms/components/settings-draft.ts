@@ -1,5 +1,4 @@
 import {
-  type CommsScopeConfiguration,
   type CommsSettingKey,
   type CommsSettings,
 } from "../domain/configuration";
@@ -24,19 +23,6 @@ export function mergeFields<T extends object>(
     else delete result[key];
   }
   return result;
-}
-
-export function mergeScope(
-  current: CommsScopeConfiguration,
-  baseline: CommsScopeConfiguration,
-  draft: CommsScopeConfiguration,
-): CommsScopeConfiguration {
-  return {
-    settings: mergeFields(current.settings, baseline.settings, draft.settings),
-    capabilities: changed(baseline.capabilities, draft.capabilities)
-      ? draft.capabilities
-      : current.capabilities,
-  };
 }
 
 export function cleanSettings(

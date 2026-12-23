@@ -1,16 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery, useQueries } from "@tanstack/react-query";
-import { apiErrorMessage } from "@/lib/api-errors";
-import { listOpenViewDepartments } from "../adapters/departments-api";
 import {
   dataSourceOptions,
   departmentOptions,
   departmentsOptions,
-  extendsRead,
   fieldOptions,
-  readStamp,
 } from "../adapters/openview-queries";
 import { uuidSchema } from "../adapters/views-schemas";
 import type {
@@ -115,72 +111,5 @@ export function useOpenViewSelectedFields(
     pending: detail.pending,
     error: detail.error,
     retry: detail.retry,
-  };
-}
-
-/** Search and user-requested department pages for the Dashboard picker. */
-export function useOpenViewDepartmentPicker(
-  search: string,
-  selectedId: string,
-) {
-  const first = useQuery(departmentsOptions(search));
-  const [extension, setExtension] = useState<{
-    readAt: number;
-    items: NonNullable<typeof first.data>["items"];
-    hasMore: boolean;
-    nextOffset: number;
-  } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState("");
-  const more =
-    extension && extendsRead(extension.readAt, first) ? extension : null;
-  const items = [...(first.data?.items ?? []), ...(more?.items ?? [])];
-  const selected = items.find((item) => item.id === selectedId);
-  const detail = useQuery(departmentOptions(selectedId, !selected));
-  const hasMore = more?.hasMore ?? first.data?.pagination.hasMore ?? false;
-  const loadMore = async () => {
-    if (!first.data || !hasMore || loadingMore) return;
-    const readAt = readStamp(first);
-    setLoadingMore(true);
-    setMoreError("");
-    try {
-      const page = await listOpenViewDepartments({
-        search,
-        limit: 100,
-        offset:
-          more?.nextOffset ??
-          first.data.pagination.offset + first.data.pagination.count,
-      });
-      setExtension({
-        readAt,
-        items: [...(more?.items ?? []), ...page.items],
-        hasMore: page.pagination.hasMore,
-        nextOffset: page.pagination.offset + page.pagination.count,
-      });
-    } catch (error) {
-      setMoreError(
-        apiErrorMessage(
-          error,
-          "More departments could not be loaded. Try again.",
-        ),
-      );
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-  return {
-    items,
-    selected: selected ?? (detail.isSuccess ? detail.data : undefined),
-    hasMore,
-    loadMore,
-    loadingMore,
-    loading: first.isFetching,
-    error: first.isError
-      ? apiErrorMessage(first.error, "Departments could not be loaded.")
-      : moreError,
-    retry: () => {
-      if (moreError) void loadMore();
-      else void first.refetch();
-    },
   };
 }

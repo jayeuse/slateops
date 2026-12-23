@@ -600,16 +600,6 @@ export function GroupButtonsSkeleton({
   );
 }
 
-/** The record sheet's title and meta line while the record reads. */
-export function RecordSheetTitleSkeleton() {
-  return (
-    <>
-      <SkeletonText size="heading" width={224} />
-      <SkeletonText size="label" width={288} className="mt-1 max-w-full" />
-    </>
-  );
-}
-
 /**
  * The History tab while it reads: the status line stays (an isolated test
  * pins its string), then the timeline — a sentence, its who and when, and

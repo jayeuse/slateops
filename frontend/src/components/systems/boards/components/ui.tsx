@@ -1,9 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import type { Route } from "next";
-import { X } from "lucide-react";
+import { type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -15,20 +12,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 
 export function BoardEmpty({
   title,
@@ -137,116 +126,5 @@ export function ConfirmAction({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-export function EditSheet({
-  open,
-  title,
-  description,
-  dirty,
-  pending = false,
-  onClose,
-  children,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  dirty: boolean;
-  pending?: boolean;
-  onClose: () => void;
-  children: ReactNode | ((requestClose: () => void) => ReactNode);
-}) {
-  const [destination, setDestination] = useState<string | null>(null);
-  const router = useRouter();
-  function closeWithDestination() {
-    const target = destination;
-    setDestination(null);
-    onClose();
-    if (target) {
-      const url = new URL(target);
-      if (url.origin === window.location.origin)
-        router.push(`${url.pathname}${url.search}${url.hash}` as Route);
-      else setTimeout(() => window.location.assign(url.href), 0);
-    }
-  }
-  const { discardOpen, requestClose, cancelDiscard, confirmDiscard } =
-    useDiscardGuard({
-      dirty,
-      pending,
-      onClose: closeWithDestination,
-    });
-  useEffect(() => {
-    if (!open || !dirty) return;
-    const preventUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    const followLink = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey) return;
-      const anchor =
-        event.target instanceof Element
-          ? event.target.closest("a[href]")
-          : null;
-      if (
-        !(anchor instanceof HTMLAnchorElement) ||
-        anchor.target === "_blank" ||
-        anchor.hasAttribute("download")
-      )
-        return;
-      if (anchor.href === window.location.href) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (pending) return;
-      setDestination(anchor.href);
-      requestClose();
-    };
-    window.addEventListener("beforeunload", preventUnload);
-    document.addEventListener("click", followLink, true);
-    return () => {
-      window.removeEventListener("beforeunload", preventUnload);
-      document.removeEventListener("click", followLink, true);
-    };
-  }, [open, dirty, pending, requestClose]);
-  return (
-    <>
-      <Sheet
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) requestClose();
-        }}
-      >
-        <SheetContent className="w-full gap-6 sm:w-[min(92vw,40rem)]">
-          <SheetHeader className="pr-10">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
-          <Button
-            variant="ghost"
-            size="icon"
-            type="button"
-            aria-label={`Close ${title.toLowerCase()}`}
-            className="absolute top-3 right-3 size-11"
-            onClick={requestClose}
-            disabled={pending}
-          >
-            <X />
-          </Button>
-          {typeof children === "function" ? children(requestClose) : children}
-        </SheetContent>
-      </Sheet>
-      <ConfirmAction
-        open={discardOpen}
-        title="Discard unsaved changes?"
-        description="Your saved content stays as it is. Changes made in this editor will be discarded."
-        action="Discard changes"
-        onCancel={() => {
-          cancelDiscard();
-          setDestination(null);
-        }}
-        onConfirm={confirmDiscard}
-        disabled={pending}
-        disabledReason="Wait for the save to finish."
-      />
-    </>
   );
 }

@@ -9,7 +9,6 @@
 
 export const GRID_COLUMNS = 4;
 export const GRID_ROWS = 5;
-export const GRID_CELLS = GRID_COLUMNS * GRID_ROWS;
 
 export type WidgetKind =
   "number" | "bar" | "line" | "pie" | "table" | "records";
