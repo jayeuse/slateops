@@ -573,7 +573,7 @@ test("Logo invalid inline media type falls back to saved mark and explicitly ret
   ).toHaveCount(0);
   api.onLogo = null;
   await header(page)
-    .getByRole("button", { name: "Retry logo", exact: true })
+    .getByRole("button", { name: "Try again: logo", exact: true })
     .click();
   await expect(
     header(page).getByRole("img", {
@@ -770,7 +770,7 @@ for (const status of [503, 403]) {
         .getByRole("group", { name: "Organization actions", exact: true })
         .getByRole("alert"),
     ).toHaveText(
-      "Settings saved. Current organization settings could not be loaded. Retry before making another change.",
+      "Settings saved. Current organization settings could not be loaded. Try again before making another change.",
     );
     await expect(
       page.getByText("The settings could not be saved. Try again.", {
@@ -793,7 +793,11 @@ for (const status of [503, 403]) {
     api.readStatus = 200;
     api.onPatch = null;
     await page
-      .getByRole("button", { name: "Retry organization settings", exact: true })
+      .getByRole("button", {
+        name: "Try again",
+        description: /organization settings/i,
+        exact: true,
+      })
       .click();
     await expect(
       header(page).getByRole("img", {

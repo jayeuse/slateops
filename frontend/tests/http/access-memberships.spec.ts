@@ -233,7 +233,7 @@ test("People membership refusal survives a cached directory remount until a fres
     (url) => url.searchParams.get("member_id") === ids.ben,
   ).length;
   await groups
-    .getByRole("button", { name: "Retry groups", exact: true })
+    .getByRole("button", { name: "Try again: groups", exact: true })
     .click();
   await expect(groups).toContainText("Z membership 00");
   expect(
@@ -453,14 +453,14 @@ for (const target of ["complete panel", "partial directory"] as const)
     }
     await expect(region).toContainText("Z membership 00");
     await expect(
-      region.getByRole("button", { name: "Retry groups", exact: true }),
+      region.getByRole("button", { name: "Try again: groups", exact: true }),
     ).toBeVisible();
     const beforeRetry = reads.filter(
       (url) => url.searchParams.get("member_id") === ids.ben,
     ).length;
     failing = false;
     await region
-      .getByRole("button", { name: "Retry groups", exact: true })
+      .getByRole("button", { name: "Try again: groups", exact: true })
       .click();
     await expect(region.getByRole("alert")).toHaveCount(0);
     await expect(region).toContainText("Z membership 00");
@@ -670,7 +670,7 @@ test("an older membership Retry cannot clear a newer continuation refusal", asyn
   const benGroups = await column(peopleRow(page), "Groups");
   const cyGroups = await column(peopleRow(page, "cy"), "Groups");
   await expect(
-    benGroups.getByRole("button", { name: "Retry groups", exact: true }),
+    benGroups.getByRole("button", { name: "Try again: groups", exact: true }),
   ).toBeVisible();
   await expect(cyGroups).toContainText("A unrelated 0+109 more groups");
   const cyRefresh = page.waitForResponse((response) => {
@@ -682,7 +682,7 @@ test("an older membership Retry cannot clear a newer continuation refusal", asyn
     );
   });
   await benGroups
-    .getByRole("button", { name: "Retry groups", exact: true })
+    .getByRole("button", { name: "Try again: groups", exact: true })
     .click();
   await held.entered;
   try {
@@ -702,7 +702,7 @@ test("an older membership Retry cannot clear a newer continuation refusal", asyn
     await held.completed;
   }
   await expect(
-    benGroups.getByRole("button", { name: "Retry groups", exact: true }),
+    benGroups.getByRole("button", { name: "Try again: groups", exact: true }),
   ).toBeEnabled();
   await expect(benGroups.getByRole("alert")).toContainText(
     "Groups are unavailable",
@@ -711,7 +711,7 @@ test("an older membership Retry cannot clear a newer continuation refusal", asyn
   await expect(cyGroups).not.toContainText("A unrelated 0");
   refuseCyMore = false;
   await benGroups
-    .getByRole("button", { name: "Retry groups", exact: true })
+    .getByRole("button", { name: "Try again: groups", exact: true })
     .click();
   await expect(benGroups).toContainText("Z membership 00");
   await expect(cyGroups).toContainText("A unrelated 0");

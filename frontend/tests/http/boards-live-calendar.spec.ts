@@ -671,7 +671,10 @@ test("URL-selected event retries a failed detail read without changing the calen
     name: "Event unavailable",
   });
   await expect(unavailable).toBeVisible();
-  const retry = unavailable.getByRole("button", { name: "Retry", exact: true });
+  const retry = unavailable.getByRole("button", {
+    name: "Try again",
+    exact: true,
+  });
   await expect(retry).toBeVisible();
   available = true;
   await retry.click();
@@ -1102,7 +1105,7 @@ test("archived-parent admin retains current-access retry after an event-list fai
     .getByRole("menuitemradio", { name: "Archived", exact: true })
     .click();
   const retry = browser.getByRole("button", {
-    name: "Retry archived events",
+    name: "Try again",
     exact: true,
   });
   await expect(retry).toBeVisible();

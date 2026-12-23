@@ -3,6 +3,7 @@
 import { useId, type ComponentProps, type FormEvent, type Ref } from "react";
 import { Download, Eye, EyeOff } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,29 +108,19 @@ export function BackupExportPanel({
             prepare one.
           </Alert>
         ) : maintenance.exportQuery.isError || maintenance.exportRefused ? (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message={
+              maintenance.exportRefused
+                ? "You don’t have access to this encrypted backup."
+                : "Couldn’t load the encrypted backup details."
+            }
             reference={
               maintenance.exportRefused
                 ? null
                 : apiErrorReference(maintenance.exportQuery.error)
             }
-          >
-            <p>
-              {maintenance.exportRefused
-                ? "You don’t have access to this encrypted backup."
-                : "Couldn’t load the encrypted backup details."}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-2 min-h-11"
-              onClick={() => void maintenance.retryExport()}
-            >
-              Try again
-            </Button>
-          </Alert>
+            onRetry={() => void maintenance.retryExport()}
+          />
         ) : operation ? (
           <>
             <div className="flex flex-wrap items-center gap-2">

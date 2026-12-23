@@ -198,7 +198,7 @@ test("a member who follows an Audit link sees that it is not available, with a w
   await expect(
     page.getByRole("main").getByRole("link", { name: "Go to Organization" }),
   ).toHaveAttribute("href", "/manage?view=organization");
-  await expect(page.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Try again/ })).toHaveCount(0);
   await expect(
     mainNavigation(page).locator('a[href^="/manage?view=audit"]'),
   ).toHaveCount(0);
@@ -245,7 +245,9 @@ test("an administrator who does not own the installation sees that the owner man
     await expect(
       page.getByRole("main").getByRole("link", { name: "Go to Organization" }),
     ).toHaveAttribute("href", "/manage?view=organization");
-    await expect(page.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Try again/ })).toHaveCount(
+      0,
+    );
   }
   const manageLinks = mainNavigation(page).locator('a[href^="/manage"]');
   await expect(manageLinks.filter({ hasText: "Audit" })).toHaveCount(1);
@@ -278,7 +280,7 @@ test("a Backup refusal that names the installation owner shows the owner notice,
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Try again/ })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Back up now", exact: true }),
   ).toHaveCount(0);

@@ -1293,7 +1293,7 @@ test("Audit export downloads server CSV beyond one page and blocks a failed stal
         url.searchParams.get("offset") === "0"
       );
     });
-    await preparationError.getByRole("button", { name: "Retry" }).click();
+    await preparationError.getByRole("button", { name: "Try again" }).click();
     await retryStarted;
     await expect(downloadCsv).toBeDisabled();
     expect(downloads).toBe(1);
@@ -1333,7 +1333,7 @@ test("Audit unscoped reads and export hide cached data on refusal until explicit
   });
   await expect(listDenied).toBeVisible();
   api.allowList();
-  await listDenied.getByRole("button", { name: "Retry" }).click();
+  await listDenied.getByRole("button", { name: "Try again" }).click();
   await expect(
     page.getByRole("table", { name: "Activity history table", exact: true }),
   ).toBeVisible();
@@ -1382,7 +1382,7 @@ test("Audit unscoped reads and export hide cached data on refusal until explicit
   await page
     .getByRole("combobox", { name: "Sort activity" })
     .selectOption("oldest");
-  await listDenied.getByRole("button", { name: "Retry" }).click();
+  await listDenied.getByRole("button", { name: "Try again" }).click();
   await expect(
     page.getByRole("table", { name: "Activity history table" }),
   ).toBeVisible();
@@ -1463,7 +1463,7 @@ for (const code of ["mfa_required", "ip_not_allowed"] as const) {
     state.networkDenied = false;
     await curtain
       .getByRole("button", {
-        name: code === "mfa_required" ? "Check again" : "Retry",
+        name: code === "mfa_required" ? "Check again" : "Try again",
         exact: true,
       })
       .click();
@@ -1559,7 +1559,7 @@ test("Audit CSV failure retains its pinned preview and Retry refuses malformed o
   await page.clock.setSystemTime(new Date("2026-10-01T09:05:00Z"));
   for (const next of ["media", "cap"] as const) {
     failure = next;
-    await alert.getByRole("button", { name: "Retry", exact: true }).click();
+    await alert.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(alert).toContainText(
       next === "cap"
         ? "Audit exports support up to 10,000 entries. Narrow your filters and try again."
@@ -1569,7 +1569,7 @@ test("Audit CSV failure retains its pinned preview and Retry refuses malformed o
   }
   failure = null;
   const downloaded = page.waitForEvent("download");
-  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await alert.getByRole("button", { name: "Try again", exact: true }).click();
   const download = await downloaded;
   const path = testInfo.outputPath("audit-retried.csv");
   await download.saveAs(path);
@@ -1769,7 +1769,7 @@ test("Audit shows server actor names, meaningful targets and workspace-local dat
   );
   allowDateSettings = true;
   await page
-    .getByRole("button", { name: "Retry date settings", exact: true })
+    .getByRole("button", { name: "Try again: date settings", exact: true })
     .click();
   // 12:30 UTC is 20:30 in Manila: today, in the organization's zone.
   await expect(namedRow.getByRole("cell").first()).toHaveText("Today 20:30");
@@ -2060,7 +2060,7 @@ test("Audit export pins the opening horizon through preview retry and server CSV
   );
   failExport = false;
   await page.clock.setFixedTime(new Date("2026-10-01T09:05:00Z"));
-  await preview.getByRole("button", { name: "Retry", exact: true }).click();
+  await preview.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     preview.getByRole("button", { name: "Download CSV", exact: true }),
   ).toBeEnabled();

@@ -159,7 +159,7 @@ test("required MFA challenges an existing factor and waits for the real session 
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
   state.statusFailure = 0;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Complete two-step verification" }),
   ).toBeVisible();
@@ -292,7 +292,7 @@ test("an IP-denied session is distinct from an outage and permits retry or sign-
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
   state.networkDenied = false;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Platform", exact: true }),
   ).toBeVisible();

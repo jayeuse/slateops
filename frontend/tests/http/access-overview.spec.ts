@@ -593,7 +593,7 @@ test("an empty or failed sign-in feed says so inside its own panel", async ({
   // The other blocks keep their content.
   await expect(attention(page).getByRole("listitem").first()).toBeVisible();
   unavailable = false;
-  await feed.getByRole("button", { name: "Retry", exact: true }).click();
+  await feed.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(feed).toContainText("No sign-ins yet");
 });
 
@@ -829,7 +829,7 @@ test("an unavailable summary never manufactures zero, and Retry recovers each bl
   await expect(block(page, "Who's here").getByRole("link")).toHaveCount(0);
   unavailable = false;
   await block(page, "Who's here")
-    .getByRole("button", { name: "Retry", exact: true })
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
   await expect(block(page, "Who's here")).toContainText("signed in now");
   await expect(attention(page).getByRole("alert")).toHaveCount(0);

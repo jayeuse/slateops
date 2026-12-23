@@ -8,9 +8,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { RefreshCw } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { WeekStart } from "../domain/calendar-dates";
@@ -331,28 +329,17 @@ export function ServerBackedBoardKanban({
         {announcement}
       </div>
       {failed && !pending ? (
-        <Alert
-          variant="destructive"
+        <ReadError
+          message={
+            stagesRead.data && cardsRead.data
+              ? "The board could not be refreshed. It shows the last loaded cards."
+              : "The Kanban could not be loaded."
+          }
           reference={apiErrorReference(
             stagesRead.error ?? cardsRead.error ?? labelsRead.error,
           )}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {stagesRead.data && cardsRead.data
-                ? "The board could not be refreshed. It shows the last loaded cards."
-                : "The Kanban could not be loaded."}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={() => void commands.refresh()}
-            >
-              <RefreshCw data-icon="inline-start" /> Retry
-            </Button>
-          </div>
-        </Alert>
+          onRetry={() => void commands.refresh()}
+        />
       ) : null}
       {phone && stages.length > 0 ? (
         <StageSwitcher

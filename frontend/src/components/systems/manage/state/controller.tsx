@@ -254,7 +254,7 @@ export function useManageMaintenance({
   const actionsReason = commandOwnerRefused
     ? OWNER_REFUSAL_MESSAGE
     : !acceptedStatus && (status.isError || policyRefused)
-      ? "Retry the backup status first."
+      ? "Load the backup status again first."
       : null;
   // A schedule from another installation (after a restore) cannot be edited
   // until the server confirms it; requests still queue (MG6, Phase 8).
@@ -466,7 +466,7 @@ export function useManageMaintenance({
           ? OWNER_REFUSAL_MESSAGE
           : caught instanceof ApiError && caught.status === 403
             ? "Only the installation owner can request a backup."
-            : "The backup request could not be confirmed. Retry the same name to check the same request.",
+            : "The backup request could not be confirmed. Try the same name again to check the same request.",
         caught,
       );
       return false;
@@ -527,7 +527,7 @@ export function useManageMaintenance({
           ? OWNER_REFUSAL_MESSAGE
           : caught instanceof ApiError && caught.status === 403
             ? "Only the installation owner can request an export."
-            : "The export request could not be confirmed. Retry without changing the passphrase to check the same request.",
+            : "The export request could not be confirmed. Try again without changing the passphrase to check the same request.",
         caught,
       );
       return false;

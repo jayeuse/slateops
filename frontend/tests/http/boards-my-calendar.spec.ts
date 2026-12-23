@@ -154,7 +154,7 @@ test("a board whose events cannot be read shows not loaded in its row while the 
     page.getByRole("button", { name: "Calendars, 1 not loaded" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await inventory.getByRole("button", { name: "Retry Inventory" }).click();
+  await inventory.getByRole("button", { name: "Try again: Inventory" }).click();
   await expect(
     month.getByRole("button", {
       name: "Quarterly cycle count, Inventory, Thu, Nov 19, 8am",

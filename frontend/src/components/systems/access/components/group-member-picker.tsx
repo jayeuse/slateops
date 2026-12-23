@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,6 @@ import { personName, roleLabels } from "../helpers/people";
 import { usePeopleSearch } from "../hooks/use-people-search";
 import type { AccessPeopleSource } from "../adapters/people-picker-queries";
 import type { AccessDirectoryUser, AccessMemberCandidate } from "../state/api";
-import { ErrorReference } from "@/components/ui/error-reference";
 
 function PersonLine({ option }: { option: MemberOption }) {
   return (
@@ -301,18 +301,11 @@ export function GroupMemberPicker({
           </p>
         )}
         {remote.error ? (
-          <div role="alert" className="space-y-2 text-sm">
-            <p>{remote.error}</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={remote.retry}
-            >
-              Retry people
-            </Button>
-            <ErrorReference id={remote.reference} />
-          </div>
+          <ReadError
+            message={remote.error}
+            reference={remote.reference}
+            onRetry={remote.retry}
+          />
         ) : null}
         {remote.hasMore ? (
           <Button

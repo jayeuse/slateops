@@ -563,7 +563,11 @@ test("Events same-key failed Refresh keeps rows and explicit Retry recovers with
   await expect(feed(page)).not.toContainText(unsafeEventCanary);
   state.listStatus = 200;
   await feed(page)
-    .getByRole("button", { name: "Retry security events", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /security events/i,
+      exact: true,
+    })
     .click();
   await expect(feed(page).getByRole("alert")).toHaveCount(0);
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
@@ -618,7 +622,11 @@ test("Events cold unavailable and detail failure offer explicit recovery with no
   );
   state.listStatus = 200;
   await feed(page)
-    .getByRole("button", { name: "Retry security events", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /security events/i,
+      exact: true,
+    })
     .click();
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
   state.detailStatus = 503;
@@ -630,7 +638,11 @@ test("Events cold unavailable and detail failure offer explicit recovery with no
   await expect(dialog).not.toContainText(unsafeEventCanary);
   state.detailStatus = 200;
   await dialog
-    .getByRole("button", { name: "Retry event details", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /details could not/i,
+      exact: true,
+    })
     .click();
   await expect(dialog).toContainText("198.51.100.42");
 });
@@ -661,7 +673,11 @@ test("Events malformed invalid outcome response is unavailable rather than trust
   );
   state.malformedList = null;
   await feed(page)
-    .getByRole("button", { name: "Retry security events", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /security events/i,
+      exact: true,
+    })
     .click();
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
 });
@@ -687,7 +703,11 @@ test("Events detail identity mismatch cannot show another event's facts", async 
   await expect(dialog).not.toContainText("198.51.100.42");
   malformedDetail = false;
   await dialog
-    .getByRole("button", { name: "Retry event details", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /details could not/i,
+      exact: true,
+    })
     .click();
   await expect(dialog).toContainText(
     "Sign-in failures from this address during this hour",
@@ -805,7 +825,11 @@ for (const status of [401, 403]) {
       );
       state.listStatus = 200;
       await feed(page)
-        .getByRole("button", { name: "Retry security events", exact: true })
+        .getByRole("button", {
+          name: "Try again",
+          description: /security events/i,
+          exact: true,
+        })
         .click();
       await expect(eventRows(page)).toContainText("sign-in was accepted");
       await visitAccessSecurity(page);
@@ -820,7 +844,11 @@ for (const status of [401, 403]) {
         exact: true,
       });
       await policy
-        .getByRole("button", { name: "Retry account policy", exact: true })
+        .getByRole("button", {
+          name: "Try again",
+          description: /account policy/i,
+          exact: true,
+        })
         .click();
       await expect(
         policy.getByLabel("Session timeout", { exact: true }),
@@ -829,7 +857,11 @@ for (const status of [401, 403]) {
         .getByRole("button", { name: "Close account policy", exact: true })
         .click();
       await page
-        .getByRole("button", { name: "Retry sessions", exact: true })
+        .getByRole("button", {
+          name: "Try again",
+          description: /sessions/i,
+          exact: true,
+        })
         .click();
       await expect(
         page.getByRole("table", { name: "Sessions", exact: true }),
@@ -856,7 +888,11 @@ for (const status of [401, 403]) {
       );
       state.detailStatus = 200;
       await feed(page)
-        .getByRole("button", { name: "Retry security events", exact: true })
+        .getByRole("button", {
+          name: "Try again",
+          description: /security events/i,
+          exact: true,
+        })
         .click();
       await expect(eventRows(page)).toContainText("sign-in was accepted");
       expect(state.commands).toEqual([]);
@@ -885,7 +921,11 @@ test("Events an older held Retry cannot clear a newer policy refusal across rout
   state.listStatus = 200;
   try {
     await feed(page)
-      .getByRole("button", { name: "Retry security events", exact: true })
+      .getByRole("button", {
+        name: "Try again",
+        description: /security events/i,
+        exact: true,
+      })
       .click();
     await held.begun;
     state.security.policyReadStatus = 403;
@@ -898,13 +938,14 @@ test("Events an older held Retry cannot clear a newer policy refusal across rout
       exact: true,
     });
     const retryPolicy = policy.getByRole("button", {
-      name: "Retry account policy",
+      name: "Try again",
+      description: /account policy/i,
       exact: true,
     });
     await retryPolicy.click();
     await expect(
       policy.getByText(
-        "Account policy could not be loaded. Retry before saving.",
+        "Account policy could not be loaded. Try again before saving.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -919,7 +960,11 @@ test("Events an older held Retry cannot clear a newer policy refusal across rout
     );
     await expect(eventRows(page)).toHaveCount(0);
     await feed(page)
-      .getByRole("button", { name: "Retry security events", exact: true })
+      .getByRole("button", {
+        name: "Try again",
+        description: /security events/i,
+        exact: true,
+      })
       .click();
     await expect(eventRows(page)).toContainText("sign-in was accepted");
     await visitAccessSecurity(page);
@@ -961,7 +1006,11 @@ test("Events a policy refusal conceals a cached feed on revisit until its own fr
     "Only administrators",
   );
   await feed(page)
-    .getByRole("button", { name: "Retry security events", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /security events/i,
+      exact: true,
+    })
     .click();
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
 });
@@ -1432,7 +1481,11 @@ test("the feed's own Retry starts a new session-recheck cycle without clearing o
     );
     state.listStatus = 200;
     await feed(page)
-      .getByRole("button", { name: "Retry security events", exact: true })
+      .getByRole("button", {
+        name: "Try again",
+        description: /security events/i,
+        exact: true,
+      })
       .click();
     await expect(eventRows(page)).toContainText("sign-in was accepted");
     const verifiedReads = state.sessionReads;

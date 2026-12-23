@@ -3,7 +3,7 @@
 import type { Ref } from "react";
 import { AlertTriangle, HardDrive } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 
@@ -127,28 +127,19 @@ export function BackupStatusPanel({
         </p>
       ) : maintenance.status.isError || maintenance.policyRefused ? (
         <div className="p-3">
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message={
+              maintenance.policyRefused
+                ? "Only the installation owner can review backup status."
+                : "Backup status could not be loaded."
+            }
             reference={
               maintenance.policyRefused
                 ? null
                 : apiErrorReference(maintenance.status.error)
             }
-          >
-            <p>
-              {maintenance.policyRefused
-                ? "Only the installation owner can review backup status."
-                : "Backup status could not be loaded."}
-            </p>
-            <Button
-              variant="outline"
-              className="mt-2 min-h-11"
-              onClick={() => void maintenance.retryPolicy()}
-            >
-              Retry backup status
-            </Button>
-          </Alert>
+            onRetry={() => void maintenance.retryPolicy()}
+          />
         </div>
       ) : (
         <div className="px-4 py-2">

@@ -205,9 +205,7 @@ test("catalog search refusal survives cached keys until explicit Retry", async (
     "Options are unavailable",
   );
   denied = false;
-  await sheet
-    .getByRole("button", { name: "Retry departments", exact: true })
-    .click();
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     sheet.getByLabel("Inventory level", { exact: true }),
   ).toBeVisible();

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -388,21 +389,11 @@ export function AddAccessForm({
               <ErrorReference id={failure.reference} className="mt-0" />
             </div>
           ) : groups.isError ? (
-            <div role="alert" className="space-y-2">
-              <p id={resultId}>The groups could not be read.</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => void groups.refetch()}
-              >
-                Try again
-              </Button>
-              <ErrorReference
-                id={apiErrorReference(groups.error)}
-                className="mt-0"
-              />
-            </div>
+            <ReadError
+              message="The groups could not be read."
+              reference={apiErrorReference(groups.error)}
+              onRetry={() => void groups.refetch()}
+            />
           ) : groups.isPending ? (
             // Nothing for 300 ms, then one skeleton line (DR-10.7).
             <LoadingRegion

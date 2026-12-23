@@ -178,8 +178,9 @@ export function GroupChips({ row }: { row: PeopleRow }) {
           className="relative z-10 min-h-11 shrink-0 px-2 xl:min-h-7"
           disabled={membership.recovering}
           onClick={() => void membership.retry()}
+          aria-label="Try again: groups"
         >
-          Retry groups
+          Try again
         </Button>
       ) : null}
     </span>

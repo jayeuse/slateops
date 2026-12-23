@@ -418,7 +418,9 @@ for (const role of ["member", "guest"] as const)
     await expect(
       page.getByText("Jobs is not available to your account.", { exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Retry|Try again/ }),
+    ).toHaveCount(0);
     expect(api.gets).toHaveLength(0);
     expect(api.posts).toHaveLength(0);
   });
@@ -446,7 +448,7 @@ test("unavailable identity never admits Jobs reads or intent prefetch", async ({
   api.restoreIdentity();
   await page
     .getByRole("main")
-    .getByRole("button", { name: "Retry", exact: true })
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
   await expect(page.getByText("Nightly backup", { exact: true })).toBeVisible();
 });
@@ -625,7 +627,7 @@ test("Jobs refusal conceals cached subjects and persists across section remount 
     0,
   );
   await expect(
-    page.getByRole("button", { name: "Retry Jobs", exact: true }),
+    page.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Organization", exact: true }).click();
   const deniedGets = api.gets.length;
@@ -635,7 +637,7 @@ test("Jobs refusal conceals cached subjects and persists across section remount 
   );
   expect(api.gets).toHaveLength(deniedGets);
   api.error(null);
-  await page.getByRole("button", { name: "Retry Jobs", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByText("Nightly backup", { exact: true })).toBeVisible();
   await expect(page.getByText("Private Jobs canary")).toHaveCount(0);
 });
@@ -758,7 +760,7 @@ test("cold Jobs load and retained 503 refresh remain truthful and require explic
   await expect(await retry(page, "Nightly backup")).toBeDisabled();
   await page.keyboard.press("Escape");
   api.error(null);
-  await page.getByRole("button", { name: "Retry Jobs", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(await retry(page, "Nightly backup")).toBeEnabled();
   await page.keyboard.press("Escape");
 });
@@ -883,7 +885,7 @@ test("backup readback failure cannot offer recovery POST until a fresh GET succe
   ).toBeDisabled();
   expect(api.posts).toHaveLength(1);
   api.error(null);
-  await page.getByRole("button", { name: "Retry Jobs", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Check retry result", exact: true }),
   ).toBeEnabled();

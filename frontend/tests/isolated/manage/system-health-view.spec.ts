@@ -682,7 +682,7 @@ test("S5-C3: an older page loads busy, and a failure keeps the rows with Retry a
   inOrder(failed, [
     ">Email has not worked since 9:42 AM today.<",
     ">Older periods could not be loaded.<",
-    "Retry</button>",
+    "Try again</button>",
     ">2e1a0b2c</code>",
   ]);
 });
@@ -693,7 +693,7 @@ test("S5-C3: the timeline's own read shows loading and a failure with Retry and 
   inOrder(failed, [
     ">Last 30 days</h3>",
     ">The last 30 days could not be loaded.<",
-    "Retry</button>",
+    "Try again</button>",
     ">2e1a0b2c</code>",
   ]);
 });

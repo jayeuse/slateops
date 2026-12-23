@@ -345,7 +345,11 @@ test("Organization malformed contact guest shape for admin is unavailable rather
       json: { ...api.workspace, unrelated_metadata: { accepted: true } },
     });
   await page
-    .getByRole("button", { name: "Retry organization settings", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /organization settings/i,
+      exact: true,
+    })
     .click();
   await expect(field(page, "Contact email")).toHaveValue("contact@example.com");
 });

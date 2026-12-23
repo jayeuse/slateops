@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -484,7 +485,7 @@ export default function ManageAudit({
         : dateTimezoneUnavailable
           ? "Wait for the workspace time zone to load."
           : exportQuery.isError
-            ? "Retry the preview first."
+            ? "Load the preview again first."
             : canDownloadExport
               ? null
               : "Wait for the preview to load.";
@@ -834,34 +835,25 @@ export default function ManageAudit({
             />
 
             {optionsQuery.isError && !auditConcealed ? (
-              <Alert
-                role="alert"
-                variant="destructive"
+              <ReadError
+                message="Audit filter options could not be loaded. Try again."
                 reference={apiErrorReference(optionsQuery.error)}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p>Audit filter options could not be loaded. Try again.</p>
-                  <Button
-                    variant="outline"
-                    onClick={() => void optionsQuery.refetch()}
-                  >
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
+                onRetry={() => void optionsQuery.refetch()}
+              />
             ) : null}
             {workspaceQuery.isError ? (
               <Alert role="alert" variant="warning">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p>
-                    Organization date settings could not be loaded. Retry to
+                    Organization date settings could not be loaded. Try again to
                     format dates in your organization’s locale and timezone.
                   </p>
                   <Button
                     variant="outline"
                     onClick={() => void workspaceQuery.refetch()}
+                    aria-label="Try again: date settings"
                   >
-                    Retry date settings
+                    Try again
                   </Button>
                 </div>
               </Alert>
@@ -869,28 +861,21 @@ export default function ManageAudit({
             {notice ? <Alert variant="success">{notice}</Alert> : null}
 
             {listQuery.isError || auditConcealed ? (
-              <Alert
-                role="alert"
-                variant="destructive"
+              <ReadError
+                message={
+                  auditRefused
+                    ? refusalMessage(exportAdmitted)
+                    : auditConcealed
+                      ? "Verifying session access…"
+                      : listErrorMessage(listQuery.error, exportAdmitted)
+                }
                 reference={
                   auditRefused || auditConcealed
                     ? null
                     : apiErrorReference(listQuery.error)
                 }
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p>
-                    {auditRefused
-                      ? refusalMessage(exportAdmitted)
-                      : auditConcealed
-                        ? "Verifying session access…"
-                        : listErrorMessage(listQuery.error, exportAdmitted)}
-                  </p>
-                  <Button variant="outline" onClick={() => void retryAudit()}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
+                onRetry={() => void retryAudit()}
+              />
             ) : (
               <LoadingRegion
                 loading={listQuery.isPending}

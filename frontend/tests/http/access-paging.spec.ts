@@ -282,9 +282,7 @@ test("a refused people continuation conceals selected names until an explicit fr
   await expect(
     sheet.getByRole("button", { name: "Remove Unavailable person" }).first(),
   ).toBeDisabled();
-  await sheet
-    .getByRole("button", { name: "Retry people", exact: true })
-    .click();
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(members).toContainText("Ana Santos");
   expectNoWrites(api);
 });
@@ -321,9 +319,7 @@ test("a people search refusal survives cached search and an older Retry", async 
   await expect(members).not.toContainText("Ana Santos");
   denied = false;
   try {
-    await sheet
-      .getByRole("button", { name: "Retry people", exact: true })
-      .click();
+    await sheet.getByRole("button", { name: "Try again", exact: true }).click();
     await hold.entered;
     await search.fill("");
     await expect(
@@ -335,9 +331,7 @@ test("a people search refusal survives cached search and an older Retry", async 
       "People are unavailable",
     );
     await expect(members).not.toContainText("Ana Santos");
-    await sheet
-      .getByRole("button", { name: "Retry people", exact: true })
-      .click();
+    await sheet.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(members).toContainText("Ana Santos");
     expectNoWrites(api);
   } finally {
@@ -391,9 +385,7 @@ test("a selected-person refusal survives reopening a cached group", async ({
     sheet.getByRole("list", { name: "Members", exact: true }),
   ).not.toContainText("Ana Santos");
   denied = false;
-  await sheet
-    .getByRole("button", { name: "Retry people", exact: true })
-    .click();
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     sheet.getByRole("list", { name: "Members", exact: true }),
   ).toContainText("Ana Santos");

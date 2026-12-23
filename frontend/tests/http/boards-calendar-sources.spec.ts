@@ -226,7 +226,7 @@ test("a failed source read shows in its row as not loaded, and Retry recovers it
     page.getByRole("button", { name: /^Customer account review,/ }).first(),
   ).toBeVisible();
   await rail
-    .getByRole("button", { name: "Retry Quotes · Valid until" })
+    .getByRole("button", { name: "Try again: Quotes · Valid until" })
     .click();
   await expect(
     page.getByRole("button", { name: /^Q-24112 Pacific Rim, Quotes/ }),

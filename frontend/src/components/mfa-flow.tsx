@@ -444,7 +444,7 @@ export function MfaPresentation({
               disabled={flow.pending}
               onClick={() => void flow.refresh()}
             >
-              Retry
+              Try again
             </Button>
           )}
         </Alert>

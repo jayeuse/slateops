@@ -116,7 +116,7 @@ Display words only. Stored values, API fields and URLs stay the same.
 | PG3 | Help: "Shortcuts are off. Turn on Use shortcuts in Account settings › Appearance." |
 | PG4 | "Your shortcut preference could not be loaded. Retry it in Account settings."; "Loading your shortcut preference…" |
 | PG5 | Photo size shows "up to 2 MB"; the limit stays 2 MiB. |
-| PG6 | "The photo may not have saved. Retry to check which photo is saved." |
+| PG6 | "The photo may not have saved. Try again to check which photo is saved." |
 | PG7 | "Profile saved, but the old photo could not be deleted. Ask your administrator to delete it." |
 | PG8 | Start page before preferences load: "Not loaded" (replaced by PG29). |
 | PG9 | "Applied to this page only: this browser cannot keep it." |

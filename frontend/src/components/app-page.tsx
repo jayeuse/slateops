@@ -1047,7 +1047,7 @@ export function AppPage({ children }: AppPageProps) {
           className="min-h-11"
           onClick={retrySessionCheck}
         >
-          Retry
+          Try again
         </Button>
         <Button
           type="button"
@@ -1173,7 +1173,7 @@ export function AppPage({ children }: AppPageProps) {
                 onClick={retrySessionCheck}
                 type="button"
               >
-                Retry
+                Try again
               </button>
             </div>
           )}

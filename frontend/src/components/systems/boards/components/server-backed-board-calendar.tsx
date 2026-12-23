@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authMeOptions,
@@ -14,6 +14,7 @@ import { encodeTemporaryDefinition } from "../../openview/domain/temporary-view"
 import { moduleHref } from "@/components/department-navigation-model";
 import { departmentTone } from "@/lib/sandbox/department-tone";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -795,20 +796,11 @@ export function ServerBackedBoardCalendar({
         {canBrowseArchived &&
         lifecycle.archived.state?.key === lifecycle.archived.key &&
         lifecycle.archived.state.error ? (
-          <Alert
-            variant="destructive"
+          <ReadError
+            message={lifecycle.archived.state.error}
             reference={lifecycle.archived.state.reference}
-          >
-            {lifecycle.archived.state.error}
-            <Button
-              type="button"
-              variant="outline"
-              className="ml-2 min-h-11 xl:min-h-8"
-              onClick={lifecycle.archived.retry}
-            >
-              Retry archived events
-            </Button>
-          </Alert>
+            onRetry={lifecycle.archived.retry}
+          />
         ) : null}
       </div>
     );
@@ -823,7 +815,7 @@ export function ServerBackedBoardCalendar({
     main = (
       <BoardEmpty
         title="Calendar unavailable"
-        description="No events are shown. Retry or ask a board manager to check your access."
+        description="No events are shown. Try again, or ask a board manager to check your access."
       />
     );
   } else {
@@ -883,23 +875,15 @@ export function ServerBackedBoardCalendar({
           primarySlot,
         )}
       {workspaceDateError ? (
-        <Alert variant="destructive" reference={workspaceDateReference}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {workspaceToday
-                ? "Today’s date could not be refreshed. The last loaded date is still in use."
-                : "Could not load today’s date."}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={onRetryWorkspaceDate}
-            >
-              Retry date
-            </Button>
-          </div>
-        </Alert>
+        <ReadError
+          message={
+            workspaceToday
+              ? "Today’s date could not be refreshed. The last loaded date is still in use."
+              : "Could not load today’s date."
+          }
+          reference={workspaceDateReference}
+          onRetry={onRetryWorkspaceDate}
+        />
       ) : null}
       {editor.editorError && !activeDraft ? (
         <Alert variant="destructive" reference={editor.editorReference}>
@@ -912,34 +896,23 @@ export function ServerBackedBoardCalendar({
         </Alert>
       ) : null}
       {accessFailed ? (
-        <Alert variant="destructive" reference={access?.reference}>
-          Could not check edit access. Your unsaved draft is retained.
-          <Button
-            type="button"
-            variant="outline"
-            className="ml-2 min-h-11 xl:min-h-8"
-            onClick={() => setAccessVersion((value) => value + 1)}
-          >
-            Retry access
-          </Button>
-        </Alert>
+        <ReadError
+          message="Could not check edit access. Your unsaved draft is retained."
+          reference={access?.reference}
+          onRetry={() => setAccessVersion((value) => value + 1)}
+        />
       ) : null}
       {show !== "archived" && data.eventsError ? (
-        <Alert variant="destructive" reference={data.eventsReference}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
+        <ReadError
+          message={
+            <>
               {calendarPage ? "Showing the last loaded events. " : ""}
               {data.eventsError}
-            </span>
-            <Button
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={() => data.retry(eventsCalendar)}
-            >
-              <RefreshCw data-icon="inline-start" /> Retry
-            </Button>
-          </div>
-        </Alert>
+            </>
+          }
+          reference={data.eventsReference}
+          onRetry={() => data.retry(eventsCalendar)}
+        />
       ) : null}
       <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:flex-1 min-[90rem]:grid min-[90rem]:grid-cols-[232px_minmax(0,1fr)] min-[90rem]:grid-rows-[minmax(0,1fr)]">
         {wide ? (
@@ -1170,19 +1143,11 @@ function LaterWindow({
   );
   if (data.eventsError)
     return (
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-        <span role="alert" className="text-danger-text">
-          Later events could not be loaded.
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 xl:min-h-8"
-          onClick={() => data.retry(boardEventsCalendarId(boardId))}
-        >
-          Retry later events
-        </Button>
-      </div>
+      <ReadError
+        message="Later events could not be loaded."
+        className="m-3"
+        onRetry={() => data.retry(boardEventsCalendarId(boardId))}
+      />
     );
   if (!data.eventsReady)
     return (

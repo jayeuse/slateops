@@ -188,7 +188,7 @@ test("missing policy fact leaves MFA unavailable until a valid fresh Retry", asy
     dialog.getByRole("button", { name: "Set up authenticator", exact: true }),
   ).toHaveCount(0);
   invalidResponse = false;
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   await expect(dialog.getByRole("note")).toContainText(
     "Set up an authenticator app before the date above.",
