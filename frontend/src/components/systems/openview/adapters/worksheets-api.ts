@@ -7,6 +7,7 @@ import {
   keepRequestId,
 } from "@/lib/api";
 import { requestSessionRecheck } from "@/lib/auth-api";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
 
 // Sheet routes (docs/specs/sheets.md D10). Code says "worksheet"; users read
@@ -209,16 +210,7 @@ export type WorksheetDetail = z.output<typeof detailSchema>;
 const pageSchema = z
   .object({
     items: z.array(summarySchema),
-    pagination: z
-      .object({
-        limit: z.number().int().min(1).max(100),
-        offset: z.number().int().min(0),
-        count: z.number().int().min(0),
-        total: z.number().int().min(0),
-        has_more: z.boolean(),
-        total_is_capped: z.boolean(),
-      })
-      .strict(),
+    pagination: z.object(wirePaginationShape).strict(),
   })
   .strict();
 
@@ -668,11 +660,7 @@ const shareGroupSchema = z
 
 const listPagination = z
   .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
+    ...wirePaginationShape,
     total_is_capped: z.boolean().optional(),
   })
   .strict();

@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiFetch, apiContractError } from "@/lib/api";
 import { pageEndsWithinTotal, wirePageCounts } from "@/lib/list-pagination";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 /** Every kind `/api/search` reads. */
 export const SEARCH_KINDS = [
@@ -44,12 +45,7 @@ const pageSchema = z
     items: z.array(itemSchema),
     pagination: z
       .object({
-        limit: z.number().int().min(1).max(100),
-        offset: z.number().int().nonnegative(),
-        count: z.number().int().nonnegative(),
-        total: z.number().int().nonnegative(),
-        has_more: z.boolean(),
-        total_is_capped: z.boolean(),
+        ...wirePaginationShape,
       })
       .strict(),
   })

@@ -3,6 +3,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
 import { worksheetKeys } from "./worksheet-queries";
 import { worksheetRowSchema } from "./worksheets-api";
@@ -51,11 +52,7 @@ const pageSchema = z
     items: z.array(appearanceSchema),
     pagination: z
       .object({
-        limit: z.number().int().min(1).max(100),
-        offset: z.number().int().min(0),
-        count: z.number().int().min(0),
-        total: z.number().int().min(0),
-        has_more: z.boolean(),
+        ...wirePaginationShape,
         total_is_capped: z.boolean().optional(),
       })
       .strict(),

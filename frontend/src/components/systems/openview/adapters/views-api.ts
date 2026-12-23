@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, apiFetch, apiContractError } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import { openViewReadFetch } from "./openview-access";
 import {
   archiveSchema,
@@ -62,14 +63,6 @@ export type OpenViewAssignableUser = z.output<typeof assignableUserSchema>;
 
 function pageQuery(options: { limit?: number; offset?: number } = {}) {
   return pageRequestSchema.parse(options);
-}
-
-function queryString(values: Record<string, string | number>): string {
-  const parameters = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) {
-    parameters.set(key, String(value));
-  }
-  return parameters.toString();
 }
 
 export async function listOpenViewDataSources(

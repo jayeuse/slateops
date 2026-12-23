@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const timeoutChoices = {
   "15 minutes": 15,
@@ -314,12 +315,8 @@ const adminSessionSchema = z.object({
 const adminSessionsSchema = z.object({
   items: z.array(adminSessionSchema),
   pagination: z.object({
+    ...wirePaginationShape,
     limit: z.number().int().positive(),
-    offset: z.number().int().nonnegative(),
-    count: z.number().int().nonnegative(),
-    total: z.number().int().nonnegative(),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
   }),
 });
 export type AccessAdminSession = z.output<typeof adminSessionSchema>;

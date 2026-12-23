@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiFetch, apiFetchWithMetadata, apiContractError } from "@/lib/api";
 import { hasMoreAgreesWithTotal, wirePageCounts } from "@/lib/list-pagination";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const uuid = z
   .string()
@@ -59,12 +60,7 @@ const jobSchema = z
 const pageSchema = z.strictObject({
   items: z.array(jobSchema),
   pagination: z.strictObject({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().nonnegative(),
-    count: z.number().int().nonnegative(),
-    total: z.number().int().nonnegative(),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
+    ...wirePaginationShape,
   }),
 });
 const querySchema = z.strictObject({

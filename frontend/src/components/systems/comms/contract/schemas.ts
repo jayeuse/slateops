@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
+
 // S01 contract-first definitions. These do not authorize requests or implement
 // a transport; FastAPI must derive the actor and re-check the bound organization.
 const uuid = z.uuid();
@@ -483,12 +485,7 @@ export function pageSchema<Item extends z.ZodType>(item: Item) {
   return z.strictObject({
     items: z.array(item),
     pagination: z.strictObject({
-      limit: z.number().int().min(1).max(100),
-      offset: watermark,
-      count: watermark,
-      total: watermark,
-      has_more: z.boolean(),
-      total_is_capped: z.boolean(),
+      ...wirePaginationShape,
     }),
   });
 }

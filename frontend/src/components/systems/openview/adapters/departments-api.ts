@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const uuid = z.string().uuid();
 const timestamp = z.iso.datetime({ offset: true });
@@ -18,16 +19,7 @@ const departmentSchema = z
 const pageSchema = z
   .object({
     items: z.array(departmentSchema),
-    pagination: z
-      .object({
-        limit: z.number().int().min(1).max(100),
-        offset: z.number().int().min(0),
-        count: z.number().int().min(0),
-        total: z.number().int().min(0),
-        has_more: z.boolean(),
-        total_is_capped: z.boolean(),
-      })
-      .strict(),
+    pagination: z.object(wirePaginationShape).strict(),
   })
   .strict()
   .refine(({ items, pagination }) => items.length === pagination.count);
