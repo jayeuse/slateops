@@ -50,7 +50,7 @@ Counts are places / files in `frontend/src`, from searches on the PR #163 branch
 | F13 | Sandbox code in two folders that import each other | 12 files, about 5,000 lines | `systems/sandbox/canvas/`; `DepartmentMark` goes to `shared` | Low | 11 |
 | F14 | Automation editor frame: discard, stale version, start cards | 3 editors of about 1,500 to 1,600 lines | `AutomationEditorShell`, `StartCards` | Medium | 12 |
 | F15 | File upload, check, download logic | 2 copies, about 250 lines | `useManagedFiles` | Medium | 13 |
-| F16 | Table plus phone list plus pages | 5 screens | `DataTableCard` | Medium | 14 |
+| F16 | Table plus phone list plus pages | 5 screens | `ui/data-table.tsx`, for the parts that match | Medium | 14 |
 | F17 | Menu item height: the default is 32px, and most items add the 44px touch size by hand | 104 items / 38; about 80 set a height | the default in `ui/dropdown-menu.tsx` | Low | 15 |
 | F18 | Button size set by class | about 888 / 238 | decide after a measured census | **High** | 16 |
 | F19 | Two select components, both a native `<select>` | `Select` 61 / 19, `NativeSelect` 117 / 52 | `NativeSelect` | High | after 16 |
@@ -109,7 +109,7 @@ F10 deletes `compactId`, `SkeletonField`, `SkeletonKpi`, `SkeletonWell`, `Skelet
 |---|---|---|
 | 15 | Menu item height default (F17), owner `ui/menu-item.ts` | #179 |
 | 16 | Census of rendered control sizes. The result is a separate proposal for F18 and F19 | Approved, no product code changes |
-| 14 | One table card for People, Groups, Security, Audit and Jobs. Only the parts that match are shared | Approved |
+| 14 | Shared table parts for People, Groups, Security, Audit and Jobs, owner `ui/data-table.tsx`: the card, the header and the desktop rows. Phone rows, empty states and the place of a read error differ on purpose and stay in their screens | #180 |
 | 12 | Automation editor frame | Approved |
 | 10 | Move shared parts out of Access; break the `shared` and OpenView cycle | Later, not approved |
 | 11 | One home for the Sandbox canvas | Later, not approved |

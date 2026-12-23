@@ -465,6 +465,81 @@ test("a short Activity list fills the Audit page with its pager at the bottom", 
   await expectNoPageScroll(page);
 });
 
+test("the Activity and Jobs table headers stay in view and keep focused rows clear when scrolled at 1440 by 900", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageBackups(page);
+  await mockAudit(page, 30);
+  await mockJobs(page, reportRows);
+  await openSection(page, sections[2]);
+  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
+  const auditTable = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(auditTable.getByRole("row")).toHaveCount(26);
+  const auditSticky = await auditTable.evaluate((table) => {
+    const area = table.closest(".manage-scroll")!;
+    const head = table.querySelector("thead")!;
+    area.scrollTop = area.scrollHeight;
+    return {
+      overflows: area.scrollHeight > area.clientHeight,
+      scrolled: area.scrollTop,
+      headTop: head.getBoundingClientRect().top,
+      areaTop: area.getBoundingClientRect().top,
+    };
+  });
+  expect(auditSticky.overflows).toBe(true);
+  expect(auditSticky.scrolled).toBeGreaterThan(0);
+  expect(
+    Math.abs(auditSticky.headTop - auditSticky.areaTop),
+  ).toBeLessThanOrEqual(1);
+  // Keyboard focus never lands under the sticky Activity header.
+  const rowButtons = auditTable.locator("tbody button");
+  await expect(rowButtons).toHaveCount(25);
+  await rowButtons.last().focus();
+  const hidden: string[] = [];
+  for (let step = 0; step < 24; step += 1) {
+    await page.keyboard.press("Shift+Tab");
+    const state = await page.evaluate(() => {
+      const focused = document.activeElement;
+      const head = document
+        .querySelector('table[aria-label="Activity history table"] thead')
+        ?.getBoundingClientRect();
+      const row = focused?.closest("tr")?.getBoundingClientRect();
+      return {
+        name: focused?.getAttribute("aria-label") ?? "",
+        covered: row && head ? row.top < head.bottom - 0.5 : false,
+      };
+    });
+    if (state.covered) hidden.push(state.name);
+  }
+  expect(hidden).toEqual([]);
+
+  // The shared rule keeps the Jobs header pinned too.
+  await openSection(page, sections[3]);
+  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
+  const jobsTable = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(jobsTable.getByRole("row")).toHaveCount(26);
+  const jobsSticky = await jobsTable.evaluate((table) => {
+    const area = table.closest(".manage-scroll")!;
+    const head = table.querySelector("thead")!;
+    area.scrollTop = area.scrollHeight;
+    return {
+      overflows: area.scrollHeight > area.clientHeight,
+      scrolled: area.scrollTop,
+      headTop: head.getBoundingClientRect().top,
+      areaTop: area.getBoundingClientRect().top,
+    };
+  });
+  expect(jobsSticky.overflows).toBe(true);
+  expect(jobsSticky.scrolled).toBeGreaterThan(0);
+  expect(Math.abs(jobsSticky.headTop - jobsSticky.areaTop)).toBeLessThanOrEqual(
+    1,
+  );
+});
+
 test("the Activity table frame does not move when its rows arrive", async ({
   page,
 }) => {

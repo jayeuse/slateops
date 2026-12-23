@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Settings2, UserRoundPlus, UsersRound } from "lucide-react";
@@ -22,13 +16,10 @@ import {
 } from "@/components/ui/empty";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableCard,
+  type DataTableColumn,
+} from "@/components/ui/data-table";
 import {
   DEFAULT_TABLE_PAGE_SIZE,
   TablePagination,
@@ -151,15 +142,10 @@ function subscribeQuery(media: string) {
 const subscribeFull = subscribeQuery(fullQuery);
 const subscribeWide = subscribeQuery(wideQuery);
 
-type Column = {
-  id: string;
-  header: string;
-  /** A fixed width from the Tailwind scale; the Person column takes the rest. */
-  width?: string;
+type Column = DataTableColumn<PeopleRow> & {
   full?: boolean;
   /** Shown only from 1440px. */
   wide?: boolean;
-  cell: (row: PeopleRow) => ReactNode;
 };
 
 function OpenPerson({
@@ -521,47 +507,19 @@ export function PeopleView() {
             </EmptyContent>
           </Empty>
         ) : (
-          <div className="access-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+          <DataTableCard className="access-fill">
             <div className="access-fill access-scroll-table hidden md:block">
-              <Table aria-label="People" className="table-fixed">
-                <colgroup>
-                  {columns.map((column) => (
-                    <col key={column.id} className={column.width} />
-                  ))}
-                </colgroup>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    {columns.map((column) => (
-                      <TableHead
-                        key={column.id}
-                        className="text-muted-foreground h-9 px-3 text-xs"
-                      >
-                        {column.header}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {page.items.map((row) => (
-                    <TableRow
-                      key={row.user.id}
-                      data-state={
-                        row.user.id === selectedId ? "selected" : undefined
-                      }
-                      className={cn(openRowClassName, tintRowClassName, "h-10")}
-                    >
-                      {columns.map((column) => (
-                        <TableCell
-                          key={column.id}
-                          className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
-                        >
-                          {column.cell(row)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <DataTable
+                label="People"
+                columns={columns}
+                rows={page.items}
+                rowKey={(row) => row.user.id}
+                rowProps={(row) => ({
+                  "data-state":
+                    row.user.id === selectedId ? "selected" : undefined,
+                  className: cn(openRowClassName, tintRowClassName),
+                })}
+              />
             </div>
             <ul
               aria-label="People"
@@ -605,7 +563,7 @@ export function PeopleView() {
                 setPageIndex(0);
               }}
             />
-          </div>
+          </DataTableCard>
         )}
       </LoadingRegion>
 

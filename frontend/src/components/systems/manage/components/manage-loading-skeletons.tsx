@@ -2,6 +2,10 @@
 
 import type { ReactNode } from "react";
 
+import {
+  DataTableCard,
+  dataTableHeadClassName,
+} from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonBadge,
@@ -72,7 +76,7 @@ export function ManageHeadlineSkeleton({
  */
 export function AuditActivitySkeleton({ rows = 10 }: { rows?: number }) {
   return (
-    <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+    <DataTableCard className="manage-fill">
       <div className="hidden xl:block">
         <Table aria-label="Activity history table" className="table-fixed">
           <colgroup>
@@ -84,10 +88,7 @@ export function AuditActivitySkeleton({ rows = 10 }: { rows?: number }) {
           <TableHeader className="bg-card sticky top-0 z-10">
             <TableRow className="hover:bg-transparent">
               {["When", "Person", "What happened", "Area"].map((head) => (
-                <TableHead
-                  key={head}
-                  className="text-muted-foreground h-9 px-3 text-xs"
-                >
+                <TableHead key={head} className={dataTableHeadClassName}>
                   {head}
                 </TableHead>
               ))}
@@ -140,7 +141,7 @@ export function AuditActivitySkeleton({ rows = 10 }: { rows?: number }) {
           </li>
         ))}
       </ul>
-    </div>
+    </DataTableCard>
   );
 }
 
@@ -166,10 +167,7 @@ export function JobsListSkeleton({ rows = 10 }: { rows?: number }) {
           <TableHeader className="bg-card sticky top-0 z-10">
             <TableRow className="hover:bg-transparent">
               {["State", "Job", "Subject", "When", "Attempts"].map((head) => (
-                <TableHead
-                  key={head}
-                  className="text-muted-foreground h-9 px-3 text-xs"
-                >
+                <TableHead key={head} className={dataTableHeadClassName}>
                   {head}
                 </TableHead>
               ))}

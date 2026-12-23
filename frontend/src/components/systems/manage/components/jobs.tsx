@@ -20,6 +20,7 @@ import { formatWorkspaceDateTime } from "@/lib/date-time";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DataTableCard } from "@/components/ui/data-table";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -381,7 +382,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
           onRefresh={() => void freshRead()}
         />
       </div>
-      <div className="bg-card border-card-edge shadow-card manage-fill rounded-container flex min-w-0 flex-col overflow-clip border">
+      <DataTableCard className="manage-fill overflow-clip">
         {error ? (
           <ReadError
             message={error.message}
@@ -392,9 +393,9 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
             className="m-3 w-auto"
           />
         ) : null}
-        {/* From 1280px this is the one part that scrolls; the table header
-            stays in view because the table itself does not scroll. */}
-        <div className="manage-scroll min-w-0 xl:[&>[data-slot=loading-region]_[data-slot=table-container]]:overflow-visible">
+        {/* From 1280px this is the one part that scrolls; globals.css keeps
+            the table header pinned to it. */}
+        <div className="manage-scroll min-w-0">
           <LoadingRegion
             loading={
               !denied && (readBusy || query.isPending) && rows.length === 0
@@ -442,7 +443,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
             className="shrink-0 px-3 py-2 lg:py-2"
           />
         ) : null}
-      </div>
+      </DataTableCard>
     </section>
   );
 }

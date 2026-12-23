@@ -6,6 +6,7 @@ import { MoreHorizontal, RotateCcw } from "lucide-react";
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
+import { dataTableHeadClassName } from "@/components/ui/data-table";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -138,7 +139,6 @@ function RowMenu({
   );
 }
 
-const headClassName = "text-muted-foreground h-9 px-3 text-xs";
 const cellClassName = "h-10 px-3 py-0";
 
 /**
@@ -218,7 +218,7 @@ export function JobsRows({
       <TableHeader className="bg-card sticky top-0 z-10">
         <TableRow className="hover:bg-transparent">
           {["State", "Job", "Subject", "When", "Attempts"].map((head) => (
-            <TableHead key={head} className={headClassName}>
+            <TableHead key={head} className={dataTableHeadClassName}>
               {head}
             </TableHead>
           ))}
