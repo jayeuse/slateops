@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DialogCloseButton } from "@/components/ui/dialog";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { useErrorText } from "@/lib/use-error-text";
 import {
   Sheet,
   SheetContent,
@@ -161,7 +163,7 @@ export default function SheetHistoryPanel({
   const [entries, setEntries] = useState<WorksheetRevision[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useErrorText();
   const [attempt, setAttempt] = useState(0);
   const [offset, setOffset] = useState(0);
 
@@ -173,14 +175,14 @@ export default function SheetHistoryPanel({
           offset === 0 ? page.items : [...(current ?? []), ...page.items],
         );
         setHasMore(page.hasMore);
-        setFailed(false);
+        setFailure(null);
         setLoading(false);
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 404) onGone();
         else {
-          setFailed(true);
+          setFailure("The history could not be loaded.", error);
           setLoading(false);
         }
       },
@@ -226,12 +228,15 @@ export default function SheetHistoryPanel({
             ))}
           </ul>
         ) : null}
-        {failed ? (
+        {failure ? (
           <div
             role="alert"
             className="text-danger-text flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
           >
-            The history could not be loaded.
+            <span>
+              {failure.message}
+              <ErrorReference id={failure.reference} />
+            </span>
             <Button
               variant="outline"
               className="min-h-11 xl:h-8 xl:min-h-8"
@@ -244,7 +249,7 @@ export default function SheetHistoryPanel({
             </Button>
           </div>
         ) : null}
-        {hasMore && !failed ? (
+        {hasMore && !failure ? (
           <Button
             variant="outline"
             className="min-h-11 xl:h-8 xl:min-h-8"

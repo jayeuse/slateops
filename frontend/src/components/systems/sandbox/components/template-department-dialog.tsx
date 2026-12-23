@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog-frame";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
+import type { ApiErrorText } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { departmentNameReason } from "../domain/create-checks";
 import { uid, type Design } from "../domain/model";
@@ -137,7 +138,7 @@ function TemplateDepartmentBody({
   const setupDefault = useDepartmentSetupDefault();
   // The name follows the choice until the administrator types in it.
   const [typedName, setTypedName] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ApiErrorText | null>(null);
   const adding = useRef(false);
   const department = DEPARTMENTS.find((item) => item.key === key)!;
   const prefill = templateDepartmentName(design, department.name);
@@ -169,7 +170,7 @@ function TemplateDepartmentBody({
       adding.current = false;
     }
     if (!result.ok) {
-      setFailure(result.error);
+      setFailure({ message: result.error, reference: result.reference });
       return;
     }
     onAdded(ids[0]!);
@@ -187,7 +188,8 @@ function TemplateDepartmentBody({
       }
       limitReason={templateDepartmentLimitReason(design, department)}
       holdReason={holdReason}
-      failure={failure}
+      failure={failure?.message ?? null}
+      failureReference={failure?.reference}
       onChoose={(next) => {
         setKey(next);
         setFailure(null);
@@ -218,6 +220,8 @@ export type TemplateDepartmentFormProps = {
   holdReason: string | null;
   /** Why the last add failed. */
   failure: string | null;
+  /** The failed request's ID when the save reached the server. */
+  failureReference?: string | null;
   onChoose: (key: string) => void;
   onNameChange: (name: string) => void;
   onAdd: () => void;
@@ -238,6 +242,7 @@ export function TemplateDepartmentForm({
   limitReason,
   holdReason,
   failure,
+  failureReference,
   onChoose,
   onNameChange,
   onAdd,
@@ -429,7 +434,11 @@ export function TemplateDepartmentForm({
       </div>
       <DialogFrameFooter>
         {failure ? (
-          <Alert role="alert" variant="destructive">
+          <Alert
+            role="alert"
+            variant="destructive"
+            reference={failureReference}
+          >
             {failure}
           </Alert>
         ) : null}

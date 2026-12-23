@@ -33,6 +33,7 @@ import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { RecordFilesPanel } from "@/components/systems/openview/components/record-files-panel";
 import { RecordLinksPanel } from "@/components/systems/openview/components/record-links-panel";
 import { ReadError } from "@/components/ui/read-error";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   SkeletonFieldRow,
@@ -128,6 +129,8 @@ type LiveRecordInspectorProps = {
   recordErrorReference: string | undefined;
   inspectionLoading: boolean;
   inspectionError: string;
+  /** The failed request's ID, for the error code. */
+  inspectionErrorReference?: string | null;
   fields: readonly OpenViewDataSourceField[];
   onRetryRecord: () => void;
   /**
@@ -256,6 +259,7 @@ export function LiveRecordInspector({
   recordErrorReference,
   inspectionLoading,
   inspectionError,
+  inspectionErrorReference,
   fields,
   onRetryRecord,
   controls,
@@ -385,6 +389,7 @@ export function LiveRecordInspector({
       {inspectionError ? (
         <p role="alert" className="text-destructive px-5 pt-3 text-sm">
           {inspectionError}
+          <ErrorReference id={inspectionErrorReference} />
         </p>
       ) : null}
     </>

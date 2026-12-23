@@ -16,9 +16,15 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Switch } from "@/components/ui/switch";
-import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isEditionRefusal,
+  type ApiErrorText,
+} from "@/lib/api-errors";
+import { useErrorText } from "@/lib/use-error-text";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import {
   deleteModuleAutomation,
@@ -158,7 +164,7 @@ export type ModuleRulesSectionProps = {
   editionRequired?: boolean;
   region?: WorkspaceRegion;
   togglingRuleIds?: ReadonlySet<string>;
-  toggleErrorByRuleId?: Readonly<Record<string, string>>;
+  toggleErrorByRuleId?: Readonly<Record<string, ApiErrorText>>;
   onRetry: () => void;
   onAdd: (trigger: HTMLElement | null) => void;
   onEdit: (rule: ModuleAutomation, trigger: HTMLElement | null) => void;
@@ -314,7 +320,8 @@ export function ModuleRulesSection({
                             role="status"
                             className="text-danger-text text-xs wrap-anywhere"
                           >
-                            {toggleError}
+                            {toggleError.message}
+                            <ErrorReference id={toggleError.reference} />
                           </p>
                         ) : null}
                       </div>
@@ -385,6 +392,7 @@ function RuleDeleteContent({
   ruleName,
   moduleName,
   error,
+  errorReference,
   deleting,
   onCancel,
   onConfirm,
@@ -392,6 +400,7 @@ function RuleDeleteContent({
   ruleName: string;
   moduleName: string;
   error: string | null;
+  errorReference?: string | null;
   deleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -406,7 +415,7 @@ function RuleDeleteContent({
         </AlertDialogDescription>
       </AlertDialogHeader>
       {error ? (
-        <Alert role="alert" variant="destructive">
+        <Alert role="alert" variant="destructive" reference={errorReference}>
           {error}
         </Alert>
       ) : null}
@@ -453,7 +462,7 @@ export function RuleDeleteDialog({
   returnFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 }) {
   const [trackedId, setTrackedId] = useState<string | null>(rule?.id ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorText();
   const [deleting, setDeleting] = useState(false);
   const [deletedMessage, setDeletedMessage] = useState<string | null>(null);
   const deleteLock = useRef(false);
@@ -476,8 +485,8 @@ export function RuleDeleteDialog({
       const statusMessage = `${rule.name} deleted.`;
       setDeletedMessage(statusMessage);
       onDeleted(rule, statusMessage);
-    } catch {
-      setError(`${rule.name} could not be deleted. Try again.`);
+    } catch (caught) {
+      setError(`${rule.name} could not be deleted. Try again.`, caught);
     } finally {
       deleteLock.current = false;
       setDeleting(false);
@@ -501,7 +510,8 @@ export function RuleDeleteDialog({
             <RuleDeleteContent
               ruleName={rule.name}
               moduleName={moduleName}
-              error={error}
+              error={error?.message ?? null}
+              errorReference={error?.reference}
               deleting={deleting}
               onCancel={() => {
                 if (!deleting) onClose();

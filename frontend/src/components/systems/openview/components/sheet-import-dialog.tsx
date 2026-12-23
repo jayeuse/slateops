@@ -1,6 +1,7 @@
 "use client";
 
 import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
+import { useErrorText } from "@/lib/use-error-text";
 import {
   useEffect,
   useId,
@@ -204,6 +205,7 @@ type Written =
       words: string;
       emptied: number;
       sheetId: string;
+      reference?: string;
     }
   | {
       kind: "unknown";
@@ -221,7 +223,7 @@ type Written =
       sheetId: string;
     }
   // The create's answer was lost: the sheet may or may not exist (N11).
-  | { kind: "lost-create" };
+  | { kind: "lost-create"; reference?: string };
 
 /** Why the new sheet was not made, in the reader's words. */
 function createFailure(error: ApiError, onModule: boolean): string {
@@ -289,7 +291,7 @@ export default function SheetImportDialog({
   const reads = useRef(0);
   const [source, setSource] = useState<Source | null>(null);
   const [reading, setReading] = useState(false);
-  const [readError, setReadError] = useState<string | null>(null);
+  const [readError, setReadError] = useErrorText();
   const [headerRow, setHeaderRow] = useState(0);
   // Per file column: a sheet column key (existing sheet) or a type (new
   // sheet); "" is Not added.
@@ -400,7 +402,10 @@ export default function SheetImportDialog({
       kind = importFileKind(file);
     } catch (error) {
       setSource(null);
-      setReadError(readFailure(error));
+      setReadError(
+        readFailure(error),
+        error instanceof ApiError && error.status !== 403 ? error : undefined,
+      );
       return;
     }
     setReading(true);
@@ -445,7 +450,10 @@ export default function SheetImportDialog({
       // Another tab of the same file that cannot be read keeps the file
       // and its tabs, so the person can choose again.
       if (!(source && source.file === file)) setSource(null);
-      setReadError(readFailure(error));
+      setReadError(
+        readFailure(error),
+        error instanceof ApiError && error.status !== 403 ? error : undefined,
+      );
     } finally {
       if (asked === reads.current) setReading(false);
     }
@@ -732,10 +740,17 @@ export default function SheetImportDialog({
       } catch (error) {
         setProgress(null);
         if (error instanceof ApiError && error.status < 500)
-          setReadError(createFailure(error, target.anchor.kind === "module"));
+          setReadError(
+            createFailure(error, target.anchor.kind === "module"),
+            error.status === 403 || error.status === 409 ? undefined : error,
+          );
         // A lost answer or a server failure: the sheet may exist, so no
         // retry is offered.
-        else setWritten({ kind: "lost-create" });
+        else
+          setWritten({
+            kind: "lost-create",
+            reference: apiErrorReference(error),
+          });
         return;
       }
       // The server may give the columns new keys; they keep their order.
@@ -819,6 +834,10 @@ export default function SheetImportDialog({
                 words: batchFailure(error, sheetTitle, keyNames),
                 emptied,
                 sheetId,
+                reference:
+                  error.status === 403 || error.code === "structure_changed"
+                    ? undefined
+                    : apiErrorReference(error),
               }
             : {
                 kind: "unknown",
@@ -1023,7 +1042,9 @@ export default function SheetImportDialog({
                 </div>
               ) : null}
               {readError ? (
-                <Alert variant="destructive">{readError}</Alert>
+                <Alert variant="destructive" reference={readError.reference}>
+                  {readError.message}
+                </Alert>
               ) : null}
               {calendar.isError ? (
                 <ReadError
@@ -1447,6 +1468,11 @@ export default function SheetImportDialog({
           {written ? (
             <Alert
               variant={written.kind === "done" ? "success" : "destructive"}
+              reference={
+                written.kind === "partial" || written.kind === "lost-create"
+                  ? written.reference
+                  : undefined
+              }
             >
               {written.kind === "lost-create"
                 ? "The sheet may have been created. Check My sheets before you try again."

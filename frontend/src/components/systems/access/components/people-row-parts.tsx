@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { cn } from "@/lib/utils";
@@ -166,8 +167,9 @@ export function GroupChips({ row }: { row: PeopleRow }) {
         </span>
       ) : null}
       {membership.error ? (
-        <span role="alert" className="text-muted-foreground truncate">
-          {membership.error}
+        <span role="alert" className="text-muted-foreground min-w-0">
+          <span className="block truncate">{membership.error}</span>
+          <ErrorReference id={membership.reference} />
         </span>
       ) : null}
       {membership.retryFirstPage ? (

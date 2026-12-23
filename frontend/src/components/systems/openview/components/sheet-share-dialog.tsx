@@ -19,8 +19,10 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ApiError } from "@/lib/api";
+import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
 
 import {
   worksheetKeys,
@@ -65,18 +67,39 @@ function initials(name: string) {
 }
 
 /** A refused share change in the owner's words; never the server's. */
-function refusal(error: unknown, name: string): string {
+function refusal(error: unknown, name: string): ApiErrorText {
   if (error instanceof ApiError) {
     if (error.code === "guest_view_only")
-      return `${name} is a guest and can only get View. Share again to give View.`;
-    if (error.code === "share_exists") return `${name} already has access.`;
+      return {
+        message: `${name} is a guest and can only get View. Share again to give View.`,
+        reference: undefined,
+      };
+    if (error.code === "share_exists")
+      return {
+        message: `${name} already has access.`,
+        reference: undefined,
+      };
     if (error.code === "share_target_not_found")
-      return "This person or group is no longer available. Choose someone else.";
+      return {
+        message:
+          "This person or group is no longer available. Choose someone else.",
+        reference: undefined,
+      };
     if (error.code === "worksheet_open")
-      return "This sheet is open now, so nobody can share it.";
-    if (error.status === 403) return "Only the owner can share this sheet.";
+      return {
+        message: "This sheet is open now, so nobody can share it.",
+        reference: undefined,
+      };
+    if (error.status === 403)
+      return {
+        message: "Only the owner can share this sheet.",
+        reference: undefined,
+      };
   }
-  return "The change could not be saved. Try again.";
+  return {
+    message: "The change could not be saved. Try again.",
+    reference: apiErrorReference(error),
+  };
 }
 
 function Avatar({ group, name }: { group: boolean; name: string }) {
@@ -107,7 +130,7 @@ export default function SheetShareDialog({
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [level, setLevel] = useState<Level>("view");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ApiErrorText | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(
       () => setSearch(typed.trim()),
@@ -240,6 +263,11 @@ export default function SheetShareDialog({
                   ? "People and groups could not be listed."
                   : undefined
               }
+              reference={
+                candidates.isError
+                  ? apiErrorReference(candidates.error)
+                  : undefined
+              }
               onRetry={() => void candidates.refetch()}
               onValueChange={(value) => {
                 const option = options.find((item) => item.value === value);
@@ -293,7 +321,8 @@ export default function SheetShareDialog({
         </div>
         {error ? (
           <p role="alert" className="text-danger-text text-sm">
-            {error}
+            {error.message}
+            <ErrorReference id={error.reference} />
           </p>
         ) : null}
         <ul
@@ -376,7 +405,10 @@ export default function SheetShareDialog({
             role="alert"
             className="text-danger-text flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
           >
-            The people with access could not be listed.
+            <span>
+              The people with access could not be listed.
+              <ErrorReference id={apiErrorReference(shares.error)} />
+            </span>
             <Button
               variant="outline"
               className="min-h-11 xl:h-8 xl:min-h-8"

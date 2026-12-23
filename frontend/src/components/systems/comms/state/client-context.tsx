@@ -66,6 +66,8 @@ export type CommsClientState = {
   requestCatalog?: () => void;
   retryCatalog?: () => void;
   catalogStatus?: "idle" | "loading" | "error" | "ready";
+  /** The failed catalog read's request ID (D1.6). */
+  catalogReference?: string;
   /** Loads the readable department names when no category has asked for them yet. */
   requestDepartments?: () => void;
   departmentsStatus?: "loading" | "error" | "ready";
@@ -345,6 +347,10 @@ function OwnedClient({
             : catalog.data
               ? "ready"
               : "loading",
+        catalogReference:
+          catalogRequested && catalog.isError
+            ? apiErrorReference(catalog.error)
+            : undefined,
       }}
     >
       {children}

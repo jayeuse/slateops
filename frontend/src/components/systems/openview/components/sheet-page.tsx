@@ -42,6 +42,7 @@ import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { subscribeWorkspaceInvalidations } from "@/components/systems/shared/adapters/invalidation-events";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
 
 import {
@@ -331,7 +332,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
   const sequence = useRef(0);
   const range = useRef<[number, number]>([0, 0]);
   const [conflict, setConflict] = useState<SheetConflict | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useErrorText();
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   const [savingCount, setSavingCount] = useState(0);
   const [deleting, setDeleting] = useState<{
@@ -427,13 +428,20 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
       const columnName =
         columns.find((item) => item.key === detailKey)?.name ??
         conflictOf.columnName;
+      const isPermissionRefusal =
+        error instanceof ApiError && error.status === 403;
+      const isValidationRefusal =
+        error instanceof ApiError && error.status === 422;
       const message = `${columnName}: ${
-        error instanceof ApiError &&
-        (error.status === 403 || error.status === 422)
+        isPermissionRefusal || isValidationRefusal
           ? error.message
           : "The change could not be saved. Try again."
       }`;
-      if (from === "grid") setSaveError(message);
+      if (from === "grid")
+        setSaveError(
+          message,
+          isPermissionRefusal || isValidationRefusal ? undefined : error,
+        );
       return { outcome: "refused", message };
     } finally {
       setSavingCount((value) => value - 1);
@@ -478,8 +486,8 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
       setSearch("");
       setSort(null);
       setGeneration((value) => value + 1);
-    } catch {
-      setSaveError("The row could not be added. Try again.");
+    } catch (error) {
+      setSaveError("The row could not be added. Try again.", error);
     }
   };
 
@@ -495,7 +503,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         setSaveError(ROW_GONE);
         setGeneration((value) => value + 1);
       } else if (isSheetGone(error)) markGone();
-      else setSaveError("The row could not be deleted. Try again.");
+      else setSaveError("The row could not be deleted. Try again.", error);
     }
   };
 
@@ -883,9 +891,10 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
       {saveError ? (
         <Alert
           variant="destructive"
+          reference={saveError.reference}
           className="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
-          <p className="min-w-0 flex-1">{saveError}</p>
+          <p className="min-w-0 flex-1">{saveError.message}</p>
           <Button
             variant="ghost"
             className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"

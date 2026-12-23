@@ -3,6 +3,8 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { apiErrorReference } from "@/lib/api-errors";
 import {
   Field,
   FieldDescription,
@@ -110,6 +112,7 @@ export function ChartFilterControls({
             <div className="flex flex-wrap items-center gap-2">
               <p role="alert" className="text-destructive text-sm">
                 Eligible people could not be loaded.
+                <ErrorReference id={apiErrorReference(assignableUsers.error)} />
               </p>
               <Button
                 type="button"

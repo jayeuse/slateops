@@ -16,6 +16,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { useErrorText } from "@/lib/use-error-text";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -1424,6 +1426,7 @@ export type GuardDeleteContentProps = {
   guardName: string;
   moduleName: string;
   error: string | null;
+  errorReference?: string | null;
   deleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1435,6 +1438,7 @@ export function GuardDeleteContent({
   guardName,
   moduleName,
   error,
+  errorReference,
   deleting,
   onCancel,
   onConfirm,
@@ -1465,7 +1469,10 @@ export function GuardDeleteContent({
           className="text-danger-text mt-3 flex items-start gap-2 text-xs"
         >
           <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>{error}</span>
+          <span>
+            {error}
+            <ErrorReference id={errorReference} />
+          </span>
         </p>
       ) : null}
 
@@ -1512,7 +1519,7 @@ export function GuardDeleteDialog({
   returnFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 }) {
   const [trackedId, setTrackedId] = useState<string | null>(guard?.id ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorText();
   const [deleting, setDeleting] = useState(false);
   const [deletedMessage, setDeletedMessage] = useState<string | null>(null);
   const deleteLock = useRef(false);
@@ -1535,8 +1542,8 @@ export function GuardDeleteDialog({
       const statusMessage = `${guard.name} deleted.`;
       setDeletedMessage(statusMessage);
       onDeleted(guard, statusMessage);
-    } catch {
-      setError(`${guard.name} could not be deleted. Try again.`);
+    } catch (caught) {
+      setError(`${guard.name} could not be deleted. Try again.`, caught);
     } finally {
       deleteLock.current = false;
       setDeleting(false);
@@ -1560,7 +1567,8 @@ export function GuardDeleteDialog({
             <GuardDeleteContent
               guardName={guard.name}
               moduleName={moduleName}
-              error={error}
+              error={error?.message ?? null}
+              errorReference={error?.reference}
               deleting={deleting}
               onCancel={() => {
                 if (!deleting) onClose();

@@ -5,6 +5,7 @@ import { CheckCircle2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SheetDescription } from "@/components/ui/sheet";
+import { useErrorText } from "@/lib/use-error-text";
 import {
   createDepartmentLink,
   getDepartmentLinkRefusal,
@@ -60,6 +61,7 @@ export type CalculatedLinkEditorBodyProps = {
   /** Name of the module that will hold the link. */
   ownerName: string;
   formError: string | null;
+  formErrorReference?: string | null;
   saving: boolean;
   onCancel: () => void;
   onSubmit: () => void;
@@ -86,6 +88,7 @@ export function CalculatedLinkEditorBody({
   autoName,
   ownerName,
   formError,
+  formErrorReference,
   saving,
   onCancel,
   onSubmit,
@@ -157,6 +160,7 @@ export function CalculatedLinkEditorBody({
         multipleTargets={multipleTargets}
         multipleSources={multipleSources}
         formError={formError}
+        formErrorReference={formErrorReference}
         saving={saving}
       />
     </AutomationSheetFrame>
@@ -309,7 +313,7 @@ export function CalculatedLinkEditor({
   const [multipleTargets, setMultipleTargets] = useState(false);
   const [multipleSources, setMultipleSources] = useState(true);
   const [nameError, setNameError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useErrorText();
   const [saving, setSaving] = useState(false);
   const [createdLink, setCreatedLink] = useState<DepartmentLinkField | null>(
     null,
@@ -384,7 +388,7 @@ export function CalculatedLinkEditor({
       } else if (refusal) {
         setFormError(refusal.message);
       } else {
-        setFormError("Link could not be created. Try again.");
+        setFormError("Link could not be created. Try again.", error);
       }
     } finally {
       submitLock.current = false;
@@ -457,7 +461,8 @@ export function CalculatedLinkEditor({
           onRetryModules={onRetryModules}
           multipleTargets={multipleTargets}
           multipleSources={multipleSources}
-          formError={formError}
+          formError={formError?.message ?? null}
+          formErrorReference={formError?.reference}
           saving={saving}
           onCancel={() => {
             if (!saving) closeSheet();

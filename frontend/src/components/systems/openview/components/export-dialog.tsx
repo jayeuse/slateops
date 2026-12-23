@@ -9,9 +9,11 @@ import {
 } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { ApiError } from "@/lib/api";
+import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -63,25 +65,48 @@ type ExportDialogProps = {
   onDownloaded: () => void;
 };
 
-function failureMessage(error: unknown): string {
+function failureMessage(error: unknown): ApiErrorText {
   if (error instanceof ApiError) {
     if (["mfa_required", "ip_not_allowed"].includes(error.code ?? "")) {
-      return "Session access needs to be checked before continuing.";
+      return {
+        message: "Session access needs to be checked before continuing.",
+        reference: undefined,
+      };
     }
     if (error.status === 401) {
       queueMicrotask(requestSessionRecheck);
-      return "Your session needs to be checked before continuing.";
+      return {
+        message: "Your session needs to be checked before continuing.",
+        reference: undefined,
+      };
     }
     if (error.status === 403)
-      return "You no longer have permission to export this data.";
+      return {
+        message: "You no longer have permission to export this data.",
+        reference: undefined,
+      };
     if (error.status === 404)
-      return "This data source or view is no longer available. Choose another view.";
+      return {
+        message:
+          "This data source or view is no longer available. Choose another view.",
+        reference: apiErrorReference(error),
+      };
     if (error.code === "export_limit_exceeded")
-      return "Export exceeds 10,000 rows or 8 MB. Narrow your query and try again.";
+      return {
+        message:
+          "Export exceeds 10,000 rows or 8 MB. Narrow your query and try again.",
+        reference: apiErrorReference(error),
+      };
     if (error.code === "export_no_columns")
-      return "Choose at least one column or include Record ID.";
+      return {
+        message: "Choose at least one column or include Record ID.",
+        reference: undefined,
+      };
   }
-  return "The export could not be downloaded. Try again.";
+  return {
+    message: "The export could not be downloaded. Try again.",
+    reference: apiErrorReference(error),
+  };
 }
 
 export function ExportDialog({
@@ -109,7 +134,7 @@ export function ExportDialog({
   const [banded, setBanded] = useState(false);
   const [totals, setTotals] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ApiErrorText | null>(null);
   const submitLock = useRef(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -172,7 +197,7 @@ export function ExportDialog({
       request === generation.current &&
       !abort.signal.aborted;
     setPending(true);
-    setError("");
+    setError(null);
     const source = {
       moduleId,
       viewId,
@@ -390,7 +415,8 @@ export function ExportDialog({
             </p>
             {error ? (
               <p role="alert" className="text-destructive text-sm">
-                {error}
+                {error.message}
+                <ErrorReference id={error.reference} />
               </p>
             ) : null}
           </FieldGroup>

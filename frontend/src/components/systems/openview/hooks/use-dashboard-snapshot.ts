@@ -9,7 +9,7 @@ import {
   type QueryKey,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { ApiContractError, ApiError } from "@/lib/api";
 import { isOpenViewAccessDenied } from "../adapters/openview-access";
 import {
@@ -153,6 +153,7 @@ function useSnapshotRead<T>(
     data: refused(query.error) ? undefined : query.data,
     loading: enabled && query.isFetching,
     error: readError(query.error, query.isFetching),
+    reference: readReference(query.error, query.isFetching),
     locked: lockedRead(query.error),
     refresh: () => {
       if (enabled && !query.isFetching) void query.refetch();
@@ -215,6 +216,7 @@ export type WidgetRead = {
   snapshot: SnapshotState | null;
   loading: boolean;
   error: string;
+  reference?: string;
   locked: boolean;
   /** Reads this widget's source again (its Retry). */
   refresh?: () => void;
@@ -223,6 +225,11 @@ export type WidgetRead = {
 function readError(error: unknown, fetching: boolean): string {
   if (!error || fetching || lockedRead(error)) return "";
   return apiErrorMessage(error, "These results could not be refreshed.");
+}
+
+function readReference(error: unknown, fetching: boolean): string | undefined {
+  if (!error || fetching || lockedRead(error)) return undefined;
+  return apiErrorReference(error);
 }
 
 export function useDashboardAggregateSnapshots(
@@ -286,6 +293,7 @@ export function useDashboardAggregateSnapshots(
         snapshot: data?.find((item) => item.widgetKey === widget.key) ?? null,
         loading: visible && result.isFetching,
         error: readError(result.error, result.isFetching),
+        reference: readReference(result.error, result.isFetching),
         locked,
         refresh: () => {
           if (!result.isFetching) void result.refetch();

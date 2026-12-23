@@ -10,7 +10,13 @@ import {
   useMemo,
 } from "react";
 import { ApiError } from "@/lib/api";
-import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  errorTextFor,
+  type ApiErrorText,
+} from "@/lib/api-errors";
+import { useErrorText } from "@/lib/use-error-text";
 import { recordSaveErrorMessage } from "../adapters/guards-api";
 import type {
   OpenViewDataSource,
@@ -62,6 +68,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
@@ -265,7 +272,7 @@ function LinkPicker({
     initialCheck?.search ?? null,
   );
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ApiErrorText | null>(null);
   // Several records can be picked at once; the order is the order of saving.
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -394,7 +401,7 @@ function LinkPicker({
       linkState.storeLinks(refreshed, check);
       if (containsRelationship(refreshed, check)) {
         linkState.setWriteCheck(null);
-        if (mounted.current) setError("");
+        if (mounted.current) setError(null);
         return "saved";
       }
       linkState.setWriteCheck({ ...check, state: "retry" });
@@ -418,7 +425,7 @@ function LinkPicker({
     const nextCheck = { ...check, id: crypto.randomUUID() };
     linkState.setWriteCheck(nextCheck);
     setPendingId(nextCheck.targetRecordId);
-    setError("");
+    setError(null);
     try {
       const outcome = await reconcileLink(nextCheck);
       if (outcome === "saved" && mounted.current)
@@ -436,7 +443,7 @@ function LinkPicker({
     targetRecordId: string,
   ): Promise<
     | { status: "saved" }
-    | { status: "failed"; message: string }
+    | { status: "failed"; message: string; reference: string | undefined }
     | { status: "unconfirmed" }
     | { status: "skipped" }
   > => {
@@ -455,7 +462,7 @@ function LinkPicker({
     };
     linkState.setWriteCheck(check);
     setPendingId(targetRecordId);
-    setError("");
+    setError(null);
     try {
       if (field.multipleTargets)
         await linkOpenViewRecords({
@@ -484,13 +491,18 @@ function LinkPicker({
         return { status: "unconfirmed" };
       }
       linkState.setWriteCheck(null);
-      const message =
+      const alreadyLinked =
         caught instanceof ApiError &&
         typeof caught.details === "string" &&
-        /already has a relationship source/i.test(caught.details)
-          ? "That record is already linked from another record in this field. Remove that link first."
-          : recordSaveErrorMessage(caught, "The link could not be saved.");
-      return { status: "failed", message };
+        /already has a relationship source/i.test(caught.details);
+      const message = alreadyLinked
+        ? "That record is already linked from another record in this field. Remove that link first."
+        : recordSaveErrorMessage(caught, "The link could not be saved.");
+      return {
+        status: "failed",
+        message,
+        reference: alreadyLinked ? undefined : apiErrorReference(caught),
+      };
     } finally {
       setPendingId(null);
     }
@@ -500,7 +512,8 @@ function LinkPicker({
     const outcome = await linkOne(targetRecordId);
     if (!mounted.current) return;
     if (outcome.status === "saved") onLinked(`Linked in ${field.name}.`);
-    else if (outcome.status === "failed") setError(outcome.message);
+    else if (outcome.status === "failed")
+      setError({ message: outcome.message, reference: outcome.reference });
   };
 
   const togglePicked = (row: OpenViewRecord, on: boolean) => {
@@ -521,7 +534,7 @@ function LinkPicker({
     const queue = linkQueue(picked, linkedIds);
     if (queue.length === 0 || running) return;
     setNote("");
-    setError("");
+    setError(null);
     let saved = 0;
     setRunning({ done: 0, total: queue.length });
     try {
@@ -537,14 +550,15 @@ function LinkPicker({
         if (saved > 0) await linkState.refreshLinks();
         const title = pickedTitles.current.get(id) ?? "That record";
         if (outcome.status === "failed")
-          setError(
-            linkStopMessage({
+          setError({
+            message: linkStopMessage({
               saved,
               total: queue.length,
               title,
               reason: outcome.message,
             }),
-          );
+            reference: outcome.reference,
+          });
         else
           setNote(
             linkStopMessage({
@@ -580,7 +594,8 @@ function LinkPicker({
       : retryTargetId
         ? "The link was not saved. Try again."
         : "";
-  const visibleError = error || resolutionNotice;
+  const visibleError: ApiErrorText | null =
+    error ?? (resolutionNotice ? errorTextFor(resolutionNotice) : null);
 
   const rows = candidates.filter(
     (row) =>
@@ -687,7 +702,8 @@ function LinkPicker({
       {visibleError ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-destructive text-sm">
-            {visibleError}
+            {visibleError.message}
+            <ErrorReference id={visibleError.reference} />
           </p>
           {currentCheck?.state === "unknown" &&
           currentCheck.operation === "link" &&
@@ -736,6 +752,9 @@ function LinkPicker({
             results.error ?? taken.error,
             "Records could not be searched. Try the search again.",
           )}
+          <ErrorReference
+            id={apiErrorReference(results.error ?? taken.error)}
+          />
         </p>
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">
@@ -951,7 +970,7 @@ function FieldLinks({
     setPicking(false);
   };
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ApiErrorText | null>(null);
   // Linking needs read access to the target; a data source the person cannot
   // read is absent from their catalog, so no Add link is offered for it.
   const targetSource = useOpenViewSource(dataSources, field.targetModuleId);
@@ -978,7 +997,7 @@ function FieldLinks({
       if (!stillPresent) {
         linkState.setWriteCheck(null);
         if (mounted.current) {
-          setError("");
+          setError(null);
           onChanged(`Link removed from ${field.name}.`);
         }
         return;
@@ -1003,7 +1022,7 @@ function FieldLinks({
     const nextCheck = { ...check, id: crypto.randomUUID() };
     linkState.setWriteCheck(nextCheck);
     setPendingId(nextCheck.relationshipId);
-    setError("");
+    setError(null);
     try {
       await reconcileUnlink(nextCheck);
     } finally {
@@ -1026,7 +1045,7 @@ function FieldLinks({
     };
     linkState.setWriteCheck(check);
     setPendingId(link.id);
-    setError("");
+    setError(null);
     try {
       await unlinkOpenViewRecords(link.id);
       linkState.setWriteCheck(null);
@@ -1041,7 +1060,10 @@ function FieldLinks({
         linkState.setWriteCheck(null);
         if (mounted.current)
           setError(
-            recordSaveErrorMessage(caught, "The link could not be removed."),
+            errorTextFor(
+              recordSaveErrorMessage(caught, "The link could not be removed."),
+              caught,
+            ),
           );
       }
     } finally {
@@ -1058,7 +1080,8 @@ function FieldLinks({
       : fieldCheck?.state === "retry" && fieldCheck.operation === "unlink"
         ? "The link is still present. Try again."
         : "";
-  const visibleError = error || resolutionNotice;
+  const visibleError: ApiErrorText | null =
+    error ?? (resolutionNotice ? errorTextFor(resolutionNotice) : null);
 
   return (
     <section className="flex min-w-0 flex-col gap-2 py-3">
@@ -1141,7 +1164,8 @@ function FieldLinks({
       {visibleError ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-destructive text-sm">
-            {visibleError}
+            {visibleError.message}
+            <ErrorReference id={visibleError.reference} />
           </p>
           {fieldCheck?.state === "unknown" &&
           fieldCheck.operation === "unlink" &&
@@ -1219,7 +1243,7 @@ export function RecordLinksPanel({
     nextCursor: string | null;
   } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState("");
+  const [moreError, setMoreError] = useErrorText();
   const fieldExtension =
     moreFields && extendsRead(moreFields.readAt, fields) ? moreFields : null;
   const linkExtension =
@@ -1291,6 +1315,7 @@ export function RecordLinksPanel({
           caught,
           "More linked records could not be loaded. Try again.",
         ),
+        caught,
       );
     } finally {
       setLoadingMore(false);
@@ -1453,7 +1478,8 @@ export function RecordLinksPanel({
       ) : null}
       {moreError ? (
         <p role="alert" className="text-destructive text-sm">
-          {moreError}
+          {moreError.message}
+          <ErrorReference id={moreError.reference} />
         </p>
       ) : null}
       {fieldsHasMore || linksHasMore ? (

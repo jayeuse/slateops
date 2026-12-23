@@ -9,7 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isEditionRefusal,
+  type ApiErrorText,
+} from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
@@ -113,7 +117,7 @@ export type ModuleAutomationsProps = {
   /** Rule ids whose On/Off switch request is in flight. */
   togglingRuleIds?: ReadonlySet<string>;
   /** Inline refusal messages keyed by rule id. */
-  ruleToggleErrors?: Readonly<Record<string, string>>;
+  ruleToggleErrors?: Readonly<Record<string, ApiErrorText>>;
   /** Workspace display region for last-run timestamps. */
   region?: WorkspaceRegion;
   /** Retries fetching the module's rules from the error state. */
