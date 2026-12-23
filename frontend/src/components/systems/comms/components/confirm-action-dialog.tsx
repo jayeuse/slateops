@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export type ConfirmActionRequest = {
   title: string;
@@ -28,42 +20,22 @@ export function ConfirmActionDialog({
   request: ConfirmActionRequest | null;
   onClose: () => void;
 }) {
+  if (!request) return null;
   return (
-    <AlertDialog
-      open={request !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <ConfirmDialog
+      open
+      title={request.title}
+      description={request.description}
+      confirmLabel={request.confirmLabel}
+      tone={request.destructive ? "destructive" : "neutral"}
+      finalFocus={() =>
+        request.opener?.isConnected ? request.opener : undefined
+      }
+      onCancel={onClose}
+      onConfirm={() => {
+        onClose();
+        request.onConfirm();
       }}
-    >
-      {request && (
-        <AlertDialogContent
-          finalFocus={() =>
-            request.opener?.isConnected ? request.opener : true
-          }
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>{request.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {request.description}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button variant="ghost" className="min-h-11" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              variant={request.destructive ? "destructive" : "default"}
-              className="min-h-11"
-              onClick={() => {
-                onClose();
-                request.onConfirm();
-              }}
-            >
-              {request.confirmLabel}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      )}
-    </AlertDialog>
+    />
   );
 }

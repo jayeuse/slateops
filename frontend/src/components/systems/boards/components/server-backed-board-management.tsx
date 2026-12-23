@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   archiveBoard,
   readBoard,
@@ -66,7 +67,6 @@ import {
 } from "./board-settings-files";
 import { BoardSettingsAccess } from "./board-settings-access";
 import { ServerBackedBoardActivity } from "./server-backed-board-activity";
-import { ConfirmAction } from "./ui";
 import { useErrorText } from "@/lib/use-error-text";
 
 type Props = {
@@ -1080,14 +1080,13 @@ function SettingsInstance(props: Props) {
           {/* Inside the sheet, so the sheet knows this dialog is its own
               and never hides it when its modal scope is set again. */}
           {archiveStep ? (
-            <ConfirmAction
+            <ConfirmDialog
               key={board?.id ?? "board-access-denied"}
               open={confirmation === "archive"}
               title={archiveStep.title}
               description={archiveStep.description}
-              action={archiveStep.action}
+              confirmLabel={archiveStep.action}
               tone="neutral"
-              disabled={pending}
               pending={pending}
               pendingLabel="Archiving…"
               finalFocus={lifecycleAction}
@@ -1142,11 +1141,12 @@ function SettingsInstance(props: Props) {
           setError(null);
         }}
       />
-      <ConfirmAction
+      <ConfirmDialog
         open={discardOpen}
         title="Discard board changes?"
         description="Your unsaved board details will be lost."
-        action="Discard changes"
+        tone="destructive"
+        confirmLabel="Discard changes"
         onConfirm={() => {
           setDiscardOpen(false);
           if (!deniedRef.current) {

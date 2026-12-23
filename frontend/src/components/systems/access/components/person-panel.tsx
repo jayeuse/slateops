@@ -16,6 +16,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 
 import { formatDate, roleLabels, type DirectoryRow } from "../helpers/people";
@@ -23,7 +24,6 @@ import type { AccessDirectoryUser, AccessUser } from "../state/api";
 import type { PersonMemberships } from "../hooks/use-people-memberships";
 import { useAccessDraftNavigation } from "../state/draft-navigation";
 import type { DraftScope } from "../state/draft-registry";
-import { DiscardChangesDialog } from "./people-fields";
 import { PersonAccess } from "./person-access";
 import { PersonAccount } from "./person-account";
 import { PersonDetails } from "./person-details";

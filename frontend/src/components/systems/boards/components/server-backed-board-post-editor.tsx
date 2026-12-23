@@ -18,6 +18,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 import type { BoardPost } from "../adapters/board-posts-api";
@@ -33,7 +34,6 @@ import {
   validPostLinks,
 } from "../hooks/use-server-board-post-editor";
 import type { PostEditorForm } from "../hooks/post-editor-state";
-import { ConfirmAction } from "./ui";
 export type { PostEditorForm };
 
 export type PostEditorView = {
@@ -779,12 +779,13 @@ export function BoardPostEditorDialog({
           ) : null}
         </DialogContent>
       </Dialog>
-      <ConfirmAction
+      <ConfirmDialog
         open={discardOpen}
         title="Discard unsaved post changes?"
         description="Your changes to this post will be lost."
-        action="Discard changes"
-        disabled={view.pending}
+        tone="destructive"
+        confirmLabel="Discard changes"
+        locked={view.pending}
         disabledReason="Wait for the post change to finish."
         onCancel={() => setDiscardOpen(false)}
         onConfirm={close}

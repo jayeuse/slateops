@@ -17,6 +17,7 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 
 import { afterAccessGroupChange } from "../adapters/access-queries";
@@ -42,7 +43,7 @@ import {
 } from "../state/form-drafts";
 import { ActionError } from "./editor-conflicts";
 import { GroupMemberPicker } from "./group-member-picker";
-import { DiscardChangesDialog, TextField } from "./people-fields";
+import { TextField } from "./people-fields";
 import { useErrorText } from "@/lib/use-error-text";
 
 type CreateForm = GroupCreateDraft;

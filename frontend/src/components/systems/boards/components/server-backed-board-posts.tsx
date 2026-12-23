@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { SearchSelect } from "@/components/ui/search-select";
 import { toast } from "@/components/ui/toast";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
@@ -51,7 +52,6 @@ import { BoardPostList } from "./board-post-list";
 import { BoardPostPane, type PostPaneState } from "./board-post-pane";
 import { BoardPostEditorDialog } from "./server-backed-board-post-editor";
 import { ServerBoardPostHistory } from "./server-board-post-history";
-import { ConfirmAction } from "./ui";
 
 const PAGE_SIZE = 25;
 const WIDE_QUERY = "(min-width: 64rem)";
@@ -655,7 +655,7 @@ function ScopedServerBackedBoardPosts({
           onClose={() => setHistoryPost(null)}
         />
       ) : null}
-      <ConfirmAction
+      <ConfirmDialog
         open={actions.confirmation !== null}
         title={
           actions.confirmation && actions.confirmation.kind !== "restore"
@@ -669,14 +669,14 @@ function ScopedServerBackedBoardPosts({
               )
             : ""
         }
-        action={
+        tone="destructive"
+        confirmLabel={
           actions.confirmation && actions.confirmation.kind !== "restore"
             ? MENU_CONFIRM[actions.confirmation.kind].action
             : ""
         }
         // The confirmed action runs: Cancel and Escape wait, and the button
         // reads its busy words (TASK-0061 rule 4).
-        disabled={actions.pendingPostId !== null}
         pending={actions.pendingPostId !== null}
         pendingLabel={
           actions.confirmation && actions.confirmation.kind !== "restore"

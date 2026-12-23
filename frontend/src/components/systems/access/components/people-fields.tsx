@@ -1,16 +1,6 @@
 "use client";
 
 import type { InputHTMLAttributes, ReactNode } from "react";
-
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -24,8 +14,6 @@ import {
 } from "@/components/ui/native-select";
 
 import { cn } from "@/lib/utils";
-
-import { ActionError } from "./editor-conflicts";
 
 // Labelled fields shared by the invitation form and the person editor. Each
 // field ties its hint and error to the control with aria-describedby.
@@ -189,55 +177,5 @@ export function SelectField({
         </FieldError>
       ) : null}
     </Field>
-  );
-}
-
-/**
- * Asks before unsaved changes are thrown away. A discard that fails keeps
- * the dialog open with its `error`.
- */
-export function DiscardChangesDialog({
-  open,
-  title,
-  description,
-  error = "",
-  onKeep,
-  onDiscard,
-  finalFocus,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  error?: string;
-  onKeep: () => void;
-  onDiscard: () => void;
-  /** Where focus goes when the question closes; the default is the opener. */
-  finalFocus?: () => HTMLElement | boolean | null;
-}) {
-  return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-      <AlertDialogContent
-        className="access-ui slim-ui"
-        finalFocus={finalFocus ? () => finalFocus() ?? true : undefined}
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <ActionError message={error} title={null} />
-        <AlertDialogFooter>
-          <Button variant="ghost" className="min-h-11" onClick={onKeep}>
-            Keep editing
-          </Button>
-          <Button
-            variant="destructive"
-            className="min-h-11"
-            onClick={onDiscard}
-          >
-            Discard changes
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

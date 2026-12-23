@@ -7,7 +7,10 @@ import { expect, test } from "./helpers/test";
 // words and requests; the shared behavior of the modal is tested here.
 
 async function openConfirm(page: Page) {
-  await page.setContent('<div id="fixture"></div>');
+  // The fixture has no Tailwind; a button hides its other label with this class.
+  await page.setContent(
+    '<style>.invisible{visibility:hidden}</style><div id="fixture"></div>',
+  );
   await page.addScriptTag({
     content: await fixtureBundle("confirm-dialog-fixture.tsx"),
   });
@@ -33,11 +36,11 @@ test("a confirmation offers the safe button first and gives focus back", async (
   const { dialog, cancel, log } = await openConfirm(page);
   await expect(dialog).toHaveAccessibleDescription("Night crew is deleted.");
   await expect(cancel).toBeFocused();
-  await expect(dialog.getByRole("button")).toHaveText([
-    "Cancel",
-    "Delete group",
-    "",
-  ]);
+  const buttons = dialog.getByRole("button");
+  await expect(buttons).toHaveCount(3);
+  await expect(buttons.nth(0)).toHaveAccessibleName("Cancel");
+  await expect(buttons.nth(1)).toHaveAccessibleName("Delete group");
+  await expect(buttons.nth(2)).toHaveAccessibleName("Close dialog");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(log).toHaveText("cancel");
@@ -50,9 +53,10 @@ test("nothing closes or repeats a confirmation while its action runs", async ({
   page,
 }) => {
   const { dialog, cancel, close, log, hold } = await openConfirm(page);
+  // Keyboard, because the fixture has no layout for a pointer to hit.
   await dialog
     .getByRole("button", { name: "Delete group", exact: true })
-    .click();
+    .press("Enter");
   await expect(log).toHaveText("confirm");
   await hold("pending");
   await expect(cancel).toBeDisabled();

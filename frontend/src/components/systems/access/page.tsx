@@ -40,7 +40,6 @@ import {
 
 import { authMeOptions } from "./adapters/access-queries";
 import { AccessHeaderSlot } from "./components/access-header-actions";
-import { DiscardChangesDialog } from "./components/people-fields";
 import {
   abandonUncertainDrafts,
   accessDraftsHoldUncertainSave,
@@ -56,6 +55,7 @@ import {
   useAccessDraftNavigation,
 } from "./state/draft-navigation";
 import { ErrorReference } from "@/components/ui/error-reference";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
 
 const accessViews = {

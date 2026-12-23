@@ -17,6 +17,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import {
   GuardedWorkspaceLink,
   useWorkspaceNavigationGuard,
@@ -28,7 +29,6 @@ import {
   getWorkspaceNavigation,
   installationOwnerFor,
 } from "@/components/workspace-navigation";
-import { DiscardChangesDialog } from "../access/components/people-fields";
 import { useOrganizationTheme } from "@/components/organization-theme-provider";
 import {
   useVerifiedWorkspaceUserId,

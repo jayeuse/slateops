@@ -5,19 +5,7 @@ import { MfaPresentation, useMfaFlow } from "@/components/mfa-flow";
 import { useQuery } from "@tanstack/react-query";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import { useDisplayRegion } from "@/components/use-display-region";
-
-import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export type ConfirmState = {
   origin?: "admin-sessions";
@@ -74,82 +63,45 @@ export function AccessConfirmationDialog({
       ? 'Select "Discard affected unsaved drafts" first.'
       : null);
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={confirm !== null}
-      dismissible={!pending}
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+      title={confirm?.title ?? "Confirm action"}
+      description={confirm?.description}
+      confirmLabel={confirm?.confirmLabel ?? "Confirm action"}
+      tone="destructive"
+      pending={pending}
+      pendingLabel={confirm?.pendingLabel ?? "Saving…"}
+      disabledReason={reason}
+      error={error}
+      errorReference={errorReference}
+      finalFocus={() =>
+        confirmOpener.current?.isConnected
+          ? confirmOpener.current
+          : headingRef.current
+      }
+      onCancel={onClose}
+      onConfirm={async () => {
+        if (!confirm || pending || blockedReason) return;
+        if (await confirm.action()) onClose();
       }}
     >
-      <AlertDialogContent
-        className="access-ui slim-ui"
-        finalFocus={() =>
-          confirmOpener.current?.isConnected
-            ? confirmOpener.current
-            : headingRef.current
-        }
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {confirm?.title ?? "Confirm action"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {confirm?.description}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error ? (
-          <Alert role="alert" variant="destructive" reference={errorReference}>
-            {error}
-          </Alert>
-        ) : null}
-        {confirm?.body}
-        {confirm?.requiresDraftAck ? (
-          <Field className="mt-4 flex-row items-center gap-3">
-            <Checkbox
-              id="discard-affected-drafts"
-              disabled={pending}
-              checked={draftAcknowledged}
-              onCheckedChange={(checked) =>
-                onDraftAcknowledgedChange(checked === true)
-              }
-            />
-            <FieldLabel
-              htmlFor="discard-affected-drafts"
-              className="font-normal"
-            >
-              Discard affected unsaved drafts
-            </FieldLabel>
-          </Field>
-        ) : null}
-        <AlertDialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11"
+      {confirm?.body}
+      {confirm?.requiresDraftAck ? (
+        <Field className="mt-4 flex-row items-center gap-3">
+          <Checkbox
+            id="discard-affected-drafts"
             disabled={pending}
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
-          <DisabledReason stable reason={pending ? null : reason}>
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-11"
-              pending={pending}
-              pendingLabel={confirm?.pendingLabel ?? "Saving…"}
-              disabled={reason !== null}
-              onClick={async () => {
-                if (!confirm || pending || blockedReason) return;
-                if (await confirm.action()) onClose();
-              }}
-            >
-              {confirm?.confirmLabel ?? "Confirm action"}
-            </Button>
-          </DisabledReason>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+            checked={draftAcknowledged}
+            onCheckedChange={(checked) =>
+              onDraftAcknowledgedChange(checked === true)
+            }
+          />
+          <FieldLabel htmlFor="discard-affected-drafts" className="font-normal">
+            Discard affected unsaved drafts
+          </FieldLabel>
+        </Field>
+      ) : null}
+    </ConfirmDialog>
   );
 }
 

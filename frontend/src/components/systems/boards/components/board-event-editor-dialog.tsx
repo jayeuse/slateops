@@ -8,6 +8,7 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import type { BoardAttachmentVersions } from "../adapters/board-files-api";
 import {
@@ -16,7 +17,6 @@ import {
   type BoardEventDraft,
   type BoardEventLatestVersion,
 } from "./server-backed-board-event-editor";
-import { ConfirmAction } from "./ui";
 
 export type EventConflict = {
   eventId: string | null;
@@ -133,12 +133,13 @@ export function BoardEventEditorDialog({
           ) : null}
         </DialogContent>
       </Dialog>
-      <ConfirmAction
+      <ConfirmDialog
         open={discardOpen}
         title="Discard unsaved event changes?"
         description="Your changes to this event will be lost."
-        action="Discard changes"
-        disabled={busy}
+        tone="destructive"
+        confirmLabel="Discard changes"
+        locked={busy}
         disabledReason="Wait for the event to finish saving."
         onCancel={() => setDiscardOpen(false)}
         onConfirm={() => {

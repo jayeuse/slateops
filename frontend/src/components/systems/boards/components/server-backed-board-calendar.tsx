@@ -16,6 +16,7 @@ import { departmentTone } from "@/lib/sandbox/department-tone";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
@@ -70,7 +71,7 @@ import {
 import { useBoardEventEditor } from "../hooks/use-board-event-editor";
 import { useCalendarPeriod } from "../hooks/use-calendar-period";
 import { useBoardEventLifecycle } from "../hooks/use-board-event-lifecycle";
-import { BoardEmpty, ConfirmAction } from "./ui";
+import { BoardEmpty } from "./ui";
 import {
   prepareBoardEventLifecycleAction,
   ServerArchivedBoardEventsDisplay,
@@ -1049,7 +1050,7 @@ export function ServerBackedBoardCalendar({
           refreshSources();
         }}
       />
-      <ConfirmAction
+      <ConfirmDialog
         open={sourceToRemove !== null}
         title="Remove record source?"
         description={
@@ -1057,8 +1058,8 @@ export function ServerBackedBoardCalendar({
             ? `${sourceToRemove.moduleName} records by “${sourceToRemove.fieldName}” leave this calendar for everyone who reads the board. The records do not change.`
             : ""
         }
-        action="Remove source"
-        disabled={removingSource}
+        tone="destructive"
+        confirmLabel="Remove source"
         pending={removingSource}
         pendingLabel="Removing…"
         onCancel={() => setSourceToRemove(null)}

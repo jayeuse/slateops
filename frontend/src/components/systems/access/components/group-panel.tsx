@@ -14,12 +14,12 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 
 import type { GroupRow } from "../helpers/groups";
 import { useAccessDraftNavigation } from "../state/draft-navigation";
 import type { DraftScope } from "../state/draft-registry";
 import { GroupEditor, type GroupEditorTab } from "./group-editor";
-import { DiscardChangesDialog } from "./people-fields";
 
 /** The drafts this sheet owns; other Access drafts stay as they are. */
 const groupSheet: DraftScope = (id) => id === "group-editor";
