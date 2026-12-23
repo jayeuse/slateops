@@ -552,7 +552,9 @@ function ServerBackedBoardsContent() {
           tone="destructive"
           confirmLabel="Discard changes"
           locked={currentDraftState?.pending ?? false}
-          disabledReason="Wait for the save to finish."
+          disabledReason={
+            currentDraftState?.pending ? "Wait for the save to finish." : null
+          }
           onCancel={() => setPendingNavigation(null)}
           onConfirm={() => {
             const resume = pendingNavigation;
@@ -799,7 +801,9 @@ function ServerBackedBoardsContent() {
         tone="destructive"
         confirmLabel="Discard changes"
         locked={currentDraftState?.pending ?? false}
-        disabledReason="Wait for the save to finish."
+        disabledReason={
+          currentDraftState?.pending ? "Wait for the save to finish." : null
+        }
         onCancel={() => setPendingNavigation(null)}
         onConfirm={() => {
           const resume = pendingNavigation;
