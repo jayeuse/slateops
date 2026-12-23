@@ -71,7 +71,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // Browser steps and list page fields with one owner. Keep every selector in this block: a
+    // Browser steps, list page fields and field errors with one owner. Keep every selector in this block: a
     // second no-restricted-syntax block for the same files replaces this one.
     files: ["src/**/*.{ts,tsx}"],
     ignores: [
@@ -101,6 +101,13 @@ const eslintConfig = defineConfig([
             "ObjectExpression:has(Property[key.name='has_more'][value.type='CallExpression'] ~ Property[key.name='total_is_capped'][value.type='CallExpression'])",
           message:
             "Read a list page's fields with wirePaginationShape from @/lib/list-pagination-schema.",
+        },
+        {
+          // An id means that a control points at it; a failed action has none.
+          selector:
+            "JSXOpeningElement[name.name=/^(p|div|span)$/]:has(JSXAttribute[name.name='id']):has(JSXAttribute[name.name='role'][value.value='alert']):has(JSXAttribute[name.name='className'] Literal[value=/text-(destructive|danger-text)/])",
+          message:
+            "Show a field error with FieldError or FieldErrorText from @/components/ui/field.",
         },
       ],
     },

@@ -7,21 +7,17 @@ import { useBeforeUnload } from "@/components/use-before-unload";
 import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
+import { SaveFooter } from "@/components/ui/save-footer";
+import { SettingsRow } from "@/components/ui/settings-row";
 import { cn } from "@/lib/utils";
 import EmailChange from "./components/email-change";
 import { AppearanceSection } from "./components/appearance";
 import { IdentitySection } from "./components/identity";
-import { IdentityFooter } from "./components/identity-footer";
 import { PasswordDialog } from "./components/password-dialog";
 import { PreferenceStatus } from "./components/preference-status";
 import { SettingsPreview } from "./components/preview";
 import { RegionalSection } from "./components/regional";
-import {
-  FactValue,
-  focusReturn,
-  SettingsRow,
-  SettingsSection,
-} from "./components/rows";
+import { FactValue, focusReturn, SettingsSection } from "./components/rows";
 import { Sessions } from "./components/sessions";
 import { TwoStep } from "./components/two-step";
 import { useAccountSecurity } from "./hooks/use-account-security";
@@ -77,7 +73,7 @@ export default function AccountSettings() {
         <section
           aria-label="Settings"
           data-slot="card"
-          className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 flex-col border xl:min-h-0"
+          className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 flex-col border [--row-label:8rem] min-[1440px]:[--row-label:10rem] xl:min-h-0"
         >
           <div
             data-settings-scroll
@@ -146,7 +142,24 @@ export default function AccountSettings() {
               <span className="block min-h-11" />
             </div>
           ) : (
-            <IdentityFooter editor={editor} />
+            <SaveFooter
+              ariaLabel="Profile actions"
+              unsavedCount={editor.changed.length}
+              specialStateLabel={editor.pending ? "Saving profile…" : undefined}
+              savedLabel={editor.saved ? "Profile saved." : "Saved"}
+              saveLabel="Save profile"
+              error={editor.saveError}
+              errorReference={editor.saveReference}
+              saving={editor.pending}
+              disabled={editor.blocked}
+              discardDisabled={editor.pending}
+              waitReason={
+                editor.blocked ? "Wait for your profile to load." : undefined
+              }
+              onDiscard={editor.discard}
+              form="identity-form"
+              className="bg-popover rounded-b-[max(0px,calc(var(--radius-container)-1px))] shadow-xs xl:static"
+            />
           )}
         </section>
         <SettingsPreview editor={editor} region={region} />

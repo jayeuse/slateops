@@ -6,6 +6,7 @@ import {
 } from "./helpers/profile-api";
 import { settled, smallTargets } from "./helpers/layout";
 import { mockMfa } from "./helpers/mfa";
+import { wireWorkspace } from "../helpers/wire";
 
 // Account settings layout and saving (docs/specs/profile-sidebar-relayout.md,
 // PD9-PD15, PD36 onward). The rules behind these journeys (the draft count,
@@ -694,6 +695,78 @@ test("on a phone Account settings is one column, and the pinned footer never cov
   await expect(
     page.getByRole("combobox", { name: "Search timezone", exact: true }),
   ).toHaveCSS("font-size", "16px");
+});
+
+// The shared settings row (ui/settings-row): on a phone the label sits above
+// its control; from 768px it sits beside it on both settings screens.
+test("Account settings and Organization put the row label above at 390 and beside at 1440", async ({
+  page,
+}) => {
+  await installProfileApi(page, { role: "admin" });
+  await page.route("**/api/workspace", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: wireWorkspace({
+            id: "00000000-0000-4000-8000-000000000901",
+            locale: "en-PH",
+            timezone: "Asia/Manila",
+            currency: "PHP",
+            today: "2026-10-06",
+            purge_enabled: false,
+          }),
+        })
+      : route.fallback(),
+  );
+  for (const screen of [
+    {
+      path: "/settings",
+      control: () => page.getByLabel("Phone", { exact: true }),
+      label: () => settingsPanel(page).locator("label", { hasText: /^Phone$/ }),
+    },
+    {
+      path: "/manage?view=organization",
+      control: () =>
+        page.getByRole("textbox", {
+          name: "Organization name",
+          exact: true,
+        }),
+      label: () =>
+        page
+          .getByRole("region", {
+            name: "Organization settings",
+            exact: true,
+          })
+          .locator("label", { hasText: /^Name$/ }),
+    },
+  ] as const) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(screen.path);
+    const control = screen.control();
+    await expect(control).toBeVisible();
+    const label = screen.label();
+    await expect(label).toBeVisible();
+    const [labelBox, controlBox] = await Promise.all([
+      label.boundingBox(),
+      control.boundingBox(),
+    ]);
+    if (!labelBox || !controlBox)
+      throw new Error(`${screen.path} row geometry missing`);
+    expect(labelBox.y + labelBox.height, screen.path).toBeLessThanOrEqual(
+      controlBox.y,
+    );
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await settled(page);
+    const [wideLabel, wideControl] = await Promise.all([
+      screen.label().boundingBox(),
+      screen.control().boundingBox(),
+    ]);
+    if (!wideLabel || !wideControl)
+      throw new Error(`${screen.path} wide row geometry missing`);
+    expect(wideLabel.x + wideLabel.width, screen.path).toBeLessThan(
+      wideControl.x,
+    );
+  }
 });
 
 test("on a phone the framed dialogs fill the width inside the 16px gutter and keep their footers in view", async ({

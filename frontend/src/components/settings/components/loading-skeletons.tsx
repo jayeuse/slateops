@@ -10,7 +10,7 @@ import {
   skeletonWidth,
 } from "@/components/ui/skeleton-parts";
 import { Textarea } from "@/components/ui/textarea";
-import { SettingsRow } from "./rows";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 /**
  * Shared loading silhouettes for Account settings. Every skeleton mirrors

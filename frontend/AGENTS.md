@@ -55,6 +55,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Tailwind CSS v4 is CSS-first: design tokens live in `src/app/globals.css` (no `tailwind.config.*`). Use semantic tokens (`bg-card`, `text-muted-foreground`, ...) and the `.dark`/`data-*` theme attributes.
 - Use the local shadcn-style primitives in `src/components/ui/` and `cn()`; do not introduce a second styling system without a concrete use case.
+- Before you assemble a pattern from `ui/` parts, search `src/components/ui/` and `src/components/systems/shared/` for its owner. If a third screen needs the same pattern, make the owner in that pull request.
 
 ## Tests and verification
 
