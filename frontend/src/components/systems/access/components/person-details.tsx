@@ -13,15 +13,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { toast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
@@ -649,50 +642,32 @@ export function PersonDetails({
         onCancel={() => setConflict(null)}
         onContinue={() => void continueAfterConflict()}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={confirmOwnRole}
-        onOpenChange={(open) => !open && setConfirmOwnRole(false)}
+        title="Change your role?"
+        description={
+          <>
+            {edit ? `Your role becomes ${roleLabels[edit.draft.role]}. ` : ""}
+            You will lose access to Access.
+          </>
+        }
+        confirmLabel="Change my role"
+        tone="destructive"
+        finalFocus={() => !closeKeepsFocus.current}
         onOpenChangeComplete={(open) => {
           if (open) closeKeepsFocus.current = false;
           setConfirmSettled(!open);
         }}
-      >
-        <AlertDialogContent
-          className="access-ui slim-ui"
-          finalFocus={() => !closeKeepsFocus.current}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Change your role?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {edit ? `Your role becomes ${roleLabels[edit.draft.role]}. ` : ""}
-              You will lose access to Access.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setConfirmOwnRole(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => {
-                if (!edit || verifying) return;
-                focusRoleAfterSave.current = true;
-                closeKeepsFocus.current = true;
-                setConfirmSettled(false);
-                setConfirmOwnRole(false);
-                void save(edit);
-              }}
-            >
-              Change my role
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onCancel={() => setConfirmOwnRole(false)}
+        onConfirm={() => {
+          if (!edit || verifying) return;
+          focusRoleAfterSave.current = true;
+          closeKeepsFocus.current = true;
+          setConfirmSettled(false);
+          setConfirmOwnRole(false);
+          void save(edit);
+        }}
+      />
     </form>
   );
 }

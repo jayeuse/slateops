@@ -25,14 +25,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DialogFrameFooter,
@@ -191,36 +184,17 @@ export function DashboardChartBuilder(props: {
           ) : null}
         </DialogContent>
       </Dialog>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard chart changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes to this chart are not on the dashboard yet.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setConfirming(false)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => {
-                setConfirming(false);
-                changed.current = false;
-                props.onClose();
-              }}
-            >
-              Discard changes
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DiscardChangesDialog
+        open={confirming}
+        title="Discard chart changes?"
+        description="Your changes to this chart are not on the dashboard yet."
+        onKeep={() => setConfirming(false)}
+        onDiscard={() => {
+          setConfirming(false);
+          changed.current = false;
+          props.onClose();
+        }}
+      />
     </>
   );
 }

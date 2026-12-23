@@ -6,13 +6,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { Alert } from "@/components/ui/alert";
 import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  ConfirmDialog,
+  DiscardChangesDialog,
+} from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1324,65 +1320,34 @@ export function ReportRecipeEditor({
           </form>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard report changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The report stays as it was saved.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setConfirmDiscard(false)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => {
-                setConfirmDiscard(false);
-                onClose();
-              }}
-            >
-              Discard changes
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={confirmReload} onOpenChange={setConfirmReload}>
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reload report?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The latest saved version of “{baselineReport?.name}” replaces your
-              unsaved changes.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setConfirmReload(false)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => {
-                setConfirmReload(false);
-                void reloadLatest();
-              }}
-            >
-              Reload report
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DiscardChangesDialog
+        open={confirmDiscard}
+        title="Discard report changes?"
+        description="The report stays as it was saved."
+        onKeep={() => setConfirmDiscard(false)}
+        onDiscard={() => {
+          setConfirmDiscard(false);
+          onClose();
+        }}
+      />
+      <ConfirmDialog
+        open={confirmReload}
+        title="Reload report?"
+        description={
+          <>
+            The latest saved version of “{baselineReport?.name}” replaces your
+            unsaved changes.
+          </>
+        }
+        confirmLabel="Reload report"
+        cancelLabel="Keep editing"
+        tone="destructive"
+        onConfirm={() => {
+          setConfirmReload(false);
+          void reloadLatest();
+        }}
+        onCancel={() => setConfirmReload(false)}
+      />
     </>
   );
 }

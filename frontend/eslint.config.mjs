@@ -32,6 +32,36 @@ const eslintConfig = defineConfig([
     rules: { "slateops/field-parts-in-root": "error" },
   },
   {
+    // The Confirmation Rules (DESIGN.md) have one owner. These files ask a
+    // question with content of its own, so they build on the primitive.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/components/ui/confirm-dialog.tsx",
+      "src/components/systems/access/components/person-account.tsx",
+      "src/components/systems/boards/components/board-kanban-stage.tsx",
+      "src/components/systems/openview/components/calculated-field-delete-dialog.tsx",
+      "src/components/systems/openview/components/guard-editor.tsx",
+      "src/components/systems/openview/components/module-rules-section.tsx",
+      "src/components/systems/sandbox/components/versions-workspace.tsx",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/ui/alert-dialog", "./alert-dialog"],
+              // A framed purge form has the same button row.
+              allowImportNames: ["AlertDialogFooter"],
+              message:
+                "Ask with ConfirmDialog or DiscardChangesDialog from @/components/ui/confirm-dialog.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Spacing stays on the 4pt grid (DESIGN.md). The rule is registered for
     // all of src/ (tests/isolated/eslint/spacing-scale.spec.ts).
     files: ["src/**/*.{ts,tsx}"],

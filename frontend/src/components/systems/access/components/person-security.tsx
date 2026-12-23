@@ -13,17 +13,10 @@ import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonBadge } from "@/components/ui/skeleton-parts";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import {
   useVerifiedWorkspaceUserId,
@@ -505,55 +498,29 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
       )}
       {/* A result whose action block is gone (the read failed) stays here. */}
       {!data && ran ? outcome : null}
-      <AlertDialog
+      <ConfirmDialog
         open={action !== null}
-        dismissible={!pending}
-        onOpenChange={(open) => {
-          if (!open && !pending) setAction(null);
-        }}
-      >
-        <AlertDialogContent className="access-ui slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {action ? copies[action].title : "Confirm security action"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {action ? copies[action].description(personName(person)) : ""}
-              {self && action !== "email"
-                ? " This includes your current session. You will be signed out."
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              disabled={pending}
-              onClick={() => setAction(null)}
-            >
-              Cancel
-            </Button>
-            <DisabledReason
-              stable
-              reason={
-                !pending && !ready
-                  ? "Wait for the security check to finish."
-                  : null
-              }
-            >
-              <Button
-                variant={action === "email" ? "default" : "destructive"}
-                className="min-h-11"
-                pending={pending}
-                pendingLabel={action ? copies[action].pending : undefined}
-                onClick={() => void confirm()}
-              >
-                {action ? copies[action].confirm : "Confirm security action"}
-              </Button>
-            </DisabledReason>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={action ? copies[action].title : "Confirm security action"}
+        description={
+          <>
+            {action ? copies[action].description(personName(person)) : ""}
+            {self && action !== "email"
+              ? " This includes your current session. You will be signed out."
+              : ""}
+          </>
+        }
+        confirmLabel={
+          action ? copies[action].confirm : "Confirm security action"
+        }
+        tone={action === "email" ? "neutral" : "destructive"}
+        pending={pending}
+        pendingLabel={action ? copies[action].pending : undefined}
+        disabledReason={
+          !ready ? "Wait for the security check to finish." : null
+        }
+        onCancel={() => setAction(null)}
+        onConfirm={() => void confirm()}
+      />
     </section>
   );
 }

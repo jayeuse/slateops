@@ -13,15 +13,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -1027,73 +1020,36 @@ export default function ServerBackedDashboards() {
           }}
         />
       ) : null}
-      <AlertDialog
+      <ConfirmDialog
         open={presetChoice !== null}
-        onOpenChange={(open) => {
-          if (!open) setPresetChoice(null);
-        }}
-      >
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Replace layout?</AlertDialogTitle>
-            <AlertDialogDescription>
-              “{presetChoice?.label}” replaces this layout. The widgets on the
-              grid come off this dashboard when you save.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setPresetChoice(null)}
-            >
-              Keep this layout
-            </Button>
-            <Button
-              className="min-h-11"
-              onClick={() => presetChoice && applyPreset(presetChoice)}
-            >
-              Replace layout
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
+        title="Replace layout?"
+        description={
+          <>
+            “{presetChoice?.label}” replaces this layout. The widgets on the
+            grid come off this dashboard when you save.
+          </>
+        }
+        confirmLabel="Replace layout"
+        cancelLabel="Keep this layout"
+        tone="neutral"
+        onConfirm={() => presetChoice && applyPreset(presetChoice)}
+        onCancel={() => setPresetChoice(null)}
+      />
+      <ConfirmDialog
         open={pendingNavigation !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingNavigation(null);
+        title="Discard layout changes?"
+        description={<>Your changes to {title} are not saved yet.</>}
+        confirmLabel="Discard and leave"
+        cancelLabel="Keep editing"
+        tone="destructive"
+        onConfirm={() => {
+          const navigation = pendingNavigation;
+          setPendingNavigation(null);
+          setEdit(null);
+          navigation?.resume();
         }}
-      >
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard layout changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes to {title} are not saved yet.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setPendingNavigation(null)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => {
-                const navigation = pendingNavigation;
-                setPendingNavigation(null);
-                setEdit(null);
-                navigation?.resume();
-              }}
-            >
-              Discard and leave
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onCancel={() => setPendingNavigation(null)}
+      />
     </div>
   );
 }
@@ -1423,72 +1379,46 @@ function ArchiveDialog(props: {
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? "";
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={props.open}
-      dismissible={!pending}
-      onOpenChange={(open) => {
-        if (!open && !pending) props.onClose();
+      title="Archive dashboard?"
+      description={
+        <>
+          People stop seeing “{props.dashboard.name}”. A manager can restore it
+          from Archived dashboards.
+        </>
+      }
+      confirmLabel="Archive dashboard"
+      tone="destructive"
+      pending={pending}
+      pendingLabel="Archiving…"
+      error={error}
+      errorReference={errorFailure?.reference}
+      onCancel={props.onClose}
+      onConfirm={() => {
+        setPending(true);
+        setError("");
+        void archiveOpenViewDashboard({
+          id: props.dashboard.id,
+          revision: props.dashboard.revision,
+        })
+          .then(() => {
+            setPending(false);
+            props.onArchived();
+          })
+          .catch((failure: unknown) => {
+            setPending(false);
+            setError(
+              getOpenViewDashboardConflict(failure)?.message ??
+                apiErrorMessage(
+                  failure,
+                  "The dashboard could not be archived.",
+                ),
+              failure,
+            );
+          });
       }}
-    >
-      <AlertDialogContent className="slim-ui">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Archive dashboard?</AlertDialogTitle>
-          <AlertDialogDescription>
-            People stop seeing “{props.dashboard.name}”. A manager can restore
-            it from Archived dashboards.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error ? (
-          <>
-            <p role="alert" className="text-danger-text text-sm">
-              {error}
-            </p>
-            <ErrorReference id={errorFailure?.reference} />
-          </>
-        ) : null}
-        <AlertDialogFooter>
-          <Button
-            variant="ghost"
-            className="min-h-11"
-            disabled={pending}
-            onClick={props.onClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            className="min-h-11"
-            pending={pending}
-            pendingLabel="Archiving…"
-            onClick={() => {
-              setPending(true);
-              setError("");
-              void archiveOpenViewDashboard({
-                id: props.dashboard.id,
-                revision: props.dashboard.revision,
-              })
-                .then(() => {
-                  setPending(false);
-                  props.onArchived();
-                })
-                .catch((failure: unknown) => {
-                  setPending(false);
-                  setError(
-                    getOpenViewDashboardConflict(failure)?.message ??
-                      apiErrorMessage(
-                        failure,
-                        "The dashboard could not be archived.",
-                      ),
-                    failure,
-                  );
-                });
-            }}
-          >
-            Archive dashboard
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    />
   );
 }
 

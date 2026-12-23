@@ -2,16 +2,8 @@
 
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { SandboxCommandResult } from "../state/commands";
 import type { ApiErrorText } from "@/lib/api-errors";
@@ -99,66 +91,31 @@ export function VersionCapacityBanner({
           </Button>
         </Alert>
       ) : null}
-      <AlertDialog
+      <ConfirmDialog
         open={open}
-        dismissible={!busy}
-        onOpenChange={(next) => {
-          if (!submitting.current) setOpen(next);
-        }}
-      >
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete old checkpoints?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Delete the oldest unpublished checkpoints and imported versions
-              until 40 remain. Published versions and the newest version are
-              kept.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {error ? (
-            <Alert
-              role="alert"
-              variant="destructive"
-              reference={failure?.reference}
-            >
-              {error}
-            </Alert>
-          ) : null}
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setOpen(false)}
-            >
-              Cancel
-            </Button>
-            {/* TASK-0061 rules 4 and 6. */}
-            <DisabledReason
-              stable
-              reason={
-                busy
-                  ? null
-                  : pending
-                    ? "Finish the current change first."
-                    : state.status !== "ready"
-                      ? "Version capacity is not loaded yet."
-                      : null
-              }
-            >
-              <Button
-                variant="destructive"
-                className="min-h-11"
-                pending={busy}
-                pendingLabel="Deleting…"
-                disabled={pending || state.status !== "ready"}
-                onClick={() => void prune()}
-              >
-                Delete old checkpoints
-              </Button>
-            </DisabledReason>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Delete old checkpoints?"
+        description={
+          <>
+            Delete the oldest unpublished checkpoints and imported versions
+            until 40 remain. Published versions and the newest version are kept.
+          </>
+        }
+        confirmLabel="Delete old checkpoints"
+        tone="destructive"
+        pending={busy}
+        pendingLabel="Deleting…"
+        disabledReason={
+          pending
+            ? "Finish the current change first."
+            : state.status !== "ready"
+              ? "Version capacity is not loaded yet."
+              : null
+        }
+        error={error}
+        errorReference={failure?.reference}
+        onCancel={() => setOpen(false)}
+        onConfirm={() => void prune()}
+      />
     </>
   );
 }

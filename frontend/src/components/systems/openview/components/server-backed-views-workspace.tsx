@@ -93,15 +93,8 @@ import {
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorReference } from "@/components/ui/error-reference";
 import type { RecordInPlaceStatus } from "../domain/record-inplace-change";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -5655,72 +5648,35 @@ export default function ServerBackedViewsWorkspace({
               </DialogContent>
             </Dialog>
 
-            <AlertDialog
+            <ConfirmDialog
               open={archiveOpen}
-              dismissible={!pendingAction}
-              onOpenChange={(open) => {
-                if (!pendingAction) {
-                  setArchiveOpen(open);
-                  setArchiveError("");
-                }
+              title="Archive saved view?"
+              description={
+                <>
+                  “{activeSaved?.name}” will move to your archived views. Its
+                  records will not be changed.
+                </>
+              }
+              confirmLabel="Archive view"
+              tone="destructive"
+              pending={pendingAction === ARCHIVING_VIEW}
+              pendingLabel="Archiving…"
+              locked={Boolean(pendingAction)}
+              disabledReason={
+                pendingAction
+                  ? WAIT_FOR_ACTION
+                  : !canEditSaved
+                    ? "You can no longer edit this view."
+                    : null
+              }
+              error={archiveError}
+              errorReference={archiveErrorFailure?.reference}
+              onCancel={() => {
+                setArchiveOpen(false);
+                setArchiveError("");
               }}
-            >
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Archive saved view?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    “{activeSaved?.name}” will move to your archived views. Its
-                    records will not be changed.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                {archiveError ? (
-                  <Alert
-                    role="alert"
-                    variant="destructive"
-                    reference={archiveErrorFailure?.reference}
-                  >
-                    {archiveError}
-                  </Alert>
-                ) : null}
-                <AlertDialogFooter>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11"
-                    disabled={Boolean(pendingAction)}
-                    onClick={() => setArchiveOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <DisabledReason
-                    stable
-                    reason={
-                      pendingAction === ARCHIVING_VIEW
-                        ? null
-                        : pendingAction
-                          ? WAIT_FOR_ACTION
-                          : !canEditSaved
-                            ? "You can no longer edit this view."
-                            : null
-                    }
-                  >
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      className="min-h-11"
-                      disabled={!canEditSaved}
-                      pending={pendingAction === ARCHIVING_VIEW}
-                      pendingLabel="Archiving…"
-                      onClick={() =>
-                        confirmDraftDiscard(() => void archiveView())
-                      }
-                    >
-                      Archive view
-                    </Button>
-                  </DisabledReason>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              onConfirm={() => confirmDraftDiscard(() => void archiveView())}
+            />
 
             <Dialog
               open={archivedOpen}
@@ -5798,54 +5754,24 @@ export default function ServerBackedViewsWorkspace({
               </DialogContent>
             </Dialog>
 
-            <AlertDialog
+            <ConfirmDialog
               open={pendingNavigation !== null}
-              dismissible={!pendingAction}
-              onOpenChange={(open) => {
-                if (!open && !pendingAction) setPendingNavigation(null);
+              title="Discard unsaved view changes?"
+              description="Your unsaved changes to this view will be lost."
+              confirmLabel="Discard and continue"
+              cancelLabel="Keep editing"
+              tone="destructive"
+              locked={Boolean(pendingAction)}
+              disabledReason={pendingAction ? WAIT_FOR_ACTION : null}
+              onConfirm={() => {
+                const transition = pendingNavigation;
+                if (!transition) return;
+                if (transition.discardDraft) setDraftState(null);
+                setPendingNavigation(null);
+                startNavigation(transition.resume);
               }}
-            >
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    Discard unsaved view changes?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Your unsaved changes to this view will be lost.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11"
-                    disabled={Boolean(pendingAction)}
-                    onClick={() => setPendingNavigation(null)}
-                  >
-                    Keep editing
-                  </Button>
-                  <DisabledReason
-                    stable
-                    reason={pendingAction ? WAIT_FOR_ACTION : null}
-                  >
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      className="min-h-11"
-                      onClick={() => {
-                        const transition = pendingNavigation;
-                        if (!transition) return;
-                        if (transition.discardDraft) setDraftState(null);
-                        setPendingNavigation(null);
-                        startNavigation(transition.resume);
-                      }}
-                    >
-                      Discard and continue
-                    </Button>
-                  </DisabledReason>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              onCancel={() => setPendingNavigation(null)}
+            />
           </div>
         </LoadingRegion>
       </div>
