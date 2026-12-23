@@ -380,7 +380,7 @@ test("a group with members cannot be deleted; an empty one can", async ({
   await openGroup(page, "New hires");
   sheet = panel(page, "New hires");
   await sheet.getByRole("button", { name: "Delete group" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Delete New hires?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete group?" });
   await confirm.getByRole("button", { name: "Delete group" }).click();
   await deletion.entered;
   await expect(
@@ -403,6 +403,46 @@ test("a group with members cannot be deleted; an empty one can", async ({
     }),
   ).toHaveCount(0);
 });
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`a confirmation starts on Cancel, keeps Cancel before the action on the right, and its X changes nothing at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const api = await mockAccessApi(page);
+    api.groups.set(empty, group(empty, "New hires", [], []));
+    await page.goto(`/access?view=groups&group=${empty}`);
+    const sheet = await openedSheet(panel(page, "New hires"));
+    await openAdvanced(sheet);
+    await sheet.getByRole("button", { name: "Delete group" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Delete group?" });
+    await expect(confirm).toContainText(
+      "“New hires” and its access settings are removed.",
+    );
+    const cancel = confirm.getByRole("button", { name: "Cancel" });
+    await expect(cancel).toBeFocused();
+
+    const dialogBox = (await confirm.boundingBox())!;
+    const cancelBox = (await cancel.boundingBox())!;
+    const actionBox = (await confirm
+      .getByRole("button", { name: "Delete group" })
+      .boundingBox())!;
+    expect(cancelBox.y).toBeCloseTo(actionBox.y, 0);
+    expect(cancelBox.x + cancelBox.width).toBeLessThan(actionBox.x);
+    expect(cancelBox.x).toBeGreaterThan(dialogBox.x + dialogBox.width / 4);
+
+    const close = confirm.getByRole("button", { name: "Close dialog" });
+    const closeBox = (await close.boundingBox())!;
+    expect(closeBox.y).toBeLessThan(cancelBox.y);
+    await close.click();
+    await expect(confirm).toBeHidden();
+    await expect(sheet).toBeVisible();
+    expect(api.sent("DELETE", `/api/access/groups/${empty}`)).toHaveLength(0);
+  });
+}
 
 test("an unsaved group draft survives a reload and asks before it is discarded", async ({
   page,

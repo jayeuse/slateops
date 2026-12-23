@@ -388,7 +388,7 @@ test("sessions are one-line rows with This device and an End session named for t
     })
     .click();
   const confirm = page.getByRole("alertdialog", {
-    name: "End the session on Chrome, Windows?",
+    name: "End session?",
     exact: true,
   });
   await confirm
@@ -800,10 +800,10 @@ test("ending a session names the device and reads Ending… while it runs", asyn
     })
     .click();
   const confirm = page.getByRole("alertdialog", {
-    name: "End the session on Chrome, Windows?",
+    name: "End session?",
     exact: true,
   });
-  await expect(confirm).toContainText("That device signs out.");
+  await expect(confirm).toContainText("Chrome on Windows signs out.");
   await confirm
     .getByRole("button", { name: "End session", exact: true })
     .click();
@@ -923,7 +923,7 @@ test("S4-C2: an empty sign-in history says so, and ending a session reads it aga
     })
     .click();
   await page
-    .getByRole("alertdialog", { name: "End the session on Chrome, Windows?" })
+    .getByRole("alertdialog", { name: "End session?" })
     .getByRole("button", { name: "End session", exact: true })
     .click();
   await expect(

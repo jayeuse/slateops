@@ -91,6 +91,7 @@ export function ConfirmAction({
   return (
     <AlertDialog
       open={open}
+      dismissible={!disabled}
       onOpenChange={(next) => {
         if (!next && !disabled) onCancel();
       }}

@@ -426,7 +426,7 @@ test("automation panels slide in and out like the record panel, preserve discard
     name: "Discard changes?",
   });
   await expect(discardDialog).toBeVisible();
-  await discardDialog.getByRole("button", { name: "Discard" }).click();
+  await discardDialog.getByRole("button", { name: "Discard changes" }).click();
   await expect(discardDialog).toBeHidden();
   await expect(calc.dialog).toBeHidden();
   await expect(addCalcButton).toBeFocused();

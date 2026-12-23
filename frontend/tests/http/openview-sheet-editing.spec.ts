@@ -256,9 +256,9 @@ test("rows are added at the end and deleted with their version", async ({
   const deleted = api.rows[0];
   await grid.getByRole("button", { name: "Row 1 actions" }).click();
   await page.getByRole("menuitem", { name: "Delete row" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Delete row 1?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete row?" });
   await expect(confirm).toContainText(
-    "It leaves this sheet for everyone who can see it. You cannot undo this.",
+    "Row 1 leaves this sheet for everyone who can see it. You cannot undo this.",
   );
   await confirm.getByRole("button", { name: "Delete row" }).click();
   await expect(grid.getByRole("gridcell", { name: "Ana Cruz" })).toHaveCount(0);
@@ -586,7 +586,7 @@ test("a row someone else deleted says so, ends the edit and reloads the rows; th
   await grid.getByRole("button", { name: "Row 1 actions" }).click();
   await page.getByRole("menuitem", { name: "Delete row" }).click();
   await page
-    .getByRole("alertdialog", { name: "Delete row 1?" })
+    .getByRole("alertdialog", { name: "Delete row?" })
     .getByRole("button", { name: "Delete row" })
     .click();
   await expect(

@@ -1035,16 +1035,15 @@ export default function ServerBackedDashboards() {
       >
         <AlertDialogContent className="slim-ui">
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Replace the layout with {presetChoice?.label}?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Replace layout?</AlertDialogTitle>
             <AlertDialogDescription>
-              The widgets on the grid come off this dashboard when you save.
+              “{presetChoice?.label}” replaces this layout. The widgets on the
+              grid come off this dashboard when you save.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button
-              variant="outline"
+              variant="ghost"
               className="min-h-11"
               onClick={() => setPresetChoice(null)}
             >
@@ -1054,7 +1053,7 @@ export default function ServerBackedDashboards() {
               className="min-h-11"
               onClick={() => presetChoice && applyPreset(presetChoice)}
             >
-              Replace the layout
+              Replace layout
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1067,9 +1066,7 @@ export default function ServerBackedDashboards() {
       >
         <AlertDialogContent className="slim-ui">
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Leave without saving the layout?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Discard layout changes?</AlertDialogTitle>
             <AlertDialogDescription>
               Your changes to {title} are not saved yet.
             </AlertDialogDescription>
@@ -1428,16 +1425,17 @@ function ArchiveDialog(props: {
   return (
     <AlertDialog
       open={props.open}
+      dismissible={!pending}
       onOpenChange={(open) => {
         if (!open && !pending) props.onClose();
       }}
     >
       <AlertDialogContent className="slim-ui">
         <AlertDialogHeader>
-          <AlertDialogTitle>Archive {props.dashboard.name}?</AlertDialogTitle>
+          <AlertDialogTitle>Archive dashboard?</AlertDialogTitle>
           <AlertDialogDescription>
-            People stop seeing it. A manager can restore it from Archived
-            dashboards.
+            People stop seeing “{props.dashboard.name}”. A manager can restore
+            it from Archived dashboards.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (
@@ -1455,7 +1453,7 @@ function ArchiveDialog(props: {
             disabled={pending}
             onClick={props.onClose}
           >
-            Keep it
+            Cancel
           </Button>
           <Button
             variant="destructive"

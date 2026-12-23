@@ -242,6 +242,7 @@ export function RecordCardSheetBody({
           source.data
             ? {
                 moduleId: record.moduleId,
+                recordName: name,
                 departmentId,
                 editableFields: moduleFields,
                 fieldsHasMore: fields.data?.pagination.hasMore ?? false,

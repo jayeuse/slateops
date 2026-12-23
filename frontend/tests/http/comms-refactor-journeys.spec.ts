@@ -607,9 +607,9 @@ test("archiving a channel asks first and can be undone", async ({ page }) => {
     .getByRole("menuitem", { name: "Archive channel", exact: true })
     .click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Archive #workshop?",
+    name: "Archive channel?",
   });
-  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText("No one can post in #workshop");
   await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(confirm).toBeHidden();
   await row.click({ button: "right" });
@@ -691,7 +691,7 @@ test("Reset to default asks first and says nothing is saved yet", async ({
     .getByRole("button", { name: "Reset to default", exact: true })
     .click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Reset your preferences to default?",
+    name: "Reset preferences?",
   });
   await expect(confirm).toContainText("Nothing is saved until you select");
   await confirm.getByRole("button", { name: "Cancel", exact: true }).click();

@@ -463,7 +463,7 @@ test("leaving with unsaved layout changes asks first", async ({ page }) => {
     .getByRole("link", { name: "Equipment" })
     .click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Leave without saving the layout?",
+    name: "Discard layout changes?",
   });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Keep editing" }).click();
@@ -482,13 +482,13 @@ test("a preset replaces the layout only after a confirmation", async ({
   await page.getByRole("button", { name: "Presets" }).click();
   await page.getByRole("menuitem", { name: "Lists first" }).click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Replace the layout with Lists first?",
+    name: "Replace layout?",
   });
   await confirm.getByRole("button", { name: "Keep this layout" }).click();
   await expect(card(page, "Equipment by Category")).toBeVisible();
   await page.getByRole("button", { name: "Presets" }).click();
   await page.getByRole("menuitem", { name: "Lists first" }).click();
-  await confirm.getByRole("button", { name: "Replace the layout" }).click();
+  await confirm.getByRole("button", { name: "Replace layout" }).click();
   await expect(card(page, "Equipment by Category")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Add a records list" }),
@@ -613,10 +613,11 @@ test("archiving the home dashboard hands the department to the next one, and it 
     page.getByRole("menuitem", { name: "Night shift" }),
   ).toBeVisible();
   await page.getByRole("menuitem", { name: "Archive this dashboard…" }).click();
-  await page
-    .getByRole("alertdialog", { name: "Archive Field service dashboard?" })
-    .getByRole("button", { name: "Archive dashboard" })
-    .click();
+  const archive = page.getByRole("alertdialog", { name: "Archive dashboard?" });
+  await expect(archive).toContainText(
+    "People stop seeing “Field service dashboard”.",
+  );
+  await archive.getByRole("button", { name: "Archive dashboard" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Night shift" }),
   ).toBeVisible();
@@ -702,7 +703,7 @@ test("after archiving the only dashboard a manager restores it from the setup st
   await page.getByRole("button", { name: "More dashboard actions" }).click();
   await page.getByRole("menuitem", { name: "Archive this dashboard…" }).click();
   await page
-    .getByRole("alertdialog", { name: "Archive Field service dashboard?" })
+    .getByRole("alertdialog", { name: "Archive dashboard?" })
     .getByRole("button", { name: "Archive dashboard" })
     .click();
   await expect(

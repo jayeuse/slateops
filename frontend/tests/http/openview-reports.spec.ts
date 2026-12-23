@@ -549,7 +549,7 @@ test("a report dialog's save says why it waits, and leaving asks before it disca
   await expect(save).not.toHaveAttribute("aria-disabled", "true");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   const discard = page.getByRole("alertdialog", {
-    name: "Discard your report changes?",
+    name: "Discard report changes?",
   });
   await discard.getByRole("button", { name: "Keep editing" }).click();
   await expect(discard).toBeHidden();

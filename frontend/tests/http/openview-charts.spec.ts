@@ -172,7 +172,7 @@ test("Show as is one Tab stop chosen with the arrow keys, and a changed setup su
 
   await page.keyboard.press("Escape");
   const confirm = page.getByRole("alertdialog", {
-    name: "Discard this chart?",
+    name: "Discard chart changes?",
   });
   await confirm.getByRole("button", { name: "Keep editing" }).click();
   await expect(line).toHaveAttribute("aria-checked", "true");

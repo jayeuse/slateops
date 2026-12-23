@@ -35,7 +35,7 @@ A module's reports live on its page, in a Reports view beside Records. The detai
 | DC19 | A failed last scheduled copy shows in step 2 for every reader. |
 | DC20 | A guest sees Make a copy now disabled with "Guests cannot make copies." |
 | DC21 | The breadcrumb stays "Sales › Quotes" on both views (no third crumb, for the cold JS budget). |
-| DC22 | The report dialog owns its draft: Close or Cancel asks "Discard your report changes?"; a conflict offers Reload latest. |
+| DC22 | The report dialog owns its draft: Close or Cancel asks "Discard report changes?"; a conflict offers Reload latest. |
 | DC23 | Make a report from this view takes the visible columns, finished filters, first three sorts and grouping; the view name becomes the report name. |
 | DC24 | Step 1 says what the report lists in words ("Quotes that match 2 filters, grouped by Status"). |
 | DC25 | The Records view stays mounted, hidden, under Reports, so drafts and the record sheet survive a switch. |

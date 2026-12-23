@@ -306,7 +306,7 @@ test("AC-L-UI a pending invitation gets Copy a new link, and the old link stops"
   );
   await sheet.getByRole("button", { name: "Copy a new link" }).click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Make a new invitation link?",
+    name: "Make new link?",
   });
   await expect(confirm).toContainText(
     "The earlier link or invitation email for cy@example.com stops working. The new link works once, for 24 hours.",

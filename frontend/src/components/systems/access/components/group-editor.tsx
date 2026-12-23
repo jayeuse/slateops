@@ -1132,13 +1132,14 @@ export function GroupEditor({
 
       <AlertDialog
         open={deleting}
+        dismissible={pending === null}
         onOpenChange={(open) => !open && pending === null && setDeleting(false)}
       >
         <AlertDialogContent className="access-ui slim-ui">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {shown.name}?</AlertDialogTitle>
+            <AlertDialogTitle>Delete group?</AlertDialogTitle>
             <AlertDialogDescription>
-              The group and its access settings are removed. This cannot be
+              “{shown.name}” and its access settings are removed. This cannot be
               undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

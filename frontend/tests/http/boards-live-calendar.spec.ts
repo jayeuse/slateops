@@ -853,6 +853,18 @@ for (const failChallenge of [false, true]) {
         "Last successful backup: No successful backup recorded.",
       ),
     ).toBeVisible();
+    // The X closes it; Cancel sits before the action on one row.
+    await expect(
+      review.getByRole("button", { name: "Close dialog" }),
+    ).toBeEnabled();
+    const cancelBox = (await review
+      .getByRole("button", { name: "Cancel" })
+      .boundingBox())!;
+    const actionBox = (await review
+      .getByRole("button", { name: "Delete event forever" })
+      .boundingBox())!;
+    expect(cancelBox.y).toBeCloseTo(actionBox.y, 0);
+    expect(cancelBox.x + cancelBox.width).toBeLessThan(actionBox.x);
     await review
       .getByLabel("Type the event name")
       .fill(selectedEventWire.title + " ");

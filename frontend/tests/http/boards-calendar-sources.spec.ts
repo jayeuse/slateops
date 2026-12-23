@@ -199,7 +199,7 @@ test("a manager adds a record source, reads the limit as a sentence, opens undat
     .click();
   await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
   await page
-    .getByRole("alertdialog", { name: "Remove this record source?" })
+    .getByRole("alertdialog", { name: "Remove record source?" })
     .getByRole("button", { name: "Remove source" })
     .click();
   await expect(

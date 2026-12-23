@@ -120,21 +120,22 @@ export function ServerBackedBoardPosts(props: PostsProps) {
 const MENU_CONFIRM = {
   unpublish: {
     title: "Unpublish post?",
-    description:
-      "Readers no longer see it, and a scheduled replacement is canceled.",
+    description: (title: string) =>
+      `Readers no longer see “${title}”, and a scheduled replacement is canceled.`,
     action: "Unpublish post",
     pending: "Unpublishing…",
   },
   archive: {
     title: "Archive post?",
-    description: "Readers no longer see it. A board manager can restore it.",
+    description: (title: string) =>
+      `Readers no longer see “${title}”. A board manager can restore it.`,
     action: "Archive post",
     pending: "Archiving…",
   },
   delete: {
     title: "Delete draft?",
-    description:
-      "It was never published, so it goes with its files and record links.",
+    description: (title: string) =>
+      `“${title}” was never published, so it goes with its files and record links.`,
     action: "Delete draft",
     pending: "Deleting…",
   },
@@ -663,7 +664,9 @@ function ScopedServerBackedBoardPosts({
         }
         description={
           actions.confirmation && actions.confirmation.kind !== "restore"
-            ? MENU_CONFIRM[actions.confirmation.kind].description
+            ? MENU_CONFIRM[actions.confirmation.kind].description(
+                actions.confirmation.title,
+              )
             : ""
         }
         action={

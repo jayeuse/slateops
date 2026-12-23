@@ -266,7 +266,7 @@ export function ConfigurationFrame({
           <AlertDialogHeader>
             <AlertDialogTitle>Discard changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              You have unsaved changes. Keep editing or discard this draft.
+              Your unsaved changes in {title} will be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

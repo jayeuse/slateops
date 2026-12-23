@@ -315,7 +315,7 @@ test("reset uses its own confirmation and strict empty command", async ({
     exact: true,
   });
   await expect(dialog).toContainText(
-    "This removes their authenticator app and signs them out everywhere.",
+    "authenticator app and signs them out everywhere.",
   );
   await dialog
     .getByRole("button", { name: "Reset two-step verification", exact: true })

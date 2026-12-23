@@ -97,7 +97,7 @@ export function deletionImpact(
     return impact
       ? {
           ...impact,
-          detail: "On publish, the live item closes. Its data is kept.",
+          detail: `“${deletionTargetName(design, target) ?? "The live item"}” closes when you publish. Its data is kept.`,
         }
       : null;
   }
@@ -107,9 +107,8 @@ export function deletionImpact(
     );
     const name = relationship?.name || "Unnamed relationship";
     return {
-      title: `Delete relationship ${name}?`,
-      detail:
-        "Removes it from both connected modules. Undo restores the complete change.",
+      title: "Delete relationship?",
+      detail: `Removes “${name}” from both connected modules. Undo restores the complete change.`,
       action: "Delete relationship",
     };
   }
@@ -124,8 +123,8 @@ export function deletionImpact(
       fieldReferences,
     );
     return {
-      title: `Delete field ${name}?`,
-      detail: `Removes it from its module${mappings ? ` with ${plural(mappings, "linked field")}` : ""}. Undo restores the complete change.`,
+      title: "Delete field?",
+      detail: `Removes “${name}” from its module${mappings ? ` with ${plural(mappings, "linked field")}` : ""}. Undo restores the complete change.`,
       action: "Delete field",
     };
   }
@@ -157,8 +156,8 @@ export function deletionImpact(
     plural(relationships, "relationship"),
   ];
   return {
-    title: `Delete ${target.kind} ${name}?`,
-    detail: `Removes it with ${joinedImpact(parts)}. Undo restores the complete change.`,
+    title: `Delete ${target.kind}?`,
+    detail: `Removes “${name}” with ${joinedImpact(parts)}. Undo restores the complete change.`,
     action: `Delete ${target.kind}`,
   };
 }

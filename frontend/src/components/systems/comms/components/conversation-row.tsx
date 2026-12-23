@@ -162,9 +162,8 @@ export function ConversationRow({
                     channel.archived
                       ? void setChannelArchived(channel, false)
                       : dialogs.setConfirm({
-                          title: `Archive #${channel.name}?`,
-                          description:
-                            "No one can post in an archived channel. Its messages stay readable, and you can restore it at any time.",
+                          title: "Archive channel?",
+                          description: `No one can post in #${channel.name} while it is archived. Its messages stay readable, and you can restore it at any time.`,
                           confirmLabel: "Archive channel",
                           opener,
                           onConfirm: () =>

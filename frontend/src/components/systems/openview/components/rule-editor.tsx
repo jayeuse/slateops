@@ -1569,13 +1569,13 @@ export function RuleEditor({
           <AlertDialogHeader>
             <AlertDialogTitle>Discard changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              Your unsaved changes will be lost.
+              Your unsaved changes to this workflow will be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-auto pt-4">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               className="min-h-11 xl:min-h-9"
               onClick={() => setConfirmDiscardOpen(false)}
             >
@@ -1590,7 +1590,7 @@ export function RuleEditor({
                 closeSheet();
               }}
             >
-              Discard
+              Discard changes
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -344,7 +344,7 @@ for (const viewer of ["reader", "guest"] as const) {
   });
 }
 
-test("SI-C9.7 the Kanban record card sheet still asks Delete this record? and deletes nothing on Cancel", async ({
+test("SI-C9.7 the Kanban record card sheet still asks Delete record? and deletes nothing on Cancel", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -367,9 +367,9 @@ test("SI-C9.7 the Kanban record card sheet still asks Delete this record? and de
   await moreActions(sheet).click();
   await page.getByRole("menuitem", { name: "Delete record" }).click();
   const question = page.getByRole("alertdialog", {
-    name: "Delete this record?",
+    name: "Delete record?",
   });
-  await expect(question).toBeVisible();
+  await expect(question).toContainText("“Q-24112” moves to deleted records");
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(question).toHaveCount(0);
   expect(deletes).toEqual([]);

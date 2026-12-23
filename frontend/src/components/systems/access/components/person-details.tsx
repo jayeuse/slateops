@@ -662,8 +662,9 @@ export function PersonDetails({
           finalFocus={() => !closeKeepsFocus.current}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Change your own role?</AlertDialogTitle>
+            <AlertDialogTitle>Change your role?</AlertDialogTitle>
             <AlertDialogDescription>
+              {edit ? `Your role becomes ${roleLabels[edit.draft.role]}. ` : ""}
               You will lose access to Access.
             </AlertDialogDescription>
           </AlertDialogHeader>

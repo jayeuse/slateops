@@ -76,13 +76,18 @@ export function sessionRowWords(
 
 /**
  * The end-session confirmation names the device it signs out (PD60):
- * "End the session on Safari, macOS?".
+ * "Safari on macOS signs out."
  */
-export function endSessionTitle(userAgent: string | null): string {
-  const device = accountDeviceLabel(userAgent);
-  return device === "Unknown device"
-    ? "End the session on an unknown device?"
-    : `End the session on ${device.replace(" on ", ", ")}?`;
+export function endSessionConsequence(
+  session: Pick<AccountSession, "user_agent" | "current">,
+): string {
+  const device = accountDeviceLabel(session.user_agent);
+  const known = device !== "Unknown device";
+  if (session.current)
+    return known
+      ? `This device (${device}) signs out.`
+      : "This device signs out.";
+  return known ? `${device} signs out.` : "An unknown device signs out.";
 }
 
 const SIGN_IN_SENTENCES: Readonly<

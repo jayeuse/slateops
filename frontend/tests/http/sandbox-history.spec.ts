@@ -374,10 +374,10 @@ test("Restore is a quiet button in the version head and keeps its confirmation",
 
   await restore.click();
   const dialog = page.getByRole("alertdialog", {
-    name: "Restore Q4 structure?",
+    name: "Restore version?",
   });
   await expect(dialog).toContainText(
-    "Your current draft is saved as a checkpoint first. Live data stays as it is.",
+    "“Q4 structure” replaces your current draft, which is saved as a checkpoint first. Live data stays as it is.",
   );
   // Frames wait for the clock, so a late focus move cannot hide in timing.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);

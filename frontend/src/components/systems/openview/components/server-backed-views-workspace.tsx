@@ -5809,8 +5809,7 @@ export default function ServerBackedViewsWorkspace({
                     Discard unsaved view changes?
                   </AlertDialogTitle>
                   <AlertDialogDescription>
-                    Your current view draft has unsaved changes. Continuing will
-                    discard them.
+                    Your unsaved changes to this view will be lost.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

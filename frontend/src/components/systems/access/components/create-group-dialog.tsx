@@ -303,8 +303,8 @@ export function CreateGroupDialog({
       </Dialog>
       <DiscardChangesDialog
         open={confirmDiscard}
-        title="Discard this group?"
-        description="The details you entered will be lost."
+        title="Discard group?"
+        description="The group details you entered will be lost."
         error={discardError}
         onKeep={() => setConfirmDiscard(false)}
         onDiscard={() => {

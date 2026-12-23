@@ -1413,13 +1413,13 @@ export function GuardEditor({
           <AlertDialogHeader>
             <AlertDialogTitle>Discard changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              Your unsaved changes will be lost.
+              Your unsaved changes to this check will be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-auto pt-4">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               className="min-h-11 xl:min-h-9"
               onClick={() => setConfirmDiscardOpen(false)}
             >
@@ -1434,7 +1434,7 @@ export function GuardEditor({
                 closeSheet();
               }}
             >
-              Discard
+              Discard changes
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1465,9 +1465,9 @@ export function GuardDeleteContent({
 }: GuardDeleteContentProps) {
   const descriptionText = `${guardName} stops checking ${moduleName} records for everyone.`;
   const titleNode = titleAsPlainHeading ? (
-    <h2 className="text-base font-semibold">Delete {guardName}?</h2>
+    <h2 className="text-base font-semibold">Delete check?</h2>
   ) : (
-    <AlertDialogTitle>Delete {guardName}?</AlertDialogTitle>
+    <AlertDialogTitle>Delete check?</AlertDialogTitle>
   );
   const descriptionNode = titleAsPlainHeading ? (
     <p className="text-muted-foreground text-sm">{descriptionText}</p>
@@ -1495,7 +1495,7 @@ export function GuardDeleteContent({
       <AlertDialogFooter className="mt-auto pt-4">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className="min-h-11 xl:min-h-9"
           disabled={deleting}
           onClick={onCancel}

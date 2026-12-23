@@ -898,7 +898,7 @@ test("bound draft deletion explains retained live data while unbound copy remain
   ).click();
   const deletion = page.getByRole("alertdialog");
   await expect(deletion).toContainText(
-    "On publish, the live item closes. Its data is kept.",
+    "closes when you publish. Its data is kept.",
   );
   await deletion.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("tab", { name: "Structure", exact: true }).click();
@@ -912,7 +912,7 @@ test("bound draft deletion explains retained live data while unbound copy remain
     .getByRole("menuitem", { name: "Delete module", exact: true })
     .click();
   await expect(deletion).toContainText(
-    "On publish, the live item closes. Its data is kept.",
+    "closes when you publish. Its data is kept.",
   );
   await deletion.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.goto(`/sandbox?module=${relationship.target}`);
@@ -927,7 +927,7 @@ test("bound draft deletion explains retained live data while unbound copy remain
     .getByRole("menuitem", { name: "Delete module", exact: true })
     .click();
   await expect(deletion).not.toContainText(
-    "On publish, the live item closes. Its data is kept.",
+    "closes when you publish. Its data is kept.",
   );
   await expect(deletion).toContainText("Undo");
 });
@@ -4059,7 +4059,7 @@ test("History timeline filters preserve the selected action target and published
     .getByRole("button", { name: "Restore version", exact: true })
     .click();
   await expect(page.getByRole("alertdialog")).toContainText(
-    "Restore Release snapshot 1?",
+    "“Release snapshot 1” replaces your current draft",
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(

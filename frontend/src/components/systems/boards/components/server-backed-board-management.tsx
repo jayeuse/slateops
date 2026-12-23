@@ -886,7 +886,10 @@ function SettingsInstance(props: Props) {
     }
   }
 
-  const archiveStep = boardLifecycleConfirmation("archive");
+  const archiveStep = boardLifecycleConfirmation(
+    "archive",
+    board?.name ?? "This board",
+  );
   const shownBoard = board ?? incomingBoard;
   const filesShown =
     open && props.isAdmin && access === "ready" && board !== null;

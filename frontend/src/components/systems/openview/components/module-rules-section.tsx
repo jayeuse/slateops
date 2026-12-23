@@ -409,7 +409,7 @@ function RuleDeleteContent({
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>Delete {ruleName}?</AlertDialogTitle>
+        <AlertDialogTitle>Delete workflow?</AlertDialogTitle>
         <AlertDialogDescription>
           This removes {ruleName} from {moduleName} and stops future runs.
           Existing records stay as they are.
@@ -423,7 +423,7 @@ function RuleDeleteContent({
       <AlertDialogFooter className="mt-auto pt-4">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className="min-h-11 xl:min-h-9"
           disabled={deleting}
           onClick={onCancel}

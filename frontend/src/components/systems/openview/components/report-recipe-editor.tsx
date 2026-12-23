@@ -1327,7 +1327,7 @@ export function ReportRecipeEditor({
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent className="slim-ui">
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard your report changes?</AlertDialogTitle>
+            <AlertDialogTitle>Discard report changes?</AlertDialogTitle>
             <AlertDialogDescription>
               The report stays as it was saved.
             </AlertDialogDescription>

@@ -210,10 +210,10 @@ export function SheetDeleteDialog({ sheet, onClose, onGone }: Props) {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {sheet.title}?</AlertDialogTitle>
+          <AlertDialogTitle>Delete sheet?</AlertDialogTitle>
           <AlertDialogDescription>
-            It disappears for everyone it is shared with. You can restore it
-            from My sheets.
+            “{sheet.title}” disappears for everyone it is shared with. You can
+            restore it from My sheets.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (

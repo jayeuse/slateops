@@ -275,7 +275,7 @@ test("an editor picks a person and deletes a row from the row form", async ({
     .getByRole("button", { name: "Delete row" })
     .click();
   await page
-    .getByRole("alertdialog", { name: "Delete row 2?" })
+    .getByRole("alertdialog", { name: "Delete row?" })
     .getByRole("button", { name: "Delete row" })
     .click();
   await expect(grid.getByRole("gridcell", { name: "Bea Santos" })).toHaveCount(

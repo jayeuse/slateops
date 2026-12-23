@@ -670,6 +670,7 @@ export function VersionsWorkspace({
       >
         {confirm && confirmVersion ? (
           <AlertDialogContent
+            closeButton={false}
             finalFocus={() => {
               const returnTarget = versionActionReturnFocus.current;
               return returnTarget?.isConnected
@@ -680,10 +681,10 @@ export function VersionsWorkspace({
           >
             <DialogFrameHeader
               title={
-                <AlertDialogTitle className="[overflow-wrap:anywhere]">
+                <AlertDialogTitle className="pr-0">
                   {confirm.kind === "delete"
-                    ? `Delete ${confirmVersion.label}?`
-                    : `Restore ${confirmVersion.label}?`}
+                    ? "Delete version?"
+                    : "Restore version?"}
                 </AlertDialogTitle>
               }
               closeLabel={
@@ -696,8 +697,8 @@ export function VersionsWorkspace({
             />
             <AlertDialogDescription>
               {confirm.kind === "delete"
-                ? "This can't be undone. Your draft and live data stay as they are."
-                : "Your current draft is saved as a checkpoint first. Live data stays as it is."}
+                ? `“${confirmVersion.label}” is deleted forever. Your draft and live data stay as they are.`
+                : `“${confirmVersion.label}” replaces your current draft, which is saved as a checkpoint first. Live data stays as it is.`}
             </AlertDialogDescription>
             {actionError ? (
               <Alert variant="destructive" reference={actionFailure?.reference}>

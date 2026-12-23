@@ -332,9 +332,9 @@ test("the owner renames and deletes a sheet with its version, and My sheets offe
     .getByRole("button", { name: "More sheet actions" })
     .click();
   await page.getByRole("menuitem", { name: "Delete sheet" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Delete Class 1B?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete sheet?" });
   await expect(confirm).toContainText(
-    "It disappears for everyone it is shared with. You can restore it from My sheets.",
+    "“Class 1B” disappears for everyone it is shared with. You can restore it from My sheets.",
   );
   await confirm.getByRole("button", { name: "Delete sheet" }).click();
   await expect(page).toHaveURL(/section=sheets/);

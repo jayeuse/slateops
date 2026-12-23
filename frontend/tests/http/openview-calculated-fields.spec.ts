@@ -237,7 +237,7 @@ test("delete-dependents a field in use lists its reader and offers Edit Net pay"
   const item = list.getByRole("listitem").filter({ hasText: "Take-home pay" });
   await item.getByRole("button", { name: "Delete Take-home pay" }).click();
   const dialog = page.getByRole("alertdialog", {
-    name: "Delete Take-home pay?",
+    name: "Delete calculation?",
   });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(

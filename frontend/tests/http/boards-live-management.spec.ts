@@ -1524,7 +1524,7 @@ test("Archive asks once with its consequence, Restore acts at once, and each say
     .click();
   const archive = page.getByRole("alertdialog", { name: "Archive board?" });
   await expect(archive).toContainText(
-    "People who can read it now still can; nobody can post.",
+    "stays readable for people who can read it now; nobody can post.",
   );
   await expect(archive.getByRole("textbox")).toHaveCount(0);
   // The question sits inside Board settings: Escape closes it alone.
