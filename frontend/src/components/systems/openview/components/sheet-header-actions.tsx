@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ApiError } from "@/lib/api";
+import { saveFile } from "@/lib/save-file";
 
 import { authMeOptions } from "../adapters/openview-queries";
 
@@ -115,15 +116,6 @@ function exportFailure(error: unknown): string {
   return "The export could not be downloaded. Try again.";
 }
 
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 const actionButton = "min-h-11 xl:h-8 xl:min-h-8";
 
 export function SheetHeaderActions({
@@ -163,7 +155,7 @@ export function SheetHeaderActions({
     onFailure(null);
     try {
       const file = await exportWorksheet(sheet.id, format);
-      download(file.blob, file.filename);
+      saveFile(file.blob, file.filename);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) onGone();
       else onFailure(exportFailure(error));

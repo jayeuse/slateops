@@ -30,6 +30,7 @@ import {
   installationOwnerFor,
 } from "@/components/workspace-navigation";
 import { useOrganizationTheme } from "@/components/organization-theme-provider";
+import { useBeforeUnload } from "@/components/use-before-unload";
 import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
@@ -648,15 +649,7 @@ function ManageContent() {
       router.replace("/access?view=security");
   }, [legacySecurity, requestNavigation, router]);
 
-  useEffect(() => {
-    if (!allDraftsDirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [allDraftsDirty]);
+  useBeforeUnload(allDraftsDirty);
 
   function discardAndLeave() {
     const leave = pendingLeave;

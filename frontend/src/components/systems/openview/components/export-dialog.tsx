@@ -26,6 +26,7 @@ import {
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
 import { cn } from "@/lib/utils";
+import { saveFile } from "@/lib/save-file";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -107,7 +108,6 @@ export function ExportDialog({
   const submitLock = useRef(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
-  const urls = useRef(new Set<string>());
   const owner = useRef({
     mounted: false,
     userId: verifiedUserId,
@@ -125,8 +125,6 @@ export function ExportDialog({
       owner.current.mounted = false;
       generation.current += 1;
       controller.current?.abort();
-      for (const url of urls.current) URL.revokeObjectURL(url);
-      urls.current.clear();
     };
   }, [verifiedUserId, suspended, denied]);
   const empty = selected.size === 0 && !includeRecordId;
@@ -200,16 +198,7 @@ export function ExportDialog({
     try {
       const attachment = await exportOpenViewRecords(options, abort.signal);
       if (!ownsResult()) return;
-      const url = URL.createObjectURL(attachment.blob);
-      urls.current.add(url);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = attachment.filename;
-      anchor.click();
-      window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-        urls.current.delete(url);
-      }, 0);
+      saveFile(attachment.blob, attachment.filename);
       if (ownsResult()) onDownloaded();
     } catch (failure) {
       if (ownsResult()) setError(failureMessage(failure));

@@ -1,14 +1,9 @@
 "use client";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import { useBeforeUnload } from "@/components/use-before-unload";
 import {
   FILES_BUSY_MESSAGE,
   isFilesBusy,
@@ -31,15 +26,7 @@ export function useCommsCommands() {
     setPendingKeys([]);
     return () => controller.abort();
   }, [binding.client, pending]);
-  useEffect(() => {
-    if (!pendingKeys.length) return;
-    const guard = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [pendingKeys.length]);
+  useBeforeUnload(pendingKeys.length > 0);
   const run = useCallback(
     async <T>(
       key: string,
