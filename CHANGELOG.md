@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the Sandbox canvas code now lives in the Sandbox folder. (#187)
 - Internal: the list toolbar and row button that several pages use now live in the shared folder. (#186)
 - Internal: pages no longer set the height of a button or a field by hand, and a lint rule keeps it that way. (#184)
 - Buttons and fields have one height on every page: 44px on phones and tablets, 32px on desktops. This includes Comms, Platform, the sign-in pages and the buttons of a notice. (#183)

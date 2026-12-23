@@ -7,7 +7,6 @@
       - any-glob-to-any-file:
           - backend/app/systems/sandbox/**
           - frontend/src/components/systems/sandbox/**
-          - frontend/src/components/sandbox/**
           - frontend/src/app/**/sandbox/**
           - frontend/tests/isolated/sandbox/**
           - frontend/tests/http/sandbox-*

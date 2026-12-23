@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { moduleHref } from "@/components/department-navigation-model";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

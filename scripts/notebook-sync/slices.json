@@ -61,9 +61,9 @@
       "title": "Code map: frontend Boards, Comms, Manage, Platform and shell",
       "doc_id_env": "GDOC_ID_04D_CODE_FRONTEND_BOARDS_COMMS_MANAGE",
       "compress": true,
-      "include": ["frontend/src/components/systems/boards/**", "frontend/src/components/systems/comms/**", "frontend/src/components/systems/manage/**", "frontend/src/components/systems/platform/**", "frontend/src/components/systems/shared/**", "frontend/src/components/systems/*.*", "frontend/src/components/*.*", "frontend/src/components/sandbox/**", "frontend/src/components/profile/**", "frontend/src/components/signed-out/**", "frontend/src/components/help/**", "frontend/src/components/brand/**"],
+      "include": ["frontend/src/components/systems/boards/**", "frontend/src/components/systems/comms/**", "frontend/src/components/systems/manage/**", "frontend/src/components/systems/platform/**", "frontend/src/components/systems/shared/**", "frontend/src/components/systems/*.*", "frontend/src/components/*.*", "frontend/src/components/profile/**", "frontend/src/components/signed-out/**", "frontend/src/components/help/**", "frontend/src/components/brand/**"],
       "ignore": [],
-      "watch_paths": ["frontend/src/components/systems/boards/", "frontend/src/components/systems/comms/", "frontend/src/components/systems/manage/", "frontend/src/components/systems/platform/", "frontend/src/components/systems/shared/", "frontend/src/components/systems/*.*", "frontend/src/components/*.*", "frontend/src/components/sandbox/", "frontend/src/components/profile/", "frontend/src/components/signed-out/", "frontend/src/components/help/", "frontend/src/components/brand/"]
+      "watch_paths": ["frontend/src/components/systems/boards/", "frontend/src/components/systems/comms/", "frontend/src/components/systems/manage/", "frontend/src/components/systems/platform/", "frontend/src/components/systems/shared/", "frontend/src/components/systems/*.*", "frontend/src/components/*.*", "frontend/src/components/profile/", "frontend/src/components/signed-out/", "frontend/src/components/help/", "frontend/src/components/brand/"]
     },
     {
       "id": "06a-ops-infra-packaging-ci",

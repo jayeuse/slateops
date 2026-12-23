@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 
 import { PersonAvatar } from "@/components/person-avatar";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { LoadingRegion } from "@/components/ui/loading-region";

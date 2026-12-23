@@ -7,7 +7,7 @@ import { Building2, FolderKanban, Plus, Search } from "lucide-react";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import { isRefusal } from "@/components/department-navigation-model";
 import { PageHeader } from "@/components/page-header";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {

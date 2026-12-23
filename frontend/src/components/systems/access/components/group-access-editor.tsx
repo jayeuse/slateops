@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

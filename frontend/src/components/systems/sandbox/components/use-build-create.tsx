@@ -12,7 +12,7 @@ import {
 import type {
   SandboxCanvasApi,
   SandboxElementBars,
-} from "@/components/sandbox/sandbox-canvas";
+} from "@/components/systems/sandbox/canvas/sandbox-canvas";
 import type { SandboxState } from "@/lib/sandbox/model";
 import type { CreateKind } from "../domain/create-checks";
 import { withSetupItem } from "../domain/department-setup";

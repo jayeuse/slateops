@@ -19,7 +19,7 @@ import {
   placeFlowNode,
   readCanvasLayout,
   reparentFlowNode,
-} from "../../../src/components/sandbox/sandbox-flow-model";
+} from "../../../src/components/systems/sandbox/canvas/sandbox-flow-model";
 
 // The canvas keeps modules as children of their department frame, with
 // positions relative to the frame. The owner's layout, drops, and the view

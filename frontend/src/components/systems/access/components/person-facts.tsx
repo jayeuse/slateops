@@ -1,7 +1,7 @@
 "use client";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 
 import { formatDateTime } from "../helpers/people";

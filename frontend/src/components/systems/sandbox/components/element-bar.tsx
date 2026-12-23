@@ -3,7 +3,7 @@
 import { Link2, Plus } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { cn } from "@/lib/utils";

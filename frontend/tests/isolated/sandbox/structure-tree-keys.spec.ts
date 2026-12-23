@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { treeTypeAheadLetter } from "../../../src/components/sandbox/sandbox-inspector-outline";
+import { treeTypeAheadLetter } from "../../../src/components/systems/sandbox/canvas/sandbox-inspector-outline";
 
 // The Tree Keys Rule (FIND-4) with the add-next entry (TASK-0050 D-1): a
 // letter typed on a tree item jumps to the next item with that letter, but

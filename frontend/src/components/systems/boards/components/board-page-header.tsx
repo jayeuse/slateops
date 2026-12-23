@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { LevelBadge } from "@/components/systems/comms/components/member-level";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

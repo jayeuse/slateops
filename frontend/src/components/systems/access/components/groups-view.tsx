@@ -48,7 +48,7 @@ import {
 } from "../../shared/components/list-toolbar";
 import { GroupsTableSkeleton } from "./table-skeleton";
 import { CreateGroupDialog, hasKeptNewGroup } from "./create-group-dialog";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { AccessLevelBadge } from "./access-level-badge";
 import type { GroupEditorTab } from "./group-editor";
 import { GroupPanel } from "./group-panel";

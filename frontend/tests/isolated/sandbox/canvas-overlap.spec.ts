@@ -3,7 +3,7 @@ import {
   canvasBoxes,
   canvasOverlaps,
   deriveFlowNodes,
-} from "../../../src/components/sandbox/sandbox-flow-model";
+} from "../../../src/components/systems/sandbox/canvas/sandbox-flow-model";
 import { projectDesign } from "../../../src/components/systems/sandbox/helpers/bridge";
 import { arrangedLayout } from "../../../src/components/systems/sandbox/helpers/designer-layout";
 import {

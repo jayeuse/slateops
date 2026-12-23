@@ -88,7 +88,7 @@ class TestSelectionTests(unittest.TestCase):
             "frontend/src/components/systems/comms/domain/message-policy.ts",
             "frontend/src/components/systems/sandbox/page.tsx",
             "frontend/src/app/(app)/(workspace)/[pillar]/page.tsx",
-            "frontend/src/components/sandbox/sandbox-canvas.tsx",
+            "frontend/src/components/systems/sandbox/canvas/sandbox-canvas.tsx",
             "frontend/src/lib/sandbox/model.ts",
         ]:
             with self.subTest(path=path):
