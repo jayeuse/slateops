@@ -1169,6 +1169,11 @@ html[data-density="spacious"]
   .manage-ui .manage-scroll [data-slot="table-container"] {
     overflow: visible;
   }
+  /* The rule under a sticky head is a shadow on its cells, as in Access: the
+     collapsed row border scrolls away with the rows. */
+  :where(.manage-ui .manage-scroll .sticky) [data-slot="table-head"] {
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
 
   /* In Access and on the module page only the table container scrolls. */
   :is(.access-ui, .openview-ui)

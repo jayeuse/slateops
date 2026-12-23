@@ -488,10 +488,12 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
       scrolled: area.scrollTop,
       headTop: head.getBoundingClientRect().top,
       areaTop: area.getBoundingClientRect().top,
+      headRule: getComputedStyle(head.querySelector("th")!).boxShadow,
     };
   });
   expect(auditSticky.overflows).toBe(true);
   expect(auditSticky.scrolled).toBeGreaterThan(0);
+  expect(auditSticky.headRule).toContain("0px -1px 0px 0px inset");
   expect(
     Math.abs(auditSticky.headTop - auditSticky.areaTop),
   ).toBeLessThanOrEqual(1);
@@ -531,10 +533,12 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
       scrolled: area.scrollTop,
       headTop: head.getBoundingClientRect().top,
       areaTop: area.getBoundingClientRect().top,
+      headRule: getComputedStyle(head.querySelector("th")!).boxShadow,
     };
   });
   expect(jobsSticky.overflows).toBe(true);
   expect(jobsSticky.scrolled).toBeGreaterThan(0);
+  expect(jobsSticky.headRule).toContain("0px -1px 0px 0px inset");
   expect(Math.abs(jobsSticky.headTop - jobsSticky.areaTop)).toBeLessThanOrEqual(
     1,
   );
