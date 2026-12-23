@@ -14,7 +14,7 @@ import {
   departmentNavigation,
 } from "@/components/department-navigation-model";
 import { PageHeader } from "@/components/page-header";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -171,22 +171,11 @@ export function DepartmentAutomationsBody({
           <div className="flex min-w-0 flex-col gap-6 pb-4">
             {approvals}
             {error ? (
-              <Alert
-                role="alert"
-                variant="destructive"
+              <ReadError
+                message="Department automations could not load."
                 reference={apiErrorReference(error)}
-                className="flex flex-wrap items-center justify-between gap-3"
-              >
-                <span>Department automations could not load.</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                  onClick={onRetry}
-                >
-                  Try again
-                </Button>
-              </Alert>
+                onRetry={onRetry}
+              />
             ) : groups.length === 0 ? (
               <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
                 <Zap

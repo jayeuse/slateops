@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, FileText, Link2 } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -310,20 +311,10 @@ export default function SheetNewFromFile({
         </div>
       ) : null}
       {template && template.links.length > 0 && catalog.failed ? (
-        <Alert
-          variant="destructive"
-          className="flex flex-wrap items-center gap-x-4 gap-y-2"
-        >
-          <p className="min-w-0 flex-1">The modules could not be listed.</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:h-8 xl:min-h-8"
-            onClick={catalog.retry}
-          >
-            Retry
-          </Button>
-        </Alert>
+        <ReadError
+          message="The modules could not be listed."
+          onRetry={catalog.retry}
+        />
       ) : null}
       {create.isError ? (
         <Alert

@@ -27,14 +27,14 @@ for (const row of [
     name: "loading capacity says it is checking and offers no delete",
     state: { status: "loading" } as const,
     shown: ["Checking version capacity…"],
-    hidden: ["versions used", "Delete old checkpoints", "Retry capacity"],
+    hidden: ["versions used", "Delete old checkpoints", "Try again"],
   },
   {
     name: "unavailable capacity asks for Retry and offers no delete",
     state: { status: "unavailable" } as const,
     shown: [
-      "Version capacity is unavailable. Retry before deleting old checkpoints.",
-      "Retry capacity",
+      "Version capacity is unavailable. Try again before deleting old checkpoints.",
+      "Try again</button>",
     ],
     hidden: ["versions used", "Delete old checkpoints"],
   },
@@ -42,19 +42,19 @@ for (const row of [
     name: "44 of 50 versions shows no warning",
     state: { status: "ready", mutableCount: 44, versionCap: 50 } as const,
     shown: [],
-    hidden: ["versions used", "Delete old checkpoints", "Retry capacity"],
+    hidden: ["versions used", "Delete old checkpoints", "Try again"],
   },
   {
     name: "45 of 50 versions warns and offers to delete old checkpoints",
     state: { status: "ready", mutableCount: 45, versionCap: 50 } as const,
     shown: [warning(45), "Delete old checkpoints"],
-    hidden: ["Retry capacity"],
+    hidden: ["Try again"],
   },
   {
     name: "50 of 50 versions warns and offers to delete old checkpoints",
     state: { status: "ready", mutableCount: 50, versionCap: 50 } as const,
     shown: [warning(50), "Delete old checkpoints"],
-    hidden: ["Retry capacity"],
+    hidden: ["Try again"],
   },
 ]) {
   test(`version capacity: ${row.name}`, () => {

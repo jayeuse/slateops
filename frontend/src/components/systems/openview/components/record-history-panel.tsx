@@ -10,8 +10,7 @@ import {
   recordHistoryItems,
   type RecordHistoryItem,
 } from "../domain/record-history";
-import { Button } from "@/components/ui/button";
-import { ErrorReference } from "@/components/ui/error-reference";
+import { ReadError } from "@/components/ui/read-error";
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { HistoryTimelineSkeleton } from "./openview-skeletons";
@@ -126,20 +125,12 @@ export function RecordHistoryView({
     );
   if (state.kind === "error")
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <p role="alert" className="text-destructive text-sm">
-          History could not be loaded.
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={onRetry}
-        >
-          Retry
-        </Button>
-        <ErrorReference id={state.reference} className="mt-0 basis-full" />
-      </div>
+      <ReadError
+        className="my-4"
+        message="History could not be loaded."
+        reference={state.reference}
+        onRetry={onRetry}
+      />
     );
   if (state.items.length === 0)
     return (

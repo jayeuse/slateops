@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ReadError } from "@/components/ui/read-error";
 import { NativeSelectOption } from "@/components/ui/native-select";
 import { Alert } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
@@ -229,14 +230,11 @@ export function PermissionInspector({
           </Choice>
         )}
         {resource.error && (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message="Access could not be checked."
             reference={resource.reference}
-          >
-            Access could not be checked.{" "}
-            <Action onClick={resource.reload}>Try again</Action>
-          </Alert>
+            onRetry={resource.reload}
+          />
         )}
         {resource.data && (
           <>

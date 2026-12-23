@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw, Search } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -242,23 +243,12 @@ export function MySheets() {
       ) : null}
 
       {read.isError ? (
-        <Alert
-          variant="destructive"
+        <ReadError
+          message="Your sheets could not be loaded."
           reference={apiErrorReference(read.error)}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2"
-        >
-          <p className="min-w-0 flex-1">Your sheets could not be loaded.</p>
-          <Button
-            variant="outline"
-            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-            aria-disabled={read.isFetching || undefined}
-            onClick={() => {
-              if (!read.isFetching) void read.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </Alert>
+          retrying={read.isFetching}
+          onRetry={() => void read.refetch()}
+        />
       ) : (
         <section
           aria-label="Sheets"

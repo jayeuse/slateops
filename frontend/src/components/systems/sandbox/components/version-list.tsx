@@ -10,7 +10,7 @@ import {
   Search,
   Upload,
 } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -290,25 +290,16 @@ export function VersionList({
           </span>
         ) : null}
         {failure ? (
-          <Alert
-            variant="destructive"
-            className="m-3"
-            reference={failure === "denied" ? null : failureReference}
-          >
-            <p>
-              {failure === "denied"
+          <ReadError
+            message={
+              failure === "denied"
                 ? "History unavailable. Check your access or retry."
-                : "Versions could not be loaded. Retry."}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-2 min-h-11"
-              onClick={onRetry}
-            >
-              Retry versions
-            </Button>
-          </Alert>
+                : "Versions could not be loaded. Try again."
+            }
+            reference={failure === "denied" ? null : failureReference}
+            onRetry={onRetry}
+            className="m-3"
+          />
         ) : null}
         {body === "empty" ? (
           <Empty className="border-0 py-10">

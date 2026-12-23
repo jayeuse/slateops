@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Zap } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -204,22 +204,11 @@ export function DepartmentAutomationApprovals({
         skeleton={<ApprovalsSkeleton />}
       >
         {query.isError && !query.data ? (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message="Approvals could not load."
             reference={apiErrorReference(query.error)}
-            className="flex flex-wrap items-center justify-between gap-3"
-          >
-            <span>Approvals could not load.</span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-              onClick={() => void query.refetch()}
-            >
-              Try again
-            </Button>
-          </Alert>
+            onRetry={() => void query.refetch()}
+          />
         ) : (
           <Card className="w-full min-w-0 self-auto overflow-hidden">
             <ul

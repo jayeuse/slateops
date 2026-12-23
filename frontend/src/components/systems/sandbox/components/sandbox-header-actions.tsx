@@ -10,6 +10,7 @@ import {
   Save,
   Upload,
 } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { reportDone } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
@@ -472,31 +473,17 @@ export function SandboxHeaderActions({
               </FieldLabel>
             </Field>
             {countUnavailable ? (
-              <Alert
-                variant="destructive"
-                className="space-y-3"
+              <ReadError
+                message="Version count is unavailable."
                 reference={
                   historyAccess.denied
                     ? null
                     : apiErrorReference(versionCount.error)
                 }
-              >
-                <p>Version count is unavailable.</p>
-                <Button
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={
-                    pending ||
-                    busy ||
-                    exportBusy ||
-                    versionCount.isFetching ||
-                    suspended
-                  }
-                  onClick={() => void versionCount.refetch()}
-                >
-                  Retry version count
-                </Button>
-              </Alert>
+                retrying={versionCount.isFetching}
+                disabled={pending || busy || exportBusy || suspended}
+                onRetry={() => void versionCount.refetch()}
+              />
             ) : countLoading ? (
               <div role="status">
                 <span className="sr-only">Loading version count…</span>

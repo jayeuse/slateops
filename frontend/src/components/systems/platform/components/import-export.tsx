@@ -345,7 +345,7 @@ export default function ImportExport({
               exportWorkspace.isFetching
             }
           >
-            Retry
+            Try again
           </Action>
         </div>
       ) : null}

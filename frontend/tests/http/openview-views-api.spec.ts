@@ -551,7 +551,9 @@ for (const broken of ["foreign", "department", "pagination"] as const) {
           `Manual ${index + 1}.pdf`,
         ),
       );
-    await files.getByRole("button", { name: "Retry files" }).click();
+    await files
+      .getByRole("button", { name: "Try again", description: /\bfiles\b/i })
+      .click();
     await expect(
       files.getByRole("button", { name: "Download Manual 24.pdf" }),
     ).toBeVisible();
@@ -3126,7 +3128,7 @@ for (const layout of ["table", "grid", "gallery"] as const) {
         grouping.getByText("No groups match this view.", { exact: true }),
       ).toHaveCount(0);
       await grouping
-        .getByRole("button", { name: "Retry group records", exact: true })
+        .getByRole("button", { name: "Try again", exact: true })
         .click();
     }
     await expect(page.getByText("Showing 26–38 of 38")).toBeVisible();
@@ -4008,7 +4010,7 @@ test("OpenView invalidations refresh Views while preserving dirty edits and clea
 
   // After an authorized read, the editor returns with the draft intact.
   api.allowRecordQueries();
-  await page.getByRole("button", { name: "Retry catalog" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(search).toHaveValue("compressor");
   await expect(page.getByText("Compressor 01")).toBeVisible();
 });
@@ -4465,7 +4467,11 @@ test.describe("OpenView workspace regional dates", () => {
     ).toBeVisible();
     api.failWorkspaceRead(false);
     await page
-      .getByRole("button", { name: "Retry regional settings", exact: true })
+      .getByRole("button", {
+        name: "Try again",
+        description: /regional settings/i,
+        exact: true,
+      })
       .click();
     await expect(
       results.getByText("22 sept. 2026", { exact: false }).first(),
@@ -4474,7 +4480,8 @@ test.describe("OpenView workspace regional dates", () => {
     await api.triggerInvalidation("workspace_profiles");
     await expect(
       page.getByRole("button", {
-        name: "Retry regional settings",
+        name: "Try again",
+        description: /regional settings/i,
         exact: true,
       }),
     ).toBeVisible();
@@ -6617,7 +6624,7 @@ for (const current of [
     await expect(failure).toBeVisible();
     await expect(failure).toHaveAttribute("data-variant", "destructive");
     await expect(
-      failure.getByRole("button", { name: "Retry catalog", exact: true }),
+      failure.getByRole("button", { name: "Try again", exact: true }),
     ).toBeVisible();
     await expect(page.getByText(current.detail)).toHaveCount(0);
   });
@@ -7150,12 +7157,10 @@ test.describe("export journeys", () => {
     await expect(page.getByText("PRIVATE_EXPORT_SENTINEL")).toHaveCount(0);
     expect(api.downloads).toEqual([]);
     await expect(
-      page.getByRole("button", { name: "Retry catalog", exact: true }),
+      page.getByRole("button", { name: "Try again", exact: true }),
     ).toBeVisible();
     api.reply({});
-    await page
-      .getByRole("button", { name: "Retry catalog", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(
       page.getByRole("button", {
         name: "Export",

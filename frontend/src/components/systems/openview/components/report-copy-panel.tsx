@@ -8,6 +8,7 @@ import {
   type ApiErrorText,
 } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogFrameHeader } from "@/components/ui/dialog-frame";
@@ -119,22 +120,11 @@ function CopyRows({
     >
       {read?.status === "failed" ? (
         <div className="p-4">
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="flex flex-wrap items-center justify-between gap-3"
+          <ReadError
+            message={read.message}
             reference={read.reference}
-          >
-            <span>{read.message}</span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={onRetry}
-            >
-              Retry
-            </Button>
-          </Alert>
+            onRetry={onRetry}
+          />
         </div>
       ) : read?.status === "ready" ? (
         <CopyTable label={label} table={read.table} narrow={narrow} />
@@ -457,22 +447,11 @@ export function ReportCopyPanel({
   if (copiesFailed && !copies)
     return (
       <div className="border-t p-4">
-        <Alert
-          role="alert"
-          variant="destructive"
-          className="flex flex-wrap items-center justify-between gap-3"
+        <ReadError
+          message="Copies could not be loaded. Try again."
           reference={copiesReference}
-        >
-          <span>Copies could not be loaded. Try again.</span>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={onRetryCopies}
-          >
-            Retry
-          </Button>
-        </Alert>
+          onRetry={onRetryCopies}
+        />
       </div>
     );
   if (copyMissing)

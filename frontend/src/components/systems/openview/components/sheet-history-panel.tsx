@@ -240,7 +240,7 @@ export default function SheetHistoryPanel({
                 setAttempt((value) => value + 1);
               }}
             >
-              Retry
+              Try again
             </Button>
           </div>
         ) : null}

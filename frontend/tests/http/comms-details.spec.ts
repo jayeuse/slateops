@@ -479,7 +479,7 @@ test("thread replies that fail to load show a destructive alert with Retry repli
     .getByRole("region", { name: "Thread conversation", exact: true })
     .getByRole("alert")
     .filter({
-      has: page.getByRole("button", { name: "Retry replies", exact: true }),
+      has: page.getByRole("button", { name: "Try again", exact: true }),
     });
   await expect(failure).toHaveAttribute("data-variant", "destructive");
 });

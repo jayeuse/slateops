@@ -272,7 +272,7 @@ test("a picker's error line ends with its reference, after Retry", () => {
     onRetry: () => {},
   }).replace(/ class="[^"]*"/g, "");
   expect(markup).toMatch(
-    /^<div role="alert"><p>People could not be loaded\.<\/p><button[^>]*>Retry<\/button><span data-slot="error-reference">.*2e1a0b2c/,
+    /^<div role="alert"><p>People could not be loaded\.<\/p><button[^>]*>Try again<\/button><span data-slot="error-reference">.*2e1a0b2c/,
   );
   const plain = staticMarkup(SearchSelectError, {
     message: "People could not be loaded.",

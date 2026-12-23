@@ -1100,7 +1100,7 @@ test("a copy that cannot be read and a blocked print window each say what went w
   await expect(page.getByText(/private report database detail/)).toHaveCount(0);
 
   failRead = false;
-  await failure.getByRole("button", { name: "Retry" }).click();
+  await failure.getByRole("button", { name: "Try again" }).click();
   await expect(
     copy(page).getByRole("table", { name: /^Copy of / }),
   ).toContainText("Forklift");

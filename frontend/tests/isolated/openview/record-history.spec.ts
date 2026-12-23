@@ -335,7 +335,7 @@ test("S4-C5: the history says when it is empty, and its error ends with the refe
   // D10.4, S1-C4: the message, Retry, then the reference.
   const order = [
     ">History could not be loaded.</p>",
-    ">Retry</button>",
+    ">Try again</button>",
     ">2e1a0b2c</code>",
   ].map((part) => failed.indexOf(part));
   expect(order.every((position) => position > -1)).toBe(true);

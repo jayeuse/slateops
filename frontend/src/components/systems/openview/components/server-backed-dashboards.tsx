@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -700,16 +701,10 @@ export default function ServerBackedDashboards() {
     return (
       <div className="openview-ui slim-ui flex min-w-0 flex-col">
         <PageHeader title="Dashboard" />
-        <Alert role="alert" variant="destructive">
-          OpenView data is unavailable. Sign in or ask for access, then retry.
-          <Button
-            className="mt-3 min-h-11"
-            variant="outline"
-            onClick={() => void resource.reload()}
-          >
-            Retry
-          </Button>
-        </Alert>
+        <ReadError
+          message="OpenView data is unavailable. Sign in or ask for access, then retry."
+          onRetry={() => void resource.reload()}
+        />
       </div>
     );
 
@@ -860,7 +855,7 @@ export default function ServerBackedDashboards() {
               variant="outline"
               onClick={() => void resource.reload()}
             >
-              Retry
+              Try again
             </Button>
           ) : null}
         </Alert>

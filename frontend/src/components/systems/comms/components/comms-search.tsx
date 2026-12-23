@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -22,7 +23,6 @@ import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import { useVisiblePeople } from "../state/use-visible-people";
 import type { NavigationState } from "../state/use-comms-navigation";
 import { CommsSearchResults } from "./comms-search-results";
-import { ErrorReference } from "@/components/ui/error-reference";
 
 type Filters = {
   who: string;
@@ -436,19 +436,12 @@ export default function CommsSearch({
               Choose filters, then search messages you can read.
             </p>
           ) : results.error ? (
-            <div className="flex flex-col items-start gap-2 py-4">
-              <p role="alert" className="text-destructive text-sm">
-                Search could not be loaded. Try again.
-              </p>
-              <Button
-                variant="outline"
-                onClick={results.reload}
-                className={control}
-              >
-                Retry search
-              </Button>
-              <ErrorReference id={results.reference} className="mt-0" />
-            </div>
+            <ReadError
+              className="my-4"
+              message="Search could not be loaded. Try again."
+              reference={results.reference}
+              onRetry={results.reload}
+            />
           ) : (
             data && (
               <CommsSearchResults

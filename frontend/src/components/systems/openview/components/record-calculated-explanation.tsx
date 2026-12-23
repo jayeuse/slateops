@@ -176,9 +176,10 @@ export function RecordCalculatedSection({
             size="sm"
             className="text-muted-foreground h-7 px-2 text-xs"
             onClick={onRetryDetails}
+            aria-label="Try again: details"
           >
             <AlertCircle aria-hidden="true" className="mr-1 size-3.5" />
-            Retry details
+            Try again
           </Button>
         ) : null}
       </div>

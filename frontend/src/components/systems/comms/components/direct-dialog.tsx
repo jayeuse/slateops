@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { ReadError } from "@/components/ui/read-error";
 import {
   Dialog,
   DialogContent,
@@ -143,23 +144,14 @@ export function DirectDialog({
           <Alert id={guestNoticeId}>Guests cannot start conversations.</Alert>
         )}
         {(choices.error || actor.error) && (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message={choices.error || actor.error}
             reference={choices.error ? choices.reference : actor.reference}
-          >
-            {choices.error || actor.error}
-            <Button
-              className="min-h-11 xl:min-h-0"
-              variant="outline"
-              onClick={() => {
-                choices.reload();
-                actor.reload();
-              }}
-            >
-              Retry
-            </Button>
-          </Alert>
+            onRetry={() => {
+              choices.reload();
+              actor.reload();
+            }}
+          />
         )}
         {error && (
           <Alert

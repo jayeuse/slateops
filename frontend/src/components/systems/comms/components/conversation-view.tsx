@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Hash, MessageSquare } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import {
   Empty,
   EmptyDescription,
@@ -300,8 +301,11 @@ export function ConversationView({
                   It may have been removed, or you may not have access.
                 </EmptyDescription>
               </EmptyHeader>
-              <Action onClick={selected ? history.retry : reload}>
-                Retry history
+              <Action
+                onClick={selected ? history.retry : reload}
+                aria-label="Try again: history"
+              >
+                Try again
               </Action>
             </Empty>
           ) : history.loading && !history.messages.length && !history.error ? (
@@ -317,14 +321,11 @@ export function ConversationView({
               header={
                 <>
                   {history.error && (
-                    <Alert
-                      role="alert"
-                      variant="destructive"
+                    <ReadError
+                      message={history.error}
                       reference={history.reference}
-                    >
-                      {history.error}
-                      <Action onClick={history.retry}>Retry history</Action>
-                    </Alert>
+                      onRetry={history.retry}
+                    />
                   )}
                   {history.page?.pagination.has_older && (
                     <Action disabled={history.loading} onClick={history.older}>

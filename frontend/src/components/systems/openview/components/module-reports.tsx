@@ -7,6 +7,7 @@ import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { reportDone, reportError, reportUndoable } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -261,21 +262,10 @@ export function ModuleReports({
 
   if (denied)
     return (
-      <Alert
-        role="alert"
-        variant="destructive"
-        className="flex flex-wrap items-center justify-between gap-3"
-      >
-        <span>Reports are unavailable. Sign in or ask for access.</span>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => void list.refetch()}
-        >
-          Retry
-        </Button>
-      </Alert>
+      <ReadError
+        message="Reports are unavailable. Sign in or ask for access."
+        onRetry={() => void list.refetch()}
+      />
     );
 
   const empty =
@@ -441,22 +431,11 @@ export function ModuleReports({
           >
             {list.isError && !list.data ? (
               <div className="p-4">
-                <Alert
-                  role="alert"
-                  variant="destructive"
-                  className="flex flex-wrap items-center justify-between gap-3"
+                <ReadError
+                  message="Reports could not be loaded. Try again."
                   reference={apiErrorReference(list.error)}
-                >
-                  <span>Reports could not be loaded. Try again.</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => void list.refetch()}
-                  >
-                    Retry
-                  </Button>
-                </Alert>
+                  onRetry={() => void list.refetch()}
+                />
               </div>
             ) : reports.length === 0 ? (
               <p className="text-muted-foreground px-4 py-6 text-sm">

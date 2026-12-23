@@ -382,7 +382,7 @@ export default function SheetShareDialog({
               className="min-h-11 xl:h-8 xl:min-h-8"
               onClick={() => void shares.refetch()}
             >
-              Retry
+              Try again
             </Button>
           </div>
         ) : null}

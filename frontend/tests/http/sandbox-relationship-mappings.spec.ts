@@ -548,9 +548,7 @@ test("a 403 bindings read never becomes a draft-only lifecycle action", async ({
   ).toBeDisabled();
   expect(sandbox.documentWrites()).toBe(0);
   sandbox.confirmBindings([]);
-  await page
-    .getByRole("button", { name: "Retry live state", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Close module", exact: true }),
   ).toBeEnabled();
@@ -2405,7 +2403,7 @@ test("controls that wait for the save queue say to wait for the save", async ({
 
   // C9: the live-state retry says why.
   await expect(
-    page.getByRole("button", { name: "Retry live state" }),
+    page.getByRole("button", { name: "Try again" }),
   ).toHaveAccessibleDescription("Wait for the save to finish.");
 
   sandbox.confirmBindings([closedOperations]);
@@ -3730,7 +3728,7 @@ test("refused capacity is unavailable rather than guessed or usable", async ({
   const checkpoint = await openCheckpointDialog(page);
   await expect(
     checkpoint.getByText(
-      "Version capacity is unavailable. Retry before deleting old checkpoints.",
+      "Version capacity is unavailable. Try again before deleting old checkpoints.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -3741,7 +3739,7 @@ test("refused capacity is unavailable rather than guessed or usable", async ({
     }),
   ).toHaveCount(0);
   await expect(
-    checkpoint.getByRole("button", { name: "Retry capacity", exact: true }),
+    checkpoint.getByRole("button", { name: "Try again", exact: true }),
   ).toBeEnabled();
   expect(sandbox.pruneRequests()).toEqual([]);
 });
@@ -3973,7 +3971,7 @@ for (const failure of ["stale", "readback"] as const) {
     if (failure === "readback") {
       sandbox.setPruneReadbackFailure(false);
       await checkpoint
-        .getByRole("button", { name: "Retry capacity", exact: true })
+        .getByRole("button", { name: "Try again", exact: true })
         .click();
       await expect(
         checkpoint.getByRole("button", {
@@ -4820,7 +4818,7 @@ test("History pages and server-searches later versions while retaining inspectio
   await page.getByLabel("Older", { exact: true }).selectOption(versions[26].id);
   await timeline.getByRole("button", { name: "Next page" }).click();
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   await expect(
     timeline.getByRole("button", {
@@ -4840,10 +4838,10 @@ test("History pages and server-searches later versions while retaining inspectio
   await expect(timeline).not.toContainText("Private history canary");
   selectedReadUnavailable = false;
   await timeline
-    .getByRole("button", { name: "Retry versions", exact: true })
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toHaveCount(0);
   await page.getByLabel("Newer", { exact: true }).selectOption(versions[0].id);
   await page
@@ -4965,7 +4963,7 @@ test("History clears a missing compared version after a transient lookup and nev
   detailUnavailable = true;
   await timeline.getByRole("button", { name: "Next page" }).click();
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   await expect(savedComparison).toBeVisible();
   await expect(unavailableHeading).toBeVisible();
@@ -4984,9 +4982,7 @@ test("History clears a missing compared version after a transient lookup and nev
           `/api/sandbox/versions/${unavailableVersion.id}` &&
         response.status() === 404,
     ),
-    timeline
-      .getByRole("button", { name: "Retry versions", exact: true })
-      .click(),
+    timeline.getByRole("button", { name: "Try again", exact: true }).click(),
   ]);
   expect(missing.status()).toBe(404);
   await expect(savedComparison).toHaveCount(0);
@@ -5097,7 +5093,7 @@ for (const status of [401, 403, 404]) {
       return;
     }
     await expect(
-      timeline.getByRole("button", { name: "Retry versions", exact: true }),
+      timeline.getByRole("button", { name: "Try again", exact: true }),
     ).toBeVisible();
     await timeline.getByLabel("Find a version").fill("Saved checkpoint");
     await timeline.getByLabel("Find a version").fill("");
@@ -5123,9 +5119,7 @@ for (const status of [401, 403, 404]) {
           new URL(response.url()).pathname === "/api/sandbox/versions" &&
           response.status() === 200,
       ),
-      timeline
-        .getByRole("button", { name: "Retry versions", exact: true })
-        .click(),
+      timeline.getByRole("button", { name: "Try again", exact: true }).click(),
     ]);
     expect(allowed.status()).toBe(200);
     await expect(
@@ -5193,7 +5187,7 @@ test("History detail 403 cannot be removed by a cached-page transition", async (
   ]);
   expect(response.status()).toBe(403);
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   await timeline.getByLabel("Find a version").fill("Saved checkpoint");
   await timeline.getByLabel("Find a version").fill("");
@@ -5212,7 +5206,7 @@ test("History detail 403 cannot be removed by a cached-page transition", async (
   refused = false;
   refuseDetail = false;
   await timeline
-    .getByRole("button", { name: "Retry versions", exact: true })
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
   await expect(
     timeline.getByRole("button", {
@@ -5261,7 +5255,7 @@ test("History keeps the authorized page and range on new-page 503 but never borr
   ).toBeVisible();
   await timeline.getByRole("button", { name: "Next page" }).click();
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   await expect(
     timeline.getByRole("button", {
@@ -5285,7 +5279,7 @@ test("History keeps the authorized page and range on new-page 503 but never borr
   ).toHaveCount(0);
   pageUnavailable = false;
   await timeline
-    .getByRole("button", { name: "Retry versions", exact: true })
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
   await expect(
     timeline.getByRole("button", {
@@ -5308,7 +5302,7 @@ test("History keeps the authorized page and range on new-page 503 but never borr
   releaseFilter();
   await filterResponse;
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   await expect(
     timeline.getByRole("button", {
@@ -5465,7 +5459,7 @@ test("History success from an imperative read started before refusal cannot rest
   releaseList();
   await refusal;
   await expect(
-    timeline.getByRole("button", { name: "Retry versions", exact: true }),
+    timeline.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   const completed = [versions[0].id, versions[1].id].map((id) =>
     page.waitForResponse(
@@ -5499,7 +5493,7 @@ test("History success from an imperative read started before refusal cannot rest
   refusing = false;
   refuseNext = false;
   await timeline
-    .getByRole("button", { name: "Retry versions", exact: true })
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
   await expect(
     timeline.getByRole("button", {
@@ -5877,7 +5871,11 @@ test("export count failure stays unavailable until an authoritative Retry", asyn
   ).toBeDisabled();
   options.versionListFailure = undefined;
   await dialog
-    .getByRole("button", { name: "Retry version count", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /Version count/i,
+      exact: true,
+    })
     .click();
   await expect(
     dialog.getByText("2 saved versions", { exact: true }),

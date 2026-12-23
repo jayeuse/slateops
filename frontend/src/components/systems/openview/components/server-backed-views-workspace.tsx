@@ -34,6 +34,7 @@ import {
   Plus,
   X,
 } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import {
   Sheet,
   SheetClose,
@@ -746,7 +747,7 @@ export default function ServerBackedViewsWorkspace({
   const fieldMetadataError = selectedMetadataFailure
     ? apiErrorMessage(
         selectedFields.error,
-        "Field metadata could not be loaded. Retry.",
+        "Field metadata could not be loaded. Try again.",
       )
     : "";
   const source = catalog?.find((item) => item.id === moduleId);
@@ -4445,25 +4446,15 @@ export default function ServerBackedViewsWorkspace({
         >
           <div className="access-fill flex min-w-0 flex-col gap-3">
             {workspaceCalendar.isError && (
-              <Alert
-                variant="destructive"
+              <ReadError
+                message={
+                  workspaceCalendar.data
+                    ? "Regional settings could not be refreshed. The last loaded settings are still in use."
+                    : "Could not load regional settings. Dates are unavailable."
+                }
                 reference={apiErrorReference(workspaceCalendar.error)}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {workspaceCalendar.data
-                      ? "Regional settings could not be refreshed. The last loaded settings are still in use."
-                      : "Could not load regional settings. Dates are unavailable."}
-                  </span>
-                  <Button
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => void workspaceCalendar.refetch()}
-                  >
-                    Retry regional settings
-                  </Button>
-                </div>
-              </Alert>
+                onRetry={() => void workspaceCalendar.refetch()}
+              />
             )}
             {currentWorkspace &&
             (currentWorkspace.fieldsHasMore ||
@@ -4489,97 +4480,59 @@ export default function ServerBackedViewsWorkspace({
             ) : null}
 
             {catalogError ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                className="flex flex-wrap items-center justify-between gap-3"
+              <ReadError
+                message={
+                  <>
+                    {catalogError}
+                    {catalog?.length
+                      ? " Previously loaded catalog data remains available."
+                      : ""}
+                  </>
+                }
                 reference={catalogReference}
-              >
-                <span>
-                  {catalogError}
-                  {catalog?.length
-                    ? " Previously loaded catalog data remains available."
-                    : ""}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={retryCatalog}
-                >
-                  Retry catalog
-                </Button>
-              </Alert>
+                onRetry={retryCatalog}
+              />
             ) : null}
             {metadataError || fieldMetadataError ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                className="flex flex-wrap items-center justify-between gap-3"
+              <ReadError
+                message={metadataError || fieldMetadataError}
                 reference={
                   metadataError
                     ? metadataReference
                     : apiErrorReference(selectedFields.error)
                 }
-              >
-                <span>{metadataError || fieldMetadataError}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={
-                    fieldMetadataError ? selectedFields.retry : retryMetadata
-                  }
-                >
-                  Retry loading metadata
-                </Button>
-              </Alert>
+                onRetry={
+                  fieldMetadataError ? selectedFields.retry : retryMetadata
+                }
+              />
             ) : null}
             {moduleError ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                className="flex flex-wrap items-center justify-between gap-3"
+              <ReadError
+                message={
+                  <>
+                    {moduleError}
+                    {currentWorkspace
+                      ? " Previously loaded data remains available."
+                      : ""}
+                  </>
+                }
                 reference={moduleReference}
-              >
-                <span>
-                  {moduleError}
-                  {currentWorkspace
-                    ? " Previously loaded data remains available."
-                    : ""}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={refreshModule}
-                >
-                  Retry views and fields
-                </Button>
-              </Alert>
+                onRetry={refreshModule}
+              />
             ) : null}
             {rowError ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                className="flex flex-wrap items-center justify-between gap-3"
+              <ReadError
+                message={
+                  <>
+                    {rowError}{" "}
+                    {pageRows.length
+                      ? "The last successful record page remains visible."
+                      : "No record rows remain displayed."}
+                  </>
+                }
                 reference={currentRecordPage?.reference}
-              >
-                <span>
-                  {rowError}{" "}
-                  {pageRows.length
-                    ? "The last successful record page remains visible."
-                    : "No record rows remain displayed."}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => setRecordRetry((value) => value + 1)}
-                >
-                  Retry records
-                </Button>
-              </Alert>
+                onRetry={() => setRecordRetry((value) => value + 1)}
+              />
             ) : null}
             {invalidLink ? (
               <Alert
@@ -4635,7 +4588,7 @@ export default function ServerBackedViewsWorkspace({
                       className="min-h-11"
                       onClick={refreshModule}
                     >
-                      Retry
+                      Try again
                     </Button>
                   </EmptyContent>
                 </Empty>
@@ -4852,7 +4805,6 @@ export default function ServerBackedViewsWorkspace({
                         hasPage={currentGeneralGroupPage !== null}
                         groups={groupOptions}
                         pagination={groupPagination ?? null}
-                        selectedGroup={generalSelectedGroup}
                         pending={Boolean(pendingAction)}
                         onRetry={() =>
                           setGeneralGroupRetry((retry) => retry + 1)
@@ -4902,8 +4854,9 @@ export default function ServerBackedViewsWorkspace({
                             variant="outline"
                             className="min-h-11"
                             onClick={() => setRecordRetry((value) => value + 1)}
+                            aria-label="Try again: records"
                           >
-                            Retry records
+                            Try again
                           </Button>
                         </EmptyContent>
                       </Empty>

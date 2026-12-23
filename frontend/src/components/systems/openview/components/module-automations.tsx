@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { Calculator, Link2, Lock, Plus, ShieldCheck } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -348,22 +349,11 @@ export function ModuleAutomations({
           skeleton={<CalculatedFieldsSkeleton />}
         >
           {error ? (
-            <Alert
-              role="alert"
-              variant="destructive"
+            <ReadError
+              message="Calculations could not load."
               reference={apiErrorReference(error)}
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <span>Calculations could not load.</span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                onClick={onRetry}
-              >
-                Try again
-              </Button>
-            </Alert>
+              onRetry={onRetry}
+            />
           ) : sortedFields.length === 0 ? (
             <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Calculator

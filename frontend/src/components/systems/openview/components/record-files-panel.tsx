@@ -13,6 +13,7 @@ import { ApiError, apiContractError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -471,22 +472,11 @@ export function RecordFilesPanel({
   if (denied)
     return (
       <div className="py-4">
-        <Alert
-          variant="destructive"
-          className="flex w-full flex-wrap items-center justify-between gap-3"
-        >
-          <p className="min-w-0">
-            Files are no longer available to you. Retry after your access is
-            restored.
-          </p>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => void files.refetch()}
-          >
-            Retry files
-          </Button>
-        </Alert>
+        <ReadError
+          message="Files are no longer available to you. Try again after your access is restored."
+          onRetry={() => void files.refetch()}
+          className="w-full"
+        />
       </div>
     );
 
@@ -581,23 +571,13 @@ export function RecordFilesPanel({
         </div>
       ) : null}
       {files.error ? (
-        <Alert
-          variant="destructive"
-          className="flex w-full flex-wrap items-center justify-between gap-3"
+        <ReadError
+          message={fileErrorMessage(files.error, "load files")}
           reference={apiErrorReference(files.error)}
-        >
-          <p className="min-w-0">
-            {fileErrorMessage(files.error, "load files")}
-          </p>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            disabled={files.isFetching}
-            onClick={() => void files.refetch()}
-          >
-            Retry files
-          </Button>
-        </Alert>
+          retrying={files.isFetching}
+          onRetry={() => void files.refetch()}
+          className="w-full"
+        />
       ) : null}
       <LoadingRegion
         loading={files.isPending}

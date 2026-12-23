@@ -1177,9 +1177,7 @@ test("an off-page source refusal recovers through Retry catalog", async ({
   await expect(sourceLabel).toHaveCount(0);
 
   denied = false;
-  await page
-    .getByRole("button", { name: "Retry catalog", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   try {
     await expect.poll(() => sourceReads).toBe(2);
     await expect(sourceLabel).toHaveCount(0);

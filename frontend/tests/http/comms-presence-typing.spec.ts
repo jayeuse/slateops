@@ -253,8 +253,7 @@ test("typing names expire and exclude own unknown foreign and inactive conversat
     gate = null;
     // A refused member read conceals the conversation until it is read again.
     const retry = page.getByRole("button", {
-      name: "Retry history",
-      exact: true,
+      name: /^Try again/,
     });
     await expect(retry).toBeVisible();
     server.publishTyping(person.user_id);
@@ -419,9 +418,7 @@ test("presence snapshots and events update avatars members and the authorized pe
     ).toBeVisible();
     denied = false;
     server.setPresence(person.user_id, "offline");
-    await page
-      .getByRole("button", { name: "Retry history", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^Try again/ }).click();
     await expect(
       members.getByRole("region", { name: "Offline members", exact: true }),
     ).toContainText(person.display_name);

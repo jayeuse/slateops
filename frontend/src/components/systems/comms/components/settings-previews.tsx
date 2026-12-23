@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ReadError } from "@/components/ui/read-error";
 import { NativeSelectOption } from "@/components/ui/native-select";
 import {
   Card,
@@ -9,7 +10,7 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
-import { Action, Choice } from "../../shared/components/ui";
+import { Choice } from "../../shared/components/ui";
 import type { Channel } from "../domain/view-model";
 import { LevelBadge } from "./member-level";
 import { DepartmentList } from "./channel-scope";
@@ -87,10 +88,11 @@ export function MembershipPreview({
   return (
     <section aria-label="Channel members" className="flex flex-col gap-4">
       {members.error && (
-        <Alert role="alert" variant="destructive" reference={members.reference}>
-          Members could not be loaded.{" "}
-          <Action onClick={members.reload}>Try again</Action>
-        </Alert>
+        <ReadError
+          message="Members could not be loaded."
+          reference={members.reference}
+          onRetry={members.reload}
+        />
       )}
       {members.status === "loading" && !members.data && (
         <p role="status" className="text-muted-foreground text-sm">
@@ -156,14 +158,11 @@ export function MembershipPreview({
                 ))}
               </Choice>
               {person.error && (
-                <Alert
-                  role="alert"
-                  variant="destructive"
+                <ReadError
+                  message="This person could not be checked."
                   reference={person.reference}
-                >
-                  This person could not be checked.{" "}
-                  <Action onClick={person.reload}>Try again</Action>
-                </Alert>
+                  onRetry={person.reload}
+                />
               )}
               {roleNote && (
                 <p className="text-muted-foreground text-sm">{roleNote}</p>

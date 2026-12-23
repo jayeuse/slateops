@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import {
   ConfirmDialog,
@@ -547,21 +548,11 @@ export function ReportRecipeEditor({
               <FieldSet>
                 <FieldLegend>Columns</FieldLegend>
                 {fieldsError ? (
-                  <Alert
-                    role="alert"
-                    variant="destructive"
+                  <ReadError
+                    message={fieldsError}
                     reference={fieldsReference}
-                  >
-                    {fieldsError}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="ml-3 min-h-11"
-                      onClick={onRetryFields}
-                    >
-                      Retry
-                    </Button>
-                  </Alert>
+                    onRetry={onRetryFields}
+                  />
                 ) : null}
                 {fieldsLoading && moduleFields.length === 0 ? (
                   <>
@@ -726,8 +717,9 @@ export function ReportRecipeEditor({
                             className="min-h-11"
                             disabled={!canEdit}
                             onClick={() => void assignableUsers.refetch()}
+                            aria-label="Try again: people"
                           >
-                            Retry people
+                            Try again
                           </Button>
                         </div>
                       ) : null}

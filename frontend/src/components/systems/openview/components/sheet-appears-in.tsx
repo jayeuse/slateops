@@ -21,7 +21,7 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -428,20 +428,11 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
         ) : null}
       </div>
       {first.isError && !first.data ? (
-        <Alert
-          variant="destructive"
+        <ReadError
+          message="Appears in could not be loaded."
           reference={apiErrorReference(first.error)}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2"
-        >
-          <p className="min-w-0 flex-1">Appears in could not be loaded.</p>
-          <Button
-            variant="outline"
-            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-            onClick={() => void retry()}
-          >
-            Retry
-          </Button>
-        </Alert>
+          onRetry={() => void retry()}
+        />
       ) : (
         <LoadingRegion
           loading={first.isPending}
@@ -496,7 +487,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
                 pendingLabel="Retrying…"
                 onClick={() => void retry()}
               >
-                Retry
+                Try again
               </Button>
             </p>
           ) : null}

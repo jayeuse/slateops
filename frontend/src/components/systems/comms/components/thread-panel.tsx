@@ -8,8 +8,8 @@ import {
 } from "lucide-react";
 import type { SampleRecord } from "../../shared/data/sample-data";
 import { type Message, type Thread } from "../domain/view-model";
+import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import {
   Empty,
   EmptyDescription,
@@ -274,10 +274,11 @@ export function ThreadPanel({
           <MessageScrollerViewport ref={list} aria-label="Thread messages">
             <MessageScrollerContent className="gap-0 pb-4">
               {history.error && (
-                <Alert variant="destructive" reference={history.reference}>
-                  {history.error}
-                  <Action onClick={history.retry}>Retry replies</Action>
-                </Alert>
+                <ReadError
+                  message={history.error}
+                  reference={history.reference}
+                  onRetry={history.retry}
+                />
               )}
               {history.page?.pagination.has_older && (
                 <Action onClick={history.older}>Load older replies</Action>

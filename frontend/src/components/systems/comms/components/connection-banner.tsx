@@ -94,7 +94,7 @@ export function ConnectionBanner() {
       <span>{label}</span>
       {(state === "offline" || state === "paused") && (
         <Action size="sm" variant="ghost" onClick={reload}>
-          {state === "offline" ? "Retry" : "Refresh"}
+          {state === "offline" ? "Try again" : "Refresh"}
         </Action>
       )}
     </div>

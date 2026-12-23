@@ -111,8 +111,9 @@ export function ChartFilterControls({
                 variant="outline"
                 className="min-h-11"
                 onClick={() => void assignableUsers.refetch()}
+                aria-label="Try again: people"
               >
-                Retry people
+                Try again
               </Button>
             </div>
           ) : null}

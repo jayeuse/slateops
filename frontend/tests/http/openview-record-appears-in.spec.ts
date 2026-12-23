@@ -377,7 +377,7 @@ test("a failed read offers Retry, and the list it brings takes focus", async ({
   );
   await expect(appears).toContainText("Appears in could not be loaded.");
   api.fail = null;
-  await appears.getByRole("button", { name: "Retry" }).click();
+  await appears.getByRole("button", { name: "Try again" }).click();
   const entries = appears.getByRole("listitem");
   await expect(entries).toHaveCount(1);
   await expect(entries.nth(0).getByRole("button")).toBeFocused();
@@ -404,7 +404,7 @@ test("a failed background read keeps the list and says so in one line", async ({
     appearance(class1a, "Class 1A", you, 1),
     appearance(enrollment, "Mid-Year Enrollment list", bernard, 7),
   ];
-  await appears.getByRole("button", { name: "Retry" }).click();
+  await appears.getByRole("button", { name: "Try again" }).click();
   await expect(entries).toHaveCount(2);
   await expect(appears).not.toContainText("could not be refreshed");
 });

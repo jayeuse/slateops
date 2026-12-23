@@ -284,7 +284,7 @@ test("search refusal hides cached excerpts and distinguishes retry from an empty
     ).toHaveCount(0);
     server.setSearchReply(() => ({ items: [] }));
     await dialog
-      .getByRole("button", { name: "Retry search", exact: true })
+      .getByRole("button", { name: "Try again", exact: true })
       .click();
     await expect(
       dialog.getByText("No messages match these filters."),

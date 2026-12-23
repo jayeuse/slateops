@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Action, Panel } from "../../shared/components/ui";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { NotificationInboxSkeleton } from "./platform-loading-skeletons";
@@ -131,21 +131,12 @@ export default function ConnectedReportNotifications() {
           </p>
         )}
         {error && (
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="flex w-full flex-wrap items-center justify-between gap-3"
+          <ReadError
+            message={error}
             reference={refused ? undefined : apiErrorReference(query.error)}
-          >
-            <p className="min-w-0">{error}</p>
-            <Action
-              type="button"
-              size="sm"
-              onClick={() => void first.refetch()}
-            >
-              Try again
-            </Action>
-          </Alert>
+            onRetry={() => void first.refetch()}
+            className="w-full"
+          />
         )}
         {page?.items.length === 0 && !query.isPending && (
           <p className="text-muted-foreground py-6 text-center text-sm">
