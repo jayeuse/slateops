@@ -441,6 +441,7 @@ export function ArchiveStageDialog({
   return (
     <AlertDialog
       open={stage !== null}
+      dismissible={!pending}
       onOpenChange={(next) => {
         if (!next) close();
       }}

@@ -405,7 +405,10 @@ test("a pending security action keeps its dialog and pending label, then shows t
   });
   const sending = dialog.getByRole("button", { name: "Sending…", exact: true });
   await expect(sending).toHaveAttribute("aria-busy", "true");
-  // Escape cannot close the dialog or the sheet while the request runs.
+  // The X, and Escape, cannot close the dialog or the sheet while it runs.
+  await expect(
+    dialog.getByRole("button", { name: "Close dialog" }),
+  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(sending).toBeVisible();
   expect(api.sent("POST", `/api/users/${ids.ben}/recovery`)).toHaveLength(1);

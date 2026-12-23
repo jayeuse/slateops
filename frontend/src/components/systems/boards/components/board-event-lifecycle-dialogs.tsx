@@ -52,6 +52,7 @@ export function BoardEventLifecycleDialog({
   return (
     <AlertDialog
       open={open}
+      dismissible={!pending}
       onOpenChange={(next) => {
         if (!next && !pending) onCancel();
       }}

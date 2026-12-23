@@ -101,6 +101,7 @@ export function VersionCapacityBanner({
       ) : null}
       <AlertDialog
         open={open}
+        dismissible={!busy}
         onOpenChange={(next) => {
           if (!submitting.current) setOpen(next);
         }}

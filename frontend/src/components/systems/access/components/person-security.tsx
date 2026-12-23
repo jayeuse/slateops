@@ -507,6 +507,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
       {!data && ran ? outcome : null}
       <AlertDialog
         open={action !== null}
+        dismissible={!pending}
         onOpenChange={(open) => {
           if (!open && !pending) setAction(null);
         }}

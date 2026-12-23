@@ -204,6 +204,7 @@ export function SheetDeleteDialog({ sheet, onClose, onGone }: Props) {
   return (
     <AlertDialog
       open
+      dismissible={!pending}
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}

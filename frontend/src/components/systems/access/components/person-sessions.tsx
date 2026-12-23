@@ -242,6 +242,7 @@ export function PersonSessions({
 
       <AlertDialog
         open={revoke !== null}
+        dismissible={!pending}
         onOpenChange={(open) => !open && !pending && setRevoke(null)}
       >
         <AlertDialogContent className="access-ui slim-ui">

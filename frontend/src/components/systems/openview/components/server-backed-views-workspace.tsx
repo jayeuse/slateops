@@ -5657,6 +5657,7 @@ export default function ServerBackedViewsWorkspace({
 
             <AlertDialog
               open={archiveOpen}
+              dismissible={!pendingAction}
               onOpenChange={(open) => {
                 if (!pendingAction) {
                   setArchiveOpen(open);
@@ -5799,6 +5800,7 @@ export default function ServerBackedViewsWorkspace({
 
             <AlertDialog
               open={pendingNavigation !== null}
+              dismissible={!pendingAction}
               onOpenChange={(open) => {
                 if (!open && !pendingAction) setPendingNavigation(null);
               }}

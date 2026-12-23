@@ -76,6 +76,7 @@ export function AccessConfirmationDialog({
   return (
     <AlertDialog
       open={confirm !== null}
+      dismissible={!pending}
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
