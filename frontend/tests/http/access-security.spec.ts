@@ -427,7 +427,7 @@ test("Security and recovery keeps policy drafts and protects the current session
   });
   await endEli.click();
   let confirmation = page.getByRole("alertdialog", {
-    name: "End session",
+    name: "End session?",
     exact: true,
   });
   await confirmation
@@ -530,7 +530,7 @@ test("Security and recovery keeps policy drafts and protects the current session
     .getByRole("button", { name: "End all remote sessions", exact: true })
     .click();
   confirmation = page.getByRole("alertdialog", {
-    name: "End all remote sessions",
+    name: "End all remote sessions?",
     exact: true,
   });
   await expect(confirmation).toContainText("Your current session stays.");
@@ -1371,7 +1371,7 @@ test("Security reads show recovery and denial without sample sessions", async ({
       })
       .click();
     const sessionConfirmation = page.getByRole("alertdialog", {
-      name: "End session",
+      name: "End session?",
       exact: true,
     });
     await expect(sessionConfirmation).toContainText("Eli");
@@ -1464,7 +1464,7 @@ test("Rejected session ending keeps the row and permits retry", async ({
   });
   await end.click();
   const confirmation = page.getByRole("alertdialog", {
-    name: "End session",
+    name: "End session?",
     exact: true,
   });
   await confirmation
@@ -1725,7 +1725,7 @@ test("a failed background session reread retains rows while disabling session-en
       })
       .click();
     const confirmation = page.getByRole("alertdialog", {
-      name: "End session",
+      name: "End session?",
       exact: true,
     });
     await expect(confirmation).toContainText("Eli");

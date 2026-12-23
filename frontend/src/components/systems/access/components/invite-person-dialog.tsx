@@ -722,8 +722,8 @@ export function InvitePersonDialog({
       </Dialog>
       <DiscardChangesDialog
         open={confirmDiscard}
-        title="Discard this invitation?"
-        description="The details you entered will be lost."
+        title="Discard invitation?"
+        description="The invitation details you entered will be lost."
         error={discardError}
         onKeep={() => setConfirmDiscard(false)}
         onDiscard={() => {

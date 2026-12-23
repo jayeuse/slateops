@@ -16,11 +16,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import {
   Dialog,
+  DialogCloseButton,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -843,13 +844,13 @@ export default function ImportExport({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Stop import and leave?</DialogTitle>
+            <DialogTitle className="pr-10">Stop import and leave?</DialogTitle>
             <DialogDescription>
               The current batch must finish before leaving. Confirmed records
               remain; later batches will not be sent.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <AlertDialogFooter>
             <Action onClick={importer.stay}>Stay</Action>
             <Action
               onClick={importer.stopAndLeave}
@@ -857,7 +858,8 @@ export default function ImportExport({
             >
               Stop and leave
             </Action>
-          </DialogFooter>
+          </AlertDialogFooter>
+          <DialogCloseButton label="Close dialog" />
         </DialogContent>
       </Dialog>
     </div>

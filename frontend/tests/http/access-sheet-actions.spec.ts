@@ -93,7 +93,7 @@ test("deleting a person closes the sheet and Undo restores them", async ({
   const ben = await openedSheet(sheet(page, "Ben Cruz"));
   await openAdvanced(ben);
   await ben.getByRole("button", { name: "Delete", exact: true }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Delete Ben Cruz?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete account?" });
   await expect(confirm).toContainText("signed out everywhere");
   await confirm
     .getByRole("button", { name: "Delete account", exact: true })

@@ -785,7 +785,7 @@ for (const transition of [
       .getByRole("menuitem", { name: "Archive channel", exact: true })
       .click();
     await page
-      .getByRole("alertdialog", { name: "Archive #operations?" })
+      .getByRole("alertdialog", { name: "Archive channel?" })
       .getByRole("button", { name: "Archive channel", exact: true })
       .click();
     await expect(

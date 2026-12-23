@@ -53,10 +53,16 @@ export function Dialog({
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 /** A close (X) button for large dialogs; place it inside DialogContent. */
-export function DialogCloseButton({ disabled }: { disabled?: boolean }) {
+export function DialogCloseButton({
+  disabled,
+  label = "Close",
+}: {
+  disabled?: boolean;
+  label?: string;
+}) {
   return (
     <DialogPrimitive.Close
-      aria-label="Close"
+      aria-label={label}
       disabled={disabled}
       className="text-muted-foreground hover:text-foreground hover:bg-tint-hover focus-visible:outline-ring rounded-concentric absolute top-3 right-3 z-10 inline-flex size-11 items-center justify-center outline-none [--r-inset:12px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2 disabled:opacity-50 xl:size-8"
     >

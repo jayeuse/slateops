@@ -85,13 +85,14 @@ export function CalculatedFieldDeleteContent({
     kind === "link"
       ? `${fieldName} leaves ${moduleName} and stops linking its records for everyone.`
       : `${fieldName} leaves every view and record on ${moduleName} for everyone.`;
+  // The title asks what the button does; the description names the item.
   const buttonLabel =
     kind === "link" ? "Delete connection" : "Delete calculation";
 
   const titleNode = titleAsPlainHeading ? (
-    <h2 className="text-base font-semibold">Delete {fieldName}?</h2>
+    <h2 className="text-base font-semibold">{buttonLabel}?</h2>
   ) : (
-    <AlertDialogTitle>Delete {fieldName}?</AlertDialogTitle>
+    <AlertDialogTitle>{buttonLabel}?</AlertDialogTitle>
   );
   const descriptionNode = titleAsPlainHeading ? (
     <p className="text-muted-foreground text-sm">{descriptionText}</p>
@@ -139,7 +140,7 @@ export function CalculatedFieldDeleteContent({
       <AlertDialogFooter className="mt-auto pt-4">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className="min-h-11 xl:min-h-9"
           disabled={deleting}
           onClick={onCancel}

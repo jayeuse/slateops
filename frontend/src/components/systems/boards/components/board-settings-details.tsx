@@ -494,7 +494,16 @@ export function ServerBoardManagementDisplay({
                         }
                       />
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={control}
+                        disabled={view.pending}
+                        onClick={onCancelPurge}
+                      >
+                        Cancel
+                      </Button>
                       <DisabledReason
                         stable
                         reason={
@@ -518,15 +527,6 @@ export function ServerBoardManagementDisplay({
                           Delete board forever
                         </Button>
                       </DisabledReason>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={control}
-                        disabled={view.pending}
-                        onClick={onCancelPurge}
-                      >
-                        Cancel
-                      </Button>
                     </div>
                   </form>
                 )}

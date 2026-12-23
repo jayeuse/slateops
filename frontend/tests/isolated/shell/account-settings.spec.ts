@@ -10,7 +10,7 @@ import {
   personalTimezoneOptions,
 } from "../../../src/components/settings/domain/regional";
 import {
-  endSessionTitle,
+  endSessionConsequence,
   sessionRowWords,
 } from "../../../src/components/settings/domain/sessions";
 import { startPageOptions } from "../../../src/components/settings/domain/start-page";
@@ -155,12 +155,20 @@ test("the two-step status word is On only for a verified authenticator", () => {
 });
 
 test("the end-session confirmation names the device it signs out", () => {
-  expect(
-    endSessionTitle(
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-    ),
-  ).toBe("End the session on Safari, macOS?");
-  expect(endSessionTitle(null)).toBe("End the session on an unknown device?");
+  const safari =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+  expect(endSessionConsequence({ user_agent: safari, current: false })).toBe(
+    "Safari on macOS signs out.",
+  );
+  expect(endSessionConsequence({ user_agent: safari, current: true })).toBe(
+    "This device (Safari on macOS) signs out.",
+  );
+  expect(endSessionConsequence({ user_agent: null, current: false })).toBe(
+    "An unknown device signs out.",
+  );
+  expect(endSessionConsequence({ user_agent: null, current: true })).toBe(
+    "This device signs out.",
+  );
 });
 
 // Start page lists the sections the sidebar shows this person (PD62): only

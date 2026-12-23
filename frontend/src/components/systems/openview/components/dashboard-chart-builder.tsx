@@ -194,9 +194,9 @@ export function DashboardChartBuilder(props: {
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent className="slim-ui">
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard this chart?</AlertDialogTitle>
+            <AlertDialogTitle>Discard chart changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              Your changes to its setup are not on the dashboard yet.
+              Your changes to this chart are not on the dashboard yet.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

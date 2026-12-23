@@ -530,7 +530,7 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onEditDependent: () => {},
     titleAsPlainHeading: true,
   });
-  expect(linkDeleteInUseHtml).toContain("Delete Receivable?");
+  expect(linkDeleteInUseHtml).toContain("Delete connection?");
   expect(linkDeleteInUseHtml).toContain("Receivable is used by:");
   expect(linkDeleteInUseHtml).toContain(">Edit Remaining</button>");
 });

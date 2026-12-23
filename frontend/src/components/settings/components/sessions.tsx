@@ -25,7 +25,7 @@ import {
   type AccountSecurity,
 } from "../hooks/use-account-security";
 import { SessionsListSkeleton } from "./loading-skeletons";
-import { endSessionTitle, sessionRowWords } from "../domain/sessions";
+import { endSessionConsequence, sessionRowWords } from "../domain/sessions";
 import type { SettingsRegion } from "../hooks/use-settings-region";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { SignInHistory } from "./sign-in-history";
@@ -270,14 +270,14 @@ function SessionConfirmation({ security }: { security: AccountSecurity }) {
           <AlertDialogTitle>
             {confirmation?.type === "other-sessions"
               ? "Sign out other sessions?"
-              : endSessionTitle(confirmation?.session.user_agent ?? null)}
+              : "End session?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {confirmation?.type === "other-sessions"
               ? "Every other device signs out. This device stays signed in."
-              : confirmation?.session.current
-                ? "You sign out on this device."
-                : "That device signs out."}
+              : confirmation
+                ? endSessionConsequence(confirmation.session)
+                : null}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

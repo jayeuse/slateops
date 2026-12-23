@@ -141,7 +141,7 @@ Display words only. Stored values, API fields and URLs stay the same.
 | PG28 | Help: "…and your sessions." |
 | PG29 | Start page before preferences load: "Unavailable" (PD64); replaces PG8. |
 | PG30 | Appearance status: nothing at rest; "Saved" after a change (PD64). |
-| PG31 | End-session title: "End the session on <browser>, <system>?" (PD60). |
+| PG31 | End-session title: "End session?"; the body names the browser and system (PD60). |
 | PG32 | Password success: the notice "Password changed. Other devices are signed out." and the dialog closes (PD53). |
 | PG33 | Photo row words: "Uploading…", "Removing…", "Photo saved", "Photo removed" (PD54). |
 | PG34 | Disabled "Sign out other sessions" says "No other sessions." (PD60). |

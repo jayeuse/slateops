@@ -22,7 +22,11 @@ import { toast } from "@/components/ui/toast";
 import { TablePagination } from "@/components/ui/table-pagination";
 
 import { accessKeys, userSessionsOptions } from "../adapters/access-queries";
-import { formatDateTime, peopleErrorMessage } from "../helpers/people";
+import {
+  formatDateTime,
+  peopleErrorMessage,
+  personName,
+} from "../helpers/people";
 import {
   revokeAccessUserSession,
   revokeAccessUserSessions,
@@ -238,15 +242,16 @@ export function PersonSessions({
 
       <AlertDialog
         open={revoke !== null}
+        dismissible={!pending}
         onOpenChange={(open) => !open && !pending && setRevoke(null)}
       >
         <AlertDialogContent className="access-ui slim-ui">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {revoke?.kind === "one"
-                ? "Sign out this session?"
+                ? "Sign out session?"
                 : self
-                  ? "Sign out your other sessions?"
+                  ? "Sign out other sessions?"
                   : "Sign out everywhere?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -254,7 +259,7 @@ export function PersonSessions({
                 ? `${deviceLabel(revoke.session)} will need to sign in again.`
                 : self
                   ? "Your other devices will need to sign in again. This session stays signed in."
-                  : "Every device will need to sign in again."}
+                  : `Every device of ${personName(person)} will need to sign in again.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ActionError message={error} reference={errorFailure?.reference} />

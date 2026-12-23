@@ -2568,7 +2568,7 @@ test("archiving asks once with its consequence; restore acts at once with Undo",
     exact: true,
   });
   await expect(confirmation).toContainText(
-    "Readers no longer see it. A board manager can restore it.",
+    /Readers no longer see “.+”\. A board manager can restore it\./,
   );
   await confirmation
     .getByRole("button", { name: "Archive post", exact: true })
@@ -2792,7 +2792,7 @@ test("Delete draft shows only for a draft that was never published, and asks onc
     exact: true,
   });
   await expect(confirmation).toContainText(
-    "It was never published, so it goes with its files and record links.",
+    "was never published, so it goes with its files and record links.",
   );
   await expect(confirmation.getByRole("textbox")).toHaveCount(0);
   await expect(

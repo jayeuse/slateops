@@ -44,6 +44,7 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Alert } from "@/components/ui/alert";
@@ -2849,6 +2850,7 @@ export function Designer({
       {create.popovers}
       <AlertDialog
         open={deleteTarget !== null}
+        dismissible={!pending}
         onOpenChange={(open) => {
           if (open || pending) return;
           setDeleteTarget(null);
@@ -2859,10 +2861,12 @@ export function Designer({
           className="slim-ui max-xl:[&_button]:min-h-11 max-xl:[&_button]:min-w-11 max-xl:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-xl:[&_select]:min-h-11"
           finalFocus={deleteFinalFocus}
         >
-          <AlertDialogTitle>{currentDeleteImpact?.title}</AlertDialogTitle>
-          <AlertDialogDescription className="my-4">
-            {currentDeleteImpact?.detail}
-          </AlertDialogDescription>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{currentDeleteImpact?.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {currentDeleteImpact?.detail}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           {deleteError ? (
             <Alert
               role="alert"
@@ -2876,7 +2880,7 @@ export function Designer({
           <AlertDialogFooter>
             <AlertDialogCancel
               disabled={pending}
-              render={<Button variant="outline" />}
+              render={<Button variant="ghost" />}
             >
               Cancel
             </AlertDialogCancel>

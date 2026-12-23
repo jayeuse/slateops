@@ -193,7 +193,7 @@ export function BoardNewProjectDialog({
       </Dialog>
       <ConfirmAction
         open={discardOpen}
-        title="Discard the new board?"
+        title="Discard new board?"
         description="The name and description you typed will be lost."
         action="Discard new board"
         onCancel={() => setDiscardOpen(false)}

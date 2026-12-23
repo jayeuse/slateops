@@ -79,7 +79,7 @@ async function disableBen(page: Page) {
   await openAdvanced(sheet);
   await sheet.getByRole("button", { name: "Disable", exact: true }).click();
   const confirmation = page.getByRole("alertdialog", {
-    name: "Disable Ben Cruz?",
+    name: "Disable account?",
     exact: true,
   });
   await confirmation

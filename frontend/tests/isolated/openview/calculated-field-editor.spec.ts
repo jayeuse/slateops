@@ -557,7 +557,7 @@ test("AC-U8c-6 CalculatedFieldDeleteContent and status render confirm, 409 depen
     onEditDependent: () => {},
     titleAsPlainHeading: true,
   });
-  expect(confirmHtml).toContain("Delete Tax rate?");
+  expect(confirmHtml).toContain("Delete calculation?");
   expect(confirmHtml).toContain(
     "Tax rate leaves every view and record on Paylist for everyone.",
   );

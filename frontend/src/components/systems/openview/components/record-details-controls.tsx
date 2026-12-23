@@ -151,6 +151,8 @@ type RecordDetailsControlsProps = {
    * header shows; without it, or unset, Delete asks first (SI-9.5).
    */
   deleteWithUndo?: boolean;
+  /** The sheet's name for the record, for the delete question. */
+  recordName?: string;
 };
 
 /** A delete's header status and its Undo (DR-SI-9.2 to DR-SI-9.4). */
@@ -194,6 +196,7 @@ export function RecordDetailsControls({
   onShowDetails,
   inPlace,
   deleteWithUndo = false,
+  recordName,
 }: RecordDetailsControlsProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -1041,7 +1044,19 @@ export function RecordDetailsControls({
                       onChange={(event) => setPurgePassword(event.target.value)}
                     />
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11"
+                      disabled={busy}
+                      onClick={() => {
+                        clearPurgeReview();
+                        setError("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
                     <DisabledReason
                       stable
                       reason={
@@ -1072,18 +1087,6 @@ export function RecordDetailsControls({
                         Delete record forever
                       </Button>
                     </DisabledReason>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11"
-                      disabled={busy}
-                      onClick={() => {
-                        clearPurgeReview();
-                        setError("");
-                      }}
-                    >
-                      Cancel
-                    </Button>
                   </div>
                 </form>
               )}
@@ -1094,16 +1097,18 @@ export function RecordDetailsControls({
       )}
       <AlertDialog
         open={confirmDelete}
+        dismissible={!busy}
         onOpenChange={(open) => {
           if (!busy) setConfirmDelete(open);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this record?</AlertDialogTitle>
+            <AlertDialogTitle>Delete record?</AlertDialogTitle>
             <AlertDialogDescription>
-              It moves to deleted records, and its links are hidden. You can
-              restore it later with its values and links.
+              {recordName ? `“${recordName}”` : "This record"} moves to deleted
+              records, and its links are hidden. You can restore it later with
+              its values and links.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

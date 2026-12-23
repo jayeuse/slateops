@@ -1051,8 +1051,12 @@ export function ServerBackedBoardCalendar({
       />
       <ConfirmAction
         open={sourceToRemove !== null}
-        title="Remove this record source?"
-        description="Its records leave this calendar for everyone who reads the board. The records do not change."
+        title="Remove record source?"
+        description={
+          sourceToRemove
+            ? `${sourceToRemove.moduleName} records by “${sourceToRemove.fieldName}” leave this calendar for everyone who reads the board. The records do not change.`
+            : ""
+        }
         action="Remove source"
         disabled={removingSource}
         pending={removingSource}

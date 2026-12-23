@@ -232,9 +232,8 @@ export function ConversationView({
               direct.blocked
                 ? void toggleDirect(selected, "blocked")
                 : dialogs.setConfirm({
-                    title: `Block ${direct.user}?`,
-                    description:
-                      "Neither of you can send messages in this conversation until you unblock them. Earlier messages stay.",
+                    title: "Block user?",
+                    description: `You and ${direct.user} cannot send messages in this conversation until you unblock them. Earlier messages stay.`,
                     confirmLabel: "Block user",
                     destructive: true,
                     onConfirm: () => void toggleDirect(selected, "blocked"),

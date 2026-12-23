@@ -460,7 +460,7 @@ test("serializes password changes and session revocations", async ({
     );
     await page
       .getByRole("alertdialog", {
-        name: "End the session on Firefox, Android?",
+        name: "End session?",
       })
       .getByRole("button", { name: "End session", exact: true })
       .click();
@@ -702,10 +702,8 @@ test("keeps password and session controls reachable on mobile with full device d
   await firefox.getByRole("button", { name: /^Session actions, / }).click();
   await chooseEndSession(page);
   const confirmation = page.getByRole("alertdialog");
-  await expect(confirmation).toHaveAccessibleName(
-    "End the session on Firefox, Android?",
-  );
-  await expect(confirmation).toContainText("That device signs out.");
+  await expect(confirmation).toHaveAccessibleName("End session?");
+  await expect(confirmation).toContainText("Firefox on Android signs out.");
   await confirmation
     .getByRole("button", { name: "End session", exact: true })
     .click();
@@ -763,9 +761,11 @@ test("warns before ending the current session and routes to sign-in after confir
   await current.getByRole("button", { name: /^Session actions, / }).click();
   await chooseEndSession(page);
   const confirmation = page.getByRole("alertdialog", {
-    name: "End the session on Chrome, macOS?",
+    name: "End session?",
   });
-  await expect(confirmation).toContainText("You sign out on this device.");
+  await expect(confirmation).toContainText(
+    "This device (Chrome on macOS) signs out.",
+  );
   await confirmation.getByRole("button", { name: "Cancel" }).click();
   expect(requests).toEqual([]);
 
@@ -1008,7 +1008,7 @@ test("failed current-session revocation keeps drafts active and restores focus a
   await opener.click();
   await chooseEndSession(page);
   const dialog = page.getByRole("alertdialog", {
-    name: "End the session on Chrome, macOS?",
+    name: "End session?",
     exact: true,
   });
   await expect(dialog).toBeVisible();

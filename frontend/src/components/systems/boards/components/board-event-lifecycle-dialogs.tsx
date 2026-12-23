@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { Alert } from "@/components/ui/alert";
 import { ErrorReference } from "@/components/ui/error-reference";
 import {
@@ -14,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Dialog,
+  DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -49,6 +52,7 @@ export function BoardEventLifecycleDialog({
   return (
     <AlertDialog
       open={open}
+      dismissible={!pending}
       onOpenChange={(next) => {
         if (!next && !pending) onCancel();
       }}
@@ -60,8 +64,8 @@ export function BoardEventLifecycleDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {target?.kind === "archive"
-              ? `Archive “${target.title}”? It leaves the calendar, and a board manager can restore it.`
-              : `Restore “${target?.title ?? "this event"}” to the calendar?`}
+              ? `“${target.title}” leaves the calendar. A board manager can restore it.`
+              : `“${target?.title ?? "This event"}” returns to the calendar.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (
@@ -141,6 +145,7 @@ export function BoardEventPurgeDialog({
   onReviewAgain: () => void;
   onClose: () => void;
 }) {
+  const formId = useId();
   return (
     <Dialog
       open={open}
@@ -151,7 +156,7 @@ export function BoardEventPurgeDialog({
     >
       <DialogContent className="slim-ui">
         <DialogHeader>
-          <DialogTitle>Delete event forever?</DialogTitle>
+          <DialogTitle className="pr-10">Delete event forever?</DialogTitle>
           <DialogDescription>
             This removes the archived event forever.
           </DialogDescription>
@@ -170,6 +175,7 @@ export function BoardEventPurgeDialog({
             <LifecyclePurgeReview preview={preview} region={region} />
             {preview.impact.blockers.length === 0 ? (
               <form
+                id={formId}
                 className="space-y-4"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -198,54 +204,57 @@ export function BoardEventPurgeDialog({
                     onChange={(event) => onPassword(event.target.value)}
                   />
                 </label>
-                {/* A plain box: in the space-y form, the reason's text after
-                    the button must not give the button a bottom margin. */}
-                <div>
-                  <DisabledReason
-                    stable
-                    reason={
-                      pending
-                        ? null
-                        : !enabled
-                          ? "Deleting forever is turned off for this workspace."
-                          : name !== preview.confirmation_name
-                            ? "Type the event name to confirm."
-                            : !password
-                              ? "Enter your administrator password."
-                              : null
-                    }
-                  >
-                    <Button
-                      type="submit"
-                      variant="destructive"
-                      className="min-h-11 xl:min-h-8"
-                      pending={pending}
-                      pendingLabel="Deleting…"
-                    >
-                      Delete event forever
-                    </Button>
-                  </DisabledReason>
-                </div>
               </form>
             ) : null}
           </div>
-        ) : !pending ? (
-          <Button
-            className="mt-4 min-h-11 xl:min-h-8"
-            variant="outline"
-            onClick={onReviewAgain}
-          >
-            Review again
-          </Button>
         ) : null}
-        <Button
-          className="mt-4 min-h-11 xl:min-h-8"
-          variant="ghost"
-          disabled={pending}
-          onClick={onClose}
-        >
-          Cancel
-        </Button>
+        <AlertDialogFooter>
+          <Button
+            className="min-h-11 xl:min-h-8"
+            variant="ghost"
+            disabled={pending}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          {!preview && !pending ? (
+            <Button
+              className="min-h-11 xl:min-h-8"
+              variant="outline"
+              onClick={onReviewAgain}
+            >
+              Review again
+            </Button>
+          ) : null}
+          {preview && preview.impact.blockers.length === 0 ? (
+            <DisabledReason
+              stable
+              reason={
+                pending
+                  ? null
+                  : !enabled
+                    ? "Deleting forever is turned off for this workspace."
+                    : name !== preview.confirmation_name
+                      ? "Type the event name to confirm."
+                      : !password
+                        ? "Enter your administrator password."
+                        : null
+              }
+            >
+              <Button
+                type="submit"
+                form={formId}
+                variant="destructive"
+                className="min-h-11 xl:min-h-8"
+                pending={pending}
+                pendingLabel="Deleting…"
+              >
+                Delete event forever
+              </Button>
+            </DisabledReason>
+          ) : null}
+        </AlertDialogFooter>
+        <DialogCloseButton label="Close dialog" disabled={pending} />
       </DialogContent>
     </Dialog>
   );

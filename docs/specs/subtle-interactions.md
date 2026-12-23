@@ -99,7 +99,7 @@ SI-C9.3 | SI-9.3 | The record stays in the Deleted filter and restores. | met
 SI-C9.4 | SI-9.4 | A refused Undo shows the reason; the record stays deleted. | met
 SI-C9.5 | SI-9.5, SI-0.3 | No Delete for reader and guest. | met
 SI-C9.6 | SI-9.5 | "Delete forever" keeps its review and password. | met
-SI-C9.7 | SI-9.5 | The Kanban card sheet keeps "Delete this record?". | met
+SI-C9.7 | SI-9.5 | The Kanban card sheet asks "Delete record?" and names the record. | met
 SI-C9.8 | SI-9.2, SI-0.4 | Phone keyboard delete and Undo stay in the sheet. | met
 
 ### Candidate 1: Choice cell menu (change or show only)

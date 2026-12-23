@@ -485,7 +485,7 @@ test("disabling sends the status and a refusal shows the server's reason", async
   const sheet = await openedSheet(panel(page, "Ben Cruz"));
   await openAdvanced(sheet);
   await sheet.getByRole("button", { name: "Disable" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Disable Ben Cruz?" });
+  const confirm = page.getByRole("alertdialog", { name: "Disable account?" });
   await confirm.getByRole("button", { name: "Disable account" }).click();
   // The dialog names what is running until the server answers.
   await disabling.entered;
@@ -503,7 +503,7 @@ test("disabling sends the status and a refusal shows the server's reason", async
 
   await openPerson(page, "Dee Lim");
   await panel(page, "Dee Lim").getByRole("button", { name: "Disable" }).click();
-  const refused = page.getByRole("alertdialog", { name: "Disable Dee Lim?" });
+  const refused = page.getByRole("alertdialog", { name: "Disable account?" });
   await refused.getByRole("button", { name: "Disable account" }).click();
   await expect(refused.getByRole("alert")).toContainText(
     "At least one active administrator must remain.",
@@ -528,7 +528,8 @@ test("the disable and delete confirmations count the private sheets that will op
   await openAdvanced(sheet);
 
   await sheet.getByRole("button", { name: "Disable" }).click();
-  const disable = page.getByRole("alertdialog", { name: "Disable Ben Cruz?" });
+  const disable = page.getByRole("alertdialog", { name: "Disable account?" });
+  await expect(disable).toContainText("Ben Cruz is signed out everywhere");
   await expect(disable).toContainText(
     "3 private sheets will open read-only to everyone who can read their records or modules.",
   );
@@ -537,7 +538,8 @@ test("the disable and delete confirmations count the private sheets that will op
   // The removal confirmation counts them too (L5, SH-15).
   answer = { status: 200, json: { opening_count: 1 } };
   await sheet.getByRole("button", { name: "Delete" }).click();
-  const remove = page.getByRole("alertdialog", { name: "Delete Ben Cruz?" });
+  const remove = page.getByRole("alertdialog", { name: "Delete account?" });
+  await expect(remove).toContainText("Ben Cruz is signed out everywhere");
   await expect(remove).toContainText(
     "1 private sheet will open read-only to everyone who can read its record or module.",
   );
@@ -748,7 +750,7 @@ test("closing an invitation with details asks before discarding them", async ({
 
   await page.keyboard.press("Escape");
   const discard = page.getByRole("alertdialog", {
-    name: "Discard this invitation?",
+    name: "Discard invitation?",
   });
   await discard.getByRole("button", { name: "Keep editing" }).click();
   await expect(dialog.getByLabel("Email")).toHaveValue("zed@example.com");
@@ -1098,7 +1100,7 @@ test("offpage deleted deep link survives bounded ID loading and Restore", async 
   await openAdvanced(sheet);
   await sheet.getByRole("button", { name: "Restore", exact: true }).click();
   const confirmation = page.getByRole("alertdialog", {
-    name: "Restore Eli Tan?",
+    name: "Restore account?",
     exact: true,
   });
   await confirmation
@@ -1237,7 +1239,7 @@ test("person sessions show sign-in addresses and accepted revocation refreshes t
     .getByRole("button", { name: /^Sign out Laptop browser/ })
     .click();
   await page
-    .getByRole("alertdialog", { name: "Sign out this session?" })
+    .getByRole("alertdialog", { name: "Sign out session?" })
     .getByRole("button", { name: "Sign out session", exact: true })
     .click();
   await expect(sessions).not.toContainText("198.51.100.101");
@@ -1390,7 +1392,7 @@ for (const failure of [0, 503]) {
       .getByRole("button", { name: "Finish sending invitation", exact: true })
       .click();
     const confirmation = page.getByRole("alertdialog", {
-      name: "Finish sending the invitation?",
+      name: "Send invitation?",
       exact: true,
     });
     await expect(confirmation).toContainText("cy@example.com");

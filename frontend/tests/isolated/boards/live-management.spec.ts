@@ -158,12 +158,13 @@ test("Save changes says there is nothing to save until the draft changes", () =>
 });
 
 test("Archive asks once with its consequence and Restore acts at once", () => {
-  expect(boardLifecycleConfirmation("archive")).toEqual({
+  expect(boardLifecycleConfirmation("archive", "Operations")).toEqual({
     title: "Archive board?",
-    description: "People who can read it now still can; nobody can post.",
+    description:
+      "“Operations” stays readable for people who can read it now; nobody can post.",
     action: "Archive board",
   });
-  expect(boardLifecycleConfirmation("restore")).toBeNull();
+  expect(boardLifecycleConfirmation("restore", "Operations")).toBeNull();
 });
 
 test("a lifecycle error shows beside its action inside an opened Advanced, not above Name", () => {

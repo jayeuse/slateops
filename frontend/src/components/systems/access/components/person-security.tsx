@@ -49,6 +49,7 @@ import {
   withSessionsReloadFailure,
   type PersonSecurityAction,
 } from "../helpers/person-security-outcome";
+import { personName } from "../helpers/people";
 import { useAccessDraftRegistration } from "../state/draft-navigation";
 import type { AccessUser } from "../state/api";
 import { useErrorText } from "@/lib/use-error-text";
@@ -61,22 +62,22 @@ const copies = {
     title: "Send recovery email?",
     confirm: "Send recovery email",
     pending: "Sending…",
-    description:
-      "A recovery link goes to their sign-in email. We cannot confirm the email arrived. They stay signed in on their devices.",
+    description: (name: string) =>
+      `A recovery link goes to the sign-in email of ${name}. We cannot confirm the email arrived. They stay signed in on their devices.`,
   },
   revoke: {
     title: "Send recovery and sign out everywhere?",
     confirm: "Send and sign out",
     pending: "Sending…",
-    description:
-      "This signs them out on every device, then sends a recovery link to their sign-in email. If the email does not send, they stay signed out. They can sign in again.",
+    description: (name: string) =>
+      `This signs ${name} out on every device, then sends a recovery link to their sign-in email. If the email does not send, they stay signed out. They can sign in again.`,
   },
   reset: {
     title: "Reset two-step verification?",
     confirm: "Reset two-step verification",
     pending: "Resetting…",
-    description:
-      "This removes their authenticator app and signs them out everywhere. They can set up two-step verification again after they sign in.",
+    description: (name: string) =>
+      `This removes ${name}’s authenticator app and signs them out everywhere. They can set up two-step verification again after they sign in.`,
   },
 } as const;
 
@@ -506,6 +507,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
       {!data && ran ? outcome : null}
       <AlertDialog
         open={action !== null}
+        dismissible={!pending}
         onOpenChange={(open) => {
           if (!open && !pending) setAction(null);
         }}
@@ -516,7 +518,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
               {action ? copies[action].title : "Confirm security action"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {action ? copies[action].description : ""}
+              {action ? copies[action].description(personName(person)) : ""}
               {self && action !== "email"
                 ? " This includes your current session. You will be signed out."
                 : ""}

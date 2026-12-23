@@ -156,7 +156,8 @@ test("a manager sets up stages from the empty board, adds, renames, limits and a
   });
 
   await renamed.getByRole("button", { name: "Archive stage…" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Archive Waiting?" });
+  const confirm = page.getByRole("alertdialog", { name: "Archive stage?" });
+  await expect(confirm).toContainText("“Waiting” leaves the board.");
   await confirm.getByRole("button", { name: "Archive stage" }).click();
   await expect(stage(page, "Waiting")).toHaveCount(0);
   expect(api.writes.at(-1)).toMatchObject({

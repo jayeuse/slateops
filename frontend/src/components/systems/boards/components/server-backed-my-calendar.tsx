@@ -780,8 +780,12 @@ export function ServerBackedMyCalendar({
       />
       <ConfirmAction
         open={sourceToRemove !== null}
-        title="Remove this record source?"
-        description="Its records leave My calendar. The records do not change."
+        title="Remove record source?"
+        description={
+          sourceToRemove
+            ? `${sourceToRemove.moduleName} records by “${sourceToRemove.fieldName}” leave My calendar. The records do not change.`
+            : ""
+        }
         action="Remove source"
         disabled={removingSource}
         pending={removingSource}

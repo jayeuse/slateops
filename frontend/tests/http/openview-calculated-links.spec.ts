@@ -114,9 +114,9 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   // Deleting an in-use link opens the dependents refusal dialog instead of closing it.
   await page.getByRole("button", { name: "Delete Parent receivable" }).click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Delete Parent receivable?",
+    name: "Delete connection?",
   });
-  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText("Parent receivable");
   await confirm.getByRole("button", { name: "Delete connection" }).click();
   await expect(
     confirm.getByText("Parent receivable is used by:"),

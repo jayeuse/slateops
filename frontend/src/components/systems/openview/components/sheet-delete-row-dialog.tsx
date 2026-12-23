@@ -6,6 +6,8 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
@@ -27,12 +29,14 @@ export default function SheetDeleteRowDialog({
       }}
     >
       <AlertDialogContent>
-        <AlertDialogTitle>Delete row {index + 1}?</AlertDialogTitle>
-        <AlertDialogDescription>
-          It leaves this sheet for everyone who can see it. You cannot undo
-          this.
-        </AlertDialogDescription>
-        <div className="flex justify-end gap-2">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete row?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Row {index + 1} leaves this sheet for everyone who can see it. You
+            cannot undo this.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
           <AlertDialogCancel
             render={<Button variant="ghost" className="min-h-11" />}
           >
@@ -45,7 +49,7 @@ export default function SheetDeleteRowDialog({
           >
             Delete row
           </Button>
-        </div>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );

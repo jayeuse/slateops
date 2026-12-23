@@ -416,8 +416,10 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
     onConfirm: () => {},
     titleAsPlainHeading: true,
   });
-  expect(deleteHtml).toContain("Delete Non-negative budget?");
-  expect(deleteHtml).toContain("Delete check");
+  expect(deleteHtml).toContain("Delete check?");
+  expect(deleteHtml).toContain(
+    "Non-negative budget stops checking Receivable records for everyone.",
+  );
   expect(deleteHtml).toContain("Cancel");
 });
 

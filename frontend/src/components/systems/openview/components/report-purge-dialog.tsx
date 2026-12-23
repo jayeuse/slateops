@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -208,7 +208,7 @@ export function ReportPurgeDialog({
           </form>
         ) : null}
         <DialogFrameFooter>
-          <DialogFooter className="mt-0">
+          <AlertDialogFooter className="mt-0">
             <Button
               type="button"
               variant="ghost"
@@ -254,7 +254,7 @@ export function ReportPurgeDialog({
                 Review again
               </Button>
             )}
-          </DialogFooter>
+          </AlertDialogFooter>
         </DialogFrameFooter>
       </DialogContent>
     </Dialog>

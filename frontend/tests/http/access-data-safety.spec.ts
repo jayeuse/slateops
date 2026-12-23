@@ -69,7 +69,7 @@ test("a window return keeps open forms, dialogs, the open tab and filters", asyn
   await expect(invite.getByLabel("Name", { exact: true })).toHaveValue("Zed");
   await invite.getByRole("button", { name: "Cancel" }).click();
   await page
-    .getByRole("alertdialog", { name: "Discard this invitation?" })
+    .getByRole("alertdialog", { name: "Discard invitation?" })
     .getByRole("button", { name: "Discard changes" })
     .click();
   await expect(search).toHaveValue("ben");
@@ -123,7 +123,7 @@ test("Back and Forward bring back an invitation and a new group started on the O
   await expect(invite.getByLabel("Email")).toHaveValue("zed@example.com");
   await invite.getByRole("button", { name: "Cancel" }).click();
   await page
-    .getByRole("alertdialog", { name: "Discard this invitation?" })
+    .getByRole("alertdialog", { name: "Discard invitation?" })
     .getByRole("button", { name: "Discard changes" })
     .click();
   await expect(invite).toBeHidden();
@@ -159,7 +159,7 @@ test("Back and Forward bring back an unsent invitation, a new group and invitati
   await expect(invite.getByLabel("Email")).toHaveValue("zed@example.com");
   await invite.getByRole("button", { name: "Cancel" }).click();
   await page
-    .getByRole("alertdialog", { name: "Discard this invitation?" })
+    .getByRole("alertdialog", { name: "Discard invitation?" })
     .getByRole("button", { name: "Discard changes" })
     .click();
   await expect(invite).toBeHidden();
@@ -179,7 +179,7 @@ test("Back and Forward bring back an unsent invitation, a new group and invitati
   );
   await create.getByRole("button", { name: "Cancel" }).click();
   await page
-    .getByRole("alertdialog", { name: "Discard this group?" })
+    .getByRole("alertdialog", { name: "Discard group?" })
     .getByRole("button", { name: "Discard changes" })
     .click();
 
@@ -564,7 +564,7 @@ test("changing one's own role asks first and shows the server's refusal beside R
   await role.selectOption("member");
   await rosa.getByRole("button", { name: "Save changes" }).click();
   const confirm = page.getByRole("alertdialog", {
-    name: "Change your own role?",
+    name: "Change your role?",
   });
   await expect(confirm).toContainText("You will lose access to Access.");
   await confirm.getByRole("button", { name: "Cancel" }).click();

@@ -14,6 +14,7 @@ import { Alert } from "@/components/ui/alert";
 import { reportDone } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -613,7 +614,7 @@ export function SandboxHeaderActions({
             </Alert>
           ) : null}
           <DialogFrameFooter>
-            <DialogFooter className="mt-0">
+            <AlertDialogFooter className="mt-0">
               <Button
                 variant="ghost"
                 className="min-h-11"
@@ -635,7 +636,7 @@ export function SandboxHeaderActions({
                   Discard draft
                 </Button>
               </DisabledReason>
-            </DialogFooter>
+            </AlertDialogFooter>
           </DialogFrameFooter>
         </DialogContent>
       </Dialog>

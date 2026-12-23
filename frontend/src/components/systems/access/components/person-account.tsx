@@ -70,7 +70,7 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "reconcile":
       return {
         button: "Finish sending invitation",
-        title: "Finish sending the invitation?",
+        title: "Send invitation?",
         description: `Complete the pending invitation for ${person.email}. They will receive an invitation email.`,
         confirm: "Send invitation",
         pending: "Sending…",
@@ -80,7 +80,7 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "resend":
       return {
         button: "Resend invitation",
-        title: "Resend the invitation?",
+        title: "Resend invitation?",
         description: `Renew the invitation for ${person.email}. Existing accounts accept when signed in; new accounts get an email.`,
         confirm: "Resend invitation",
         pending: "Sending…",
@@ -90,7 +90,7 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "link":
       return {
         button: "Copy a new link",
-        title: "Make a new invitation link?",
+        title: "Make new link?",
         description: `The earlier link or invitation email for ${person.email} stops working. The new link works once, for 24 hours.`,
         confirm: "Make new link",
         pending: "Making…",
@@ -100,9 +100,8 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "revoke":
       return {
         button: "Revoke invitation",
-        title: "Revoke the invitation?",
-        description:
-          "This invitation can no longer be accepted, in the app or by email link.",
+        title: "Revoke invitation?",
+        description: `The invitation for ${person.email} can no longer be accepted, in the app or by email link.`,
         confirm: "Revoke invitation",
         pending: "Revoking…",
         done: "Invitation revoked",
@@ -111,9 +110,8 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "disable":
       return {
         button: "Disable",
-        title: `Disable ${name}?`,
-        description:
-          "They are signed out everywhere and cannot sign in until you enable them again.",
+        title: "Disable account?",
+        description: `${name} is signed out everywhere and cannot sign in until you enable the account again.`,
         confirm: "Disable account",
         pending: "Disabling…",
         done: `${name} is disabled`,
@@ -122,8 +120,8 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "enable":
       return {
         button: "Enable",
-        title: `Enable ${name}?`,
-        description: "They can sign in again with the access they had before.",
+        title: "Enable account?",
+        description: `${name} can sign in again with the access they had before.`,
         confirm: "Enable account",
         pending: "Enabling…",
         done: `${name} is enabled`,
@@ -132,9 +130,8 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "delete":
       return {
         button: "Delete",
-        title: `Delete ${name}?`,
-        description:
-          "They are signed out everywhere and leave the directory. You can restore them later.",
+        title: "Delete account?",
+        description: `${name} is signed out everywhere and leaves the directory. You can restore the account later.`,
         confirm: "Delete account",
         pending: "Deleting…",
         done: `${name} deleted`,
@@ -143,8 +140,8 @@ function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
     case "restore":
       return {
         button: "Restore",
-        title: `Restore ${name}?`,
-        description: "They come back to the directory and can sign in again.",
+        title: "Restore account?",
+        description: `${name} comes back to the directory and can sign in again.`,
         confirm: "Restore account",
         pending: "Restoring…",
         done: `${name} is restored`,
@@ -490,6 +487,7 @@ export function PersonAccount({
 
       <AlertDialog
         open={action !== null}
+        dismissible={!pending}
         onOpenChange={(next) => !next && !pending && closeDialog()}
       >
         <AlertDialogContent

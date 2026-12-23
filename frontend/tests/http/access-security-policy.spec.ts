@@ -471,7 +471,7 @@ test("End all remote sessions is danger ink and its confirmation counts the sess
   expect(ink).toBe(danger);
   await endAll.click();
   const confirmation = page.getByRole("alertdialog", {
-    name: "End all remote sessions",
+    name: "End all remote sessions?",
     exact: true,
   });
   await expect(confirmation).toContainText(
@@ -499,6 +499,10 @@ test("End all remote sessions is danger ink and its confirmation counts the sess
     await ending.entered;
     await expect(
       confirmation.getByRole("button", { name: "Ending…", exact: true }),
+    ).toBeDisabled();
+    // The X is off while the action runs, as Cancel is.
+    await expect(
+      confirmation.getByRole("button", { name: "Close dialog" }),
     ).toBeDisabled();
   } finally {
     ending.release();
@@ -534,7 +538,7 @@ test("End session names the person and device, and its result is a notice outsid
     })
     .click();
   const confirmation = page.getByRole("alertdialog", {
-    name: "End session",
+    name: "End session?",
     exact: true,
   });
   await expect(confirmation).toContainText(

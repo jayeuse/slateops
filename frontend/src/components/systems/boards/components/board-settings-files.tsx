@@ -4,8 +4,10 @@ import { useId } from "react";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import {
   Dialog,
+  DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -266,6 +268,7 @@ export function BoardFilePurgeDialog({
   onReviewAgain: () => void;
   onCancel: () => void;
 }) {
+  const formId = useId();
   return (
     <Dialog
       open={open}
@@ -276,7 +279,7 @@ export function BoardFilePurgeDialog({
     >
       <DialogContent className="slim-ui max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Delete file forever?</DialogTitle>
+          <DialogTitle className="pr-10">Delete file forever?</DialogTitle>
           <DialogDescription>
             This removes the archived file forever. Review its impact before
             confirming.
@@ -296,6 +299,7 @@ export function BoardFilePurgeDialog({
             <LifecyclePurgeReview preview={preview} region={region} />
             {preview.impact.blockers.length === 0 ? (
               <form
+                id={formId}
                 className="flex flex-col gap-4"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -326,39 +330,46 @@ export function BoardFilePurgeDialog({
                     onChange={(event) => onPassword(event.target.value)}
                   />
                 </label>
-                <DisabledReason stable reason={pending ? null : confirmBlocked}>
-                  <Button
-                    variant="destructive"
-                    className={`${control} self-start`}
-                    type="submit"
-                    disabled={confirmBlocked !== null}
-                    pending={pending}
-                    pendingLabel="Deleting…"
-                  >
-                    Delete file forever
-                  </Button>
-                </DisabledReason>
               </form>
             ) : null}
           </>
-        ) : canReviewAgain ? (
-          <Button
-            variant="outline"
-            className={`${control} self-start`}
-            disabled={pending}
-            onClick={onReviewAgain}
-          >
-            Review again
-          </Button>
         ) : null}
-        <Button
-          variant="ghost"
-          className={`${control} self-start`}
-          disabled={pending}
-          onClick={onCancel}
-        >
-          Cancel
-        </Button>
+        <AlertDialogFooter>
+          <Button
+            variant="ghost"
+            className={control}
+            disabled={pending}
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          {!preview && canReviewAgain ? (
+            <Button
+              variant="outline"
+              className={control}
+              disabled={pending}
+              onClick={onReviewAgain}
+            >
+              Review again
+            </Button>
+          ) : null}
+          {preview && preview.impact.blockers.length === 0 ? (
+            <DisabledReason stable reason={pending ? null : confirmBlocked}>
+              <Button
+                variant="destructive"
+                className={control}
+                type="submit"
+                form={formId}
+                disabled={confirmBlocked !== null}
+                pending={pending}
+                pendingLabel="Deleting…"
+              >
+                Delete file forever
+              </Button>
+            </DisabledReason>
+          ) : null}
+        </AlertDialogFooter>
+        <DialogCloseButton label="Close dialog" disabled={pending} />
       </DialogContent>
     </Dialog>
   );

@@ -807,7 +807,7 @@ export function SecurityView({
     requestConfirm(
       {
         origin: "admin-sessions",
-        title: "End session",
+        title: "End session?",
         description: `Signs out ${session.person_name}'s ${sessionDeviceWords(session)} session. Your current session stays.`,
         confirmLabel: "End session",
         pendingLabel: "Ending…",
@@ -822,7 +822,7 @@ export function SecurityView({
       {
         origin: "admin-sessions",
         kind: "end-all",
-        title: "End all remote sessions",
+        title: "End all remote sessions?",
         // Replaced at render by the count, read when the dialog opens.
         description: "",
         confirmLabel: "End all remote sessions",

@@ -441,17 +441,18 @@ export function ArchiveStageDialog({
   return (
     <AlertDialog
       open={stage !== null}
+      dismissible={!pending}
       onOpenChange={(next) => {
         if (!next) close();
       }}
     >
       <AlertDialogContent className="slim-ui">
         <AlertDialogHeader>
-          <AlertDialogTitle>Archive {stage?.name}?</AlertDialogTitle>
+          <AlertDialogTitle>Archive stage?</AlertDialogTitle>
           <AlertDialogDescription>
             {count === 0
-              ? "The stage leaves the board."
-              : `Its ${count} ${count === 1 ? "card" : "cards"} move to another stage, or are archived with it.`}
+              ? `“${stage?.name ?? ""}” leaves the board.`
+              : `“${stage?.name ?? ""}” leaves the board. Its ${count} ${count === 1 ? "card" : "cards"} move to another stage, or are archived with it.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {count > 0 && canMove ? (

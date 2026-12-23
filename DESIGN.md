@@ -717,6 +717,18 @@ Quiet and direct. A button is text first, with a 16px icon when it helps.
 Correct: `<DisabledReason stable reason={count ? null : "No changes to save."}><Button pending={saving} pendingLabel="Saving…">Save profile</Button></DisabledReason>`
 Wrong: `<Button disabled={saving || !count}>{saving ? "Saving…" : "Save"}</Button>` (the width jumps, the reason is hidden, and "Save" names no object).
 
+**The Confirmation Rules** (Human Owner, 2026-12-23). Every modal that asks before an action (`ui/alert-dialog.tsx`):
+
+1. **Title: verb and noun.** "Delete group?", "Archive stage?". The title does not hold the item's name.
+2. **Body: what changes.** The first sentence names the item and the result: "Night crew is deleted. Its 4 members lose the access it gave." A long name wraps.
+3. **Text on the left, buttons on the right.** Nothing is centered. The buttons stay in one right-aligned row on phones too, and wrap only when they do not fit.
+4. **Safe button first.** Cancel (or "Keep editing", "Stay") is ghost and takes the first focus. The action follows, and its label says what happens: "Delete group", never "OK" or "Yes".
+5. **An X at the top right.** It does what Cancel does, and it is off while the action runs. It is last in the tab order. A dialog on the shared dialog frame keeps its own named close.
+6. **Sentence case.** No capitals for effect in the title or on a button.
+
+Correct: title "Delete group?", body "Night crew is deleted. …", buttons "Cancel", "Delete group".
+Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "CANCEL" (nothing names the item, and the risky button comes first).
+
 ### Chips (Badge)
 
 - **Style:** 12px weight 500, 2px by 8px, medium radius. Variants: default (hover fill), secondary, success (flow), warning (warn), destructive (danger), and outline (rule border, muted ink).
@@ -982,7 +994,7 @@ Correct: a color mode change shows "Saved" beside Appearance while the footer ch
 
 Wrong: a Save button in each group, "Saved" beside Appearance before any change, or "Profile saved." in the footer after a photo upload.
 
-**Sign-in and dialogs.** Sign-in is label-left rows with status words, not sentences. Email, the last Identity row, shows the saved address as plain text; Password shows no value, because the server sends no change date. Each has an outline "Change…" (quiet under the Slate slim skin) whose accessible name starts with the visible word ("Change email", "Change password"). Two-step is a `StatusWord` ("On" in flow, "Off" muted) with "Manage…". Sessions are 40px one-line rows from 768px (56px two-line rows on phones) in a bordered list: a device icon, the device and browser at weight 500 with the full user agent as its tooltip, "This device" as an `--action-tint` chip in `--action-text` on the current session, then the address ("Unknown address" when none) and "Last active" with the date and time, in 13px muted tabular figures. Each row ends in a ⋯ menu named for the device ("Session actions, Safari on macOS"), whose one item, End session, is named "End session, Safari on macOS". Below the list sits an outline "Sign out other sessions"; with no other session it says why ("No other sessions."). The end-session confirmation names the device in its title ("End the session on Safari, macOS?"). Change email and Change password use the shared dialog frame (a named close, a pinned footer, Cancel beside the action) and open on their first field (New email, Current password). The password dialog says "Other devices sign out after the change." before the action. Two-step has the framed header and "Close two-step", and its steps stay in the body (PD40). The end-session and unsaved-changes confirmations keep the plain alert dialog.
+**Sign-in and dialogs.** Sign-in is label-left rows with status words, not sentences. Email, the last Identity row, shows the saved address as plain text; Password shows no value, because the server sends no change date. Each has an outline "Change…" (quiet under the Slate slim skin) whose accessible name starts with the visible word ("Change email", "Change password"). Two-step is a `StatusWord` ("On" in flow, "Off" muted) with "Manage…". Sessions are 40px one-line rows from 768px (56px two-line rows on phones) in a bordered list: a device icon, the device and browser at weight 500 with the full user agent as its tooltip, "This device" as an `--action-tint` chip in `--action-text` on the current session, then the address ("Unknown address" when none) and "Last active" with the date and time, in 13px muted tabular figures. Each row ends in a ⋯ menu named for the device ("Session actions, Safari on macOS"), whose one item, End session, is named "End session, Safari on macOS". Below the list sits an outline "Sign out other sessions"; with no other session it says why ("No other sessions."). The end-session confirmation is titled "End session?" and names the device in its body. Change email and Change password use the shared dialog frame (a named close, a pinned footer, Cancel beside the action) and open on their first field (New email, Current password). The password dialog says "Other devices sign out after the change." before the action. Two-step has the framed header and "Close two-step", and its steps stay in the body (PD40). The end-session and unsaved-changes confirmations keep the plain alert dialog.
 
 Correct: a 40px row "Safari on macOS · This device · 192.168.1.20 · Last active Oct 25, 9:41 AM" with a ⋯ menu named "Session actions, Safari on macOS, this device".
 

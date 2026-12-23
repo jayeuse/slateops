@@ -5657,6 +5657,7 @@ export default function ServerBackedViewsWorkspace({
 
             <AlertDialog
               open={archiveOpen}
+              dismissible={!pendingAction}
               onOpenChange={(open) => {
                 if (!pendingAction) {
                   setArchiveOpen(open);
@@ -5799,6 +5800,7 @@ export default function ServerBackedViewsWorkspace({
 
             <AlertDialog
               open={pendingNavigation !== null}
+              dismissible={!pendingAction}
               onOpenChange={(open) => {
                 if (!open && !pendingAction) setPendingNavigation(null);
               }}
@@ -5809,8 +5811,7 @@ export default function ServerBackedViewsWorkspace({
                     Discard unsaved view changes?
                   </AlertDialogTitle>
                   <AlertDialogDescription>
-                    Your current view draft has unsaved changes. Continuing will
-                    discard them.
+                    Your unsaved changes to this view will be lost.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

@@ -231,7 +231,7 @@ test("every Sandbox dialog pins its header and footer and closes by name", async
     .getByRole("button", { name: "Restore version", exact: true })
     .click();
   const restore = page.getByRole("alertdialog", {
-    name: "Restore First draft?",
+    name: "Restore version?",
   });
   await expectPinnedDialog(
     restore,

@@ -110,6 +110,8 @@ export type RecordControls = {
    * Boards card sheet keeps the delete question (SI-9.5).
    */
   deleteWithUndo?: boolean;
+  /** The sheet's name for the record, for the delete question. */
+  recordName?: string;
 };
 
 type LiveRecordInspectorProps = {
@@ -472,6 +474,7 @@ export function LiveRecordInspector({
                     : undefined
                 }
                 deleteWithUndo={controls.deleteWithUndo}
+                recordName={controls.recordName}
               >
                 {details}
               </RecordDetailsControls>

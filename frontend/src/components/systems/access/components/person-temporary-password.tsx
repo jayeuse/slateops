@@ -7,8 +7,10 @@ import { KeyRound } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import {
   Dialog,
+  DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -194,9 +196,11 @@ export function PersonTemporaryPassword({
           ) : (
             <form noValidate onSubmit={submit}>
               <DialogHeader>
-                <DialogTitle>Set a temporary password for {name}?</DialogTitle>
+                <DialogTitle className="pr-10">
+                  Set temporary password?
+                </DialogTitle>
                 <DialogDescription>
-                  Their sessions end on every device. At their next sign-in they
+                  {name} is signed out on every device. At the next sign-in they
                   use this password once, then choose their own.
                 </DialogDescription>
               </DialogHeader>
@@ -271,7 +275,7 @@ export function PersonTemporaryPassword({
                   </Alert>
                 ) : null}
               </div>
-              <DialogFooter>
+              <AlertDialogFooter>
                 <Button
                   type="button"
                   variant="ghost"
@@ -290,7 +294,8 @@ export function PersonTemporaryPassword({
                 >
                   Set temporary password
                 </Button>
-              </DialogFooter>
+              </AlertDialogFooter>
+              <DialogCloseButton label="Close dialog" disabled={pending} />
             </form>
           )}
         </DialogContent>

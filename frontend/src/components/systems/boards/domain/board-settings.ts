@@ -49,11 +49,12 @@ export type BoardLifecycleConfirmation = {
  */
 export function boardLifecycleConfirmation(
   action: "archive" | "restore",
+  boardName: string,
 ): BoardLifecycleConfirmation | null {
   return action === "archive"
     ? {
         title: "Archive board?",
-        description: "People who can read it now still can; nobody can post.",
+        description: `“${boardName}” stays readable for people who can read it now; nobody can post.`,
         action: "Archive board",
       }
     : null;
