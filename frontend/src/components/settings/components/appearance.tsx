@@ -13,6 +13,7 @@ import {
   pillOptionHeightClass,
   pillRailClass,
 } from "@/components/ui/pill";
+import { PillLabel } from "@/components/ui/pill-label";
 import { useQuery } from "@tanstack/react-query";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { accessNavigationFor } from "@/components/workspace-navigation";
@@ -91,7 +92,7 @@ export function AppearanceSection({
                 )}
               />
               <Icon aria-hidden="true" className="size-3.5" />
-              {label}
+              <PillLabel>{label}</PillLabel>
             </RadioGroupItem>
           ))}
         </RadioGroup>

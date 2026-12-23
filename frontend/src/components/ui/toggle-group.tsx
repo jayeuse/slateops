@@ -10,6 +10,7 @@ import {
   pillOptionHeightClass,
   pillRailClass,
 } from "@/components/ui/pill";
+import { pillLabels } from "@/components/ui/pill-label";
 
 import { toggleVariants } from "@/components/ui/toggle";
 
@@ -115,7 +116,9 @@ function ToggleGroupItem({
           : props.render
       }
     >
-      {children}
+      {(context.variant || variant) === "segmented"
+        ? pillLabels(children)
+        : children}
     </TogglePrimitive>
   );
 }

@@ -44,7 +44,6 @@ import { GanttBoardSkeleton } from "./board-loading-skeletons";
 import { GANTT_KEYS_HINT, GanttChart } from "./board-gantt-chart";
 import { GanttToolbar } from "./board-gantt-toolbar";
 import { chartVar } from "./board-kanban-card";
-import { AddStage, KanbanSetup } from "./board-kanban-stage";
 import { apiErrorReference } from "@/lib/api-errors";
 
 /** The Gantt's URL words: zoom, group, and the open card. */
@@ -228,39 +227,32 @@ export function ServerBackedBoardGantt({
         className="flex min-w-0 flex-col *:flex *:min-w-0 *:flex-col xl:min-h-0 xl:flex-1 xl:*:min-h-0 xl:*:flex-1"
       >
         {stagesRead.data && cardsRead.data && window ? (
-          stages.length === 0 ? (
-            <section
-              aria-label="Gantt"
-              className="bg-card shadow-card rounded-container min-w-0 border xl:min-h-0 xl:flex-1"
-            >
-              <KanbanSetup
-                manage={manage}
-                onStart={commands.addStarterStages}
-                addStage={
-                  <AddStage onAdd={(name) => commands.addStage(name)} />
-                }
-              />
-            </section>
-          ) : allCards.length === 0 ? (
+          stages.length === 0 || allCards.length === 0 ? (
             <section
               aria-label="Gantt"
               className="bg-card shadow-card rounded-container grid min-h-60 min-w-0 place-content-center gap-1 border p-6 text-center xl:min-h-0 xl:flex-1"
             >
               <p data-slot="empty-title" className="font-semibold">
-                No cards yet
+                {stages.length === 0 ? "No stages yet" : "No cards yet"}
               </p>
               <p className="text-muted-foreground text-sm">
-                Cards are added on the Kanban; they show here by their dates.
+                {stages.length > 0
+                  ? "Cards are added on the Kanban; they show here by their dates."
+                  : manage
+                    ? "Set up the Kanban first; its cards show here by their dates."
+                    : "Board managers add stages."}
               </p>
-              <Button
-                asChild
-                variant="outline"
-                className="mt-2 justify-self-center"
-              >
-                <GuardedWorkspaceLink href={kanbanHref}>
-                  Open the Kanban
-                </GuardedWorkspaceLink>
-              </Button>
+              {stages.length > 0 || manage ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  className="mt-2 justify-self-center"
+                >
+                  <GuardedWorkspaceLink href={kanbanHref}>
+                    Open the Kanban
+                  </GuardedWorkspaceLink>
+                </Button>
+              ) : null}
             </section>
           ) : (
             <GanttChart

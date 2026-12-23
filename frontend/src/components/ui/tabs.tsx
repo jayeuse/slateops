@@ -2,6 +2,7 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
+import { pillLabels } from "@/components/ui/pill-label";
 import {
   pillClass,
   pillOptionHeightClass,
@@ -53,6 +54,7 @@ export function TabsList({
 }
 export function TabsTrigger({
   className,
+  children,
   ...props
 }: Omit<ComponentProps<typeof TabsPrimitive.Tab>, "className"> & {
   className?: string;
@@ -66,7 +68,9 @@ export function TabsTrigger({
         className,
       )}
       {...props}
-    />
+    >
+      {pillLabels(children)}
+    </TabsPrimitive.Tab>
   );
 }
 export function TabsContent({

@@ -387,6 +387,7 @@
 
 /* Tabs are form sections: a printed rule with the open section underlined. */
 [data-theme="triplicate"] :is([data-slot="tabs-list"], [data-pill-rail]) {
+  --pill-chosen-weight: 700;
   background: transparent;
   border-radius: 0;
   box-shadow: inset 0 -1px 0 var(--ink);
@@ -407,7 +408,7 @@
       [data-current="true"]
     )
   ) {
-  font-weight: 700;
+  font-weight: var(--pill-chosen-weight);
 }
 
 /* The open tab is an ink rule that slides along the form line. */

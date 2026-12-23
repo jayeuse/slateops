@@ -160,7 +160,7 @@ function SettingsLoadingPanel({
       <Tabs
         value={section}
         onValueChange={() => undefined}
-        className="gap-0 sm:grid sm:grid-cols-[190px_minmax(0,1fr)]"
+        className="gap-0 sm:grid sm:grid-cols-[200px_minmax(0,1fr)]"
       >
         <div className="px-5 pt-3 sm:hidden">
           <Choice
@@ -1000,7 +1000,7 @@ function LoadedCommsSettingsDialog({
         orientation={verticalTabs ? "vertical" : "horizontal"}
         value={search ? "search" : section}
         onValueChange={(value) => setSection(String(value))}
-        className="gap-0 sm:grid sm:grid-cols-[190px_minmax(0,1fr)]"
+        className="gap-0 sm:grid sm:grid-cols-[200px_minmax(0,1fr)]"
       >
         {!verticalTabs && (
           <div className="px-5 pt-3">

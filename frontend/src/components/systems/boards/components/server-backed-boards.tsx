@@ -34,6 +34,7 @@ import {
   linkTabsListClass,
   linkTabsTriggerClass,
 } from "@/components/ui/link-tabs";
+import { PillLabel } from "@/components/ui/pill-label";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
@@ -149,7 +150,7 @@ function BoardsLoadingHeader({
                   />
                 ) : null}
                 <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
-                {tab.label}
+                <PillLabel>{tab.label}</PillLabel>
               </button>
             );
           })}
