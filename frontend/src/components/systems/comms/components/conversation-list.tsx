@@ -188,7 +188,7 @@ export function ConversationList({
           <Button
             key={view}
             variant={navigation.view === view ? "secondary" : "ghost"}
-            className="h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8"
+            className="justify-start px-2 text-left text-xs leading-tight"
             onClick={() => navigation.showView(view)}
             aria-current={navigation.view === view ? "page" : undefined}
           >
@@ -381,7 +381,7 @@ export function ConversationList({
                     render={
                       <Button
                         variant="ghost"
-                        className="h-auto min-h-11 w-full justify-start gap-1 py-2 pr-12 pl-1 text-left sm:pr-10"
+                        className="h-auto min-h-11 w-full justify-start gap-1 py-2 pr-12 pl-1 text-left xl:pr-10"
                       />
                     }
                   >
@@ -427,7 +427,7 @@ export function ConversationList({
           {menuAccess.canCreateCategory && !firstRun && !typed && (
             <Action
               variant="ghost"
-              className="text-muted-foreground min-h-11 w-full justify-start"
+              className="text-muted-foreground w-full justify-start"
               onClick={(event) =>
                 dialogs.setEditor({
                   opener: event.currentTarget,

@@ -377,7 +377,6 @@ export function CalculatedFieldEditorBody({
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-11 xl:min-h-7"
           onClick={onRetryFields}
         >
           Try again

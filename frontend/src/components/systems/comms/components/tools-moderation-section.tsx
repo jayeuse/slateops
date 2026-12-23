@@ -78,7 +78,7 @@ export function ModerationFields({
         </FieldLabel>
         <NativeSelect
           id="tools-moderation-channel"
-          className="w-full [&_select]:min-h-11"
+          className="w-full"
           value={moderationChannel}
           onChange={(event) => setModerationChannel(event.target.value)}
         >
@@ -95,7 +95,7 @@ export function ModerationFields({
         </FieldLabel>
         <NativeSelect
           id="tools-restricted-person"
-          className="w-full [&_select]:min-h-11"
+          className="w-full"
           value={restrictedId}
           onChange={(event) => setRestrictedId(event.target.value)}
         >

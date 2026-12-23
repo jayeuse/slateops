@@ -47,7 +47,7 @@ export function ReadError({
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+        className="shrink-0"
         // Two failed reads on one page have the same button name.
         aria-describedby={id}
         disabled={disabled}

@@ -295,7 +295,7 @@ export default function SheetShareDialog({
               aria-label="Level"
               value={level}
               onChange={(event) => setLevel(event.target.value as Level)}
-              className="min-w-24 flex-1 [&_select]:h-11"
+              className="min-w-24 flex-1"
             >
               <NativeSelectOption value="view">View</NativeSelectOption>
               <NativeSelectOption value="edit" disabled={chosen?.guest}>
@@ -310,7 +310,6 @@ export default function SheetShareDialog({
             >
               <Button
                 variant="outline"
-                className="min-h-11"
                 aria-disabled={pending || undefined}
                 onClick={() => void share()}
               >
@@ -375,7 +374,7 @@ export default function SheetShareDialog({
                         ),
                       )
                     }
-                    className="w-24 max-sm:flex-1 [&_select]:h-11 xl:[&_select]:h-8"
+                    className="w-24 max-sm:flex-1"
                   >
                     <NativeSelectOption value="view">View</NativeSelectOption>
                     <NativeSelectOption value="edit" disabled={guest}>
@@ -386,7 +385,7 @@ export default function SheetShareDialog({
                     variant="ghost"
                     size="icon"
                     aria-label={`Remove ${name}`}
-                    className="size-11 shrink-0 xl:size-8"
+                    className="shrink-0"
                     onClick={() =>
                       void run(name, () =>
                         removeWorksheetShare(sheet.id, item.id),
@@ -409,11 +408,7 @@ export default function SheetShareDialog({
               The people with access could not be listed.
               <ErrorReference id={apiErrorReference(shares.error)} />
             </span>
-            <Button
-              variant="outline"
-              className="min-h-11 xl:h-8 xl:min-h-8"
-              onClick={() => void shares.refetch()}
-            >
+            <Button variant="outline" onClick={() => void shares.refetch()}>
               Try again
             </Button>
           </div>
@@ -429,9 +424,7 @@ export default function SheetShareDialog({
           </p>
         </div>
         <DialogFooter>
-          <Button className="min-h-11 xl:h-8 xl:min-h-8" onClick={onClose}>
-            Done
-          </Button>
+          <Button onClick={onClose}>Done</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

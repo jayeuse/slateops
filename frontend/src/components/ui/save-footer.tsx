@@ -105,7 +105,6 @@ export function SaveFooter({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={saving || discardDisabled}
             onClick={onDiscard}
           >
@@ -116,7 +115,6 @@ export function SaveFooter({
           <Button
             type="submit"
             form={form}
-            className="min-h-11"
             disabled={!dirty || disabled}
             pending={saving}
             pendingLabel="Saving…"

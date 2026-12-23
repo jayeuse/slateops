@@ -389,7 +389,6 @@ export function UserPreferencesStatus() {
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           onClick={preference.retry}
           disabled={preference.loading || preference.saving}
         >

@@ -472,7 +472,7 @@ export function ManagementTools({
           <NativeSelect
             id="tools-template"
             aria-describedby={noTemplates ? "tools-template-empty" : undefined}
-            className="w-full [&_select]:min-h-11"
+            className="w-full"
             value={active}
             disabled={edited || isPending()}
             onChange={(event) => void load(event.target.value)}

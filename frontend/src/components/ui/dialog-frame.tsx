@@ -37,13 +37,11 @@ export function DialogFrameHeader({
         {title}
         {description}
       </div>
-      {/* size-11 keeps a 44px target below 1280px; the slim icon-button
-          rule makes it 32px from there, as in Access. */}
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="-mr-2 size-11 shrink-0"
+        className="-mr-2 shrink-0"
         aria-label={closeLabel}
         disabled={closeDisabled}
         onClick={onClose}

@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
 import type { Person, Role } from "../../shared/data/sample-people";
 import type { LocalAttachment, Message } from "../domain/view-model";
 import type { Presence } from "../domain/view-model";
@@ -20,7 +19,7 @@ export function TextField({
   return (
     <Field>
       <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
-      <Input {...props} id={controlId} className={cn("min-h-11", className)} />
+      <Input {...props} id={controlId} className={className} />
     </Field>
   );
 }

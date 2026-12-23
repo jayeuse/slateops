@@ -55,7 +55,7 @@ export default function Home() {
       busy={checkingSession}
       actionsHidden={checkingSession}
       actions={
-        <Button asChild variant="outline" className="h-8 min-h-11 xl:min-h-8">
+        <Button asChild variant="outline">
           <a href="/login">Sign in</a>
         </Button>
       }

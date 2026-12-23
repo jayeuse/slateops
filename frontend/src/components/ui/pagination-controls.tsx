@@ -67,7 +67,6 @@ export function PaginationControls({
             size="icon"
             aria-label="Go to previous page"
             disabled={safePageIndex === 0}
-            className="size-11"
             onClick={() => {
               if (safePageIndex > 0) goTo(safePageIndex - 1);
             }}
@@ -79,7 +78,7 @@ export function PaginationControls({
           <span
             aria-current="page"
             aria-label={`Page ${listNumberText(safePageIndex + 1)} of ${listNumberText(shownPages)}${pageCountIsLowerBound ? "+" : ""}`}
-            className="bg-accent text-accent-foreground flex size-11 items-center justify-center rounded-[var(--radius)] text-sm font-medium tabular-nums"
+            className="bg-accent text-accent-foreground flex size-(--control-height) items-center justify-center rounded-[var(--radius)] text-sm font-medium tabular-nums"
           >
             {safePageIndex + 1}
           </span>
@@ -91,7 +90,6 @@ export function PaginationControls({
             size="icon"
             aria-label="Go to next page"
             disabled={lastPage}
-            className="size-11"
             onClick={() => {
               if (!lastPage) goTo(safePageIndex + 1);
             }}

@@ -80,7 +80,7 @@ export function CommsSkeleton({
             type="button"
             variant="ghost"
             disabled
-            className="h-11 w-full justify-start gap-2 px-2 xl:h-8"
+            className="w-full justify-start gap-2 px-2"
           >
             <Search aria-hidden="true" className="size-4" />
             <span className="min-w-0 truncate">Switch conversation</span>
@@ -97,7 +97,7 @@ export function CommsSkeleton({
                 type="button"
                 variant="ghost"
                 disabled
-                className="h-11 justify-start px-2 text-left text-xs leading-tight xl:h-8"
+                className="justify-start px-2 text-left text-xs leading-tight"
               >
                 {label}
               </Button>
@@ -180,7 +180,6 @@ export function CommsSkeleton({
               disabled
               aria-label="Search messages"
               placeholder="Search messages"
-              className="h-9 max-sm:min-h-11"
             />
           </div>
         </div>

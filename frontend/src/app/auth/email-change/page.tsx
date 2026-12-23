@@ -205,7 +205,7 @@ export default function EmailChangePage() {
             )}
             {context === "occupied" ? (
               <Button
-                className="min-h-11 w-full"
+                className="w-full"
                 pending={pending}
                 pendingLabel="Signing out…"
                 onClick={() => {
@@ -217,7 +217,7 @@ export default function EmailChangePage() {
             ) : (
               <DisabledReason stable reason={confirmBlockedReason}>
                 <Button
-                  className="min-h-11 w-full"
+                  className="w-full"
                   aria-label="Confirm email change"
                   disabled={confirmBlockedReason !== null}
                   pending={pending}

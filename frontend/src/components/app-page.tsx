@@ -143,16 +143,11 @@ function SessionVerificationMessage({
       ) : null}
       {(unavailable || draftCleanupFailed) && (
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <Button className="min-h-11" onClick={onRetry} type="button">
+          <Button onClick={onRetry} type="button">
             {unavailable ? "Try again" : "Check again"}
           </Button>
           {onSignOut && (
-            <Button
-              className="min-h-11"
-              variant="outline"
-              onClick={onSignOut}
-              type="button"
-            >
+            <Button variant="outline" onClick={onSignOut} type="button">
               Sign out
             </Button>
           )}
@@ -998,22 +993,16 @@ export function AppPage({ children }: AppPageProps) {
       <MfaPresentation flow={mfa} gate />
       <div className="mt-2 flex flex-wrap gap-3">
         {accountProfileAvailable && (
-          <Button asChild variant="outline" className="min-h-11">
+          <Button asChild variant="outline">
             <Link href="/settings">Account settings</Link>
           </Button>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={retrySessionCheck}
-        >
+        <Button type="button" variant="outline" onClick={retrySessionCheck}>
           Check again
         </Button>
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           onClick={() => void signOutFromGate()}
         >
           Sign out
@@ -1037,22 +1026,16 @@ export function AppPage({ children }: AppPageProps) {
       </Alert>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         {accountProfileAvailable && (
-          <Button asChild variant="outline" className="min-h-11">
+          <Button asChild variant="outline">
             <Link href="/settings">Account settings</Link>
           </Button>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={retrySessionCheck}
-        >
+        <Button type="button" variant="outline" onClick={retrySessionCheck}>
           Try again
         </Button>
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           onClick={() => void signOutFromGate()}
         >
           Sign out
@@ -1137,7 +1120,7 @@ export function AppPage({ children }: AppPageProps) {
                         pathname === "/settings" && "xl:max-w-[75rem]",
                       )}
                     >
-                      <Button asChild variant="outline" className="min-h-11">
+                      <Button asChild variant="outline">
                         <GuardedWorkspaceLink href="/boards">
                           Your organizations
                         </GuardedWorkspaceLink>

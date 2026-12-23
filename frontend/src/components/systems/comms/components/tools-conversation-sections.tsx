@@ -291,7 +291,7 @@ export function OutboxFields({
               </FieldLabel>
               <NativeSelect
                 id="tools-scheduled-offset"
-                className="w-full [&_select]:min-h-11"
+                className="w-full"
                 required
                 value={utcOffset}
                 disabled={

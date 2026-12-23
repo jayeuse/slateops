@@ -118,7 +118,6 @@ export function DirectDialog({
         </DialogDescription>
         <div className="my-4 flex gap-2">
           <Button
-            className="min-h-11 xl:min-h-0"
             variant={!group ? "secondary" : "ghost"}
             onClick={() => {
               setGroup(false);
@@ -129,7 +128,6 @@ export function DirectDialog({
             Direct message
           </Button>
           <Button
-            className="min-h-11 xl:min-h-0"
             variant={group ? "secondary" : "ghost"}
             onClick={() => {
               setGroup(true);
@@ -166,7 +164,6 @@ export function DirectDialog({
           <label className="mb-3 block text-sm">
             Group name
             <Input
-              className="min-h-11 xl:min-h-0"
               aria-label="Group name"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -216,7 +213,6 @@ export function DirectDialog({
                 >
                   <span>{labels[id] ?? "Person unavailable"}</span>
                   <Button
-                    className="min-h-11 xl:min-h-0"
                     size="sm"
                     variant="ghost"
                     aria-label={`Remove ${labels[id] ?? "person"}`}
@@ -233,12 +229,7 @@ export function DirectDialog({
           </>
         )}
         <div className="mt-4 flex justify-end gap-2">
-          <Button
-            className="min-h-11 xl:min-h-0"
-            variant="ghost"
-            onClick={onClose}
-            disabled={pending}
-          >
+          <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           {/* TASK-0061 rules 4 and 6. */}
@@ -263,7 +254,6 @@ export function DirectDialog({
             }
           >
             <Button
-              className="min-h-11 xl:min-h-0"
               onClick={() => void submit()}
               pending={pending}
               pendingLabel="Starting…"

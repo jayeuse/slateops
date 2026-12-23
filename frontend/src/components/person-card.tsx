@@ -199,7 +199,7 @@ function BoundPersonCard({
             <Button
               type="button"
               variant="ghost"
-              className="ml-1 min-h-11"
+              className="ml-1"
               onClick={() => void read.refetch()}
               aria-label="Try again: person card"
             >
@@ -268,7 +268,7 @@ function BoundPersonCard({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0"
+            className="shrink-0"
             aria-label="Close person card"
             onClick={() => setOpen(false)}
           >
@@ -290,7 +290,6 @@ function BoundPersonCard({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
               disabled={read.isFetching}
               onClick={() => void read.refetch()}
               aria-label="Try again: person card"
@@ -325,7 +324,6 @@ function BoundPersonCard({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
               disabled={read.isFetching}
               onClick={() => void read.refetch()}
             >
@@ -497,7 +495,6 @@ function PersonCardDetails({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             onClick={() => setRetry((value) => value + 1)}
             aria-label="Try again: photo"
           >

@@ -427,13 +427,7 @@ export function SkeletonInput({
 }) {
   return (
     <div className={cn("relative min-w-0", className)}>
-      <Input
-        disabled
-        aria-hidden="true"
-        tabIndex={-1}
-        className="h-11 xl:h-8"
-        data-skeleton-field
-      />
+      <Input disabled aria-hidden="true" tabIndex={-1} data-skeleton-field />
       <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
         <Skeleton height={8} width={width} className="rounded-full" />
       </div>

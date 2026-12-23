@@ -29,11 +29,13 @@ const buttonVariants = cva(
         outline:
           "border border-[color:var(--button-edge,var(--border))] bg-card text-[color:var(--button-ink)] hover:over-tint-hover aria-disabled:not-data-pending:bg-none aria-disabled:not-data-pending:text-[color:color-mix(in_oklab,var(--button-ink)_50%,transparent)]",
       },
+      // --control-height (globals.css) is 44px, and 32px from 1280px. A row
+      // sized by its content sets h-auto; no screen sets a height.
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 px-3 text-xs",
+        default: "h-(--control-height) px-4 py-2",
+        sm: "h-(--control-height) px-3 text-xs",
         lg: "h-11 px-5",
-        icon: "size-9",
+        icon: "size-(--control-height)",
       },
     },
     defaultVariants: {

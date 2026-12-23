@@ -404,10 +404,7 @@ export function AppShell({
                 in this tab. Close this tab before another person signs in, or
                 clear this site&apos;s session data. You can retry cleanup here.
               </p>
-              <Button
-                className="mt-5 min-h-11"
-                onClick={() => void finishSignOut()}
-              >
+              <Button className="mt-5" onClick={() => void finishSignOut()}>
                 Retry clearing drafts
               </Button>
             </>
@@ -593,7 +590,7 @@ export function AppShell({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="size-11 shrink-0"
+                    className="shrink-0"
                     aria-label="Try again: logo"
                     onClick={retryLogo}
                   >
@@ -645,7 +642,7 @@ export function AppShell({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-11 min-w-11 shrink-0 lg:hidden"
+                    className="shrink-0 lg:hidden"
                     aria-label="Open navigation"
                     aria-expanded={mobileOpen}
                     aria-controls="mobile-navigation"
@@ -784,7 +781,6 @@ function AppSidebarHeader({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 xl:min-h-8"
           aria-label="Try again: logo"
           onClick={onRetry}
         >
@@ -1116,14 +1112,7 @@ function AppHeaderActions({
       <HelpPanel />
       <DropdownMenu open={accountOpen} onOpenChange={onAccountOpenChange}>
         <DropdownMenuTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-11 xl:size-8"
-              aria-label="Account"
-            />
-          }
+          render={<Button variant="ghost" size="icon" aria-label="Account" />}
         >
           {identity.isLoading ? (
             <SkeletonAvatar size={24} />

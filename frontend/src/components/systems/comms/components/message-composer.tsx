@@ -632,7 +632,6 @@ export function MessageComposer({
           <Input
             id={`schedule-${fileInputId}`}
             type="datetime-local"
-            className="min-h-11"
             value={scheduleAt}
             onChange={(event) => setScheduleAt(event.target.value)}
             disabled={!canPost || isPending}
@@ -891,10 +890,7 @@ export function MessageComposer({
           disabled={!canPost || isPending}
           placeholder={`Message ${conversationName}…`}
         />
-        <InputGroupAddon
-          align="block-end"
-          className="flex-wrap gap-1 [&_button]:min-h-11 [&_button]:min-w-11 sm:[&_button]:min-h-8 sm:[&_button]:min-w-8"
-        >
+        <InputGroupAddon align="block-end" className="flex-wrap gap-1">
           <Input
             id={fileInputId}
             type="file"

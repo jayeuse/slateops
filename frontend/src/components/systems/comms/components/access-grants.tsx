@@ -114,7 +114,7 @@ export function AccessGrantsEditor({
                 aria-label="Access level"
                 value=""
                 disabled
-                className="w-full sm:w-40 [&_select]:min-h-11"
+                className="w-full sm:w-40"
                 onChange={() => undefined}
               >
                 <NativeSelectOption value="">Access level</NativeSelectOption>
@@ -127,7 +127,7 @@ export function AccessGrantsEditor({
                 type="button"
                 variant="ghost"
                 disabled
-                className="min-h-11 shrink-0 underline-offset-4 hover:underline"
+                className="shrink-0 underline-offset-4 hover:underline"
               >
                 Remove
               </Button>
@@ -250,7 +250,7 @@ export function AccessGrantsEditor({
                       aria-describedby={describedBy}
                       value={level}
                       disabled={pending}
-                      className="w-full sm:w-40 [&_select]:min-h-11"
+                      className="w-full sm:w-40"
                       onChange={(event) =>
                         void change(
                           grant,
@@ -267,7 +267,7 @@ export function AccessGrantsEditor({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="min-h-11 shrink-0 underline-offset-4 hover:underline"
+                      className="shrink-0 underline-offset-4 hover:underline"
                       aria-label={`Remove access for ${grant.display_name}`}
                       aria-describedby={describedBy}
                       disabled={pending}

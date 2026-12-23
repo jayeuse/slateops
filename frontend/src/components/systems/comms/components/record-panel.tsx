@@ -46,7 +46,7 @@ export function RecordPanel({
           type="button"
           variant="ghost"
           size="icon"
-          className="ml-auto min-h-11 min-w-11"
+          className="ml-auto"
           aria-label="Close record"
           onClick={onClose}
         >
@@ -103,7 +103,7 @@ export function RecordPanel({
             </p>
           )}
         </section>
-        <Button asChild className="min-h-11">
+        <Button asChild>
           <Link href={`/openview?record=${encodeURIComponent(record.id)}`}>
             Open in OpenView
           </Link>

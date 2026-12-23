@@ -135,7 +135,7 @@ export function NotificationBell({ accountId }: { accountId: string | null }) {
             type="button"
             variant="ghost"
             size="icon"
-            className="relative size-11 xl:size-8"
+            className="relative"
             disabled={!accountId}
             aria-label={
               knownCount === undefined
@@ -174,7 +174,6 @@ export function NotificationBell({ accountId }: { accountId: string | null }) {
             type="button"
             variant="ghost"
             size="sm"
-            className="min-h-11"
             disabled={Boolean(commands.pending) || refused || !knownCount}
             onClick={() => void commands.markAll()}
           >

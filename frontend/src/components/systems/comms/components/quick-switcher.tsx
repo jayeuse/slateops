@@ -94,7 +94,7 @@ export function QuickSwitcher({
     <>
       <Button
         variant="ghost"
-        className="@container h-11 w-full justify-start px-2 xl:h-8"
+        className="@container w-full justify-start px-2"
         aria-keyshortcuts={shortcut ? "Control+K Meta+K" : undefined}
         title={
           shortcut
@@ -130,14 +130,14 @@ export function QuickSwitcher({
             aria-label="Find a conversation"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="my-3 min-h-11 xl:min-h-0"
+            className="my-3"
           />
           <div className="max-h-80 overflow-y-auto">
             {matches.map((row) => (
               <Button
                 key={row.conversation.id}
                 variant="ghost"
-                className="min-h-11 w-full justify-start"
+                className="w-full justify-start"
                 onClick={() => {
                   setOpen(false);
                   select(row.conversation.id);
@@ -168,11 +168,7 @@ export function QuickSwitcher({
               )
             )}
           </div>
-          <Button
-            className="min-h-11 xl:min-h-0"
-            variant="ghost"
-            onClick={() => setOpen(false)}
-          >
+          <Button variant="ghost" onClick={() => setOpen(false)}>
             Cancel
           </Button>
         </DialogContent>

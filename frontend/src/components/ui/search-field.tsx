@@ -9,7 +9,6 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
 
 export interface SearchFieldProps extends Omit<
   ComponentProps<"input">,
@@ -43,10 +42,7 @@ export function SearchField({
   return (
     <Field>
       <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
-      <InputGroup
-        className={cn("h-11 min-h-11", className)}
-        data-search-field="true"
-      >
+      <InputGroup className={className} data-search-field="true">
         <InputGroupAddon aria-hidden="true">
           <Search />
         </InputGroupAddon>
@@ -56,7 +52,6 @@ export function SearchField({
           type="search"
           value={value}
           onChange={(event) => onValueChange(event.target.value)}
-          className="h-full"
         />
       </InputGroup>
     </Field>

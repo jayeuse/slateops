@@ -94,7 +94,6 @@ export function PendingInvitationList({
             >
               <Button
                 type="button"
-                className="min-h-11"
                 aria-label={`Join ${invitation.name}`}
                 disabled={
                   (joining !== null && joining !== invitation.id) || disabled
@@ -263,23 +262,13 @@ export function OrganizationGate({
       </div>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button asChild variant="outline" className="min-h-11">
+        <Button asChild variant="outline">
           <Link href="/settings">Account settings</Link>
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={onCheckAgain}
-        >
+        <Button type="button" variant="outline" onClick={onCheckAgain}>
           Check again
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={onSignOut}
-        >
+        <Button type="button" variant="outline" onClick={onSignOut}>
           Sign out
         </Button>
       </div>
