@@ -193,7 +193,7 @@ async function runClockUntilVisible(page: Page, target: Locator) {
   await expect(async () => {
     await page.clock.runFor(100);
     await expect(target).toBeVisible({ timeout: 100 });
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 5_000 });
 }
 
 const summary = (page: Page) =>
