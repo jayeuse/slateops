@@ -140,7 +140,7 @@ export function BoardEventEditorDialog({
         tone="destructive"
         confirmLabel="Discard changes"
         locked={busy}
-        disabledReason="Wait for the event to finish saving."
+        disabledReason={busy ? "Wait for the event to finish saving." : null}
         onCancel={() => setDiscardOpen(false)}
         onConfirm={() => {
           setDiscardOpen(false);
