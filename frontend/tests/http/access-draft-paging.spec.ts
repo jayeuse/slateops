@@ -123,12 +123,10 @@ test("an uncertain replacement resolves all current and draft member labels in b
     sheet.getByRole("region", { name: "Saved group draft", exact: true }),
   ).not.toContainText("Before member 99");
   await expect(
-    sheet.getByRole("button", { name: "Retry member names", exact: true }),
+    sheet.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   denied = false;
-  await sheet
-    .getByRole("button", { name: "Retry member names", exact: true })
-    .click();
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     sheet.getByRole("region", { name: "Saved group draft", exact: true }),
   ).toContainText("Before member 99");

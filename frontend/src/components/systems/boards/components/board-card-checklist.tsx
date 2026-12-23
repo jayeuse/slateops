@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { MoreHorizontal, Plus } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -315,21 +315,11 @@ export function CardActivityList({
     );
   if (activity.isError)
     return (
-      <Alert
-        variant="destructive"
-        className="flex flex-wrap items-center justify-between gap-2"
+      <ReadError
+        message="The activity could not be loaded."
         reference={apiErrorReference(activity.error)}
-      >
-        <span>The activity could not be loaded.</span>
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          onClick={() => void activity.refetch()}
-        >
-          Retry
-        </Button>
-      </Alert>
+        onRetry={() => void activity.refetch()}
+      />
     );
   const rows = activity.data.pages.flatMap((page) => page.items);
   if (rows.length === 0)

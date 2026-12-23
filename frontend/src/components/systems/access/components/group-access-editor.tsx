@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
 import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { skeletonWidth } from "@/components/ui/skeleton-parts";
@@ -39,7 +40,6 @@ import type {
   AccessLevel,
   AccessModule,
 } from "../state/api";
-import { ErrorReference } from "@/components/ui/error-reference";
 
 type DepartmentRow = {
   id: string;
@@ -341,18 +341,11 @@ export function GroupAccessEditor({
         </>
       ) : null}
       {departmentSearch.error ? (
-        <div role="alert" className="space-y-2 text-sm">
-          <p>{departmentSearch.error}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={() => void departmentSearch.retry()}
-          >
-            Retry departments
-          </Button>
-          <ErrorReference id={departmentSearch.reference} />
-        </div>
+        <ReadError
+          message={departmentSearch.error}
+          reference={departmentSearch.reference}
+          onRetry={() => void departmentSearch.retry()}
+        />
       ) : null}
       {!rows.length && !departmentSearch.loading && !departmentSearch.error ? (
         <p className="text-muted-foreground text-sm">
@@ -527,18 +520,11 @@ function DepartmentModules({
         </>
       ) : null}
       {search.error ? (
-        <div role="alert" className="space-y-2 text-sm">
-          <p>{search.error}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={() => void search.retry()}
-          >
-            Retry modules
-          </Button>
-          <ErrorReference id={search.reference} />
-        </div>
+        <ReadError
+          message={search.error}
+          reference={search.reference}
+          onRetry={() => void search.retry()}
+        />
       ) : null}
       {!modules.length && !search.loading && !search.error ? (
         <p className="text-muted-foreground text-sm">

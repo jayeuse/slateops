@@ -4,8 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleHelp, X } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
 import {
   Sheet,
   SheetTrigger,
@@ -37,7 +37,6 @@ import {
   sandboxShortcutKeys,
 } from "@/lib/shortcuts";
 import { pageGuideForNavigation } from "./page-guides";
-import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 
 function AdministratorContacts({ userId }: { userId: string }) {
@@ -63,20 +62,11 @@ function AdministratorContacts({ userId }: { userId: string }) {
   const contacts = query.isFetching || query.isError ? undefined : query.data;
   if (query.isError && !query.isFetching)
     return (
-      <div className="space-y-3">
-        <Alert variant="destructive">
-          Administrator contacts could not be loaded. Retry to check the current
-          details.
-        </Alert>
-        <Button
-          className="min-h-11"
-          variant="outline"
-          onClick={() => void query.refetch()}
-        >
-          Retry
-        </Button>
-        <ErrorReference id={apiErrorReference(query.error)} />
-      </div>
+      <ReadError
+        message="Administrator contacts could not be loaded. Try again to check the current details."
+        reference={apiErrorReference(query.error)}
+        onRetry={() => void query.refetch()}
+      />
     );
   if (contacts?.kind === "guest")
     return (

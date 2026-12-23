@@ -11,8 +11,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
@@ -123,23 +122,13 @@ export function EmailSetupPanel() {
             </div>
           </LoadingRegion>
           {failed ? (
-            <Alert
-              role="alert"
-              variant="destructive"
-              className="mt-3 flex flex-wrap items-center gap-3"
+            <ReadError
+              message="The email status could not be loaded."
               reference={apiErrorReference(status.error)}
-            >
-              <p className="mr-auto">The email status could not be loaded.</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 xl:min-h-8"
-                disabled={status.isFetching}
-                onClick={() => void status.refetch()}
-              >
-                Retry
-              </Button>
-            </Alert>
+              retrying={status.isFetching}
+              onRetry={() => void status.refetch()}
+              className="mt-3"
+            />
           ) : null}
         </section>
 

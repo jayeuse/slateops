@@ -150,7 +150,7 @@ export function ServerBoardManagementDisplay({
             className={`${control} self-start`}
             onClick={onRetryAccess}
           >
-            Retry
+            Try again
           </Button>
         ) : null}
       </section>

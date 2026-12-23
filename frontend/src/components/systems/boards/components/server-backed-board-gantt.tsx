@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useState } from "react";
 import type { Route } from "next";
-import { RefreshCw } from "lucide-react";
 import { useDisplayWeekStart } from "@/components/use-display-region";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -209,28 +209,17 @@ export function ServerBackedBoardGantt({
         {announcement}
       </div>
       {failed && !pending ? (
-        <Alert
-          variant="destructive"
+        <ReadError
+          message={
+            stagesRead.data && cardsRead.data
+              ? "The board could not be refreshed. It shows the last loaded cards."
+              : "The Gantt could not be loaded."
+          }
           reference={apiErrorReference(
             stagesRead.error ?? cardsRead.error ?? labelsRead.error,
           )}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {stagesRead.data && cardsRead.data
-                ? "The board could not be refreshed. It shows the last loaded cards."
-                : "The Gantt could not be loaded."}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={() => void commands.refresh()}
-            >
-              <RefreshCw data-icon="inline-start" /> Retry
-            </Button>
-          </div>
-        </Alert>
+          onRetry={() => void commands.refresh()}
+        />
       ) : null}
       <LoadingRegion
         loading={pending || !window}

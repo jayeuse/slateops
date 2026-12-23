@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole, X } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -553,7 +554,7 @@ export function SecurityView({
     } catch (readFailure) {
       if (owns(next))
         setError(
-          "Account policy could not be loaded. Retry before saving.",
+          "Account policy could not be loaded. Try again before saving.",
           readFailure,
         );
     } finally {
@@ -679,7 +680,7 @@ export function SecurityView({
         } catch (readFailure) {
           if (owns(next))
             setError(
-              "The latest policy could not be loaded. Retry before saving again.",
+              "The latest policy could not be loaded. Try again before saving again.",
               readFailure,
             );
         }
@@ -1181,26 +1182,17 @@ export function SecurityView({
             {securityDenied ||
             securityQuery.isError ||
             securityRefreshRequired ? (
-              <Alert
-                role="alert"
-                variant="destructive"
+              <ReadError
+                message={
+                  securityDenied
+                    ? "Only administrators can review account policy."
+                    : "Account policy could not be loaded."
+                }
                 reference={
                   securityDenied ? null : apiErrorReference(securityQuery.error)
                 }
-              >
-                <p>
-                  {securityDenied
-                    ? "Only administrators can review account policy."
-                    : "Account policy could not be loaded."}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void retrySecurity()}
-                >
-                  Retry account policy
-                </Button>
-              </Alert>
+                onRetry={() => void retrySecurity()}
+              />
             ) : null}
             {securityFields ? (
               <SecurityPolicyForm
@@ -1239,7 +1231,7 @@ export function SecurityView({
           sessionsDenied
             ? "You cannot manage these sessions."
             : sessionsQuery.isError
-              ? "Retry loading the sessions first."
+              ? "Load the sessions again first."
               : endingAll && remoteCount.isFetching
                 ? "Wait for the session count to load."
                 : null

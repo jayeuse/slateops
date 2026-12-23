@@ -110,7 +110,7 @@ type LogoDraft =
   | { kind: "candidate"; file: File; candidate: WorkspaceLogoFile }
   | { kind: "remove" };
 const COMMITTED_READBACK_MESSAGE =
-  "Settings saved. Current organization settings could not be loaded. Retry before making another change.";
+  "Settings saved. Current organization settings could not be loaded. Try again before making another change.";
 const readyLogo = (file: WorkspaceLogoFile) =>
   file.state === "ready" && !file.is_deleted;
 
@@ -1069,7 +1069,7 @@ function ManageContent() {
     }
     if (!workspaceQuery.data) {
       setError(
-        "The organization settings could not be loaded. Retry before saving.",
+        "The organization settings could not be loaded. Try again before saving.",
       );
       return;
     }
@@ -1134,7 +1134,7 @@ function ManageContent() {
         if (refreshed.isError || !refreshed.data) {
           setWorkspaceRefreshRequired(true);
           setError(
-            "The organization settings could not be loaded. Retry before saving.",
+            "The organization settings could not be loaded. Try again before saving.",
           );
           return;
         }
@@ -1203,7 +1203,7 @@ function ManageContent() {
         if (!ownsCommand()) return;
         if (refreshed.isError || !refreshed.data)
           setError(
-            "Organization settings changed, but the latest values could not be loaded. Retry before saving again.",
+            "Organization settings changed, but the latest values could not be loaded. Try again before saving again.",
           );
         else {
           workspaceNeedsReadback.current = false;

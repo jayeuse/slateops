@@ -286,10 +286,18 @@ test("Backup failure and denial never expose sample policy or cached history as 
   backup.statusReadStatus = 200;
   backup.historyReadStatus = 200;
   await page
-    .getByRole("button", { name: "Retry backup status", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /backup status/i,
+      exact: true,
+    })
     .click();
   await page
-    .getByRole("button", { name: "Retry backup history", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /backup history|review backups/i,
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("button", { name: "Inspect Backup 1", exact: true }),
@@ -306,7 +314,11 @@ test("Backup failure and denial never expose sample policy or cached history as 
   ).toHaveCount(0);
   backup.historyReadStatus = 200;
   await page
-    .getByRole("button", { name: "Retry backup history", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /backup history|review backups/i,
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("button", { name: "Inspect Backup 1", exact: true }),
@@ -857,12 +869,16 @@ test("after a refusal, Back up now and Edit schedule stay disabled and say why",
   for (const action of [backUp, edit]) {
     await expect(action).toBeDisabled();
     await expect(action).toHaveAccessibleDescription(
-      "Retry the backup status first.",
+      "Load the backup status again first.",
     );
   }
   backup.statusReadStatus = 200;
   await page
-    .getByRole("button", { name: "Retry backup status", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /backup status/i,
+      exact: true,
+    })
     .click();
   await expect(backUp).toBeEnabled();
 
@@ -904,7 +920,8 @@ test("after a refusal, Back up now and Edit schedule stay disabled and say why",
   backup.statusReadStatus = 503;
   await sendOpenViewEvent(page, "invalidate", { entity: "backup_policies" });
   const retry = page.getByRole("button", {
-    name: "Retry backup status",
+    name: "Try again",
+    description: /backup status/i,
     exact: true,
   });
   await expect(retry).toBeVisible();

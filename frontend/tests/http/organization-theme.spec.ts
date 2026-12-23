@@ -577,7 +577,7 @@ test("Organization failed stale refresh blocks Save until an explicit Retry", as
   await save(page).click();
   await expect(
     page.getByText(
-      "Organization settings changed, but the latest values could not be loaded. Retry before saving again.",
+      "Organization settings changed, but the latest values could not be loaded. Try again before saving again.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -585,7 +585,11 @@ test("Organization failed stale refresh blocks Save until an explicit Retry", as
   expect(api.writes).toEqual([{ revision: 4, theme: "stockroom" }]);
   api.onWorkspace = null;
   await page
-    .getByRole("button", { name: "Retry organization settings", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /organization settings/i,
+      exact: true,
+    })
     .click();
   await page.getByRole("button", { name: "Save again", exact: true }).click();
   await expect(savedNotice(page)).toBeVisible();

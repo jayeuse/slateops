@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { RefreshCw } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -279,21 +279,11 @@ export function SecurityEventsToolbar({
           />
         </FilterRow>
         {people.error && directoryRequested ? (
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="space-y-2 text-sm"
+          <ReadError
+            message="The person list could not load. Try again."
             reference={people.reference}
-          >
-            <p>The person list could not load. Try again.</p>
-            <Button
-              variant="ghost"
-              className="min-h-11 px-0"
-              onClick={people.retry}
-            >
-              Retry person list
-            </Button>
-          </Alert>
+            onRetry={people.retry}
+          />
         ) : null}
       </div>
       <Field className={filterRowClassName}>

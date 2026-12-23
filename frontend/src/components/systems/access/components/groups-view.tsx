@@ -52,7 +52,7 @@ import { DepartmentMark } from "@/components/sandbox/department-mark";
 import { AccessLevelBadge } from "./access-level-badge";
 import type { GroupEditorTab } from "./group-editor";
 import { GroupPanel } from "./group-panel";
-import { ReadError } from "./read-error";
+import { ReadError } from "@/components/ui/read-error";
 import { orderedDepartments, useDepartmentOrder } from "./people-row-parts";
 import {
   openRowClassName,
@@ -362,7 +362,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
         className="max-w-lg"
         message="Groups could not be loaded."
         reference={apiErrorReference(groups.error)}
-        retry={() => {
+        onRetry={() => {
           if (groups.isError) void groups.refetch();
         }}
       />

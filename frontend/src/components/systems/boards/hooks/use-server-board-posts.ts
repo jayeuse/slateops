@@ -142,7 +142,7 @@ export function postAuthorChoiceFailure(
           denied: false,
         }
       : {
-          error: `Author ${subject} unavailable. Retry.`,
+          error: `Author ${subject} unavailable. Try again.`,
           reference,
           retain: false,
           denied: false,

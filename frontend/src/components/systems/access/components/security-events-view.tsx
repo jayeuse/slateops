@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Temporal } from "@js-temporal/polyfill";
 import { X } from "lucide-react";
 import { z } from "zod";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -376,30 +376,19 @@ export function SecurityEventsView({
         />
       </fieldset>
       {denied || events.isError ? (
-        <Alert
-          role="alert"
-          variant="destructive"
-          className="space-y-3"
-          reference={denied ? null : apiErrorReference(events.error)}
-        >
-          <p>
-            {denied
-              ? "Only administrators can review security events. Check your access, then retry."
+        <ReadError
+          message={
+            denied
+              ? "Only administrators can review security events. Check your access, then try again."
               : page
                 ? "Security events could not be refreshed. The previous results for these filters are still shown."
-                : "Security events could not be loaded. Try again."}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={pending || refreshing || invalid}
-            onClick={() => void refresh(true)}
-            aria-label="Retry security events"
-          >
-            Retry
-          </Button>
-        </Alert>
+                : "Security events could not be loaded. Try again."
+          }
+          reference={denied ? null : apiErrorReference(events.error)}
+          retrying={refreshing}
+          disabled={pending || invalid}
+          onRetry={() => void refresh(true)}
+        />
       ) : null}
       {invalid ? (
         <p className="text-muted-foreground text-sm">
@@ -546,23 +535,13 @@ export function SecurityEventsView({
           </Button>
           <div className="min-h-0 flex-1 overflow-y-auto px-5">
             {detail?.status === "error" ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                className="my-4 space-y-3"
+              <ReadError
+                className="my-4"
+                message="Details could not be loaded. Try again."
                 reference={detail.reference}
-              >
-                <p>Details could not be loaded. Try again.</p>
-                <Button
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={pending}
-                  onClick={() => void loadDetail(detail.id)}
-                  aria-label="Retry event details"
-                >
-                  Retry
-                </Button>
-              </Alert>
+                disabled={pending}
+                onRetry={() => void loadDetail(detail.id)}
+              />
             ) : (
               <LoadingRegion
                 loading={detail?.status === "loading"}

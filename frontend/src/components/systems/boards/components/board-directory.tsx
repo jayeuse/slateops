@@ -8,7 +8,7 @@ import { departmentNavigationOptions } from "@/components/department-navigation"
 import { isRefusal } from "@/components/department-navigation-model";
 import { PageHeader } from "@/components/page-header";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -180,20 +180,11 @@ export function BoardDirectory({
         skeleton={<DirectoryRowsSkeleton />}
       >
         {read.isError && !read.data ? (
-          <Alert
-            variant="destructive"
-            className="flex flex-wrap items-center justify-between gap-3"
+          <ReadError
+            message="Boards could not be loaded."
             reference={apiErrorReference(read.error)}
-          >
-            <span>Boards could not be loaded.</span>
-            <Button
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={() => void read.refetch()}
-            >
-              Retry
-            </Button>
-          </Alert>
+            onRetry={() => void read.refetch()}
+          />
         ) : boards.length === 0 ? (
           <BoardEmpty
             title={empty.title}

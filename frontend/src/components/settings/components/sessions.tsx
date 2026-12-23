@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { Ellipsis, Laptop, LogOut, Smartphone } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -47,23 +48,11 @@ export function Sessions({
         skeleton={<SessionsListSkeleton rows={3} />}
       >
         {sessions.error ? (
-          <div className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs">
-            <p role="alert" className="text-destructive mr-auto text-sm">
-              {sessionLoadErrorMessage(sessions.error)}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={sessions.retry}
-            >
-              Retry sessions
-            </Button>
-            <ErrorReference
-              id={apiErrorReference(sessions.error)}
-              className="basis-full"
-            />
-          </div>
+          <ReadError
+            message={sessionLoadErrorMessage(sessions.error)}
+            reference={apiErrorReference(sessions.error)}
+            onRetry={sessions.retry}
+          />
         ) : sessions.list.length === 0 ? (
           <span className="text-muted-foreground flex min-h-11 items-center text-sm xl:min-h-8">
             No active sessions.
@@ -87,25 +76,15 @@ export function Sessions({
         )}
       </LoadingRegion>
       {region.state === "failed" ? (
-        <div
-          role="alert"
-          className="bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs"
-        >
-          <span className="text-destructive mr-auto text-sm">
-            {region.display
+        <ReadError
+          message={
+            region.display
               ? "Organization date settings could not be refreshed. Session times use the last loaded settings."
-              : "Organization date settings could not be loaded. Retry to format session times."}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            onClick={region.retry}
-          >
-            Retry date settings
-          </Button>
-          <ErrorReference id={region.reference} className="basis-full" />
-        </div>
+              : "Organization date settings could not be loaded. Try again to format session times."
+          }
+          reference={region.reference}
+          onRetry={region.retry}
+        />
       ) : null}
       {sessions.actionError && (
         <div>

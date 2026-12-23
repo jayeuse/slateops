@@ -54,7 +54,7 @@ export function ManageUnavailable({
           disabled={retrying}
           onClick={onRetry}
         >
-          Retry
+          Try again
         </Button>
       ) : null}
       {home ? (

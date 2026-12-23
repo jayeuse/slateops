@@ -14,7 +14,7 @@ import {
 } from "../adapters/board-people-api";
 
 const SEARCH_DELAY_MS = 250;
-const UNAVAILABLE = "People could not be loaded. Retry.";
+const UNAVAILABLE = "People could not be loaded. Try again.";
 
 /** Pages after the cached first page, tied to the read that produced it. */
 type Extension = {

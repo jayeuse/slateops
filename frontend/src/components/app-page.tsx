@@ -144,7 +144,7 @@ function SessionVerificationMessage({
       {(unavailable || draftCleanupFailed) && (
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <Button className="min-h-11" onClick={onRetry} type="button">
-            {unavailable ? "Retry" : "Check again"}
+            {unavailable ? "Try again" : "Check again"}
           </Button>
           {onSignOut && (
             <Button
@@ -1047,7 +1047,7 @@ export function AppPage({ children }: AppPageProps) {
           className="min-h-11"
           onClick={retrySessionCheck}
         >
-          Retry
+          Try again
         </Button>
         <Button
           type="button"
@@ -1173,7 +1173,7 @@ export function AppPage({ children }: AppPageProps) {
                 onClick={retrySessionCheck}
                 type="button"
               >
-                Retry
+                Try again
               </button>
             </div>
           )}

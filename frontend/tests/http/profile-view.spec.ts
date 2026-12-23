@@ -223,9 +223,9 @@ test("a profile that is not available says so once, names no one and offers your
   });
   await page.goto(`/profile?person=${profileUserB}`);
   await expect(main(page)).toContainText("This profile is not available.");
-  await expect(main(page).getByRole("button", { name: "Retry" })).toHaveCount(
-    0,
-  );
+  await expect(
+    main(page).getByRole("button", { name: "Try again" }),
+  ).toHaveCount(0);
   await expect(breadcrumb(page).locator('[aria-current="page"]')).toHaveText(
     "Profile",
   );
@@ -258,7 +258,9 @@ test("a failed profile read keeps Retry, which loads the profile", async ({
   await expect(main(page)).toContainText("This profile could not load.");
   await expectAnsweredReference(main(page));
   await expect(main(page)).not.toContainText("Private server detail");
-  await main(page).getByRole("button", { name: "Retry", exact: true }).click();
+  await main(page)
+    .getByRole("button", { name: "Try again", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Rosa Reyes", exact: true }),
   ).toBeVisible();

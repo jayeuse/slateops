@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,29 +107,19 @@ export function BackupScheduleDialog({
             }}
           >
             {!status || !current ? (
-              <Alert
-                role="alert"
-                variant="destructive"
+              <ReadError
+                message={
+                  maintenance.policyRefused
+                    ? "Only the installation owner can review backup status."
+                    : "Backup status could not be loaded."
+                }
                 reference={
                   maintenance.policyRefused
                     ? null
                     : apiErrorReference(maintenance.status.error)
                 }
-              >
-                <p>
-                  {maintenance.policyRefused
-                    ? "Only the installation owner can review backup status."
-                    : "Backup status could not be loaded."}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="mt-2 min-h-11"
-                  onClick={() => void maintenance.retryPolicy()}
-                >
-                  Retry backup status
-                </Button>
-              </Alert>
+                onRetry={() => void maintenance.retryPolicy()}
+              />
             ) : (
               <>
                 {maintenance.stale ? (

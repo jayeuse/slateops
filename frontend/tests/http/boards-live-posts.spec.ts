@@ -456,7 +456,7 @@ test("a ?post= link to an invalid, missing, or denied post shows one unavailable
     await expect(page.getByText("Private post title")).toHaveCount(0);
     await expect(page.getByText(browserPost.body)).toHaveCount(0);
     await expect(
-      unavailable.getByRole("button", { name: "Retry" }),
+      unavailable.getByRole("button", { name: "Try again" }),
     ).toHaveCount(0);
   }
 });
@@ -480,7 +480,7 @@ test("a failed post read retries in the pane", async ({ page }) => {
   });
   await expect(unavailable).toBeVisible();
   available = true;
-  await unavailable.getByRole("button", { name: "Retry" }).click();
+  await unavailable.getByRole("button", { name: "Try again" }).click();
   await expect(postPane(page, browserPost.title)).toBeVisible();
 });
 
@@ -1207,7 +1207,7 @@ for (const status of [403, 404]) {
       recoveryArmed = true;
       await Promise.all([
         recoveryObserved,
-        list.getByRole("button", { name: "Retry", exact: true }).click(),
+        list.getByRole("button", { name: "Try again", exact: true }).click(),
       ]);
       await expect(page.getByText("Avery", { exact: true })).toHaveCount(0);
       releaseRecovery();
@@ -1253,7 +1253,7 @@ test("a transient label refresh retains the current byline and retries its bound
   ).toHaveCount(0);
   failed = false;
   api.setAuthorChoices([{ id: authorId, label: "Avery renamed" }]);
-  await list.getByRole("button", { name: "Retry", exact: true }).click();
+  await list.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(list.getByText("Avery renamed", { exact: true })).toBeVisible();
   await expect(page.getByText("Avery", { exact: true })).toHaveCount(0);
 });
@@ -2465,7 +2465,7 @@ test("a failed regional settings read shows in the post dialog, and its Retry op
   await expect(editor.getByText("Opening the post…")).toHaveCount(0);
   failing = false;
   const before = reads.length;
-  await editor.getByRole("button", { name: "Retry", exact: true }).click();
+  await editor.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(editor.getByLabel("Title", { exact: true })).toBeVisible();
   expect(reads.slice(before)).toEqual([200]);
   await expect(

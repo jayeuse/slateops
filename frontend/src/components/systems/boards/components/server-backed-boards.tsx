@@ -18,7 +18,7 @@ import { departmentNavigationOptions } from "@/components/department-navigation"
 import { isRefusal } from "@/components/department-navigation-model";
 import { PageHeader } from "@/components/page-header";
 import { useBeforeUnload } from "@/components/use-before-unload";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -508,7 +508,7 @@ function ServerBackedBoardsContent() {
               className="min-h-11 px-2 xl:min-h-8"
               onClick={refreshBoard}
             >
-              Retry
+              Try again
             </Button>
             <ErrorReference id={refreshReference} className="basis-full" />
           </>
@@ -663,7 +663,7 @@ function ServerBackedBoardsContent() {
                 className="min-h-11 xl:min-h-8"
                 onClick={refreshBoard}
               >
-                <RefreshCw data-icon="inline-start" /> Retry
+                <RefreshCw data-icon="inline-start" /> Try again
               </Button>
             ) : null}
             {!refused && (unavailable || resource.list.error) ? (
@@ -689,25 +689,15 @@ function ServerBackedBoardsContent() {
         ) : (
           <>
             {section !== "calendar" && workspaceCalendar.isError && (
-              <Alert
-                variant="destructive"
+              <ReadError
+                message={
+                  workspaceCalendar.data
+                    ? "Regional settings could not be refreshed. The last loaded settings are still in use."
+                    : "Could not load regional settings. Dates are unavailable."
+                }
                 reference={apiErrorReference(workspaceCalendar.error)}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {workspaceCalendar.data
-                      ? "Regional settings could not be refreshed. The last loaded settings are still in use."
-                      : "Could not load regional settings. Dates are unavailable."}
-                  </span>
-                  <Button
-                    variant="outline"
-                    className="min-h-11 xl:min-h-8"
-                    onClick={() => void workspaceCalendar.refetch()}
-                  >
-                    Retry regional settings
-                  </Button>
-                </div>
-              </Alert>
+                onRetry={() => void workspaceCalendar.refetch()}
+              />
             )}
 
             {section === "gantt" ? (

@@ -237,7 +237,9 @@ test("loads own sessions and exposes a retryable denied and empty state", async 
   ).toBeVisible();
   await expect(page.getByText("Internal access detail")).toHaveCount(0);
   sessionsDenied = false;
-  await page.getByRole("button", { name: "Retry sessions" }).click();
+  await page
+    .getByRole("button", { name: "Try again", description: /session/i })
+    .click();
   await expect(page.getByText("No active sessions.")).toBeVisible();
 });
 
@@ -1122,7 +1124,7 @@ test("retries failed organization date settings without disabling session contro
   await expect(
     page.getByRole("alert").filter({
       hasText:
-        "Organization date settings could not be loaded. Retry to format session times.",
+        "Organization date settings could not be loaded. Try again to format session times.",
     }),
   ).toBeVisible();
   await expect(current).toContainText("Last active Time unavailable");
@@ -1130,7 +1132,9 @@ test("retries failed organization date settings without disabling session contro
     current.getByRole("button", { name: /^Session actions, / }),
   ).toBeEnabled();
   workspaceRetryAllowed = true;
-  await page.getByRole("button", { name: "Retry date settings" }).click();
+  await page
+    .getByRole("button", { name: "Try again", description: /date settings/i })
+    .click();
   await expect(current).toContainText("Last active 1 Oct 2026, 10:00");
 });
 

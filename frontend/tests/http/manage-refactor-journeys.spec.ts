@@ -373,7 +373,11 @@ test("Manage organization retries a failed workspace load", async ({
       new URL(request.url()).pathname === "/api/workspace",
   );
   await page
-    .getByRole("button", { name: "Retry organization settings", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /organization settings/i,
+      exact: true,
+    })
     .click();
   await retried;
   await expect(

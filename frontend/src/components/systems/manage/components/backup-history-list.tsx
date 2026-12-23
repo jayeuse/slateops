@@ -2,7 +2,7 @@
 
 import { useId, type Ref } from "react";
 
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -238,26 +238,16 @@ export function BackupHistoryList({
             The backup history comes back when the backup finishes.
           </p>
         ) : failure ? (
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="m-3"
-            reference={failure === "denied" ? null : failureReference}
-          >
-            <p>
-              {failure === "denied"
+          <ReadError
+            message={
+              failure === "denied"
                 ? "Only the installation owner can review backups."
-                : "Backup history could not be loaded."}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-2 min-h-11"
-              onClick={onRetry}
-            >
-              Retry backup history
-            </Button>
-          </Alert>
+                : "Backup history could not be loaded."
+            }
+            reference={failure === "denied" ? null : failureReference}
+            onRetry={onRetry}
+            className="m-3"
+          />
         ) : null}
         {body === "rows" ? (
           <ol ref={listRef} aria-label="Backup history">

@@ -19,7 +19,7 @@ import {
   openRowClassName,
   tintRowClassName,
 } from "@/components/systems/access/components/row-open-button";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -289,21 +289,12 @@ export function BoardPostList({
         aria-busy={loading}
       >
         {error ? (
-          <Alert
-            variant="destructive"
-            className="m-3 flex flex-wrap items-center justify-between gap-2"
+          <ReadError
+            message={error}
             reference={errorReference}
-          >
-            <span>{error}</span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={onRetry}
-            >
-              Retry
-            </Button>
-          </Alert>
+            onRetry={onRetry}
+            className="m-3"
+          />
         ) : null}
         {!page && loading ? (
           <div aria-hidden="true" className="flex flex-col">

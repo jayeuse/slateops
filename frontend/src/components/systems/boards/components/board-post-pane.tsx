@@ -160,7 +160,7 @@ export function BoardPostPane({
               className="min-h-11 self-start xl:min-h-8"
               onClick={state.retry}
             >
-              Retry
+              Try again
             </Button>
           ) : null}
         </>

@@ -26,7 +26,7 @@ import {
   type AccessSession,
   type AccessUser,
 } from "../state/api";
-import { ReadError } from "./read-error";
+import { ReadError } from "@/components/ui/read-error";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 
@@ -135,7 +135,7 @@ export function PersonSessions({
         <ReadError
           message="Sessions could not be loaded."
           reference={apiErrorReference(sessions.error)}
-          retry={() => void sessions.refetch()}
+          onRetry={() => void sessions.refetch()}
         />
       ) : (
         <LoadingRegion

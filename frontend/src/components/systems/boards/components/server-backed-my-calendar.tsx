@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidatesRecords } from "../../openview/adapters/openview-queries";
 import { encodeTemporaryDefinition } from "../../openview/domain/temporary-view";
@@ -13,6 +13,7 @@ import { boardsNavigationKey } from "@/components/boards-navigation-model";
 import { departmentTone } from "@/lib/sandbox/department-tone";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { PageHeader } from "@/components/page-header";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -590,23 +591,15 @@ export function ServerBackedMyCalendar({
                 )
               : null}
             {workspaceDateError ? (
-              <Alert variant="destructive" reference={workspaceDateReference}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {today
-                      ? "Today’s date could not be refreshed. The last loaded date is still in use."
-                      : "Could not load today’s date."}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 xl:min-h-8"
-                    onClick={onRetryWorkspaceDate}
-                  >
-                    Retry date
-                  </Button>
-                </div>
-              </Alert>
+              <ReadError
+                message={
+                  today
+                    ? "Today’s date could not be refreshed. The last loaded date is still in use."
+                    : "Could not load today’s date."
+                }
+                reference={workspaceDateReference}
+                onRetry={onRetryWorkspaceDate}
+              />
             ) : null}
             {editor.editorError && !activeDraft ? (
               <Alert variant="destructive" reference={editor.editorReference}>
@@ -619,23 +612,18 @@ export function ServerBackedMyCalendar({
               </Alert>
             ) : null}
             {data.eventsError ? (
-              <Alert variant="destructive" reference={data.eventsReference}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
+              <ReadError
+                message={
+                  <>
                     {data.occurrences.length
                       ? "Showing the last loaded events. "
                       : ""}
                     {data.eventsError}
-                  </span>
-                  <Button
-                    variant="outline"
-                    className="min-h-11 xl:min-h-8"
-                    onClick={() => data.retry("events")}
-                  >
-                    <RefreshCw data-icon="inline-start" /> Retry
-                  </Button>
-                </div>
-              </Alert>
+                  </>
+                }
+                reference={data.eventsReference}
+                onRetry={() => data.retry("events")}
+              />
             ) : null}
             <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:flex-1 min-[90rem]:grid min-[90rem]:grid-cols-[232px_minmax(0,1fr)] min-[90rem]:grid-rows-[minmax(0,1fr)]">
               {wide ? (

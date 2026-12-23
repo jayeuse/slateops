@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { StatusDot } from "@/components/ui/status-word";
 import { TablePagination } from "@/components/ui/table-pagination";
 import type { WorkspaceRegion } from "@/lib/date-time";
@@ -18,7 +17,6 @@ import { ActivityFeedSkeleton } from "./board-loading-skeletons";
 import { useServerBoardActivity } from "../hooks/use-server-board-activity";
 
 const PAGE_SIZE = 25;
-const control = "min-h-11 xl:min-h-8";
 
 /**
  * Activity rows (BR29), in the Audit sentence grammar: a dot, the verb at
@@ -118,24 +116,16 @@ export function ServerBackedBoardActivity({
   return (
     <section aria-label="Activity" className="flex min-w-0 flex-col gap-4">
       {state.error ? (
-        <Alert
-          variant="destructive"
-          className="flex flex-wrap items-center justify-between gap-2"
+        <ReadError
+          message={
+            <>
+              {page ? "Showing the last loaded activity. " : ""}
+              {state.error}
+            </>
+          }
           reference={state.reference}
-        >
-          <span>
-            {page ? "Showing the last loaded activity. " : ""}
-            {state.error}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            onClick={retry}
-          >
-            Retry
-          </Button>
-        </Alert>
+          onRetry={retry}
+        />
       ) : null}
       {page ? (
         <ServerBoardActivityDisplay page={page} region={region} />

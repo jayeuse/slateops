@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
-import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   extendsRead,
@@ -52,9 +52,6 @@ const TONES: Readonly<Record<SignInEventWords["tone"], string>> = {
   danger: "text-danger-text",
   warn: "text-warn-text",
 };
-
-const errorBlockClassName =
-  "bg-popover flex flex-wrap items-center gap-3 rounded-lg border p-3 shadow-xs";
 
 /**
  * Your sign-in history (S4-C2, docs/specs/system-health.md D9): the first
@@ -183,20 +180,11 @@ export function SignInHistoryView({
             Your sign-in history shows when your sessions load.
           </span>
         ) : state.kind === "error" ? (
-          <div className={errorBlockClassName}>
-            <p role="alert" className="text-destructive mr-auto text-sm">
-              Sign-in history could not be loaded. Try again.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={onRetry}
-            >
-              Retry sign-in history
-            </Button>
-            <ErrorReference id={state.reference} className="basis-full" />
-          </div>
+          <ReadError
+            message="Sign-in history could not be loaded. Try again."
+            reference={state.reference}
+            onRetry={onRetry}
+          />
         ) : state.kind === "rows" && state.rows.length === 0 ? (
           <span className="text-muted-foreground flex min-h-11 items-center text-sm">
             No sign-in events are recorded yet.
@@ -218,20 +206,11 @@ export function SignInHistoryView({
         ) : null}
       </LoadingRegion>
       {typeof older === "object" ? (
-        <div className={errorBlockClassName}>
-          <p role="alert" className="text-destructive mr-auto text-sm">
-            Older sign-in events could not be loaded.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            onClick={onShowOlder}
-          >
-            Retry
-          </Button>
-          <ErrorReference id={older.failed} className="basis-full" />
-        </div>
+        <ReadError
+          message="Older sign-in events could not be loaded."
+          reference={older.failed}
+          onRetry={onShowOlder}
+        />
       ) : older === "idle" || older === "loading" ? (
         <div>
           {/* A focused button that turns disabled loses focus, so a running

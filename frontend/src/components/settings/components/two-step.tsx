@@ -69,12 +69,12 @@ export function TwoStep({ region }: { region: SettingsRegion }) {
         <Button
           type="button"
           variant="ghost"
-          aria-label="Retry two-step status"
+          aria-label="Try again: two-step status"
           className="ml-1 min-h-11 xl:min-h-8"
           disabled={own.isFetching}
           onClick={() => void own.refetch()}
         >
-          Retry
+          Try again
         </Button>
       ) : null}
       <Dialog

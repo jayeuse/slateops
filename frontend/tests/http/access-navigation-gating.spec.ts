@@ -175,7 +175,7 @@ test("a different identity response cannot admit Security and offers a fresh Ret
   ).toHaveCount(0);
   expect(privileged).toEqual([]);
   matching = true;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Security", exact: true }),
   ).toBeVisible();

@@ -325,9 +325,7 @@ test("Organization malformed contact guest shape for admin is unavailable rather
   api.onGet = (route) => route.fulfill({ json: guestBody(api.workspace) });
   await page.goto("/manage?view=organization");
   await expect(
-    page.getByText("The organization settings could not be loaded.", {
-      exact: true,
-    }),
+    page.getByText(/^The organization settings could not be loaded\./),
   ).toBeVisible();
   await expect(field(page, "Contact email")).toHaveCount(0);
   // A guest-shaped body makes the form read-only, which hides Save, and the
@@ -345,7 +343,11 @@ test("Organization malformed contact guest shape for admin is unavailable rather
       json: { ...api.workspace, unrelated_metadata: { accepted: true } },
     });
   await page
-    .getByRole("button", { name: "Retry organization settings", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /organization settings/i,
+      exact: true,
+    })
     .click();
   await expect(field(page, "Contact email")).toHaveValue("contact@example.com");
 });

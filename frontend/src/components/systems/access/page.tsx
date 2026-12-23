@@ -244,7 +244,7 @@ function AccessControlCenter() {
               setRoleAwaitingVerification(false);
           }}
         >
-          Retry
+          Try again
         </Button>
         <ErrorReference
           id={identityMismatch ? undefined : apiErrorReference(identity.error)}

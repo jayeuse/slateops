@@ -2,7 +2,7 @@
 
 import { Download } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -137,49 +137,27 @@ export function AuditExportDialog({
           onClose={onClose}
         />
         {downloadError ? (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message={
+              downloadError instanceof AuditExportLimitError
+                ? downloadError.message
+                : "Audit CSV could not be downloaded. Try again."
+            }
             reference={apiErrorReference(downloadError)}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p>
-                {downloadError instanceof AuditExportLimitError
-                  ? downloadError.message
-                  : "Audit CSV could not be downloaded. Try again."}
-              </p>
-              <Button
-                variant="outline"
-                className="min-h-11"
-                disabled={downloadPending}
-                onClick={onDownload}
-              >
-                Retry
-              </Button>
-            </div>
-          </Alert>
+            retrying={downloadPending}
+            onRetry={onDownload}
+          />
         ) : null}
         {preview.isError ? (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message={
+              preview.error instanceof AuditExportLimitError
+                ? preview.error.message
+                : "Audit export preview could not be loaded. Try again."
+            }
             reference={apiErrorReference(preview.error)}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p>
-                {preview.error instanceof AuditExportLimitError
-                  ? preview.error.message
-                  : "Audit export preview could not be loaded. Try again."}
-              </p>
-              <Button
-                variant="outline"
-                className="min-h-11"
-                onClick={() => void preview.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          </Alert>
+            onRetry={() => void preview.refetch()}
+          />
         ) : (
           <div role="group" aria-label="CSV preview" className="min-w-0">
             <LoadingRegion

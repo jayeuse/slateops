@@ -128,7 +128,7 @@ test("Posts list and post view keep 44px targets at 390", async ({ page }) => {
   await expect(
     post.getByRole("button", { name: "Back to posts", exact: true }),
   ).toBeVisible();
-  await expect(post.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(post.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expectPhoneTargets(page, "Post view");
 });
 

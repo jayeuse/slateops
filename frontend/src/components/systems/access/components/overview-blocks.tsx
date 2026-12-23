@@ -42,7 +42,7 @@ import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { cn } from "@/lib/utils";
 
 import { useScrollCue } from "../hooks/use-scroll-cue";
-import { ReadError } from "./read-error";
+import { ReadError } from "@/components/ui/read-error";
 
 import {
   notCountedWords,
@@ -78,7 +78,7 @@ function BlockError({
     <ReadError
       className="m-3"
       message={message}
-      retry={retry}
+      onRetry={retry}
       reference={reference}
     />
   );
@@ -416,7 +416,7 @@ export function WhoIsHere({
       {state.status === "error" ? (
         <ReadError
           message="Who's here could not be loaded."
-          retry={state.retry}
+          onRetry={state.retry}
           reference={state.reference}
         />
       ) : (

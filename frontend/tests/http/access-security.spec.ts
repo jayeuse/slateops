@@ -61,7 +61,7 @@ test("MFA enrollment verifies the provider factor, retries invalid codes, and re
   const dialog = await openLiveMfa(page);
   await expect(dialog.getByRole("alert")).toContainText("could not load");
   state.statusFailure = 0;
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Set up authenticator", exact: true })
     .click();
@@ -364,7 +364,7 @@ test("accepted MFA verification remains truthful when the following settings rea
     page.getByRole("dialog", { name: "Session verification", exact: true }),
   ).toBeHidden();
   state.statusFailure = 0;
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(dialog).toContainText("Authenticator verified");
 });
 
@@ -1149,7 +1149,11 @@ test("explicit Retry recovers a malformed retention policy", async ({
   );
   malformed.policy = null;
   await policy
-    .getByRole("button", { name: "Retry account policy", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /account policy/i,
+      exact: true,
+    })
     .click();
   await expect(
     policy.getByLabel("Keep session history (days)", { exact: true }),
@@ -1295,7 +1299,11 @@ test("Security reads show recovery and denial without sample sessions", async ({
   ).toHaveCount(0);
   state.policyReadStatus = 200;
   await policy
-    .getByRole("button", { name: "Retry account policy", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /account policy/i,
+      exact: true,
+    })
     .click();
   await expect(
     policy.getByLabel("Session timeout", { exact: true }),
@@ -1322,7 +1330,11 @@ test("Security reads show recovery and denial without sample sessions", async ({
     .click();
   state.sessionReadStatus = 200;
   await page
-    .getByRole("button", { name: "Retry sessions", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /sessions/i,
+      exact: true,
+    })
     .click();
   await expect(
     page
@@ -1433,7 +1445,11 @@ test("Security reads show recovery and denial without sample sessions", async ({
   ).toHaveCount(0);
   state.policyReadStatus = 200;
   await policy
-    .getByRole("button", { name: "Retry account policy", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /account policy/i,
+      exact: true,
+    })
     .click();
   await expect(
     policy.getByLabel("Session timeout", { exact: true }),
@@ -1443,7 +1459,11 @@ test("Security reads show recovery and denial without sample sessions", async ({
     .click();
   state.sessionReadStatus = 200;
   await page
-    .getByRole("button", { name: "Retry sessions", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /sessions/i,
+      exact: true,
+    })
     .click();
   await expect(
     page
@@ -1674,7 +1694,11 @@ test("a refused policy reread conceals cached sessions until their own fresh Ret
     page.getByText("Only administrators can review sessions.", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Retry sessions", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /sessions/i,
+      exact: true,
+    })
     .click();
   await expect(table).toBeVisible();
   await page.getByRole("button", { name: "Edit policy", exact: true }).click();
@@ -1754,11 +1778,17 @@ test("a failed background session reread retains rows while disabling session-en
     exact: true,
   });
   await expect(endEli).toBeDisabled();
-  await expect(endEli).toHaveAccessibleDescription("Retry sessions first.");
+  await expect(endEli).toHaveAccessibleDescription(
+    "Load the sessions again first.",
+  );
   expect(state.writes).toEqual([]);
   state.sessionReadStatus = 200;
   await page
-    .getByRole("button", { name: "Retry sessions", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /sessions/i,
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("button", {

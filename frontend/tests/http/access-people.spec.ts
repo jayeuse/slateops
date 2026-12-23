@@ -723,7 +723,7 @@ test("the directory offers a retry after a failed load and explains a refusal", 
   await expect(failed).not.toContainText("boom");
   await expectAnsweredReference(failed);
   failing = false;
-  await failed.getByRole("button", { name: "Retry" }).click();
+  await failed.getByRole("button", { name: "Try again" }).click();
   await expect(
     page.getByRole("table", { name: "People" }).getByRole("row", {
       name: /Ben Cruz/,
@@ -1198,7 +1198,7 @@ test("a malformed monitoring count stays unavailable and a fresh Retry returns s
     page.getByRole("table", { name: "People", exact: true }),
   ).toHaveCount(0);
   malformed = false;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page
       .getByRole("table", { name: "People", exact: true })

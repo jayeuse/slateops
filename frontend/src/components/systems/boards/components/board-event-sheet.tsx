@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowUpRight, MoreHorizontal, X } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -322,21 +322,11 @@ export function BoardEventSheet({
             </div>
           ) : state.status === "error" && state.retryable ? (
             // A failed read can be retried; a refusal keeps its neutral line.
-            <Alert
-              variant="destructive"
-              className="flex flex-wrap items-center justify-between gap-2"
+            <ReadError
+              message="Could not load the event."
               reference={state.reference}
-            >
-              <span>Could not load the event.</span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 xl:min-h-8"
-                onClick={onRetry}
-              >
-                Retry
-              </Button>
-            </Alert>
+              onRetry={onRetry}
+            />
           ) : state.status === "loading" ? (
             <EventSheetSkeleton />
           ) : null}

@@ -17,6 +17,7 @@ import {
 } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 import { formatWorkspaceDateTime } from "@/lib/date-time";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -382,22 +383,14 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
       </div>
       <div className="bg-card border-card-edge shadow-card manage-fill rounded-container flex min-w-0 flex-col overflow-clip border">
         {error ? (
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="m-3 w-auto shrink-0"
+          <ReadError
+            message={error.message}
             reference={error.reference}
-          >
-            <p>{error.message}</p>
-            <Button
-              variant="outline"
-              className="mt-2 min-h-11"
-              disabled={readBusy || pending !== null}
-              onClick={() => void freshRead()}
-            >
-              Retry Jobs
-            </Button>
-          </Alert>
+            retrying={readBusy}
+            disabled={pending !== null}
+            onRetry={() => void freshRead()}
+            className="m-3 w-auto"
+          />
         ) : null}
         {/* From 1280px this is the one part that scrolls; the table header
             stays in view because the table itself does not scroll. */}
