@@ -423,6 +423,71 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(deleteHtml).toContain("Cancel");
 });
 
+test("AC-U12-2 GuardEditorBody simple stale conflict says check, not guard", () => {
+  const html = staticMarkup(GuardEditorBody, {
+    mode: "edit",
+    moduleName: "Receivable",
+    titleText: "Edit Non-negative budget for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "Non-negative budget",
+    onNameChange: () => {},
+    nameError: null,
+    message: "Budget exceeded",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "refuse",
+    onSeverityChange: () => {},
+    kind: "condition",
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: null,
+    match: "all",
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: budgetId,
+        operator: "<",
+        rightMode: "literal",
+        rightLiteral: "100",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    enabled: true,
+    onEnabledChange: () => {},
+    inRepair: false,
+    allFields,
+    formError: null,
+    staleConflict: true,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+    simple: {
+      started: true,
+      onStart: () => {},
+      sampleRows: [],
+      sampleLive: false,
+      detailed: false,
+      onDetailedChange: () => {},
+    },
+  });
+
+  expect(html).toContain(
+    "Someone changed this check. Reload it to see their version.",
+  );
+  expect(html).toContain("Reload check");
+  expect(html).not.toContain("Someone changed this guard");
+  expect(html).not.toContain("Reload guard");
+});
+
 test("AC-U12-4 RecordGuardWarnings and LiveRecordInspector show status warnings to readers", () => {
   const warningsHtml = staticMarkup(RecordGuardWarnings, {
     warnings: [

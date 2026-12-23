@@ -104,8 +104,9 @@ export function mergeCalendarOccurrencePages(
   };
 }
 
-function retainOnFailure(error: unknown): boolean {
-  if (error instanceof ApiError) return error.status >= 500;
+export function retainOnFailure(error: unknown): boolean {
+  if (error instanceof ApiError)
+    return error.status >= 500 || error.status === 408 || error.status === 429;
   return error instanceof TypeError;
 }
 

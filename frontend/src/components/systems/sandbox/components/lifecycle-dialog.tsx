@@ -294,98 +294,108 @@ export function SandboxLifecycleDialog({
             ) : null}
           </div>
         ) : null}
-        {preview ? (
-          <>
-            <p className="text-sm">
-              Confirm the live name:{" "}
-              <strong className="break-words">
-                {preview.confirmation_name}
-              </strong>
-              .
-            </p>
-            <Field>
-              <FieldLabel htmlFor={`${id}-name`}>
-                Type the {binding.kind} name
-              </FieldLabel>
-              <Input
-                id={`${id}-name`}
-                value={confirmation}
-                disabled={busy !== null || blocked}
-                onChange={(event) => setConfirmation(event.target.value)}
-                autoComplete="off"
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-password`}>
-                Administrator password
-              </FieldLabel>
-              <Input
-                id={`${id}-password`}
-                type="password"
-                value={password}
-                disabled={busy !== null || blocked}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-              />
-            </Field>
-          </>
-        ) : null}
-        <DialogFrameFooter className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="ghost"
-            disabled={busy === "command"}
-            onClick={cancel}
-          >
-            Cancel
-          </Button>
-          {operation !== "reopen" && !preview && busy === null ? (
-            <Button
-              variant="outline"
-              onClick={() => void review(++generation.current, request)}
-            >
-              Review again
-            </Button>
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void confirm();
+          }}
+        >
+          {preview ? (
+            <>
+              <p className="text-sm">
+                Confirm the live name:{" "}
+                <strong className="break-words">
+                  {preview.confirmation_name}
+                </strong>
+                .
+              </p>
+              <Field>
+                <FieldLabel htmlFor={`${id}-name`}>
+                  Type the {binding.kind} name
+                </FieldLabel>
+                <Input
+                  id={`${id}-name`}
+                  value={confirmation}
+                  disabled={busy !== null || blocked}
+                  onChange={(event) => setConfirmation(event.target.value)}
+                  autoComplete="off"
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-password`}>
+                  Administrator password
+                </FieldLabel>
+                <Input
+                  id={`${id}-password`}
+                  type="password"
+                  value={password}
+                  disabled={busy !== null || blocked}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                />
+              </Field>
+            </>
           ) : null}
-          {/* TASK-0061 rules 4 and 6: the command is its busy state; the
-              review and each missing step are its reasons. */}
-          <DisabledReason
-            stable
-            reason={
-              busy === "command"
-                ? null
-                : busy === "review"
-                  ? "Wait for the review to finish."
-                  : blocked
-                    ? "Fix the blocked items first."
-                    : operation === "reopen"
-                      ? null
-                      : !preview
-                        ? "Review the change again first."
-                        : confirmation !== preview.confirmation_name
-                          ? `Type the ${binding.kind} name to confirm.`
-                          : !password
-                            ? "Enter your administrator password."
-                            : null
-            }
-          >
+          <DialogFrameFooter className="flex flex-wrap justify-end gap-2">
             <Button
-              variant={operation === "purge" ? "destructive" : "default"}
-              pending={busy === "command"}
-              pendingLabel="Confirming…"
-              disabled={
-                busy === "review" ||
-                blocked ||
-                (operation !== "reopen" &&
-                  (!preview ||
-                    confirmation !== preview.confirmation_name ||
-                    !password))
-              }
-              onClick={() => void confirm()}
+              type="button"
+              variant="ghost"
+              disabled={busy === "command"}
+              onClick={cancel}
             >
-              {title}
+              Cancel
             </Button>
-          </DisabledReason>
-        </DialogFrameFooter>
+            {operation !== "reopen" && !preview && busy === null ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void review(++generation.current, request)}
+              >
+                Review again
+              </Button>
+            ) : null}
+            {/* TASK-0061 rules 4 and 6: the command is its busy state; the
+                review and each missing step are its reasons. */}
+            <DisabledReason
+              stable
+              reason={
+                busy === "command"
+                  ? null
+                  : busy === "review"
+                    ? "Wait for the review to finish."
+                    : blocked
+                      ? "Fix the blocked items first."
+                      : operation === "reopen"
+                        ? null
+                        : !preview
+                          ? "Review the change again first."
+                          : confirmation !== preview.confirmation_name
+                            ? `Type the ${binding.kind} name to confirm.`
+                            : !password
+                              ? "Enter your administrator password."
+                              : null
+              }
+            >
+              <Button
+                type="submit"
+                variant={operation === "purge" ? "destructive" : "default"}
+                pending={busy === "command"}
+                pendingLabel="Confirming…"
+                disabled={
+                  busy === "review" ||
+                  blocked ||
+                  (operation !== "reopen" &&
+                    (!preview ||
+                      confirmation !== preview.confirmation_name ||
+                      !password))
+                }
+              >
+                {title}
+              </Button>
+            </DisabledReason>
+          </DialogFrameFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

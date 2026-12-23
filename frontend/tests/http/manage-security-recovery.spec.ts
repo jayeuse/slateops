@@ -1,4 +1,4 @@
-import { expect, heldResponse, test } from "./helpers/test";
+import { expect, exitGuarded, heldResponse, test } from "./helpers/test";
 import { mockManageSecurity } from "./helpers/manage-security";
 import { backupRun, mockManageBackups } from "./helpers/manage-backups";
 import { sendOpenViewEvent } from "./helpers/openview-event-source";
@@ -459,9 +459,11 @@ test("Backup pending submission blocks duplicate and route leave, then events re
       ?.click();
   });
   await expect(page).toHaveURL(/view=backup/);
+  expect(await exitGuarded(page)).toBe(true);
   expect(backup.queueRequests).toHaveLength(1);
   held.release();
   await expect(dialog).toBeHidden();
+  await expect.poll(() => exitGuarded(page)).toBe(false);
   backup.runs[0] = {
     ...backup.runs[0]!,
     state: "failed",
