@@ -22,6 +22,7 @@ import { CommsExportJobsSkeleton } from "./comms-skeletons";
 import { TextField } from "./message-shared";
 import type { CommsToolsDialogProps } from "./tools-dialog";
 import { useErrorText } from "@/lib/use-error-text";
+import { saveFile } from "@/lib/save-file";
 
 export function ExportTools({
   embedded,
@@ -99,15 +100,7 @@ export function ExportTools({
           },
         }),
       );
-      const url = URL.createObjectURL(file.bytes);
-      try {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = file.filename;
-        link.click();
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      saveFile(file.bytes, file.filename);
     } catch (failure) {
       setError(
         messageFromCommsError(

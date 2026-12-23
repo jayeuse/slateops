@@ -51,6 +51,7 @@ import {
 import { complete } from "../state/workspace-view";
 import { wireSettingKey, wireSettings } from "../state/settings-wire";
 import { useErrorText } from "@/lib/use-error-text";
+import { saveFile } from "@/lib/save-file";
 
 export function ManagementTools({
   embedded,
@@ -322,19 +323,12 @@ export function ManagementTools({
           variant="outline"
           onClick={() => {
             try {
-              const url = URL.createObjectURL(
+              saveFile(
                 new Blob([JSON.stringify(parse().settings, null, 2)], {
                   type: "application/json",
                 }),
+                "opencomms-settings.json",
               );
-              try {
-                const anchor = document.createElement("a");
-                anchor.href = url;
-                anchor.download = "opencomms-settings.json";
-                anchor.click();
-              } finally {
-                URL.revokeObjectURL(url);
-              }
             } catch {
               setError(
                 "Settings JSON is invalid or contains unsupported fields.",

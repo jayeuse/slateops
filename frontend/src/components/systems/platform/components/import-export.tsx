@@ -61,6 +61,7 @@ import {
 import { useRecordImport } from "../hooks/use-record-import";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
+import { saveFile } from "@/lib/save-file";
 import { ErrorReference } from "@/components/ui/error-reference";
 
 type ImportExportProps = {
@@ -304,14 +305,7 @@ export default function ImportExport({
   }
   function download() {
     if (!exportRows || denied || !admin) return;
-    const url = URL.createObjectURL(exportRows.blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "records.csv";
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    saveFile(exportRows.blob, "records.csv");
   }
   const sourceFailure =
     denied ||

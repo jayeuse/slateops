@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useUserPreferences } from "@/components/theme-provider";
 import { useWorkspaceNavigationGuard } from "@/components/workspace-navigation-guard";
+import { useBeforeUnload } from "@/components/use-before-unload";
 import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
@@ -63,15 +58,7 @@ export default function AccountSettings() {
       [dirty, pending],
     ),
   );
-  useEffect(() => {
-    if (!dirty && !pending) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, pending]);
+  useBeforeUnload(dirty || pending);
   const status = <PreferenceStatus changed={preferenceChanged} />;
   return (
     <SettingsFrame>

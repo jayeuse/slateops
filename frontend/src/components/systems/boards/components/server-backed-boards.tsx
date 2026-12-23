@@ -17,6 +17,7 @@ import { authMeOptions } from "@/components/systems/openview/adapters/openview-q
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import { isRefusal } from "@/components/department-navigation-model";
 import { PageHeader } from "@/components/page-header";
+import { useBeforeUnload } from "@/components/use-before-unload";
 import { Alert } from "@/components/ui/alert";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
@@ -408,12 +409,9 @@ function ServerBackedBoardsContent() {
     [updateDraftState],
   );
 
-  useEffect(() => {
-    if (!currentDraftState?.dirty && !currentDraftState?.pending) return;
-    const preventUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", preventUnload);
-    return () => window.removeEventListener("beforeunload", preventUnload);
-  }, [currentDraftState]);
+  useBeforeUnload(
+    Boolean(currentDraftState?.dirty || currentDraftState?.pending),
+  );
 
   // Each Board has one address (BR41): once it is read, an address that
   // names it another way (a department's or Company's Board id, no section)

@@ -84,6 +84,7 @@ import {
 } from "../domain/audit-pages";
 import type { ActivityFilters } from "./audit-data";
 import { apiErrorReference } from "@/lib/api-errors";
+import { saveFile } from "@/lib/save-file";
 
 type ManageAuditProps = {
   renderHeader: (actions: ReactNode) => ReactNode;
@@ -99,21 +100,6 @@ type ManageAuditProps = {
 
 function displayActor(log: Pick<ManageAuditLog, "actor_name">): string {
   return log.actor_name?.trim() || "Unknown person";
-}
-
-function downloadActivityCsv(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.hidden = true;
-  document.body.append(anchor);
-  try {
-    anchor.click();
-  } finally {
-    anchor.remove();
-    URL.revokeObjectURL(url);
-  }
 }
 
 function auditRequestFromFilters(
@@ -707,7 +693,7 @@ export default function ManageAudit({
         downloadController.current !== controller
       )
         return;
-      downloadActivityCsv(csv.blob, csv.filename);
+      saveFile(csv.blob, csv.filename);
       setExportOpen(false);
       setNotice(
         `Downloaded ${csv.count} filtered audit ${csv.count === 1 ? "entry" : "entries"}.`,

@@ -62,6 +62,7 @@ import { useCommsClient } from "../state/client-context";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { VirtualMessageList } from "./virtual-message-list";
 import { apiErrorReference } from "@/lib/api-errors";
+import { saveFile } from "@/lib/save-file";
 
 function MessageText({
   text,
@@ -714,15 +715,7 @@ const TimelineRow = memo(function TimelineRow({
                             },
                           );
                           await client.bootstrap({ signal });
-                          const url = URL.createObjectURL(download.bytes);
-                          try {
-                            const anchor = document.createElement("a");
-                            anchor.href = url;
-                            anchor.download = download.filename;
-                            anchor.click();
-                          } finally {
-                            URL.revokeObjectURL(url);
-                          }
+                          saveFile(download.bytes, download.filename);
                         } catch (failure) {
                           setNotice(
                             isFilesBusy(failure)
