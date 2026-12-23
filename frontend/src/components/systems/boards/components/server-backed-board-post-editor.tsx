@@ -15,7 +15,7 @@ import {
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
 import { DisabledReason } from "@/components/ui/disabled-reason";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, FieldErrorText } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -516,13 +516,9 @@ export function ServerBoardPostEditorDisplay({
               }
             />
             {view.expiryError ? (
-              <p
-                id="board-post-expiry-error"
-                role="alert"
-                className="text-danger-text text-sm"
-              >
+              <FieldErrorText id="board-post-expiry-error">
                 {view.expiryError}
-              </p>
+              </FieldErrorText>
             ) : null}
           </Field>
         </div>
@@ -576,13 +572,9 @@ export function ServerBoardPostEditorDisplay({
                   : "Schedule"}
             </Button>
             {view.scheduleError ? (
-              <p
-                id="board-post-schedule-error"
-                role="alert"
-                className="text-danger-text w-full text-sm"
-              >
+              <FieldErrorText id="board-post-schedule-error" className="w-full">
                 {view.scheduleError}
-              </p>
+              </FieldErrorText>
             ) : null}
           </div>
         ) : null}

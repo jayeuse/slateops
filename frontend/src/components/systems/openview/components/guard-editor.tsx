@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -72,7 +73,7 @@ import {
   AutomationSheetFrame,
   useAutomationSheetPresence,
 } from "./automation-sheet";
-import { ConditionRows, FieldInlineAlert } from "./condition-rows";
+import { ConditionRows } from "./condition-rows";
 import {
   GuardMessagePreview,
   SentencePartsText,
@@ -382,7 +383,7 @@ export function GuardEditorBody({
           aria-describedby={nameError ? nameErrorId : undefined}
         />
         {nameError ? (
-          <FieldInlineAlert id={nameErrorId} message={nameError} />
+          <FieldErrorText id={nameErrorId}>{nameError}</FieldErrorText>
         ) : null}
       </div>
 
@@ -472,10 +473,9 @@ export function GuardEditorBody({
                 ))}
               </NativeSelect>
               {requiredFieldError ? (
-                <FieldInlineAlert
-                  id={requiredErrorId}
-                  message={requiredFieldError}
-                />
+                <FieldErrorText id={requiredErrorId}>
+                  {requiredFieldError}
+                </FieldErrorText>
               ) : null}
             </div>
           ) : null}
@@ -497,7 +497,9 @@ export function GuardEditorBody({
               aria-describedby={messageError ? messageErrorId : undefined}
             />
             {messageError ? (
-              <FieldInlineAlert id={messageErrorId} message={messageError} />
+              <FieldErrorText id={messageErrorId}>
+                {messageError}
+              </FieldErrorText>
             ) : null}
           </div>
           <div aria-labelledby={previewLabelId} className="flex flex-col gap-2">
@@ -543,7 +545,7 @@ export function GuardEditorBody({
         </div>
       ) : null}
 
-      {formError ? <FieldInlineAlert message={formError} /> : null}
+      {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
     </>
   );
 

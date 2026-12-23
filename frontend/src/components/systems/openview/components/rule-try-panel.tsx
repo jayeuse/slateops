@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CircleSlash, Play } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,7 @@ import type {
 } from "../adapters/views-schemas";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
-import { FieldInlineAlert } from "./condition-rows";
+import {} from "./condition-rows";
 import { formatOpenViewFieldValue } from "./live-record-cards";
 import { SelectShellSkeleton } from "./openview-sheet-skeletons";
 
@@ -463,7 +464,7 @@ export function RuleTryPanelBody({
           Not available yet
         </p>
       ) : error ? (
-        <FieldInlineAlert message={formatTrialError(error)} />
+        <FieldErrorText>{formatTrialError(error)}</FieldErrorText>
       ) : null}
 
       {result ? (

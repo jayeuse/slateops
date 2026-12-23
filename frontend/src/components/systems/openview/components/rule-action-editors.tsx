@@ -3,6 +3,7 @@
 import { useId, useRef } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -29,7 +30,7 @@ import type {
   TemplateChipItem,
   TemplateValidationResult,
 } from "../domain/rule-words";
-import { ConditionValueInput, FieldInlineAlert } from "./condition-rows";
+import { ConditionValueInput } from "./condition-rows";
 import {
   PeopleCheckSkeleton,
   SelectShellSkeleton,
@@ -132,7 +133,7 @@ export function RuleExpressionInput({
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      {error ? <FieldInlineAlert id={errorId} message={error} /> : null}
+      {error ? <FieldErrorText id={errorId}>{error}</FieldErrorText> : null}
       {numericFields.length > 0 ? (
         <div
           role="group"
@@ -348,7 +349,7 @@ function ValueSpecEditor({
           }
         />
       ) : effectiveError ? (
-        <FieldInlineAlert message={effectiveError} />
+        <FieldErrorText>{effectiveError}</FieldErrorText>
       ) : null}
     </div>
   );
@@ -488,6 +489,9 @@ export function RuleActionEditors({
                     value={action.fieldId}
                     disabled={disabled}
                     aria-invalid={errors.fieldId ? true : undefined}
+                    aria-describedby={
+                      errors.fieldId ? `${actionPrefix}-field-error` : undefined
+                    }
                     onChange={(event) => {
                       const nextFieldId = event.target.value;
                       const nextTarget = writableOwnFields.find(
@@ -523,7 +527,9 @@ export function RuleActionEditors({
                     ))}
                   </NativeSelect>
                   {errors.fieldId ? (
-                    <FieldInlineAlert message={errors.fieldId} />
+                    <FieldErrorText id={`${actionPrefix}-field-error`}>
+                      {errors.fieldId}
+                    </FieldErrorText>
                   ) : null}
                 </div>
 
@@ -697,14 +703,16 @@ export function RuleActionEditors({
                           ))}
                         </div>
                         {recordless && action.userFieldIds.length > 0 ? (
-                          <FieldInlineAlert message="Not available on a schedule" />
+                          <FieldErrorText>
+                            Not available on a schedule
+                          </FieldErrorText>
                         ) : null}
                       </fieldset>
                     ) : null}
                   </div>
                 </div>
                 {errors.recipients ? (
-                  <FieldInlineAlert message={errors.recipients} />
+                  <FieldErrorText>{errors.recipients}</FieldErrorText>
                 ) : null}
                 <TemplateTextInput
                   label="Message"
@@ -747,6 +755,11 @@ export function RuleActionEditors({
                       value={action.conversationId}
                       disabled={disabled}
                       aria-invalid={errors.conversationId ? true : undefined}
+                      aria-describedby={
+                        errors.conversationId
+                          ? `${actionPrefix}-channel-error`
+                          : undefined
+                      }
                       onChange={(event) =>
                         onChangeAction(index, {
                           ...action,
@@ -765,7 +778,9 @@ export function RuleActionEditors({
                     </NativeSelect>
                   )}
                   {errors.conversationId ? (
-                    <FieldInlineAlert message={errors.conversationId} />
+                    <FieldErrorText id={`${actionPrefix}-channel-error`}>
+                      {errors.conversationId}
+                    </FieldErrorText>
                   ) : null}
                 </div>
 
@@ -811,6 +826,11 @@ export function RuleActionEditors({
                       value={action.stageId}
                       disabled={disabled}
                       aria-invalid={errors.stageId ? true : undefined}
+                      aria-describedby={
+                        errors.stageId
+                          ? `${actionPrefix}-stage-error`
+                          : undefined
+                      }
                       onChange={(event) =>
                         onChangeAction(index, {
                           ...action,
@@ -829,7 +849,9 @@ export function RuleActionEditors({
                     </NativeSelect>
                   )}
                   {errors.stageId ? (
-                    <FieldInlineAlert message={errors.stageId} />
+                    <FieldErrorText id={`${actionPrefix}-stage-error`}>
+                      {errors.stageId}
+                    </FieldErrorText>
                   ) : null}
                 </div>
 
@@ -868,11 +890,11 @@ export function RuleActionEditors({
             ) : null}
 
             {recordless && action.kind === "set_field" ? (
-              <FieldInlineAlert
-                message={errors.form ?? "Not available on a schedule"}
-              />
+              <FieldErrorText>
+                {errors.form ?? "Not available on a schedule"}
+              </FieldErrorText>
             ) : errors.form ? (
-              <FieldInlineAlert message={errors.form} />
+              <FieldErrorText>{errors.form}</FieldErrorText>
             ) : null}
           </div>
         );
@@ -945,6 +967,9 @@ function CreateRecordActionBody({
             value={action.moduleId}
             disabled={disabled}
             aria-invalid={errors.moduleId ? true : undefined}
+            aria-describedby={
+              errors.moduleId ? `${actionPrefix}-mod-error` : undefined
+            }
             onChange={(event) => {
               const nextModId = event.target.value;
               const nextMod = modules.find((mod) => mod.id === nextModId);
@@ -969,7 +994,9 @@ function CreateRecordActionBody({
             ))}
           </NativeSelect>
           {errors.moduleId ? (
-            <FieldInlineAlert message={errors.moduleId} />
+            <FieldErrorText id={`${actionPrefix}-mod-error`}>
+              {errors.moduleId}
+            </FieldErrorText>
           ) : null}
           {selectedOtherDepartment && selectedModule?.departmentName ? (
             <p className="text-muted-foreground text-xs">
@@ -993,6 +1020,9 @@ function CreateRecordActionBody({
               value={action.linkFieldId}
               disabled={disabled || !selectedModule}
               aria-invalid={errors.linkFieldId ? true : undefined}
+              aria-describedby={
+                errors.linkFieldId ? `${actionPrefix}-link-error` : undefined
+              }
               onChange={(event) =>
                 onChange({ ...action, linkFieldId: event.target.value })
               }
@@ -1010,7 +1040,9 @@ function CreateRecordActionBody({
               </p>
             ) : null}
             {errors.linkFieldId ? (
-              <FieldInlineAlert message={errors.linkFieldId} />
+              <FieldErrorText id={`${actionPrefix}-link-error`}>
+                {errors.linkFieldId}
+              </FieldErrorText>
             ) : null}
           </div>
         ) : null}
@@ -1182,7 +1214,9 @@ function CreateRecordActionBody({
               Add field value
             </Button>
           ) : null}
-          {errors.values ? <FieldInlineAlert message={errors.values} /> : null}
+          {errors.values ? (
+            <FieldErrorText>{errors.values}</FieldErrorText>
+          ) : null}
         </div>
       ) : null}
     </div>

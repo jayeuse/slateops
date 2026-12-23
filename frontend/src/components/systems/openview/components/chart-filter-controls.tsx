@@ -3,7 +3,12 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { assignableUsersOptions } from "../adapters/openview-queries";
@@ -386,9 +391,9 @@ export function ChartFilterControls({
         </Button>
       </div>
       {filterValidation ? (
-        <p role="alert" className="text-destructive text-sm">
+        <FieldErrorText>
           Complete each filter with a value allowed by its field type.
-        </p>
+        </FieldErrorText>
       ) : null}
     </fieldset>
   );

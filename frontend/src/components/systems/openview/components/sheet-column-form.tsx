@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -903,11 +904,7 @@ function ColumnSettings({
           )}
         </NativeSelect>,
       )}
-      {problem ? (
-        <p role="alert" className="text-destructive text-sm">
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <FieldErrorText>{problem}</FieldErrorText> : null}
       {failure && !expressionRefusal ? (
         <Alert variant="destructive" reference={apiErrorReference(failure)}>
           <p>{columnRefusal(failure, { editedKey: key, names })}</p>

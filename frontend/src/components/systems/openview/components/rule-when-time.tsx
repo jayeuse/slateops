@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type RefObject } from "react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -18,7 +19,7 @@ import {
   type AutomationRuleDraft,
   type ScheduleDraft,
 } from "../domain/rule-words";
-import { FieldInlineAlert } from "./condition-rows";
+import {} from "./condition-rows";
 
 const MONTH_DAYS: readonly ScheduleMonthDay[] = [
   ...Array.from({ length: 28 }, (_, index) => index + 1),
@@ -169,7 +170,9 @@ export function RuleWhenTime({
             ))}
           </NativeSelect>
           {whenFieldError ? (
-            <FieldInlineAlert id={dateFieldErrorId} message={whenFieldError} />
+            <FieldErrorText id={dateFieldErrorId}>
+              {whenFieldError}
+            </FieldErrorText>
           ) : null}
         </div>
 
@@ -249,7 +252,7 @@ export function RuleWhenTime({
         </div>
 
         {whenOffsetError ? (
-          <FieldInlineAlert id={offsetErrorId} message={whenOffsetError} />
+          <FieldErrorText id={offsetErrorId}>{whenOffsetError}</FieldErrorText>
         ) : null}
 
         <p className="text-muted-foreground text-xs">
@@ -387,7 +390,9 @@ export function RuleWhenTime({
         </div>
 
         {whenScheduleError ? (
-          <FieldInlineAlert id={scheduleErrorId} message={whenScheduleError} />
+          <FieldErrorText id={scheduleErrorId}>
+            {whenScheduleError}
+          </FieldErrorText>
         ) : null}
 
         <p className="text-muted-foreground text-xs">

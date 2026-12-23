@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { MousePointerClick } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,7 +32,7 @@ import {
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { BuilderBlock, MoreOptions, StartOverButton } from "./builder-blocks";
-import { ConditionValueInput, FieldInlineAlert } from "./condition-rows";
+import { ConditionValueInput } from "./condition-rows";
 import type { GuardEditorBodyProps } from "./guard-editor";
 import { GuardMessagePreview } from "./guard-message-preview";
 import { SampleRecord } from "./sample-record";
@@ -426,7 +427,7 @@ export function GuardSimpleBody(
               </div>
             )}
             {conditionsError && !detailMode ? (
-              <FieldInlineAlert message={conditionsError} />
+              <FieldErrorText>{conditionsError}</FieldErrorText>
             ) : null}
           </BuilderBlock>
         )}
@@ -444,7 +445,7 @@ export function GuardSimpleBody(
               </div>
             ) : null}
             {requiredFieldError ? (
-              <FieldInlineAlert message={requiredFieldError} />
+              <FieldErrorText>{requiredFieldError}</FieldErrorText>
             ) : null}
             <fieldset className="flex flex-col gap-1">
               <legend className="sr-only">What happens</legend>
@@ -479,9 +480,14 @@ export function GuardSimpleBody(
                 placeholder="For example: Amount is too high"
                 onChange={(event) => onMessageChange(event.target.value)}
                 aria-invalid={messageError ? true : undefined}
+                aria-describedby={
+                  messageError ? `${id}-message-error` : undefined
+                }
               />
               {messageError ? (
-                <FieldInlineAlert message={messageError} />
+                <FieldErrorText id={`${id}-message-error`}>
+                  {messageError}
+                </FieldErrorText>
               ) : null}
             </div>
           </BuilderBlock>
@@ -501,8 +507,13 @@ export function GuardSimpleBody(
               placeholder="Named after what it checks"
               onChange={(event) => onNameChange(event.target.value)}
               aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? `${id}-name-error` : undefined}
             />
-            {nameError ? <FieldInlineAlert message={nameError} /> : null}
+            {nameError ? (
+              <FieldErrorText id={`${id}-name-error`}>
+                {nameError}
+              </FieldErrorText>
+            ) : null}
           </div>
           <label className="flex min-h-11 items-center gap-3 text-sm xl:min-h-8">
             <Switch
@@ -575,7 +586,7 @@ export function GuardSimpleBody(
             </Button>
           </div>
         ) : null}
-        {formError ? <FieldInlineAlert message={formError} /> : null}
+        {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
       </div>
 
       {detailMode || isStatusPath ? null : (

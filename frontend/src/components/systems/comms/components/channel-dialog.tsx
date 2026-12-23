@@ -3,7 +3,12 @@ import { NativeSelectOption } from "@/components/ui/native-select";
 
 import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Textarea } from "@/components/ui/textarea";
 import type { Person, Role } from "../../shared/data/sample-people";
@@ -540,13 +545,9 @@ export function ChannelDialog(props: EditorProps) {
                 ))}
               </Choice>
               {categoryError && (
-                <p
-                  id={categoryErrorId}
-                  role="alert"
-                  className="text-destructive -mt-3 text-sm"
-                >
+                <FieldErrorText id={categoryErrorId} className="-mt-3">
                   {categoryError}
-                </p>
+                </FieldErrorText>
               )}
               {/* Always present, so a later note is announced politely. */}
               <p

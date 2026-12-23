@@ -5,7 +5,12 @@ import { RefreshCw } from "lucide-react";
 
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -320,13 +325,9 @@ export function SecurityEventsToolbar({
         />
       </Field>
       {errors.day ? (
-        <p
-          id={`${id}-day-error`}
-          role="alert"
-          className="text-destructive text-sm md:ml-[6.75rem]"
-        >
+        <FieldErrorText id={`${id}-day-error`} className="md:ml-[6.75rem]">
           {errors.day}
-        </p>
+        </FieldErrorText>
       ) : null}
       <ReferenceFilter
         id={id}

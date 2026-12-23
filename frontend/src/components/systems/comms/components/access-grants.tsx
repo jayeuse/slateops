@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState, type ReactNode } from "react";
 import { User, Users } from "lucide-react";
+import { FieldErrorText } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -374,13 +375,9 @@ function GrantRow({
         />
       )}
       {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-destructive text-sm sm:basis-full"
-        >
+        <FieldErrorText id={errorId} className="sm:basis-full">
           {error}
-        </p>
+        </FieldErrorText>
       )}
       {error ? (
         <ErrorReference id={reference} className="sm:basis-full" />
@@ -526,11 +523,7 @@ function GiveAccessPanel({
           ))}
         </RadioGroup>
       </div>
-      {error && (
-        <p id={errorId} role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldErrorText id={errorId}>{error}</FieldErrorText>}
       <ErrorReference id={errorFailure?.reference} className="mt-0" />
       <div className="flex flex-wrap gap-2">
         {/* TASK-0061 rules 4 and 6. */}

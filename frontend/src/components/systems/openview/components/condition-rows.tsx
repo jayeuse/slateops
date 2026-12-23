@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, type RefObject } from "react";
-import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,25 +42,6 @@ export type ConditionLinkedOperand = {
 };
 
 /** Inline validation alert connected to a form control via `aria-describedby`. */
-export function FieldInlineAlert({
-  id,
-  message,
-}: {
-  id?: string;
-  message: string;
-}) {
-  return (
-    <p
-      id={id}
-      role="alert"
-      className="text-danger-text flex items-start gap-2 text-xs"
-    >
-      <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
-}
-
 /** Typed literal value input matching a field's effective OpenView type. */
 export function ConditionValueInput({
   id,
@@ -587,7 +569,7 @@ export function ConditionRows({
                   )}
                 </div>
                 {recordless ? (
-                  <FieldInlineAlert message="Not available on a schedule" />
+                  <FieldErrorText>Not available on a schedule</FieldErrorText>
                 ) : null}
               </div>
             );
@@ -797,7 +779,7 @@ export function ConditionRows({
                 </div>
               ) : null}
               {recordless ? (
-                <FieldInlineAlert message="Not available on a schedule" />
+                <FieldErrorText>Not available on a schedule</FieldErrorText>
               ) : null}
             </div>
           );
@@ -818,7 +800,9 @@ export function ConditionRows({
       ) : null}
 
       {conditionsError ? (
-        <FieldInlineAlert id={conditionsErrorId} message={conditionsError} />
+        <FieldErrorText id={conditionsErrorId}>
+          {conditionsError}
+        </FieldErrorText>
       ) : null}
     </fieldset>
   );

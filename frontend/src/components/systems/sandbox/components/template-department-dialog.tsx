@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link2, Table2 } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -357,15 +358,16 @@ export function TemplateDepartmentForm({
                 if (!blocked) onAdd();
               }}
             />
-            {nameRefusal || takenLine ? (
+            {nameRefusal ? (
+              <FieldErrorText id={nameLineId} className="sm:col-start-2" quiet>
+                {nameRefusal}
+              </FieldErrorText>
+            ) : takenLine ? (
               <p
                 id={nameLineId}
-                className={cn(
-                  "text-[13px] sm:col-start-2",
-                  nameRefusal ? "text-destructive" : "text-muted-foreground",
-                )}
+                className="text-muted-foreground text-[13px] sm:col-start-2"
               >
-                {nameRefusal ?? takenLine}
+                {takenLine}
               </p>
             ) : null}
           </div>

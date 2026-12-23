@@ -13,6 +13,7 @@ import {
 import { FileStack } from "lucide-react";
 
 import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -459,13 +460,7 @@ export function CreateEntryForm({
             onChange={(event) => onDraftChange({ name: event.target.value })}
           />
           {nameRefusal ? (
-            <p
-              id={refusalId}
-              role="alert"
-              className="text-destructive text-[13px]"
-            >
-              {refusal}
-            </p>
+            <FieldErrorText id={refusalId}>{refusal}</FieldErrorText>
           ) : null}
           {blockedReason ? (
             <p id={blockedId} className="text-muted-foreground text-[13px]">
@@ -497,13 +492,7 @@ export function CreateEntryForm({
                   }
                 />
                 {choicesRefusal ? (
-                  <p
-                    id={refusalId}
-                    role="alert"
-                    className="text-destructive text-[13px]"
-                  >
-                    {refusal}
-                  </p>
+                  <FieldErrorText id={refusalId}>{refusal}</FieldErrorText>
                 ) : null}
               </div>
             ) : null}

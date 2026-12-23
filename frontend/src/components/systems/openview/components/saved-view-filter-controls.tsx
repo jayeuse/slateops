@@ -20,7 +20,12 @@ import {
 } from "../domain/server-view-draft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { filterRowClassName } from "@/components/systems/access/components/access-toolbar";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -362,11 +367,11 @@ export function SavedViewFilterControls({
                     </div>
                     {unavailableSelectedChoiceCount > 0 ? (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <p role="alert" className="text-destructive text-sm">
+                        <FieldErrorText>
                           {unavailableSelectedChoiceCount === 1
                             ? "One selected option is unavailable."
                             : "Some selected options are unavailable."}
-                        </p>
+                        </FieldErrorText>
                         <Button
                           type="button"
                           variant="ghost"
@@ -472,13 +477,9 @@ export function SavedViewFilterControls({
                       }
                     />
                     {unsafeIntegerValue ? (
-                      <p
-                        id={valueErrorId}
-                        role="alert"
-                        className="text-destructive text-sm"
-                      >
+                      <FieldErrorText id={valueErrorId}>
                         {UNSAFE_INTEGER_FILTER_ERROR}
-                      </p>
+                      </FieldErrorText>
                     ) : null}
                   </>
                 )}
@@ -496,12 +497,9 @@ export function SavedViewFilterControls({
               Remove
             </Button>
             {isRefused(filter, index) ? (
-              <p
-                role="alert"
-                className="text-destructive col-span-full text-sm"
-              >
+              <FieldErrorText className="col-span-full">
                 Choose a value or remove this condition.
-              </p>
+              </FieldErrorText>
             ) : !isFilterReady(filter) ? (
               <p className="text-muted-foreground col-span-full text-sm">
                 {filter.fieldId
@@ -510,10 +508,10 @@ export function SavedViewFilterControls({
               </p>
             ) : null}
             {!field ? (
-              <p className="text-destructive col-span-full text-sm">
+              <FieldErrorText className="col-span-full" quiet>
                 This saved filter refers to an unavailable field. Remove it
                 before saving.
-              </p>
+              </FieldErrorText>
             ) : null}
           </div>
         );

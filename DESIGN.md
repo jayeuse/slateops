@@ -794,6 +794,12 @@ A tinted band per signal: warning, destructive, and success use the signal's `-t
 Correct: `<ReadError message="Boards could not be loaded." onRetry={refetch} />`
 Wrong: a destructive Alert with its own "Retry boards" button.
 
+**A field error** has one owner, `components/ui/field.tsx`: 12px `--danger-text` with a small alert icon, directly under its control (Human Owner, 2026-12-23). Inside a `Field` use `FieldError`. Elsewhere use `FieldErrorText`, give it an `id`, and point the control's `aria-describedby` at it. An error about a group or the whole form needs no `id`. A failed action is not a field error: it stays beside its button.
+
+Correct: `<Input aria-invalid={!!error} aria-describedby={error ? "name-error" : undefined} />` then `<FieldErrorText id="name-error">{error}</FieldErrorText>`
+
+Wrong: `<p id="name-error" role="alert" className="text-destructive text-sm">{error}</p>`
+
 ### Request feedback
 
 Keep feedback where the person can act on it. Preserve working inline notices; use a toast when the action leaves no inline surface. The Four Moments Rule sets the order of channels; this table applies it.

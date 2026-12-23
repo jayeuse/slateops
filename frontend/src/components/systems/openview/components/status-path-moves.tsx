@@ -3,6 +3,7 @@
 import { useId, type RefObject } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -13,7 +14,7 @@ import type { StatusMove, StatusMoveWho } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import { statusPathSentenceParts } from "../domain/guard-words";
 import { selectOptions } from "../domain/record-form";
-import { FieldInlineAlert } from "./condition-rows";
+import {} from "./condition-rows";
 import { SentencePartsText } from "./guard-message-preview";
 import { PillRowsSkeleton } from "./openview-sheet-skeletons";
 
@@ -193,10 +194,9 @@ export function StatusPathMoves({
           })}
         </NativeSelect>
         {statusFieldError ? (
-          <FieldInlineAlert
-            id={statusFieldErrorId}
-            message={statusFieldError}
-          />
+          <FieldErrorText id={statusFieldErrorId}>
+            {statusFieldError}
+          </FieldErrorText>
         ) : null}
       </div>
 
@@ -568,7 +568,9 @@ export function StatusPathMoves({
               </fieldset>
 
               {hasRowError ? (
-                <FieldInlineAlert id={rowErrorId} message={rowError.message} />
+                <FieldErrorText id={rowErrorId}>
+                  {rowError.message}
+                </FieldErrorText>
               ) : null}
             </div>
           );
@@ -589,7 +591,7 @@ export function StatusPathMoves({
       ) : null}
 
       {movesError ? (
-        <FieldInlineAlert id={movesErrorId} message={movesError} />
+        <FieldErrorText id={movesErrorId}>{movesError}</FieldErrorText>
       ) : null}
 
       <div className="bg-muted shadow-well rounded-lg border px-3 py-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Plus, Search, X } from "lucide-react";
@@ -12,7 +13,6 @@ import {
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { WorkspaceRegion } from "@/lib/date-time";
-import { cn } from "@/lib/utils";
 import { fieldsFirstPageOptions } from "../../openview/adapters/openview-queries";
 import {
   platformSearchOptions,
@@ -402,18 +402,15 @@ function RecordDates({
           {select("Due", dueId, setDue)}
         </>
       ) : null}
-      <p
-        id={invalidId}
-        className={cn(
-          "text-muted-foreground text-xs",
-          invalid && "text-danger-text",
-        )}
-        role={invalid ? "alert" : undefined}
-      >
-        {invalid
-          ? "The start must not be after the due date."
-          : `Moving this card changes only the board, never the record.`}
-      </p>
+      {invalid ? (
+        <FieldErrorText id={invalidId}>
+          The start must not be after the due date.
+        </FieldErrorText>
+      ) : (
+        <p id={invalidId} className="text-muted-foreground text-xs">
+          Moving this card changes only the board, never the record.
+        </p>
+      )}
       {error}
       <div className="flex flex-wrap items-center gap-2">
         <DisabledReason
