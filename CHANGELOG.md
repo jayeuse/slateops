@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Every simple confirmation uses the shared modal, with the same small buttons on desktop. (#167)
 - Confirmations in Boards, Access, Manage and OpenComms share one modal, so they look and act the same. (#165)
 - Internal: unused code is gone, and a plan gives each repeated screen pattern one shared part. (#164)
 - Confirmation messages are easier to read: each has a close button, a short title, the name of the item that changes, and Cancel before the action on the right. (#163)
