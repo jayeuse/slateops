@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search, UsersRound } from "lucide-react";
@@ -16,13 +16,10 @@ import {
 } from "@/components/ui/empty";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableCard,
+  type DataTableColumn,
+} from "@/components/ui/data-table";
 import {
   DEFAULT_TABLE_PAGE_SIZE,
   TablePagination,
@@ -283,12 +280,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
 
   // Description shows only when a group on this page has one.
   const described = page.items.some((row) => row.group.description.trim());
-  const columns: {
-    id: string;
-    header: string;
-    width?: string;
-    cell: (row: GroupRow) => ReactNode;
-  }[] = [
+  const columns: DataTableColumn<GroupRow>[] = [
     {
       id: "name",
       header: "Name",
@@ -472,47 +464,19 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
             ) : null}
           </Empty>
         ) : (
-          <div className="access-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+          <DataTableCard className="access-fill">
             <div className="access-fill access-scroll-table hidden md:block">
-              <Table aria-label="Groups" className="table-fixed">
-                <colgroup>
-                  {columns.map((column) => (
-                    <col key={column.id} className={column.width} />
-                  ))}
-                </colgroup>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    {columns.map((column) => (
-                      <TableHead
-                        key={column.id}
-                        className="text-muted-foreground h-9 px-3 text-xs"
-                      >
-                        {column.header}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {page.items.map((row) => (
-                    <TableRow
-                      key={row.group.id}
-                      data-state={
-                        row.group.id === selectedId ? "selected" : undefined
-                      }
-                      className={cn(openRowClassName, tintRowClassName, "h-10")}
-                    >
-                      {columns.map((column) => (
-                        <TableCell
-                          key={column.id}
-                          className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
-                        >
-                          {column.cell(row)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <DataTable
+                label="Groups"
+                columns={columns}
+                rows={page.items}
+                rowKey={(row) => row.group.id}
+                rowProps={(row) => ({
+                  "data-state":
+                    row.group.id === selectedId ? "selected" : undefined,
+                  className: cn(openRowClassName, tintRowClassName),
+                })}
+              />
             </div>
             <ul
               aria-label="Groups"
@@ -557,7 +521,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                 setPageIndex(0);
               }}
             />
-          </div>
+          </DataTableCard>
         )}
       </LoadingRegion>
 

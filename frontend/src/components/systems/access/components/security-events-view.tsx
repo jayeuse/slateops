@@ -17,6 +17,7 @@ import { X } from "lucide-react";
 import { z } from "zod";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
+import { DataTableCard } from "@/components/ui/data-table";
 import {
   Empty,
   EmptyDescription,
@@ -432,7 +433,7 @@ export function SecurityEventsView({
               ) : null}
             </Empty>
           ) : page ? (
-            <div className="manage-fill bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border">
+            <DataTableCard className="manage-fill">
               <div className="manage-scroll">
                 <div
                   aria-hidden="true"
@@ -499,7 +500,7 @@ export function SecurityEventsView({
                   setOffset(0);
                 }}
               />
-            </div>
+            </DataTableCard>
           ) : null}
         </LoadingRegion>
       )}

@@ -3,14 +3,15 @@ import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { formatDateTime } from "../helpers/people";
 
 import { LogOut, Monitor, Smartphone, UsersRound } from "lucide-react";
-import { type MouseEvent, type ReactNode } from "react";
+import { type MouseEvent } from "react";
 import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { AccessToolbar, FilterSelect } from "./access-toolbar";
 import { SessionsTableSkeleton } from "./table-skeleton";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   Empty,
   EmptyDescription,
@@ -18,21 +19,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
-import { PaginationControls } from "@/components/ui/pagination-controls";
-import { TABLE_PAGE_SIZE_OPTIONS } from "@/components/ui/table-pagination";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { tintRowClassName } from "./row-open-button";
 import { sessionDetail, sessionDeviceWords } from "../helpers/security-policy";
 import type { PageResult } from "../../shared/helpers/page-collections";
@@ -63,9 +50,6 @@ const SESSION_STATUS_OPTIONS: readonly {
   { value: "current", label: "Current session" },
   { value: "remote", label: "Other device" },
 ];
-
-// The same page sizes as People and Groups.
-const SESSION_PAGE_SIZES = TABLE_PAGE_SIZE_OPTIONS;
 
 type SecurityPanelProps = {
   sessions:
@@ -125,10 +109,6 @@ export function SecurityPanel({
       : request.sort_order === "asc"
         ? "person-asc"
         : "person-desc";
-  const pageCount = Math.max(1, Math.ceil((page?.total ?? 0) / request.limit));
-  const firstVisible = page && page.items.length ? page.offset + 1 : 0;
-  const lastVisible =
-    page && page.items.length ? page.offset + page.items.length : 0;
   const filtered =
     request.search.trim() !== "" ||
     request.status !== "all" ||
@@ -178,12 +158,7 @@ export function SecurityPanel({
   // The session row grammar: one 40px line from 1280px, with the person,
   // device and sign-in address together, a dot and a word for status, and a
   // ghost verb for the row action.
-  const columns: {
-    id: string;
-    header: string;
-    width?: string;
-    cell: (session: AccessAdminSession) => ReactNode;
-  }[] = [
+  const columns: DataTableColumn<AccessAdminSession>[] = [
     {
       id: "person-device",
       header: "Person & device",
@@ -456,98 +431,34 @@ export function SecurityPanel({
                     })}
                   </ul>
                   <div className="access-fill access-scroll-table hidden min-w-0 md:block">
-                    <Table aria-label="Sessions" className="table-fixed">
-                      <colgroup>
-                        {columns.map((column) => (
-                          <col key={column.id} className={column.width} />
-                        ))}
-                      </colgroup>
-                      <TableHeader>
-                        <TableRow className="hover:bg-transparent">
-                          {columns.map((column) => (
-                            <TableHead
-                              key={column.id}
-                              className="text-muted-foreground h-9 px-3 text-xs"
-                            >
-                              {column.header}
-                            </TableHead>
-                          ))}
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {page.items.map((session) => (
-                          <TableRow
-                            key={session.id}
-                            className={cn(tintRowClassName, "h-10")}
-                          >
-                            {columns.map((column) => (
-                              <TableCell
-                                key={column.id}
-                                className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
-                              >
-                                {column.cell(session)}
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                    <DataTable
+                      label="Sessions"
+                      columns={columns}
+                      rows={page.items}
+                      rowKey={(session) => session.id}
+                      rowProps={() => ({ className: tintRowClassName })}
+                    />
                   </div>
                 </>
               )}
             </CardContent>
-            <CardFooter className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-3 py-2">
-              <p
-                className="text-muted-foreground text-sm tabular-nums"
-                role="status"
-              >
-                Showing {firstVisible}–{lastVisible} of {page.total}
-              </p>
-              <div className="flex min-w-0 flex-wrap items-center gap-3 sm:justify-end">
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="session-page-size"
-                    className="text-muted-foreground text-sm"
-                  >
-                    Rows per page
-                  </label>
-                  <NativeSelect
-                    id="session-page-size"
-                    className="w-20 [&_select]:min-h-11"
-                    value={String(request.limit)}
-                    onChange={(event) => {
-                      const nextPageSize = SESSION_PAGE_SIZES.find(
-                        (size) => String(size) === event.currentTarget.value,
-                      );
-                      if (nextPageSize === undefined) return;
-                      changeRequest({ limit: nextPageSize });
-                    }}
-                  >
-                    {SESSION_PAGE_SIZES.map((size) => (
-                      <NativeSelectOption key={size} value={String(size)}>
-                        {size}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </div>
-                {page.total > 0 ? (
-                  <PaginationControls
-                    ariaLabel="Session pages"
-                    className="w-auto sm:justify-end"
-                    pageCount={pageCount}
-                    pageIndex={page.offset / request.limit}
-                    hasMore={response?.pagination.has_more}
-                    pageCountIsLowerBound={response?.pagination.total_is_capped}
-                    onPageIndexChange={(index) =>
-                      onRequestChange({
-                        ...request,
-                        offset: index * request.limit,
-                      })
-                    }
-                  />
-                ) : null}
-              </div>
-            </CardFooter>
+            <TablePagination
+              ariaLabel="Session pages"
+              className="shrink-0 px-3 py-2 lg:py-2"
+              total={page.total}
+              totalIsCapped={response?.pagination.total_is_capped}
+              hasMore={response?.pagination.has_more}
+              offset={page.offset}
+              rowCount={page.items.length}
+              pageSize={request.limit}
+              onPageIndexChange={(index) =>
+                onRequestChange({
+                  ...request,
+                  offset: index * request.limit,
+                })
+              }
+              onPageSizeChange={(size) => changeRequest({ limit: size })}
+            />
           </Card>
         ) : null}
       </LoadingRegion>
