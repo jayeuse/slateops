@@ -4,6 +4,7 @@ import {
   type ApiFetchMetadata,
   apiContractError,
 } from "@/lib/api";
+import { queryString } from "@/lib/query-string";
 import * as S from "../contract/schemas";
 import type * as C from "../contract/types";
 import { versionedResponse } from "./preferences-api";
@@ -26,11 +27,6 @@ function messagePath(conversationId: string, messageId: string) {
 function reportPath(id: string) {
   z.uuid().parse(id);
   return `/comms/reports/${encodeURIComponent(id)}`;
-}
-function queryString(request: object) {
-  return new URLSearchParams(
-    Object.entries(request).map(([key, value]) => [key, String(value)]),
-  ).toString();
 }
 function messageMatches(
   context: C.CommsContext,

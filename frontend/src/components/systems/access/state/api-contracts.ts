@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
+
 // Response and request contracts of the Access API. Each schema mirrors one
 // backend Pydantic model; the source is named above it. Strict objects reject
 // fields the backend does not send, so a contract change fails visibly.
@@ -15,12 +17,7 @@ export const accessLevelSchema = z.enum(["read", "write", "manage"]);
 
 /** `app/common/listing/schemas.py` PaginationMetadata. */
 const paginationSchema = z.strictObject({
-  limit: z.number().int().positive().max(100),
-  offset: z.number().int().nonnegative(),
-  count: z.number().int().nonnegative(),
-  total: z.number().int().nonnegative(),
-  has_more: z.boolean(),
-  total_is_capped: z.boolean(),
+  ...wirePaginationShape,
 });
 
 /** `app/common/listing/schemas.py` StandardListResponse. */

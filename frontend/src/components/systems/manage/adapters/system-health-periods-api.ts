@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { apiContractError, apiFetch } from "@/lib/api";
+import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 import type { HealthPeriod } from "../domain/health-rules";
 import { manageKeys } from "./manage-queries";
@@ -29,12 +30,7 @@ const healthPeriodsPageSchema = z
     items: z.array(healthPeriodSchema),
     pagination: z
       .object({
-        limit: z.number().int().min(1).max(100),
-        offset: z.number().int().nonnegative(),
-        count: z.number().int().nonnegative(),
-        total: z.number().int().nonnegative(),
-        has_more: z.boolean(),
-        total_is_capped: z.boolean(),
+        ...wirePaginationShape,
       })
       .strict(),
     oldest_sample_at: instant.nullable(),

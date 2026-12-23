@@ -120,9 +120,4 @@ export async function safeBoardJson<Schema extends z.ZodType>(
   }
 }
 
-export function queryString(values: Record<string, string | number>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(values))
-    query.set(key, String(value));
-  return query.toString();
-}
+export { queryString } from "@/lib/query-string";

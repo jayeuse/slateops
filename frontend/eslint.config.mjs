@@ -62,7 +62,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // Browser steps with one owner. Keep every selector in this block: a
+    // Browser steps and list page fields with one owner. Keep every selector in this block: a
     // second no-restricted-syntax block for the same files replaces this one.
     files: ["src/**/*.{ts,tsx}"],
     ignores: [
@@ -72,6 +72,7 @@ const eslintConfig = defineConfig([
       "src/components/app-page.tsx",
       // Asks only while a batch is on its way, which it reads at that moment.
       "src/components/systems/platform/hooks/use-record-import.ts",
+      "src/lib/list-pagination-schema.ts",
     ],
     rules: {
       "no-restricted-syntax": [
@@ -85,6 +86,12 @@ const eslintConfig = defineConfig([
             "CallExpression[callee.property.name='addEventListener'][arguments.0.value='beforeunload']",
           message:
             "Ask before the tab closes with useBeforeUnload from @/components/use-before-unload.",
+        },
+        {
+          selector:
+            "ObjectExpression:has(Property[key.name='has_more'][value.type='CallExpression'] ~ Property[key.name='total_is_capped'][value.type='CallExpression'])",
+          message:
+            "Read a list page's fields with wirePaginationShape from @/lib/list-pagination-schema.",
         },
       ],
     },

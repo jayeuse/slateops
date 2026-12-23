@@ -15,6 +15,8 @@ import {
   type OpenViewDashboardChartConfig,
   type OpenViewDashboardRecordsConfig,
 } from "./dashboard-widget-config";
+import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
+import { queryString } from "@/lib/query-string";
 import { hasMoreAgreesWithTotal } from "@/lib/list-pagination";
 
 export {
@@ -140,21 +142,6 @@ const dashboardRevisionRequestSchema = z
   .object({ id: uuidSchema, revision: z.number().int().min(1) })
   .strict();
 
-const paginationSchema = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict()
-  .transform(({ has_more, total_is_capped, ...pagination }) => ({
-    ...pagination,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
 const wireWidgetBaseShape = {
   id: uuidSchema,
   position: z
@@ -481,12 +468,6 @@ function serializeWidgets(
         ? null
         : serializeDashboardWidgetConfig(widget.widgetType, widget.config),
   }));
-}
-
-function queryString(values: Record<string, string | number>) {
-  return new URLSearchParams(
-    Object.entries(values).map(([key, value]) => [key, String(value)]),
-  ).toString();
 }
 
 export async function listOpenViewDashboards(

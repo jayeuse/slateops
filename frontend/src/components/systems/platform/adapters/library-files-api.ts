@@ -17,6 +17,7 @@ import {
   hasMoreAgreesWithTotal,
   pageEndsWithinTotal,
 } from "@/lib/list-pagination";
+import { wirePaginationSchema as pagination } from "@/lib/list-pagination-schema";
 
 const uuid = z.string().uuid();
 export type LibraryFileSort = "created_at" | "updated_at" | "name" | "size";
@@ -45,22 +46,6 @@ const listInput = z
     deleted: z.enum(["exclude", "include", "only"]).default("exclude"),
   })
   .strict();
-const pagination = z
-  .object({
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().min(0),
-    count: z.number().int().min(0),
-    total: z.number().int().min(0),
-    has_more: z.boolean(),
-    total_is_capped: z.boolean(),
-  })
-  .strict()
-  .transform(({ has_more, total_is_capped, ...page }) => ({
-    ...page,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
-
 function libraryFileSchema(departmentId: string) {
   return fileWireSchema
     .extend({
