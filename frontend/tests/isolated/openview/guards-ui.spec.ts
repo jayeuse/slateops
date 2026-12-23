@@ -480,6 +480,7 @@ test("AC-U12-2 GuardEditorBody simple stale conflict says check, not guard", () 
     },
   });
 
+  expect(html).toContain("bg-warn-tint text-foreground");
   expect(html).toContain(
     "Someone changed this check. Reload it to see their version.",
   );

@@ -698,3 +698,156 @@ test("AC-SP13 AC-SP14 editor adds a Who made the change condition, previews Trie
     ),
   ).toBeVisible();
 });
+
+async function installStaleRulePatchOnce(
+  page: import("@playwright/test").Page,
+  ruleState: Awaited<ReturnType<typeof installRulesApi>>["ruleState"],
+) {
+  let returnedStale = false;
+  await page.route(`**/api/automations/${ruleIds.rule1}`, async (route) => {
+    if (route.request().method() !== "PATCH" || returnedStale) {
+      return route.fallback();
+    }
+    returnedStale = true;
+    const current = ruleState.rules.find((item) => item.id === ruleIds.rule1);
+    if (current) {
+      current.name = "Server renamed workflow";
+      current.updated_at = "2026-12-06T09:05:00Z";
+    }
+    return route.fulfill({
+      status: 412,
+      json: {
+        detail: {
+          code: "stale_automation",
+          message: "Workflow changed since you opened it",
+        },
+      },
+    });
+  });
+}
+
+test("Escape on a changed workflow asks to discard, keeps the draft on Keep editing, and closes on Discard changes", async ({
+  page,
+}) => {
+  await installRulesApi(page, {
+    edition: "office",
+    initialRules: [makeSeededRule()],
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Edit Flag high tax" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Edit Flag high tax for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  await nameWorkflow(dialog, "Edited workflow name");
+  await page.keyboard.press("Escape");
+
+  const discard = page.getByRole("alertdialog", { name: "Discard changes?" });
+  await expect(discard).toBeVisible();
+  await expect(
+    discard.getByText("Your unsaved changes to this workflow will be lost."),
+  ).toBeVisible();
+
+  await discard.getByRole("button", { name: "Keep editing" }).click();
+  await expect(discard).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue(
+    "Edited workflow name",
+  );
+
+  await page.keyboard.press("Escape");
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "Discard changes" }).click();
+  await expect(discard).toBeHidden();
+  await expect(dialog).toBeHidden();
+});
+
+test("412 on workflow save shows the stale notice and Reload workflow loads the newer version", async ({
+  page,
+}) => {
+  const { ruleState } = await installRulesApi(page, {
+    edition: "office",
+    initialRules: [makeSeededRule()],
+  });
+  await installStaleRulePatchOnce(page, ruleState);
+
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Edit Flag high tax" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Edit Flag high tax for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  await nameWorkflow(dialog, "My unsaved workflow");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+
+  const staleAlert = dialog.getByRole("alert").filter({
+    hasText: "Someone changed this workflow. Reload it to see their version.",
+  });
+  await expect(staleAlert).toBeVisible();
+
+  await staleAlert.getByRole("button", { name: "Reload workflow" }).click();
+  const reloadedDialog = page.getByRole("dialog", {
+    name: "Edit Server renamed workflow for everyone on Paylist",
+  });
+  await expect(reloadedDialog).toBeVisible();
+  await expect(staleAlert).toBeHidden();
+  await expect(reloadedDialog.getByLabel("Name", { exact: true })).toHaveValue(
+    "Server renamed workflow",
+  );
+});
+
+test("Escape does nothing while a workflow save is held", async ({ page }) => {
+  await installRulesApi(page, {
+    edition: "office",
+    initialRules: [makeSeededRule()],
+  });
+  let markSaveStarted: () => void = () => {};
+  let releaseSave: () => void = () => {};
+  const saveStarted = new Promise<void>((resolve) => {
+    markSaveStarted = resolve;
+  });
+  const saveHeld = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(`**/api/automations/${ruleIds.rule1}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    markSaveStarted();
+    await saveHeld;
+    return route.fallback();
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Edit Flag high tax" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Edit Flag high tax for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  await nameWorkflow(dialog, "Held workflow");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await saveStarted;
+
+  await expect(dialog.getByRole("button", { name: "Saving…" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(
+    page.getByRole("alertdialog", { name: "Discard changes?" }),
+  ).toHaveCount(0);
+
+  releaseSave();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page
+      .getByRole("list", { name: "Paylist workflows" })
+      .getByText("Held workflow"),
+  ).toBeVisible();
+});

@@ -14,7 +14,6 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import {
   sampleForVerdict,
   sampleText,
@@ -32,11 +31,13 @@ import {
   isGuardRequiredTargetField,
 } from "../domain/guard-words";
 import { openViewEffectiveFieldType } from "../domain/record-display";
+import { StaleConflictNotice } from "./automation-editor-shell";
 import { BuilderBlock, MoreOptions, StartOverButton } from "./builder-blocks";
 import { ConditionValueInput } from "./condition-rows";
 import type { GuardEditorBodyProps } from "./guard-editor";
 import { GuardMessagePreview } from "./guard-message-preview";
 import { SampleRecord } from "./sample-record";
+import { StartCards } from "./start-cards";
 
 /** What the plain builder needs beyond the full form's props. */
 export type GuardSimpleOptions = {
@@ -82,52 +83,6 @@ const CARDS: readonly {
     hint: "Choose which status changes are allowed.",
   },
 ];
-
-function StartCards({
-  allFields,
-  simple,
-}: {
-  allFields: readonly OpenViewDataSourceField[];
-  simple: GuardSimpleOptions;
-}) {
-  const presets = getGuardPresets(allFields);
-  const hasField = allFields.some(isGuardConditionField);
-  const cards = CARDS.filter((card) => {
-    const preset = presets.find((item) => item.id === card.id);
-    if (!preset) return false;
-    if (card.id === "approval-path") return preset.draft.statusFieldId !== "";
-    if (card.id === "require-field-when") return hasField;
-    return preset.draft.conditions[0]?.leftFieldId !== "";
-  });
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium">What should this check do?</p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            className="bg-popover hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border p-3 text-left shadow-xs focus-visible:outline-2"
-            onClick={() => simple.onStart(card.id)}
-          >
-            <span className="text-sm font-semibold">{card.title}</span>
-            <span className="text-muted-foreground text-xs">{card.hint}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className="bg-popover hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border border-dashed p-3 text-left shadow-xs focus-visible:outline-2"
-          onClick={() => simple.onStart("blank")}
-        >
-          <span className="text-sm font-semibold">Start blank</span>
-          <span className="text-muted-foreground text-xs">
-            Build the check yourself.
-          </span>
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /**
  * The plain guard builder: a sample record to point at, an If block and a Then
@@ -179,7 +134,23 @@ export function GuardSimpleBody(
   const [want, setWant] = useState<"fires" | "passes" | null>(null);
 
   if (!simple.started) {
-    return <StartCards allFields={allFields} simple={simple} />;
+    const presets = getGuardPresets(allFields);
+    const hasField = allFields.some(isGuardConditionField);
+    const cards = CARDS.filter((card) => {
+      const preset = presets.find((item) => item.id === card.id);
+      if (!preset) return false;
+      if (card.id === "approval-path") return preset.draft.statusFieldId !== "";
+      if (card.id === "require-field-when") return hasField;
+      return preset.draft.conditions[0]?.leftFieldId !== "";
+    });
+    return (
+      <StartCards
+        question="What should this check do?"
+        cards={cards}
+        blankHint="Build the check yourself."
+        onSelect={simple.onStart}
+      />
+    );
   }
 
   const condition = conditions[0];
@@ -568,25 +539,12 @@ export function GuardSimpleBody(
         </MoreOptions>
 
         {staleConflict ? (
-          <div
-            role="alert"
-            className="bg-warn-tint flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
-          >
-            <span>
-              Someone changed this check. Reload it to see their version.
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 xl:min-h-8"
-              pending={reloading}
-              pendingLabel="Reloading…"
-              onClick={onReloadGuard}
-            >
-              Reload check
-            </Button>
-          </div>
+          <StaleConflictNotice
+            message="Someone changed this check. Reload it to see their version."
+            reloadLabel="Reload check"
+            reloading={reloading}
+            onReload={onReloadGuard}
+          />
         ) : null}
         {formError ? (
           <FieldErrorText>

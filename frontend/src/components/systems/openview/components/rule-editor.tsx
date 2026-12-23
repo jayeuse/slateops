@@ -13,7 +13,6 @@ import { useQuery } from "@tanstack/react-query";
 import { FieldErrorText } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { useErrorText } from "@/lib/use-error-text";
 import { Input } from "@/components/ui/input";
@@ -74,10 +73,11 @@ import {
   type TemplateValidationResult,
 } from "../domain/rule-words";
 import {
-  AutomationSheet,
-  AutomationSheetFrame,
-  useAutomationSheetPresence,
-} from "./automation-sheet";
+  AutomationEditorShell,
+  StaleConflictNotice,
+  useAutomationEditorSheet,
+} from "./automation-editor-shell";
+import { AutomationSheetFrame } from "./automation-sheet";
 import { ConditionRows, ConditionValueInput } from "./condition-rows";
 import { SentencePartsText } from "./guard-message-preview";
 import {
@@ -910,25 +910,12 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
       </div>
 
       {staleConflict ? (
-        <div
-          role="alert"
-          className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
-        >
-          <span>
-            Someone changed this workflow. Reload it to see their version.
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 xl:min-h-8"
-            pending={reloading}
-            pendingLabel="Reloading…"
-            onClick={onReloadRule}
-          >
-            Reload workflow
-          </Button>
-        </div>
+        <StaleConflictNotice
+          message="Someone changed this workflow. Reload it to see their version."
+          reloadLabel="Reload workflow"
+          reloading={reloading}
+          onReload={onReloadRule}
+        />
       ) : null}
 
       {formError ? (
@@ -1030,13 +1017,6 @@ export function RuleEditor({
 
   const focusNameInput = () =>
     nameContainerRef.current?.querySelector<HTMLInputElement>("input") ?? null;
-
-  const {
-    open: sheetOpen,
-    closing,
-    requestClose: closeSheet,
-    onOpenChangeComplete,
-  } = useAutomationSheetPresence(onClose);
 
   const targetsQuery = useQuery(
     ruleTargetsOptions(moduleId, targetsProp === undefined),
@@ -1144,7 +1124,6 @@ export function RuleEditor({
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
   const clearErrors = () => {
     setNameError(null);
@@ -1160,6 +1139,8 @@ export function RuleEditor({
   const isDirty =
     enabled !== baseline.enabled ||
     JSON.stringify(draft) !== JSON.stringify(baseline.draft);
+
+  const sheet = useAutomationEditorSheet({ isDirty, saving, onClose });
 
   const showExamples =
     mode === "create" && !presetApplied && !isDirty && draft.name.trim() === "";
@@ -1202,15 +1183,6 @@ export function RuleEditor({
     clearErrors();
     setPresetApplied(false);
     setStarted(false);
-  };
-
-  const requestClose = () => {
-    if (saving || confirmDiscardOpen || closing) return;
-    if (isDirty) {
-      setConfirmDiscardOpen(true);
-      return;
-    }
-    closeSheet();
   };
 
   const focusValidationTarget = (target: RuleDraftValidationTarget) => {
@@ -1314,15 +1286,14 @@ export function RuleEditor({
       const fresh =
         (await onReloadRule?.()) ?? (await getModuleAutomation(activeRule.id));
       if (fresh) {
+        const nextDraft = ruleDraftFromAutomation(fresh, {
+          moduleId,
+          fields: allFields,
+          links,
+          linkedFieldsByModule,
+        });
         setLoadedRule(fresh);
-        setDraft(
-          ruleDraftFromAutomation(fresh, {
-            moduleId,
-            fields: allFields,
-            links,
-            linkedFieldsByModule,
-          }),
-        );
+        setDraft(nextDraft);
         setEnabled(fresh.enabled);
       }
       setStaleConflict(false);
@@ -1334,7 +1305,7 @@ export function RuleEditor({
   };
 
   const submit = async () => {
-    if (submitLock.current || saving || closing) return;
+    if (submitLock.current || saving || sheet.closing) return;
     clearErrors();
     setStaleConflict(false);
 
@@ -1371,7 +1342,7 @@ export function RuleEditor({
           ...built.payload,
         });
         onSaved(created, "create");
-        closeSheet();
+        sheet.closeSheet();
         return;
       }
 
@@ -1391,7 +1362,7 @@ export function RuleEditor({
         enabled: activeRule.repair ? false : enabled,
       });
       onSaved(updated, "edit");
-      closeSheet();
+      sheet.closeSheet();
     } catch (error) {
       const refusal = getModuleAutomationRefusal(error);
       if (refusal?.kind === "edition_required") {
@@ -1478,95 +1449,77 @@ export function RuleEditor({
   );
 
   return (
-    <>
-      <AutomationSheet
-        open={sheetOpen}
-        wide
-        dismissible={!saving && !confirmDiscardOpen && !closing}
-        onOpenChange={(open) => {
-          if (!open) requestClose();
+    <AutomationEditorShell
+      sheet={sheet}
+      discardDescription="Your unsaved changes to this workflow will be lost."
+      initialFocus={initialFocus}
+      finalFocus={returnFocus}
+    >
+      <RuleEditorBody
+        simple={{
+          started,
+          onStart: startFromCard,
+          onStartOver: mode === "create" ? startOver : undefined,
+          sampleRows: sample.rows,
+          sampleLive: sample.live,
         }}
-        onOpenChangeComplete={onOpenChangeComplete}
-        initialFocus={initialFocus}
-        finalFocus={returnFocus}
-      >
-        <RuleEditorBody
-          simple={{
-            started,
-            onStart: startFromCard,
-            onStartOver: mode === "create" ? startOver : undefined,
-            sampleRows: sample.rows,
-            sampleLive: sample.live,
-          }}
-          mode={mode}
-          moduleId={moduleId}
-          moduleName={moduleName}
-          departmentId={departmentId}
-          titleText={titleText}
-          descriptionText={descriptionText}
-          draft={draft}
-          onDraftChange={(nextDraft) => {
-            setDraft(nextDraft);
-            clearErrors();
-          }}
-          enabled={enabled}
-          onEnabledChange={setEnabled}
-          allFields={allFields}
-          linkedOperands={linkedOperands}
-          targets={targets}
-          targetsLoading={targetsLoading}
-          targetsError={targetsError}
-          onRetryTargets={retryTargets}
-          ownTemplateChips={templateChips.own}
-          linkedTemplateChips={templateChips.linked}
-          validateTemplate={validateTemplate}
-          links={links}
-          linkedFieldsByModule={linkedFieldsByModule}
-          nameError={nameError}
-          whenFieldError={whenFieldError}
-          whenConditionError={whenConditionError}
-          whenOffsetError={whenOffsetError}
-          whenScheduleError={whenScheduleError}
-          conditionsError={conditionsError}
-          actionErrors={actionErrors}
-          formError={formError?.message ?? null}
-          formErrorReference={formError?.reference}
-          repairMessage={repairMessage}
-          onFocusBrokenPart={
-            repairTarget ? () => focusValidationTarget(repairTarget) : undefined
-          }
-          staleConflict={staleConflict}
-          reloading={reloading}
-          onReloadRule={() => void handleReloadRule()}
-          saving={saving}
-          onCancel={requestClose}
-          onSubmit={() => void submit()}
-          showExamples={showExamples}
-          onApplyExample={handleApplyExample}
-          region={region}
-          tryPanel={tryPanel}
-          nameContainerRef={nameContainerRef}
-          whenFieldRef={whenFieldRef}
-          whenConditionRef={whenConditionRef}
-          whenOffsetRef={whenOffsetRef}
-          whenScheduleRef={whenScheduleRef}
-          firstConditionFieldRef={firstConditionFieldRef}
-          firstActionRef={(node) => {
-            firstActionElRef.current = node;
-          }}
-        />
-      </AutomationSheet>
-
-      <DiscardChangesDialog
-        open={confirmDiscardOpen}
-        title="Discard changes?"
-        description="Your unsaved changes to this workflow will be lost."
-        onKeep={() => setConfirmDiscardOpen(false)}
-        onDiscard={() => {
-          setConfirmDiscardOpen(false);
-          closeSheet();
+        mode={mode}
+        moduleId={moduleId}
+        moduleName={moduleName}
+        departmentId={departmentId}
+        titleText={titleText}
+        descriptionText={descriptionText}
+        draft={draft}
+        onDraftChange={(nextDraft) => {
+          setDraft(nextDraft);
+          clearErrors();
+        }}
+        enabled={enabled}
+        onEnabledChange={setEnabled}
+        allFields={allFields}
+        linkedOperands={linkedOperands}
+        targets={targets}
+        targetsLoading={targetsLoading}
+        targetsError={targetsError}
+        onRetryTargets={retryTargets}
+        ownTemplateChips={templateChips.own}
+        linkedTemplateChips={templateChips.linked}
+        validateTemplate={validateTemplate}
+        links={links}
+        linkedFieldsByModule={linkedFieldsByModule}
+        nameError={nameError}
+        whenFieldError={whenFieldError}
+        whenConditionError={whenConditionError}
+        whenOffsetError={whenOffsetError}
+        whenScheduleError={whenScheduleError}
+        conditionsError={conditionsError}
+        actionErrors={actionErrors}
+        formError={formError?.message ?? null}
+        formErrorReference={formError?.reference}
+        repairMessage={repairMessage}
+        onFocusBrokenPart={
+          repairTarget ? () => focusValidationTarget(repairTarget) : undefined
+        }
+        staleConflict={staleConflict}
+        reloading={reloading}
+        onReloadRule={() => void handleReloadRule()}
+        saving={saving}
+        onCancel={sheet.requestClose}
+        onSubmit={() => void submit()}
+        showExamples={showExamples}
+        onApplyExample={handleApplyExample}
+        region={region}
+        tryPanel={tryPanel}
+        nameContainerRef={nameContainerRef}
+        whenFieldRef={whenFieldRef}
+        whenConditionRef={whenConditionRef}
+        whenOffsetRef={whenOffsetRef}
+        whenScheduleRef={whenScheduleRef}
+        firstConditionFieldRef={firstConditionFieldRef}
+        firstActionRef={(node) => {
+          firstActionElRef.current = node;
         }}
       />
-    </>
+    </AutomationEditorShell>
   );
 }

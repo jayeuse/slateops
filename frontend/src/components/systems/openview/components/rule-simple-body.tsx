@@ -27,12 +27,14 @@ import { openViewEffectiveFieldType } from "../domain/record-display";
 import { getRulePresets, type RulePresetId } from "../domain/rule-presets";
 import { draftWithWhenField } from "../domain/rule-simple";
 import { timeBasedFieldIds } from "../domain/rule-words";
+import { StaleConflictNotice } from "./automation-editor-shell";
 import { BuilderBlock, MoreOptions, StartOverButton } from "./builder-blocks";
 import { ConditionRows, ConditionValueInput } from "./condition-rows";
 import type { RuleEditorBodyProps } from "./rule-editor";
 import { RuleActionsBlock } from "./rule-actions-block";
 import { RuleWhenTime } from "./rule-when-time";
 import { SampleRecord } from "./sample-record";
+import { StartCards } from "./start-cards";
 
 /** What the plain Workflow builder needs beyond the full form's props. */
 export type RuleSimpleOptions = {
@@ -72,48 +74,6 @@ const CARD_HINTS: Record<RulePresetId, string> = {
   "create-linked-on-approved": "Add a record in another module.",
   "set-field-before-date": "Change a field ahead of a date.",
 };
-
-function StartCards({
-  allFields,
-  targets,
-  simple,
-}: Pick<RuleEditorBodyProps, "allFields" | "targets"> & {
-  simple: RuleSimpleOptions;
-}) {
-  const presets = getRulePresets({ fields: allFields, targets });
-  const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring flex min-h-16 flex-col items-start gap-1 rounded-container border p-3 text-left focus-visible:outline-2";
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium">What should this workflow do?</p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {presets.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            className={cn(cardClass, "bg-popover shadow-xs")}
-            onClick={() => simple.onStart(preset.id)}
-          >
-            <span className="text-sm font-semibold">{preset.label}</span>
-            <span className="text-muted-foreground text-xs">
-              {CARD_HINTS[preset.id]}
-            </span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className={cn(cardClass, "bg-popover border-dashed shadow-xs")}
-          onClick={() => simple.onStart("blank")}
-        >
-          <span className="text-sm font-semibold">Start blank</span>
-          <span className="text-muted-foreground text-xs">
-            Build the workflow yourself.
-          </span>
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /**
  * The plain Workflow builder: a When block, an optional If block and a Then
@@ -162,8 +122,20 @@ export function RuleSimpleBody(
   const [conditionsOpen, setConditionsOpen] = useState(false);
 
   if (!simple.started) {
+    const cards = getRulePresets({ fields: allFields, targets }).map(
+      (preset) => ({
+        id: preset.id,
+        title: preset.label,
+        hint: CARD_HINTS[preset.id],
+      }),
+    );
     return (
-      <StartCards allFields={allFields} targets={targets} simple={simple} />
+      <StartCards
+        question="What should this workflow do?"
+        cards={cards}
+        blankHint="Build the workflow yourself."
+        onSelect={simple.onStart}
+      />
     );
   }
 
@@ -517,25 +489,12 @@ export function RuleSimpleBody(
         </MoreOptions>
 
         {staleConflict ? (
-          <div
-            role="alert"
-            className="bg-warn-tint flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
-          >
-            <span>
-              Someone changed this workflow. Reload it to see their version.
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 xl:min-h-8"
-              pending={reloading}
-              pendingLabel="Reloading…"
-              onClick={onReloadRule}
-            >
-              Reload workflow
-            </Button>
-          </div>
+          <StaleConflictNotice
+            message="Someone changed this workflow. Reload it to see their version."
+            reloadLabel="Reload workflow"
+            reloading={reloading}
+            onReload={onReloadRule}
+          />
         ) : null}
         {formError ? (
           <FieldErrorText>
