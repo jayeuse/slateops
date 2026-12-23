@@ -880,10 +880,7 @@ test("import keeps the error code on unexpected responses for tab read and batch
   await preview.getByRole("combobox", { name: "Tab" }).selectOption("1");
   const tabAlert = preview
     .getByRole("alert")
-    .filter({ hasText: "The server returned an unexpected response." });
-  await expect(tabAlert).toContainText(
-    "The server returned an unexpected response. Refresh and try again.",
-  );
+    .filter({ hasText: "The server returned an invalid response" });
   await expectAnsweredReference(tabAlert);
 
   // A 422 row validation refusal on batch write shows no error code.

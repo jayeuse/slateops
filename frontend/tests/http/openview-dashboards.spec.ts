@@ -1475,7 +1475,7 @@ test("reopening the archive dialog clears an error from an earlier attempt", asy
 }) => {
   const requestId = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";
   await installDashboardApi(page, { identity: manager });
-  await page.route(`**/api/dashboards/${ids.home}`, (route) =>
+  await page.route(`**/api/dashboards/${ids.home}?*`, (route) =>
     route.request().method() === "DELETE"
       ? route.fulfill({
           status: 500,
