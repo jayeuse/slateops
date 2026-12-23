@@ -215,7 +215,7 @@ test("a history refusal conceals copied conversation content until a fresh read 
       page.getByText("Live message 59", { exact: true }),
     ).toHaveCount(0);
     server.refuseHistory(false);
-    await page.getByRole("button", { name: /^Try again/ }).click();
+    await page.getByRole("button", { name: "Try again: history" }).click();
     await expect(
       page.getByText("Live message 61", { exact: true }),
     ).toBeVisible();

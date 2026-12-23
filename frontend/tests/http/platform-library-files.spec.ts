@@ -1201,7 +1201,7 @@ test("Library files: department list contract violations reveal no foreign data 
   await page
     .getByRole("button", {
       name: "Try again",
-      description: /\bfiles\b/i,
+      description: /invalid attachment response/,
       exact: true,
     })
     .click();
