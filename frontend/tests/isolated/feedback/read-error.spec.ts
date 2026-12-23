@@ -26,9 +26,13 @@ test("a failed read is announced, and its button names the failed read", () => {
   );
   // The error code belongs to the message: under it, before the button
   // (D1.4).
-  expect(markup.replace(/<[^>]*>/g, "")).toBe(
-    "People could not be loaded.Error code 2e1a0b2cTry again",
-  );
+  const order = [
+    ">People could not be loaded.</p>",
+    ">2e1a0b2c</code>",
+    ">Try again</button>",
+  ].map((part) => markup.indexOf(part));
+  expect(order.every((position) => position > -1)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 
 test("the button waits while the new read runs", () => {

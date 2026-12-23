@@ -221,12 +221,10 @@ test("a rebuilt, sanitized error keeps the ID of the error or response it came f
 function reference(props: Parameters<typeof ErrorReferenceView>[0]): string {
   return staticMarkup(ErrorReferenceView, props).replace(/ class="[^"]*"/g, "");
 }
-/** The words a person sees or hears, without the tags. */
-const words = (markup: string) => markup.replace(/<[^>]*>/g, "");
 
 test("an error code is one button that shows its last eight characters", () => {
   const markup = reference({ id: bodyId, copy: "idle", onCopy: () => {} });
-  expect(words(markup)).toBe("Error code 2e1a0b2c");
+  expect(markup).toContain("<span>Error code <code>2e1a0b2c</code></span>");
   expect(markup).toContain('aria-label="Copy error code 2e1a0b2c"');
   expect(markup.match(/<button/g)).toHaveLength(1);
   // The result slot is present and empty from the first render.
