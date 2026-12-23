@@ -1,6 +1,6 @@
 "use client";
 
-import { isEditionRefusal } from "@/lib/api-errors";
+import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
 import {
   useEffect,
   useId,
@@ -303,7 +303,8 @@ export default function SheetImportDialog({
     signature: string;
     map: Map<string, KeyResult>;
   } | null>(null);
-  const [matchFailed, setMatchFailed] = useState(false);
+  const [matchError, setMatchError] = useState<unknown>(null);
+  const matchFailed = matchError !== null;
   const [matchTry, setMatchTry] = useState(0);
   const [progress, setProgress] = useState<{
     done: number;
@@ -518,7 +519,7 @@ export default function SheetImportDialog({
 
   // Keys are matched in chunks of 2,000, one request after another (route 22).
   useEffect(() => {
-    setMatchFailed(false);
+    setMatchError(null);
     // A file past the row limit is never matched (F7-S1).
     if (
       linkIndex < 0 ||
@@ -541,8 +542,8 @@ export default function SheetImportDialog({
           for (const [key, result] of answer) map.set(key, result);
         }
         if (!controller.signal.aborted) setFound({ signature, map });
-      } catch {
-        if (!controller.signal.aborted) setMatchFailed(true);
+      } catch (error) {
+        if (!controller.signal.aborted) setMatchError(error);
       }
     })();
     return () => controller.abort();
@@ -1027,6 +1028,7 @@ export default function SheetImportDialog({
               {calendar.isError ? (
                 <ReadError
                   message="The organization’s settings could not be read."
+                  reference={apiErrorReference(calendar.error)}
                   onRetry={() => void calendar.refetch()}
                 />
               ) : null}
@@ -1051,6 +1053,7 @@ export default function SheetImportDialog({
                   {!existing && catalog.failed ? (
                     <ReadError
                       message="The modules could not be listed."
+                      reference={catalog.reference}
                       onRetry={catalog.retry}
                     />
                   ) : null}
@@ -1225,11 +1228,13 @@ export default function SheetImportDialog({
                   {fieldsFailed ? (
                     <ReadError
                       message={`The fields of ${linkModuleOf?.name ?? "the module"} could not be read.`}
+                      reference={apiErrorReference(fields.error)}
                       onRetry={() => void fields.refetch()}
                     />
                   ) : matchFailed ? (
                     <ReadError
                       message="The rows could not be matched."
+                      reference={apiErrorReference(matchError)}
                       onRetry={() => setMatchTry((value) => value + 1)}
                     />
                   ) : matching ? (

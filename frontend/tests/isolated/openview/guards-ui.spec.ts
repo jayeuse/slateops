@@ -526,6 +526,7 @@ test("AC-U12-4 RecordGuardWarnings and LiveRecordInspector show status warnings 
     record,
     recordLoading: false,
     recordError: "",
+    recordErrorReference: undefined,
     inspectionLoading: false,
     inspectionError: "",
     fields: [budgetField, remainingField],

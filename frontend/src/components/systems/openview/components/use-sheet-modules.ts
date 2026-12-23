@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { apiErrorReference } from "@/lib/api-errors";
 import {
   catalogFirstPageOptions,
   departmentsOptions,
@@ -21,6 +22,8 @@ export function useSheetModules(): {
   modules: SheetModule[];
   loading: boolean;
   failed: boolean;
+  /** The failed request's ID, for the error code. */
+  reference: string | undefined;
   retry: () => void;
 } {
   const catalog = useQuery(catalogFirstPageOptions());
@@ -40,6 +43,7 @@ export function useSheetModules(): {
     modules,
     loading: catalog.isPending || departments.isPending,
     failed: catalog.isError,
+    reference: apiErrorReference(catalog.error),
     retry: () => {
       void catalog.refetch();
       void departments.refetch();

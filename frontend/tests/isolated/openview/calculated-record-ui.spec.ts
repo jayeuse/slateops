@@ -112,6 +112,7 @@ function renderInspector(
     record,
     recordLoading: false,
     recordError: "",
+    recordErrorReference: undefined,
     inspectionLoading: false,
     inspectionError: "",
     fields,

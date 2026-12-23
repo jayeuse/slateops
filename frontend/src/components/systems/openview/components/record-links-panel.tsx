@@ -10,7 +10,7 @@ import {
   useMemo,
 } from "react";
 import { ApiError } from "@/lib/api";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { recordSaveErrorMessage } from "../adapters/guards-api";
 import type {
   OpenViewDataSource,
@@ -1383,6 +1383,7 @@ export function RecordLinksPanel({
       <ReadError
         className="my-4"
         message="Linked records could not be loaded."
+        reference={apiErrorReference(fields.error ?? links.error)}
         onRetry={() => {
           void fields.refetch();
           void links.refetch();

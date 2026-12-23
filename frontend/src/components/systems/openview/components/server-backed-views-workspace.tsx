@@ -5291,6 +5291,7 @@ export default function ServerBackedViewsWorkspace({
                         record={linkedRecord}
                         recordLoading={linkedRecordLoading}
                         recordError={ordinaryRecordPage?.error ?? ""}
+                        recordErrorReference={ordinaryRecordPage?.reference}
                         inspectionLoading={inspectionLoading}
                         inspectionError={inspectionError}
                         fields={queriedFields}

@@ -124,6 +124,8 @@ type LiveRecordInspectorProps = {
   record: OpenViewRecord | null;
   recordLoading: boolean;
   recordError: string;
+  /** The failed request's ID, for the error code. */
+  recordErrorReference: string | undefined;
   inspectionLoading: boolean;
   inspectionError: string;
   fields: readonly OpenViewDataSourceField[];
@@ -251,6 +253,7 @@ export function LiveRecordInspector({
   record,
   recordLoading,
   recordError,
+  recordErrorReference,
   inspectionLoading,
   inspectionError,
   fields,
@@ -523,6 +526,7 @@ export function LiveRecordInspector({
         <ReadError
           className="mx-5 my-4"
           message={recordError}
+          reference={recordErrorReference}
           onRetry={onRetryRecord}
         />
       ) : recordLoading ? (
