@@ -102,10 +102,10 @@ import type { RecordInPlaceStatus } from "../domain/record-inplace-change";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Button } from "@/components/ui/button";
 import {
-  AccessToolbar,
+  ListToolbar,
   FilterSelect,
   type FilterChip,
-} from "@/components/systems/access/components/access-toolbar";
+} from "@/components/systems/shared/components/list-toolbar";
 import { LayoutMenu } from "./layout-menu";
 import { QuickFilter, useQuickFilterCounts } from "./quick-filter";
 import {
@@ -172,7 +172,7 @@ import {
   recordUpdatedDate,
   type RecordInspectionContext,
   type RecordInspectionPage,
-} from "@/components/systems/shared/components/record-sheet";
+} from "./record-sheet";
 import {
   LiveRecordResults,
   useNarrowScreen,
@@ -4634,7 +4634,7 @@ export default function ServerBackedViewsWorkspace({
                             : "invisible"),
                       )}
                     >
-                      <AccessToolbar
+                      <ListToolbar
                         searchLabel={`Search ${moduleName}`}
                         searchId={SEARCH_ID}
                         placeholder={`Search ${moduleName.toLowerCase()}`}
@@ -4779,7 +4779,7 @@ export default function ServerBackedViewsWorkspace({
                             }))
                           }
                         />
-                      </AccessToolbar>
+                      </ListToolbar>
                     </div>
                   </div>
 

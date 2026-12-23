@@ -6,7 +6,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { referenceField } from "@/lib/reference-search";
 
-import { filterRowClassName } from "./access-toolbar";
+import { filterRowClassName } from "./list-toolbar";
 
 /**
  * The Reference filter of Audit and Security events (D7-C1, D13 item 3): the

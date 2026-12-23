@@ -13,7 +13,7 @@ import {
   referenceableSaveError,
 } from "../adapters/guards-api";
 import { createOpenViewRecord } from "../adapters/records-api";
-import { RecordGuardWarnings } from "../../shared/components/record-sheet";
+import { RecordGuardWarnings } from "./record-sheet";
 import { createStartingValues } from "../domain/create-starting-values";
 import {
   encodeRecordForm,

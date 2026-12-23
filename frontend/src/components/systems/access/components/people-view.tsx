@@ -46,7 +46,7 @@ import {
 } from "../helpers/people";
 import type { AccessDirectoryUser } from "../state/api";
 import { AccessHeaderActions } from "./access-header-actions";
-import { AccessToolbar } from "./access-toolbar";
+import { ListToolbar } from "../../shared/components/list-toolbar";
 import { PeopleTableSkeleton } from "./table-skeleton";
 import { hasKeptInvitation, InvitePersonDialog } from "./invite-person-dialog";
 import {
@@ -77,7 +77,7 @@ import {
   openRowClassName,
   RowOpenButton,
   tintRowClassName,
-} from "./row-open-button";
+} from "../../shared/components/row-open-button";
 import { PersonAvatar } from "@/components/person-avatar";
 import { apiErrorReference } from "@/lib/api-errors";
 import { listTotalText } from "@/lib/list-pagination";
@@ -424,7 +424,7 @@ export function PeopleView() {
           </>
         )}
       </AccessHeaderActions>
-      <AccessToolbar
+      <ListToolbar
         searchLabel="Search people"
         searchId={searchId}
         placeholder="Name, email, or job title"
@@ -459,7 +459,7 @@ export function PeopleView() {
           departments={departmentFilter}
           onChange={changeFilters}
         />
-      </AccessToolbar>
+      </ListToolbar>
 
       <LoadingRegion
         loading={loading}

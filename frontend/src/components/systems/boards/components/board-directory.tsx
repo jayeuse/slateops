@@ -32,7 +32,7 @@ import {
   companyBoardHref,
   projectBoardHref,
 } from "@/components/boards-navigation-model";
-import { tintRowClassName } from "@/components/systems/access/components/row-open-button";
+import { tintRowClassName } from "@/components/systems/shared/components/row-open-button";
 import { cn } from "@/lib/utils";
 import { BoardLevelChip } from "./board-page-header";
 import { DirectoryRowsSkeleton } from "./board-loading-skeletons";

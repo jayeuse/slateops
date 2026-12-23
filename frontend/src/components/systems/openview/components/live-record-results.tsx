@@ -48,7 +48,7 @@ import {
   openRowClassName,
   RowOpenButton,
   tintRowClassName,
-} from "@/components/systems/access/components/row-open-button";
+} from "@/components/systems/shared/components/row-open-button";
 
 const headClassName = "text-muted-foreground h-9 px-4 text-xs font-medium";
 /**

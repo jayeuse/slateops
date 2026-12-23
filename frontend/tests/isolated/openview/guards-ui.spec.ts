@@ -14,7 +14,7 @@ import { ModuleAutomations } from "../../../src/components/systems/openview/comp
 import {
   LiveRecordInspector,
   RecordGuardWarnings,
-} from "../../../src/components/systems/shared/components/record-sheet";
+} from "../../../src/components/systems/openview/components/record-sheet";
 import { staticMarkup, markupText } from "../sandbox/static-markup";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";

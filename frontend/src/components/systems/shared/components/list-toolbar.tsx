@@ -69,7 +69,7 @@ type ToolbarSort<T extends string> =
     }
   | { sort?: never; sortOptions?: never; onSortChange?: never };
 
-type AccessToolbarProps<T extends string> = ToolbarSearch &
+type ListToolbarProps<T extends string> = ToolbarSearch &
   ToolbarSort<T> & {
     searchLabel: string;
     /** The search box's id, so a view can return focus to it. */
@@ -299,13 +299,13 @@ export function FilterChips({
 }
 
 /**
- * The toolbar of the Access tables (People, Groups, Sessions): one flat row
+ * The toolbar of a list or a table, in Access, Manage and OpenView: one flat row
  * of search, quick filters, a quiet Filters button and Sort, with the view's
  * actions at the end, then the active filters as chips. Filters opens a
  * popover anchored to its button (a bottom sheet on a phone) whose rows
  * apply as they are chosen; each view owns its filter state.
  */
-export function AccessToolbar<T extends string>({
+export function ListToolbar<T extends string>({
   searchLabel,
   searchId,
   placeholder,
@@ -329,7 +329,7 @@ export function AccessToolbar<T extends string>({
   children,
   filtersOpen,
   onFiltersOpenChange,
-}: AccessToolbarProps<T>) {
+}: ListToolbarProps<T>) {
   const id = useId();
   const [ownOpen, setOwnOpen] = useState(false);
   const open = filtersOpen ?? ownOpen;

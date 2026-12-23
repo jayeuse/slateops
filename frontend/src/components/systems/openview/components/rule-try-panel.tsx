@@ -12,7 +12,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { recordTitle } from "@/components/systems/shared/components/record-sheet";
+import { recordTitle } from "./record-sheet";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { ApiError } from "@/lib/api";
 import { searchOpenViewLinkTargets } from "../adapters/records-api";

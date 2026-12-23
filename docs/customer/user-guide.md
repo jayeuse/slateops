@@ -241,7 +241,7 @@ Caution: publish changes what all people in your organization see. Check the rev
 
 ## 3. OpenView: records, dashboards, reports, and sheets
 
-[Source: `frontend/src/components/systems/openview/components/` (mainly `module-page-switch.tsx`, `server-backed-views-workspace.tsx`, `record-create-dialog.tsx`, `record-details-controls.tsx`, `record-selection-bar.tsx`, `export-dialog.tsx`, `module-reports.tsx`, `report-detail.tsx`, `server-backed-dashboards.tsx`, `sheet-lists.tsx`, `my-sheets.tsx`, `sheet-header-actions.tsx`, `sheet-grid-view.tsx`, `sheet-column-form.tsx`, `sheet-share-dialog.tsx`), `frontend/src/components/systems/shared/components/record-sheet.tsx`, `frontend/src/components/systems/access/components/access-toolbar.tsx`]
+[Source: `frontend/src/components/systems/openview/components/` (mainly `module-page-switch.tsx`, `server-backed-views-workspace.tsx`, `record-create-dialog.tsx`, `record-details-controls.tsx`, `record-selection-bar.tsx`, `export-dialog.tsx`, `module-reports.tsx`, `report-detail.tsx`, `server-backed-dashboards.tsx`, `sheet-lists.tsx`, `my-sheets.tsx`, `sheet-header-actions.tsx`, `sheet-grid-view.tsx`, `sheet-column-form.tsx`, `sheet-share-dialog.tsx`), `frontend/src/components/systems/openview/components/record-sheet.tsx`, `frontend/src/components/systems/access/components/access-toolbar.tsx`]
 
 OpenView is the part of Slate Operations that shows your records. It has no row of its own in the sidebar. You open it through your department in **Departments**.
 

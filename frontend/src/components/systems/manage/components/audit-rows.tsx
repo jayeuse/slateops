@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import {
   openRowClassName,
   tintRowClassName,
-} from "../../access/components/row-open-button";
+} from "../../shared/components/row-open-button";
 import { PersonAvatar } from "@/components/person-avatar";
 import type { ManageAuditLog } from "../adapters/audit-api";
 import {

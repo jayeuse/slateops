@@ -42,7 +42,10 @@ import {
   type GroupSort,
 } from "../helpers/groups";
 import { AccessHeaderActions } from "./access-header-actions";
-import { AccessToolbar, FilterSelect } from "./access-toolbar";
+import {
+  ListToolbar,
+  FilterSelect,
+} from "../../shared/components/list-toolbar";
 import { GroupsTableSkeleton } from "./table-skeleton";
 import { CreateGroupDialog, hasKeptNewGroup } from "./create-group-dialog";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
@@ -55,7 +58,7 @@ import {
   openRowClassName,
   RowOpenButton,
   tintRowClassName,
-} from "./row-open-button";
+} from "../../shared/components/row-open-button";
 import { apiErrorReference } from "@/lib/api-errors";
 
 const sortOptions: readonly { value: GroupSort; label: string }[] = [
@@ -376,7 +379,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
           </Button>
         ) : null}
       </AccessHeaderActions>
-      <AccessToolbar
+      <ListToolbar
         searchLabel="Search groups"
         searchId={searchId}
         placeholder="Name or department"
@@ -409,7 +412,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
           options={gapOptions}
           onChange={(filter) => changeFilters({ filter })}
         />
-      </AccessToolbar>
+      </ListToolbar>
 
       <LoadingRegion
         loading={loading}

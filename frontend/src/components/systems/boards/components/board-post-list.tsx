@@ -13,12 +13,12 @@ import {
 import {
   FilterChips,
   type FilterChip,
-} from "@/components/systems/access/components/access-toolbar";
+} from "@/components/systems/shared/components/list-toolbar";
 import {
   RowOpenButton,
   openRowClassName,
   tintRowClassName,
-} from "@/components/systems/access/components/row-open-button";
+} from "@/components/systems/shared/components/row-open-button";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {

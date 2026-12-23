@@ -20,12 +20,12 @@ import type { AccessSecurityEventOutcome } from "../adapters/security-events-api
 import { eventLabels } from "../helpers/security-event-sentences";
 import type { usePeopleSearch } from "../hooks/use-people-search";
 import {
-  AccessToolbar,
+  ListToolbar,
   FilterRow,
   filterRowClassName,
   type FilterChip,
-} from "./access-toolbar";
-import { ReferenceFilter } from "./reference-filter";
+} from "../../shared/components/list-toolbar";
+import { ReferenceFilter } from "../../shared/components/reference-filter";
 import { outcomes } from "./security-event-facts";
 
 export const securityEventSorts = [
@@ -165,7 +165,7 @@ export function SecurityEventsToolbar({
     });
 
   return (
-    <AccessToolbar
+    <ListToolbar
       searchLabel="Search security events"
       placeholder="Search recorded events"
       searchMaxLength={200}
@@ -331,6 +331,6 @@ export function SecurityEventsToolbar({
         onApply={(reference) => onChange({ reference })}
         disabled={pending}
       />
-    </AccessToolbar>
+    </ListToolbar>
   );
 }

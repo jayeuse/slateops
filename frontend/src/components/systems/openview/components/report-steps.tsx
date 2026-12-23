@@ -3,7 +3,7 @@
 import { CalendarClock, ChevronRight, Files, FileText } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { tintRowClassName } from "@/components/systems/access/components/row-open-button";
+import { tintRowClassName } from "@/components/systems/shared/components/row-open-button";
 
 export type ReportStep = {
   /** "What it lists", "When it runs", "What you keep". */

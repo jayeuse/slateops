@@ -23,7 +23,7 @@ import {
   openRowClassName,
   RowOpenButton,
   tintRowClassName,
-} from "@/components/systems/access/components/row-open-button";
+} from "@/components/systems/shared/components/row-open-button";
 import { useOpenViewAccessDenied } from "../adapters/openview-access";
 import { isAuthorizationDenied } from "../adapters/openview-queries";
 import {

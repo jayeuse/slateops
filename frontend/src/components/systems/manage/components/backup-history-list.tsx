@@ -10,17 +10,17 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 import {
-  AccessToolbar,
+  ListToolbar,
   FilterSelect,
   type FilterChip,
-} from "../../access/components/access-toolbar";
+} from "../../shared/components/list-toolbar";
 import {
   backupStateLabels,
   type ManageBackupRun,
   type ManageBackupsRequest,
 } from "../adapters/backup-api";
 import { backupRunStatus } from "../domain/backup-rules";
-import { tintRowClassName } from "../../access/components/row-open-button";
+import { tintRowClassName } from "../../shared/components/row-open-button";
 import { StatusWord } from "@/components/ui/status-word";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { useBackupPause } from "./backup-pause-note";
@@ -160,7 +160,7 @@ export function BackupHistoryList({
         ) : null}
       </div>
       <div className="border-border grid min-w-0 gap-2 border-b p-3">
-        <AccessToolbar
+        <ListToolbar
           searchLabel="Search backups"
           placeholder="Search backup history..."
           query={request.search}
@@ -221,7 +221,7 @@ export function BackupHistoryList({
             options={INSTALLATION_OPTIONS}
             onChange={(installation) => onRequestChange({ installation })}
           />
-        </AccessToolbar>
+        </ListToolbar>
       </div>
 
       <div className="relative min-h-0 min-w-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">

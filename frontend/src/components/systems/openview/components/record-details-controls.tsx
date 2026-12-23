@@ -33,7 +33,7 @@ import {
   recordSaveErrorMessage,
   referenceableSaveError,
 } from "../adapters/guards-api";
-import { RecordGuardWarnings } from "../../shared/components/record-sheet";
+import { RecordGuardWarnings } from "./record-sheet";
 import {
   deleteOpenViewRecord,
   getOpenViewRecord,
