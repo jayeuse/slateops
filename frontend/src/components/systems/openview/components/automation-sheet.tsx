@@ -20,9 +20,9 @@ import { cn } from "@/lib/utils";
 export const AUTOMATION_SHEET_CONTENT_CLASS =
   "openview-ui slim-ui flex w-full max-w-none flex-col gap-0 overflow-hidden p-0 sm:w-[min(92vw,40rem)]";
 
-/** Shared fixed dimensions for Automations delete confirmation dialogs. */
+/** Shared width for Automations delete confirmation dialogs. */
 export const AUTOMATION_DELETE_DIALOG_CLASS =
-  "slim-ui flex min-h-48 w-[28rem] max-w-[calc(100vw-2rem)] flex-col";
+  "slim-ui flex w-[28rem] max-w-[calc(100vw-2rem)] flex-col";
 
 /**
  * Coordinates enter and exit slide transitions for conditionally-mounted
