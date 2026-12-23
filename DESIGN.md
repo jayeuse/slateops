@@ -717,7 +717,7 @@ Quiet and direct. A button is text first, with a 16px icon when it helps.
 Correct: `<DisabledReason stable reason={count ? null : "No changes to save."}><Button pending={saving} pendingLabel="Saving…">Save profile</Button></DisabledReason>`
 Wrong: `<Button disabled={saving || !count}>{saving ? "Saving…" : "Save"}</Button>` (the width jumps, the reason is hidden, and "Save" names no object).
 
-**The Confirmation Rules** (Human Owner, 2026-12-23). Every modal that asks before an action (`ui/alert-dialog.tsx`):
+**The Confirmation Rules** (Human Owner, 2026-12-23). Every modal that asks before an action. `ConfirmDialog` and `DiscardChangesDialog` (`ui/confirm-dialog.tsx`) own rules 3 to 5; a screen gives the words and the action. Only a question with content of its own (for example a one-time secret) uses `ui/alert-dialog.tsx`:
 
 1. **Title: verb and noun.** "Delete group?", "Archive stage?". The title does not hold the item's name.
 2. **Body: what changes.** The first sentence names the item and the result: "Night crew is deleted. Its 4 members lose the access it gave." A long name wraps.
@@ -725,6 +725,7 @@ Wrong: `<Button disabled={saving || !count}>{saving ? "Saving…" : "Save"}</But
 4. **Safe button first.** Cancel (or "Keep editing", "Stay") is ghost and takes the first focus. The action follows, and its label says what happens: "Delete group", never "OK" or "Yes".
 5. **An X at the top right.** It does what Cancel does, and it is off while the action runs. It is last in the tab order. A dialog on the shared dialog frame keeps its own named close.
 6. **Sentence case.** No capitals for effect in the title or on a button.
+7. **Slim buttons.** They are 32px from 1280px and 44px below it, on every page.
 
 Correct: title "Delete group?", body "Night crew is deleted. …", buttons "Cancel", "Delete group".
 Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "CANCEL" (nothing names the item, and the risky button comes first).

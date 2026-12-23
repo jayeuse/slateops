@@ -20,7 +20,7 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { DiscardChangesDialog } from "../../access/components/people-fields";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { backupScheduleLabels } from "../adapters/backup-api";
 import type { useManageMaintenance } from "../state/controller";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";

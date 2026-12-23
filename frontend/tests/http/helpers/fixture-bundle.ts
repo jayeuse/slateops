@@ -16,19 +16,20 @@ const load = createRequire(path.join(process.cwd(), "package.json"));
 const { webpack } = load("next/dist/compiled/webpack/webpack") as {
   webpack: Compile;
 };
-let fixtureBundle: Promise<string> | undefined;
+const fixtureBundles = new Map<string, Promise<string>>();
 
 // The existing stack supplies the compiler. This is a browser-only primitive
 // test fixture, with no product route, dependency, or application config.
-export function alertDialogFixtureBundle() {
-  fixtureBundle ??= compileFixture();
-  return fixtureBundle;
+export function fixtureBundle(name: `${string}-fixture.tsx`) {
+  const known = fixtureBundles.get(name);
+  if (known) return known;
+  const bundle = compileFixture(name);
+  fixtureBundles.set(name, bundle);
+  return bundle;
 }
 
-async function compileFixture() {
-  const directory = await mkdtemp(
-    path.join(tmpdir(), "slateops-alert-dialog-"),
-  );
+async function compileFixture(name: string) {
+  const directory = await mkdtemp(path.join(tmpdir(), "slateops-fixture-"));
   const loader = path.join(directory, "typescript-loader.cjs");
   await writeFile(
     loader,
@@ -43,10 +44,7 @@ module.exports = (source) => ts.transpileModule(source, { compilerOptions: {
         {
           mode: "development",
           context: process.cwd(),
-          entry: path.join(
-            process.cwd(),
-            "tests/http/helpers/alert-dialog-fixture.tsx",
-          ),
+          entry: path.join(process.cwd(), "tests/http/helpers", name),
           target: "web",
           devtool: false,
           output: { path: directory, filename: "fixture.js", publicPath: "" },

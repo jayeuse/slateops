@@ -20,6 +20,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   createBoard,
   type BoardManagementBoard,
@@ -30,7 +31,6 @@ import {
   validDraft,
   type BoardManagementDraft,
 } from "../domain/board-details";
-import { ConfirmAction } from "./ui";
 import { useErrorText } from "@/lib/use-error-text";
 
 const control = "min-h-11 xl:min-h-8";
@@ -191,11 +191,12 @@ export function BoardNewProjectDialog({
           </DialogFrameFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmAction
+      <ConfirmDialog
         open={discardOpen}
         title="Discard new board?"
         description="The name and description you typed will be lost."
-        action="Discard new board"
+        tone="destructive"
+        confirmLabel="Discard new board"
         onCancel={() => setDiscardOpen(false)}
         onConfirm={() => {
           setDiscardOpen(false);

@@ -33,6 +33,7 @@ import {
   linkTabsListClass,
   linkTabsTriggerClass,
 } from "@/components/ui/link-tabs";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
@@ -70,7 +71,7 @@ import {
   KanbanBoardSkeleton,
   PostsBoardSkeleton,
 } from "./board-loading-skeletons";
-import { BoardEmpty, ConfirmAction } from "./ui";
+import { BoardEmpty } from "./ui";
 import {
   BOARD_UNAVAILABLE,
   canonicalBoardUrl,
@@ -546,13 +547,16 @@ function ServerBackedBoardsContent() {
           onDraftStateChange={onMyCalendarDraftStateChange}
           regionClassName={boardsRegionClass}
         />
-        <ConfirmAction
+        <ConfirmDialog
           open={pendingNavigation !== null}
           title="Discard unsaved board changes?"
           description="Your unsaved event or post changes will be lost."
-          action="Discard changes"
-          disabled={currentDraftState?.pending ?? false}
-          disabledReason="Wait for the save to finish."
+          tone="destructive"
+          confirmLabel="Discard changes"
+          locked={currentDraftState?.pending ?? false}
+          disabledReason={
+            currentDraftState?.pending ? "Wait for the save to finish." : null
+          }
           onCancel={() => setPendingNavigation(null)}
           onConfirm={() => {
             const resume = pendingNavigation;
@@ -788,7 +792,7 @@ function ServerBackedBoardsContent() {
           </>
         )}
       </LoadingRegion>
-      <ConfirmAction
+      <ConfirmDialog
         open={pendingNavigation !== null}
         title="Discard unsaved board changes?"
         description={
@@ -796,9 +800,12 @@ function ServerBackedBoardsContent() {
             ? "Your staged date changes on the Gantt will be lost."
             : "Your unsaved event or post changes will be lost."
         }
-        action="Discard changes"
-        disabled={currentDraftState?.pending ?? false}
-        disabledReason="Wait for the save to finish."
+        tone="destructive"
+        confirmLabel="Discard changes"
+        locked={currentDraftState?.pending ?? false}
+        disabledReason={
+          currentDraftState?.pending ? "Wait for the save to finish." : null
+        }
         onCancel={() => setPendingNavigation(null)}
         onConfirm={() => {
           const resume = pendingNavigation;

@@ -15,6 +15,7 @@ import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidat
 import { PageHeader } from "@/components/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { reportDone, reportError } from "@/lib/feedback";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
@@ -62,7 +63,6 @@ import { useBoardEventEditor } from "../hooks/use-board-event-editor";
 import { useBoardEventLifecycle } from "../hooks/use-board-event-lifecycle";
 import { useCalendarPeriod } from "../hooks/use-calendar-period";
 import { canonicalBoardUrl } from "../hooks/use-server-boards";
-import { ConfirmAction } from "./ui";
 import {
   canEditBoardEvent,
   type BoardCalendarParams,
@@ -778,7 +778,7 @@ export function ServerBackedMyCalendar({
           refreshSources();
         }}
       />
-      <ConfirmAction
+      <ConfirmDialog
         open={sourceToRemove !== null}
         title="Remove record source?"
         description={
@@ -786,8 +786,8 @@ export function ServerBackedMyCalendar({
             ? `${sourceToRemove.moduleName} records by “${sourceToRemove.fieldName}” leave My calendar. The records do not change.`
             : ""
         }
-        action="Remove source"
-        disabled={removingSource}
+        tone="destructive"
+        confirmLabel="Remove source"
         pending={removingSource}
         pendingLabel="Removing…"
         onCancel={() => setSourceToRemove(null)}

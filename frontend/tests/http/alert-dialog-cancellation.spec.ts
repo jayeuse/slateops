@@ -1,5 +1,5 @@
 import { expect, test } from "./helpers/test";
-import { alertDialogFixtureBundle } from "./helpers/alert-dialog-bundle";
+import { fixtureBundle } from "./helpers/fixture-bundle";
 
 // Current product flows control their own open prop and do not exercise this
 // important generic primitive contract. Use its real DOM opener behavior.
@@ -7,7 +7,9 @@ test("an uncontrolled AlertDialog honors a caller-cancelled opening", async ({
   page,
 }) => {
   await page.setContent('<div id="fixture"></div>');
-  await page.addScriptTag({ content: await alertDialogFixtureBundle() });
+  await page.addScriptTag({
+    content: await fixtureBundle("alert-dialog-fixture.tsx"),
+  });
   await page
     .getByRole("button", { name: "Open confirmation", exact: true })
     .click();
@@ -32,7 +34,9 @@ test("an uncontrolled AlertDialog honors a caller-cancelled closing", async ({
   await page.evaluate(() => {
     document.body.dataset.initialOpen = "true";
   });
-  await page.addScriptTag({ content: await alertDialogFixtureBundle() });
+  await page.addScriptTag({
+    content: await fixtureBundle("alert-dialog-fixture.tsx"),
+  });
   const dialog = page.getByRole("alertdialog", {
     name: "Caller-controlled cancellation",
   });
