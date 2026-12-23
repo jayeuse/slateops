@@ -164,7 +164,7 @@ test("D7-C1: Events find an entry by the reference an error message shows", asyn
   const state = await mockSecurityEvents(page);
   await openFeed(page);
   const controls = await filters(page);
-  const field = controls.getByLabel("Reference", { exact: true });
+  const field = controls.getByLabel("Error code", { exact: true });
   await expect(field).toHaveAttribute("placeholder", "4f9c2e1a");
   // D13 item 3: typing shows no error and keeps the list; blur checks it,
   // and an invalid value is left out of the request (no 422).
@@ -174,7 +174,7 @@ test("D7-C1: Events find an entry by the reference an error message shows", asyn
   await field.blur();
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(controls).toContainText(
-    "Enter the 8 characters of a reference, or its full ID.",
+    "Enter the 8 characters of an error code, or its full ID.",
   );
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
   const fullId = "019A4C2E-7B1D-7C3E-9F00-4F9C2E1A0B2C";
@@ -189,7 +189,7 @@ test("D7-C1: Events find an entry by the reference an error message shows", asyn
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("group", { name: "Active filters" }),
-  ).toContainText(`Reference: ${fullId.toLowerCase()}`);
+  ).toContainText(`Error code: ${fullId.toLowerCase()}`);
 });
 
 test("security event personal display preserves UTC diagnostics and workspace filter bounds", async ({

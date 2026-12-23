@@ -412,7 +412,7 @@ test("D7-C1: Audit finds an entry by the reference an error message shows", asyn
     page.getByRole("table", { name: "Activity history table", exact: true }),
   ).toBeVisible();
   const filters = await openFilters(page);
-  const field = filters.getByLabel("Reference", { exact: true });
+  const field = filters.getByLabel("Error code", { exact: true });
   await expect(field).toHaveAttribute("placeholder", "4f9c2e1a");
   // D13 item 3: typing shows no error and changes nothing; Enter checks it.
   await field.fill("4F9C2E");
@@ -420,7 +420,7 @@ test("D7-C1: Audit finds an entry by the reference an error message shows", asyn
   await field.press("Enter");
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(filters).toContainText(
-    "Enter the 8 characters of a reference, or its full ID.",
+    "Enter the 8 characters of an error code, or its full ID.",
   );
   const before = api.requests.length;
   await field.fill("4F9C2E1A");
@@ -436,15 +436,15 @@ test("D7-C1: Audit finds an entry by the reference an error message shows", asyn
   ).not.toContain("4f9c2e");
   await page.keyboard.press("Escape");
   const chips = page.getByRole("group", { name: "Active filters" });
-  await expect(chips).toContainText("Reference: 4f9c2e1a");
+  await expect(chips).toContainText("Error code: 4f9c2e1a");
   await chips
-    .getByRole("button", { name: "Remove Reference filter", exact: true })
+    .getByRole("button", { name: "Remove Error code filter", exact: true })
     .click();
   // The unfiltered first page is still cached, so removing the chip reads
   // nothing new; the filter is gone from the field as well.
   await expect(chips).toHaveCount(0);
   await expect(
-    (await openFilters(page)).getByLabel("Reference", { exact: true }),
+    (await openFilters(page)).getByLabel("Error code", { exact: true }),
   ).toHaveValue("");
 });
 

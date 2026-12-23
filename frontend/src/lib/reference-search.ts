@@ -17,7 +17,7 @@ export function referenceSearch(input: string): {
     return { value, error: "" };
   return {
     value: "",
-    error: "Enter the 8 characters of a reference, or its full ID.",
+    error: "Enter the 8 characters of an error code, or its full ID.",
   };
 }
 
