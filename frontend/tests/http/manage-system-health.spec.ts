@@ -791,6 +791,12 @@ test("SP-C6, SP-C12: paging the last 30 days keeps pane 1 still, and the tab ord
     allWorking(d28Organization, oneWorkerNotSeen),
     periods,
   );
+  // The owner's link comes with the account, after the parts can show.
+  await expect(
+    page
+      .locator("[data-health-pane]")
+      .getByRole("link", { name: "Updates & licensing" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Check again" }).focus();
   const stops: (string | null)[] = [];
   for (let stop = 0; stop < 6; stop += 1) {
