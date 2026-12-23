@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 
 /**
  * The shell's question before a sign-out or an organization switch clears an
@@ -27,34 +19,17 @@ export function WorkspaceUncertainSaveDialog({
   onDiscard: () => void;
 }) {
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && onKeepEditing()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A change in Access may not have been saved. Leaving this page
-            discards it.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {discardFailed ? (
-          <p role="alert" className="text-destructive text-sm">
-            Your draft could not be cleared from this browser. Keep editing, or
-            try again.
-          </p>
-        ) : null}
-        <AlertDialogFooter>
-          <Button variant="ghost" className="min-h-11" onClick={onKeepEditing}>
-            Keep editing
-          </Button>
-          <Button
-            variant="destructive"
-            className="min-h-11"
-            onClick={onDiscard}
-          >
-            Discard changes
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <DiscardChangesDialog
+      open={open}
+      title="Discard unsaved changes?"
+      description="A change in Access may not have been saved. Leaving this page discards it."
+      error={
+        discardFailed
+          ? "Your draft could not be cleared from this browser. Keep editing, or try again."
+          : undefined
+      }
+      onKeep={onKeepEditing}
+      onDiscard={onDiscard}
+    />
   );
 }

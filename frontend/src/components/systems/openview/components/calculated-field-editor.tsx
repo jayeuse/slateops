@@ -15,14 +15,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1472,42 +1465,16 @@ export function CalculatedFieldEditor({
         />
       </AutomationSheet>
 
-      <AlertDialog
+      <DiscardChangesDialog
         open={confirmDiscardOpen}
-        onOpenChange={(open) => {
-          if (!open) setConfirmDiscardOpen(false);
+        title="Discard changes?"
+        description="Your unsaved changes to this calculation will be lost."
+        onKeep={() => setConfirmDiscardOpen(false)}
+        onDiscard={() => {
+          setConfirmDiscardOpen(false);
+          closeSheet();
         }}
-      >
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your unsaved changes to this calculation will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11 xl:min-h-9"
-              onClick={() => setConfirmDiscardOpen(false)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-11 xl:min-h-9"
-              onClick={() => {
-                setConfirmDiscardOpen(false);
-                closeSheet();
-              }}
-            >
-              Discard changes
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </>
   );
 }

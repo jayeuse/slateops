@@ -2,17 +2,10 @@
 
 import { useId } from "react";
 
-import { Alert } from "@/components/ui/alert";
 import { ErrorReference } from "@/components/ui/error-reference";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Dialog,
@@ -50,66 +43,32 @@ export function BoardEventLifecycleDialog({
   onConfirm: () => void;
 }) {
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      dismissible={!pending}
-      onOpenChange={(next) => {
-        if (!next && !pending) onCancel();
-      }}
-    >
-      <AlertDialogContent className="slim-ui">
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {target?.kind === "archive" ? "Archive event?" : "Restore event?"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {target?.kind === "archive"
-              ? `“${target.title}” leaves the calendar. A board manager can restore it.`
-              : `“${target?.title ?? "This event"}” returns to the calendar.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error ? (
-          <Alert variant="destructive" reference={reference}>
-            {error}
-          </Alert>
-        ) : null}
-        <AlertDialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 xl:min-h-8"
-            disabled={pending}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          <DisabledReason
-            stable
-            reason={
-              pending || canConfirm
-                ? null
-                : target?.kind === "archive"
-                  ? "This event changed, or you can no longer archive it."
-                  : "This event changed, or you can no longer restore it."
-            }
-          >
-            <Button
-              type="button"
-              variant={target?.kind === "archive" ? "destructive" : "default"}
-              className="min-h-11 xl:min-h-8"
-              disabled={!canConfirm}
-              pending={pending}
-              pendingLabel={
-                target?.kind === "archive" ? "Archiving…" : "Restoring…"
-              }
-              onClick={onConfirm}
-            >
-              {target?.kind === "archive" ? "Archive event" : "Restore event"}
-            </Button>
-          </DisabledReason>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title={target?.kind === "archive" ? "Archive event?" : "Restore event?"}
+      description={
+        target?.kind === "archive"
+          ? `“${target.title}” leaves the calendar. A board manager can restore it.`
+          : `“${target?.title ?? "This event"}” returns to the calendar.`
+      }
+      confirmLabel={
+        target?.kind === "archive" ? "Archive event" : "Restore event"
+      }
+      tone={target?.kind === "archive" ? "destructive" : "neutral"}
+      pending={pending}
+      pendingLabel={target?.kind === "archive" ? "Archiving…" : "Restoring…"}
+      disabledReason={
+        pending || canConfirm
+          ? null
+          : target?.kind === "archive"
+            ? "This event changed, or you can no longer archive it."
+            : "This event changed, or you can no longer restore it."
+      }
+      error={error ?? undefined}
+      errorReference={reference}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
   );
 }
 

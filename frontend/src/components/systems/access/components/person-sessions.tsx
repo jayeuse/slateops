@@ -5,16 +5,9 @@ import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { skeletonWidth } from "@/components/ui/skeleton-parts";
@@ -33,7 +26,6 @@ import {
   type AccessSession,
   type AccessUser,
 } from "../state/api";
-import { ActionError } from "./editor-conflicts";
 import { ReadError } from "./read-error";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
@@ -240,54 +232,37 @@ export function PersonSessions({
         </LoadingRegion>
       )}
 
-      <AlertDialog
+      <ConfirmDialog
         open={revoke !== null}
-        dismissible={!pending}
-        onOpenChange={(open) => !open && !pending && setRevoke(null)}
-      >
-        <AlertDialogContent className="access-ui slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {revoke?.kind === "one"
-                ? "Sign out session?"
-                : self
-                  ? "Sign out other sessions?"
-                  : "Sign out everywhere?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {revoke?.kind === "one"
-                ? `${deviceLabel(revoke.session)} will need to sign in again.`
-                : self
-                  ? "Your other devices will need to sign in again. This session stays signed in."
-                  : `Every device of ${personName(person)} will need to sign in again.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ActionError message={error} reference={errorFailure?.reference} />
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              disabled={pending}
-              onClick={() => setRevoke(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              pending={pending}
-              pendingLabel="Signing out…"
-              onClick={() => void confirm()}
-            >
-              {revoke?.kind === "one"
-                ? "Sign out session"
-                : self
-                  ? "Sign out other sessions"
-                  : "Sign out everywhere"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          revoke?.kind === "one"
+            ? "Sign out session?"
+            : self
+              ? "Sign out other sessions?"
+              : "Sign out everywhere?"
+        }
+        description={
+          revoke?.kind === "one"
+            ? `${deviceLabel(revoke.session)} will need to sign in again.`
+            : self
+              ? "Your other devices will need to sign in again. This session stays signed in."
+              : `Every device of ${personName(person)} will need to sign in again.`
+        }
+        confirmLabel={
+          revoke?.kind === "one"
+            ? "Sign out session"
+            : self
+              ? "Sign out other sessions"
+              : "Sign out everywhere"
+        }
+        tone="destructive"
+        pending={pending}
+        pendingLabel="Signing out…"
+        error={error}
+        errorReference={errorFailure?.reference}
+        onCancel={() => setRevoke(null)}
+        onConfirm={() => void confirm()}
+      />
     </section>
   );
 }

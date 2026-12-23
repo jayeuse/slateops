@@ -74,15 +74,8 @@ import { RecordFormFields } from "./record-form-fields";
 import { RecordInPlaceField } from "./record-inplace-field";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   DropdownMenu,
@@ -1095,54 +1088,29 @@ export function RecordDetailsControls({
           {inPlace ? inPlace.renderDetails(inPlaceValue) : children}
         </>
       )}
-      <AlertDialog
+      <ConfirmDialog
         open={confirmDelete}
-        dismissible={!busy}
-        onOpenChange={(open) => {
-          if (!busy) setConfirmDelete(open);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete record?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {recordName ? `“${recordName}”` : "This record"} moves to deleted
-              records, and its links are hidden. You can restore it later with
-              its values and links.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              disabled={busy}
-              onClick={() => setConfirmDelete(false)}
-            >
-              Cancel
-            </Button>
-            <DisabledReason
-              stable
-              reason={
-                busy && pending !== "delete"
-                  ? "Wait for the current action to finish."
-                  : null
-              }
-            >
-              <Button
-                type="button"
-                variant="destructive"
-                className="min-h-11"
-                pending={pending === "delete"}
-                pendingLabel="Deleting…"
-                onClick={() => void remove()}
-              >
-                Delete record
-              </Button>
-            </DisabledReason>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Delete record?"
+        description={
+          <>
+            {recordName ? `“${recordName}”` : "This record"} moves to deleted
+            records, and its links are hidden. You can restore it later with its
+            values and links.
+          </>
+        }
+        confirmLabel="Delete record"
+        tone="destructive"
+        pending={pending === "delete"}
+        pendingLabel="Deleting…"
+        locked={busy}
+        disabledReason={
+          busy && pending !== "delete"
+            ? "Wait for the current action to finish."
+            : null
+        }
+        onConfirm={() => void remove()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

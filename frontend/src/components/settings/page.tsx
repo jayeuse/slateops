@@ -10,15 +10,8 @@ import {
 import { useUserPreferences } from "@/components/theme-provider";
 import { useWorkspaceNavigationGuard } from "@/components/workspace-navigation-guard";
 import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import EmailChange from "./components/email-change";
 import { AppearanceSection } from "./components/appearance";
@@ -171,43 +164,17 @@ export default function AccountSettings() {
         </section>
         <SettingsPreview editor={editor} region={region} />
       </div>
-      <AlertDialog
+      <DiscardChangesDialog
         open={leaving !== null}
-        onOpenChange={(open) => {
-          if (!open) setLeaving(null);
+        title="Discard unsaved profile changes?"
+        description="Your unsaved profile edits will be lost."
+        onKeep={() => setLeaving(null)}
+        onDiscard={() => {
+          const resume = leaving;
+          setLeaving(null);
+          resume?.();
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Discard unsaved profile changes?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Your unsaved profile edits will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setLeaving(null)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => {
-                const resume = leaving;
-                setLeaving(null);
-                resume?.();
-              }}
-            >
-              Discard changes
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </SettingsFrame>
   );
 }

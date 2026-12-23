@@ -12,16 +12,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1130,56 +1123,32 @@ export function GroupEditor({
         onContinue={() => void continueAfterConflict()}
       />
 
-      <AlertDialog
+      <ConfirmDialog
         open={deleting}
-        dismissible={pending === null}
-        onOpenChange={(open) => !open && pending === null && setDeleting(false)}
-      >
-        <AlertDialogContent className="access-ui slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete group?</AlertDialogTitle>
-            <AlertDialogDescription>
-              “{shown.name}” and its access settings are removed. This cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ActionError
-            message={deleteError}
-            reference={deleteErrorFailure?.reference}
-          />
-          <AlertDialogFooter>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              disabled={pending !== null}
-              onClick={() => setDeleting(false)}
-            >
-              Cancel
-            </Button>
-            <DisabledReason
-              stable
-              reason={
-                verifying
-                  ? verifyingReason
-                  : pending !== null && pending !== "delete"
-                    ? "Wait for the other change to save."
-                    : null
-              }
-            >
-              <Button
-                variant="destructive"
-                className="min-h-11"
-                disabled={pending !== null && pending !== "delete"}
-                pending={pending === "delete"}
-                pendingLabel="Deleting…"
-                onClick={() => void confirmDelete()}
-              >
-                Delete group
-              </Button>
-            </DisabledReason>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Delete group?"
+        description={
+          <>
+            “{shown.name}” and its access settings are removed. This cannot be
+            undone.
+          </>
+        }
+        confirmLabel="Delete group"
+        tone="destructive"
+        pending={pending === "delete"}
+        pendingLabel="Deleting…"
+        locked={pending !== null}
+        disabledReason={
+          verifying
+            ? verifyingReason
+            : pending !== null && pending !== "delete"
+              ? "Wait for the other change to save."
+              : null
+        }
+        error={deleteError}
+        errorReference={deleteErrorFailure?.reference}
+        onCancel={() => setDeleting(false)}
+        onConfirm={() => void confirmDelete()}
+      />
     </>
   );
 }

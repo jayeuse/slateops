@@ -20,15 +20,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-} from "@/components/ui/alert-dialog";
 import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 import { useErrorText } from "@/lib/use-error-text";
 
@@ -69,7 +62,6 @@ export function ConfigurationFrame({
   className,
   embedded,
 }: ConfigurationFrameProps) {
-  const keepEditing = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorFailure, setError] = useErrorText();
@@ -252,43 +244,15 @@ export function ConfigurationFrame({
           )}
         </footer>
       )}
-      <AlertDialog
+      <DiscardChangesDialog
         open={discardOpen}
-        onOpenChange={(open) => {
-          if (!open) cancelDiscard();
-        }}
-      >
-        <AlertDialogContent
-          className="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
-          initialFocus={keepEditing}
-          finalFocus={() => previousFocus.current ?? false}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your unsaved changes in {title} will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              ref={keepEditing}
-              type="button"
-              variant="ghost"
-              onClick={cancelDiscard}
-            >
-              Keep editing
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={confirmDiscard}
-              disabled={saving}
-            >
-              Discard changes
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Discard changes?"
+        description={<>Your unsaved changes in {title} will be lost.</>}
+        finalFocus={() => previousFocus.current ?? false}
+        disabledReason={saving ? "Wait for the save to finish." : null}
+        onKeep={cancelDiscard}
+        onDiscard={confirmDiscard}
+      />
     </>
   );
   return embedded ? (

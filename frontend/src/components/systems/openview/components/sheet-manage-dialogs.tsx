@@ -5,15 +5,8 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -202,46 +195,22 @@ export function SheetDeleteDialog({ sheet, onClose, onGone }: Props) {
     }
   };
   return (
-    <AlertDialog
+    <ConfirmDialog
       open
-      dismissible={!pending}
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete sheet?</AlertDialogTitle>
-          <AlertDialogDescription>
-            “{sheet.title}” disappears for everyone it is shared with. You can
-            restore it from My sheets.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error ? (
-          <p role="alert" className="text-danger-text text-sm">
-            {error}
-          </p>
-        ) : null}
-        <AlertDialogFooter>
-          <Button
-            variant="ghost"
-            className="min-h-11 xl:h-8 xl:min-h-8"
-            disabled={pending}
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            className="min-h-11 xl:h-8 xl:min-h-8"
-            pending={pending}
-            pendingLabel="Deleting…"
-            onClick={() => void confirm()}
-          >
-            Delete sheet
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title="Delete sheet?"
+      description={
+        <>
+          “{sheet.title}” disappears for everyone it is shared with. You can
+          restore it from My sheets.
+        </>
+      }
+      confirmLabel="Delete sheet"
+      tone="destructive"
+      pending={pending}
+      pendingLabel="Deleting…"
+      error={error ?? undefined}
+      onConfirm={() => void confirm()}
+      onCancel={onClose}
+    />
   );
 }

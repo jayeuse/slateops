@@ -2,16 +2,9 @@
 
 import { useRef } from "react";
 import { Ellipsis, Laptop, LogOut, Smartphone } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   DropdownMenu,
@@ -248,75 +241,45 @@ function SessionRow({
 
 /** The existing plain confirmation for ending one session or all others. */
 function SessionConfirmation({ security }: { security: AccountSecurity }) {
-  const cancel = useRef<HTMLButtonElement | null>(null);
   const { confirmation, busy } = security;
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={confirmation !== null}
-      dismissible={!busy}
-      onOpenChange={(open) => {
-        if (!open && !busy) security.cancelConfirmation();
-      }}
-    >
-      <AlertDialogContent
-        initialFocus={() => cancel.current}
-        finalFocus={() =>
-          security.actionTrigger.current?.isConnected
-            ? security.actionTrigger.current
-            : false
-        }
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {confirmation?.type === "other-sessions"
-              ? "Sign out other sessions?"
-              : "End session?"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {confirmation?.type === "other-sessions"
-              ? "Every other device signs out. This device stays signed in."
-              : confirmation
-                ? endSessionConsequence(confirmation.session)
-                : null}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <Button
-            ref={cancel}
-            variant="ghost"
-            className="min-h-11"
-            onClick={security.cancelConfirmation}
-            disabled={busy}
-          >
-            Cancel
-          </Button>
-          {/* Rules 4 and 6 (TASK-0061): its own end is busy; a password
-              change that still runs is a reason, not a busy state. */}
-          <DisabledReason
-            stable
-            reason={
-              busy && !security.ending
-                ? "Wait for the password change to finish."
-                : null
-            }
-          >
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              disabled={busy && !security.ending}
-              pending={security.ending}
-              pendingLabel="Ending…"
-              onClick={security.confirm}
-            >
-              {confirmation?.type === "other-sessions"
-                ? "Sign out other sessions"
-                : confirmation?.session.current
-                  ? "End session and sign out"
-                  : "End session"}
-            </Button>
-          </DisabledReason>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title={
+        confirmation?.type === "other-sessions"
+          ? "Sign out other sessions?"
+          : "End session?"
+      }
+      description={
+        confirmation?.type === "other-sessions"
+          ? "Every other device signs out. This device stays signed in."
+          : confirmation
+            ? endSessionConsequence(confirmation.session)
+            : null
+      }
+      confirmLabel={
+        confirmation?.type === "other-sessions"
+          ? "Sign out other sessions"
+          : confirmation?.session.current
+            ? "End session and sign out"
+            : "End session"
+      }
+      tone="destructive"
+      pending={security.ending}
+      pendingLabel="Ending…"
+      locked={busy}
+      disabledReason={
+        busy && !security.ending
+          ? "Wait for the password change to finish."
+          : null
+      }
+      finalFocus={() =>
+        security.actionTrigger.current?.isConnected
+          ? security.actionTrigger.current
+          : false
+      }
+      onCancel={security.cancelConfirmation}
+      onConfirm={security.confirm}
+    />
   );
 }

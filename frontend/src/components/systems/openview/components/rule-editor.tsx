@@ -10,16 +10,9 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -1559,42 +1552,16 @@ export function RuleEditor({
         />
       </AutomationSheet>
 
-      <AlertDialog
+      <DiscardChangesDialog
         open={confirmDiscardOpen}
-        onOpenChange={(open) => {
-          if (!open) setConfirmDiscardOpen(false);
+        title="Discard changes?"
+        description="Your unsaved changes to this workflow will be lost."
+        onKeep={() => setConfirmDiscardOpen(false)}
+        onDiscard={() => {
+          setConfirmDiscardOpen(false);
+          closeSheet();
         }}
-      >
-        <AlertDialogContent className="slim-ui">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your unsaved changes to this workflow will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="mt-auto pt-4">
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11 xl:min-h-9"
-              onClick={() => setConfirmDiscardOpen(false)}
-            >
-              Keep editing
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-11 xl:min-h-9"
-              onClick={() => {
-                setConfirmDiscardOpen(false);
-                closeSheet();
-              }}
-            >
-              Discard changes
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </>
   );
 }

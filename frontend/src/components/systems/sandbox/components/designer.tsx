@@ -38,15 +38,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import {
@@ -2848,53 +2840,23 @@ export function Designer({
         </DialogContent>
       </Dialog>
       {create.popovers}
-      <AlertDialog
+      <ConfirmDialog
         open={deleteTarget !== null}
-        dismissible={!pending}
-        onOpenChange={(open) => {
-          if (open || pending) return;
+        title={currentDeleteImpact?.title}
+        description={currentDeleteImpact?.detail}
+        confirmLabel={currentDeleteImpact?.action ?? "Delete item"}
+        tone="destructive"
+        pending={pending}
+        pendingLabel="Deleting…"
+        error={deleteError}
+        errorReference={deleteFailure?.reference}
+        finalFocus={deleteFinalFocus}
+        onCancel={() => {
           setDeleteTarget(null);
           setDeleteError("");
         }}
-      >
-        <AlertDialogContent
-          className="slim-ui max-xl:[&_button]:min-h-11 max-xl:[&_button]:min-w-11 max-xl:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-xl:[&_select]:min-h-11"
-          finalFocus={deleteFinalFocus}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>{currentDeleteImpact?.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {currentDeleteImpact?.detail}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {deleteError ? (
-            <Alert
-              role="alert"
-              variant="destructive"
-              className="mb-4"
-              reference={deleteFailure?.reference}
-            >
-              {deleteError}
-            </Alert>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              disabled={pending}
-              render={<Button variant="ghost" />}
-            >
-              Cancel
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              pending={pending}
-              pendingLabel="Deleting…"
-              onClick={() => void removeSelected()}
-            >
-              {currentDeleteImpact?.action ?? "Delete item"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onConfirm={() => void removeSelected()}
+      />
     </Tabs>
   );
 }
