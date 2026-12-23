@@ -227,7 +227,7 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
         if (mounted.current && started === generation.current)
           setError(
             accepted
-              ? "Verification succeeded, but your updated settings could not load. Retry."
+              ? "Verification succeeded, but your updated settings could not load. Try again."
               : caught instanceof ApiError && caught.status === 400
                 ? "Verification code was not accepted. Enter a new code and try again."
                 : "The code could not be verified. Try again.",
