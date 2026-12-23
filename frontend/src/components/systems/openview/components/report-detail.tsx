@@ -8,6 +8,7 @@ import {
   formatWorkspaceClockTime,
   type WorkspaceRegion,
 } from "@/lib/date-time";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -374,22 +375,11 @@ export function ReportDetail({
               Loading schedule…
             </p>
           ) : schedule.isError ? (
-            <Alert
-              role="alert"
-              variant="destructive"
-              className="flex flex-wrap items-center justify-between gap-3"
+            <ReadError
+              message="The schedule could not be loaded. Try again."
               reference={apiErrorReference(schedule.error)}
-            >
-              <span>The schedule could not be loaded. Try again.</span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => void schedule.refetch()}
-              >
-                Retry
-              </Button>
-            </Alert>
+              onRetry={() => void schedule.refetch()}
+            />
           ) : (
             <ReportScheduleControls
               key={report.id}

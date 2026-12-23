@@ -4,8 +4,7 @@ import type {
   OpenViewAnalyticsPagination,
   OpenViewGroupSelector,
 } from "../adapters/analytics-api";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -38,7 +37,6 @@ type LiveGroupedResultsProps = {
     OpenViewAnalyticsPagination,
     "offset" | "hasMore" | "limit" | "total"
   > | null;
-  selectedGroup: OpenViewGroupSelector | null;
   pending: boolean;
   onRetry: () => void;
   onSelectGroup: (group: OpenViewGroupSelector) => void;
@@ -55,7 +53,6 @@ export function LiveGroupedResults({
   hasPage,
   groups,
   pagination,
-  selectedGroup,
   pending,
   onRetry,
   onSelectGroup,
@@ -82,22 +79,14 @@ export function LiveGroupedResults({
       </div>
 
       {error ? (
-        <Alert
-          variant="destructive"
-          className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3"
+        <ReadError
+          message={error}
           reference={errorReference}
-        >
-          <p>{error}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={loading || pending}
-            onClick={onRetry}
-          >
-            {selectedGroup ? "Retry group records" : "Retry groups"}
-          </Button>
-        </Alert>
+          retrying={loading}
+          disabled={pending}
+          className="m-3"
+          onRetry={onRetry}
+        />
       ) : null}
 
       {loading && !hasPage ? (

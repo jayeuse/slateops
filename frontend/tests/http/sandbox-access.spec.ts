@@ -42,7 +42,7 @@ test("a member who follows a Sandbox link sees that it is not available, with a 
   await expect(
     page.getByRole("main").getByRole("link", { name: "Go to Boards" }),
   ).toHaveAttribute("href", "/boards");
-  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(
     page
       .getByRole("navigation", { name: "Main navigation" })
@@ -68,11 +68,11 @@ test("an administrator whose Sandbox read fails on the server keeps Retry and se
   );
   await page.goto("/sandbox?section=build");
 
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expectAnsweredReference(
     page
       .getByRole("alert")
-      .filter({ has: page.getByRole("button", { name: "Retry" }) }),
+      .filter({ has: page.getByRole("button", { name: "Try again" }) }),
   );
   // The server answered: its own error, not the connection banner.
   await expect(serverBanner(page)).toHaveCount(0);

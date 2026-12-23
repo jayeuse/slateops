@@ -191,8 +191,9 @@ function BoundPersonCard({
             variant="ghost"
             className="ml-1 min-h-11"
             onClick={() => void read.refetch()}
+            aria-label="Try again: person card"
           >
-            Retry person card
+            Try again
           </Button>
         ) : null}
       </span>
@@ -266,7 +267,7 @@ function BoundPersonCard({
         {read.error || !admitted ? (
           <div className="space-y-3">
             <p role="alert" className="text-destructive">
-              Person unavailable. Check your access or retry.
+              Person unavailable. Check your access or try again.
             </p>
             <Button
               type="button"
@@ -274,8 +275,9 @@ function BoundPersonCard({
               className="min-h-11"
               disabled={read.isFetching}
               onClick={() => void read.refetch()}
+              aria-label="Try again: person card"
             >
-              Retry person card
+              Try again
             </Button>
           </div>
         ) : (
@@ -479,8 +481,9 @@ function PersonCardDetails({
             variant="outline"
             className="min-h-11"
             onClick={() => setRetry((value) => value + 1)}
+            aria-label="Try again: photo"
           >
-            Retry photo
+            Try again
           </Button>
         </div>
       ) : null}

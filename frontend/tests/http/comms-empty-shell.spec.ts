@@ -236,9 +236,9 @@ test("no selected conversation shows a plain chooser without errors actions or c
     await expect(
       page.getByRole("region", { name: "No channels yet", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Retry history", exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Try again/ })).toHaveCount(
+      0,
+    );
     await expect(
       page.getByRole("textbox", { name: "Message", exact: true }),
     ).toHaveCount(0);

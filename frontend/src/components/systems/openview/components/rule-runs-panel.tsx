@@ -4,6 +4,7 @@ import { useId, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -175,22 +176,11 @@ export function RuleRunsPanelBody({
       </div>
 
       {error && runs.length > 0 ? (
-        <Alert
-          role="alert"
-          variant="destructive"
+        <ReadError
+          message="Runs could not refresh."
           reference={apiErrorReference(error)}
-          className="flex flex-wrap items-center justify-between gap-2"
-        >
-          <span>Runs could not refresh.</span>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 shrink-0 xl:min-h-8"
-            onClick={onRefresh}
-          >
-            Try again
-          </Button>
-        </Alert>
+          onRetry={onRefresh}
+        />
       ) : null}
 
       <LoadingRegion
@@ -199,22 +189,11 @@ export function RuleRunsPanelBody({
         skeleton={<RunsListSkeleton />}
       >
         {error && runs.length === 0 ? (
-          <Alert
-            role="alert"
-            variant="destructive"
+          <ReadError
+            message="Runs could not load."
             reference={apiErrorReference(error)}
-            className="flex flex-wrap items-center justify-between gap-3"
-          >
-            <span>Runs could not load.</span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 shrink-0 xl:min-h-8"
-              onClick={onRefresh}
-            >
-              Try again
-            </Button>
-          </Alert>
+            onRetry={onRefresh}
+          />
         ) : runs.length === 0 ? (
           <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center border border-dashed px-4 py-5 text-sm">
             <span className="font-medium">

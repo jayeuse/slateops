@@ -14,6 +14,7 @@ import {
 import { ApiContractError, ApiError } from "@/lib/api";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { reportDone, reportError, reportUndoable } from "@/lib/feedback";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -911,7 +912,7 @@ function SandboxWorkspace() {
       lifecycleLock.current = false;
     } catch (error) {
       setFeedbackError(
-        "Live state could not be refreshed. Retry before changing this item.",
+        "Live state could not be refreshed. Try again before changing this item.",
         error,
       );
     } finally {
@@ -1261,16 +1262,11 @@ function SandboxWorkspace() {
   if (loadError && !session)
     return (
       <section data-sandbox-page className="slim-ui">
-        <Alert
-          role="alert"
-          variant="destructive"
+        <ReadError
+          message={loadError}
           reference={loadErrorFailure?.reference}
-        >
-          <p>{loadError}</p>
-          <Button className="mt-3" onClick={() => void refresh()}>
-            Retry
-          </Button>
-        </Alert>
+          onRetry={() => void refresh()}
+        />
       </section>
     );
   // Undo and Redo wait without a reason while something else is running.
@@ -1411,7 +1407,7 @@ function SandboxWorkspace() {
               ? "Live state needs to be reloaded after the confirmed change."
               : bindingMismatch
                 ? "Live state and the shared draft changed. Reload before changing this item."
-                : "Live state could not be loaded. Retry before changing this item."}
+                : "Live state could not be loaded. Try again before changing this item."}
           </span>
           <DisabledReason
             stable
@@ -1442,7 +1438,7 @@ function SandboxWorkspace() {
             >
               {bindingMismatch || lifecycleRecovery
                 ? "Reload live state"
-                : "Retry live state"}
+                : "Try again"}
             </Button>
           </DisabledReason>
         </Alert>

@@ -32,7 +32,7 @@ import { RecordHistoryPanel } from "@/components/systems/openview/components/rec
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { RecordFilesPanel } from "@/components/systems/openview/components/record-files-panel";
 import { RecordLinksPanel } from "@/components/systems/openview/components/record-links-panel";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   SkeletonFieldRow,
@@ -520,19 +520,11 @@ export function LiveRecordInspector({
           <div className={panelClassName}>{details}</div>
         )
       ) : recordError ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <p role="alert" className="text-destructive text-sm">
-            {recordError}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={onRetryRecord}
-          >
-            Retry linked record
-          </Button>
-        </div>
+        <ReadError
+          className="mx-5 my-4"
+          message={recordError}
+          onRetry={onRetryRecord}
+        />
       ) : recordLoading ? (
         <div className={panelClassName}>
           <span role="status" className="sr-only">

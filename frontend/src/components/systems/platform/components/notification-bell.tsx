@@ -3,8 +3,8 @@
 import { Bell } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
 import {
   Popover,
   PopoverContent,
@@ -189,33 +189,22 @@ export function NotificationBell({ accountId }: { accountId: string | null }) {
           </p>
         )}
         {(count.isError || page.isError || refused) && (
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="flex flex-wrap items-center justify-between gap-3 text-sm"
+          <ReadError
+            message={
+              refused
+                ? "Notifications are unavailable. Sign in or ask for access, then try again."
+                : "Couldn’t load notifications."
+            }
             reference={
               refused
                 ? undefined
                 : apiErrorReference(page.isError ? page.error : count.error)
             }
-          >
-            <p className="min-w-0">
-              {refused
-                ? "Notifications are unavailable. Sign in or ask for access, then try again."
-                : "Couldn’t load notifications."}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              onClick={() => {
-                void count.refetch();
-                void page.refetch();
-              }}
-            >
-              Try again
-            </Button>
-          </Alert>
+            onRetry={() => {
+              void count.refetch();
+              void page.refetch();
+            }}
+          />
         )}
         <div
           className="max-h-[min(32rem,60dvh)] overflow-y-auto"

@@ -298,7 +298,7 @@ export function CommsLayout({
               size="sm"
               onClick={resource.reload}
             >
-              Retry
+              Try again
             </Action>
             <ErrorReference
               id={resource.reference}

@@ -233,7 +233,7 @@ export function SearchSelect({
 }
 
 /**
- * The option popup's error: the message, Retry, and the reference of the
+ * The option popup's error: the message, Try again, and the reference of the
  * failed read as the last part (D1.4, docs/specs/system-health.md).
  */
 export function SearchSelectError({
@@ -255,7 +255,7 @@ export function SearchSelectError({
           className="min-h-11"
           onClick={onRetry}
         >
-          Retry
+          Try again
         </Button>
       ) : null}
       <ErrorReference id={reference} />

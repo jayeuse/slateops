@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { useCommsRead } from "../state/runtime";
 import { complete } from "../state/workspace-view";
@@ -26,12 +26,11 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
   );
   if (activity.error)
     return (
-      <Alert role="alert" variant="destructive" reference={activity.reference}>
-        {activity.error}
-        <Button variant="outline" onClick={activity.reload}>
-          Retry
-        </Button>
-      </Alert>
+      <ReadError
+        message={activity.error}
+        reference={activity.reference}
+        onRetry={activity.reload}
+      />
     );
   if (!activity.data)
     return (
@@ -108,16 +107,11 @@ function BrowseView({ select }: { select: (id: string) => void }) {
         className="mb-4"
       />
       {resource.error ? (
-        <Alert
-          role="alert"
-          variant="destructive"
+        <ReadError
+          message={resource.error}
           reference={resource.reference}
-        >
-          {resource.error}
-          <Button variant="outline" onClick={resource.reload}>
-            Retry
-          </Button>
-        </Alert>
+          onRetry={resource.reload}
+        />
       ) : !channels ? (
         <LoadingRegion
           loading

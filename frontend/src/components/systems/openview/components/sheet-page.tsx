@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -873,20 +874,11 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         )}
       </div>
       {failure ? (
-        <Alert
-          variant="destructive"
+        <ReadError
+          message="The rows could not be loaded."
           reference={apiErrorReference(failure)}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2"
-        >
-          <p className="min-w-0 flex-1">The rows could not be loaded.</p>
-          <Button
-            variant="outline"
-            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-            onClick={() => setGeneration((value) => value + 1)}
-          >
-            Retry
-          </Button>
-        </Alert>
+          onRetry={() => setGeneration((value) => value + 1)}
+        />
       ) : null}
       {saveError ? (
         <Alert
@@ -999,23 +991,12 @@ export default function SheetPage({ sheetId }: { sheetId: string }) {
   if (detail.isError)
     return (
       <div className="p-4 sm:px-5 sm:py-6">
-        <Alert
-          variant="destructive"
+        <ReadError
+          message="The sheet could not be loaded."
           reference={apiErrorReference(detail.error)}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2"
-        >
-          <p className="min-w-0 flex-1">The sheet could not be loaded.</p>
-          <Button
-            variant="outline"
-            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-            aria-disabled={detail.isFetching || undefined}
-            onClick={() => {
-              if (!detail.isFetching) void detail.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </Alert>
+          retrying={detail.isFetching}
+          onRetry={() => void detail.refetch()}
+        />
       </div>
     );
   return <SheetLoading />;

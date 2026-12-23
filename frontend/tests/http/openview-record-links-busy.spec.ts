@@ -1177,8 +1177,13 @@ test("an off-page source refusal recovers through Retry catalog", async ({
   await expect(sourceLabel).toHaveCount(0);
 
   denied = false;
+  // The regional settings of this page fail as well.
   await page
-    .getByRole("button", { name: "Retry catalog", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /^OpenView data is unavailable/,
+      exact: true,
+    })
     .click();
   try {
     await expect.poll(() => sourceReads).toBe(2);

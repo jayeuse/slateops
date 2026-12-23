@@ -808,7 +808,7 @@ test("a widget whose read fails says so and reads again on Retry", async ({
   const failed = card(page, "Quality checks by Result");
   await expect(failed.getByRole("alert")).toBeVisible();
   await expect(card(page, "Equipment by Category")).toContainText("Repair");
-  await failed.getByRole("button", { name: "Retry" }).click();
+  await failed.getByRole("button", { name: "Try again" }).click();
   await expect(failed).toContainText("Repair");
   await expect(failed.getByRole("alert")).toHaveCount(0);
 });

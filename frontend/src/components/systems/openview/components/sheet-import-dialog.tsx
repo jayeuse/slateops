@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, FileText } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -1024,22 +1025,10 @@ export default function SheetImportDialog({
                 <Alert variant="destructive">{readError}</Alert>
               ) : null}
               {calendar.isError ? (
-                <Alert
-                  variant="destructive"
-                  className="flex flex-wrap items-center gap-x-4 gap-y-2"
-                >
-                  <p className="min-w-0 flex-1">
-                    The organization&apos;s settings could not be read.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 xl:h-8 xl:min-h-8"
-                    onClick={() => void calendar.refetch()}
-                  >
-                    Retry
-                  </Button>
-                </Alert>
+                <ReadError
+                  message="The organization’s settings could not be read."
+                  onRetry={() => void calendar.refetch()}
+                />
               ) : null}
               {source && source.formulaWithoutValue > 0 ? (
                 <p className="text-warn-text flex items-start gap-2 text-sm">
@@ -1060,22 +1049,10 @@ export default function SheetImportDialog({
                 "Columns",
                 <div className="flex flex-col gap-3">
                   {!existing && catalog.failed ? (
-                    <Alert
-                      variant="destructive"
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2"
-                    >
-                      <p className="min-w-0 flex-1">
-                        The modules could not be listed.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11 xl:h-8 xl:min-h-8"
-                        onClick={catalog.retry}
-                      >
-                        Retry
-                      </Button>
-                    </Alert>
+                    <ReadError
+                      message="The modules could not be listed."
+                      onRetry={catalog.retry}
+                    />
                   ) : null}
                   {existing ? (
                     <p className="text-muted-foreground text-sm">
@@ -1246,39 +1223,15 @@ export default function SheetImportDialog({
                     </span>
                   </div>
                   {fieldsFailed ? (
-                    <Alert
-                      variant="destructive"
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2"
-                    >
-                      <p className="min-w-0 flex-1">
-                        {`The fields of ${linkModuleOf?.name ?? "the module"} could not be read.`}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11 xl:h-8 xl:min-h-8"
-                        onClick={() => void fields.refetch()}
-                      >
-                        Retry
-                      </Button>
-                    </Alert>
+                    <ReadError
+                      message={`The fields of ${linkModuleOf?.name ?? "the module"} could not be read.`}
+                      onRetry={() => void fields.refetch()}
+                    />
                   ) : matchFailed ? (
-                    <Alert
-                      variant="destructive"
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2"
-                    >
-                      <p className="min-w-0 flex-1">
-                        The rows could not be matched.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11 xl:h-8 xl:min-h-8"
-                        onClick={() => setMatchTry((value) => value + 1)}
-                      >
-                        Retry
-                      </Button>
-                    </Alert>
+                    <ReadError
+                      message="The rows could not be matched."
+                      onRetry={() => setMatchTry((value) => value + 1)}
+                    />
                   ) : matching ? (
                     <p role="status" className="text-muted-foreground text-sm">
                       {fieldName ? `Matching by ${fieldName}…` : "Matching…"}

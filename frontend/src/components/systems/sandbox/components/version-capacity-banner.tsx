@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -54,24 +55,12 @@ export function VersionCapacityBanner({
           <SkeletonText size="label" width={220} />
         </div>
       ) : state.status === "unavailable" ? (
-        <Alert
-          variant="destructive"
-          className="space-y-3"
+        <ReadError
+          message="Version capacity is unavailable. Try again before deleting old checkpoints."
           reference={state.reference}
-        >
-          <p>
-            Version capacity is unavailable. Retry before deleting old
-            checkpoints.
-          </p>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            disabled={pending || busy}
-            onClick={() => void onRetry()}
-          >
-            Retry capacity
-          </Button>
-        </Alert>
+          disabled={pending || busy}
+          onRetry={() => void onRetry()}
+        />
       ) : capacity ? (
         <Alert variant="warning" className="space-y-3">
           <p>

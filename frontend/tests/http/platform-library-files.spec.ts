@@ -1056,19 +1056,37 @@ test("Library files: unavailable identity and department catalogs make no librar
   fixture.session.identityStatus = 403;
   await openLibrary(page);
   await expect(
-    page.getByRole("button", { name: "Retry access", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /department access/i,
+      exact: true,
+    }),
   ).toBeVisible();
   expect(fixture.listReads).toEqual([]);
   fixture.session.identityStatus = 200;
   fixture.departmentStatus = 503;
-  await page.getByRole("button", { name: "Retry access", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /department access/i,
+      exact: true,
+    })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Retry departments", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /Departments could not/i,
+      exact: true,
+    }),
   ).toBeVisible();
   expect(fixture.listReads).toEqual([]);
   fixture.departmentStatus = 200;
   await page
-    .getByRole("button", { name: "Retry departments", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /Departments could not/i,
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("list", { name: "Library files", exact: true }),
@@ -1101,7 +1119,11 @@ test("Library files: slow and failed reads expose loading, safe retry and a true
   await response;
   await page.clock.runFor(301);
   await expect(
-    page.getByRole("button", { name: "Retry files", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /\bfiles\b/i,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByText("Private database detail must never be displayed", {
@@ -1111,7 +1133,13 @@ test("Library files: slow and failed reads expose loading, safe retry and a true
   fixture.listStatus = 200;
   fixture.listHold.delete(LIBRARY_DEPARTMENT);
   fixture.files = [];
-  await page.getByRole("button", { name: "Retry files", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /\bfiles\b/i,
+      exact: true,
+    })
+    .click();
   await expect
     .poll(async () => {
       await page.clock.runFor(1);
@@ -1138,9 +1166,13 @@ test("Library files: date-setting failure keeps file controls usable and offers 
       .getByRole("button", { name: "Download Safety guide.pdf", exact: true })
       .first(),
   ).toBeEnabled();
-  await expect(page.getByRole("button", { name: /Retry date/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Try again", description: /File dates/ }),
+  ).toBeVisible();
   fixture.workspaceStatus = 200;
-  await page.getByRole("button", { name: /Retry date/ }).click();
+  await page
+    .getByRole("button", { name: "Try again", description: /File dates/ })
+    .click();
   await expect(page.getByText(/Added.*5 Oct 2026/)).toBeVisible();
 });
 
@@ -1166,7 +1198,13 @@ test("Library files: department list contract violations reveal no foreign data 
     page.getByRole("list", { name: "Library files", exact: true }),
   ).toHaveCount(0);
   fixture.listBroken = false;
-  await page.getByRole("button", { name: "Retry files", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /invalid attachment response/,
+      exact: true,
+    })
+    .click();
   await expect(
     page
       .getByRole("list", { name: "Library files", exact: true })
@@ -1541,7 +1579,11 @@ for (const status of [401, 403, 404])
     if (status === 401) await expect(page).toHaveURL(/\/login$/);
     else
       await expect(
-        page.getByRole("button", { name: "Retry files", exact: true }),
+        page.getByRole("button", {
+          name: "Try again",
+          description: /\bfiles\b/i,
+          exact: true,
+        }),
       ).toBeVisible();
     await expect(
       page.getByText("Safety guide.pdf", { exact: true }),
@@ -1584,7 +1626,11 @@ for (const status of [401, 403, 404])
     fixture.listStatus = 200;
     fixture.readbackStatus = 200;
     await page
-      .getByRole("button", { name: "Retry files", exact: true })
+      .getByRole("button", {
+        name: "Try again",
+        description: /\bfiles\b/i,
+        exact: true,
+      })
       .click();
     await expect(
       page.getByRole("button", {
@@ -1615,13 +1661,23 @@ test("Library files: later-page and download refusals hide the full department c
     .getByRole("button", { name: "Load more files", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Retry files", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /\bfiles\b/i,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByText("Private guide 1.pdf", { exact: true }),
   ).toHaveCount(0);
   fixture.listStatus = 200;
-  await page.getByRole("button", { name: "Retry files", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /\bfiles\b/i,
+      exact: true,
+    })
+    .click();
   const download = page.getByRole("button", {
     name: "Download Private guide 1.pdf",
     exact: true,
@@ -1947,7 +2003,11 @@ test("Library files: a list response predating a refused status read cannot rest
   fixture.readbackStatus = 403;
   await check.click();
   await expect(
-    page.getByRole("button", { name: "Retry files", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /\bfiles\b/i,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.getByText("Upload guide.pdf", { exact: true })).toHaveCount(
     0,
@@ -1959,7 +2019,13 @@ test("Library files: a list response predating a refused status read cannot rest
   );
   await expect(page.getByText(/Storage used/)).toHaveCount(0);
   fixture.readbackStatus = 200;
-  await page.getByRole("button", { name: "Retry files", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /\bfiles\b/i,
+      exact: true,
+    })
+    .click();
   await expect(
     page.getByRole("list", { name: "Library files", exact: true }),
   ).toBeVisible();
@@ -1993,7 +2059,11 @@ test("Library files: transient access refresh preserves filters and pending work
   fixture.session.identityStatus = 503;
   await sendOpenViewEvent(page, "invalidate", { entity: "group_access" });
   await expect(
-    page.getByRole("button", { name: "Retry access", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /department access/i,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(search).toHaveValue("Safety");
   await expect(sort).toHaveValue("size-desc");
@@ -2003,16 +2073,30 @@ test("Library files: transient access refresh preserves filters and pending work
     page.getByText("Upload guide.pdf", { exact: true }),
   ).toBeVisible();
   fixture.session.identityStatus = 200;
-  await page.getByRole("button", { name: "Retry access", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /department access/i,
+      exact: true,
+    })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Retry access", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /department access/i,
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(search).toHaveValue("Safety");
   await expect(status).toHaveValue("only");
   fixture.session.identityStatus = 403;
   await sendOpenViewEvent(page, "invalidate", { entity: "users" });
   await expect(
-    page.getByRole("button", { name: "Retry access", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /department access/i,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(search).toHaveCount(0);
   await expect(check).toHaveCount(0);
@@ -2097,7 +2181,11 @@ test("a selected department refusal survives cached browser navigation", async (
   );
   await chooseLibraryDepartment(page, "Operations");
   await expect(
-    page.getByRole("button", { name: "Retry departments", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /Departments could not/i,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole("list", { name: "Library files", exact: true }),
@@ -2108,11 +2196,19 @@ test("a selected department refusal survives cached browser navigation", async (
     page.getByRole("list", { name: "Library files", exact: true }),
   ).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Retry departments", exact: true }),
+    page.getByRole("button", {
+      name: "Try again",
+      description: /Departments could not/i,
+      exact: true,
+    }),
   ).toBeVisible();
   denied = false;
   await page
-    .getByRole("button", { name: "Retry departments", exact: true })
+    .getByRole("button", {
+      name: "Try again",
+      description: /Departments could not/i,
+      exact: true,
+    })
     .click();
   await expect(
     page

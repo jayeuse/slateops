@@ -375,7 +375,7 @@ Wrong: Channel settings shows the two scope radio cards greyed out, so the viewe
 
 **The Same Answer Rule.** A resource that the viewer cannot read gets one state, whether it exists or not: one title, one line, and one recovery action. Nothing on the page (the header, a member count, a request-to-join action) confirms that it exists.
 
-Correct: an unknown id and a private channel both show "This conversation is not available." and "It may have been removed, or you may not have access.", with Retry history.
+Correct: an unknown id and a private channel both show "This conversation is not available." and "It may have been removed, or you may not have access.", with "Try again".
 
 Wrong: a private channel shows "You need access to #payroll" and a Request access button.
 
@@ -1089,13 +1089,13 @@ An element that the entry added shows the **saving mark** until its save confirm
 A conversation is a header, a timeline, and a composer between the conversation list and the right pane (Layout). Every refusal says why, in place, and keeps the draft.
 
 - **Header:** at least 56px tall: the conversation icon, the name as a section title (`data-slot="section-title"`), and the description in 12px muted text from 1024px up. A channel shows its scope chip, "Organization" or "Department · Sales" (with the Sales mark): 12px muted text on the sunken fill, an inset `--border` hairline, 28px tall, the `--radius` corner, at most 256px wide. For a viewer who manages the channel, the chip is a button that opens channel settings; for others it is text. Below 640px the chip hides, and a Details button shows the menu, the description, and the scope as text lines.
-- **Connection strip:** a 44px `role="status"` strip above the panes: the organization name, a muted "Connection" label, then one state: Connecting, Live, Reconnecting (only after 3 seconds, so a short drop shows nothing), Offline with a ghost Retry, or "Live updates paused in this tab" with a ghost Refresh. It is `aria-busy` while it connects.
+- **Connection strip:** a 44px `role="status"` strip above the panes: the organization name, a muted "Connection" label, then one state: Connecting, Live, Reconnecting (only after 3 seconds, so a short drop shows nothing), Offline with a ghost "Try again", or "Live updates paused in this tab" with a ghost Refresh. It is `aria-busy` while it connects.
 - **Timeline dividers:** a day divider is a 12px muted label between hairlines. The "New messages" divider is a named separator in `--action-text` at weight 600.
 - **Cannot post:** a default notice above the composer gives the reason ("This channel is archived. Restore it to post.", "Your role cannot post in this channel."), and the input is disabled.
 - **Slow mode:** Send is disabled, and a 12px muted `role="status"` line under the composer counts down ("Send available in 12s"); the input's description points at it.
 - **Other refusals:** a compact destructive notice above the input, with the server's wait when there is one ("Too many attempts. Try again in 5s."), or the mention limit ("This conversation allows 3 mentions per message."). A send that fails after it left shows "Not sent" in a destructive notice with Retry message.
 - **Mention picker:** "@" opens an inline listbox above the input: a hairline border, medium radius, at most 160px tall and 8 names, 44px rows. The active row takes the secondary fill, and the input keeps focus through `aria-activedescendant`. The query may hold spaces while a name still matches; Escape, a choice, or no match closes the list.
-- **Unavailable conversation:** the shared `Empty` state with "This conversation is not available.", "It may have been removed, or you may not have access.", and one Retry history action. The header reads "Not available", there is no composer, and the member, thread, and pinned lists stay empty (The Same Answer Rule).
+- **Unavailable conversation:** the shared `Empty` state with "This conversation is not available.", "It may have been removed, or you may not have access.", and one "Try again" action. The header reads "Not available", there is no composer, and the member, thread, and pinned lists stay empty (The Same Answer Rule).
 
 ## Do's and Don'ts
 

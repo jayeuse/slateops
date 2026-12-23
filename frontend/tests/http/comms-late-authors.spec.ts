@@ -194,7 +194,7 @@ test("late and later-page authors use current authorized metadata without per-me
     expect(reads.filter((read) => read.id === late)).toHaveLength(refusedReads);
     status = 200;
     await unavailable
-      .getByRole("button", { name: "Retry person card", exact: true })
+      .getByRole("button", { name: "Try again: person card", exact: true })
       .click();
     await expect(current).toBeVisible();
     expect(reads.every((read) => read.org === defaultOrganization.org_id)).toBe(

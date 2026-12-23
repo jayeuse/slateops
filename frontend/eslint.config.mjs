@@ -3,12 +3,14 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import playwright from "eslint-plugin-playwright";
 import fieldPartsInRoot from "./eslint-rules/field-parts-in-root.mts";
+import readErrorOwner from "./eslint-rules/read-error-owner.mts";
 import spacingScale from "./eslint-rules/spacing-scale.mts";
 
 // One plugin object: ESLint refuses to redefine a plugin name across blocks.
 const slateops = {
   rules: {
     "field-parts-in-root": fieldPartsInRoot,
+    "read-error-owner": readErrorOwner,
     "spacing-scale": spacingScale,
   },
 };
@@ -30,6 +32,13 @@ const eslintConfig = defineConfig([
     files: ["src/**/*.tsx"],
     plugins: { slateops },
     rules: { "slateops/field-parts-in-root": "error" },
+  },
+  {
+    // A failed read has one owner (DESIGN.md, Notices).
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/ui/read-error.tsx"],
+    plugins: { slateops },
+    rules: { "slateops/read-error-owner": "error" },
   },
   {
     // The Confirmation Rules (DESIGN.md) have one owner. These files ask a

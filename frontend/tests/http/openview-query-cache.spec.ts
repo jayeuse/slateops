@@ -424,7 +424,7 @@ const openViewDenial = (page: Page) =>
     "OpenView data is unavailable. Sign in or ask for access, then retry.",
   );
 async function recoverReports(page: Page) {
-  await page.getByRole("button", { name: "Retry catalog" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
 }
 
 test("revisiting Reports within the cache window shows its list at once without a new request", async ({
@@ -527,7 +527,7 @@ for (const current of catalogDenialCases) {
     api.denyCatalog(false);
     const release = api.holdCatalog();
     const reads = api.catalogReads.length;
-    await page.getByRole("button", { name: "Retry catalog" }).click();
+    await page.getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => api.catalogReads.length).toBe(reads + 1);
     // Access is not confirmed yet, so the retained catalog stays hidden.
     await expect(
@@ -557,7 +557,7 @@ test("a refused field page or refresh hides cached fields from the report dialog
   // The refusal belongs to the shared field reads: the dialog must read them
   // again before it may show any field.
   const release = api.holdFields();
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(field).toHaveCount(0);
 
   // An authorized read shows the field again.
@@ -593,7 +593,7 @@ test("a refusal on a module page hides cached Reports until an authorized read",
   await expect(report).toHaveCount(0);
 
   api.denyCatalog(false);
-  await page.getByRole("button", { name: "Retry catalog" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(report).toBeVisible();
   // The refused catalog also hid the sidebar's departments; the server's
   // next modules change reads it again and they return.

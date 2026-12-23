@@ -13,6 +13,7 @@ import {
 } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ReadError } from "@/components/ui/read-error";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
   useAccessCatalog,
@@ -336,19 +337,17 @@ export default function Files() {
         }}
       />
       {identity.isError ? (
-        <RetryBand
-          message="Your department access could not be checked. Retry before opening files."
-          retryLabel="Retry access"
+        <ReadError
+          message="Your department access could not be checked. Try again before opening files."
           reference={apiErrorReference(identity.error)}
-          disabled={identity.isFetching}
+          retrying={identity.isFetching}
           onRetry={() => void identity.refetch()}
         />
       ) : catalog.error ? (
-        <RetryBand
-          message="Departments could not be loaded. Retry to search again."
-          retryLabel="Retry departments"
+        <ReadError
+          message="Departments could not be loaded. Try again to search."
           reference={catalog.reference}
-          disabled={departments.isFetching}
+          retrying={departments.isFetching}
           onRetry={() => void catalog.retry()}
         />
       ) : null}
@@ -913,10 +912,9 @@ function LibraryContents({
         </Choice>
       </SearchFilterToolbar>
       {denied ? (
-        <RetryBand
-          message="Files are no longer available to you. Retry after your access is restored."
-          retryLabel="Retry files"
-          disabled={files.isFetching}
+        <ReadError
+          message="Files are no longer available to you. Try again after your access is restored."
+          retrying={files.isFetching}
           onRetry={() => void files.refetch()}
         />
       ) : (
@@ -1011,20 +1009,18 @@ function LibraryContents({
             </div>
           ) : null}
           {files.error ? (
-            <RetryBand
+            <ReadError
               message={fileErrorMessage(files.error, "load files")}
-              retryLabel="Retry files"
               reference={apiErrorReference(files.error)}
-              disabled={files.isFetching}
+              retrying={files.isFetching}
               onRetry={() => void files.refetch()}
             />
           ) : null}
           {workspace.error ? (
-            <RetryBand
+            <ReadError
               message="File dates could not be formatted. File actions remain available."
-              retryLabel="Retry date settings"
               reference={apiErrorReference(workspace.error)}
-              disabled={workspace.isFetching}
+              retrying={workspace.isFetching}
               onRetry={() => void workspace.refetch()}
             />
           ) : null}
@@ -1114,39 +1110,5 @@ function LibraryContents({
         </>
       )}
     </div>
-  );
-}
-
-/** A full-width failure band that keeps its recovery action inside. */
-function RetryBand({
-  message,
-  retryLabel,
-  reference,
-  disabled,
-  onRetry,
-}: {
-  message: string;
-  retryLabel: string;
-  /** The failed request's ID, after the action (D1.4). */
-  reference?: string;
-  disabled: boolean;
-  onRetry: () => void;
-}) {
-  return (
-    <Alert
-      variant="destructive"
-      className="flex w-full flex-wrap items-center justify-between gap-3"
-      reference={reference}
-    >
-      <p className="min-w-0">{message}</p>
-      <Button
-        variant="outline"
-        className="min-h-11"
-        disabled={disabled}
-        onClick={onRetry}
-      >
-        {retryLabel}
-      </Button>
-    </Alert>
   );
 }

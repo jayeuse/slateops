@@ -217,7 +217,7 @@ test("saved weekly Dashboard uses Sunday workspace starts and hides retained dat
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(line).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Retry", exact: true }),
+    page.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   expect(requests).toBe(1);
 });

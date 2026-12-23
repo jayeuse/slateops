@@ -1427,10 +1427,10 @@ test("a failed conversation refresh keeps the list and raises an alert with Retr
     // The reference sits after Retry in the same band as the alert.
     await expectAnsweredReference(failure.locator(".."));
     await expect(
-      page.getByRole("button", { name: "Retry", exact: true }),
+      page.getByRole("button", { name: "Try again", exact: true }),
     ).toBeVisible();
     fail = false;
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(failure).toBeHidden();
   } finally {
     await page.close();

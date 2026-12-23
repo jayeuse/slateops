@@ -248,7 +248,7 @@ test("a failed read offers Retry, which loads the list", async ({ page }) => {
     .getByRole("alert")
     .filter({ hasText: "Your sheets could not be loaded." });
   await expect(failure).toBeVisible();
-  await failure.getByRole("button", { name: "Retry" }).click();
+  await failure.getByRole("button", { name: "Try again" }).click();
 
   await expect(sheetsTable(page).getByRole("row")).toHaveCount(4);
   await expect(failure).toHaveCount(0);

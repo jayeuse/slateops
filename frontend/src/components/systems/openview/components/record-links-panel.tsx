@@ -48,6 +48,7 @@ import {
   linkQueue,
   linkStopMessage,
 } from "../domain/link-table";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -733,7 +734,7 @@ function LinkPicker({
         <p role="alert" className="text-destructive text-sm">
           {apiErrorMessage(
             results.error ?? taken.error,
-            "Records could not be searched. Retry the search.",
+            "Records could not be searched. Try the search again.",
           )}
         </p>
       ) : rows.length === 0 ? (
@@ -1379,22 +1380,14 @@ export function RecordLinksPanel({
     );
   if (fields.isError || links.isError)
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <p role="alert" className="text-destructive text-sm">
-          Linked records could not be loaded.
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => {
-            void fields.refetch();
-            void links.refetch();
-          }}
-        >
-          Retry
-        </Button>
-      </div>
+      <ReadError
+        className="my-4"
+        message="Linked records could not be loaded."
+        onRetry={() => {
+          void fields.refetch();
+          void links.refetch();
+        }}
+      />
     );
 
   const outgoing = linkItems.filter(

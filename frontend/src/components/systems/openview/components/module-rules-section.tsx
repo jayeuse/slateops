@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { Lock, Plus, Zap } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -248,22 +249,11 @@ export function ModuleRulesSection({
           skeleton={<RulesSkeleton />}
         >
           {error ? (
-            <Alert
-              role="alert"
-              variant="destructive"
+            <ReadError
+              message="Workflows could not load."
               reference={apiErrorReference(error)}
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <span>Workflows could not load.</span>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
-                onClick={onRetry}
-              >
-                Try again
-              </Button>
-            </Alert>
+              onRetry={onRetry}
+            />
           ) : sortedRules.length === 0 ? (
             <div className="bg-muted shadow-well border-border rounded-container flex min-h-14 items-center gap-3 border border-dashed px-4 py-5 text-sm">
               <Zap

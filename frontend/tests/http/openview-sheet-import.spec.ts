@@ -610,7 +610,7 @@ test("nothing can be confirmed until the rows are matched; a failed field read o
   expect(sheets.creates).toEqual([]);
 
   refuseFields = false;
-  await failure.getByRole("button", { name: "Retry" }).click();
+  await failure.getByRole("button", { name: "Try again" }).click();
   await expect(
     preview.getByRole("group", { name: "Rows by result" }).getByRole("button"),
   ).toHaveText([

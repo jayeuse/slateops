@@ -481,7 +481,7 @@ function WidgetBody({
             className="min-h-11 xl:min-h-8"
             onClick={read.refresh}
           >
-            Retry
+            Try again
           </Button>
         ) : null}
       </div>

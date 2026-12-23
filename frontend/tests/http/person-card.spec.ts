@@ -226,7 +226,7 @@ for (const status of [401, 403, 500]) {
     expect(api.reads).toHaveLength(1);
     api.status = 200;
     await card(page)
-      .getByRole("button", { name: "Retry person card", exact: true })
+      .getByRole("button", { name: "Try again: person card", exact: true })
       .click();
     await expectMemberCard(page);
     expect(api.writes).toEqual([]);
@@ -296,7 +296,7 @@ test("Person card cached metadata disappears after current 404 and only explicit
   expect(api.reads).toHaveLength(2);
   api.status = 200;
   await card(page)
-    .getByRole("button", { name: "Retry person card", exact: true })
+    .getByRole("button", { name: "Try again: person card", exact: true })
     .click();
   await expectMemberCard(page);
   expect(api.reads).toHaveLength(3);
@@ -442,7 +442,7 @@ test("Person card rejects mime avatar bytes and keeps accepted text with explici
   await expect(card(page).getByRole("img")).toHaveCount(0);
   api.avatarFault = null;
   await card(page)
-    .getByRole("button", { name: "Retry photo", exact: true })
+    .getByRole("button", { name: "Try again: photo", exact: true })
     .click();
   await expect(card(page).getByRole("img")).toHaveAttribute("src", /^blob:/);
   expect(api.writes).toEqual([]);
