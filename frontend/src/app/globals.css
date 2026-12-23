@@ -1552,6 +1552,12 @@ html[data-density="spacious"]
   --text-base: calc(1rem / var(--device-text-scale));
   --container-md: calc(28rem / var(--device-text-scale));
   --radius: var(--canvas-base-radius);
+  --control-height: calc(2.75rem / var(--device-text-scale));
+}
+@media (min-width: 1280px) {
+  [data-skin="canvas-frame"] {
+    --control-height: calc(2rem / var(--device-text-scale));
+  }
 }
 html {
   scroll-padding-block-start: 4.5rem;
