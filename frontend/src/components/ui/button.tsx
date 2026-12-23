@@ -35,7 +35,7 @@ const buttonVariants = cva(
         default: "control-height px-4 py-2",
         sm: "control-height px-3 text-xs",
         lg: "h-11 px-5",
-        icon: "control-height w-(--control-height)",
+        icon: "control-height w-(--control-height) shrink-0",
       },
     },
     defaultVariants: {

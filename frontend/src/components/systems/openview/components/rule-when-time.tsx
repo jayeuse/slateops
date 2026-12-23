@@ -142,7 +142,7 @@ export function RuleWhenTime({
           <NativeSelect
             ref={whenFieldRef}
             id={dateFieldId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+            className="w-full"
             value={draft.whenFieldId}
             disabled={disabled}
             aria-invalid={whenFieldError ? true : undefined}
@@ -196,7 +196,6 @@ export function RuleWhenTime({
                 max={365}
                 step={1}
                 inputMode="numeric"
-                className="min-h-11 xl:min-h-9"
                 value={daysDisplay}
                 disabled={disabled}
                 aria-invalid={whenOffsetError ? true : undefined}
@@ -235,7 +234,7 @@ export function RuleWhenTime({
             </label>
             <NativeSelect
               id={timingId}
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              className="w-full"
               value={direction}
               disabled={disabled}
               onChange={(event) =>
@@ -318,7 +317,7 @@ export function RuleWhenTime({
             </label>
             <NativeSelect
               id={weekdayId}
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              className="w-full"
               value={String(schedule.weekday)}
               disabled={disabled}
               aria-invalid={whenScheduleError ? true : undefined}
@@ -380,7 +379,7 @@ export function RuleWhenTime({
             ref={whenScheduleRef}
             id={timeId}
             type="time"
-            className="min-h-11 sm:max-w-44 xl:min-h-9"
+            className="sm:max-w-44"
             value={schedule.time}
             disabled={disabled}
             aria-invalid={whenScheduleError ? true : undefined}

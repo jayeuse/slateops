@@ -577,7 +577,6 @@ export function PersonDetails({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             disabled={pending}
             onClick={() => {
               const removed = edit;
@@ -598,7 +597,6 @@ export function PersonDetails({
             <Button
               ref={saveButton}
               type="submit"
-              className="min-h-11"
               pending={pending}
               pendingLabel="Saving…"
             >

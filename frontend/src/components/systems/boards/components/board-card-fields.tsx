@@ -30,8 +30,6 @@ import { useAssigneePicker } from "../hooks/use-assignee-picker";
 import { quickDates } from "../helpers/quick-dates";
 import { LabelChip, type KanbanPerson } from "./board-kanban-card";
 
-const control = "min-h-11 xl:min-h-8";
-
 /**
  * One label-left row of a card sheet (the slim grammar): a 128px muted
  * label column and the value or field on the right; phones stack them.
@@ -130,7 +128,7 @@ export function DateRow({
         data-card-dates={
           field === "start" || field === "cardStart" ? "" : undefined
         }
-        className={cn(control, "max-w-48 tabular-nums")}
+        className="max-w-48 tabular-nums"
         value={draft ?? value ?? ""}
         disabled={saving}
         onChange={(event) => setDraft(event.currentTarget.value)}
@@ -177,7 +175,6 @@ function QuickDates({
           type="button"
           variant="outline"
           size="sm"
-          className={control}
           aria-describedby={rowLabelId}
           // Disabled while the row saves (DR-SI-8.2), but as aria-disabled:
           // `disabled` would drop the focus of the person who pressed it.
@@ -331,7 +328,7 @@ export function LabelsRow({
               <Button
                 type="button"
                 variant="ghost"
-                className={cn(control, "px-2")}
+                className="px-2"
                 aria-label={chips.length > 0 ? "Edit labels" : "Add labels"}
                 disabled={context.model.saving === "labels"}
               />
@@ -373,7 +370,7 @@ export function LabelsRow({
         <Button
           type="button"
           variant="ghost"
-          className={cn(control, "px-2")}
+          className="px-2"
           onClick={context.onCreateLabels}
         >
           <Plus aria-hidden="true" data-icon="inline-start" />
@@ -425,7 +422,6 @@ export function DescriptionField({ context }: { context: CardFieldContext }) {
             <div className="flex gap-2">
               <Button
                 type="button"
-                className={control}
                 pending={context.model.saving === "description"}
                 pendingLabel="Saving…"
                 onClick={() =>
@@ -445,7 +441,6 @@ export function DescriptionField({ context }: { context: CardFieldContext }) {
               <Button
                 type="button"
                 variant="ghost"
-                className={control}
                 onClick={() => setDraft(null)}
               >
                 Cancel
@@ -488,7 +483,6 @@ export function StageRow({
     <SheetRow label="Stage" htmlFor={id}>
       <Select
         id={id}
-        className={cn(control, "xl:h-8")}
         value={stageId}
         disabled={pending}
         onValueChange={(value) => {

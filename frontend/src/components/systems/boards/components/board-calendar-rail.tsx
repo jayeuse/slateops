@@ -111,7 +111,7 @@ export function CalendarList({
             <Button
               type="button"
               variant="ghost"
-              className="text-muted-foreground min-h-11 justify-start self-start px-2 xl:min-h-7"
+              className="text-muted-foreground justify-start self-start px-2"
               onClick={actions.onAddSource}
             >
               <Plus data-icon="inline-start" /> Add record source
@@ -240,7 +240,7 @@ function SourceMenu({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0 xl:size-7"
+            className="shrink-0"
             aria-label={`Record source actions, ${row.name}`}
           />
         }
@@ -346,7 +346,6 @@ export function MiniMonth({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7"
             aria-label="Previous month in the mini calendar"
             onClick={() => setShown(shiftAnchor("month", shown, -1))}
           >
@@ -356,7 +355,6 @@ export function MiniMonth({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7"
             aria-label="Next month in the mini calendar"
             onClick={() => setShown(shiftAnchor("month", shown, 1))}
           >
@@ -433,7 +431,7 @@ export function CalendarsPopover({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 max-md:min-w-11 max-md:px-2 xl:h-8 xl:min-h-8 xl:px-2"
+            className="max-md:min-w-11 max-md:px-2 xl:px-2"
             aria-label={name}
             title={name}
           />

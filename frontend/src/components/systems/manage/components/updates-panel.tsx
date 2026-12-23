@@ -103,7 +103,7 @@ export function UpdatesPanel({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 gap-2 max-sm:-ml-4"
+          className="gap-2 max-sm:-ml-4"
           aria-busy={refreshing}
           disabled={maintenance.version.isFetching}
           onClick={() => void maintenance.refreshVersion()}

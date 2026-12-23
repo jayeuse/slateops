@@ -159,7 +159,7 @@ export function RecordCardSheetBody({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 self-start xl:min-h-8"
+          className="self-start"
           onClick={onArchive}
         >
           <Archive aria-hidden="true" data-icon="inline-start" />
@@ -204,7 +204,6 @@ export function RecordCardSheetBody({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11"
             aria-label="Close card"
             disabled={editing}
             onClick={onClose}

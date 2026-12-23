@@ -108,7 +108,7 @@ F10 deletes `compactId`, `SkeletonField`, `SkeletonKpi`, `SkeletonWell`, `Skelet
 | Step | Content | State |
 |---|---|---|
 | 15 | Menu item height default (F17), owner `ui/menu-item.ts` | #179 |
-| 16 | Census of rendered control sizes: 4,539 controls. The rule is 44px below 1280px and 32px from 1280px; 753 of 860 buttons set it by hand. The owner approved two pull requests: first the shared parts take the rule from `--control-height`, and Comms, Platform and the sign-in pages follow; then the hand-written sizes go from the other pages, with a lint rule | #183, then the removal |
+| 16 | Census of rendered control sizes: 4,539 controls. The rule is 44px below 1280px and 32px from 1280px; 753 of 860 buttons set it by hand. The owner approved two pull requests: first the shared parts take the rule from `--control-height`, and Comms, Platform and the sign-in pages follow; then the hand-written sizes go from the other pages, with a lint rule | #183, #184 |
 | 14 | Shared table parts for People, Groups, Security, Audit and Jobs, owner `ui/data-table.tsx`: the card, the header and the desktop rows. Phone rows, empty states and the place of a read error differ on purpose and stay in their screens | #180 |
 | 12 | Automation editor frame, owners `automation-editor-shell.tsx` (sheet, discard question, stale notice) and `start-cards.tsx`. The connection editor asks no discard question, so it keeps its own sheet | #182 |
 | 10 | Move shared parts out of Access; break the `shared` and OpenView cycle | Later, not approved |

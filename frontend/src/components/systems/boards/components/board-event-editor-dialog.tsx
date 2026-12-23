@@ -183,7 +183,7 @@ function ConflictNotice({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 self-start xl:min-h-8"
+            className="self-start"
             disabled={busy}
             onClick={onCheckLatest}
           >
@@ -223,7 +223,6 @@ function ConflictNotice({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 xl:min-h-8"
                   disabled={busy}
                   onClick={onUseLatest}
                 >
@@ -232,7 +231,6 @@ function ConflictNotice({
               ) : null}
               <Button
                 type="button"
-                className="min-h-11 xl:min-h-8"
                 pending={busy}
                 pendingLabel="Saving…"
                 onClick={onKeepMine}
@@ -251,7 +249,7 @@ function ConflictNotice({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 self-start xl:min-h-8"
+            className="self-start"
             disabled={busy}
             onClick={onCheckLatest}
           >

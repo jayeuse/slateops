@@ -55,13 +55,13 @@ function SecretInput({
       <Input
         {...props}
         type={revealed ? "text" : "password"}
-        className="min-h-11 pr-12"
+        className="pr-12"
       />
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="absolute top-0 right-0 size-11"
+        className="absolute top-0 right-0"
         aria-label={revealLabel}
         aria-pressed={revealed}
         onClick={() => onRevealedChange(!revealed)}
@@ -190,11 +190,7 @@ export function BackupExportPanel({
               <div className="min-w-0 space-y-3">
                 {maintenance.acceptedDownloadAdmission ? (
                   <>
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="min-h-11 w-full"
-                    >
+                    <Button asChild variant="outline" className="w-full">
                       <a
                         ref={downloadLink}
                         href={manageBackupExportContentUrl(operation.id)}
@@ -218,7 +214,7 @@ export function BackupExportPanel({
                     ref={passwordOpener}
                     type="button"
                     variant="outline"
-                    className="min-h-11 w-full"
+                    className="w-full"
                     disabled={maintenance.pending}
                     onClick={() => onConfirmPassword(operation.id)}
                   >
@@ -401,7 +397,6 @@ export function PrepareExportDialog({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={pending}
               onClick={onCancel}
             >
@@ -414,7 +409,6 @@ export function PrepareExportDialog({
               <Button
                 type="submit"
                 form={`${id}-export-form`}
-                className="min-h-11"
                 disabled={!passphrasesMatch}
                 pending={pending}
                 pendingLabel="Preparing…"
@@ -501,7 +495,6 @@ export function ConfirmPasswordDialog({
                 onChange={(event) =>
                   onPasswordChange(event.currentTarget.value)
                 }
-                className="min-h-11"
               />
               <FieldError id={id + "-password-error"}>
                 {passwordError}
@@ -523,7 +516,6 @@ export function ConfirmPasswordDialog({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={pending}
               onClick={onCancel}
             >
@@ -532,7 +524,6 @@ export function ConfirmPasswordDialog({
             <Button
               type="submit"
               form={`${id}-password-form`}
-              className="min-h-11"
               pending={pending}
               pendingLabel="Confirming…"
             >

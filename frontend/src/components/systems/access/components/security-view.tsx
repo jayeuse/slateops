@@ -873,7 +873,7 @@ export function SecurityView({
         <Button
           type="button"
           variant="outline"
-          className="mt-2 min-h-11"
+          className="mt-2"
           onClick={(event) => {
             closePolicy();
             openMfa(event);
@@ -989,7 +989,6 @@ export function SecurityView({
           <Button
             ref={policyOpener}
             variant="outline"
-            className="min-h-11"
             onClick={() => {
               // Page notices (a session ended) stay with the page; the dialog
               // starts with only its own state.
@@ -1061,7 +1060,6 @@ export function SecurityView({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-11"
                 aria-label="Close account policy"
                 disabled={livePending}
                 onClick={closePolicy}
@@ -1138,7 +1136,7 @@ export function SecurityView({
                       defaultValue=""
                       disabled
                       tabIndex={-1}
-                      className="min-h-11 w-full md:w-28"
+                      className="w-full md:w-28"
                     />
                     <p className="text-muted-foreground text-sm md:col-start-2">
                       0 means right away.
@@ -1156,23 +1154,18 @@ export function SecurityView({
                       defaultValue=""
                       disabled
                       tabIndex={-1}
-                      className="w-full md:w-48 [&_select]:min-h-11"
+                      className="w-full md:w-48"
                     >
                       <NativeSelectOption value="">Loading…</NativeSelectOption>
                     </NativeSelect>
                   </Field>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11"
-                    onClick={closePolicy}
-                  >
+                  <Button type="button" variant="ghost" onClick={closePolicy}>
                     Cancel
                   </Button>
                   <DisabledReason stable reason="No changes to save.">
-                    <Button type="button" className="min-h-11" disabled>
+                    <Button type="button" disabled>
                       Save settings
                     </Button>
                   </DisabledReason>

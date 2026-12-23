@@ -73,11 +73,7 @@ export function SandboxAttention({
       <Popover open={open && !emptied} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-warn-text min-h-11 px-2 xl:min-h-8"
-            />
+            <Button variant="ghost" size="sm" className="text-warn-text px-2" />
           }
         >
           <TriangleAlert aria-hidden="true" />

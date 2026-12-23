@@ -234,8 +234,7 @@ function StageSettings({
   const over = stage.wipLimit !== null && count > stage.wipLimit;
   const row =
     "grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-1";
-  const action =
-    "min-h-11 w-full justify-start gap-2 px-2 font-normal xl:min-h-8";
+  const action = "w-full justify-start gap-2 px-2 font-normal";
   return (
     <>
       <PopoverTitle id={titleId} className="px-2 pt-1 text-sm font-semibold">
@@ -250,7 +249,6 @@ function StageSettings({
           value={name}
           maxLength={60}
           disabled={saving}
-          className="min-h-11 xl:h-8 xl:min-h-8"
           onChange={(event) => setName(event.currentTarget.value)}
           onBlur={saveName}
           onKeyDown={(event) => {
@@ -317,7 +315,7 @@ function StageSettings({
           value={wip}
           disabled={saving}
           aria-describedby={over ? `${id}-over` : undefined}
-          className="min-h-11 tabular-nums xl:h-8 xl:min-h-8"
+          className="tabular-nums"
           onChange={(event) => setWip(event.currentTarget.value)}
           onBlur={saveWip}
           onKeyDown={(event) => {
@@ -344,7 +342,6 @@ function StageSettings({
           id={`${id}-sort`}
           value={stage.cardSort}
           disabled={saving}
-          className="min-h-11 xl:min-h-8"
           onChange={(event) =>
             void save({ cardSort: event.currentTarget.value as CardSort })
           }
@@ -470,7 +467,7 @@ export function ArchiveStageDialog({
                 aria-label="Stage for its cards"
                 value={targetId ?? ""}
                 disabled={mode !== "move"}
-                className="min-h-11 w-44 xl:min-h-8"
+                className="w-44"
                 onChange={(event) => setTarget(event.currentTarget.value)}
               >
                 {others.map((other) => (
@@ -503,7 +500,6 @@ export function ArchiveStageDialog({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 xl:min-h-8"
             disabled={pending}
             onClick={close}
           >
@@ -511,7 +507,6 @@ export function ArchiveStageDialog({
           </Button>
           <Button
             type="button"
-            className="min-h-11 xl:min-h-8"
             pending={pending}
             pendingLabel="Archiving…"
             onClick={async () => {
@@ -587,7 +582,6 @@ export function AddStage({
         value={name}
         maxLength={60}
         disabled={pending}
-        className="min-h-11 xl:h-8 xl:min-h-8"
         onChange={(event) => setName(event.currentTarget.value)}
         onBlur={() => {
           if (!name.trim() && !pending) setOpen(false);
@@ -670,7 +664,6 @@ export function KanbanSetup({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          className="min-h-11 xl:min-h-8"
           pending={pending}
           pendingLabel="Adding stages…"
           onClick={async () => {

@@ -33,8 +33,6 @@ import {
 } from "../domain/board-details";
 import { useErrorText } from "@/lib/use-error-text";
 
-const control = "min-h-11 xl:min-h-8";
-
 /**
  * New project board (BR30), for administrators from All boards: Name and
  * Description in the shared dialog frame. After Create the board opens with
@@ -136,7 +134,6 @@ export function BoardNewProjectDialog({
                   maxLength={200}
                   required
                   autoComplete="off"
-                  className="h-11"
                   onChange={(event) =>
                     setDraft({ ...draft, name: event.target.value })
                   }
@@ -167,7 +164,6 @@ export function BoardNewProjectDialog({
               <Button
                 type="button"
                 variant="ghost"
-                className={control}
                 disabled={pending}
                 onClick={requestClose}
               >
@@ -180,7 +176,6 @@ export function BoardNewProjectDialog({
                 <Button
                   type="submit"
                   form={`${id}-form`}
-                  className={control}
                   pending={pending}
                   pendingLabel="Creating…"
                 >

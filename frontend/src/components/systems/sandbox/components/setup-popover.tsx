@@ -227,7 +227,7 @@ export function SetupControl({
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          "aria-expanded:bg-tint-selected h-11 gap-1 px-2 text-[13px] font-medium sm:h-7",
+          "aria-expanded:bg-tint-selected gap-1 px-2 text-[13px] font-medium",
         )}
         onClick={(event) => {
           setAnchor(event.currentTarget);

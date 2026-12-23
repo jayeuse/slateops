@@ -189,7 +189,6 @@ export function AuditExportDialog({
           <DialogFooter className="mt-0">
             <DisabledReason stable reason={downloadBlockedReason}>
               <Button
-                className="min-h-11"
                 onClick={onDownload}
                 disabled={downloadBlockedReason !== null}
                 pending={downloadPending}

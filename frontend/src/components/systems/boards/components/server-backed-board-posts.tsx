@@ -447,12 +447,7 @@ function ScopedServerBackedBoardPosts({
             : null
       }
     >
-      <Button
-        type="button"
-        className="min-h-11 xl:min-h-8"
-        disabled={!editor.view.canStart}
-        onClick={openNew}
-      >
+      <Button type="button" disabled={!editor.view.canStart} onClick={openNew}>
         <Plus aria-hidden="true" />
         New post
       </Button>
@@ -564,7 +559,6 @@ function ScopedServerBackedBoardPosts({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 xl:min-h-8"
                   onClick={() => {
                     setQuery("");
                     setAppliedSearch("");
@@ -577,7 +571,6 @@ function ScopedServerBackedBoardPosts({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 xl:min-h-8"
                   disabled={!editor.view.canStart}
                   onClick={openNew}
                 >

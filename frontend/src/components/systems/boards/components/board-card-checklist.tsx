@@ -28,8 +28,6 @@ import {
 import type { CardFieldContext } from "./board-card-fields";
 import { apiErrorReference } from "@/lib/api-errors";
 
-const control = "min-h-11 xl:min-h-8";
-
 /**
  * An objective's checklist (BR64): tick, add, rename, move and delete, at
  * most 50 items, counted "3/5". Move up and Move down are the keyboard path
@@ -102,7 +100,6 @@ export function CardChecklist({ context }: { context: CardFieldContext }) {
                   autoFocus
                   aria-label={`Rename ${item.text}`}
                   maxLength={200}
-                  className={control}
                   value={renaming.text}
                   onChange={(event) =>
                     setRenaming({
@@ -180,7 +177,6 @@ export function CardChecklist({ context }: { context: CardFieldContext }) {
               aria-label="New checklist item"
               placeholder="Add an item"
               maxLength={200}
-              className={control}
               value={text}
               onChange={(event) => setText(event.currentTarget.value)}
             />
@@ -191,7 +187,7 @@ export function CardChecklist({ context }: { context: CardFieldContext }) {
               <Button
                 type="submit"
                 variant="outline"
-                className={cn(control, "shrink-0")}
+                className="shrink-0"
                 disabled={model.saving === "checklist:new"}
               >
                 <Plus aria-hidden="true" data-icon="inline-start" />
@@ -234,7 +230,7 @@ function ItemMenu({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0 xl:size-8"
+            className="shrink-0"
             aria-label={`Checklist item actions, ${item.text}`}
             disabled={disabled}
           />
@@ -331,7 +327,7 @@ export function CardActivityList({
         <Button
           type="button"
           variant="outline"
-          className={cn(control, "self-start")}
+          className="self-start"
           disabled={activity.isFetchingNextPage}
           onClick={() => void activity.fetchNextPage()}
         >

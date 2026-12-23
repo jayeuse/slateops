@@ -118,7 +118,7 @@ function RowMenu({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-11 shrink-0 xl:size-8"
+            className="shrink-0"
             aria-label={`Actions for ${name}`}
           >
             <MoreHorizontal aria-hidden="true" />

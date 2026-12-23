@@ -335,7 +335,7 @@ function CardMenu({
             disabled={pending}
             // Hidden at rest only where a pointer can hover (wide screens);
             // tablets and phones always show it at 44px.
-            className="absolute top-1 right-1 size-11 xl:size-8 xl:[@media(hover:hover)]:[[data-card-note]:not(:hover)_&:not(:focus-visible):not([data-popup-open])]:opacity-0"
+            className="absolute top-1 right-1 xl:[@media(hover:hover)]:[[data-card-note]:not(:hover)_&:not(:focus-visible):not([data-popup-open])]:opacity-0"
             onPointerDown={(event) => event.stopPropagation()}
           />
         }

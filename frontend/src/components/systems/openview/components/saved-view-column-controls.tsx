@@ -145,7 +145,6 @@ export function SavedViewColumnControls({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-11"
                     disabled={!visible || index <= 0 || cannotMoveUp}
                     aria-label={`Move ${field.name} up`}
                     onClick={() => onMove(field.id, -1)}
@@ -156,7 +155,6 @@ export function SavedViewColumnControls({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-11"
                     disabled={
                       !visible ||
                       index === visibleFields.length - 1 ||
@@ -188,7 +186,6 @@ export function SavedViewColumnControls({
               </FieldLabel>
               <Select
                 id="openview-row-density"
-                className="min-h-11"
                 value={presentation.density}
                 onValueChange={(density) => {
                   if (density === "comfortable" || density === "compact")
@@ -204,7 +201,6 @@ export function SavedViewColumnControls({
               <FieldLabel htmlFor="openview-card-size">Card size</FieldLabel>
               <Select
                 id="openview-card-size"
-                className="min-h-11"
                 value={presentation.cardSize}
                 onValueChange={(cardSize) => {
                   if (cardSize === "comfortable" || cardSize === "compact")

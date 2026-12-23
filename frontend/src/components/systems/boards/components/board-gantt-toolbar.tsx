@@ -65,7 +65,6 @@ export function GanttToolbar({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 xl:size-8"
           aria-label={`Previous ${UNIT[zoom]}`}
           onClick={onPrevious}
         >
@@ -75,7 +74,6 @@ export function GanttToolbar({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 xl:size-8"
           aria-label={`Next ${UNIT[zoom]}`}
           onClick={onNext}
         >
@@ -92,7 +90,7 @@ export function GanttToolbar({
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 max-md:ml-auto xl:min-h-8"
+        className="max-md:ml-auto"
         onClick={onToday}
       >
         Today
@@ -125,7 +123,7 @@ export function GanttToolbar({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 max-md:hidden xl:min-h-8"
+              className="max-md:hidden"
               aria-label={`Group by: ${groupLabel}`}
             />
           }

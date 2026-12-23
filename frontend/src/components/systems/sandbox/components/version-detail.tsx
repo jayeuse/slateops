@@ -93,11 +93,7 @@ export function VersionDetail({
             )}
           >
             {phone ? (
-              <Button
-                variant="ghost"
-                className="-ml-1 min-h-11 px-2"
-                onClick={onBack}
-              >
+              <Button variant="ghost" className="-ml-1 px-2" onClick={onBack}>
                 <ChevronLeft aria-hidden="true" />
                 <span className="sr-only">Back to </span>
                 Versions
@@ -125,7 +121,7 @@ export function VersionDetail({
             </span>
             <Button
               variant="ghost"
-              className="ml-auto min-h-11 shrink-0 px-3 xl:min-h-8"
+              className="ml-auto shrink-0 px-3"
               disabled={pending}
               onClick={(event) => onRestore(event.currentTarget)}
             >

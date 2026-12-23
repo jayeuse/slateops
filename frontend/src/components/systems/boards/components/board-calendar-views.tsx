@@ -101,7 +101,7 @@ export function useCalendarEmpty({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 px-2 xl:min-h-7"
+              className="px-2"
               onClick={undo}
             >
               {filterEmpty.action}
@@ -113,7 +113,7 @@ export function useCalendarEmpty({
             <Button
               type="button"
               variant="ghost"
-              className="text-action-text min-h-11 px-2 xl:min-h-7"
+              className="text-action-text px-2"
               aria-label={monthEmpty.next.name}
               onClick={() => {
                 if (nextOccurrence) period.jump(nextOccurrence.date);

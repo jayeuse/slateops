@@ -89,7 +89,7 @@ export function BoardCalendarUpcoming({
                 <span aria-hidden="true">·</span>
                 <Button
                   variant="ghost"
-                  className="text-action-text min-h-11 px-2 xl:min-h-7"
+                  className="text-action-text px-2"
                   aria-label={`Next: ${dayLabel(nextOccurrence.date, region)}, go to the next event`}
                   onClick={() =>
                     setWindows(
@@ -109,7 +109,7 @@ export function BoardCalendarUpcoming({
                 <span aria-hidden="true">·</span>
                 <Button
                   variant="ghost"
-                  className="min-h-11 px-2 xl:min-h-7"
+                  className="px-2"
                   onClick={filterEmpty.onAction}
                 >
                   {filterEmpty.action}
@@ -122,7 +122,6 @@ export function BoardCalendarUpcoming({
           <div className="flex justify-center border-t p-3">
             <Button
               variant="ghost"
-              className="min-h-11 xl:min-h-8"
               onClick={() => setWindows((value) => value + 1)}
             >
               Show later

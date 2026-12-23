@@ -218,7 +218,6 @@ export function SignInHistoryView({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 xl:min-h-8"
             aria-disabled={older === "loading" || undefined}
             aria-busy={older === "loading" || undefined}
             onClick={() => {

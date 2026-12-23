@@ -131,7 +131,7 @@ export function RuleRunsPanelBody({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 max-sm:flex-1 xl:min-h-9"
+          className="max-sm:flex-1"
           onClick={onClose}
         >
           Close
@@ -148,7 +148,7 @@ export function RuleRunsPanelBody({
           </label>
           <NativeSelect
             id={stateFilterId}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+            className="w-full"
             value={stateFilter}
             onChange={(event) =>
               onStateFilterChange(event.target.value as AutomationRunState | "")
@@ -165,7 +165,7 @@ export function RuleRunsPanelBody({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 shrink-0 xl:min-h-9"
+          className="shrink-0"
           pending={refreshing}
           pendingLabel="Refreshing…"
           onClick={onRefresh}
@@ -279,7 +279,7 @@ export function RuleRunsPanelBody({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 w-full xl:min-h-9"
+                className="w-full"
                 pending={loadingMore}
                 pendingLabel="Loading more…"
                 onClick={onLoadMore}

@@ -1035,28 +1035,16 @@ html[data-density="spacious"]
    1280px; below 1280px nothing here applies and the floor stays. The
    well-and-rule skin is Slate only (no data-theme on <html>). */
 @media (min-width: 1280px) {
-  /* The SearchSelect trigger and its search box have no data-slot; inside
-     slim-ui they are the button and the input with the combobox role (the
-     search box renders in a popup that carries slim-ui). */
-  :is(#main-content .slim-ui, .slim-ui)
-    :is(
-      [data-slot="input"],
-      [data-slot="select"],
-      [data-slot="native-select"],
-      [data-slot="input-group"],
-      button[role="combobox"],
-      input[role="combobox"]
-    ) {
-    height: 2rem;
-    min-height: 2rem;
-  }
   /* SearchSelect options are slim rows too, so a list of 400 timezones
      opens below its field (PD55). */
   :is(#main-content .slim-ui, .slim-ui) [role="option"] {
     min-height: 2rem;
     padding-block: 0.25rem;
   }
-  /* :where keeps this end padding weaker than the select rules below, so
+  /* The SearchSelect trigger and its search box have no data-slot; inside
+     slim-ui they are the button and the input with the combobox role (the
+     search box renders in a popup that carries slim-ui).
+     :where keeps this end padding weaker than the select rules below, so
      a select keeps room for its chevron. */
   :is(#main-content .slim-ui, .slim-ui)
     :where(
@@ -1100,19 +1088,7 @@ html[data-density="spacious"]
       [data-size="icon"],
       [class~="h-auto"]
     ) {
-    height: 2rem;
-    min-height: 2rem;
     padding-inline: 0.75rem;
-  }
-  :is(#main-content .slim-ui, .slim-ui)
-    :is(
-      [data-slot="button"],
-      [data-slot="tooltip-trigger"][data-variant]
-    )[data-size="icon"] {
-    width: 2rem;
-    height: 2rem;
-    min-width: 2rem;
-    min-height: 2rem;
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="field-label"] {
     font-size: 0.75rem;

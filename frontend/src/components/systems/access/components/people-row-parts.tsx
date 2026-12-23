@@ -177,7 +177,7 @@ export function GroupChips({ row }: { row: PeopleRow }) {
           type="button"
           variant="ghost"
           size="sm"
-          className="relative z-10 min-h-11 shrink-0 px-2 xl:min-h-7"
+          className="relative z-10 shrink-0 px-2"
           disabled={membership.recovering}
           onClick={() => void membership.retry()}
           aria-label="Try again: groups"

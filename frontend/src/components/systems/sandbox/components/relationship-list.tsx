@@ -97,7 +97,7 @@ export function RelationshipList({
                     id={menuId}
                     size="icon"
                     variant="ghost"
-                    className="size-11 shrink-0 xl:size-8"
+                    className="shrink-0"
                     aria-label={`Actions for relationship ${row.name}, ${row.direction}`}
                   >
                     <MoreHorizontal aria-hidden="true" />

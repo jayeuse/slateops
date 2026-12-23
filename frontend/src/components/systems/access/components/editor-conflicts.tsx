@@ -130,7 +130,6 @@ export function UncertainDraftWarning({
         </div>
         <Button
           variant="outline"
-          className="min-h-11"
           disabled={pending}
           onClick={canResolve ? onResolve : () => window.location.reload()}
         >
@@ -210,7 +209,7 @@ export function ConflictDialog({
           })}
         </div>
         <DialogFooter>
-          <Button variant="ghost" className="min-h-11" onClick={onCancel}>
+          <Button variant="ghost" onClick={onCancel}>
             Back to editor
           </Button>
           <DisabledReason
@@ -219,11 +218,7 @@ export function ConflictDialog({
               resolved ? null : "Choose a version for each conflict first."
             }
           >
-            <Button
-              className="min-h-11"
-              disabled={!resolved}
-              onClick={onContinue}
-            >
+            <Button disabled={!resolved} onClick={onContinue}>
               Use these versions
             </Button>
           </DisabledReason>
@@ -280,7 +275,7 @@ export function DiscardedNotice({
         type="button"
         variant="ghost"
         size="sm"
-        className="min-h-11 px-2"
+        className="px-2"
         onClick={onUndo}
       >
         Undo

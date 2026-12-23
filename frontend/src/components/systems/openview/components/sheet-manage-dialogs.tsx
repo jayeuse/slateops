@@ -120,7 +120,6 @@ export function SheetRenameDialog({ sheet, onClose, onGone }: Props) {
               id={`${id}-name`}
               autoFocus
               maxLength={200}
-              className="min-h-11 xl:h-8 xl:min-h-8"
               value={name}
               aria-invalid={Boolean(error) || undefined}
               aria-describedby={error ? `${id}-error` : undefined}
@@ -134,18 +133,12 @@ export function SheetRenameDialog({ sheet, onClose, onGone }: Props) {
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 xl:h-8 xl:min-h-8"
               disabled={pending}
               onClick={onClose}
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              className="min-h-11 xl:h-8 xl:min-h-8"
-              pending={pending}
-              pendingLabel="Saving…"
-            >
+            <Button type="submit" pending={pending} pendingLabel="Saving…">
               Save
             </Button>
           </DialogFooter>

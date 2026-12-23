@@ -1383,7 +1383,7 @@ function ManageContent() {
                 <Button
                   asChild
                   variant="ghost"
-                  className="min-h-11 max-sm:-ml-2 max-sm:px-2"
+                  className="max-sm:-ml-2 max-sm:px-2"
                 >
                   <GuardedWorkspaceLink href="/access?view=security">
                     <ShieldCheck aria-hidden="true" className="size-4" />

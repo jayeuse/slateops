@@ -354,7 +354,6 @@ export function TemplateDepartmentForm({
               aria-describedby={
                 nameRefusal || takenLine ? nameLineId : undefined
               }
-              className="h-11 xl:h-8"
               onChange={(event) => onNameChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing)

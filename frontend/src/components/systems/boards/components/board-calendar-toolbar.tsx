@@ -86,7 +86,6 @@ export function BoardCalendarToolbar({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 xl:size-8"
             aria-label={navigation.previous}
             onClick={onPrevious}
           >
@@ -96,7 +95,6 @@ export function BoardCalendarToolbar({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 xl:size-8"
             aria-label={navigation.next}
             onClick={onNext}
           >
@@ -117,7 +115,7 @@ export function BoardCalendarToolbar({
         ref={todayRef}
         type="button"
         variant="outline"
-        className="min-h-11 max-md:ml-auto xl:min-h-8"
+        className="max-md:ml-auto"
         onClick={onToday}
       >
         Today
@@ -133,7 +131,7 @@ export function BoardCalendarToolbar({
           type="search"
           maxLength={100}
           placeholder="Search"
-          className="min-h-11 pl-8 xl:min-h-8"
+          className="pl-8"
           value={search}
           onChange={(event) => onSearch(event.currentTarget.value)}
         />
@@ -166,7 +164,7 @@ export function BoardCalendarToolbar({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 max-md:order-96 xl:min-h-8"
+                className="max-md:order-96"
                 aria-label={`Show: ${SHOW_LABELS[show]}`}
               />
             }

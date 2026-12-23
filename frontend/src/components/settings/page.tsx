@@ -89,7 +89,6 @@ export default function AccountSettings() {
                       type="button"
                       variant="outline"
                       aria-label="Change password"
-                      className="min-h-11 xl:min-h-8"
                       // Waits while a session change runs (one at a time).
                       disabled={!security.accountId || security.busy}
                       onClick={() => security.password.setOpen(true)}

@@ -85,7 +85,7 @@ function PickButton({
     <Button
       type="button"
       variant="outline"
-      className="h-11 min-h-11 justify-between text-base font-normal"
+      className="justify-between text-base font-normal"
       aria-label={`${column}: ${label ?? "none"}`}
       onClick={onClick}
     >
@@ -268,7 +268,6 @@ export function SheetRowForm({
           <Button
             variant="ghost"
             size="icon"
-            className="size-11"
             aria-label="Previous row"
             disabled={index === 0}
             onClick={() => onMove(index - 1)}
@@ -278,7 +277,6 @@ export function SheetRowForm({
           <Button
             variant="ghost"
             size="icon"
-            className="size-11"
             aria-label="Next row"
             disabled={index >= total - 1}
             onClick={() => onMove(index + 1)}
@@ -288,7 +286,6 @@ export function SheetRowForm({
           <Button
             variant="ghost"
             size="icon"
-            className="size-11"
             aria-label="Close"
             onClick={onClose}
           >
@@ -376,7 +373,7 @@ export function SheetRowForm({
               control = (
                 <NativeSelect
                   aria-labelledby={labelId}
-                  className="w-full [&_select]:h-11 [&_select]:text-base"
+                  className="w-full [&_select]:text-base"
                   value={drafts[column.key] ?? ""}
                   onChange={(event) =>
                     setDrafts((current) => ({
@@ -399,8 +396,8 @@ export function SheetRowForm({
                   aria-labelledby={labelId}
                   className={
                     column.numeric
-                      ? "h-11 min-h-11 text-right text-base tabular-nums"
-                      : "h-11 min-h-11 text-base"
+                      ? "text-right text-base tabular-nums"
+                      : "text-base"
                   }
                   inputMode={column.numeric ? "decimal" : undefined}
                   type={
@@ -469,12 +466,7 @@ export function SheetRowForm({
           ) : null}
           <div className="bg-card sticky bottom-0 flex items-center justify-end gap-2 border-t pt-3">
             {readOnly ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={onClose}
-              >
+              <Button type="button" variant="outline" onClick={onClose}>
                 Close
               </Button>
             ) : (
@@ -482,23 +474,18 @@ export function SheetRowForm({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="text-danger-text mr-auto min-h-11"
+                  className="text-danger-text mr-auto"
                   onClick={() => onDelete(seen, index)}
                 >
                   <Trash2 aria-hidden="true" />
                   Delete row
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11"
-                  onClick={onClose}
-                >
+                <Button type="button" variant="ghost" onClick={onClose}>
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  className="min-h-11 flex-1"
+                  className="flex-1"
                   pending={saving}
                   pendingLabel="Saving…"
                 >

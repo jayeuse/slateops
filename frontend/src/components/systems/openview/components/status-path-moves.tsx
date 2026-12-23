@@ -165,7 +165,7 @@ export function StatusPathMoves({
         <NativeSelect
           ref={statusFieldRef}
           id={statusFieldSelectId}
-          className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+          className="w-full"
           value={statusFieldId}
           disabled={disabled}
           aria-invalid={statusFieldError ? true : undefined}
@@ -245,7 +245,7 @@ export function StatusPathMoves({
                   <NativeSelect
                     ref={hasRowError ? rowFromRef : undefined}
                     id={fromSelectId}
-                    className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                    className="w-full"
                     value={move.from ?? ""}
                     disabled={disabled}
                     aria-invalid={hasRowError ? true : undefined}
@@ -290,7 +290,7 @@ export function StatusPathMoves({
                   </label>
                   <NativeSelect
                     id={toSelectId}
-                    className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                    className="w-full"
                     value={move.to ?? ""}
                     disabled={disabled}
                     onChange={(event) =>
@@ -320,7 +320,7 @@ export function StatusPathMoves({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
+                    className="text-destructive hover:text-destructive shrink-0"
                     aria-label={`Remove move ${index + 1}`}
                     disabled={disabled}
                     onClick={() => onRemoveMove(index)}
@@ -366,7 +366,6 @@ export function StatusPathMoves({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="min-h-11 xl:min-h-7"
                             onClick={onRetryTargets}
                           >
                             Try again
@@ -581,7 +580,7 @@ export function StatusPathMoves({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 self-start xl:h-8 xl:min-h-8"
+          className="self-start"
           disabled={disabled}
           onClick={onAddMove}
         >

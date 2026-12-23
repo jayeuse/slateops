@@ -925,7 +925,7 @@ function SettingsInstance(props: Props) {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0"
+              className="shrink-0"
               aria-label="Close board settings"
               disabled={pending}
               onClick={close}

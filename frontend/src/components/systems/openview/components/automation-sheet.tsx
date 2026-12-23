@@ -171,7 +171,6 @@ export function AutomationSheetFrame({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 xl:min-h-9"
                 disabled={saving}
                 onClick={onCancel}
               >
@@ -179,7 +178,7 @@ export function AutomationSheetFrame({
               </Button>
               <Button
                 type="submit"
-                className="min-h-11 max-sm:flex-1 xl:min-h-9"
+                className="max-sm:flex-1"
                 disabled={primaryDisabled}
                 pending={saving}
                 pendingLabel={pendingLabel}
@@ -212,7 +211,7 @@ export function AutomationSheetFrame({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 shrink-0 xl:size-8"
+          className="shrink-0"
           aria-label="Close"
           disabled={closeDisabled}
           onClick={onCancel}

@@ -58,7 +58,7 @@ export function ReferenceFilter({
           maxLength={36}
           autoComplete="off"
           spellCheck={false}
-          className="min-h-11 font-mono"
+          className="font-mono"
           disabled={disabled}
           aria-invalid={Boolean(state.error) || undefined}
           aria-describedby={state.error ? `${id}-reference-error` : undefined}

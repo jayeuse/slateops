@@ -288,7 +288,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
           <p>{error}</p>
           <Button
             variant="outline"
-            className="mt-3 flex min-h-11 w-fit"
+            className="mt-3 flex w-fit"
             disabled={pending}
             onClick={() => void refresh()}
           >
@@ -346,7 +346,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 w-full sm:w-auto"
+                  className="w-full sm:w-auto"
                   disabled
                 >
                   <KeyRound aria-hidden="true" />
@@ -357,7 +357,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
             {!query.isFetching && !error ? (
               <Button
                 variant="outline"
-                className="mt-3 min-h-11"
+                className="mt-3"
                 onClick={() => void refresh()}
               >
                 Reload security
@@ -399,7 +399,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
             <div className="mt-3">
               <DisabledReason reason={reasonFor("email")}>
                 <Button
-                  className="min-h-11 w-full sm:w-auto"
+                  className="w-full sm:w-auto"
                   variant="outline"
                   onClick={() => setAction("email")}
                 >
@@ -436,7 +436,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
               <div className="mt-2 sm:-ml-3">
                 <DisabledReason reason={reasonFor("revoke")}>
                   <Button
-                    className="text-danger-text min-h-11 w-full sm:w-auto"
+                    className="text-danger-text w-full sm:w-auto"
                     variant="ghost"
                     onClick={() => setAction("revoke")}
                   >
@@ -476,7 +476,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
                     }
                   >
                     <Button
-                      className="text-danger-text min-h-11 w-full sm:w-auto"
+                      className="text-danger-text w-full sm:w-auto"
                       variant="ghost"
                       onClick={() => setAction("reset")}
                     >

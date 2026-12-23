@@ -61,7 +61,6 @@ export function ManageUnavailable({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={retrying}
           onClick={onRetry}
         >

@@ -217,7 +217,6 @@ export function ReportPurgeDialog({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={pending}
               onClick={onClose}
             >
@@ -240,7 +239,6 @@ export function ReportPurgeDialog({
                   type="submit"
                   form="report-purge-form"
                   variant="destructive"
-                  className="min-h-11"
                   disabled={name !== preview.confirmation_name || !password}
                   pending={pending}
                   pendingLabel="Deleting…"
@@ -252,7 +250,6 @@ export function ReportPurgeDialog({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => void review()}
               >

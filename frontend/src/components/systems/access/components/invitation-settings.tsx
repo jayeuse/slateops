@@ -318,16 +318,11 @@ export function InvitationSettings({
             />
           </div>
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              onClick={onCancel}
-            >
+            <Button type="button" variant="ghost" onClick={onCancel}>
               Cancel
             </Button>
             <DisabledReason stable reason="No changes to save.">
-              <Button type="button" className="min-h-11" disabled>
+              <Button type="button" disabled>
                 Save settings
               </Button>
             </DisabledReason>
@@ -396,7 +391,6 @@ export function InvitationSettings({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
                 disabled={pending}
                 onClick={onCancel}
               >
@@ -407,7 +401,6 @@ export function InvitationSettings({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 disabled={pending}
                 onClick={() => {
                   const removed = form;
@@ -431,7 +424,6 @@ export function InvitationSettings({
             >
               <Button
                 type="submit"
-                className="min-h-11"
                 disabled={!dirty}
                 pending={pending}
                 pendingLabel="Saving…"

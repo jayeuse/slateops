@@ -420,7 +420,6 @@ export function SecurityEventsView({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
                   disabled={pending}
                   onClick={() => {
                     setFilters(initialFilters);
@@ -528,7 +527,7 @@ export function SecurityEventsView({
             type="button"
             variant="ghost"
             size="icon"
-            className="absolute top-3 right-3 size-11"
+            className="absolute top-3 right-3"
             aria-label="Close security event details"
             onClick={closeDetail}
           >

@@ -219,7 +219,6 @@ export function BoardEventSheet({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11 xl:min-h-8"
                 aria-label="Edit event"
                 onClick={() => onEdit(event)}
               >
@@ -234,7 +233,6 @@ export function BoardEventSheet({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-11"
                       aria-label="More event actions"
                     />
                   }
@@ -272,7 +270,6 @@ export function BoardEventSheet({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11"
               aria-label="Close event"
               onClick={onClose}
             >

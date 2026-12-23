@@ -56,7 +56,6 @@ export function LayoutMenu({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             aria-label={`Layout: ${current.label}`}
           />
         }

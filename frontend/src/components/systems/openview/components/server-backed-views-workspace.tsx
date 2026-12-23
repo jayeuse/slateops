@@ -3530,7 +3530,7 @@ export default function ServerBackedViewsWorkspace({
           </EmptyHeader>
           {administrator ? (
             <EmptyContent>
-              <Button asChild className="min-h-11">
+              <Button asChild>
                 <GuardedWorkspaceLink href={"/sandbox" as Route}>
                   Open Sandbox
                 </GuardedWorkspaceLink>
@@ -3674,7 +3674,7 @@ export default function ServerBackedViewsWorkspace({
         <Select
           id="openview-saved-view"
           aria-label="Saved view"
-          className="min-h-11 w-36 min-w-0 sm:w-48"
+          className="w-36 min-w-0 sm:w-48"
           value={activeSaved?.id ?? ""}
           disabled={!currentWorkspace || Boolean(pendingAction)}
           onValueChange={selectSavedView}
@@ -3696,7 +3696,7 @@ export default function ServerBackedViewsWorkspace({
         ref={exportButtonRef}
         type="button"
         variant="outline"
-        className="min-h-11 max-sm:hidden"
+        className="max-sm:hidden"
         disabled={!canExport}
         onClick={openExport}
       >
@@ -3710,7 +3710,6 @@ export default function ServerBackedViewsWorkspace({
               type="button"
               variant="outline"
               size="icon"
-              className="size-11"
               aria-label="More view actions"
             />
           }
@@ -3842,7 +3841,6 @@ export default function ServerBackedViewsWorkspace({
           <Button
             type="button"
             variant={saving ? "outline" : "default"}
-            className="min-h-11"
             disabled={
               Boolean(currentWorkspace?.fieldsHasMore) || metadataLoadingMore
             }
@@ -3862,7 +3860,6 @@ export default function ServerBackedViewsWorkspace({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             disabled={savePending}
             onClick={() => openSaveDialog(true)}
           >
@@ -3874,7 +3871,6 @@ export default function ServerBackedViewsWorkspace({
         <DisabledReason stable reason={saveBlockedReason}>
           <Button
             type="button"
-            className="min-h-11"
             disabled={unsafeFilters || Boolean(saveConflict)}
             pending={updatingView}
             pendingLabel="Saving…"
@@ -4466,7 +4462,6 @@ export default function ServerBackedViewsWorkspace({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
                   disabled={Boolean(pendingAction) || metadataLoadingMore}
                   onClick={() => void loadMoreModuleMetadata()}
                 >
@@ -4543,7 +4538,6 @@ export default function ServerBackedViewsWorkspace({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
                   disabled={Boolean(pendingAction)}
                   onClick={recoverLink}
                 >
@@ -4581,7 +4575,6 @@ export default function ServerBackedViewsWorkspace({
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-11"
                       onClick={refreshModule}
                     >
                       Try again
@@ -4713,7 +4706,7 @@ export default function ServerBackedViewsWorkspace({
                             <Button
                               type="button"
                               variant="outline"
-                              className="min-h-11 max-md:hidden"
+                              className="max-md:hidden"
                               disabled={Boolean(pendingAction)}
                               onClick={() =>
                                 setViewPanel({ kind: "columns", open: true })
@@ -4855,7 +4848,6 @@ export default function ServerBackedViewsWorkspace({
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-11"
                             onClick={() => setRecordRetry((value) => value + 1)}
                             aria-label="Try again: records"
                           >
@@ -5084,7 +5076,6 @@ export default function ServerBackedViewsWorkspace({
                             </FieldLabel>
                             <Select
                               id="openview-presentation-layout"
-                              className="min-h-11"
                               value={presentationLayout}
                               onValueChange={changeLayout}
                             >
@@ -5216,7 +5207,7 @@ export default function ServerBackedViewsWorkspace({
                                   ref={recordUndoRef}
                                   type="button"
                                   variant="ghost"
-                                  className="text-action-text min-h-11 px-2 underline-offset-4 hover:bg-transparent hover:underline xl:h-8 xl:min-h-8"
+                                  className="text-action-text px-2 underline-offset-4 hover:bg-transparent hover:underline"
                                   onClick={recordInPlaceStatus.undo}
                                 >
                                   Undo
@@ -5241,7 +5232,6 @@ export default function ServerBackedViewsWorkspace({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-11"
                                 aria-label="Previous record"
                                 disabled={
                                   !hasPreviousInspectedRecord ||
@@ -5255,7 +5245,6 @@ export default function ServerBackedViewsWorkspace({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-11"
                                 aria-label="Next record"
                                 disabled={
                                   !hasNextInspectedRecord || inspectionLoading
@@ -5277,7 +5266,6 @@ export default function ServerBackedViewsWorkspace({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-11"
                                 aria-label="Close"
                                 disabled={recordEditing}
                               />
@@ -5502,7 +5490,6 @@ export default function ServerBackedViewsWorkspace({
                       <Button
                         type="button"
                         variant="outline"
-                        className="min-h-11"
                         disabled={Boolean(pendingAction)}
                         onClick={reloadConflictLatest}
                       >
@@ -5522,7 +5509,6 @@ export default function ServerBackedViewsWorkspace({
                       >
                         <Button
                           type="button"
-                          className="min-h-11"
                           disabled={!saveName.trim() || incompleteFilters}
                           pending={Boolean(pendingAction)}
                           pendingLabel={UPDATING_VIEW}
@@ -5550,7 +5536,6 @@ export default function ServerBackedViewsWorkspace({
                     </FieldLabel>
                     <Input
                       id="openview-save-name"
-                      className="min-h-11"
                       maxLength={200}
                       value={saveName}
                       disabled={Boolean(pendingAction)}
@@ -5563,7 +5548,6 @@ export default function ServerBackedViewsWorkspace({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="min-h-11"
                       disabled={Boolean(pendingAction) || Boolean(saveConflict)}
                       onClick={() => setSaveOpen(false)}
                     >
@@ -5584,7 +5568,6 @@ export default function ServerBackedViewsWorkspace({
                       >
                         <Button
                           type="button"
-                          className="min-h-11"
                           disabled={incompleteFilters || !saveName.trim()}
                           pending={Boolean(pendingAction)}
                           pendingLabel={
@@ -5686,7 +5669,6 @@ export default function ServerBackedViewsWorkspace({
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-11"
                             disabled={Boolean(pendingAction)}
                             aria-label={`Restore ${view.name}`}
                             onClick={() =>

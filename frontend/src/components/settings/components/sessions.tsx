@@ -117,7 +117,6 @@ export function Sessions({
             ref={othersTrigger}
             type="button"
             variant="outline"
-            className="min-h-11 xl:min-h-8"
             disabled={
               !security.accountId ||
               sessions.loading ||
@@ -196,7 +195,7 @@ function SessionRow({
               size="icon"
               aria-label={words.actionsLabel}
               disabled={disabled}
-              className="text-muted-foreground size-11 shrink-0 xl:size-7"
+              className="text-muted-foreground shrink-0"
             />
           }
         >

@@ -272,7 +272,6 @@ export function ExportDialog({
               <FieldLabel htmlFor={`${id}-format`}>Format</FieldLabel>
               <Select
                 id={`${id}-format`}
-                className="min-h-11"
                 disabled={pending}
                 value={format}
                 onValueChange={(value) =>
@@ -315,7 +314,7 @@ export function ExportDialog({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="min-h-11 min-w-11 shrink-0"
+                      className="min-w-11 shrink-0"
                       aria-label={`Move ${field.name} up`}
                       disabled={pending || index === 0}
                       onClick={() => move(field.id, -1)}
@@ -326,7 +325,7 @@ export function ExportDialog({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="min-h-11 min-w-11 shrink-0"
+                      className="min-w-11 shrink-0"
                       aria-label={`Move ${field.name} down`}
                       disabled={pending || index === orderedFields.length - 1}
                       onClick={() => move(field.id, 1)}
@@ -356,7 +355,6 @@ export function ExportDialog({
                   <FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
                   <Input
                     id={`${id}-title`}
-                    className="min-h-11"
                     value={title}
                     maxLength={120}
                     disabled={pending}
@@ -376,7 +374,6 @@ export function ExportDialog({
                   <FieldLabel htmlFor={`${id}-accent`}>Accent</FieldLabel>
                   <Select
                     id={`${id}-accent`}
-                    className="min-h-11"
                     value={accent}
                     disabled={pending}
                     onValueChange={(value) =>
@@ -422,12 +419,7 @@ export function ExportDialog({
           </FieldGroup>
           <DialogFrameFooter>
             <DialogFooter className="mt-0">
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                onClick={cancel}
-              >
+              <Button type="button" variant="ghost" onClick={cancel}>
                 Cancel
               </Button>
               {/* TASK-0061 rules 2, 4, 6: the label names the result, a
@@ -454,7 +446,6 @@ export function ExportDialog({
               >
                 <Button
                   type="submit"
-                  className="min-h-11"
                   disabled={empty || suspended || denied}
                   pending={pending}
                   pendingLabel="Downloading…"

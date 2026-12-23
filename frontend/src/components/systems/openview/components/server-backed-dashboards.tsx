@@ -645,19 +645,14 @@ export default function ServerBackedDashboards() {
   const headerLoading = !shown && !edit && resource.loading;
   const headerActions = edit ? null : !shown ? (
     headerLoading ? null : (
-      <Button type="button" variant="ghost" className="min-h-11" disabled>
+      <Button type="button" variant="ghost" disabled>
         <RefreshCw aria-hidden="true" />
         Refresh
       </Button>
     )
   ) : (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        className="min-h-11"
-        onClick={refreshAll}
-      >
+      <Button type="button" variant="ghost" onClick={refreshAll}>
         <RefreshCw aria-hidden="true" />
         Refresh
       </Button>
@@ -684,11 +679,7 @@ export default function ServerBackedDashboards() {
       />
       {canManage && isHome ? (
         <DisabledReason stable reason={editReason}>
-          <Button
-            type="button"
-            className="min-h-11"
-            onClick={() => startEdit(shown)}
-          >
+          <Button type="button" onClick={() => startEdit(shown)}>
             <LayoutGrid aria-hidden="true" />
             Edit layout
           </Button>
@@ -740,9 +731,7 @@ export default function ServerBackedDashboards() {
           </span>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={
-                <Button type="button" variant="ghost" className="min-h-11" />
-              }
+              render={<Button type="button" variant="ghost" />}
             >
               <LayoutGrid aria-hidden="true" />
               Presets
@@ -770,7 +759,6 @@ export default function ServerBackedDashboards() {
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               onClick={() => openAdd(edit, null)}
             >
               <Plus aria-hidden="true" />
@@ -780,7 +768,6 @@ export default function ServerBackedDashboards() {
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={saving}
             onClick={() => {
               setEdit(null);
@@ -794,7 +781,6 @@ export default function ServerBackedDashboards() {
           <DisabledReason reason={saveReason} stable>
             <Button
               type="button"
-              className="min-h-11"
               pending={saving}
               pendingLabel="Saving…"
               onClick={() => void saveLayout()}
@@ -817,7 +803,6 @@ export default function ServerBackedDashboards() {
           </span>
           <Button
             variant="outline"
-            className="min-h-11"
             onClick={() => {
               setEdit(null);
               setConflict(false);
@@ -851,7 +836,7 @@ export default function ServerBackedDashboards() {
           {error || resource.error}
           {resource.error ? (
             <Button
-              className="mt-3 min-h-11"
+              className="mt-3"
               variant="outline"
               onClick={() => void resource.reload()}
             >
@@ -882,7 +867,6 @@ export default function ServerBackedDashboards() {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-h-11"
                     onClick={() => spot && place(widget.key, spot)}
                   >
                     Place it
@@ -891,7 +875,6 @@ export default function ServerBackedDashboards() {
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11"
                   onClick={() => remove(edit!, widget.key)}
                 >
                   Remove
@@ -1088,7 +1071,6 @@ function DashboardMenu(props: {
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11"
             aria-label="More dashboard actions"
           />
         }
@@ -1225,7 +1207,7 @@ function EmptyDashboard(props: {
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 self-start"
+          className="self-start"
           onClick={props.onArchived}
         >
           Archived dashboards…
@@ -1318,12 +1300,7 @@ function SettingsDialog(props: {
           ) : null}
           <DialogFrameFooter>
             <DialogFooter className="mt-0">
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                onClick={props.onClose}
-              >
+              <Button type="button" variant="ghost" onClick={props.onClose}>
                 Cancel
               </Button>
               <DisabledReason
@@ -1336,12 +1313,7 @@ function SettingsDialog(props: {
                 }
                 stable
               >
-                <Button
-                  type="submit"
-                  className="min-h-11"
-                  pending={pending}
-                  pendingLabel="Saving…"
-                >
+                <Button type="submit" pending={pending} pendingLabel="Saving…">
                   Save settings
                 </Button>
               </DisabledReason>
@@ -1451,7 +1423,6 @@ function ArchivedDashboards(props: {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
                   disabled={Boolean(pendingId)}
                   aria-label={`Restore ${dashboard.name}`}
                   onClick={() => {

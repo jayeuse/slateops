@@ -284,7 +284,7 @@ function CalculatedColumnHeader({
               size="sm"
               data-calculated-field-trigger={field.id}
               aria-label={`${field.name} options`}
-              className="text-muted-foreground hover:text-foreground -ml-2 h-7 gap-1 px-2 text-xs font-medium"
+              className="text-muted-foreground hover:text-foreground -ml-2 gap-1 px-2 text-xs font-medium"
             />
           }
         >
@@ -546,7 +546,7 @@ export function LiveRecordResults({
                       variant="ghost"
                       size="sm"
                       aria-label="Add calculation"
-                      className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs font-medium whitespace-nowrap"
+                      className="text-muted-foreground hover:text-foreground px-2 text-xs font-medium whitespace-nowrap"
                       onClick={() => onAddCalculated(addCalculatedRef.current)}
                     >
                       + Calculated field

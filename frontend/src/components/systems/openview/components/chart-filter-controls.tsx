@@ -93,7 +93,6 @@ export function ChartFilterControls({
             </FieldLabel>
             <Input
               id="chart-eligible-user-search"
-              className="min-h-11"
               type="search"
               maxLength={100}
               value={userSearch}
@@ -117,7 +116,6 @@ export function ChartFilterControls({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 onClick={() => void assignableUsers.refetch()}
                 aria-label="Try again: people"
               >
@@ -145,7 +143,6 @@ export function ChartFilterControls({
         <FieldLabel htmlFor="chart-filter-logic">Chart filter logic</FieldLabel>
         <Select
           id="chart-filter-logic"
-          className="min-h-11"
           value={filterLogic}
           disabled={queryLoading}
           onValueChange={(value) => setFilterLogic(value as FilterLogic)}
@@ -180,7 +177,6 @@ export function ChartFilterControls({
               </FieldLabel>
               <Select
                 id={`chart-filter-${filter.id}-field`}
-                className="min-h-11"
                 value={filter.fieldId}
                 disabled={queryLoading || !filterFields.length}
                 onValueChange={(fieldId) =>
@@ -211,7 +207,6 @@ export function ChartFilterControls({
               </FieldLabel>
               <Select
                 id={`chart-filter-${filter.id}-operator`}
-                className="min-h-11"
                 value={filter.operator}
                 disabled={queryLoading}
                 onValueChange={(operator) =>
@@ -243,7 +238,6 @@ export function ChartFilterControls({
                 {field?.type === "select" ? (
                   <Select
                     id={`chart-filter-${filter.id}-value`}
-                    className="min-h-11"
                     value={filter.value}
                     disabled={queryLoading}
                     onValueChange={(value) =>
@@ -269,7 +263,6 @@ export function ChartFilterControls({
                 ) : field?.type === "user" ? (
                   <Select
                     id={`chart-filter-${filter.id}-value`}
-                    className="min-h-11"
                     value={filter.value}
                     disabled={
                       queryLoading ||
@@ -302,7 +295,6 @@ export function ChartFilterControls({
                 ) : field?.type === "boolean" ? (
                   <Select
                     id={`chart-filter-${filter.id}-value`}
-                    className="min-h-11"
                     value={filter.value}
                     disabled={queryLoading}
                     onValueChange={(value) =>
@@ -322,7 +314,6 @@ export function ChartFilterControls({
                 ) : (
                   <Input
                     id={`chart-filter-${filter.id}-value`}
-                    className="min-h-11"
                     type={
                       field?.type === "decimal"
                         ? "text"
@@ -367,7 +358,7 @@ export function ChartFilterControls({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 self-end"
+              className="self-end"
               disabled={queryLoading}
               onClick={() =>
                 setFilters((current) =>
@@ -384,7 +375,6 @@ export function ChartFilterControls({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={
             filters.length >= 10 || !filterFields.length || queryLoading
           }

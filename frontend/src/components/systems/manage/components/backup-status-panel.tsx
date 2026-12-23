@@ -60,7 +60,6 @@ export function BackupStatusPanel({
             ref={scheduleRef}
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={!ready || Boolean(maintenance.scheduleReason)}
             onClick={onEditSchedule}
           >
@@ -77,7 +76,7 @@ export function BackupStatusPanel({
           <Button
             ref={backUpRef}
             type="button"
-            className="min-h-11 gap-2"
+            className="gap-2"
             disabled={!ready}
             onClick={onBackUp}
           >

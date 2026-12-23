@@ -230,7 +230,7 @@ export function GuardSimpleBody(
     target === which && withoutRow(which).length > 0 ? (
       <NativeSelect
         aria-label="Or choose another field"
-        className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+        className="w-auto"
         value=""
         onChange={(event) => pick(event.target.value)}
       >
@@ -286,7 +286,7 @@ export function GuardSimpleBody(
             variant="outline"
             aria-pressed={want === key}
             className={cn(
-              "min-h-11 text-xs font-normal xl:min-h-7",
+              "text-xs font-normal",
               want === key && "bg-action-tint",
             )}
             onClick={() => setWant(want === key ? null : key)}
@@ -356,7 +356,7 @@ export function GuardSimpleBody(
                   <>
                     <NativeSelect
                       aria-label="Comparison"
-                      className="w-auto [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-auto"
                       value={condition.operator}
                       disabled={saving}
                       onChange={(event) =>
@@ -527,7 +527,7 @@ export function GuardSimpleBody(
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 self-start text-xs xl:min-h-8"
+              className="self-start text-xs"
               disabled={saving}
               onClick={() => simple.onDetailedChange(!simple.detailed)}
             >

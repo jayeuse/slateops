@@ -523,7 +523,6 @@ export function ReviewPublishDialog({
   const cancel = (
     <Button
       variant="ghost"
-      className="min-h-11"
       disabled={busy === "publish"}
       onClick={() => onOpenChange(false)}
     >
@@ -687,7 +686,7 @@ export function ReviewPublishDialog({
               <Button
                 ref={backRef}
                 variant="ghost"
-                className="min-h-11 w-full sm:w-auto"
+                className="w-full sm:w-auto"
                 onClick={() => onOpenChange(false)}
               >
                 Back to Build
@@ -749,7 +748,6 @@ export function ReviewPublishDialog({
                 {/* Waiting only for the password, Publish says so (S26). */}
                 <DisabledReason stable reason={publishReason}>
                   <Button
-                    className="min-h-11"
                     pending={busy === "publish"}
                     pendingLabel="Publishing…"
                     disabled={
@@ -776,7 +774,6 @@ export function ReviewPublishDialog({
                 >
                   <Button
                     ref={retryRef}
-                    className="min-h-11"
                     disabled={disabled}
                     onClick={() => void review()}
                   >

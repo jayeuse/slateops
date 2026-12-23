@@ -577,7 +577,6 @@ export function ServerBackedMyCalendar({
               ? createPortal(
                   <Button
                     type="button"
-                    className="min-h-11 xl:min-h-8"
                     onClick={() => {
                       const board = postable[0];
                       if (board.revision === null) return;

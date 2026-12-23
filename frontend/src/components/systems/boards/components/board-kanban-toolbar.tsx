@@ -54,8 +54,7 @@ import { COLOR_NAMES } from "./board-kanban-stage";
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
 
-const control = "min-h-11 xl:min-h-8";
-const pick = cn(control, "gap-2 px-3 font-normal");
+const pick = "gap-2 px-3 font-normal";
 const DUE_NAMES: Record<KanbanDue, string> = {
   overdue: "Overdue",
   week: "This week",
@@ -113,7 +112,7 @@ export function KanbanToolbar({
           type="search"
           maxLength={100}
           placeholder="Search cards"
-          className={cn(control, "pl-8")}
+          className="pl-8"
           value={filters.search}
           onChange={(event) => onFilters({ search: event.currentTarget.value })}
         />
@@ -162,10 +161,7 @@ export function KanbanToolbar({
                   <Button
                     type="button"
                     variant="ghost"
-                    className={cn(
-                      control,
-                      "text-muted-foreground px-2 text-xs",
-                    )}
+                    className="text-muted-foreground px-2 text-xs"
                     aria-label={`${rest.length} more people`}
                   />
                 }
@@ -332,7 +328,7 @@ function PhoneFilters({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11 shrink-0 gap-2 px-3"
+        className="shrink-0 gap-2 px-3"
         aria-describedby={`${id}-count`}
         onClick={() => setOpen(true)}
       >
@@ -409,7 +405,7 @@ function PhoneFilters({
             <FieldLabel htmlFor={`${id}-due`}>Due</FieldLabel>
             <NativeSelect
               id={`${id}-due`}
-              className="w-full [&_select]:min-h-11"
+              className="w-full"
               value={shown.due ?? "any"}
               onChange={(event) => {
                 const value = event.target.value;
@@ -432,7 +428,7 @@ function PhoneFilters({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 px-2"
+            className="px-2"
             disabled={!hasCardFilters(filters)}
             onClick={() => onFilters(NO_FILTERS)}
           >
@@ -576,7 +572,6 @@ export function KanbanLabelsDialog({
             maxLength={40}
             value={name}
             disabled={pending}
-            className={control}
             onChange={(event) => setName(event.currentTarget.value)}
           />
           {/* The name field takes the room; the button keeps its one line. */}
@@ -594,7 +589,7 @@ export function KanbanLabelsDialog({
           >
             <Button
               type="submit"
-              className={cn(control, "shrink-0 whitespace-nowrap")}
+              className="shrink-0 whitespace-nowrap"
               disabled={!name.trim()}
               pending={adding}
               pendingLabel="Adding…"
@@ -642,7 +637,7 @@ function LabelRow({
         value={name}
         maxLength={40}
         disabled={pending}
-        className={cn(control, "w-40")}
+        className="w-40"
         onChange={(event) => setName(event.currentTarget.value)}
         onBlur={save}
         onKeyDown={(event) => {
@@ -686,7 +681,7 @@ function LabelRow({
         variant="ghost"
         size="icon"
         aria-label={`Remove ${label.name}`}
-        className="ml-auto size-11 xl:size-8"
+        className="ml-auto"
         disabled={pending}
         onClick={() => void onRemove()}
       >

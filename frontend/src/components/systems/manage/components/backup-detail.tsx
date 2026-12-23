@@ -162,7 +162,7 @@ export function BackupDetail({
                 ref={exportButtonRef}
                 type="button"
                 variant="outline"
-                className="min-h-11 gap-2"
+                className="gap-2"
                 disabled={exportPending}
                 onClick={() => onPrepareExport(run)}
               >
@@ -189,7 +189,7 @@ export function BackupDetail({
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <div className="border-border border-b px-2 py-1">
-      <Button variant="ghost" className="min-h-11 px-2" onClick={onBack}>
+      <Button variant="ghost" className="px-2" onClick={onBack}>
         <ChevronLeft aria-hidden="true" />
         <span className="sr-only">Back to </span>
         History
@@ -215,7 +215,7 @@ function Snapshot({ id }: { id: string }) {
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11 shrink-0"
+        className="shrink-0"
         aria-label="Copy snapshot ID"
         onClick={() => {
           navigator.clipboard

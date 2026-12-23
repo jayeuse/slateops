@@ -111,7 +111,7 @@ export function MoreOptions({
         type="button"
         variant="ghost"
         size="sm"
-        className="min-h-11 self-start text-xs xl:min-h-8"
+        className="self-start text-xs"
         aria-expanded={shown}
         aria-controls={id}
         onClick={() => setOpen(!shown)}
@@ -142,7 +142,7 @@ export function StartOverButton({
       type="button"
       variant="ghost"
       size="sm"
-      className="min-h-11 self-start text-xs xl:min-h-8"
+      className="self-start text-xs"
       disabled={disabled}
       onClick={onClick}
     >

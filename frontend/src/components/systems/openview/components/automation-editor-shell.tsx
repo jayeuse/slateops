@@ -122,7 +122,6 @@ export function StaleConflictNotice({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 xl:min-h-8"
         pending={reloading}
         pendingLabel="Reloading…"
         onClick={onReload}

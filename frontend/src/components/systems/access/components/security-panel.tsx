@@ -228,7 +228,7 @@ export function SecurityPanel({
               type="button"
               variant="ghost"
               size="sm"
-              className="relative z-10 min-h-11 px-2 xl:min-h-7"
+              className="relative z-10 px-2"
               aria-label={endSessionName(session)}
               onClick={(event) => actions.endSession(session, event)}
             >
@@ -269,7 +269,7 @@ export function SecurityPanel({
           <Button
             type="button"
             variant="outline"
-            className="text-danger-text border-danger-rule min-h-11"
+            className="text-danger-text border-danger-rule"
             onClick={actions.endAllRemoteSessions}
           >
             <LogOut data-icon="inline-start" /> End all remote sessions
@@ -354,7 +354,6 @@ export function SecurityPanel({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
                     onClick={clearFilters}
                   >
                     Clear filters
@@ -416,7 +415,7 @@ export function SecurityPanel({
                               <Button
                                 type="button"
                                 variant="ghost"
-                                className="min-h-11 min-w-11 shrink-0 px-2"
+                                className="min-w-11 shrink-0 px-2"
                                 aria-label={endSessionName(session)}
                                 onClick={(event) =>
                                   actions.endSession(session, event)

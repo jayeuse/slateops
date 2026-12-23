@@ -758,7 +758,6 @@ export function RecordDetailsControls({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={busy || fieldsLoadingMore}
           onClick={onLoadMoreFields}
         >
@@ -779,7 +778,6 @@ export function RecordDetailsControls({
               ref={editButtonRef}
               type="button"
               variant="outline"
-              className="min-h-11"
               // While it opens, the visible "Opening…" is the name.
               aria-label={pending === "open" ? undefined : "Edit record"}
               disabled={busy || fieldsHasMore || fieldsLoadingMore}
@@ -797,7 +795,6 @@ export function RecordDetailsControls({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-11"
                   aria-label="More record actions"
                 />
               }
@@ -865,7 +862,7 @@ export function RecordDetailsControls({
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 min-h-11"
+                className="mt-3"
                 disabled={busy || fieldsHasMore || fieldsLoadingMore}
                 onClick={() => void startEditing(true)}
               >
@@ -912,7 +909,6 @@ export function RecordDetailsControls({
             >
               <Button
                 type="submit"
-                className="min-h-11"
                 disabled={editing.stale || fieldsHasMore || fieldsLoadingMore}
                 pending={pending === "save"}
                 pendingLabel="Saving…"
@@ -923,7 +919,6 @@ export function RecordDetailsControls({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={busy}
               onClick={() => {
                 setEditing(null);
@@ -951,7 +946,6 @@ export function RecordDetailsControls({
                 >
                   <Button
                     type="button"
-                    className="min-h-11"
                     pending={pending === "restore"}
                     pendingLabel="Restoring…"
                     onClick={() => void restore()}
@@ -964,7 +958,7 @@ export function RecordDetailsControls({
                 <Button
                   type="button"
                   variant="outline"
-                  className="text-destructive min-h-11"
+                  className="text-destructive"
                   disabled={busy}
                   onClick={() => void beginPurgeReview()}
                 >
@@ -1040,7 +1034,6 @@ export function RecordDetailsControls({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="min-h-11"
                       disabled={busy}
                       onClick={() => {
                         clearPurgeReview();
@@ -1067,7 +1060,6 @@ export function RecordDetailsControls({
                       <Button
                         type="submit"
                         variant="destructive"
-                        className="min-h-11"
                         disabled={
                           purgeConfirmationName !==
                             purgePreview.confirmation_name ||

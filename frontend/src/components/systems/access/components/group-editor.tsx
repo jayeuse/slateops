@@ -804,7 +804,6 @@ export function GroupEditor({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
                   disabled={pending !== null}
                   onClick={() => discardSection(section)}
                 >
@@ -828,7 +827,6 @@ export function GroupEditor({
                       else saveButtons.current.delete(section);
                     }}
                     type="submit"
-                    className="min-h-11"
                     disabled={pending !== null && pending !== section}
                     pending={pending === section}
                     pendingLabel="Saving…"
@@ -967,7 +965,7 @@ export function GroupEditor({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="text-danger-text min-h-11 w-full sm:w-auto"
+                      className="text-danger-text w-full sm:w-auto"
                       onClick={() => {
                         setDeleteError("");
                         setDeleting(true);
@@ -980,7 +978,7 @@ export function GroupEditor({
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-11 w-full sm:w-auto"
+                      className="w-full sm:w-auto"
                       onClick={() => onTabChange("members")}
                     >
                       Go to Members

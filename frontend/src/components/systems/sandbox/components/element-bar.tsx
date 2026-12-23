@@ -74,7 +74,7 @@ export function ElementBarControls({
       aria-expanded={open === action}
       className={cn(
         "aria-expanded:bg-tint-selected rounded-concentric gap-1 px-2 text-[13px] font-medium",
-        pinned ? "h-11 px-3" : "h-11 xl:h-7",
+        pinned ? "px-3" : "",
       )}
       onClick={(event: MouseEvent<HTMLButtonElement>) =>
         run(event.currentTarget)

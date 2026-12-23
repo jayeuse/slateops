@@ -153,7 +153,7 @@ function PersonFact({
       <Button
         type="button"
         variant="outline"
-        className="mt-1 flex min-h-11 w-fit"
+        className="mt-1 flex w-fit"
         disabled={disabled}
         onClick={() => onPersonFilter(id)}
       >

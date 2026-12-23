@@ -255,7 +255,7 @@ export function ServerBackedBoardGantt({
               <Button
                 asChild
                 variant="outline"
-                className="mt-2 min-h-11 justify-self-center xl:min-h-8"
+                className="mt-2 justify-self-center"
               >
                 <GuardedWorkspaceLink href={kanbanHref}>
                   Open the Kanban
@@ -363,7 +363,6 @@ export function ServerBackedBoardGantt({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 xl:min-h-8"
               disabled={staging.saving}
               onClick={() => {
                 // The result line below speaks now; the staged count
@@ -376,7 +375,6 @@ export function ServerBackedBoardGantt({
             </Button>
             <Button
               type="button"
-              className="min-h-11 xl:min-h-8"
               pending={staging.saving}
               pendingLabel="Saving…"
               onClick={() => {

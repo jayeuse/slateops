@@ -485,15 +485,11 @@ export function OverviewView() {
   return (
     <div className="access-overview flex min-w-0 flex-col gap-4">
       <AccessHeaderActions>
-        <Button
-          variant="outline"
-          className="min-h-11"
-          onClick={() => setCreateOpen(true)}
-        >
+        <Button variant="outline" onClick={() => setCreateOpen(true)}>
           <Plus aria-hidden="true" />
           Create group
         </Button>
-        <Button className="min-h-11" onClick={() => setInviteOpen(true)}>
+        <Button onClick={() => setInviteOpen(true)}>
           <UserRoundPlus aria-hidden="true" />
           Invite person
         </Button>

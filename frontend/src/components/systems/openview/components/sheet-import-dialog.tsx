@@ -919,7 +919,6 @@ export default function SheetImportDialog({
       {content}
     </li>
   );
-  const selectClass = "w-full [&_select]:h-11 xl:[&_select]:h-8";
   // Ten rows from the first row with a value, which may be past row 10.
   const headerChoices = source
     ? Math.min(
@@ -986,7 +985,6 @@ export default function SheetImportDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 xl:h-8 xl:min-h-8"
                   disabled={writing || Boolean(written)}
                   onClick={() => fileInput.current?.click()}
                 >
@@ -999,7 +997,7 @@ export default function SheetImportDialog({
                     <label className="flex min-w-40 flex-col gap-1 text-xs font-medium">
                       Tab
                       <NativeSelect
-                        className={selectClass}
+                        className="w-full"
                         value={String(source.tabIndex)}
                         disabled={reading || writing}
                         onChange={(event) =>
@@ -1017,7 +1015,7 @@ export default function SheetImportDialog({
                   <label className="flex min-w-40 flex-col gap-1 text-xs font-medium">
                     Header row
                     <NativeSelect
-                      className={selectClass}
+                      className="w-full"
                       value={String(headerRow)}
                       disabled={writing}
                       onChange={(event) => {
@@ -1115,7 +1113,7 @@ export default function SheetImportDialog({
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <NativeSelect
                               aria-label={header}
-                              className={selectClass}
+                              className="w-full"
                               value={value}
                               disabled={writing || Boolean(written)}
                               onChange={(event) => {
@@ -1163,7 +1161,7 @@ export default function SheetImportDialog({
                             {!existing && value === "link" ? (
                               <NativeSelect
                                 aria-label={`${header} links to`}
-                                className={selectClass}
+                                className="w-full"
                                 value={linkModule}
                                 disabled={writing || Boolean(written)}
                                 onChange={(event) => {
@@ -1206,7 +1204,6 @@ export default function SheetImportDialog({
                     <span>{`Find each row's record in ${linkModuleOf?.name ?? "the module"} by`}</span>
                     <NativeSelect
                       aria-label="Column in the file"
-                      className="[&_select]:h-11 xl:[&_select]:h-8"
                       value={String(keyIndex)}
                       disabled={writing || Boolean(written)}
                       onChange={(event) =>
@@ -1225,7 +1222,6 @@ export default function SheetImportDialog({
                     <span aria-hidden="true">=</span>
                     <NativeSelect
                       aria-label={`Field in ${linkModuleOf?.name ?? "the module"}`}
-                      className="[&_select]:h-11 xl:[&_select]:h-8"
                       value={fieldId}
                       disabled={writing || Boolean(written)}
                       onChange={(event) => setKeyField(event.target.value)}
@@ -1280,7 +1276,7 @@ export default function SheetImportDialog({
                             type="button"
                             variant={filter === value ? "outline" : "ghost"}
                             aria-pressed={filter === value}
-                            className="min-h-11 gap-2 xl:h-8 xl:min-h-8"
+                            className="gap-2"
                             onClick={() => setFilter(value)}
                           >
                             {value === "matched" ? (
@@ -1496,10 +1492,7 @@ export default function SheetImportDialog({
           )}
           <DialogFooter className="mt-0">
             {written ? (
-              <Button
-                className="min-h-11 xl:h-8 xl:min-h-8"
-                onClick={closeAfter}
-              >
+              <Button onClick={closeAfter}>
                 {target.kind === "new" && written.kind !== "lost-create"
                   ? "Open the sheet"
                   : "Close"}
@@ -1509,7 +1502,6 @@ export default function SheetImportDialog({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11 xl:h-8 xl:min-h-8"
                   disabled={writing}
                   onClick={onClose}
                 >
@@ -1518,7 +1510,6 @@ export default function SheetImportDialog({
                 <DisabledReason stable reason={writing ? null : blocked}>
                   <Button
                     type="button"
-                    className="min-h-11 xl:h-8 xl:min-h-8"
                     pending={writing}
                     pendingLabel="Adding rows…"
                     onClick={() => void confirm()}

@@ -563,7 +563,6 @@ export function RecordFilesPanel({
           </div>
           <Button
             variant="outline"
-            className="min-h-11"
             disabled={busy}
             onClick={() => void checkStatus()}
           >
@@ -626,7 +625,6 @@ export function RecordFilesPanel({
                 {canWrite ? (
                   <Button
                     variant="outline"
-                    className="min-h-11"
                     disabled={
                       busy || ["purged", "deleting"].includes(file.state)
                     }
@@ -651,7 +649,7 @@ export function RecordFilesPanel({
         {hasMore ? (
           <Button
             variant="outline"
-            className="mt-3 min-h-11"
+            className="mt-3"
             disabled={busy}
             onClick={() => void loadMore()}
           >

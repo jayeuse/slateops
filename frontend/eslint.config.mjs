@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import playwright from "eslint-plugin-playwright";
+import controlHeight from "./eslint-rules/control-height.mts";
 import fieldPartsInRoot from "./eslint-rules/field-parts-in-root.mts";
 import readErrorOwner from "./eslint-rules/read-error-owner.mts";
 import spacingScale from "./eslint-rules/spacing-scale.mts";
@@ -9,6 +10,7 @@ import spacingScale from "./eslint-rules/spacing-scale.mts";
 // One plugin object: ESLint refuses to redefine a plugin name across blocks.
 const slateops = {
   rules: {
+    "control-height": controlHeight,
     "field-parts-in-root": fieldPartsInRoot,
     "read-error-owner": readErrorOwner,
     "spacing-scale": spacingScale,
@@ -32,6 +34,12 @@ const eslintConfig = defineConfig([
     files: ["src/**/*.tsx"],
     plugins: { slateops },
     rules: { "slateops/field-parts-in-root": "error" },
+  },
+  {
+    // The shared controls have one height (DESIGN.md, Buttons).
+    files: ["src/**/*.tsx"],
+    plugins: { slateops },
+    rules: { "slateops/control-height": "error" },
   },
   {
     // A failed read has one owner (DESIGN.md, Notices).

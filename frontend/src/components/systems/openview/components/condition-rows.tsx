@@ -72,7 +72,7 @@ export function ConditionValueInput({
       <NativeSelect
         id={id}
         aria-label={ariaLabel}
-        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+        className="w-full"
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
@@ -92,7 +92,7 @@ export function ConditionValueInput({
       <NativeSelect
         id={id}
         aria-label={ariaLabel}
-        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+        className="w-full"
         value={value === "false" ? "false" : "true"}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
@@ -118,7 +118,7 @@ export function ConditionValueInput({
       <NativeSelect
         id={id}
         aria-label={ariaLabel}
-        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+        className="w-full"
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
@@ -391,7 +391,6 @@ export function ConditionRows({
             </label>
             <NativeSelect
               id={matchId}
-              className="[&_select]:min-h-11 xl:[&_select]:min-h-8"
               value={match}
               disabled={disabled}
               onChange={(event) =>
@@ -440,7 +439,7 @@ export function ConditionRows({
                     <NativeSelect
                       ref={index === 0 ? firstConditionFieldRef : undefined}
                       id={fieldSelectId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={WHO_OPERAND_VALUE}
                       disabled={disabled}
                       aria-invalid={conditionsError ? true : undefined}
@@ -464,7 +463,7 @@ export function ConditionRows({
                     </label>
                     <NativeSelect
                       id={opSelectId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={cond.whoOperator}
                       disabled={disabled}
                       onChange={(event) => {
@@ -493,7 +492,7 @@ export function ConditionRows({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
+                      className="text-destructive hover:text-destructive shrink-0"
                       aria-label={`Remove condition ${index + 1}`}
                       disabled={disabled}
                       onClick={() => onRemoveCondition(index)}
@@ -513,7 +512,7 @@ export function ConditionRows({
                   {isGroupOp ? (
                     <NativeSelect
                       id={whoTargetId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={cond.groupId}
                       disabled={disabled}
                       onChange={(event) =>
@@ -541,7 +540,7 @@ export function ConditionRows({
                   ) : (
                     <NativeSelect
                       id={whoTargetId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={cond.fieldId}
                       disabled={disabled}
                       onChange={(event) =>
@@ -617,7 +616,7 @@ export function ConditionRows({
                   <NativeSelect
                     ref={index === 0 ? firstConditionFieldRef : undefined}
                     id={fieldSelectId}
-                    className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                    className="w-full"
                     value={selectedLeftValue}
                     disabled={disabled}
                     aria-invalid={conditionsError ? true : undefined}
@@ -646,7 +645,7 @@ export function ConditionRows({
                   </label>
                   <NativeSelect
                     id={opSelectId}
-                    className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                    className="w-full"
                     value={cond.operator}
                     disabled={disabled}
                     onChange={(event) =>
@@ -669,7 +668,7 @@ export function ConditionRows({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
+                    className="text-destructive hover:text-destructive shrink-0"
                     aria-label={`Remove condition ${index + 1}`}
                     disabled={disabled}
                     onClick={() => onRemoveCondition(index)}
@@ -690,7 +689,7 @@ export function ConditionRows({
                     </label>
                     <NativeSelect
                       id={modeSelectId}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={cond.rightMode}
                       disabled={disabled}
                       onChange={(event) => {
@@ -732,7 +731,7 @@ export function ConditionRows({
                       </label>
                       <NativeSelect
                         id={compareFieldId}
-                        className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                        className="w-full"
                         value={cond.rightFieldId}
                         disabled={disabled}
                         onChange={(event) =>
@@ -790,7 +789,7 @@ export function ConditionRows({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 self-start xl:h-8 xl:min-h-8"
+          className="self-start"
           disabled={disabled}
           onClick={onAddCondition}
         >

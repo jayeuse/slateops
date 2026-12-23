@@ -287,7 +287,6 @@ export function SandboxHeaderActions({
             <Button
               variant="ghost"
               size="icon"
-              className="max-xl:size-11"
               aria-label="More Sandbox actions"
             >
               <MoreHorizontal />
@@ -405,7 +404,6 @@ export function SandboxHeaderActions({
             <DialogFooter className="mt-0">
               <Button
                 variant="ghost"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => setCheckpointOpen(false)}
               >
@@ -413,7 +411,6 @@ export function SandboxHeaderActions({
               </Button>
               <DisabledReason stable reason={savingReason}>
                 <Button
-                  className="min-h-11"
                   disabled={pending || saving}
                   pending={busy}
                   pendingLabel="Saving…"
@@ -502,7 +499,6 @@ export function SandboxHeaderActions({
             <DisabledReason stable reason={savingReason}>
               <Button
                 variant="outline"
-                className="min-h-11"
                 disabled={
                   pending || saving || busy || exportBusy || !countReady
                 }
@@ -515,7 +511,6 @@ export function SandboxHeaderActions({
             <DisabledReason stable reason={savingReason}>
               <Button
                 variant="outline"
-                className="min-h-11"
                 disabled={pending || saving || busy || exportBusy}
                 onClick={() => input.current?.click()}
               >
@@ -541,7 +536,6 @@ export function SandboxHeaderActions({
             <DialogFooter className="mt-0">
               <Button
                 variant="ghost"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => {
                   cancelExport();
@@ -553,7 +547,6 @@ export function SandboxHeaderActions({
               {staged ? (
                 <DisabledReason stable reason={savingReason}>
                   <Button
-                    className="min-h-11"
                     disabled={pending || saving || exportBusy}
                     pending={busy}
                     pendingLabel="Importing…"
@@ -593,7 +586,6 @@ export function SandboxHeaderActions({
             <AlertDialogFooter className="mt-0">
               <Button
                 variant="ghost"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => setDiscardOpen(false)}
               >
@@ -602,7 +594,6 @@ export function SandboxHeaderActions({
               <DisabledReason stable reason={savingReason}>
                 <Button
                   variant="destructive"
-                  className="min-h-11"
                   disabled={pending || saving}
                   pending={busy}
                   pendingLabel="Discarding…"

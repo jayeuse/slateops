@@ -116,8 +116,6 @@ function exportFailure(error: unknown): string {
   return "The export could not be downloaded. Try again.";
 }
 
-const actionButton = "min-h-11 xl:h-8 xl:min-h-8";
-
 export function SheetHeaderActions({
   sheet,
   role,
@@ -172,7 +170,7 @@ export function SheetHeaderActions({
       {canImport ? (
         <Button
           variant="ghost"
-          className={`${actionButton} max-sm:hidden`}
+          className="max-sm:hidden"
           onClick={() => setOpen("import")}
         >
           <Upload aria-hidden="true" />
@@ -183,11 +181,7 @@ export function SheetHeaderActions({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button
-                variant="ghost"
-                aria-busy={exporting || undefined}
-                className={actionButton}
-              />
+              <Button variant="ghost" aria-busy={exporting || undefined} />
             }
           >
             <Download aria-hidden="true" />
@@ -220,19 +214,13 @@ export function SheetHeaderActions({
         </DropdownMenu>
       ) : null}
       {copyFirst ? (
-        <Button
-          className={`${actionButton} max-sm:flex-1`}
-          onClick={() => setOpen("copy")}
-        >
+        <Button className="max-sm:flex-1" onClick={() => setOpen("copy")}>
           <Copy aria-hidden="true" />
           Make a copy
         </Button>
       ) : null}
       {actions.share ? (
-        <Button
-          className={`${actionButton} max-sm:flex-1`}
-          onClick={() => setOpen("share")}
-        >
+        <Button className="max-sm:flex-1" onClick={() => setOpen("share")}>
           <Users aria-hidden="true" />
           Share
         </Button>
@@ -245,7 +233,7 @@ export function SheetHeaderActions({
               variant="ghost"
               size="icon"
               aria-label="More sheet actions"
-              className="size-11 shrink-0 xl:size-8"
+              className="shrink-0"
             />
           }
         >

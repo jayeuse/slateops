@@ -52,7 +52,7 @@ export type PostPaneState =
   | { kind: "unavailable"; retry: (() => void) | null }
   | { kind: "post"; post: BoardPost };
 
-const backButton = "min-h-11 self-start px-2 lg:hidden";
+const backButton = "self-start px-2 lg:hidden";
 // The pane is a card, so each look skins it (the Skin Place Rule).
 const paneCard =
   "border-card-edge bg-card text-card-foreground shadow-card rounded-container min-w-0 border";
@@ -157,7 +157,7 @@ export function BoardPostPane({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 self-start xl:min-h-8"
+              className="self-start"
               onClick={state.retry}
             >
               Try again
@@ -258,7 +258,7 @@ export function BoardPostPane({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 shrink-0 xl:min-h-8"
+              className="shrink-0"
               disabled={busy}
               onClick={onEdit}
             >
@@ -278,7 +278,7 @@ export function BoardPostPane({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-11 shrink-0 xl:size-8"
+                    className="shrink-0"
                     aria-label="More post actions"
                     disabled={busy}
                   />

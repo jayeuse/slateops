@@ -635,7 +635,6 @@ function BuilderBody({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-h-11"
                     onClick={() => {
                       if (compiled)
                         void updatePreview(
@@ -675,7 +674,7 @@ function BuilderBody({
             <Button
               type="button"
               variant="ghost"
-              className="text-muted-foreground mr-auto min-h-11"
+              className="text-muted-foreground mr-auto"
               disabled={pending}
               onClick={() => setSavedMode(true)}
             >
@@ -708,18 +707,12 @@ function BuilderBody({
                 Save for reuse
               </label>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              onClick={onClose}
-            >
+            <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <DisabledReason reason={applyReason} stable>
               <Button
                 type="button"
-                className="min-h-11"
                 pending={applying}
                 pendingLabel="Saving…"
                 onClick={() => void apply()}
@@ -1014,7 +1007,7 @@ function KindRows({
                   id={`${id}-columns`}
                   type="button"
                   variant="outline"
-                  className="min-h-11 w-full justify-start"
+                  className="w-full justify-start"
                   disabled={disabled}
                 />
               }
@@ -1081,7 +1074,7 @@ function KindRows({
                 id={`${id}-filters`}
                 type="button"
                 variant="ghost"
-                className="min-h-11 px-0"
+                className="px-0"
                 disabled={disabled || !own.length}
               />
             }

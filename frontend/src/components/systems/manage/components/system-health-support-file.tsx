@@ -164,7 +164,6 @@ export function SupportFileView({
           variant="outline"
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
-          className="min-h-11 xl:min-h-8"
           onClick={() => {
             if (!busy) onDownload();
           }}

@@ -229,7 +229,7 @@ function SelectRow({
         value={value}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full md:w-48 [&_select]:min-h-11"
+        className="w-full md:w-48"
         onChange={(event) => onChange(event.target.value)}
       >
         {options.map((option) => (
@@ -323,7 +323,7 @@ export function SecurityPolicyForm({
           min={minimum}
           max={maximum}
           step={1}
-          className={cn("min-h-11 w-full md:w-28", hideNumberSpinners)}
+          className={cn("w-full md:w-28", hideNumberSpinners)}
           value={current[key]}
           aria-invalid={Boolean(error)}
           aria-describedby={
@@ -516,7 +516,7 @@ export function SecurityPolicyForm({
                           size="icon"
                           // The chip's own ink, so the × shows on every
                           // chip skin (Stockroom tape included).
-                          className="min-h-11 min-w-11 shrink-0 text-current hover:bg-current/15"
+                          className="min-w-11 shrink-0 text-current hover:bg-current/15"
                           aria-label={`Remove ${address}`}
                           onClick={() =>
                             changeSetting(
@@ -547,7 +547,7 @@ export function SecurityPolicyForm({
                 <div className="flex min-w-0 flex-wrap gap-2">
                   <Input
                     id="ip-entry"
-                    className="min-h-11 min-w-0 flex-1 basis-48"
+                    className="min-w-0 flex-1 basis-48"
                     value={current.ipEntry}
                     maxLength={64}
                     placeholder="192.0.2.0/24 or 2001:db8::/64"
@@ -570,7 +570,6 @@ export function SecurityPolicyForm({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
                     disabled={!current.ipEntry.trim()}
                     onClick={addAddress}
                   >
@@ -579,7 +578,6 @@ export function SecurityPolicyForm({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
                     onClick={() => void addMyAddress()}
                   >
                     Use my address
@@ -788,12 +786,7 @@ export function SecurityPolicyForm({
       >
         {footerAlert ? <div className="basis-full">{footerAlert}</div> : null}
         {readOnly ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={onCancel}
-          >
+          <Button type="button" variant="outline" onClick={onCancel}>
             Close
           </Button>
         ) : (
@@ -809,7 +802,7 @@ export function SecurityPolicyForm({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-11 px-2"
+                    className="px-2"
                     onClick={() => {
                       focusDiscard.current = true;
                       undoDiscard();
@@ -826,12 +819,7 @@ export function SecurityPolicyForm({
                 </Badge>
               )}
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              onClick={onCancel}
-            >
+            <Button type="button" variant="ghost" onClick={onCancel}>
               Cancel
             </Button>
             {dirty ? (
@@ -839,7 +827,6 @@ export function SecurityPolicyForm({
                 ref={discardRef}
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 onClick={discard}
               >
                 Discard changes
@@ -851,7 +838,6 @@ export function SecurityPolicyForm({
             >
               <Button
                 type="submit"
-                className="min-h-11"
                 disabled={!dirty}
                 pending={saving}
                 pendingLabel="Saving…"

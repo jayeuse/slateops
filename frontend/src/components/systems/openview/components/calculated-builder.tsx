@@ -43,8 +43,6 @@ export type CalculatedBuilderProps = {
   onApplyExample?: (draft: BuilderDraft) => void;
 };
 
-const SELECT_CLASS = "w-full [&_select]:min-h-11 xl:[&_select]:min-h-9";
-
 function defaultOperandForKind(
   kind: BuilderOperandDraft["kind"],
   catalog: BuilderCatalog,
@@ -150,7 +148,7 @@ export function OperandPicker({
                 : selectRef
           }
           aria-label={`${labelPrefix} value type`}
-          className={SELECT_CLASS}
+          className="w-full"
           value={operand.kind}
           disabled={disabled}
           onChange={(event) => {
@@ -171,7 +169,7 @@ export function OperandPicker({
           fieldSlot
         ) : operand.kind === "field" ? (
           fieldsLoading ? (
-            <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
+            <SelectShellSkeleton />
           ) : fieldsError ? (
             <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
               <span>Fields could not load.</span>
@@ -180,7 +178,6 @@ export function OperandPicker({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-11 xl:min-h-7"
                   onClick={onRetryFields}
                 >
                   Try again
@@ -195,7 +192,7 @@ export function OperandPicker({
             <NativeSelect
               ref={selectRef}
               aria-label={`${labelPrefix} field`}
-              className={SELECT_CLASS}
+              className="w-full"
               value={operand.fieldId}
               disabled={disabled}
               onChange={(event) =>
@@ -217,7 +214,6 @@ export function OperandPicker({
               inputMode="decimal"
               aria-label={`${labelPrefix} number`}
               placeholder="0"
-              className="min-h-11 xl:min-h-9"
               value={operand.value}
               disabled={disabled}
               aria-invalid={invalidNumber ? true : undefined}
@@ -236,7 +232,7 @@ export function OperandPicker({
           <div className="grid grid-cols-1 gap-2">
             <NativeSelect
               aria-label={`${labelPrefix} linked calculation`}
-              className={SELECT_CLASS}
+              className="w-full"
               value={operand.fn}
               disabled={disabled}
               onChange={(event) => {
@@ -288,7 +284,7 @@ export function OperandPicker({
 
             <NativeSelect
               aria-label={`${labelPrefix} linked module`}
-              className={SELECT_CLASS}
+              className="w-full"
               value={
                 selectedAggregateLink
                   ? `${selectedAggregateLink.linkId}:${selectedAggregateLink.direction}`
@@ -325,7 +321,7 @@ export function OperandPicker({
             {operand.fn !== "COUNT" ? (
               <NativeSelect
                 aria-label={`${labelPrefix} linked field`}
-                className={SELECT_CLASS}
+                className="w-full"
                 value={operand.fieldId}
                 disabled={disabled || !selectedAggregateLink}
                 onChange={(event) =>
@@ -448,7 +444,7 @@ export function CalculatedBuilder({
                 size="sm"
                 disabled={disabled}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
+                className="rounded-full px-3 text-xs font-normal xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -493,7 +489,7 @@ export function CalculatedBuilder({
 
       {draft.kind === "lookup" ? (
         fieldsLoading ? (
-          <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
+          <SelectShellSkeleton />
         ) : fieldsError ? (
           <div className="text-danger-text flex flex-wrap items-center gap-2 text-xs">
             <span>Fields could not load.</span>
@@ -502,7 +498,6 @@ export function CalculatedBuilder({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-11 xl:min-h-7"
                 onClick={onRetryFields}
               >
                 Try again
@@ -526,7 +521,7 @@ export function CalculatedBuilder({
                 ref={firstControlRef}
                 id={`${id}-lookup-link`}
                 aria-label="Linked record"
-                className={SELECT_CLASS}
+                className="w-full"
                 value={draft.linkId}
                 disabled={disabled}
                 onChange={(event) =>
@@ -556,7 +551,7 @@ export function CalculatedBuilder({
               <NativeSelect
                 id={`${id}-lookup-field`}
                 aria-label="Linked field"
-                className={SELECT_CLASS}
+                className="w-full"
                 value={draft.fieldId}
                 disabled={disabled || !selectedLookupLink}
                 onChange={(event) =>
@@ -622,7 +617,7 @@ export function CalculatedBuilder({
                     }}
                     id={`${id}-step-${step.key}-op`}
                     aria-label={`Step ${index + 1} operator`}
-                    className={SELECT_CLASS}
+                    className="w-full"
                     value={step.operator}
                     disabled={disabled}
                     onChange={(event) => {
@@ -650,7 +645,7 @@ export function CalculatedBuilder({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-9"
+                  className="text-destructive hover:text-destructive shrink-0"
                   aria-label={`Remove step ${index + 1}`}
                   disabled={disabled}
                   onClick={() => handleRemoveStep(index)}
@@ -685,7 +680,7 @@ export function CalculatedBuilder({
             type="button"
             variant="outline"
             size="sm"
-            className="min-h-11 self-start xl:min-h-8"
+            className="self-start"
             disabled={disabled}
             onClick={handleAddStep}
           >

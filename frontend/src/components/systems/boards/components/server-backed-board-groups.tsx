@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import { ApiError } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { ReadError } from "@/components/ui/read-error";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Button } from "@/components/ui/button";
@@ -36,9 +35,6 @@ const LEVELS: { value: BoardAccessLevel; label: string; hint: string }[] = [
     hint: "also edits stages and labels, and pins posts",
   },
 ];
-
-const control = "min-h-11 xl:min-h-8";
-const selectControl = "[&_select]:min-h-11 xl:[&_select]:min-h-8";
 
 type Entry = BoardGroups["groups"][number];
 type GroupChoice = { id: string; name: string };
@@ -430,7 +426,6 @@ export function ServerBackedBoardGroups({
                               else levelRefs.current.delete(entry.groupId);
                             }}
                             aria-label={`Level for ${entry.name}`}
-                            className={selectControl}
                             value={entry.level}
                             aria-disabled={busy || undefined}
                             // Locked while it saves, but focusable: a
@@ -454,7 +449,6 @@ export function ServerBackedBoardGroups({
                           <Button
                             type="button"
                             variant="ghost"
-                            className={control}
                             aria-disabled={busy || undefined}
                             aria-label={`Remove access for ${entry.name}`}
                             onClick={() => {
@@ -493,7 +487,7 @@ export function ServerBackedBoardGroups({
                 <Button
                   type="button"
                   variant="ghost"
-                  className={cn(control, "px-2")}
+                  className="px-2"
                   onClick={undo}
                 >
                   Undo
@@ -563,7 +557,7 @@ export function ServerBackedBoardGroups({
                 <FieldLabel htmlFor={`${id}-level`}>Level</FieldLabel>
                 <NativeSelect
                   id={`${id}-level`}
-                  className={cn("w-full", selectControl)}
+                  className="w-full"
                   value={adding.level}
                   onChange={(event) =>
                     setAdding({
@@ -586,7 +580,6 @@ export function ServerBackedBoardGroups({
                 <Button
                   type="submit"
                   variant="outline"
-                  className={control}
                   pending={
                     saving !== null &&
                     !saved.groups.some(

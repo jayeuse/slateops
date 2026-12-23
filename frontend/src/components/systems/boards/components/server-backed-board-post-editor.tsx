@@ -66,8 +66,6 @@ export type PostEditorView = {
 export type PostEditor = ReturnType<typeof useServerBoardPostEditor>;
 export type PostEditorStep = "save" | "publish" | "schedule";
 
-const control = "min-h-11 xl:min-h-8";
-
 /** "Fri, Oct 30, 9:00 AM" in the workspace zone, as the list says it. */
 function scheduledLabel(timestamp: string, region: WorkspaceRegion): string {
   return formatWorkspaceDateTime(timestamp, region, {
@@ -311,11 +309,7 @@ export function ServerBoardPostEditorDisplay({
           <>
             {fileBlocked && !view.pending ? (
               <DisabledReason reason={fileBlocked}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 self-start md:min-h-9"
-                >
+                <Button type="button" variant="outline" className="self-start">
                   <Upload aria-hidden="true" />
                   Choose file
                 </Button>
@@ -407,7 +401,6 @@ export function ServerBoardPostEditorDisplay({
             <Button
               type="button"
               variant="ghost"
-              className={control}
               aria-label={`Remove link ${index + 1}`}
               disabled={view.pending}
               onClick={() =>
@@ -426,7 +419,7 @@ export function ServerBoardPostEditorDisplay({
         <Button
           type="button"
           variant="outline"
-          className={cn(control, "self-start")}
+          className="self-start"
           disabled={view.pending || form.links.length >= 20}
           onClick={() =>
             onChange({
@@ -466,7 +459,7 @@ export function ServerBoardPostEditorDisplay({
             <Button
               type="button"
               variant="outline"
-              className={cn(control, "self-start")}
+              className="self-start"
               disabled={view.pending}
               onClick={onSave}
             >
@@ -561,7 +554,6 @@ export function ServerBoardPostEditorDisplay({
             <Button
               type="button"
               variant="outline"
-              className={control}
               disabled={locked || !view.scheduleLocal || blocked !== null}
               onClick={onSchedule}
             >
@@ -597,7 +589,7 @@ export function ServerBoardPostEditorDisplay({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11 px-2 xl:min-h-7"
+                className="px-2"
                 disabled={locked}
                 onClick={onCancelSchedule}
               >
@@ -615,7 +607,6 @@ export function ServerBoardPostEditorDisplay({
             <Button
               type="button"
               variant="outline"
-              className={control}
               disabled={view.pending}
               onClick={onSave}
             >
@@ -625,7 +616,6 @@ export function ServerBoardPostEditorDisplay({
           <Button
             type="button"
             variant="outline"
-            className={control}
             aria-expanded={scheduleOpen}
             aria-controls={scheduleOpen ? "board-post-schedule-row" : undefined}
             disabled={view.pending}
@@ -645,7 +635,6 @@ export function ServerBoardPostEditorDisplay({
           >
             <Button
               type="submit"
-              className={control}
               pending={running === "publish"}
               pendingLabel="Publishing…"
             >

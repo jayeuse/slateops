@@ -480,7 +480,7 @@ export function FieldSettings({
             id={controlId("type")}
             ref={typeSelect}
             aria-label={`${prefix} field type`}
-            className="w-full [&_select]:min-h-10"
+            className="w-full"
             aria-describedby={
               publishedTypeChanged ? controlId("published-type") : undefined
             }
@@ -512,7 +512,7 @@ export function FieldSettings({
               <Button
                 size="sm"
                 variant="ghost"
-                className="min-h-11 px-2 xl:min-h-8"
+                className="px-2"
                 onClick={() => {
                   update("type", publishedType);
                   typeSelect.current?.focus();
@@ -557,7 +557,6 @@ export function FieldSettings({
             <Button
               size="icon"
               variant="outline"
-              className="size-11 xl:size-8"
               aria-label={`Move ${field.name} up`}
               disabled={pending || index === 0}
               onClick={async () => {
@@ -570,7 +569,6 @@ export function FieldSettings({
             <Button
               size="icon"
               variant="outline"
-              className="size-11 xl:size-8"
               aria-label={`Move ${field.name} down`}
               disabled={pending || index === count - 1}
               onClick={async () => {

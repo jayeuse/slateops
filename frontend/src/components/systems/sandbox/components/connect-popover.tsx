@@ -391,7 +391,6 @@ export function ConnectPopoverBody({
         >
           <Input
             id={nameId}
-            className="h-11"
             value={name}
             autoComplete="off"
             aria-invalid={problem ? true : undefined}
@@ -415,21 +414,11 @@ export function ConnectPopoverBody({
           phone && "pb-4 [&>*]:flex-1",
         )}
       >
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-11"
-          onClick={onRequestClose}
-        >
+        <Button type="button" variant="ghost" onClick={onRequestClose}>
           Cancel
         </Button>
         <DisabledReason stable reason={connectReason}>
-          <Button
-            type="submit"
-            className="h-11"
-            pending={pending}
-            pendingLabel="Connecting…"
-          >
+          <Button type="submit" pending={pending} pendingLabel="Connecting…">
             Connect modules
           </Button>
         </DisabledReason>

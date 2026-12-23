@@ -269,7 +269,7 @@ function SortControl({
           <Button
             variant={sort ? "outline" : "ghost"}
             aria-label={label}
-            className="min-h-11 max-w-64 shrink-0 max-sm:w-11 max-sm:px-0 xl:h-8 xl:min-h-8"
+            className="max-w-64 shrink-0 max-sm:w-11 max-sm:px-0"
           />
         }
       >
@@ -841,7 +841,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
             aria-label="Search this sheet"
             placeholder="Search this sheet"
             maxLength={200}
-            className="min-h-11 pr-11 pl-9 xl:h-8 xl:min-h-8"
+            className="pr-11 pl-9"
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
           />
@@ -849,7 +849,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
             <Button
               variant="ghost"
               size="icon"
-              className="absolute top-1/2 right-0 size-11 -translate-y-1/2 xl:size-8"
+              className="absolute top-1/2 right-0 -translate-y-1/2"
               aria-label="Clear search"
               onClick={() => setTyped("")}
             >
@@ -897,7 +897,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
           <p className="min-w-0 flex-1">{saveError.message}</p>
           <Button
             variant="ghost"
-            className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+            className="shrink-0"
             onClick={() => setSaveError(null)}
           >
             Dismiss

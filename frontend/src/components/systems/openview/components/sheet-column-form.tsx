@@ -366,7 +366,6 @@ export default function ColumnForm({
             type="button"
             variant="ghost"
             autoFocus
-            className="min-h-11 xl:h-8 xl:min-h-8"
             onClick={() => {
               setFailure(null);
               setConfirming(false);
@@ -377,7 +376,6 @@ export default function ColumnForm({
           <Button
             type="button"
             variant="destructive"
-            className="min-h-11 xl:h-8 xl:min-h-8"
             pending={saving}
             pendingLabel="Deleting…"
             onClick={() => void remove()}
@@ -403,17 +401,12 @@ export default function ColumnForm({
           <Button
             type="button"
             variant="ghost"
-            className="text-danger-text min-h-11 xl:h-8 xl:min-h-8"
+            className="text-danger-text"
             onClick={() => setConfirming(true)}
           >
             Delete column
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 xl:h-8 xl:min-h-8"
-            onClick={onDone}
-          >
+          <Button type="button" variant="ghost" onClick={onDone}>
             Close
           </Button>
         </div>
@@ -607,7 +600,6 @@ function ColumnSettings({
       </div>
     );
   };
-  const select = "w-full [&_select]:h-11 xl:[&_select]:h-8";
   const loading = (
     <p className="text-muted-foreground text-xs" role="status">
       Loading…
@@ -633,7 +625,6 @@ function ColumnSettings({
         <Input
           id={`${id}-name`}
           maxLength={150}
-          className="min-h-11 xl:h-8 xl:min-h-8"
           value={draft.name}
           onChange={(event) => update({ name: event.target.value })}
         />,
@@ -641,7 +632,7 @@ function ColumnSettings({
       {field(
         "Type",
         <NativeSelect
-          className={select}
+          className="w-full"
           value={draft.kind}
           disabled={draft.kind === "other"}
           onChange={(event) =>
@@ -684,7 +675,6 @@ function ColumnSettings({
               type="number"
               min={0}
               max={18}
-              className="min-h-11 xl:h-8 xl:min-h-8"
               value={draft.places}
               onChange={(event) => update({ places: event.target.value })}
             />,
@@ -715,7 +705,7 @@ function ColumnSettings({
         ? field(
             "Links to",
             <NativeSelect
-              className={select}
+              className="w-full"
               value={draft.linkModule}
               onChange={(event) => update({ linkModule: event.target.value })}
             >
@@ -734,7 +724,7 @@ function ColumnSettings({
           {field(
             "From",
             <NativeSelect
-              className={select}
+              className="w-full"
               value={draft.lookupFrom}
               onChange={(event) =>
                 update({ lookupFrom: event.target.value, lookupField: "" })
@@ -753,7 +743,7 @@ function ColumnSettings({
           {field(
             "Shows",
             <NativeSelect
-              className={select}
+              className="w-full"
               value={draft.lookupField}
               disabled={!fromModule}
               onChange={(event) => update({ lookupField: event.target.value })}
@@ -781,7 +771,6 @@ function ColumnSettings({
               }))
             }
             field={field}
-            selectClass={select}
           />
         </Suspense>
       ) : null}
@@ -814,7 +803,6 @@ function ColumnSettings({
               type="number"
               min={0}
               max={18}
-              className="min-h-11 xl:h-8 xl:min-h-8"
               value={draft.computedPlaces}
               onChange={(event) =>
                 update({ computedPlaces: event.target.value })
@@ -826,7 +814,7 @@ function ColumnSettings({
       {field(
         "Column group",
         <NativeSelect
-          className={select}
+          className="w-full"
           value={draft.group}
           onChange={(event) => {
             const value = event.target.value;
@@ -860,7 +848,6 @@ function ColumnSettings({
               draft.group === "new" ? "New group's name" : "Group name",
               <Input
                 maxLength={150}
-                className="min-h-11 xl:h-8 xl:min-h-8"
                 value={draft.groupName}
                 onChange={(event) => update({ groupName: event.target.value })}
               />,
@@ -873,7 +860,6 @@ function ColumnSettings({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 xl:h-8 xl:min-h-8"
               onClick={() =>
                 update({
                   removedGroup: Number(draft.group.slice(1)),
@@ -890,7 +876,7 @@ function ColumnSettings({
       {field(
         "Total",
         <NativeSelect
-          className={select}
+          className="w-full"
           value={draft.total}
           onChange={(event) => update({ total: event.target.value })}
         >
@@ -915,7 +901,7 @@ function ColumnSettings({
           <Button
             type="button"
             variant="ghost"
-            className="text-danger-text mr-auto min-h-11 xl:h-8 xl:min-h-8"
+            className="text-danger-text mr-auto"
             onClick={onDelete}
           >
             Delete column
@@ -924,7 +910,7 @@ function ColumnSettings({
         <Button
           type="button"
           variant="ghost"
-          className="ml-auto min-h-11 xl:h-8 xl:min-h-8"
+          className="ml-auto"
           onClick={onDone}
         >
           Cancel
@@ -933,12 +919,7 @@ function ColumnSettings({
           stable
           reason={computedSaveBlocked ? "Fix the expression first." : null}
         >
-          <Button
-            type="submit"
-            className="min-h-11 xl:h-8 xl:min-h-8"
-            pending={saving}
-            pendingLabel="Saving…"
-          >
+          <Button type="submit" pending={saving} pendingLabel="Saving…">
             {column ? "Save column" : "Add column"}
           </Button>
         </DisabledReason>

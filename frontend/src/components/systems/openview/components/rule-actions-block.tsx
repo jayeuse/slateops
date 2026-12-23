@@ -146,14 +146,7 @@ export function RuleActionsBlock({
           <DropdownMenu>
             <DropdownMenuTrigger
               disabled={disabled}
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11 xl:min-h-8"
-                />
-              }
+              render={<Button type="button" variant="outline" size="sm" />}
             >
               <Plus aria-hidden="true" />
               Add action

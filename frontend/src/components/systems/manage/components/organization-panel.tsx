@@ -329,7 +329,7 @@ function OrganizationPreview({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-fit"
+            className="w-fit"
             onClick={logo.onRetryImage}
             aria-label="Try again: logo"
           >

@@ -334,7 +334,7 @@ export function ModuleAutomations({
             <Button
               type="button"
               variant="outline"
-              className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+              className="ml-auto shrink-0"
               aria-label="Add calculation"
               onClick={onAdd}
             >
@@ -429,7 +429,7 @@ export function ModuleAutomations({
                         <Button
                           type="button"
                           variant="outline"
-                          className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                          className="shrink-0"
                           aria-label={`Edit ${field.name}`}
                           aria-describedby={formula ? formulaId : undefined}
                           onClick={() => onEdit(field)}
@@ -439,7 +439,7 @@ export function ModuleAutomations({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="text-destructive hover:text-destructive min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                          className="text-destructive hover:text-destructive shrink-0"
                           aria-label={`Delete ${field.name}`}
                           onClick={() => onDelete(field)}
                         >
@@ -472,7 +472,7 @@ export function ModuleAutomations({
               <Button
                 type="button"
                 variant="outline"
-                className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                className="ml-auto shrink-0"
                 aria-label="Add connection"
                 onClick={onAddLink}
               >
@@ -502,7 +502,7 @@ export function ModuleAutomations({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                    className="shrink-0"
                     onClick={onRetryLinks}
                   >
                     Try again
@@ -577,7 +577,7 @@ export function ModuleAutomations({
                             <Button
                               type="button"
                               variant="ghost"
-                              className="text-destructive hover:text-destructive min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                              className="text-destructive hover:text-destructive shrink-0"
                               aria-label={`Delete ${link.name}`}
                               onClick={() => onDeleteLink(link)}
                             >
@@ -613,7 +613,7 @@ export function ModuleAutomations({
                 <Button
                   type="button"
                   variant="outline"
-                  className="ml-auto min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                  className="ml-auto shrink-0"
                   aria-label="Add check"
                   onClick={onAddGuard}
                 >
@@ -653,7 +653,7 @@ export function ModuleAutomations({
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                      className="shrink-0"
                       onClick={onRetryGuards}
                     >
                       Try again
@@ -748,7 +748,7 @@ export function ModuleAutomations({
                               <Button
                                 type="button"
                                 variant="outline"
-                                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                                className="shrink-0"
                                 aria-label={`Edit ${guard.name}`}
                                 aria-describedby={
                                   summary ? summaryId : undefined
@@ -762,7 +762,7 @@ export function ModuleAutomations({
                               <Button
                                 type="button"
                                 variant="ghost"
-                                className="text-destructive hover:text-destructive min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                                className="text-destructive hover:text-destructive shrink-0"
                                 aria-label={`Delete ${guard.name}`}
                                 onClick={() => onDeleteGuard(guard)}
                               >

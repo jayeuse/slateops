@@ -490,9 +490,7 @@ export function ReportCopyPanel({
       {olderCount > 0 ? (
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={
-              <Button type="button" variant="ghost" className="min-h-11" />
-            }
+            render={<Button type="button" variant="ghost" />}
           >
             Older copies ({listTotalText(olderCount, totalIsCapped)})
             <ChevronDown aria-hidden="true" className="text-muted-foreground" />
@@ -542,7 +540,6 @@ export function ReportCopyPanel({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11"
         disabled={printing}
         onClick={() => void print()}
       >
@@ -552,7 +549,6 @@ export function ReportCopyPanel({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11"
         aria-label={`Download CSV of the ${title.toLowerCase()}`}
         onClick={() => void download()}
       >
@@ -576,7 +572,7 @@ export function ReportCopyPanel({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 md:hidden"
+          className="md:hidden"
           onClick={() => setFullScreen(true)}
         >
           <Maximize2 aria-hidden="true" />

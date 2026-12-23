@@ -191,7 +191,7 @@ export function SheetPageSkeleton() {
               type="search"
               placeholder="Search this sheet"
               tabIndex={-1}
-              className="min-h-11 pr-11 pl-9 xl:h-8 xl:min-h-8"
+              className="pr-11 pl-9"
               data-skeleton-field
             />
           </div>
@@ -199,7 +199,7 @@ export function SheetPageSkeleton() {
             variant="ghost"
             disabled
             tabIndex={-1}
-            className="min-h-11 max-w-64 shrink-0 max-sm:w-11 max-sm:px-0 xl:h-8 xl:min-h-8"
+            className="max-w-64 shrink-0 max-sm:w-11 max-sm:px-0"
           >
             <ArrowUpDown aria-hidden="true" />
             <span className="truncate max-sm:sr-only">Sort</span>
@@ -355,7 +355,7 @@ export function ReportDetailSkeleton() {
           <Skeleton height={12} width="45%" />
         </span>
         <span className="border-border block size-11 shrink-0 rounded-[var(--radius)] border xl:size-8" />
-        <Button disabled tabIndex={-1} className="min-h-11 max-md:flex-1">
+        <Button disabled tabIndex={-1} className="max-md:flex-1">
           Make a copy now
         </Button>
       </div>
@@ -385,10 +385,10 @@ export function ReportDetailSkeleton() {
         <Skeleton height={10} width={180} />
         <Skeleton height={8} width={140} />
         <span className="flex flex-wrap items-center gap-1 md:ml-auto">
-          <Button variant="ghost" disabled tabIndex={-1} className="min-h-11">
+          <Button variant="ghost" disabled tabIndex={-1}>
             Print
           </Button>
-          <Button variant="ghost" disabled tabIndex={-1} className="min-h-11">
+          <Button variant="ghost" disabled tabIndex={-1}>
             CSV
           </Button>
         </span>
@@ -497,7 +497,7 @@ export function AutomationRowSkeleton({
                 variant="outline"
                 disabled
                 tabIndex={-1}
-                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                className="shrink-0"
               >
                 Runs
               </Button>
@@ -507,7 +507,7 @@ export function AutomationRowSkeleton({
                 variant="outline"
                 disabled
                 tabIndex={-1}
-                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                className="shrink-0"
               >
                 Edit
               </Button>
@@ -517,7 +517,7 @@ export function AutomationRowSkeleton({
                 variant="ghost"
                 disabled
                 tabIndex={-1}
-                className="text-destructive min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                className="text-destructive shrink-0"
               >
                 Delete
               </Button>
@@ -527,7 +527,7 @@ export function AutomationRowSkeleton({
                 variant="secondary"
                 disabled
                 tabIndex={-1}
-                className="min-h-11 shrink-0 xl:h-8 xl:min-h-8"
+                className="shrink-0"
               >
                 {approveLabel}
               </Button>
@@ -654,11 +654,9 @@ export function RuleRunsRowsSkeleton({
 export function SelectShellSkeleton({
   label,
   className,
-  selectClassName,
 }: {
   label?: ReactNode;
   className?: string;
-  selectClassName?: string;
 }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
@@ -670,7 +668,7 @@ export function SelectShellSkeleton({
         aria-hidden="true"
         tabIndex={-1}
         value=""
-        className={selectClassName ?? "w-full"}
+        className="w-full"
         data-skeleton-field
       >
         <NativeSelectOption value="">Loading…</NativeSelectOption>
@@ -764,10 +762,10 @@ export function ReportCopySkeleton() {
         <Skeleton height={10} width={220} />
         <Skeleton height={8} width={160} />
         <span className="flex flex-wrap items-center gap-1 md:ml-auto">
-          <Button variant="ghost" disabled tabIndex={-1} className="min-h-11">
+          <Button variant="ghost" disabled tabIndex={-1}>
             Print
           </Button>
-          <Button variant="ghost" disabled tabIndex={-1} className="min-h-11">
+          <Button variant="ghost" disabled tabIndex={-1}>
             CSV
           </Button>
         </span>

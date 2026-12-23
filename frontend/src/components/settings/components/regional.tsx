@@ -134,7 +134,6 @@ function RegionalSelect({
       <div className={narrowSelect}>
         <Select
           id={id}
-          className="min-h-11"
           value={value ?? ""}
           disabled={disabled}
           onValueChange={onValueChange}

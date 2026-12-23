@@ -98,6 +98,7 @@ function InputGroupButton({
       type={type}
       data-size={size}
       variant={variant}
+      // eslint-disable-next-line slateops/control-height -- The small sizes sit inside a field.
       className={cn(inputGroupButtonVariants({ size }), className)}
       {...props}
     />

@@ -770,7 +770,7 @@ export function SystemHealthView({
             variant="ghost"
             aria-disabled={busy || undefined}
             aria-busy={busy || undefined}
-            className="min-h-11 shrink-0 self-start max-sm:-ml-3 xl:min-h-8"
+            className="shrink-0 self-start max-sm:-ml-3"
             onClick={() => {
               if (!busy) onCheckAgain();
             }}

@@ -357,7 +357,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
       pending === null ? (
         <Button
           variant="outline"
-          className="min-h-11 shrink-0 self-start"
+          className="shrink-0 self-start"
           disabled={
             recovery.readFirst ||
             requiresRead ||

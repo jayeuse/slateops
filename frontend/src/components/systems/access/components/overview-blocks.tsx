@@ -652,7 +652,7 @@ export function RecentSignIns({
     if (active && active !== document.body) return;
     button.focus();
   });
-  const pageButton = "min-h-11 gap-1 px-3 text-xs xl:h-8 xl:min-h-8 xl:px-2";
+  const pageButton = "gap-1 px-3 text-xs xl:px-2";
   return (
     <Panel
       id="overview-signins"
@@ -931,7 +931,7 @@ function AttentionLine({
   onCreateGroup?: () => void;
 }) {
   const label = `${verb}: ${bold} ${text}`;
-  const verbClass = "min-h-11 px-3 xl:h-8 xl:min-h-8 xl:px-2";
+  const verbClass = "px-3 xl:px-2";
   return (
     <li
       data-tone={tone}

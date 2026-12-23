@@ -239,7 +239,6 @@ export default function SheetHistoryPanel({
             </span>
             <Button
               variant="outline"
-              className="min-h-11 xl:h-8 xl:min-h-8"
               onClick={() => {
                 setLoading(true);
                 setAttempt((value) => value + 1);
@@ -252,7 +251,6 @@ export default function SheetHistoryPanel({
         {hasMore && !failure ? (
           <Button
             variant="outline"
-            className="min-h-11 xl:h-8 xl:min-h-8"
             aria-busy={loading || undefined}
             onClick={() => {
               if (loading || !entries) return;

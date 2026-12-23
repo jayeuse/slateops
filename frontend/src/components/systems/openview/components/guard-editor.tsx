@@ -351,7 +351,7 @@ export function GuardEditorBody({
                 size="sm"
                 disabled={saving}
                 aria-label={`Start from example: ${preset.label}`}
-                className="min-h-11 rounded-full px-3 text-xs font-normal xl:min-h-7 xl:px-3"
+                className="rounded-full px-3 text-xs font-normal xl:px-3"
                 onClick={() => onApplyExample(preset.draft)}
               >
                 {preset.label}
@@ -462,7 +462,7 @@ export function GuardEditorBody({
               <NativeSelect
                 ref={requiredFieldRef}
                 id={requiredSelectId}
-                className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                className="w-full"
                 value={requiredFieldId}
                 disabled={saving}
                 aria-invalid={requiredFieldError ? true : undefined}
@@ -1446,7 +1446,6 @@ export function GuardDeleteContent({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 xl:min-h-9"
           disabled={deleting}
           onClick={onCancel}
         >
@@ -1455,7 +1454,6 @@ export function GuardDeleteContent({
         <Button
           type="button"
           variant="destructive"
-          className="min-h-11 xl:min-h-9"
           pending={deleting}
           pendingLabel="Deleting…"
           onClick={onConfirm}

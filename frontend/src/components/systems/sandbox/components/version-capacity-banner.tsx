@@ -69,7 +69,6 @@ export function VersionCapacityBanner({
           </p>
           <Button
             variant="outline"
-            className="min-h-11"
             disabled={pending || busy}
             onClick={() => {
               setError("");

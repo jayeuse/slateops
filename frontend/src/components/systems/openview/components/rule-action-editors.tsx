@@ -242,7 +242,7 @@ function ValueSpecEditor({
             </label>
             <NativeSelect
               id={modeId}
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              className="w-full"
               value={valueMode}
               disabled={disabled}
               onChange={(event) => {
@@ -287,7 +287,7 @@ function ValueSpecEditor({
             </label>
             <NativeSelect
               id={copyId}
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              className="w-full"
               value={copyFieldId}
               disabled={disabled}
               onChange={(event) =>
@@ -439,7 +439,7 @@ export function RuleActionEditors({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-11 shrink-0 xl:size-8"
+                  className="shrink-0"
                   aria-label={`Move action ${index + 1} up`}
                   disabled={disabled || index === 0}
                   onClick={() => onMoveAction(index, "up")}
@@ -450,7 +450,7 @@ export function RuleActionEditors({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-11 shrink-0 xl:size-8"
+                  className="shrink-0"
                   aria-label={`Move action ${index + 1} down`}
                   disabled={disabled || index === actions.length - 1}
                   onClick={() => onMoveAction(index, "down")}
@@ -462,7 +462,7 @@ export function RuleActionEditors({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-8"
+                    className="text-destructive hover:text-destructive shrink-0"
                     aria-label={`Remove action ${index + 1}`}
                     disabled={disabled}
                     onClick={() => onRemoveAction(index)}
@@ -485,7 +485,7 @@ export function RuleActionEditors({
                   <NativeSelect
                     ref={index === 0 ? firstActionRef : undefined}
                     id={`${actionPrefix}-field`}
-                    className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                    className="w-full"
                     value={action.fieldId}
                     disabled={disabled}
                     aria-invalid={errors.fieldId ? true : undefined}
@@ -567,7 +567,6 @@ export function RuleActionEditors({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="min-h-11 xl:min-h-7"
                       onClick={onRetryTargets}
                     >
                       Try again
@@ -575,7 +574,7 @@ export function RuleActionEditors({
                   ) : null}
                 </div>
               ) : targetsLoading ? (
-                <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
+                <SelectShellSkeleton />
               ) : (
                 <CreateRecordActionBody
                   actionPrefix={actionPrefix}
@@ -742,7 +741,7 @@ export function RuleActionEditors({
                     Channel
                   </label>
                   {targetsLoading ? (
-                    <SelectShellSkeleton selectClassName="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />
+                    <SelectShellSkeleton />
                   ) : !targets?.channels.length ? (
                     <p className="text-muted-foreground text-xs">
                       No active channels in this department.
@@ -751,7 +750,7 @@ export function RuleActionEditors({
                     <NativeSelect
                       ref={index === 0 ? firstActionRef : undefined}
                       id={`${actionPrefix}-channel`}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={action.conversationId}
                       disabled={disabled}
                       aria-invalid={errors.conversationId ? true : undefined}
@@ -822,7 +821,7 @@ export function RuleActionEditors({
                     <NativeSelect
                       ref={index === 0 ? firstActionRef : undefined}
                       id={`${actionPrefix}-stage`}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={action.stageId}
                       disabled={disabled}
                       aria-invalid={errors.stageId ? true : undefined}
@@ -963,7 +962,7 @@ function CreateRecordActionBody({
           <NativeSelect
             ref={firstSelectRef}
             id={`${actionPrefix}-mod`}
-            className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+            className="w-full"
             value={action.moduleId}
             disabled={disabled}
             aria-invalid={errors.moduleId ? true : undefined}
@@ -1016,7 +1015,7 @@ function CreateRecordActionBody({
             </label>
             <NativeSelect
               id={`${actionPrefix}-link`}
-              className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+              className="w-full"
               value={action.linkFieldId}
               disabled={disabled || !selectedModule}
               aria-invalid={errors.linkFieldId ? true : undefined}
@@ -1076,7 +1075,7 @@ function CreateRecordActionBody({
                     </label>
                     <NativeSelect
                       id={`${actionPrefix}-val-field-${valIndex}`}
-                      className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9"
+                      className="w-full"
                       value={entry.fieldId}
                       disabled={disabled}
                       onChange={(event) => {
@@ -1140,7 +1139,7 @@ function CreateRecordActionBody({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive size-11 shrink-0 xl:size-8"
+                    className="text-destructive hover:text-destructive shrink-0"
                     aria-label={`Remove value ${valIndex + 1}`}
                     disabled={disabled}
                     onClick={() =>
@@ -1186,7 +1185,7 @@ function CreateRecordActionBody({
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11 self-start xl:min-h-8"
+              className="self-start"
               disabled={disabled}
               onClick={() => {
                 const nextField = writableTargetFields.find(

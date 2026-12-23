@@ -157,7 +157,7 @@ function AddAccess({
           ref={opener}
           type="button"
           variant="outline"
-          className="min-h-11 w-full sm:w-auto"
+          className="w-full sm:w-auto"
           onClick={() => {
             setStatus("");
             setOpen(true);

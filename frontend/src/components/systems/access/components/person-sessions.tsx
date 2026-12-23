@@ -120,7 +120,7 @@ export function PersonSessions({
         ) ? (
           <Button
             variant="outline"
-            className="min-h-11 w-full sm:w-auto"
+            className="w-full sm:w-auto"
             onClick={() => {
               setError("");
               setRevoke({ kind: "all" });
@@ -202,7 +202,7 @@ export function PersonSessions({
                   {session.current ? null : (
                     <Button
                       variant="ghost"
-                      className="min-h-11 w-full shrink-0 sm:w-auto"
+                      className="w-full shrink-0 sm:w-auto"
                       aria-label={`Sign out ${deviceLabel(session)}, last active ${formatDateTime(session.refreshed_at, region)}`}
                       onClick={() => {
                         setError("");

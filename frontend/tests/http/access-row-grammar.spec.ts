@@ -205,6 +205,13 @@ test("from 1280 px People, Groups and Security stay still and only the table scr
       await expect(
         page.getByRole("table", { name: heading, exact: true }),
       ).toBeVisible();
+      // The loading rows are taller than the card; the list itself is not.
+      await expect(
+        page
+          .getByRole("table", { name: heading, exact: true })
+          .locator("tbody tr")
+          .first(),
+      ).toBeVisible();
       expect(await overflowingAncestors(page, heading)).toEqual([]);
       await expectNoPageScroll(page);
     }

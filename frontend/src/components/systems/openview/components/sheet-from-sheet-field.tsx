@@ -30,13 +30,11 @@ export default function SheetFromSheetField({
   value,
   onChange,
   field,
-  selectClass,
 }: {
   sheet: WorksheetDetail;
   value: FromSheetDraft;
   onChange: (patch: Partial<FromSheetDraft>) => void;
   field: (label: string, control: ReactElement, hint?: string) => ReactElement;
-  selectClass: string;
 }) {
   // My sheets lists every sheet the person can see (route 1).
   const sheets = useQuery(myWorksheetsOptions("exclude"));
@@ -75,7 +73,7 @@ export default function SheetFromSheetField({
       {field(
         "Sheet",
         <NativeSelect
-          className={selectClass}
+          className="w-full"
           value={value.sourceSheet}
           onChange={(event) =>
             onChange({
@@ -102,7 +100,7 @@ export default function SheetFromSheetField({
         ? field(
             "Match rows by",
             <NativeSelect
-              className={selectClass}
+              className="w-full"
               value={value.match}
               disabled={pairs.length === 0}
               onChange={(event) => onChange({ match: event.target.value })}
@@ -127,7 +125,7 @@ export default function SheetFromSheetField({
         ? field(
             "Shows",
             <NativeSelect
-              className={selectClass}
+              className="w-full"
               value={value.sourceColumn}
               onChange={(event) =>
                 onChange({ sourceColumn: event.target.value })

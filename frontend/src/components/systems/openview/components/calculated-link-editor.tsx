@@ -226,7 +226,6 @@ export function CalculatedLinkAddedBody({
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 xl:min-h-9"
         disabled={closing}
         onClick={onDone}
       >
@@ -235,7 +234,7 @@ export function CalculatedLinkAddedBody({
       {canAddTotal ? (
         <Button
           type="button"
-          className="min-h-11 max-sm:flex-1 xl:min-h-9"
+          className="max-sm:flex-1"
           disabled={closing}
           onClick={onAddTotal}
         >

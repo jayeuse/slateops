@@ -48,7 +48,7 @@ export function InvitationMessageCopy({ message }: { message: string }) {
       />
       <Button
         type="button"
-        className="min-h-11 w-full sm:w-auto sm:self-start"
+        className="w-full sm:w-auto sm:self-start"
         onClick={() => copyText(message)}
       >
         {copy === "copied" ? (

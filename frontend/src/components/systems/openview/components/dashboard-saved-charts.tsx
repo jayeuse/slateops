@@ -291,7 +291,7 @@ export function DashboardSavedCharts(props: {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-11 shrink-0"
+                              className="shrink-0"
                               aria-label={`${chart.name}, actions`}
                               disabled={busy}
                             />
@@ -392,23 +392,17 @@ export function DashboardSavedCharts(props: {
         <Button
           type="button"
           variant="ghost"
-          className="text-muted-foreground mr-auto min-h-11"
+          className="text-muted-foreground mr-auto"
           onClick={props.onBack}
         >
           Build a new chart instead
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          onClick={props.onCancel}
-        >
+        <Button type="button" variant="ghost" onClick={props.onCancel}>
           Cancel
         </Button>
         <DisabledReason reason={reason} stable>
           <Button
             type="button"
-            className="min-h-11"
             onClick={() => {
               if (selected && size && kind && !selected.isDeleted)
                 props.onAdd({ source: chartSource(selected), kind, size });

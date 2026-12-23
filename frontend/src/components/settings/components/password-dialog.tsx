@@ -88,7 +88,6 @@ export function PasswordDialog({
                           : undefined
                       }
                       autoComplete="current-password"
-                      className="min-h-11"
                       id="current-password"
                       maxLength={128}
                       onChange={(event) =>
@@ -121,7 +120,6 @@ export function PasswordDialog({
                             : "new-password-guidance"
                       }
                       autoComplete="new-password"
-                      className="min-h-11"
                       id="new-password"
                       maxLength={128}
                       minLength={12}
@@ -184,7 +182,6 @@ export function PasswordDialog({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={password.pending}
               onClick={() => password.setOpen(false)}
             >
@@ -194,7 +191,6 @@ export function PasswordDialog({
               <Button
                 type="submit"
                 form="password-change-form"
-                className="min-h-11"
                 disabled={blockedReason !== null}
                 pending={password.pending}
                 pendingLabel="Changing password…"
