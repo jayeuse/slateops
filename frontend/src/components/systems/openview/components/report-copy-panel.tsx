@@ -39,6 +39,7 @@ import { copyFromCsv, type ReportCopyTable } from "../domain/report-copy";
 import { copyDate } from "../domain/report-words";
 import { useNarrowScreen } from "./live-record-results";
 import { listTotalText } from "@/lib/list-pagination";
+import { saveFile } from "@/lib/save-file";
 
 /** Rows a copy shows on the page; Print and CSV keep every row. */
 const COPY_ROW_LIMIT = 500;
@@ -393,12 +394,7 @@ export function ReportCopyPanel({
               filename: currentRead.filename,
             }
           : await downloadOpenViewReportRunCsv(report.id, current.id);
-      const url = URL.createObjectURL(ready.blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = ready.filename;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+      saveFile(ready.blob, ready.filename);
     } catch (reason) {
       setActionError({
         message: apiErrorMessage(

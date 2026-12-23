@@ -62,6 +62,34 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Browser steps with one owner. Keep every selector in this block: a
+    // second no-restricted-syntax block for the same files replaces this one.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/lib/save-file.ts",
+      "src/components/use-before-unload.ts",
+      // Runs before every "Leave site?" question, to skip it.
+      "src/components/app-page.tsx",
+      // Asks only while a batch is on its way, which it reads at that moment.
+      "src/components/systems/platform/hooks/use-record-import.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "AssignmentExpression[left.property.name='download']",
+          message: "Save a file with saveFile from @/lib/save-file.",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='addEventListener'][arguments.0.value='beforeunload']",
+          message:
+            "Ask before the tab closes with useBeforeUnload from @/components/use-before-unload.",
+        },
+      ],
+    },
+  },
+  {
     // Spacing stays on the 4pt grid (DESIGN.md). The rule is registered for
     // all of src/ (tests/isolated/eslint/spacing-scale.spec.ts).
     files: ["src/**/*.{ts,tsx}"],

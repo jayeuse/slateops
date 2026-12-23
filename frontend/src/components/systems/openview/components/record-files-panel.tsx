@@ -51,6 +51,7 @@ import {
   UPLOAD_ACCEPT,
   useFileDropZone,
 } from "@/lib/file-drop";
+import { saveFile } from "@/lib/save-file";
 
 // A known reservation survives tab/record unmounts in this account's client.
 // It holds no bytes or history and sits outside SSE-invalidated read keys.
@@ -388,15 +389,7 @@ export function RecordFilesPanel({
         waitingFor(owned),
       );
       if (!live(owned)) return;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.filename;
-      anchor.rel = "noopener";
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      saveFile(blob, file.filename);
       reportDone(`${file.filename} downloaded.`);
     } catch (caught) {
       if (refused(caught))

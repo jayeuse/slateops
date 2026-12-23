@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { serializeCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
+import { saveFile } from "@/lib/save-file";
 import { moduleHref } from "@/components/department-navigation-model";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import type { OpenViewAggregateSnapshotResult } from "../adapters/analytics-api";
@@ -1201,14 +1202,10 @@ function downloadCsv(
     [dateSeries ? "Date" : "Group", "Value", "Record count"],
     ...result.items.map((item) => [item.label, item.value, item.recordCount]),
   ]);
-  const url = URL.createObjectURL(
+  saveFile(
     new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    `${title.replace(/[^\w -]+/g, "").trim() || "dashboard-data"}.csv`,
   );
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${title.replace(/[^\w -]+/g, "").trim() || "dashboard-data"}.csv`;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
 /**

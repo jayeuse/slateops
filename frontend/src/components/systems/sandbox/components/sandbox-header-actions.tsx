@@ -51,6 +51,7 @@ import {
   type VersionCapacityActions,
 } from "./version-capacity-banner";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import { saveFile } from "@/lib/save-file";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 
 type Props = {
@@ -88,16 +89,10 @@ type Props = {
 };
 
 function download(name: string, document: SandboxDocument) {
-  const url = URL.createObjectURL(
+  saveFile(
     new Blob([JSON.stringify(document, null, 2)], { type: "application/json" }),
+    name,
   );
-  const anchor = window.document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  window.document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
 }
 
 export function SandboxHeaderActions({

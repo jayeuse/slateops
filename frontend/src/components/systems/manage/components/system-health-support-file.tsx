@@ -9,11 +9,11 @@ import { ApiError } from "@/lib/api";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 import type { ReferenceViewer } from "@/lib/reference-viewer";
+import { saveFile } from "@/lib/save-file";
 
 import {
   downloadInstallationDiagnostics,
   downloadOrganizationDiagnostics,
-  type DiagnosticsFile,
 } from "../adapters/system-diagnostics-api";
 
 // D19.2: what the file holds, by viewer.
@@ -46,22 +46,6 @@ export function supportFileFailure(error: unknown): ApiErrorText | null {
     message: "The support file could not be prepared. Try again in a minute.",
     reference: apiErrorReference(error),
   };
-}
-
-/** Saves the bytes under the server's name, as the Audit CSV download does. */
-function saveFile({ blob, filename }: DiagnosticsFile): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.hidden = true;
-  document.body.append(anchor);
-  try {
-    anchor.click();
-  } finally {
-    anchor.remove();
-    URL.revokeObjectURL(url);
-  }
 }
 
 /**
@@ -124,7 +108,7 @@ export function SupportFile({ viewer }: { viewer: ReferenceViewer }) {
       const file = await downloadFile(controller.signal);
       if (controller.signal.aborted) return;
       clearTimers();
-      saveFile(file);
+      saveFile(file.blob, file.filename);
       setAnnouncement("Support file downloaded.");
       later(() => setAnnouncement(""), DOWNLOADED_FOR_MS);
     } catch (error) {

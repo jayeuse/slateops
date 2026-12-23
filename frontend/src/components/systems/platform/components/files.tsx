@@ -80,6 +80,7 @@ import {
   useFileDropZone,
   usePageFileDropGuard,
 } from "@/lib/file-drop";
+import { saveFile } from "@/lib/save-file";
 import {
   useAdmittedWorkspaceScope,
   useVerifiedWorkspaceUserId,
@@ -768,15 +769,7 @@ function LibraryContents({
         downloadLibraryFile(file, owned.controller.signal, waitingFor(owned)),
       );
       if (!live(owned)) return;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.filename;
-      anchor.rel = "noopener";
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      saveFile(blob, file.filename);
       reportDone(`${file.filename} downloaded.`);
     } catch (caught) {
       if (live(owned))

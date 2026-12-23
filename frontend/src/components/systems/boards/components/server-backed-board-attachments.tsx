@@ -21,6 +21,7 @@ import {
 } from "../adapters/board-files-api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
+import { saveFile } from "@/lib/save-file";
 
 type EventAttachmentTarget = {
   kind: "event" | "card";
@@ -425,15 +426,7 @@ export function ServerBoardAttachments(props: Props) {
         undefined,
         setDownloadWaiting,
       );
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.filename;
-      anchor.rel = "noopener";
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      saveFile(blob, file.filename);
     } catch (downloadError) {
       setError(
         fileErrorMessage(downloadError, "download the file"),

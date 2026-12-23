@@ -22,6 +22,7 @@ import {
   accessNavigationFor,
   getWorkspaceNavigation,
 } from "@/components/workspace-navigation";
+import { useBeforeUnload } from "@/components/use-before-unload";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import type { SandboxCanvasLayout } from "@/lib/sandbox/model";
 import {
@@ -686,29 +687,14 @@ function SandboxWorkspace() {
       ],
     ),
   );
-  useEffect(() => {
-    if (
-      !sandboxWorkInProgress({
-        commandBusy: commandBusy || savesPending,
-        publicationPending,
-        conflict: conflict !== null,
-        designerDraftDirty,
-      })
-    )
-      return;
-    const guardBrowserExit = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", guardBrowserExit);
-    return () => window.removeEventListener("beforeunload", guardBrowserExit);
-  }, [
-    conflict,
-    commandBusy,
-    designerDraftDirty,
-    publicationPending,
-    savesPending,
-  ]);
+  useBeforeUnload(
+    sandboxWorkInProgress({
+      commandBusy: commandBusy || savesPending,
+      publicationPending,
+      conflict: conflict !== null,
+      designerDraftDirty,
+    }),
+  );
 
   /**
    * Sends the design save the queue holds: the local design merged onto the

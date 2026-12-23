@@ -33,6 +33,7 @@ import {
   accessNavigationFor,
   type AccessNavigation,
 } from "@/components/workspace-navigation";
+import { useBeforeUnload } from "@/components/use-before-unload";
 import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
@@ -362,15 +363,7 @@ function useUnsavedDraftGuard(
   );
   useWorkspaceNavigationGuard(guard);
 
-  useEffect(() => {
-    if (!hasUnsavedDraft && !securityBusy && !hasPendingOperation) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasUnsavedDraft, securityBusy, hasPendingOperation]);
+  useBeforeUnload(hasUnsavedDraft || securityBusy || hasPendingOperation);
 
   return (
     <>
