@@ -1,6 +1,15 @@
 # Operator commands
 
-Backend-owned operator commands. Run them from `backend/`. The guarded reset rules are in `../AGENTS.md`.
+Backend-owned operator commands. Run them from `backend/`.
+
+## Rules
+
+- Only runnable commands and `README.md` live at the top of `operations/`. Their paths are documented contracts (README, RESTORE.md cron lines, and `backup_state.py` run inside the server image).
+- Put helpers in a package: `backups/` (host backup runner internals), `reset/` (guarded reset), or `sample/` (sample-data engine: `population/`, `phases/`, `controls/`, `verification/`, `packs/`). Inside a package, drop the repeated prefix (`sample/controls/boards.py`, not `sample_control_boards.py`). Do not add a package named `backup`: `backups/host.py` imports `packaging/backup` as `backup`.
+- `tests/operations/` mirrors those packages (plus `runner/` for the disposable runner and instance guards), but test files keep their full names (`sample/controls/test_sample_control_boards.py`), which must be unique. Do not add `__init__.py` to `tests/operations/`: pytest would import it as a top-level `operations` package that shadows the real one.
+- `reset_application_data.py` is dry-run by default and requires `--execute`, a TTY, and exact digest confirmation. Exception (owner-approved for agent sample runs): `--execute --confirm-digest <digest>` runs without a TTY only with `ENVIRONMENT=development`, loopback database and Auth URLs, the API stopped, and a digest equal to a fresh preview. Production and test keep the TTY rule.
+
+## Commands
 
 - `supabase_keys.py --output <new-private-path>` creates a new owner-only key file without printing values. It does not assemble the full installation environment.
 - `supabase_keys.py --format docker --output <new-env-path> --restic-password-file <new-path>` creates the installer's complete secret set as literal `KEY=value` lines, plus the Restic password in its own one-line file. It never overwrites either file and prints no value. The production env templates in `packaging/engine/templates/` take these values (`packaging/engine/env_templates.py` renders them).

@@ -209,6 +209,34 @@ if it misses the target, diagnose the actual ORM/driver path before repair and
 reverification. Preserve audit/confirmation controls and the timing assertion.
 Restore every runtime actually stopped and report any restoration failure.
 
+## Full local runs
+
+Run a full suite locally only when the root test policy allows it. Free the machine first:
+
+1. Stop the dev servers and processes you started (`npm run dev`, `uv run python -m app`,
+   preview servers, sample runs, idle agent clients).
+2. Stop the owned Supabase stack with `python3 scripts/dev.py stop`.
+3. Stop other projects' development containers with `docker stop`, and tell the user which
+   ones. Never remove them or their volumes.
+4. Check that the `uptime` load is near or below the core count. If the machine is busy,
+   report it and do not start.
+5. After the run, restart the owned stack (`python3 scripts/dev.py db`) and anything the
+   user was using.
+
+Choose worker and stack counts from measurements and record actual runtimes; a slow,
+complete, passing run is valid. Preserve hang and deadline protections, required
+scenarios, isolation, and cleanup guards. Keep the summaries under
+`backend/test-results/` and `frontend/test-results/`, installed dependencies, browsers,
+and Docker images for later work. Check the ownership of a stack by its Compose label and
+creation time before you remove it.
+
+To repair a failed CI gate, run the fast checks, then:
+
+- Backend: `COVERAGE_BASE_REF=<base-ref> uv run python -m tests.fullstack_runner --backend-coverage-only`
+- Frontend: `npm run verify`
+
+Do not rerun them after a passing CI run unless a failure invalidates that evidence.
+
 ## Release check
 
 The release check is the release smoke suite plus the full-stack browser journeys. CI

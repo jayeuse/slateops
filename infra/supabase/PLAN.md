@@ -179,7 +179,7 @@ Inspect existing coverage first. Reuse it where it proves retained behavior; int
 
 Adapt `backend/tests/postgres_runtime.py` and `fullstack_runner.py` to runner-owned Supabase rather than weakening ownership guards. Update real Auth fixtures, SMTP capture and Storage fixtures. Keep retained targeted HTTP/isolated tests, frontend static checks/build, and backend 90% overall and changed-line coverage gates. Run each applicable full suite at its owning gate; repair narrowly and reuse valid passing evidence.
 
-Final integration evidence is CI on the pull request plus the release check in the root `AGENTS.md`: from `backend/`, `uv run python -m tests.smoke_runner`, then `uv run python -m tests.fullstack_runner --acceptance-only`. Retain E2E command, working directory, revision, prerequisites, result and trace/report paths. Windows evidence must come from a Windows host; a Linux container on the current workstation is not Windows acceptance.
+Final integration evidence is CI on the pull request plus the [release check](../../docs/architecture/16-testing-architecture.md#release-check): from `backend/`, `uv run python -m tests.smoke_runner`, then `uv run python -m tests.fullstack_runner --acceptance-only`. Retain E2E command, working directory, revision, prerequisites, result and trace/report paths. Windows evidence must come from a Windows host; a Linux container on the current workstation is not Windows acceptance.
 
 Implementation evidence is recorded in `.agent-runtime/supabase-implementation.md`. Provider checks do not establish complete application or operating-system acceptance; each outstanding criterion must be resolved independently.
 
