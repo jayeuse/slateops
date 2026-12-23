@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Confirmations in Boards, Access, Manage and OpenComms share one modal, so they look and act the same. (#165)
 - Internal: unused code is gone, and a plan gives each repeated screen pattern one shared part. (#164)
 - Confirmation messages are easier to read: each has a close button, a short title, the name of the item that changes, and Cancel before the action on the right. (#163)
 - Loading screens now show the real layout of each page with placeholders only where data will appear, in every look and in light and dark. (#161)
