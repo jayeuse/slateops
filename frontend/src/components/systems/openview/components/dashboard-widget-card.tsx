@@ -934,7 +934,6 @@ function CompactPager({
             type="button"
             variant="ghost"
             size="icon"
-
             aria-label="Previous rows"
             disabled={!previous}
             onClick={previous ?? undefined}
@@ -945,7 +944,6 @@ function CompactPager({
             type="button"
             variant="ghost"
             size="icon"
-
             aria-label="Next rows"
             disabled={!next}
             onClick={next ?? undefined}
