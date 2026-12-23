@@ -1440,6 +1440,7 @@ function ManageContent() {
               {...(jobsAccessUnchecked
                 ? {
                     message: "Your access could not be checked.",
+                    reference: apiErrorReference(identity.error),
                     onRetry: () => void identity.refetch(),
                     retrying: identity.isFetching,
                   }

@@ -703,6 +703,7 @@ export default function ServerBackedDashboards() {
         <PageHeader title="Dashboard" />
         <ReadError
           message="OpenView data is unavailable. Sign in or ask for access, then retry."
+          reference={null}
           onRetry={() => void resource.reload()}
         />
       </div>

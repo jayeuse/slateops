@@ -2,6 +2,7 @@
 import type { Route } from "next";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import type { WorkspaceNavigationItem } from "@/components/workspace-navigation";
 
@@ -25,13 +26,15 @@ export function manageUnavailableMessage(section: ManageSectionTitle): string {
 
 /**
  * What a link to a Manage section the account cannot open shows (MD3): one
- * calm line and a way to the first section it can open. Retry would only send
- * the same refused request again.
+ * calm line and a way to the first section it can open. "Try again" would only
+ * send the same refused request again. An access check that failed is a failed
+ * read, so it looks like one (ReadError), with the same way out.
  */
 export function ManageUnavailable({
   section,
   home,
   message,
+  reference,
   onRetry,
   retrying = false,
 }: {
@@ -39,13 +42,21 @@ export function ManageUnavailable({
   home: WorkspaceNavigationItem | null;
   /** Replaces the refusal when the access check itself failed. */
   message?: string;
-  /** A Retry for a check that can still succeed; a refusal has none. */
+  /** The failed check's request ID, for the error code. */
+  reference?: string;
+  /** "Try again" for a check that can still succeed; a refusal has none. */
   onRetry?: () => void;
   retrying?: boolean;
 }) {
   return (
-    <Alert className="flex shrink-0 flex-wrap items-center gap-3">
-      <p className="mr-auto">{message ?? manageUnavailableMessage(section)}</p>
+    <Alert
+      variant={onRetry ? "destructive" : "default"}
+      className="flex shrink-0 flex-wrap items-center gap-3"
+    >
+      <div className="min-w-0 flex-1">
+        <p>{message ?? manageUnavailableMessage(section)}</p>
+        <ErrorReference id={reference} />
+      </div>
       {onRetry ? (
         <Button
           type="button"

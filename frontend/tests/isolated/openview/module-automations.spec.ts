@@ -189,7 +189,7 @@ test("renders error alert with Try again action when loading fails", () => {
   expect(html).toContain('role="alert"');
   expect(html).toContain("Calculations could not load.");
   expect(html).toContain("Try again");
-  expect(html).toContain("req-calc-123");
+  expect(html).toContain("Copy error code calc-123");
 });
 
 test("automationsSummaryText formats named counts and skips zero parts", () => {

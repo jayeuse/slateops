@@ -914,6 +914,7 @@ function LibraryContents({
       {denied ? (
         <ReadError
           message="Files are no longer available to you. Try again after your access is restored."
+          reference={null}
           retrying={files.isFetching}
           onRetry={() => void files.refetch()}
         />

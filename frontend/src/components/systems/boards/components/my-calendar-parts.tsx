@@ -122,6 +122,7 @@ export function MyLaterWindow({
     return (
       <ReadError
         message="Later events could not be loaded."
+        reference={data.eventsReference}
         className="m-3"
         onRetry={() => data.retry("events")}
       />

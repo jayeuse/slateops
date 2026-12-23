@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- A failed action shows one small error code under its message. Select it to copy it for your administrator. (#176)
 - Internal: Account settings and Organization settings share their rows and their save footer, and lint keeps one owner for field errors. (#174)
 - An error under a field looks the same on every page: small red text with an icon. (#173)
 - The same "Try again" message for something that does not load is now also in Office, Comms, files, notifications and the Sandbox. (#172)

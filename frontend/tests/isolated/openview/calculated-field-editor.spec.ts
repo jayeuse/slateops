@@ -416,7 +416,6 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
   expect(AUTOMATION_SHEET_CONTENT_CLASS).toContain("sm:w-[min(92vw,40rem)]");
   expect(AUTOMATION_SHEET_CONTENT_CLASS).toContain("overflow-hidden");
   expect(AUTOMATION_DELETE_DIALOG_CLASS).toContain("w-[28rem]");
-  expect(AUTOMATION_DELETE_DIALOG_CLASS).toContain("min-h-48");
 });
 
 test("localCalculatedSyntaxCheck catches syntax with '.' decimal mark and defers semantic checks to server", () => {

@@ -474,6 +474,7 @@ export function RecordFilesPanel({
       <div className="py-4">
         <ReadError
           message="Files are no longer available to you. Try again after your access is restored."
+          reference={null}
           onRetry={() => void files.refetch()}
           className="w-full"
         />

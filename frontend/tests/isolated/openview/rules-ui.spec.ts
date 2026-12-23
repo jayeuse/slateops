@@ -256,7 +256,7 @@ test("ModuleRulesSection renders empty, delayed loading, Desk Available in Offic
   expect(errorHtml).toContain('role="alert"');
   expect(errorHtml).toContain("Workflows could not load.");
   expect(errorHtml).toContain("Try again");
-  expect(errorHtml).toContain("req-rule-500");
+  expect(errorHtml).toContain("Copy error code rule-500");
 });
 
 test("AC-17 RuleRunsPanelBody renders Stopped: loop, Refused by guard <name>, record title, post status, and Load more", () => {

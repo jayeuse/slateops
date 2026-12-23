@@ -248,6 +248,7 @@ export function SearchSelectError({
   return (
     <div role="alert" className="space-y-2 p-3 text-sm">
       <p>{message}</p>
+      <ErrorReference id={reference} />
       {onRetry ? (
         <Button
           type="button"
@@ -258,7 +259,6 @@ export function SearchSelectError({
           Try again
         </Button>
       ) : null}
-      <ErrorReference id={reference} />
     </div>
   );
 }

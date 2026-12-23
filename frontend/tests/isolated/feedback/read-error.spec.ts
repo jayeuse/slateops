@@ -7,6 +7,7 @@ import { staticMarkup } from "../sandbox/static-markup";
 const read = (props: Partial<Parameters<typeof ReadError>[0]> = {}) =>
   staticMarkup(ReadError, {
     message: "People could not be loaded.",
+    reference: null,
     onRetry: () => {},
     ...props,
   });
@@ -23,10 +24,15 @@ test("a failed read is announced, and its button names the failed read", () => {
       `<button[^>]*aria-describedby="${message![1]}"[^>]*>Try again</button>`,
     ),
   );
-  // The reference is the last part of the alert (D1.4).
-  expect(markup.indexOf("2e1a0b2c")).toBeGreaterThan(
-    markup.indexOf("Try again"),
-  );
+  // The error code belongs to the message: under it, before the button
+  // (D1.4).
+  const order = [
+    ">People could not be loaded.</p>",
+    ">2e1a0b2c</code>",
+    ">Try again</button>",
+  ].map((part) => markup.indexOf(part));
+  expect(order.every((position) => position > -1)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 
 test("the button waits while the new read runs", () => {

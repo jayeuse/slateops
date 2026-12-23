@@ -1,6 +1,6 @@
 /**
  * Who reads an error reference (D6, docs/specs/system-health.md): the words
- * after a reference name the person to give it to, and that depends on the
+ * on an error code name the person to send it to, and that depends on the
  * viewer's role in the bound organization. Members, guests and a page with no
  * identity yet read "your administrator"; an organization admin reads "the
  * person who runs your server"; the installation owner is that person.
@@ -19,12 +19,20 @@ export function referenceViewerFor(
   return identity.operator ? "owner" : "admin";
 }
 
-/** `ErrorReference` line 2; the owner reads none (D6). */
+/** After an error code is copied; the owner has nobody to send it to (D6). */
 export function referenceAdvice(viewer: ReferenceViewer): string | null {
   if (viewer === "owner") return null;
   return viewer === "admin"
-    ? "Give this reference to the person who runs your server."
-    : "Give this reference to your administrator.";
+    ? "Send it to the person who runs your server."
+    : "Send it to your administrator.";
+}
+
+/** The tooltip of an error code (D6). */
+export function referenceHint(viewer: ReferenceViewer): string {
+  if (viewer === "owner") return "Copy";
+  return viewer === "admin"
+    ? "Copy for the person who runs your server"
+    : "Copy for your administrator";
 }
 
 /** System health block 6, paragraph 2 (D6). */

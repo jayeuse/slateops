@@ -1,11 +1,16 @@
 "use client";
 
-import { Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   referenceAdvice,
+  referenceHint,
   referenceViewer,
   subscribeReferenceViewer,
   type ReferenceViewer,
@@ -23,15 +28,15 @@ export function useReferenceViewer(): ReferenceViewer {
 
 export type ErrorReferenceCopy = "idle" | "copied" | "failed";
 
-// How long "Reference copied" stays before the slot empties again.
+// How long "Copied" stays before the code shows again.
 const COPIED_MILLISECONDS = 4000;
 
 /**
- * The error reference of one failed request (R5 and D1, docs/specs/
- * system-health.md): "Reference" and the last eight characters of the request
- * ID, a Copy control that copies the full ID, and the sentence that says what
- * to do with it, worded for the viewer (D6). Always the last part of its
- * error container. With no ID it renders nothing, not even an empty line.
+ * The error code of one failed request (R5 and D1, docs/specs/
+ * system-health.md): one quiet line under the message with the last eight
+ * characters of the request ID. The line is the copy control; it copies the
+ * full ID, then says whom to send it to, worded for the viewer (D6). With no
+ * ID it renders nothing, not even an empty line.
  */
 export function ErrorReference({
   id,
@@ -73,7 +78,7 @@ export function ErrorReference({
   );
 }
 
-/** The reference as it shows for one copy state and viewer. */
+/** The error code as it shows for one copy state and viewer. */
 export function ErrorReferenceView({
   id,
   copy,
@@ -88,48 +93,56 @@ export function ErrorReferenceView({
   className?: string;
 }) {
   if (!id) return null;
+  const code = id.slice(-8);
   const advice = referenceAdvice(viewer);
+  const copied = advice ? `Copied. ${advice}` : "Copied.";
   return (
-    // Phrasing markup (spans shown as blocks), so the reference is valid
-    // inside any error container, a <p> included.
+    // Phrasing markup (spans shown as blocks), so the code is valid inside
+    // any error container, a <p> included.
     <span
       data-slot="error-reference"
-      className={cn("text-foreground mt-2 block text-sm", className)}
+      className={cn(
+        "text-muted-foreground mt-1 block text-xs font-normal",
+        className,
+      )}
     >
-      {/* Wraps between its parts on a narrow width; the 8 characters never
-          break. */}
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span>Reference</span>
-        <code
-          title={id}
-          className="font-mono text-sm whitespace-nowrap tabular-nums"
-        >
-          {id.slice(-8)}
-        </code>
-        <Button
+      <Tooltip>
+        {/* The same button in every state, so the focus stays on it. Below
+            1280px it keeps the 44px floor; the margins take back the space
+            that the floor adds around one small line. */}
+        <TooltipTrigger
           type="button"
-          variant="ghost"
-          size="sm"
-          aria-label="Copy reference"
-          className="min-h-11 text-sm xl:min-h-8"
+          aria-label={`Copy error code ${code}`}
+          className="hover:text-foreground focus-visible:outline-ring -my-2 inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 xl:my-0 xl:min-h-6"
           onClick={onCopy}
         >
-          <Copy aria-hidden="true" />
-          Copy
-        </Button>
-        <span role="status">
-          {copy === "copied"
-            ? "Reference copied"
-            : copy === "failed"
-              ? "Copy failed. Select the reference below."
-              : ""}
-        </span>
+          {copy === "copied" ? (
+            <>
+              <Check aria-hidden="true" className="size-3.5 shrink-0" />
+              {copied}
+            </>
+          ) : (
+            <>
+              <span>
+                Error code{" "}
+                <code className="font-mono whitespace-nowrap">{code}</code>
+              </span>
+              <Copy aria-hidden="true" className="size-3.5 shrink-0" />
+            </>
+          )}
+        </TooltipTrigger>
+        {/* Below the line, so it never covers the message. */}
+        <TooltipContent side="bottom">{referenceHint(viewer)}</TooltipContent>
+      </Tooltip>
+      <span role="status" className={copy === "failed" ? "block" : "sr-only"}>
+        {copy === "copied"
+          ? copied
+          : copy === "failed"
+            ? "Copy failed. Select the full code:"
+            : ""}
       </span>
-      {advice ? <span className="block">{advice}</span> : null}
       {copy === "failed" ? (
-        <span className="block">
-          <code className="font-mono text-sm break-all select-all">{id}</code>
-        </span>
+        <code className="block font-mono break-all select-all">{id}</code>
       ) : null}
     </span>
   );

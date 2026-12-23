@@ -638,7 +638,7 @@ export function heldResponse() {
  * server, and the shell shows its banner (D3.2, docs/specs/system-health.md).
  * The default context route answers an unmocked `/api` request as the server
  * does, with this ID. A mock of an error that the server answered sends
- * `answeredHeaders`; its message then shows the reference `answeredReference`
+ * `answeredHeaders`; its message then shows the error code `answeredReference`
  * (S1).
  */
 export const answeredRequestId = "019a4a3c-7d2e-7b10-8c4f-5e6d7f8a9b0c";
@@ -676,13 +676,19 @@ export function serverBanner(page: Page) {
   });
 }
 
-/** `container` ends with the reference of the answered request (S1-C4). */
+/** The error code of the answered request, the control that copies it. */
+export function answeredCode(container: Locator): Locator {
+  return container.getByRole("button", {
+    name: `Copy error code ${answeredReference}`,
+    exact: true,
+  });
+}
+
+/** `container` shows the error code of the answered request (S1-C4). */
 export async function expectAnsweredReference(
   container: Locator,
 ): Promise<void> {
-  await baseExpect(
-    container.getByTitle(answeredRequestId, { exact: true }),
-  ).toHaveText(answeredReference);
+  await baseExpect(answeredCode(container)).toBeVisible();
 }
 
 /** The page does not scroll sideways at the current viewport. */

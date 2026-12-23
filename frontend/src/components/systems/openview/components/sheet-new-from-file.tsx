@@ -313,6 +313,7 @@ export default function SheetNewFromFile({
       {template && template.links.length > 0 && catalog.failed ? (
         <ReadError
           message="The modules could not be listed."
+          reference={catalog.reference}
           onRetry={catalog.retry}
         />
       ) : null}

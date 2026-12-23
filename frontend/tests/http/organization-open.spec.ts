@@ -1,6 +1,6 @@
 import {
   answeredHeaders,
-  answeredRequestId,
+  answeredCode,
   authMeBody,
   expect,
   expectAnsweredReference,
@@ -290,7 +290,7 @@ test("UF-C13.3 a network refusal of the automatic open shows its reason on the c
   await expect(
     page.getByText("Access from this address is not allowed", { exact: false }),
   ).toHaveCount(0);
-  await expect(page.getByTitle(answeredRequestId)).toHaveCount(0);
+  await expect(answeredCode(page.locator("body"))).toHaveCount(0);
   expect(await tabOrganization(page)).toBeNull();
   expect(state.selects).toEqual([school.org_id]);
 });

@@ -437,6 +437,10 @@ test("create channel validates and focuses its name without a bare hash subtitle
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toBeFocused();
   await expect(name).toHaveAccessibleDescription("Enter a name.");
+  // The error stands under its field, like every other field error.
+  const field = (await name.boundingBox())!;
+  const error = (await dialog.getByText("Enter a name.").boundingBox())!;
+  expect(error.y).toBeGreaterThanOrEqual(field.y + field.height);
 });
 
 test("settings content comes first with one phone footer in light and dark", async ({

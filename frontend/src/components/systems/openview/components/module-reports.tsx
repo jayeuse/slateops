@@ -264,6 +264,7 @@ export function ModuleReports({
     return (
       <ReadError
         message="Reports are unavailable. Sign in or ask for access."
+        reference={null}
         onRetry={() => void list.refetch()}
       />
     );

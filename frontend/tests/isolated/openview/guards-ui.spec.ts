@@ -240,7 +240,7 @@ test("AC-U12-1 ModuleAutomations Guards section renders empty, delayed loading, 
   expect(errorHtml).toContain('role="alert"');
   expect(errorHtml).toContain("Checks could not load.");
   expect(errorHtml).toContain("Try again");
-  expect(errorHtml).toContain("req-guard-123");
+  expect(errorHtml).toContain("Copy error code uard-123");
 
   const deskHtml = staticMarkup(
     ModuleAutomations,
@@ -526,6 +526,7 @@ test("AC-U12-4 RecordGuardWarnings and LiveRecordInspector show status warnings 
     record,
     recordLoading: false,
     recordError: "",
+    recordErrorReference: undefined,
     inspectionLoading: false,
     inspectionError: "",
     fields: [budgetField, remainingField],

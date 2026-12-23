@@ -973,7 +973,7 @@ test("a failed delete shows its error inside the delete dialog", async ({
   // The words, then the answered request's reference (S1-C4).
   // D6-C1: the installation owner reads no second reference line.
   await expect(deletion.getByRole("alert")).toHaveText(
-    `This Sandbox change could not be saved. Try again.Reference${answeredReference}Copy`,
+    `This Sandbox change could not be saved. Try again.Error code ${answeredReference}`,
   );
 });
 

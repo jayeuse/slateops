@@ -22,6 +22,7 @@ import {
   recordTitle,
   recordUpdatedDate,
 } from "@/components/systems/shared/components/record-sheet";
+import { apiErrorReference } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { usePageFileDropGuard } from "@/lib/file-drop";
 import { readCardRecord } from "../adapters/board-card-sheet-api";
@@ -229,6 +230,7 @@ export function RecordCardSheetBody({
         record={loaded}
         recordLoading={read.isPending}
         recordError={read.isError ? "The record could not be loaded." : ""}
+        recordErrorReference={apiErrorReference(read.error)}
         inspectionLoading={false}
         inspectionError=""
         fields={moduleFields}
