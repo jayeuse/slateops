@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the page fields of every list, and the filters in web addresses, use one shared definition. (#169)
 - Internal: every file download, and every warning before a tab closes, uses one shared piece of code. (#168)
 - Every simple confirmation uses the shared modal, with the same small buttons on desktop. (#167)
 - Confirmations in Boards, Access, Manage and OpenComms share one modal, so they look and act the same. (#165)
