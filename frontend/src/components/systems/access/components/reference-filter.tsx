@@ -48,7 +48,7 @@ export function ReferenceFilter({
         htmlFor={`${id}-reference`}
         className="md:text-muted-foreground"
       >
-        Reference
+        Error code
       </FieldLabel>
       <div className="min-w-0">
         <Input

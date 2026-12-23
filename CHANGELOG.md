@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The Reference filter in Audit and Security events is now called Error code, the same words a failure shows. (#178)
 - More failed actions show an error code, for example deleting a workflow, sharing a sheet and linking records. (#177)
 - A failed action shows one small error code under its message. Select it to copy it for your administrator. (#176)
 - Internal: Account settings and Organization settings share their rows and their save footer, and lint keeps one owner for field errors. (#174)
