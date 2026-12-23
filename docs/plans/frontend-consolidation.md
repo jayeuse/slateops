@@ -1,6 +1,6 @@
 # Frontend consolidation
 
-> **Status: approved for PR 1 to 9 (2026-12-23).**
+> **Status: PR 1 to 9 are open for review (2026-12-23). Work stops here until the owner has checked them.**
 
 ## Problem
 
@@ -85,17 +85,19 @@ Each PR has one concern, is green alone, and can be reverted alone. "Files" is a
 
 ### Core: PR 1 to 9
 
-| PR | Content | Files |
-|---|---|---|
-| 1 | Delete the unused exports (F10, list below). | 15 |
-| 2 | Add `ConfirmDialog` and its test. Replace the 4 wrappers at their 21 call sites, and delete the wrappers. | 25 |
-| 3 | Move the 25 simple copies to `ConfirmDialog`. Turn on the lint rule with the allowlist. | 24 |
-| 4 | Move `ReadError` to `ui/` with its test. Convert Access, Manage, Settings, Profile and Boards. | 40 |
-| 5 | Convert OpenView, Comms, Platform and Sandbox. Turn on the lint rule. | 27 |
-| 6 | One set of settings rows and one save footer (F5), with their test. | 12 |
-| 7a, 7b, 7c | One field error that also connects `aria-describedby` (F4): first OpenView editors, then the rest of OpenView, then the other systems. | 20 to 30 each |
-| 8 | List page fields and query strings (F6, F7). No visible change. | 40 |
-| 9 | File save helper and tab-close warning (F8, F9). | 23 |
+The six faults that the audit found are in #170.
+
+| Step | Content | Files | Pull request |
+|---|---|---|---|
+| 1 | Delete the unused exports (F10, list below). | 15 | #164 |
+| 2 | Add `ConfirmDialog` and its test. Replace the 4 wrappers at their 21 call sites, and delete the wrappers. | 25 | #165 |
+| 3 | Move the 25 simple copies to `ConfirmDialog`. Turn on the lint rule with the allowlist. | 24 | #167 |
+| 4 | Move `ReadError` to `ui/` with its test. Convert Access, Manage, Settings, Profile and Boards. | 40 | #171 |
+| 5 | Convert OpenView, Comms, Platform and Sandbox. Turn on the lint rule. | 27 | #172 |
+| 6 | One set of settings rows and one save footer (F5), with their test. | 12 | #174 |
+| 7a, 7b, 7c | One field error that also connects `aria-describedby` (F4): first OpenView editors, then the rest of OpenView, then the other systems. | 20 to 30 each | #173 |
+| 8 | List page fields and query strings (F6, F7). No visible change. | 40 | #169 |
+| 9 | File save helper and tab-close warning (F8, F9). | 23 | #168 |
 
 F10 deletes `compactId`, `SkeletonField`, `SkeletonKpi`, `SkeletonWell`, `SkeletonIconButton`, `SkeletonCountLine`, `SkeletonHereBadge`, `RecordSheetTitleSkeleton`, `CommsEditorSkeleton`, `EditSheet`, `SettingSelect`, `SectionHeading`, `SummaryItem`, `GRID_CELLS`, `GANTT_ZOOMS`, `OVERVIEW_WINDOWS`, `mergeScope`, `meetingValue`, `valueBeforeLimit`, `CommsClientStateProvider`, `useOpenViewDepartmentPicker`, `workspaceLogoFilesOptions` and `prefetchManageAudit`. The sample data hooks and `BreadcrumbEllipsis` stay: the hooks are in files that only tests load, and `BreadcrumbEllipsis` is part of a standard set.
 
