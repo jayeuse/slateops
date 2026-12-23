@@ -3,7 +3,7 @@
 import { Settings2, TriangleAlert } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
 
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent } from "@/components/ui/popover";

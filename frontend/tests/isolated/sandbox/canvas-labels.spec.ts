@@ -6,7 +6,7 @@ import {
   placeLineLabels,
   pointAlong,
   type LabelledLine,
-} from "../../../src/components/sandbox/sandbox-canvas-labels";
+} from "../../../src/components/systems/sandbox/canvas/sandbox-canvas-labels";
 
 // Line labels move off shared corridors, tables, and each other, as X6's
 // placement did. The canvas rebuilds each line from node geometry, so these

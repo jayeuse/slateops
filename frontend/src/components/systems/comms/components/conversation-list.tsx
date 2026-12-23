@@ -9,7 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { cn } from "@/lib/utils";
 import { Action } from "../../shared/components/ui";
 import { RowEditMenu } from "./floating";

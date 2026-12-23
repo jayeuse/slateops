@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, ShieldCheck } from "lucide-react";
 
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";

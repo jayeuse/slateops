@@ -112,7 +112,7 @@ F10 deletes `compactId`, `SkeletonField`, `SkeletonKpi`, `SkeletonWell`, `Skelet
 | 14 | Shared table parts for People, Groups, Security, Audit and Jobs, owner `ui/data-table.tsx`: the card, the header and the desktop rows. Phone rows, empty states and the place of a read error differ on purpose and stay in their screens | #180 |
 | 12 | Automation editor frame, owners `automation-editor-shell.tsx` (sheet, discard question, stale notice) and `start-cards.tsx`. The connection editor asks no discard question, so it keeps its own sheet | #182 |
 | 10 | The list toolbar (`list-toolbar.tsx`), the row button and the error code filter move from Access to `systems/shared/components/`. The record panel moves from `shared` to OpenView, so `shared` imports nothing from OpenView. API code that other systems read from Access stays there | #186 |
-| 11 | One home for the Sandbox canvas | Later, not approved |
+| 11 | The canvas and its inspector move to `systems/sandbox/canvas/`. `DepartmentMark`, which other systems show, moves to `systems/shared/components/` | #187 |
 | 13 | File logic for record files and library files | Dropped: two copies that work |
 
 ### `ConfirmDialog` contract

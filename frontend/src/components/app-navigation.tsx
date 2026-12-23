@@ -65,7 +65,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { cn } from "@/lib/utils";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { useDepartmentNavigation } from "@/components/department-navigation";
 import {
   automationsHref,

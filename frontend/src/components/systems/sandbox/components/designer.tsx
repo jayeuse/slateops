@@ -70,15 +70,15 @@ import {
 import {
   SandboxCanvas,
   type SandboxCanvasApi,
-} from "@/components/sandbox/sandbox-canvas";
-import { SandboxItemMenuItems } from "@/components/sandbox/sandbox-item-menu";
-import { SandboxInspector } from "@/components/sandbox/sandbox-inspector";
-import { revealOutlineRow } from "@/components/sandbox/sandbox-inspector-outline";
+} from "@/components/systems/sandbox/canvas/sandbox-canvas";
+import { SandboxItemMenuItems } from "@/components/systems/sandbox/canvas/sandbox-item-menu";
+import { SandboxInspector } from "@/components/systems/sandbox/canvas/sandbox-inspector";
+import { revealOutlineRow } from "@/components/systems/sandbox/canvas/sandbox-inspector-outline";
 import {
   canvasBoxes,
   canvasOverlaps,
   deriveFlowNodes,
-} from "@/components/sandbox/sandbox-flow-model";
+} from "@/components/systems/sandbox/canvas/sandbox-flow-model";
 import { SANDBOX_ZOOM } from "@/lib/sandbox/canvas-geometry";
 import type { SandboxDesignTarget as SandboxInspectorTarget } from "../domain/model";
 import { arrangedLayout, resetLayout } from "../helpers/designer-layout";
@@ -118,7 +118,7 @@ import {
   type BuildAttentionItem,
 } from "../domain/build-summary";
 import { AdvancedSection } from "@/components/ui/advanced-section";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import type { SandboxCanvasLayout, SandboxState } from "@/lib/sandbox/model";
 import {
   canvasFieldId,

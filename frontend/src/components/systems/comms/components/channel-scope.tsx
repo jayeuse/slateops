@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useId, type MouseEvent, type ReactNode } from "react";
 import { Building2, Check, Lock, Network } from "lucide-react";
-import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { FieldErrorText } from "@/components/ui/field";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { ErrorReference } from "@/components/ui/error-reference";
