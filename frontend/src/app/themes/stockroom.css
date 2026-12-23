@@ -369,6 +369,7 @@
 }
 
 [data-theme="stockroom"] :is([data-slot="tabs-list"], [data-pill-rail]) {
+  --pill-chosen-weight: 700;
   background: var(--sr-steel-lite);
   border-radius: 2px;
   box-shadow: inset 0 -2px 0 var(--sr-steel);
@@ -384,7 +385,7 @@
       [data-current="true"]
     )
   ) {
-  font-weight: 700;
+  font-weight: var(--pill-chosen-weight);
 }
 
 /* The open tab is a steel tab with an action edge that slides on its rail. */

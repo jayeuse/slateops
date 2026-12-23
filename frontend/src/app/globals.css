@@ -992,6 +992,27 @@ html[data-text-size="125"] {
     --control-height: 2rem;
   }
 }
+@utility pill-label {
+  display: inline-grid;
+  justify-items: start;
+  /* The same words in the idle and the chosen weight, unseen and with no
+     height, hold the wider of the two, so choosing an option moves nothing
+     (ui/pill-label.tsx). The bold form is not always the wider one: a screen
+     that rounds letter widths can draw it 1px narrower. */
+  &::before,
+  &::after {
+    content: attr(data-label);
+    order: 1;
+    height: 0;
+    /* clip, not hidden: a hidden overflow lets a narrow rail squeeze it. */
+    overflow: clip;
+    visibility: hidden;
+    font-weight: 500;
+  }
+  &::after {
+    font-weight: var(--pill-chosen-weight, 600);
+  }
+}
 /* The least height keeps a control whole in a column that scrolls, where a
    flex item would shrink to its text. */
 @utility control-height {

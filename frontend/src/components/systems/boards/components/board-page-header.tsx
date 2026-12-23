@@ -25,6 +25,7 @@ import {
   linkTabsListClass,
   linkTabsTriggerClass,
 } from "@/components/ui/link-tabs";
+import { PillLabel } from "@/components/ui/pill-label";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { cn } from "@/lib/utils";
 import type {
@@ -247,7 +248,7 @@ export function BoardPageHeader({
                 />
               ) : null}
               <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
-              {tab.label}
+              <PillLabel>{tab.label}</PillLabel>
             </GuardedWorkspaceLink>
           );
         })}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { cn } from "@/lib/utils";
+import { PillLabel } from "@/components/ui/pill-label";
 import {
   linkTabsIndicatorClass as indicator,
   linkTabsListClass as list,
@@ -67,7 +68,7 @@ export function ModulePageSwitch({
           className={indicator}
         />
       ) : null}
-      {label} {count(value)}
+      <PillLabel>{label}</PillLabel> {count(value)}
     </Link>
   );
   return (

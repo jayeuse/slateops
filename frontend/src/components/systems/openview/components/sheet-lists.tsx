@@ -25,6 +25,7 @@ import {
 import { Field, FieldLabel, FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { PillLabel } from "@/components/ui/pill-label";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import {
   GuardedWorkspaceLink,
@@ -501,7 +502,7 @@ export function RecordSheetsTabLabel({ recordId }: { recordId: string }) {
   const count = denied ? undefined : read.data?.total;
   return (
     <>
-      Sheets
+      <PillLabel>Sheets</PillLabel>
       {count ? (
         <>
           {/* The space names the tab "Sheets 3"; the trigger is a flex

@@ -36,6 +36,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { pillClass, pillRailClass } from "@/components/ui/pill";
+import { PillLabel } from "@/components/ui/pill-label";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import {
   CHART_COLORS,
@@ -753,14 +754,14 @@ export function StageSwitcher({
             className="size-2 rounded-full"
             style={{ background: chartVar(stage.color) }}
           />
-          {stage.name}
+          <PillLabel>{stage.name}</PillLabel>
           <span
             className={cn(
               "tabular-nums",
               stage.over && "text-warn-text font-semibold",
             )}
           >
-            {stage.count}
+            <PillLabel>{stage.count}</PillLabel>
           </span>
         </button>
       ))}
