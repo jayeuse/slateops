@@ -17,7 +17,10 @@ import {
   type ApiErrorText,
 } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
-import { recordSaveErrorMessage } from "../adapters/guards-api";
+import {
+  recordSaveErrorMessage,
+  referenceableSaveError,
+} from "../adapters/guards-api";
 import type {
   OpenViewDataSource,
   OpenViewDataSourceField,
@@ -501,7 +504,9 @@ function LinkPicker({
       return {
         status: "failed",
         message,
-        reference: alreadyLinked ? undefined : apiErrorReference(caught),
+        reference: alreadyLinked
+          ? undefined
+          : apiErrorReference(referenceableSaveError(caught)),
       };
     } finally {
       setPendingId(null);
@@ -1062,7 +1067,7 @@ function FieldLinks({
           setError(
             errorTextFor(
               recordSaveErrorMessage(caught, "The link could not be removed."),
-              caught,
+              referenceableSaveError(caught),
             ),
           );
       }

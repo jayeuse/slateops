@@ -54,12 +54,17 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 
 /**
  * The full request ID of a failed request, shown as its error reference (R5,
- * docs/specs/system-health.md). Failures that never reached the server (a
- * failed fetch, an abort, a browser check) have none.
+ * D1.4, docs/specs/system-health.md). Failures that never reached the server
+ * (a failed fetch, an abort, a browser check), refusals (403), and conflicts
+ * (409, 412) have none.
  */
 export function apiErrorReference(error: unknown): string | undefined {
-  if (error instanceof ApiError || error instanceof ApiContractError)
+  if (error instanceof ApiError) {
+    if (error.status === 403 || error.status === 409 || error.status === 412)
+      return undefined;
     return error.requestId;
+  }
+  if (error instanceof ApiContractError) return error.requestId;
   return undefined;
 }
 

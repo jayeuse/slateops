@@ -9,6 +9,7 @@ function ConfirmFixture() {
   const [hold, setHold] = useState<Hold>("none");
   const [error, setError] = useState("");
   const [log, setLog] = useState<string[]>([]);
+  const [emptyChild, setEmptyChild] = useState<false | null | undefined>(false);
   return (
     <>
       <button onClick={() => setOpen(true)}>Open</button>
@@ -30,12 +31,17 @@ function ConfirmFixture() {
           setLog((all) => [...all, "cancel"]);
           setOpen(false);
         }}
-      />
+      >
+        {emptyChild}
+      </ConfirmDialog>
       {/* The tests set a state from outside the modal. */}
       {(["none", "pending", "other change", "reason"] as const).map((next) => (
         <button key={next} data-hold={next} onClick={() => setHold(next)} />
       ))}
       <button data-hold="error" onClick={() => setError("Not deleted.")} />
+      <button data-child="false" onClick={() => setEmptyChild(false)} />
+      <button data-child="null" onClick={() => setEmptyChild(null)} />
+      <button data-child="undefined" onClick={() => setEmptyChild(undefined)} />
     </>
   );
 }

@@ -437,12 +437,12 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
           ? error.message
           : "The change could not be saved. Try again."
       }`;
+      const reference = isValidationRefusal
+        ? undefined
+        : apiErrorReference(error);
       if (from === "grid")
-        setSaveError(
-          message,
-          isPermissionRefusal || isValidationRefusal ? undefined : error,
-        );
-      return { outcome: "refused", message };
+        setSaveError(message, isValidationRefusal ? undefined : error);
+      return { outcome: "refused", message, reference };
     } finally {
       setSavingCount((value) => value - 1);
     }

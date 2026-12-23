@@ -488,6 +488,88 @@ test("AC-U12-2 GuardEditorBody simple stale conflict says check, not guard", () 
   expect(html).not.toContain("Reload guard");
 });
 
+test("GuardEditorBody shows the form error code only when a reference is present, in full and simple modes", () => {
+  const requestId = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";
+  const baseProps = {
+    mode: "edit" as const,
+    moduleName: "Receivable",
+    titleText: "Edit Non-negative budget for everyone on Receivable",
+    descriptionText: "Checks run whenever anyone saves a Receivable record.",
+    name: "Non-negative budget",
+    onNameChange: () => {},
+    nameError: null,
+    message: "Budget exceeded",
+    onMessageChange: () => {},
+    messageError: null,
+    severity: "refuse" as const,
+    onSeverityChange: () => {},
+    kind: "condition" as const,
+    onKindChange: () => {},
+    requiredFieldId: "",
+    onRequiredFieldChange: () => {},
+    requiredFieldError: null,
+    match: "all" as const,
+    onMatchChange: () => {},
+    conditions: [
+      {
+        id: "c1",
+        leftFieldId: budgetId,
+        operator: "<" as const,
+        rightMode: "literal" as const,
+        rightLiteral: "100",
+        rightFieldId: "",
+      },
+    ],
+    onConditionChange: () => {},
+    onAddCondition: () => {},
+    onRemoveCondition: () => {},
+    conditionsError: null,
+    enabled: true,
+    onEnabledChange: () => {},
+    inRepair: false,
+    allFields,
+    formError: "Changes could not be saved. Try again.",
+    staleConflict: false,
+    reloading: false,
+    onReloadGuard: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    titleAsPlainHeading: true,
+  };
+  const simple = {
+    started: true,
+    onStart: () => {},
+    sampleRows: [],
+    sampleLive: false,
+    detailed: false,
+    onDetailedChange: () => {},
+  };
+
+  for (const [label, extra] of [
+    ["full", {}],
+    ["simple", { simple }],
+  ] as const) {
+    const withRef = staticMarkup(GuardEditorBody, {
+      ...baseProps,
+      ...extra,
+      formErrorReference: requestId,
+    });
+    expect(withRef, label).toContain("Changes could not be saved. Try again.");
+    expect(withRef, label).toContain('aria-label="Copy error code 2e1a0b2c"');
+
+    const withoutRef = staticMarkup(GuardEditorBody, {
+      ...baseProps,
+      ...extra,
+      formErrorReference: undefined,
+    });
+    expect(withoutRef, label).toContain(
+      "Changes could not be saved. Try again.",
+    );
+    expect(withoutRef, label).not.toContain("Copy error code");
+  }
+});
+
 test("AC-U12-4 RecordGuardWarnings and LiveRecordInspector show status warnings to readers", () => {
   const warningsHtml = staticMarkup(RecordGuardWarnings, {
     warnings: [

@@ -655,6 +655,91 @@ test("D12 RuleEditorBody renders create mode starts-off switch, presets, When in
   expect(editHtml).not.toContain("Start from an example:");
 });
 
+test("RuleEditorBody shows the form error code only when a reference is present, in full and simple modes", () => {
+  const requestId = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";
+  const baseProps = {
+    mode: "edit" as const,
+    moduleId,
+    moduleName: "Paylist",
+    titleText: "Edit Notify payroll for everyone on Paylist",
+    descriptionText: "Rules run in the background when Paylist records change.",
+    draft: {
+      name: "Notify payroll",
+      whenKind: "record-created" as const,
+      whenFieldId: "",
+      whenCondition: null,
+      whenOffsetDays: 0,
+      schedule: null,
+      match: "all" as const,
+      conditions: [],
+      actions: [
+        {
+          kind: "notify" as const,
+          userIds: [userId],
+          groupIds: [],
+          userFieldIds: [],
+          message: "Created",
+        },
+      ],
+    },
+    onDraftChange: () => {},
+    enabled: false,
+    onEnabledChange: () => {},
+    allFields,
+    linkedOperands: [],
+    targets,
+    targetsLoading: false,
+    targetsError: false,
+    ownTemplateChips: [],
+    linkedTemplateChips: [],
+    validateTemplate: () => ({ ok: true as const, invalidTokens: [] }),
+    nameError: null,
+    whenFieldError: null,
+    whenConditionError: null,
+    conditionsError: null,
+    actionErrors: {},
+    formError: "Changes could not be saved. Try again.",
+    repairMessage: null,
+    staleConflict: false,
+    reloading: false,
+    onReloadRule: () => {},
+    saving: false,
+    onCancel: () => {},
+    onSubmit: () => {},
+    tryPanel: "Try placeholder",
+    titleAsPlainHeading: true,
+  };
+  const simple = {
+    started: true,
+    onStart: () => {},
+    sampleRows: [],
+    sampleLive: false,
+  };
+
+  for (const [label, extra] of [
+    ["full", {}],
+    ["simple", { simple }],
+  ] as const) {
+    const withRef = staticMarkup(RuleEditorBody, {
+      ...baseProps,
+      ...extra,
+      formErrorReference: requestId,
+    });
+    expect(withRef, label).toContain("Changes could not be saved. Try again.");
+    expect(withRef, label).toContain('aria-label="Copy error code 2e1a0b2c"');
+
+    const withoutRef = staticMarkup(RuleEditorBody, {
+      ...baseProps,
+      ...extra,
+      formErrorReference: undefined,
+    });
+    expect(withoutRef, label).toContain(
+      "Changes could not be saved. Try again.",
+    );
+    expect(withoutRef, label).not.toContain("Copy error code");
+  }
+});
+
 test("ConditionRows with allowWho renders Who made the change, operators, target selects, and RuleTryPanelBody shows Tried as you", () => {
   const whoHtml = staticMarkup(ConditionRows, {
     match: "all",

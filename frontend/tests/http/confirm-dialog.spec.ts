@@ -99,3 +99,27 @@ test("a failed action keeps the confirmation open with its reason", async ({
   await expect(dialog.getByRole("alert")).toContainText("2e1a0b2c");
   await expect(cancel).toBeEnabled();
 });
+
+test("children that render nothing still leave initial focus on Cancel", async ({
+  page,
+}) => {
+  await page.setContent(
+    '<style>.invisible{visibility:hidden}</style><div id="fixture"></div>',
+  );
+  await page.addScriptTag({
+    content: await fixtureBundle("confirm-dialog-fixture.tsx"),
+  });
+  for (const kind of ["false", "null", "undefined"] as const) {
+    await page
+      .locator(`[data-child="${kind}"]`)
+      .evaluate((button: HTMLButtonElement) => button.click());
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Delete group?" });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Cancel", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});

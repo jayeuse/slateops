@@ -132,6 +132,32 @@ test("failures without a request ID have no reference", async () => {
     expect(apiErrorReference(error)).toBeUndefined();
 });
 
+test("D1.4: refusals and conflicts (403, 409, 412) carry no error code; other statuses and contract errors keep theirs", () => {
+  for (const status of [403, 409, 412]) {
+    const error = new ApiError(
+      status,
+      "Refused or conflicted",
+      undefined,
+      undefined,
+      undefined,
+      bodyId,
+    );
+    expect(apiErrorReference(error), `status ${status}`).toBeUndefined();
+  }
+  for (const status of [400, 401, 404, 422, 429, 500, 502, 503]) {
+    const error = new ApiError(
+      status,
+      "Other failure",
+      undefined,
+      undefined,
+      undefined,
+      bodyId,
+    );
+    expect(apiErrorReference(error), `status ${status}`).toBe(bodyId);
+  }
+  expect(apiErrorReference(new ApiContractError(headerId))).toBe(headerId);
+});
+
 test("a request ID that is not an ID shows no reference and no server text", async () => {
   // A response from something in front of the server can carry any text. A
   // request ID is a canonical UUID (8-4-4-4-12 hex); a host and port written

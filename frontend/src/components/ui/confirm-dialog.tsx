@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ComponentProps, type ReactNode } from "react";
+import { Children, useRef, type ComponentProps, type ReactNode } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import {
@@ -96,7 +96,10 @@ export function ConfirmDialog({
     >
       <AlertDialogContent
         className="slim-ui"
-        initialFocus={initialFocus ?? (children ? undefined : cancel)}
+        initialFocus={
+          initialFocus ??
+          (Children.toArray(children).length > 0 ? undefined : cancel)
+        }
         finalFocus={finalFocus ? () => finalFocus() ?? true : undefined}
       >
         <AlertDialogHeader>

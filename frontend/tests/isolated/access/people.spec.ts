@@ -266,9 +266,9 @@ test("administrators show full access and guests show the read limit", () => {
   if (view.kind === "entries") expect(view.rows[0]?.capped).toBe(true);
 });
 
-test("a refused role change shows beside Role, with the reference on one form line", () => {
+test("a refused role change shows beside Role, and only a failure carries the reference", () => {
   // D1.4, S1-C4 (docs/specs/system-health.md): a field error never carries
-  // the reference; one form-level line with the 422 words does.
+  // the reference, and a refusal has none on its form line either.
   const requestId = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";
   const refused = new ApiError(
     409,
@@ -284,10 +284,10 @@ test("a refused role change shows beside Role, with the reference on one form li
     fields: { role: "The last administrator keeps the administrator role." },
     form: {
       message: "Check the entered values and try again.",
-      reference: requestId,
+      reference: undefined,
     },
   });
-  // Any other failure is a form-level error with its own words and reference.
+  // A refusal that belongs to no field is a form-level error with its words.
   expect(
     personSaveFailure(
       refused,
@@ -298,8 +298,23 @@ test("a refused role change shows beside Role, with the reference on one form li
     fields: {},
     form: {
       message: "The last administrator keeps the administrator role.",
-      reference: requestId,
+      reference: undefined,
     },
+  });
+  // A failure keeps its reference.
+  const failed = new ApiError(
+    500,
+    "Internal Server Error",
+    "",
+    undefined,
+    undefined,
+    requestId,
+  );
+  expect(
+    personSaveFailure(failed, { role: "member" }, "Could not save."),
+  ).toEqual({
+    fields: {},
+    form: { message: "Could not save.", reference: requestId },
   });
 });
 

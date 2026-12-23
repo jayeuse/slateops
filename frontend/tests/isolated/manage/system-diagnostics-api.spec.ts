@@ -85,7 +85,7 @@ test("S6-C3: a file that is not the requested one, or not private, is refused", 
   }
 });
 
-test("S6-C4, D19.4: a refused or failed download keeps its status and reference", async () => {
+test("S6-C4, D19.4: a refused download keeps its status, and a failed one also its reference", async () => {
   for (const status of [403, 500]) {
     const fetchStub = installFetch(
       () =>
@@ -106,7 +106,9 @@ test("S6-C4, D19.4: a refused or failed download keeps its status and reference"
       );
       expect(failure).toBeInstanceOf(ApiError);
       expect((failure as ApiError).status).toBe(status);
-      expect(apiErrorReference(failure)).toBe(reference);
+      expect(apiErrorReference(failure)).toBe(
+        status === 500 ? reference : undefined,
+      );
     } finally {
       fetchStub.restore();
     }

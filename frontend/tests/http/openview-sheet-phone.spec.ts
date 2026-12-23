@@ -1,4 +1,11 @@
-import { expect, signedInAs, test, type Page } from "./helpers/test";
+import {
+  answeredHeaders,
+  expect,
+  expectAnsweredReference,
+  signedInAs,
+  test,
+  type Page,
+} from "./helpers/test";
 import { memberCard } from "./helpers/person-card-api";
 import {
   installSheetEditApi,
@@ -251,6 +258,71 @@ test("the row form reloads on a conflict and keeps a refused value with its reas
   );
   await expect(quiz).toHaveValue("1.5");
   await expect(form).toBeVisible();
+});
+
+test("the row form shows the error code on a server failure, and none on permission or validation refusals", async ({
+  page,
+}) => {
+  const { grid } = await openSheet(page, "owner");
+  await grid.locator('[data-cell="1:c3"]').tap();
+  const form = page.getByRole("dialog", { name: "Bea Santos" });
+  const quiz = form.getByRole("textbox", { name: "Quiz 1" });
+  await quiz.fill("1.5");
+
+  const responses = [
+    {
+      status: 422,
+      detail: {
+        code: "cell_invalid",
+        message: "Enter a whole number",
+        key: "c3",
+      },
+    },
+    {
+      status: 403,
+      detail: {
+        code: "forbidden",
+        message: "You cannot change this column",
+        key: "c3",
+      },
+    },
+    {
+      status: 500,
+      detail: "Server failure",
+    },
+  ];
+  await page.route(`**/api/worksheets/${sheetId}/rows/*`, (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const next = responses.shift();
+    if (!next) return route.fallback();
+    return route.fulfill({
+      status: next.status,
+      headers: answeredHeaders,
+      json: { detail: next.detail },
+    });
+  });
+
+  await form.getByRole("button", { name: "Save row" }).click();
+  await expect(form.getByRole("alert")).toHaveText(
+    "Quiz 1: Enter a whole number",
+  );
+  await expect(
+    form.getByRole("button", { name: /Copy error code/ }),
+  ).toHaveCount(0);
+
+  await form.getByRole("button", { name: "Save row" }).click();
+  await expect(form.getByRole("alert")).toHaveText(
+    "Quiz 1: You cannot change this column",
+  );
+  await expect(
+    form.getByRole("button", { name: /Copy error code/ }),
+  ).toHaveCount(0);
+
+  await form.getByRole("button", { name: "Save row" }).click();
+  await expect(form.getByRole("alert")).toContainText(
+    "Quiz 1: The change could not be saved. Try again.",
+  );
+  await expectAnsweredReference(form.getByRole("alert"));
 });
 
 test("an editor picks a person and deletes a row from the row form", async ({

@@ -211,7 +211,7 @@ test("a failed post request keeps its reference with the words it set", () => {
   );
   expect(conflict.errorText).toEqual({
     message: conflict.error,
-    reference: requestId,
+    reference: undefined,
   });
   expect(editorFailure(state, failed).errorText).toEqual({
     message: "Post request failed. Try again.",

@@ -1469,3 +1469,40 @@ test("SI-C6.6: from 768 px group and record rows are 32 px, a record row's name 
     (table?.y ?? 0) + (table?.height ?? 0),
   );
 });
+
+test("reopening the archive dialog clears an error from an earlier attempt", async ({
+  page,
+}) => {
+  const requestId = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";
+  await installDashboardApi(page, { identity: manager });
+  await page.route(`**/api/dashboards/${ids.home}`, (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({
+          status: 500,
+          headers: { "X-Request-ID": requestId },
+          json: { detail: "Server error" },
+        })
+      : route.fallback(),
+  );
+  await page.goto(homeUrl);
+  await page.getByRole("button", { name: "More dashboard actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive this dashboard…" }).click();
+  const archive = page.getByRole("alertdialog", { name: "Archive dashboard?" });
+  await archive.getByRole("button", { name: "Archive dashboard" }).click();
+  await expect(archive.getByRole("alert")).toContainText(
+    "The dashboard could not be archived.",
+  );
+  await expect(
+    archive.getByRole("button", { name: "Copy error code 2e1a0b2c" }),
+  ).toBeVisible();
+
+  await archive.getByRole("button", { name: "Cancel" }).click();
+  await expect(archive).toHaveCount(0);
+  await page.getByRole("button", { name: "More dashboard actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive this dashboard…" }).click();
+  await expect(archive).toBeVisible();
+  await expect(archive.getByRole("alert")).toHaveCount(0);
+  await expect(
+    archive.getByRole("button", { name: /Copy error code/ }),
+  ).toHaveCount(0);
+});

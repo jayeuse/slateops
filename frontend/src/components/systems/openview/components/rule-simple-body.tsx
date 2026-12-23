@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { MousePointerClick } from "lucide-react";
 
 import { FieldErrorText } from "@/components/ui/field";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -142,6 +143,7 @@ export function RuleSimpleBody(
     whenScheduleError = null,
     conditionsError,
     formError,
+    formErrorReference,
     repairMessage,
     onFocusBrokenPart,
     staleConflict,
@@ -535,7 +537,12 @@ export function RuleSimpleBody(
             </Button>
           </div>
         ) : null}
-        {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
+        {formError ? (
+          <FieldErrorText>
+            {formError}
+            <ErrorReference id={formErrorReference} />
+          </FieldErrorText>
+        ) : null}
       </div>
 
       <div className="order-1 max-xl:max-h-72 max-xl:overflow-y-auto xl:col-start-2 xl:row-start-1">

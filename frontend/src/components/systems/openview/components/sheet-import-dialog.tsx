@@ -213,6 +213,7 @@ type Written =
       total: number;
       emptied: number;
       sheetId: string;
+      reference?: string;
     }
   // Every row was added, and the server stored some cells empty.
   | {
@@ -402,10 +403,7 @@ export default function SheetImportDialog({
       kind = importFileKind(file);
     } catch (error) {
       setSource(null);
-      setReadError(
-        readFailure(error),
-        error instanceof ApiError && error.status !== 403 ? error : undefined,
-      );
+      setReadError(readFailure(error), error);
       return;
     }
     setReading(true);
@@ -450,10 +448,7 @@ export default function SheetImportDialog({
       // Another tab of the same file that cannot be read keeps the file
       // and its tabs, so the person can choose again.
       if (!(source && source.file === file)) setSource(null);
-      setReadError(
-        readFailure(error),
-        error instanceof ApiError && error.status !== 403 ? error : undefined,
-      );
+      setReadError(readFailure(error), error);
     } finally {
       if (asked === reads.current) setReading(false);
     }
@@ -742,7 +737,7 @@ export default function SheetImportDialog({
         if (error instanceof ApiError && error.status < 500)
           setReadError(
             createFailure(error, target.anchor.kind === "module"),
-            error.status === 403 || error.status === 409 ? undefined : error,
+            error,
           );
         // A lost answer or a server failure: the sheet may exist, so no
         // retry is offered.
@@ -835,9 +830,7 @@ export default function SheetImportDialog({
                 emptied,
                 sheetId,
                 reference:
-                  error.status === 403 || error.code === "structure_changed"
-                    ? undefined
-                    : apiErrorReference(error),
+                  error.status === 422 ? undefined : apiErrorReference(error),
               }
             : {
                 kind: "unknown",
@@ -845,6 +838,7 @@ export default function SheetImportDialog({
                 total: rows.length,
                 emptied,
                 sheetId,
+                reference: apiErrorReference(error),
               },
         );
         return;
@@ -1469,9 +1463,7 @@ export default function SheetImportDialog({
             <Alert
               variant={written.kind === "done" ? "success" : "destructive"}
               reference={
-                written.kind === "partial" || written.kind === "lost-create"
-                  ? written.reference
-                  : undefined
+                written.kind === "done" ? undefined : written.reference
               }
             >
               {written.kind === "lost-create"

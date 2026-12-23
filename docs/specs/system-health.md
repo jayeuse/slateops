@@ -169,7 +169,7 @@ The request middleware stores each 5xx in `server_errors` (no body, header or pe
 - **D1.1** `ErrorReference` renders the reference from a full ID, and nothing at all with no ID. `apiErrorReference(error)` in `frontend/src/lib/api-errors.ts` gives the ID.
 - **D1.2** One 12px muted line under the message: "Error code 4f9c2e1a" and a small copy icon (Human Owner, 2026-12-23). No instruction shows until it is used.
 - **D1.3** The whole line is one button named "Copy error code 4f9c2e1a" that copies the full ID. For 4 seconds it then reads "Copied." and the D6 sentence; a failed copy shows the full ID as selectable text.
-- **D1.4** One error code per failed request, directly under the message. In a notice with more parts or several actions it is the last part. A field error never carries it; a form with only field errors shows one form-level line with the reference. Refusal notices, conflict notices with a way to recover, and empty states show no reference.
+- **D1.4** One error code per failed request, directly under the message. In a notice with more parts or several actions it is the last part. A field error never carries it; a form with only field errors shows one form-level line with the reference. Refusal notices, conflict notices with a way to recover, and empty states show no reference. The refusal rule has one owner: `apiErrorReference` returns none for 403, 409 and 412.
 - **D1.5** Error toasts take an optional `reference`.
 - **D1.6** Each caller keeps the message and the reference together (for example `{ message, reference }`) until the error renders.
 

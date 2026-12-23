@@ -1361,6 +1361,11 @@ function ArchiveDialog(props: {
 }) {
   const [pending, setPending] = useState(false);
   const [errorFailure, setError] = useErrorText();
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) setError("");
+  }
   const error = errorFailure?.message ?? "";
   return (
     <ConfirmDialog
