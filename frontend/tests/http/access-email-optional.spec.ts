@@ -409,14 +409,21 @@ test("AC-T-UI an administrator sets a temporary password the server makes, and s
   const sheet = await openSecurity(page, ids.ben, "Ben Cruz");
   await sheet.getByRole("button", { name: "Set a temporary password" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "Set a temporary password for Ben Cruz?",
+    name: "Set temporary password?",
   });
   await expect(dialog).toContainText(
-    "Their sessions end on every device. At their next sign-in they use this password once, then choose their own.",
+    "Ben Cruz is signed out on every device. At the next sign-in they use this password once, then choose their own.",
   );
   await expect(
     dialog.getByRole("radio", { name: "Make one for me" }),
   ).toBeChecked();
+  // The X closes the form and sends nothing.
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await expect(dialog).toBeHidden();
+  expect(
+    api.sent("POST", `/api/users/${ids.ben}/temporary-password`),
+  ).toHaveLength(0);
+  await sheet.getByRole("button", { name: "Set a temporary password" }).click();
   await dialog.getByRole("button", { name: "Set temporary password" }).click();
   const shown = page.getByRole("dialog", {
     name: "Temporary password for Ben Cruz",
@@ -462,7 +469,7 @@ test("AC-T-UI a typed temporary password is sent as typed, and an owner refusal 
   const sheet = await openSecurity(page, ids.ben, "Ben Cruz");
   await sheet.getByRole("button", { name: "Set a temporary password" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "Set a temporary password for Ben Cruz?",
+    name: "Set temporary password?",
   });
   await dialog.getByRole("radio", { name: "Type one" }).click();
   await dialog
