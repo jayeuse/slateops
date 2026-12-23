@@ -9,7 +9,6 @@ import {
   FieldLabel,
   FieldErrorText,
 } from "@/components/ui/field";
-import { Alert } from "@/components/ui/alert";
 import { Textarea } from "@/components/ui/textarea";
 import type { Person, Role } from "../../shared/data/sample-people";
 import { CommsSettingsDialog } from "./settings-dialog";
@@ -461,11 +460,6 @@ export function ChannelDialog(props: EditorProps) {
       }
       overview={
         <FieldGroup>
-          {error && (
-            <Alert id={nameErrorId} role="alert" variant="destructive">
-              {error}
-            </Alert>
-          )}
           <TextField
             id={nameId}
             aria-invalid={!!error}
@@ -479,6 +473,12 @@ export function ChannelDialog(props: EditorProps) {
               setDraft({ ...draft, name: event.target.value });
             }}
           />
+          {error ? (
+            // Under the name it names, not a whole field gap away.
+            <FieldErrorText id={nameErrorId} className="-mt-3">
+              {error}
+            </FieldErrorText>
+          ) : null}
           {!channel && creating && (
             <CategoryDepartmentChoice
               category={category}
