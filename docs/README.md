@@ -62,6 +62,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
 | [database-improvements](plans/database-improvements.md) | done | #81 to #99 |
+| [frontend-consolidation](plans/frontend-consolidation.md) | approved (PR 1 to 9) | — |
 | [mutation-survivors](plans/mutation-survivors.md) | reference (read by `mutation.yml`) | — |
 | [opencomms](plans/opencomms.md) | in progress (S32, S34, S35 open) | #56 |
 | [product-concurrency-fixes](plans/product-concurrency-fixes.md) | done | #71, #73 |
