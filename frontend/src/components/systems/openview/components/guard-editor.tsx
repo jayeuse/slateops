@@ -918,15 +918,16 @@ export function GuardEditor({
         setKind(fresh.kind);
         setRequiredFieldId(fresh.requiredFieldId ?? "");
         setMatch(fresh.match);
+        // The ids of initialDraft, so an unedited reload is not dirty.
         setConditions(
           fresh.conditions.map((cond, index) =>
-            conditionDraftFromWire(cond, allFields, `reload-${index}`),
+            conditionDraftFromWire(cond, allFields, `init-${index}`),
           ),
         );
         setStatusFieldId(fresh.statusFieldId ?? "");
         setMoves(
           (fresh.moves ?? []).map((move, index) =>
-            statusMoveDraftFromWire(move, `reload-move-${index}`),
+            statusMoveDraftFromWire(move, `init-move-${index}`),
           ),
         );
         setEnabled(fresh.enabled);
