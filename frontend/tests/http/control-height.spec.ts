@@ -11,6 +11,8 @@ const NAMES = [
   "input",
   "select",
   "native select",
+  "input group",
+  "search box",
 ];
 
 for (const { width, height } of [
@@ -40,7 +42,7 @@ for (const { width, height } of [
       await page.evaluate((value) => {
         document.documentElement.dataset.density = value;
       }, density);
-      for (const region of ["page", "slim page"]) {
+      for (const region of ["page", "slim page", "full popup"]) {
         const controls = page.getByRole("region", {
           name: region,
           exact: true,

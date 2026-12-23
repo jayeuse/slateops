@@ -992,6 +992,12 @@ html[data-text-size="125"] {
     --control-height: 2rem;
   }
 }
+/* The least height keeps a control whole in a column that scrolls, where a
+   flex item would shrink to its text. */
+@utility control-height {
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
 
 html[data-density="spacious"]
   #main-content[data-skin="page"]:not([data-page-spacing="excluded"]) {

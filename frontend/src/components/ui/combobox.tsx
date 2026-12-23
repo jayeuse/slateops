@@ -17,7 +17,7 @@ export function ComboboxTrigger({
     <Primitive.Trigger
       {...props}
       className={cn(
-        "border-input bg-card focus-visible:outline-ring flex h-(--control-height) w-full items-center justify-between gap-2 rounded-[var(--radius)] border px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-50",
+        "border-input bg-card focus-visible:outline-ring control-height flex w-full items-center justify-between gap-2 rounded-[var(--radius)] border px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-50",
         className,
       )}
     >
@@ -32,7 +32,7 @@ export function ComboboxInput({ className, ...props }: Primitive.Input.Props) {
       {...props}
       className={cn(
         // 16px below 768px, so iOS Safari does not zoom on focus (PD56).
-        "border-input bg-muted shadow-well focus-visible:outline-ring rounded-concentric h-(--control-height) w-full border px-3 text-base [--r-inset:8px] [--r-parent:var(--radius-container)] focus-visible:outline-2 md:text-sm",
+        "border-input bg-muted shadow-well focus-visible:outline-ring rounded-concentric control-height w-full border px-3 text-base [--r-inset:8px] [--r-parent:var(--radius-container)] focus-visible:outline-2 md:text-sm",
         className,
       )}
     />

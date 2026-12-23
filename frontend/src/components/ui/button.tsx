@@ -32,10 +32,10 @@ const buttonVariants = cva(
       // --control-height (globals.css) is 44px, and 32px from 1280px. A row
       // sized by its content sets h-auto; no screen sets a height.
       size: {
-        default: "h-(--control-height) px-4 py-2",
-        sm: "h-(--control-height) px-3 text-xs",
+        default: "control-height px-4 py-2",
+        sm: "control-height px-3 text-xs",
         lg: "h-11 px-5",
-        icon: "size-(--control-height)",
+        icon: "control-height w-(--control-height)",
       },
     },
     defaultVariants: {
