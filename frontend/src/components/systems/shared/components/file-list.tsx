@@ -52,7 +52,6 @@ export function FileList<T extends FileListItem>({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
               disabled={downloadingId !== null}
               onClick={() => adapter.download(file)}
             >
@@ -69,7 +68,6 @@ export function FileList<T extends FileListItem>({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
                 disabled={secondaryAction.disabled}
                 onClick={() => secondaryAction.run(file)}
               >

@@ -217,7 +217,6 @@ export function ConfigurationFrame({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
             onClick={requestClose}
             disabled={saving}
           >
@@ -232,7 +231,6 @@ export function ConfigurationFrame({
             >
               <Button
                 type="button"
-                className="min-h-11"
                 onClick={() => void save()}
                 pending={saving}
                 pendingLabel="Saving…"

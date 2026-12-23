@@ -80,7 +80,7 @@ export function SearchFilterToolbar<T extends string>({
       <NativeSelect
         id={`${id}-sort`}
         aria-label={sortLabel}
-        className="w-full [&_select]:min-h-11"
+        className="w-full"
         value={sort}
         disabled={sortDisabled}
         onChange={(event) => {
@@ -127,7 +127,7 @@ export function SearchFilterToolbar<T extends string>({
               aria-label={searchLabel}
               type="search"
               maxLength={searchMaxLength}
-              className="min-h-11 pl-9"
+              className="pl-9"
               placeholder={placeholder}
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
@@ -140,7 +140,7 @@ export function SearchFilterToolbar<T extends string>({
           variant="outline"
           disabled={filtersDisabled}
           className={cn(
-            "min-h-11 gap-2",
+            "gap-2",
             sortInFiltersBelowMd ? "w-auto" : "w-full sm:w-auto",
           )}
           aria-label="More filters"

@@ -329,7 +329,7 @@ function PanelBody({
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 xl:size-8"
+              className="shrink-0"
               aria-label="Close"
             />
           }

@@ -117,14 +117,7 @@ export function FloatingList({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            className="min-h-10"
-          />
-        }
+        render={<Button variant="ghost" size="icon" aria-label={label} />}
       >
         {icon}
       </PopoverTrigger>
@@ -625,7 +618,7 @@ export function RowEditMenu({
             aria-label={actionsLabel}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="absolute top-1/2 right-1 size-11 -translate-y-1/2 sm:size-8"
+            className="absolute top-1/2 right-1 -translate-y-1/2"
             onClick={(event) => {
               event.stopPropagation();
               openAt(event.currentTarget);

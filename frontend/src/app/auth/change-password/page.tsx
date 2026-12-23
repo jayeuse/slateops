@@ -154,7 +154,6 @@ export default function ChangePasswordPage() {
             <FieldControl
               render={
                 <Input
-                  className="min-h-11"
                   id="current"
                   autoFocus
                   autoComplete="current-password"
@@ -173,7 +172,6 @@ export default function ChangePasswordPage() {
             <FieldControl
               render={
                 <Input
-                  className="min-h-11"
                   id="password"
                   aria-invalid={lengthInvalid}
                   aria-describedby={
@@ -208,7 +206,6 @@ export default function ChangePasswordPage() {
             <FieldControl
               render={
                 <Input
-                  className="min-h-11"
                   id="confirmation"
                   aria-invalid={mismatch}
                   aria-describedby={mismatch ? "confirmation-error" : undefined}
@@ -228,11 +225,7 @@ export default function ChangePasswordPage() {
               </FieldError>
             ) : null}
           </Field>
-          <Button
-            className="min-h-11 w-full"
-            pending={pending}
-            pendingLabel="Saving…"
-          >
+          <Button className="w-full" pending={pending} pendingLabel="Saving…">
             Save new password
           </Button>
         </form>

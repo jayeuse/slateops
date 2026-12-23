@@ -223,7 +223,7 @@ function ToastList() {
                 {item.actionProps && (
                   <Toast.Action
                     className={cn(
-                      "focus-visible:outline-ring rounded-concentric -my-1 min-h-8 shrink-0 px-3 text-sm font-semibold outline-none [--r-inset:12px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2",
+                      "focus-visible:outline-ring rounded-concentric -my-3 h-(--control-height) shrink-0 px-3 text-sm font-semibold outline-none [--r-inset:12px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2 xl:-my-1",
                       tinted
                         ? "hover:bg-current/10 focus-visible:outline-current"
                         : "text-action-text hover:bg-tint-hover",
@@ -242,7 +242,7 @@ function ToastList() {
                   aria-hidden={false}
                   aria-label="Dismiss notification"
                   className={cn(
-                    "focus-visible:outline-ring rounded-concentric p-1 outline-none [--r-inset:16px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2",
+                    "focus-visible:outline-ring rounded-concentric -my-3 -mr-2 flex size-(--control-height) shrink-0 items-center justify-center outline-none [--r-inset:16px] [--r-parent:var(--radius-overlay)] focus-visible:outline-2 xl:-my-1",
                     tinted
                       ? "hover:bg-current/10 focus-visible:outline-current"
                       : "text-muted-foreground hover:bg-tint-hover",

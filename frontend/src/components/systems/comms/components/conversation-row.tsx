@@ -182,7 +182,7 @@ export function ConversationRow({
           disabled={actions.isPending(`sidebar:${id}`)}
           onClick={() => select(id)}
           className={cn(
-            "h-auto min-h-11 w-full justify-start gap-2 py-2 pr-12 pl-3 text-left sm:pr-10",
+            "h-auto min-h-11 w-full justify-start gap-2 py-2 pr-12 pl-3 text-left xl:pr-10",
             row.unread ? "font-semibold" : "text-muted-foreground font-medium",
           )}
         >

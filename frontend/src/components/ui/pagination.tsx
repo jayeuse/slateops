@@ -46,7 +46,7 @@ function PaginationLink({
       asChild
       variant={isActive ? "outline" : "ghost"}
       size={size}
-      className={cn("min-h-11 min-w-11", className)}
+      className={cn("min-w-11", className)}
     >
       <a
         aria-current={isActive ? "page" : undefined}
@@ -96,7 +96,10 @@ function PaginationEllipsis({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       data-slot="pagination-ellipsis"
-      className={cn("flex size-11 items-center justify-center", className)}
+      className={cn(
+        "flex size-(--control-height) items-center justify-center",
+        className,
+      )}
       {...props}
     >
       <MoreHorizontal aria-hidden="true" />

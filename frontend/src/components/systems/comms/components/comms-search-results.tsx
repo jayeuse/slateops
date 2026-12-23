@@ -107,7 +107,6 @@ export function CommsSearchResults({
         <Button
           variant="outline"
           disabled={!page.pagination.offset || refreshing}
-          className="min-h-11 sm:min-h-10"
           onClick={() =>
             onPage(Math.max(0, page.pagination.offset - page.pagination.limit))
           }
@@ -117,7 +116,6 @@ export function CommsSearchResults({
         <Button
           variant="outline"
           disabled={!page.pagination.has_more || refreshing}
-          className="min-h-11 sm:min-h-10"
           onClick={() => onPage(page.pagination.offset + page.pagination.count)}
         >
           Next results

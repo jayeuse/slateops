@@ -1001,7 +1001,6 @@ function LibraryContents({
               </div>
               <Button
                 variant="outline"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => void checkStatus()}
               >
@@ -1080,7 +1079,6 @@ function LibraryContents({
                     !["purged", "deleting"].includes(file.state) ? (
                       <Button
                         variant="outline"
-                        className="min-h-11"
                         disabled={busy}
                         onClick={() => void lifecycle(file, deleted === "only")}
                       >
@@ -1100,7 +1098,6 @@ function LibraryContents({
             {hasMore ? (
               <Button
                 variant="outline"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => void loadMore()}
               >

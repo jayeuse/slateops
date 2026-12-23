@@ -49,7 +49,7 @@ export function SettingsAdvanced({
         render={
           <Button
             variant="ghost"
-            className="rounded-concentric flex min-h-11 w-full justify-start px-3 [--r-inset:0px] [--r-parent:var(--radius-container)] xl:h-8"
+            className="rounded-concentric flex w-full justify-start px-3 [--r-inset:0px] [--r-parent:var(--radius-container)]"
           />
         }
       >

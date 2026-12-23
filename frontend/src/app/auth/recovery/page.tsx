@@ -144,11 +144,9 @@ export default function RecoveryPage() {
             <div aria-hidden="true" className="flex flex-col gap-4">
               <Field>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
-                <FieldControl
-                  render={<Input className="min-h-11" id="email" disabled />}
-                />
+                <FieldControl render={<Input id="email" disabled />} />
               </Field>
-              <Button className="min-h-11 w-full" disabled>
+              <Button className="w-full" disabled>
                 Request recovery
               </Button>
             </div>
@@ -171,7 +169,6 @@ export default function RecoveryPage() {
                 <FieldControl
                   render={
                     <Input
-                      className="min-h-11"
                       id="password"
                       autoFocus
                       aria-invalid={passwordLengthInvalid}
@@ -210,7 +207,6 @@ export default function RecoveryPage() {
                 <FieldControl
                   render={
                     <Input
-                      className="min-h-11"
                       id="confirmation"
                       aria-invalid={mismatch}
                       aria-describedby={
@@ -233,7 +229,7 @@ export default function RecoveryPage() {
                 ) : null}
               </Field>
               <Button
-                className="min-h-11 w-full"
+                className="w-full"
                 pending={pending}
                 pendingLabel="Saving…"
               >
@@ -264,7 +260,6 @@ export default function RecoveryPage() {
                 <FieldControl
                   render={
                     <Input
-                      className="min-h-11"
                       id="email"
                       type="email"
                       autoFocus
@@ -278,7 +273,7 @@ export default function RecoveryPage() {
                 />
               </Field>
               <Button
-                className="min-h-11 w-full"
+                className="w-full"
                 pending={pending}
                 pendingLabel="Requesting…"
               >

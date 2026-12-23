@@ -146,7 +146,6 @@ export function HelpPanel() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 xl:size-8"
             aria-label="Help"
             title="Help"
             disabled={suspended}
@@ -168,7 +167,7 @@ export function HelpPanel() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-11 shrink-0"
+                className="shrink-0"
                 aria-label="Close Help"
               />
             }

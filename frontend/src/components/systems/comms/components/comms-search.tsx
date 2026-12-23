@@ -219,7 +219,6 @@ export default function CommsSearch({
     Is: filters.is || "Any message",
   };
   const chips: Chip[] = ["Who", "What", "When", "Where", "Has", "Is"];
-  const control = "min-h-11 sm:min-h-10";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -255,11 +254,9 @@ export default function CommsSearch({
                 setRequest(null);
                 setValidation("");
               }}
-              className={`${control} min-w-0 flex-1`}
+              className="min-w-0 flex-1"
             />
-            <Button type="submit" className={control}>
-              Search messages
-            </Button>
+            <Button type="submit">Search messages</Button>
           </div>
           <div
             role="group"
@@ -278,7 +275,7 @@ export default function CommsSearch({
                     ? document.getElementById(`${id}-what`)?.focus()
                     : setEditor(editor === chip ? null : chip)
                 }
-                className="min-h-11 max-w-full px-3 text-xs sm:min-h-8"
+                className="max-w-full px-3 text-xs"
               >
                 <span className="truncate">
                   <span className="font-semibold">{chip}:</span> {labels[chip]}
@@ -300,7 +297,6 @@ export default function CommsSearch({
                     id={`${id}-who`}
                     value={filters.who}
                     onValueChange={(value) => change("who", value)}
-                    className={control}
                   >
                     <SelectItem value="">Anyone</SelectItem>
                     {people.map((person) => (
@@ -329,7 +325,6 @@ export default function CommsSearch({
                     id={`${id}-where`}
                     value={filters.where}
                     onValueChange={(value) => change("where", value)}
-                    className={control}
                   >
                     <SelectItem value="current" disabled={!current}>
                       Current conversation
@@ -357,7 +352,7 @@ export default function CommsSearch({
                         type="date"
                         value={filters[field]}
                         onChange={(event) => change(field, event.target.value)}
-                        className={`${control} min-w-0`}
+                        className="min-w-0"
                       />
                     </label>
                   ))}
@@ -372,7 +367,6 @@ export default function CommsSearch({
                     id={`${id}-has`}
                     value={filters.has}
                     onValueChange={(value) => change("has", value)}
-                    className={control}
                   >
                     <SelectItem value="">Anything</SelectItem>
                     <SelectItem value="file">File</SelectItem>
@@ -390,7 +384,6 @@ export default function CommsSearch({
                     id={`${id}-is`}
                     value={filters.is}
                     onValueChange={(value) => change("is", value)}
-                    className={control}
                   >
                     <SelectItem value="">Any message</SelectItem>
                     <SelectItem value="pinned">Pinned</SelectItem>
@@ -405,7 +398,7 @@ export default function CommsSearch({
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 px-2 text-xs sm:min-h-8"
+              className="px-2 text-xs"
               onClick={() => {
                 setFilters(defaults());
                 onQueryChange("");

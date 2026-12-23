@@ -78,7 +78,7 @@ export function CommsTimelineSkeleton({
 
 function ChannelRowSkeleton({ seed }: { seed: number }) {
   return (
-    <div className="flex min-h-11 items-center gap-2 py-2 pr-12 pl-3 sm:pr-10">
+    <div className="flex min-h-11 items-center gap-2 py-2 pr-12 pl-3 xl:pr-10">
       <Hash
         aria-hidden="true"
         className="text-muted-foreground size-4 shrink-0"
@@ -93,7 +93,7 @@ function ChannelRowSkeleton({ seed }: { seed: number }) {
 
 function DirectRowSkeleton({ seed }: { seed: number }) {
   return (
-    <div className="flex min-h-11 items-center gap-2 py-2 pr-12 pl-3 sm:pr-10">
+    <div className="flex min-h-11 items-center gap-2 py-2 pr-12 pl-3 xl:pr-10">
       <SkeletonAvatar size={24} />
       <Skeleton className="h-4" width={skeletonWidth(seed, 0, 24, 56)} />
     </div>
@@ -281,10 +281,7 @@ export function CommsComposerFrame({ className }: { className?: string }) {
         value=""
         onChange={() => undefined}
       />
-      <InputGroupAddon
-        align="block-end"
-        className="flex-wrap gap-1 [&_button]:min-h-11 [&_button]:min-w-11 sm:[&_button]:min-h-8 sm:[&_button]:min-w-8"
-      >
+      <InputGroupAddon align="block-end" className="flex-wrap gap-1">
         <InputGroupButton
           type="button"
           size="icon-sm"

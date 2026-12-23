@@ -60,7 +60,7 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
           <Button
             key={notice.id}
             variant="outline"
-            className="min-h-11 justify-start"
+            className="justify-start"
             onClick={() =>
               navigation.navigate(notice.conversation_id, {
                 message: notice.message_id,
@@ -126,7 +126,7 @@ function BrowseView({ select }: { select: (id: string) => void }) {
             <div key={channel.id} className="flex gap-2">
               <Button
                 variant="outline"
-                className="min-h-11 flex-1 justify-start"
+                className="flex-1 justify-start"
                 onClick={() => select(channel.id)}
               >
                 {channel.kind === "channel" ? channel.name : "Conversation"}
@@ -220,7 +220,7 @@ export function CommsDestinations({
               <Button
                 key={row.conversation.id}
                 variant="outline"
-                className="min-h-11 justify-start"
+                className="justify-start"
                 aria-label={rowLabel(row)}
                 onClick={() => select(row.conversation.id)}
               >

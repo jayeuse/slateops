@@ -170,7 +170,6 @@ export function SearchSelect({
           aria-label={label}
           aria-invalid={Boolean(validationError)}
           aria-describedby={validationError ? validationId : undefined}
-          className="min-h-11"
         >
           <span className="truncate">{selected?.label ?? placeholder}</span>
         </ComboboxTrigger>
@@ -183,7 +182,6 @@ export function SearchSelect({
           <ComboboxInput
             aria-labelledby={searchLabelId}
             placeholder={searchPlaceholder}
-            className="min-h-11"
           />
           <ComboboxList>
             {grouped
@@ -216,7 +214,6 @@ export function SearchSelect({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
               disabled={loading || loadingMore}
               onClick={onLoadMore}
             >
@@ -250,12 +247,7 @@ export function SearchSelectError({
       <p>{message}</p>
       <ErrorReference id={reference} />
       {onRetry ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={onRetry}
-        >
+        <Button type="button" variant="outline" onClick={onRetry}>
           Try again
         </Button>
       ) : null}

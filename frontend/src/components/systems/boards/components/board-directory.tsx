@@ -141,7 +141,7 @@ export function BoardDirectory({
         }
       />
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <InputGroup className="min-h-11 w-full sm:w-64 xl:min-h-8">
+        <InputGroup className="w-full sm:w-64">
           <InputGroupAddon aria-hidden="true">
             <Search />
           </InputGroupAddon>

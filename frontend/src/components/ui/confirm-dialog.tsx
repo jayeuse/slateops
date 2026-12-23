@@ -121,7 +121,6 @@ export function ConfirmDialog({
             ref={cancel}
             type="button"
             variant="ghost"
-            className="min-h-11 xl:min-h-8"
             disabled={locked}
             onClick={onCancel}
           >
@@ -131,7 +130,6 @@ export function ConfirmDialog({
             <Button
               type="button"
               variant={tone === "destructive" ? "destructive" : "default"}
-              className="min-h-11 xl:min-h-8"
               disabled={reason !== null}
               pending={pending}
               pendingLabel={pendingLabel}

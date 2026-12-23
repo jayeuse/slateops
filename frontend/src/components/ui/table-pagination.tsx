@@ -78,7 +78,7 @@ export function TablePagination({
             </label>
             <NativeSelect
               id={id}
-              className="w-20 [&_select]:min-h-11"
+              className="w-20"
               value={String(pageSize)}
               onChange={(event) => {
                 const next = Number(event.target.value);

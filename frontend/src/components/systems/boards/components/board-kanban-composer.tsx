@@ -149,12 +149,7 @@ export function KanbanComposer({
           reason={title.trim() || pending ? null : "Type a title first."}
           stable
         >
-          <Button
-            type="submit"
-            className="min-h-11 xl:min-h-8"
-            pending={pending}
-            pendingLabel="Adding…"
-          >
+          <Button type="submit" pending={pending} pendingLabel="Adding…">
             Add card
           </Button>
         </DisabledReason>
@@ -163,7 +158,6 @@ export function KanbanComposer({
           variant="ghost"
           size="icon"
           aria-label="Close without adding"
-          className="size-11 xl:size-8"
           disabled={pending}
           onClick={onClose}
         >
@@ -172,7 +166,7 @@ export function KanbanComposer({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 w-full xl:min-h-8"
+          className="w-full"
           disabled={pending}
           onClick={() => setMode("find")}
         >
@@ -244,7 +238,6 @@ function RecordFinder({
         placeholder="Find a record"
         maxLength={100}
         value={text}
-        className="min-h-11 xl:h-8 xl:min-h-8"
         onChange={(event) => setText(event.currentTarget.value)}
       />
       <div role="status" className="text-muted-foreground text-xs">
@@ -284,7 +277,7 @@ function RecordFinder({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11 self-start xl:min-h-8"
+        className="self-start"
         onClick={onBack}
       >
         Type a title instead
@@ -355,7 +348,6 @@ function RecordDates({
         id={`${id}-${label}`}
         value={value ?? ""}
         disabled={pending}
-        className="min-h-11 xl:min-h-8"
         onChange={(event) => onChange(event.currentTarget.value || null)}
       >
         <NativeSelectOption value="">None</NativeSelectOption>
@@ -428,7 +420,6 @@ function RecordDates({
         >
           <Button
             type="submit"
-            className="min-h-11 xl:min-h-8"
             disabled={loading || invalid}
             pending={pending}
             pendingLabel={
@@ -445,7 +436,6 @@ function RecordDates({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 xl:min-h-8"
           disabled={pending}
           onClick={onBack}
         >

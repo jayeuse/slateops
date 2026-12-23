@@ -120,7 +120,6 @@ export default function LoginPage() {
                   autoCorrect="off"
                   spellCheck={false}
                   required
-                  className="min-h-11"
                   value={login}
                   onChange={(event) => setLogin(event.target.value)}
                 />
@@ -137,7 +136,6 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   minLength={12}
                   required
-                  className="min-h-11"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
@@ -151,7 +149,7 @@ export default function LoginPage() {
             </a>
           </FormField>
           <Button
-            className="min-h-11 w-full"
+            className="w-full"
             pending={pending}
             pendingLabel="Signing in…"
           >

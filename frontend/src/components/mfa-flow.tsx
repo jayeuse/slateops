@@ -319,11 +319,7 @@ export function MfaCleanupNotice({ flow }: { flow: MfaFlow }) {
     >
       <p>{flow.cleanupError}</p>
       {flow.cleanupRetryable && (
-        <Button
-          className="mt-3 min-h-11"
-          variant="outline"
-          onClick={flow.retryCleanup}
-        >
+        <Button className="mt-3" variant="outline" onClick={flow.retryCleanup}>
           Retry cleanup
         </Button>
       )}
@@ -439,7 +435,7 @@ export function MfaPresentation({
           {flow.error}
           {flow.status === null && (
             <Button
-              className="mt-3 min-h-11"
+              className="mt-3"
               variant="outline"
               disabled={flow.pending}
               onClick={() => void flow.refresh()}
@@ -495,18 +491,12 @@ export function MfaPresentation({
                 </div>
               </div>
             ) : (
-              <Button
-                variant="outline"
-                className="min-h-11"
-                onClick={() => setConfirmRemoval(true)}
-              >
+              <Button variant="outline" onClick={() => setConfirmRemoval(true)}>
                 Remove authenticator
               </Button>
             ))}
           {!gate && (
-            <Button className="min-h-11" onClick={flow.cancel}>
-              Close two-step settings
-            </Button>
+            <Button onClick={flow.cancel}>Close two-step settings</Button>
           )}
         </>
       ) : factorId ? (
@@ -578,7 +568,6 @@ export function MfaPresentation({
               }
             >
               <Button
-                className="min-h-11"
                 type="submit"
                 disabled={flow.pending || !/^\d{6}$/.test(code)}
                 pending={flow.running === "verify"}
@@ -605,7 +594,6 @@ export function MfaPresentation({
             }
           >
             <Button
-              className="min-h-11"
               disabled={flow.pending && flow.running !== "enroll"}
               pending={flow.running === "enroll"}
               pendingLabel="Setting up…"
@@ -621,7 +609,6 @@ export function MfaPresentation({
       )}
       {!ready && !gate && (
         <Button
-          className="min-h-11"
           variant="ghost"
           onClick={() => {
             setCode("");

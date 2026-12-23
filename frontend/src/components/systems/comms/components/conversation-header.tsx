@@ -62,7 +62,6 @@ function SearchEntry({ navigation }: { navigation: NavigationState }) {
             prepare(true);
           }
         }}
-        className="h-9 max-sm:min-h-11"
       />
       {owned && available && (
         <CommsSearch

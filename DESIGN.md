@@ -118,21 +118,21 @@ components:
     typography: "{typography.control}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
-    height: "36px"
+    height: "32px"
   button-secondary:
     backgroundColor: "{colors.surface-sunken}"
     textColor: "{colors.ink}"
     typography: "{typography.control}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
-    height: "36px"
+    height: "32px"
   button-outline:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.control}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
-    height: "36px"
+    height: "32px"
   button-outline-hover:
     backgroundColor: "{colors.surface-sunken}"
   button-ghost:
@@ -140,7 +140,7 @@ components:
     typography: "{typography.control}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
-    height: "36px"
+    height: "32px"
   button-ghost-hover:
     backgroundColor: "{colors.surface-sunken}"
   button-destructive:
@@ -149,7 +149,7 @@ components:
     typography: "{typography.control}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
-    height: "36px"
+    height: "32px"
   button-sm:
     typography: "{typography.label}"
     rounded: "{rounded.lg}"
@@ -161,7 +161,7 @@ components:
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
     padding: "0 12px"
-    height: "40px"
+    height: "32px"
   card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -555,7 +555,7 @@ Targets stay reachable: below 1280px, sidebar and drawer rows are at least 44px 
 
 **The Sandbox.** The canvas owns at least 65% of the work area. One right workbench switches between Structure and Properties. Creation actions sit in three places: the canvas toolbar ("Add department", its first control; icon-only with that accessible name below 640px), the element bar of the selected or pointed element (Sandbox canvas, below), and the "Add …" items of the Structure tree. Properties holds no create buttons. Each create control opens the entry (name; for a field also the type, Required, and Choices for a Choice list) or Connect, as a popover anchored to that control from 768px up and as a bottom sheet below. Right-click or long-press on a department, module, or field on the canvas opens the same item menu as the Structure tree; a module's menu adds "Connect…". Narrow screens switch among Canvas, Structure, and Properties as tabs. The canvas snaps to a 24px unit and shows a dot grid (minor dots every 24px, major dots every 120px, each dot on a snap point). It scales uniformly from 50% to 150%; the floor keeps field text readable, and the minimap shows what does not fit. There is no overview level: every zoom shows the same tables with their fields. The canvas and Properties always open on the same item: with no link, Build selects the first module of the busiest department (the most modules and lines, `openingModuleId`), and the canvas opens at 100% on the selected item's department, lifting it when the selected table would sit below the fold; if the department is wider than the view, it shows the selected table whole, with the department's left edge when it fits. Fit shows the whole design and never zooms past 100%. When Fit reaches the floor, or a trace is pinned, a small notice bar at the top of the canvas says so, with Dismiss or Clear. The minimap sits bottom right from 640px up; the Key sits bottom left at every width. Below 768px, while an element bar is pinned to the bottom of the canvas, both sit 8px above the pinned bar, so the bar never covers them.
 
-**OpenComms.** The workspace fills the main region: a 44px connection strip on top, then panes that scroll on their own (`comms-layout.tsx`, `use-comms-panel-layout.ts`). From 768px up, the conversation list and the conversation sit side by side with a resize handle; below 768px a phone shows the list or the conversation, and the conversation header has a Back button to the list. From 1280px up, the members, thread, or record pane opens as a third resizable pane; below 1280px it opens as a dialog. The list is at least 200px; the conversation keeps a minimum of 280px to 360px, by the space there is; members take 200px to 360px; a thread or record takes 320px to 560px. Each person's pane widths are saved with their preferences. Inside OpenComms, buttons are at least 24px, and at least 44px below 640px.
+**OpenComms.** The workspace fills the main region: a 44px connection strip on top, then panes that scroll on their own (`comms-layout.tsx`, `use-comms-panel-layout.ts`). From 768px up, the conversation list and the conversation sit side by side with a resize handle; below 768px a phone shows the list or the conversation, and the conversation header has a Back button to the list. From 1280px up, the members, thread, or record pane opens as a third resizable pane; below 1280px it opens as a dialog. The list is at least 200px; the conversation keeps a minimum of 280px to 360px, by the space there is; members take 200px to 360px; a thread or record takes 320px to 560px. Each person's pane widths are saved with their preferences. Inside OpenComms, a button that is not one of the shared controls is at least 24px, and at least 44px below 640px.
 
 ## Elevation & Depth
 
@@ -700,7 +700,8 @@ Wrong: dropping the current page's ink under reduced motion, so a move gives no 
 Quiet and direct. A button is text first, with a 16px icon when it helps.
 
 - **Shape:** gently curved corners (large radius).
-- **Primary:** `--action` fill, `--action-ink` text, 14px weight 500, 36px tall with 16px sides. Small is 32px with 12px sides and 12px text; large is 44px.
+- **Primary:** `--action` fill, `--action-ink` text, 14px weight 500, 16px sides. Small has 12px sides and 12px text at the same height; large is 44px at every width.
+- **Height:** 44px below 1280px and 32px from 1280px, on every page and at every page density. Buttons, icon buttons, inputs, and selects share it: `--control-height` in `globals.css` owns the two values and the `ui/` parts read it, so a screen sets no height. A button that is a list row is sized by its content (`h-auto`).
 - **Hover / Focus:** the primary and destructive fills drop to 90% opacity; secondary, outline and ghost take the hover tint (`--tint-hover`) over their own fill. Focus is a 2px `--focus` outline with a 2px offset in every look. In the Sandbox, a press adds a 10% action wash and a 1px inner outline, and color changes take 120ms.
 - **Secondary / Outline / Ghost / Destructive:** secondary on the sunken fill (the hover surface in dark, where sunken is darker than the ground); outline on the card surface with a `--button-edge` border and `--button-ink` text; ghost with no fill; destructive on `--danger`. Disabled is 50% opacity with no pointer events.
 - **Looks:** Whiteboard sets every button at weight 700 and the outline edge at 2px. Triplicate sets weight 650 with 0.01em tracking and draws the outline button as a 1.5px pen rule in `--action`. Stockroom condenses buttons to 88% width at weight 700, with a `--ink-muted` outline edge.
@@ -748,7 +749,7 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 
 ### Inputs / Fields
 
-- **Style:** `--surface` fill, `--control-edge` border, large radius, 40px tall, 12px sides, 14px text. Typed text is `--data-ink` (ballpoint blue in Triplicate, ink elsewhere). The caret is `--action`; placeholders are muted ink at 80%.
+- **Style:** `--surface` fill, `--control-edge` border, large radius, the same height as a button (Buttons, Height), 12px sides, 14px text. Typed text is `--data-ink` (ballpoint blue in Triplicate, ink elsewhere). The caret is `--action`; placeholders are muted ink at 80%.
 - **Focus:** the border turns `--action` and a 2px `--focus` outline sits 1px outside, for keyboard focus only. After a pointer press a field shows no focus mark; Tab shows it again (`lib/focus-source.ts`; owner, 2026-11-13). Forced colors keep the system outline.
 - **Labels:** FieldLabel is 14px weight 500 (`data-slot="field-label"`); each look restyles it per the type skin places.
 - **Looks:** Whiteboard draws inputs, selects, and text areas with a 2px marker edge. Triplicate keeps a 1px form box on `--surface`.
@@ -756,7 +757,7 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 
 ### Slim controls
 
-Access tested a slimmer, quieter control set before any other page (owner, 2026-10-23); the Sandbox adopted it next (S1, `docs/specs/sandbox-relayout.md`), then Manage (MD1, `docs/specs/manage-relayout.md`). On 2026-10-25 the owner made the slim grammar the product identity (`docs/specs/profile-sidebar-relayout.md`): slim 32px controls from 1280px, 40px one-line rows, label-left rows, still pages, quiet actions with one primary action, framed dialogs, and 44px targets on phones. The shell, Profile, and Account settings carry it now. A page without its relayout keeps its old layout inside the slim shell, and its pass adopts the grammar. The controls apply only inside the `slim-ui` class: on the Access page root, the Sandbox control areas, the Manage page, the Profile details, and the Account settings panel, and on the content of every sheet, dialog, popover, and menu of those pages, because they render in portals. The shell rows carry their own slim sizes instead of the class (Navigation). The canvas toolbar takes the slim sizes (S16); the canvas drawing itself (nodes, lines, labels, Key content, and minimap) never carries the class. `access-ui` keeps only the Access page layout.
+Access tested a slimmer, quieter control set before any other page (owner, 2026-10-23); the Sandbox adopted it next (S1, `docs/specs/sandbox-relayout.md`), then Manage (MD1, `docs/specs/manage-relayout.md`). On 2026-10-25 the owner made the slim grammar the product identity (`docs/specs/profile-sidebar-relayout.md`): slim 32px controls from 1280px, 40px one-line rows, label-left rows, still pages, quiet actions with one primary action, framed dialogs, and 44px targets on phones. The shell, Profile, and Account settings carry it now. A page without its relayout keeps its old layout inside the slim shell, and its pass adopts the grammar. The height of a button and a field holds on every page (Buttons, Height); the rest of the slim controls apply only inside the `slim-ui` class: on the Access page root, the Sandbox control areas, the Manage page, the Profile details, and the Account settings panel, and on the content of every sheet, dialog, popover, and menu of those pages, because they render in portals. The shell rows carry their own slim sizes instead of the class (Navigation). The canvas toolbar takes the slim sizes (S16); the canvas drawing itself (nodes, lines, labels, Key content, and minimap) never carries the class. `access-ui` keeps only the Access page layout.
 
 - **Sizes, every look, from 1280px:** fields, selects, search, and input groups are 32px tall with 10px sides; buttons are 32px with 12px sides, icon buttons 32×32; tabs, segmented items, and every other pill option 28px; checkboxes 14px; switches 28×16; field labels 12px weight 500. Text stays 14px. The primary button differs by its fill, not its height. Below 1280px nothing changes and the 44px floor holds.
 - **Slate skin (no `data-theme`):** a field is a sunken well (`--surface-sunken`) with clear sides and top and a 1px bottom rule, small top corners and a square bottom. The rule is the field's 3:1 edge: `--control-edge` in dark, `--ink-muted` in light (where `--control-edge` reaches only 2.98:1 against the well). Hover shows the full edge and keeps the rule. Keyboard focus draws a 2px `--action` rule (the rule plus an inset line) and the standard focus outline; after a pointer press the field keeps its resting look. An error draws the rule in `--danger`, with the message under the field. Disabled fields drop the fill and dash the rule. Read-only values are plain text, never a disabled field. Outline buttons become quiet buttons: no border, the sunken fill, the hover fill on hover.

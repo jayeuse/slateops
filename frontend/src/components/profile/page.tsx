@@ -188,7 +188,7 @@ function ProfileSkeleton({ own }: { own: boolean }) {
         </div>
         {own ? (
           <div inert className="mt-4 flex min-w-0">
-            <Button asChild variant="secondary" className="min-h-11">
+            <Button asChild variant="secondary">
               <GuardedWorkspaceLink href={"/settings" as Route}>
                 <UserCog aria-hidden="true" />
                 Account settings
@@ -245,7 +245,7 @@ function ProfileDetails({
           </p>
         ) : null}
         {own ? (
-          <Button asChild variant="secondary" className="mt-4 min-h-11">
+          <Button asChild variant="secondary" className="mt-4">
             <GuardedWorkspaceLink href={"/settings" as Route}>
               <UserCog aria-hidden="true" />
               Account settings

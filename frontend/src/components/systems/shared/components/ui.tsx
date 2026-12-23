@@ -14,15 +14,9 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/** Shared action button with the project's minimum touch target. */
+/** An outline button; an icon button also shows its name as a tooltip. */
 export function Action(props: ComponentProps<typeof Button>) {
-  const button = (
-    <Button
-      variant="outline"
-      {...props}
-      className={`min-h-11 ${props.className ?? ""}`}
-    />
-  );
+  const button = <Button variant="outline" {...props} />;
   return props["aria-label"] ? (
     <Tooltip>
       <TooltipTrigger render={button} />
@@ -49,7 +43,7 @@ export function Choice({
       <NativeSelect
         {...props}
         id={controlId}
-        className={cn("w-full [&_select]:min-h-11", className)}
+        className={cn("w-full", className)}
       >
         {children}
       </NativeSelect>

@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Buttons and fields have one height on every page: 44px on phones and tablets, 32px on desktops. This includes Comms, Platform, the sign-in pages and the buttons of a notice. (#183)
 - A check or a workflow that you close right after you reload it no longer asks to discard changes, and the column names in Activity and Jobs keep the line under them while you scroll. (#182)
 - An error code shows only when something failed. A refusal or a conflict no longer shows one, and failures in the check and workflow editors and in sheets now do. (#181)
 - The column names of the Activity list in Manage stay in view while you scroll, and the lists in Access and Manage share one table. (#180)

@@ -11,7 +11,7 @@ export default function SetupPage() {
   return (
     <SignedOutFrame
       actions={
-        <Button asChild variant="ghost" className="h-8 min-h-11 xl:min-h-8">
+        <Button asChild variant="ghost">
           <a href="/login">Back to sign in</a>
         </Button>
       }

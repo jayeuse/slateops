@@ -981,6 +981,24 @@ html[data-text-size="125"] {
   --device-text-scale: 1.25;
 }
 
+/* The height of a button and a field (DESIGN.md "Buttons", Height): 44px for
+   touch, 32px from 1280px. Page density scales --spacing, not this. The
+   shared controls read it, so no screen sets a height. */
+:root {
+  --control-height: max(44px, 2.75rem);
+}
+@media (min-width: 1280px) {
+  :root {
+    --control-height: 2rem;
+  }
+}
+/* The least height keeps a control whole in a column that scrolls, where a
+   flex item would shrink to its text. */
+@utility control-height {
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+
 html[data-density="spacious"]
   #main-content[data-skin="page"]:not([data-page-spacing="excluded"]) {
   --spacing: 0.3125rem;
@@ -1095,13 +1113,6 @@ html[data-density="spacious"]
     height: 2rem;
     min-width: 2rem;
     min-height: 2rem;
-  }
-  /* The page number between the pager arrows. */
-  :is(#main-content .slim-ui, .slim-ui)
-    nav
-    [aria-current="page"][class~="size-11"] {
-    width: 2rem;
-    height: 2rem;
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="field-label"] {
     font-size: 0.75rem;
@@ -1547,6 +1558,12 @@ html[data-density="spacious"]
   --text-base: calc(1rem / var(--device-text-scale));
   --container-md: calc(28rem / var(--device-text-scale));
   --radius: var(--canvas-base-radius);
+  --control-height: calc(2.75rem / var(--device-text-scale));
+}
+@media (min-width: 1280px) {
+  [data-skin="canvas-frame"] {
+    --control-height: calc(2rem / var(--device-text-scale));
+  }
 }
 html {
   scroll-padding-block-start: 4.5rem;

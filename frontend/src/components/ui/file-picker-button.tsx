@@ -53,7 +53,6 @@ export function FilePickerButton({
       <Button
         type="button"
         variant={variant}
-        className="min-h-11 md:min-h-9"
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
