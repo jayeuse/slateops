@@ -1,6 +1,6 @@
 # Frontend consolidation
 
-> **Status: PR 1 to 9 are open for review (2026-12-23). Work stops here until the owner has checked them.**
+> **Status: steps 1 to 9 are merged (2026-12-23). The owner approved steps 15, 16, 14 and 12, in that order.**
 
 ## Problem
 
@@ -105,15 +105,15 @@ F10 deletes `compactId`, `SkeletonField`, `SkeletonKpi`, `SkeletonWell`, `Skelet
 
 ### Later: PR 10 to 16
 
-| PR | Content | Condition |
+| Step | Content | State |
 |---|---|---|
-| 10 | Move shared parts out of Access; break the `shared` and OpenView cycle | Imports only |
-| 11 | One home for the Sandbox canvas | Imports only |
-| 12 | Automation editor frame | Starts after the open `automations` slices merge |
-| 13 | File logic for record files and library files | |
-| 14 | `DataTableCard` for People, Groups, Security, Audit and Jobs | |
-| 15 | Menu item height default (F17) | |
-| 16 | Census of rendered control sizes. The result is a separate proposal for F18 and F19 | No product code changes |
+| 15 | Menu item height default (F17), owner `ui/menu-item.ts` | #179 |
+| 16 | Census of rendered control sizes. The result is a separate proposal for F18 and F19 | Approved, no product code changes |
+| 14 | One table card for People, Groups, Security, Audit and Jobs. Only the parts that match are shared | Approved |
+| 12 | Automation editor frame | Approved |
+| 10 | Move shared parts out of Access; break the `shared` and OpenView cycle | Later, not approved |
+| 11 | One home for the Sandbox canvas | Later, not approved |
+| 13 | File logic for record files and library files | Dropped: two copies that work |
 
 ### `ConfirmDialog` contract
 
@@ -213,7 +213,7 @@ These are small and independent. Each needs a failing test first. They go in one
 
 | ID | Decision |
 |---|---|
-| Q1 | The core, PR 1 to 9, is approved. After PR 9 the owner checks the result, before any later PR |
+| Q1 | The core, PR 1 to 9, is approved. After PR 9 the owner checks the result, before any later PR. After the check, the owner approved steps 15, 16, 14 and 12, in that order |
 | Q2 | When two copies differ, the `DESIGN.md` rule wins. If it has no rule, ask the owner |
 | Q3 | Every simple confirmation gets the 32px desktop buttons |
 | Q4 | The audit bugs go in one PR, after PR 3 |
