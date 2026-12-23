@@ -38,7 +38,10 @@ type ConfirmDialogProps = {
    * runs; pass it when another change also holds the dialog.
    */
   locked?: boolean;
-  /** Why the action cannot run now, in one short sentence. */
+  /**
+   * Why the action cannot run now, in one short sentence. Any text turns the
+   * action off, so pass null while it can run.
+   */
   disabledReason?: string | null;
   /** Why the action failed. The dialog stays open. */
   error?: string;

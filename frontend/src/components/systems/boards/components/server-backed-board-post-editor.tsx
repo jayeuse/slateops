@@ -786,7 +786,9 @@ export function BoardPostEditorDialog({
         tone="destructive"
         confirmLabel="Discard changes"
         locked={view.pending}
-        disabledReason="Wait for the post change to finish."
+        disabledReason={
+          view.pending ? "Wait for the post change to finish." : null
+        }
         onCancel={() => setDiscardOpen(false)}
         onConfirm={close}
       />
