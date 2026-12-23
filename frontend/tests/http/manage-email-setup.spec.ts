@@ -1,6 +1,6 @@
 import {
   answeredHeaders,
-  answeredRequestId,
+  answeredCode,
   expect,
   expectAnsweredReference,
   expectNoHorizontalScroll,
@@ -240,8 +240,8 @@ test.describe("Forgot password", () => {
         "Email is not set up yet. Set it up in Slate Operations settings on the server PC.",
     });
     await expect(alert).toBeVisible();
-    await expect(alert.getByTitle(answeredRequestId)).toHaveCount(0);
-    await expect(alert).not.toContainText("Reference");
+    await expect(answeredCode(alert)).toHaveCount(0);
+    await expect(alert).not.toContainText("Error code");
 
     notConfigured = false;
     await page.getByRole("button", { name: "Request recovery" }).click();

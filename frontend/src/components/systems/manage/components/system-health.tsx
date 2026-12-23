@@ -886,9 +886,9 @@ export function SystemHealthView({
             </CardHeader>
             <div className="flex max-w-2xl flex-col gap-2 px-4 py-3 text-sm leading-6">
               <p>
-                When an action fails, its message shows a reference, for example
-                “Reference <code className="font-mono">4f9c2e1a</code>”, with a
-                Copy button.{advice ? ` ${advice}` : ""}
+                When an action fails, its message shows an error code, for
+                example “Error code <code className="font-mono">4f9c2e1a</code>
+                ”. Select the code to copy it.{advice ? ` ${advice}` : ""}
               </p>
               <p>{notLoadingAdvice(viewer)}</p>
               {supportFile}

@@ -789,10 +789,14 @@ The open-tab mark is one element, `data-slot="tabs-indicator"` (Base UI's tab in
 
 A tinted band per signal: warning, destructive, and success use the signal's `-tint` fill and `-rule` border with `--ink` text; default uses the card surface. 16px padding, 14px text, `role="status"` for ordinary notices and `role="alert"` for failures. Whiteboard draws a 2px border with a 6px corner. Triplicate draws a square 3px double border, like a stamped box. Stockroom keeps a 1px border with a 2px corner and adds a 3px inset band in the text color along the top.
 
-**A failed read** has one owner, `ReadError` (`components/ui/read-error.tsx`): the destructive notice, a message that names what did not load, one "Try again" button, and the error reference last. The button that reads again always says "Try again", also where the space is too small for the notice; there its accessible name adds the object ("Try again: Inventory"). A button that repeats an action keeps its verb and object ("Retry message", "Retry cleanup").
+**A failed read** has one owner, `ReadError` (`components/ui/read-error.tsx`): the destructive notice, a message that names what did not load, one "Try again" button, and the error code under the message. Its `reference` is required: pass `apiErrorReference(error)`, or `null` for a refusal. The button that reads again always says "Try again", also where the space is too small for the notice; there its accessible name adds the object ("Try again: Inventory"). A button that repeats an action keeps its verb and object ("Retry message", "Retry cleanup").
 
-Correct: `<ReadError message="Boards could not be loaded." onRetry={refetch} />`
+Correct: `<ReadError message="Boards could not be loaded." reference={apiErrorReference(boards.error)} onRetry={refetch} />`
 Wrong: a destructive Alert with its own "Retry boards" button.
+
+**The error code** has one owner, `ErrorReference` (`components/ui/error-reference.tsx`): one 12px muted line under the message, "Error code 4f9c2e1a" with a small copy icon. The line is the copy control. It says whom to send the code to only in its tooltip and after a copy (Human Owner, 2026-12-23).
+
+Wrong: a "Copy" button beside the code and a sentence that says what to do with it.
 
 **A field error** has one owner, `components/ui/field.tsx`: 12px `--danger-text` with a small alert icon, directly under its control (Human Owner, 2026-12-23). Inside a `Field` use `FieldError`. Elsewhere use `FieldErrorText`, give it an `id`, and point the control's `aria-describedby` at it. An error about a group or the whole form needs no `id`. A failed action is not a field error: it stays beside its button.
 

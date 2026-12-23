@@ -12,7 +12,7 @@ Every signed-in person opens **Manage → System health** (`/manage?view=health`
 - **R2. Status words, with an icon and the word.** Working, Not working, Not set up, Set up, and Slow (from S5). Never color alone.
 - **R3. One headline sentence.** It answers "does Slate Operations work for me?" first, for example "Email is not working. Everything else works.", with the check time "Checked at 10:42".
 - **R4. Scope never widens through this page.** Installation-wide figures go to the installation owner only. The readiness parts are shared by every organization, so everyone sees them.
-- **R5. Every error message carries a reference.** "Reference 4f9c2e1a" (the last 8 characters of `request_id`) with a Copy button that copies the full ID, and a sentence on what to do with it (D6). Exception: a sign-in refused for wrong credentials (S1-C7).
+- **R5. Every error message carries an error code.** "Error code 4f9c2e1a" (the last 8 characters of `request_id`), one quiet line that copies the full ID when selected and then says whom to send it to (D6). Exception: a sign-in refused for wrong credentials (S1-C7).
 - **R6. No raw diagnostics for non-owners.** Sentences and status words only on System health; the installation owner's **Graphs** and **Logs & details** views of System health (`/manage?view=health&show=graphs|logs`) are the only exception that shows live graphs, worker/connection breakdown, and request logs.
 
 ## Slices
@@ -41,7 +41,7 @@ The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30
 | J1 | Recovery requests record only an Auth 5xx as an email failure; successes come from invitations. |
 | J2 | A diagnostics download writes no security event. |
 | D5, D12, D21, D34 | Criteria maps: which design item covers which criterion. |
-| D6 | Reference wording by role (D6-C1): members and guests "Give this reference to your administrator."; a non-owner admin "Give this reference to the person who runs your server."; the installation owner gets no second sentence. Block 6 follows the same rule. |
+| D6 | Error code wording by role (D6-C1), shown after a copy: members and guests "Copied. Send it to your administrator."; a non-owner admin "Copied. Send it to the person who runs your server."; the installation owner "Copied.". The tooltip follows the same rule ("Copy for your administrator"). Block 6 follows the same rule. |
 | D7 | Audit and Security events find an entry by the 8-character reference or the full ID (D7-C1). |
 | D8 | Block 3 "Your organization": rows Backups, Failed jobs, Sign-in activity, File storage, from the same status request. |
 | D9 | Your sign-in history: an `ol` under the active sessions in Settings, 10 rows, then "Show older" adds 10. D9.2: each row has an icon, a sentence ("Signed in", "Sign-in failed", "Session ended" and others) and a meta line "{device} · {address} · {time}". |
@@ -53,7 +53,7 @@ The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30
 | D16 | Email after S5: Working after a recent good send, Not working after failures, else Set up. |
 | D17 | File storage in block 3: "Files use 1.2 GB" (decimal units). |
 | D18 | Block 4 "Installation" (owner only): database size and each worker as Running, "Not seen since …" or "Not seen yet". |
-| D19 | The support file: block 6 gains a paragraph and "Download support file" for admins and the owner. D19.3: page tab order is Check again, Copy reference, the timeline pager, block 3 links, version link, Download support file. D19.4: a failed download shows its message and reference. |
+| D19 | The support file: block 6 gains a paragraph and "Download support file" for admins and the owner. D19.3: page tab order is Check again, the error code, the timeline pager, block 3 links, version link, Download support file. D19.4: a failed download shows its message and reference. |
 | D23 | Still-page frame: from 1280px a full-width band (block 1) on top and panes under it that fill the height. The page never scrolls; each pane scrolls alone. |
 | D24 | Panes by role: member or guest `parts`, `help`; admin `parts`, `details` (block 3), `help`; owner `parts`, `details` (blocks 3, 4), `help` (`data-health-pane`). |
 | D25 | What scrolls: each pane alone; the band, page header and shell never scroll. Last 30 days has no scroller of its own. |
@@ -167,9 +167,9 @@ The request middleware stores each 5xx in `server_errors` (no body, header or pe
 ### D1. Error references (S1)
 
 - **D1.1** `ErrorReference` renders the reference from a full ID, and nothing at all with no ID. `apiErrorReference(error)` in `frontend/src/lib/api-errors.ts` gives the ID.
-- **D1.2** Two lines after the message: "Reference 4f9c2e1a · Copy · Reference copied", then the D6 sentence.
-- **D1.3** Copy is a ghost button named "Copy reference" that copies the full ID; a failed copy shows the full ID as selectable text.
-- **D1.4** One reference per failed request, always the last part of the error container, after any action such as Retry. A field error never carries it; a form with only field errors shows one form-level line with the reference. Refusal notices, conflict notices with a way to recover, and empty states show no reference.
+- **D1.2** One 12px muted line under the message: "Error code 4f9c2e1a" and a small copy icon (Human Owner, 2026-12-23). No instruction shows until it is used.
+- **D1.3** The whole line is one button named "Copy error code 4f9c2e1a" that copies the full ID. For 4 seconds it then reads "Copied." and the D6 sentence; a failed copy shows the full ID as selectable text.
+- **D1.4** One error code per failed request, directly under the message. In a notice with more parts or several actions it is the last part. A field error never carries it; a form with only field errors shows one form-level line with the reference. Refusal notices, conflict notices with a way to recover, and empty states show no reference.
 - **D1.5** Error toasts take an optional `reference`.
 - **D1.6** Each caller keeps the message and the reference together (for example `{ message, reference }`) until the error renders.
 

@@ -134,7 +134,7 @@ To close the panel, select **Close Help**.
 
 Sometimes Slate Operations cannot reach its server. Then a band under the top bar says "Slate Operations cannot reach its server." Changes that you make then may not save. Slate Operations tries again on its own. Wait until the band goes before you continue.
 
-When an action fails, the message can show a **Reference** with eight characters. Select **Copy reference**. Give the reference to your administrator. It helps them find the cause.
+When an action fails, the message can show an **Error code** with eight characters. Select the code to copy it. Send it to your administrator. It helps them find the cause.
 
 ### 1.8 Sign out
 

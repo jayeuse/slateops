@@ -161,9 +161,6 @@ test("D6-C1: an admin's failed status read names the person who runs the server"
   await expect(alert).toContainText(
     "The status could not be loaded. Try Check again in a minute.",
   );
-  await expect(alert).toContainText(
-    "Give this reference to the person who runs your server.",
-  );
   await expectAnsweredReference(alert);
   await expect(
     page.getByRole("region", { name: "When something goes wrong" }),
@@ -446,9 +443,6 @@ test("S5-C7, S6-C3: an admin reads File storage, and a failed support file shows
   const alert = help.getByRole("alert");
   await expect(alert).toContainText(
     "The support file could not be prepared. Try again in a minute.",
-  );
-  await expect(alert).toContainText(
-    "Give this reference to the person who runs your server.",
   );
   await expectAnsweredReference(alert);
   // The next press closes the Alert.

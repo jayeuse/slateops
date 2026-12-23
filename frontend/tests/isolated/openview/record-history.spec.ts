@@ -323,7 +323,7 @@ test("S4-C5: a change entry lists each change as old, to, new", () => {
   );
 });
 
-test("S4-C5: the history says when it is empty, and its error ends with the reference", () => {
+test("S4-C5: the history says when it is empty, and its error shows the error code", () => {
   expect(view({ kind: "items", items: [] })).toContain(
     ">No changes are recorded for this record.</p>",
   );
@@ -332,11 +332,11 @@ test("S4-C5: the history says when it is empty, and its error ends with the refe
     kind: "error",
     reference: "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c",
   });
-  // D10.4, S1-C4: the message, Retry, then the reference.
+  // D10.4, S1-C4: the message, its error code, then "Try again".
   const order = [
     ">History could not be loaded.</p>",
-    ">Try again</button>",
     ">2e1a0b2c</code>",
+    ">Try again</button>",
   ].map((part) => failed.indexOf(part));
   expect(order.every((position) => position > -1)).toBe(true);
   expect(order).toEqual([...order].sort((a, b) => a - b));

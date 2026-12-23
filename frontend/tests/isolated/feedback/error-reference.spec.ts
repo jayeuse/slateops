@@ -22,7 +22,10 @@ import {
   referenceField,
   referenceSearch,
 } from "../../../src/lib/reference-search";
-import { referenceViewerFor } from "../../../src/lib/reference-viewer";
+import {
+  referenceHint,
+  referenceViewerFor,
+} from "../../../src/lib/reference-viewer";
 import { installFetch } from "../helpers/fake-fetch";
 import { staticMarkup } from "../sandbox/static-markup";
 
@@ -218,34 +221,57 @@ test("a rebuilt, sanitized error keeps the ID of the error or response it came f
 function reference(props: Parameters<typeof ErrorReferenceView>[0]): string {
   return staticMarkup(ErrorReferenceView, props).replace(/ class="[^"]*"/g, "");
 }
+/** The words a person sees or hears, without the tags. */
+const words = (markup: string) => markup.replace(/<[^>]*>/g, "");
 
-test("a reference shows the last eight characters, a named Copy control and the sentence", () => {
+test("an error code is one button that shows its last eight characters", () => {
   const markup = reference({ id: bodyId, copy: "idle", onCopy: () => {} });
-  expect(markup).toContain(">Reference<");
-  // The last eight characters, with the full ID in the title.
-  expect(markup).toContain(
-    '<code title="019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c">2e1a0b2c</code>',
-  );
-  expect(markup).toContain('aria-label="Copy reference"');
-  expect(markup).toContain(">Copy</button>");
-  expect(markup).toContain(">Give this reference to your administrator.<");
-  // The confirmation slot is present and empty from the first render.
+  expect(words(markup)).toBe("Error code 2e1a0b2c");
+  expect(markup).toContain('aria-label="Copy error code 2e1a0b2c"');
+  expect(markup.match(/<button/g)).toHaveLength(1);
+  // The result slot is present and empty from the first render.
   expect(markup).toContain('<span role="status"></span>');
-  expect(markup).not.toContain(bodyId + "<");
+  expect(markup).not.toContain(bodyId);
 });
 
-test("a copied reference says so in its status slot", () => {
-  const markup = reference({ id: bodyId, copy: "copied", onCopy: () => {} });
-  expect(markup).toContain('<span role="status">Reference copied</span>');
-  expect(markup).toContain('aria-label="Copy reference"');
+test("a copied error code says whom to send it to, by viewer (D6-C1)", () => {
+  // Members, guests and a page with no identity yet read "your
+  // administrator"; the installation owner has nobody to send it to.
+  for (const [viewer, said] of [
+    [undefined, "Copied. Send it to your administrator."],
+    ["member", "Copied. Send it to your administrator."],
+    ["admin", "Copied. Send it to the person who runs your server."],
+    ["owner", "Copied."],
+  ] as const) {
+    const markup = reference({
+      id: bodyId,
+      copy: "copied",
+      onCopy: () => {},
+      viewer,
+    });
+    // Announced, and shown in the button in place of the code.
+    expect(markup).toContain(`<span role="status">${said}</span>`);
+    expect(markup).toMatch(new RegExp(`<button.*${said}</button>`));
+    // The same button stays, so the keyboard focus stays on it.
+    expect(markup).toContain('aria-label="Copy error code 2e1a0b2c"');
+    expect(markup).not.toContain("Error code 2e1a0b2c");
+  }
 });
 
 test("a refused copy offers the full ID to select", () => {
   const markup = reference({ id: bodyId, copy: "failed", onCopy: () => {} });
   expect(markup).toContain(
-    '<span role="status">Copy failed. Select the reference below.</span>',
+    '<span role="status">Copy failed. Select the full code:</span>',
   );
   expect(markup).toContain(`>${bodyId}</code>`);
+});
+
+test("the hint names whom the code is for, by viewer", () => {
+  expect(referenceHint("member")).toBe("Copy for your administrator");
+  expect(referenceHint("admin")).toBe(
+    "Copy for the person who runs your server",
+  );
+  expect(referenceHint("owner")).toBe("Copy");
 });
 
 test("no request ID renders nothing at all", () => {
@@ -255,7 +281,7 @@ test("no request ID renders nothing at all", () => {
 
 test("a reference uses phrasing markup, so it is valid inside a paragraph", () => {
   // S1-C4, D1.2: a header subtitle or an error line can be a <p>; a <div> or
-  // <p> inside it is invalid nesting. The reference keeps its two lines.
+  // <p> inside it is invalid nesting.
   for (const copy of ["idle", "copied", "failed"] as const) {
     const markup = reference({ id: bodyId, copy, onCopy: () => {} });
     expect(markup).toMatch(/^<span data-slot="error-reference">/);
@@ -263,16 +289,16 @@ test("a reference uses phrasing markup, so it is valid inside a paragraph", () =
   }
 });
 
-test("a picker's error line ends with its reference, after Retry", () => {
-  // S1-C4, D1.4: one reference per failed request, the last part of the
-  // error container; S1-C5: none without an ID.
+test("a picker's error line has its error code under the message, before Try again", () => {
+  // S1-C4, D1.4: one error code per failed request, under the
+  // message; S1-C5: none without an ID.
   const markup = staticMarkup(SearchSelectError, {
     message: "People could not be loaded.",
     reference: bodyId,
     onRetry: () => {},
   }).replace(/ class="[^"]*"/g, "");
   expect(markup).toMatch(
-    /^<div role="alert"><p>People could not be loaded\.<\/p><button[^>]*>Try again<\/button><span data-slot="error-reference">.*2e1a0b2c/,
+    /^<div role="alert"><p>People could not be loaded\.<\/p><span data-slot="error-reference">.*2e1a0b2c.*<button[^>]*>Try again<\/button><\/div>$/,
   );
   const plain = staticMarkup(SearchSelectError, {
     message: "People could not be loaded.",
@@ -325,44 +351,6 @@ test("a screen's error state keeps the message and the reference of its cause to
     reference: undefined,
   });
   expect(errorTextFor("", caught)).toBeNull();
-});
-
-test("D6-C1: line 2 names whom to give the reference to, by viewer", () => {
-  // D6: members and guests (and a page with no identity yet) keep the
-  // administrator sentence; an organization admin gives it to the person who
-  // runs the server; the installation owner reads no line 2 at all.
-  const member = reference({ id: bodyId, copy: "idle", onCopy: () => {} });
-  expect(member).toContain(
-    "<span>Give this reference to your administrator.</span>",
-  );
-  const admin = reference({
-    id: bodyId,
-    copy: "idle",
-    onCopy: () => {},
-    viewer: "admin",
-  });
-  expect(admin).toContain(
-    "<span>Give this reference to the person who runs your server.</span>",
-  );
-  expect(admin).not.toContain("your administrator");
-  const owner = reference({
-    id: bodyId,
-    copy: "idle",
-    onCopy: () => {},
-    viewer: "owner",
-  });
-  expect(owner).not.toMatch(/Give this reference/);
-  // No empty line 2 either: the reference row is followed by the end.
-  expect(owner).toMatch(/<span role="status"><\/span><\/span><\/span>$/);
-  // Line 3, the full ID after a refused copy, is unchanged for the owner.
-  const ownerFailed = reference({
-    id: bodyId,
-    copy: "failed",
-    onCopy: () => {},
-    viewer: "owner",
-  });
-  expect(ownerFailed).toContain(`>${bodyId}</code>`);
-  expect(ownerFailed).not.toMatch(/Give this reference/);
 });
 
 test("D6-C1: the viewer is the bound organization's role, and the owner wins", () => {

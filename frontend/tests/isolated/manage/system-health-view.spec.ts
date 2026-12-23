@@ -104,7 +104,7 @@ test("the page reads headline, parts, About and help, in that order", () => {
     ">Version</dt>",
     ">0.1.0<",
     ">When something goes wrong</h2>",
-    "Give this reference to your administrator.",
+    "Send it to your administrator.",
     "If it still does not load, tell your administrator.",
   ]);
   // Four cards; the S3 organization block renders nothing yet.
@@ -203,7 +203,7 @@ test("a failed check after a good one keeps the last result and says so", () => 
     "Check again</button>",
     '<div role="alert" data-slot="alert" data-variant="destructive">',
     ">The status could not be checked. The result below is from the last check.<",
-    '<code title="019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c">2e1a0b2c</code>',
+    "<code>2e1a0b2c</code>",
   ]);
   expect(markup).toContain("</svg>Not working</span>");
 });
@@ -245,7 +245,7 @@ test("a failure with no response shows the connection message and no reference",
   expect(alert).toBe(
     '<div role="alert" data-slot="alert" data-variant="destructive"><p>Could not connect. Check your connection and try again.</p></div>',
   );
-  expect(markup).not.toContain('aria-label="Copy reference"');
+  expect(markup).not.toContain('data-slot="error-reference"');
 });
 
 test("only the installation owner's page links the release notes", () => {
@@ -385,24 +385,24 @@ test("S3-C5: before any result the block keeps its labels, shows dashes and keep
 test("D6-C1: block 6 names whom to tell, by viewer", () => {
   const member = words(view(result));
   expect(member).toContain(
-    "with a Copy button. Give this reference to your administrator.</p>",
+    "Select the code to copy it. Send it to your administrator.</p>",
   );
   expect(member).toContain(
     "<p>When Slate Operations does not load: wait a minute and reload. If it still does not load, tell your administrator.</p>",
   );
   const admin = words(view(result, { viewer: "admin" }));
   expect(admin).toContain(
-    "with a Copy button. Give this reference to the person who runs your server.</p>",
+    "Select the code to copy it. Send it to the person who runs your server.</p>",
   );
   expect(admin).toContain(
     "<p>When Slate Operations does not load: wait a minute and reload. If it still does not load, tell the person who runs your server.</p>",
   );
   const owner = words(view(result, { viewer: "owner" }));
-  expect(owner).toContain("with a Copy button.</p>");
+  expect(owner).toContain("Select the code to copy it.</p>");
   expect(owner).toContain(
     "<p>When Slate Operations does not load: wait a minute and reload. If it still does not load, check that your server is running.</p>",
   );
-  expect(owner).not.toMatch(/Give this reference|your administrator/);
+  expect(owner).not.toMatch(/Send it to|your administrator/);
 });
 
 test("S3-C5, D13 item 1: a backup state that cannot be read shows its own word and Late's third line", () => {
@@ -682,8 +682,8 @@ test("S5-C3: an older page loads busy, and a failure keeps the rows with Retry a
   inOrder(failed, [
     ">Email has not worked since 9:42 AM today.<",
     ">Older periods could not be loaded.<",
-    "Try again</button>",
     ">2e1a0b2c</code>",
+    "Try again</button>",
   ]);
 });
 
@@ -693,8 +693,8 @@ test("S5-C3: the timeline's own read shows loading and a failure with Retry and 
   inOrder(failed, [
     ">Last 30 days</h3>",
     ">The last 30 days could not be loaded.<",
-    "Try again</button>",
     ">2e1a0b2c</code>",
+    "Try again</button>",
   ]);
 });
 
