@@ -113,6 +113,20 @@ test("SaveFooter while saving is busy and gives no reason", () => {
   expect(markup).not.toContain("No changes to save.");
 });
 
+test("SaveFooter in a special state says its reason, even with no change in the draft", () => {
+  const markup = footer({
+    specialStateLabel: "Checking saved changes…",
+    disabled: true,
+    waitReason: "Checking the saved changes first.",
+  });
+  expect(markup).toContain("Checking the saved changes first.");
+  expect(markup).not.toContain("No changes to save.");
+  // At rest, nothing to save comes before a wait.
+  expect(
+    footer({ disabled: true, waitReason: "Wait for your profile to load." }),
+  ).toContain("No changes to save.");
+});
+
 test("SaveFooter keeps Discard changes usable when only Save must wait", () => {
   const waiting = { unsavedCount: 1, disabled: true };
   expect(buttonWithText(footer(waiting), "Discard changes")).toContain(

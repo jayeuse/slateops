@@ -55,7 +55,7 @@ export function SaveFooter({
   disabled: boolean;
   /** The draft cannot be dropped now; by default whenever Save cannot run. */
   discardDisabled?: boolean;
-  /** Why Save waits while there is a draft and no save is running. */
+  /** Why Save waits while there is a draft or a special state. */
   waitReason?: string;
   onDiscard: () => void;
   /** The form id Save submits, when the footer is outside the form. */
@@ -67,7 +67,7 @@ export function SaveFooter({
   // Rules 4 and 6 (TASK-0061): busy is pending, never a reason.
   const reason = saving
     ? null
-    : !dirty
+    : !dirty && !specialStateLabel
       ? "No changes to save."
       : (waitReason ?? null);
   return (
