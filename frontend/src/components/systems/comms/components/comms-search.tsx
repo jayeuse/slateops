@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { FieldErrorText } from "@/components/ui/field";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -416,11 +417,7 @@ export default function CommsSearch({
               Clear filters
             </Button>
           </div>
-          {validation && (
-            <p role="alert" className="text-destructive text-sm">
-              {validation}
-            </p>
-          )}
+          {validation && <FieldErrorText>{validation}</FieldErrorText>}
         </form>
         <LoadingRegion
           loading={!!activeRequest && results.status === "loading"}

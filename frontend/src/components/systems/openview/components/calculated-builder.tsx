@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
-import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -226,9 +227,9 @@ export function OperandPicker({
               }
             />
             {invalidNumber ? (
-              <p id={numberHintId} className="text-danger-text text-xs">
+              <FieldErrorText id={numberHintId} quiet>
                 Use digits and . for decimals.
-              </p>
+              </FieldErrorText>
             ) : null}
           </div>
         ) : (
@@ -710,14 +711,7 @@ export function CalculatedBuilder({
       {warnings ?? null}
 
       {refusal ? (
-        <p
-          id={`${id}-refusal`}
-          role="alert"
-          className="text-danger-text flex items-start gap-2 text-xs"
-        >
-          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>{refusal}</span>
-        </p>
+        <FieldErrorText id={`${id}-refusal`}>{refusal}</FieldErrorText>
       ) : null}
     </div>
   );

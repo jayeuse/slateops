@@ -22,7 +22,7 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
@@ -227,9 +227,9 @@ export function NewSheetDialog({
               }}
             />
             {missing ? (
-              <p id={errorId} className="text-destructive text-sm">
+              <FieldErrorText id={errorId} quiet>
                 Enter a name.
-              </p>
+              </FieldErrorText>
             ) : null}
           </Field>
           <div

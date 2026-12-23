@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
@@ -75,11 +76,7 @@ import {
   AutomationSheetFrame,
   useAutomationSheetPresence,
 } from "./automation-sheet";
-import {
-  ConditionRows,
-  ConditionValueInput,
-  FieldInlineAlert,
-} from "./condition-rows";
+import { ConditionRows, ConditionValueInput } from "./condition-rows";
 import { SentencePartsText } from "./guard-message-preview";
 import {
   RuleExpressionInput,
@@ -630,7 +627,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
           aria-describedby={nameError ? nameErrorId : undefined}
         />
         {nameError ? (
-          <FieldInlineAlert id={nameErrorId} message={nameError} />
+          <FieldErrorText id={nameErrorId}>{nameError}</FieldErrorText>
         ) : null}
       </div>
 
@@ -727,10 +724,9 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                 ))}
               </NativeSelect>
               {whenFieldError ? (
-                <FieldInlineAlert
-                  id={whenFieldErrorId}
-                  message={whenFieldError}
-                />
+                <FieldErrorText id={whenFieldErrorId}>
+                  {whenFieldError}
+                </FieldErrorText>
               ) : null}
             </div>
 
@@ -808,10 +804,9 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
                 ) : null}
 
                 {whenConditionError ? (
-                  <FieldInlineAlert
-                    id={whenCondErrorId}
-                    message={whenConditionError}
-                  />
+                  <FieldErrorText id={whenCondErrorId}>
+                    {whenConditionError}
+                  </FieldErrorText>
                 ) : null}
               </div>
             ) : null}
@@ -932,7 +927,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         </div>
       ) : null}
 
-      {formError ? <FieldInlineAlert message={formError} /> : null}
+      {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
     </>
   );
 

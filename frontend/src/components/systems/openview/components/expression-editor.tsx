@@ -1,7 +1,7 @@
 "use client";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { AlertCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -187,14 +187,7 @@ export function ExpressionEditor({
       </p>
       {warnings ?? null}
       {refusal ? (
-        <p
-          id={`${id}-refusal`}
-          role="alert"
-          className="text-danger-text flex items-start gap-2 text-xs"
-        >
-          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>{refusal}</span>
-        </p>
+        <FieldErrorText id={`${id}-refusal`}>{refusal}</FieldErrorText>
       ) : null}
       {insertables.length > 0 ? (
         <div

@@ -1,6 +1,7 @@
 "use client";
 
 import { LogOut } from "lucide-react";
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -98,13 +99,9 @@ export function PasswordDialog({
                       value={password.currentPassword}
                     />
                     {password.currentPasswordError && (
-                      <p
-                        id="current-password-error"
-                        role="alert"
-                        className="text-destructive text-sm"
-                      >
+                      <FieldErrorText id="current-password-error">
                         {password.currentPasswordError}
-                      </p>
+                      </FieldErrorText>
                     )}
                   </>
                 ),
@@ -144,13 +141,9 @@ export function PasswordDialog({
                       </p>
                     )}
                     {password.newPasswordError && (
-                      <p
-                        id="new-password-error"
-                        role="alert"
-                        className="text-destructive text-sm"
-                      >
+                      <FieldErrorText id="new-password-error">
                         {password.newPasswordError}
-                      </p>
+                      </FieldErrorText>
                     )}
                   </>
                 ),

@@ -14,6 +14,7 @@ import {
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { SheetDescription } from "@/components/ui/sheet";
@@ -488,17 +489,7 @@ export function CalculatedFieldEditorBody({
           aria-describedby={nameError ? nameErrorId : undefined}
         />
         {nameError ? (
-          <p
-            id={nameErrorId}
-            role="alert"
-            className="text-danger-text flex items-start gap-2 text-xs"
-          >
-            <AlertCircle
-              aria-hidden="true"
-              className="mt-0 size-3.5 shrink-0"
-            />
-            <span>{nameError}</span>
-          </p>
+          <FieldErrorText id={nameErrorId}>{nameError}</FieldErrorText>
         ) : null}
       </div>
 

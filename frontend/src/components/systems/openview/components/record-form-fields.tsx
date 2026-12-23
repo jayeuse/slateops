@@ -14,7 +14,12 @@ import {
   type RecordFormValues,
 } from "../domain/record-form";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -333,9 +338,9 @@ export function RecordFormFields({
               </>
             )}
             {error ? (
-              <p id={errorId} className="text-destructive text-sm">
+              <FieldErrorText id={errorId} quiet>
                 {error}
-              </p>
+              </FieldErrorText>
             ) : null}
           </Field>
         );

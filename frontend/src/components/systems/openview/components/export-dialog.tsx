@@ -27,7 +27,12 @@ import {
 } from "@/components/ui/dialog-frame";
 import { cn } from "@/lib/utils";
 import { saveFile } from "@/lib/save-file";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
@@ -307,13 +312,9 @@ export function ExportDialog({
                 ))}
               </ul>
               {empty ? (
-                <p
-                  id={`${id}-columns-error`}
-                  role="alert"
-                  className="text-destructive mt-2 text-sm"
-                >
+                <FieldErrorText id={`${id}-columns-error`} className="mt-2">
                   Choose at least one column or include Record ID.
-                </p>
+                </FieldErrorText>
               ) : null}
             </fieldset>
             <label className="flex min-h-11 items-center gap-3 text-sm">

@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { useId, useRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -7,7 +8,7 @@ import type {
   TemplateChipItem,
   TemplateValidationResult,
 } from "../domain/rule-words";
-import { FieldInlineAlert } from "./condition-rows";
+import {} from "./condition-rows";
 
 export type TemplateTextInputProps = {
   label: string;
@@ -151,7 +152,7 @@ export function TemplateTextInput({
         />
       </div>
       {displayError ? (
-        <FieldInlineAlert id={errorId} message={displayError} />
+        <FieldErrorText id={errorId}>{displayError}</FieldErrorText>
       ) : null}
       {!recordless && ownChips.length > 0 ? (
         <div

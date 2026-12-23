@@ -116,7 +116,7 @@ test("a refused add shows its reason under the name and keeps the name", () => {
   );
   expect(html).toContain('value="Status"');
   expect(html).toMatch(
-    /role="alert"[^>]*>Orders already has a field named Status\.</,
+    /role="alert"[^>]*><svg(?:(?!<\/svg>).)*<\/svg><span>Orders already has a field named Status\.</,
   );
 });
 
@@ -129,7 +129,7 @@ test("a refused Choice list shows its choice problem under Choices", () => {
     refusalOn: "choices",
   });
   expect(html).toMatch(
-    /id="entry-choices"[^>]*aria-invalid="true"[^>]*\/>(?:(?!<input)[\s\S])*role="alert"[^>]*>Add at least one choice\.</,
+    /id="entry-choices"[^>]*aria-invalid="true"[^>]*\/>(?:(?!<input)[\s\S])*role="alert"[^>]*><svg(?:(?!<\/svg>).)*<\/svg><span>Add at least one choice\.</,
   );
   expect(html).not.toMatch(
     /aria-label="Field name"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*aria-label="Field name"/,

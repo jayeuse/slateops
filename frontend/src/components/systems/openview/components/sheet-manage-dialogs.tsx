@@ -5,6 +5,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -125,13 +126,7 @@ export function SheetRenameDialog({ sheet, onClose, onGone }: Props) {
               onChange={(event) => setName(event.target.value)}
             />
             {error ? (
-              <p
-                id={`${id}-error`}
-                role="alert"
-                className="text-danger-text text-sm"
-              >
-                {error}
-              </p>
+              <FieldErrorText id={`${id}-error`}>{error}</FieldErrorText>
             ) : null}
           </div>
           <DialogFooter>

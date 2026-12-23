@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useId, type MouseEvent, type ReactNode } from "react";
 import { Building2, Check, Lock, Network } from "lucide-react";
 import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { FieldErrorText } from "@/components/ui/field";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -410,13 +411,9 @@ export function ChannelScopeChoice({
             />
           )}
           {departmentError && (
-            <p
-              id={departmentErrorId}
-              role="alert"
-              className="text-destructive -mt-2 text-sm"
-            >
+            <FieldErrorText id={departmentErrorId} className="-mt-2">
               {departmentError}
-            </p>
+            </FieldErrorText>
           )}
         </>
       )}
@@ -517,11 +514,7 @@ export function CategoryDepartmentChoice({
       {status === "error" && (
         <DepartmentsLoadError retry={retry} reference={reference} />
       )}
-      {error && (
-        <p id={errorId} role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldErrorText id={errorId}>{error}</FieldErrorText>}
     </div>
   );
 }

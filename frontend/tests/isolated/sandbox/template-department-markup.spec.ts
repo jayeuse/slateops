@@ -38,7 +38,12 @@ function dialog(patch: Partial<TemplateDepartmentFormProps> = {}): string {
 function nameDescription(html: string): string | null {
   const ids = /id="template-name"[^>]*aria-describedby="([^"]+)"/.exec(html);
   if (!ids) return null;
-  return new RegExp(`id="${ids[1]}"[^>]*>([^<]*)<`).exec(html)?.[1] ?? null;
+  // A field error starts with its icon; the sentence is the first text.
+  return (
+    new RegExp(`id="${ids[1]}"[^>]*>(?:<svg.*?</svg><span>)?([^<]*)<`).exec(
+      html,
+    )?.[1] ?? null
+  );
 }
 
 // FAST-7: one grouped choice on the left, the chosen department on the right.

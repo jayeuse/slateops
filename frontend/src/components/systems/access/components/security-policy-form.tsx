@@ -9,7 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldErrorText,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -528,15 +533,9 @@ export function SecurityPolicyForm({
                 </ul>
               ) : null}
               {errors.ips ? (
-                <p
-                  role="alert"
-                  className={cn(
-                    "text-destructive text-sm",
-                    fieldColumnClassName,
-                  )}
-                >
+                <FieldErrorText className={fieldColumnClassName}>
                   {errors.ips}
-                </p>
+                </FieldErrorText>
               ) : null}
               <Field
                 data-invalid={Boolean(errors.ipEntry)}

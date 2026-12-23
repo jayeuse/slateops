@@ -32,6 +32,7 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
+  FieldErrorText,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -940,12 +941,9 @@ export function ReportRecipeEditor({
                                   </div>
                                   {unavailableChoiceCount > 0 ? (
                                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                                      <p
-                                        role="alert"
-                                        className="text-destructive text-sm"
-                                      >
+                                      <FieldErrorText>
                                         Some selected options are unavailable.
-                                      </p>
+                                      </FieldErrorText>
                                       <Button
                                         type="button"
                                         variant="ghost"

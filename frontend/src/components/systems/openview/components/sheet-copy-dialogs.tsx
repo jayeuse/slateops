@@ -22,7 +22,7 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -123,9 +123,9 @@ function NameField({
         onChange={(event) => onChange(event.target.value)}
       />
       {missing ? (
-        <p id={`${id}-missing`} className="text-destructive text-sm">
+        <FieldErrorText id={`${id}-missing`} quiet>
           Enter a name.
-        </p>
+        </FieldErrorText>
       ) : null}
     </Field>
   );

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, FieldErrorText } from "@/components/ui/field";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -309,13 +309,9 @@ export function AuditToolbar({
         />
       </Field>
       {dateRangeError ? (
-        <p
-          id={`${id}-range-error`}
-          role="alert"
-          className="text-destructive text-sm md:col-start-2"
-        >
+        <FieldErrorText id={`${id}-range-error`} className="md:col-start-2">
           {dateRangeError}
-        </p>
+        </FieldErrorText>
       ) : null}
       <ReferenceFilter
         id={id}

@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { MousePointerClick } from "lucide-react";
 
+import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -26,11 +27,7 @@ import { getRulePresets, type RulePresetId } from "../domain/rule-presets";
 import { draftWithWhenField } from "../domain/rule-simple";
 import { timeBasedFieldIds } from "../domain/rule-words";
 import { BuilderBlock, MoreOptions, StartOverButton } from "./builder-blocks";
-import {
-  ConditionRows,
-  ConditionValueInput,
-  FieldInlineAlert,
-} from "./condition-rows";
+import { ConditionRows, ConditionValueInput } from "./condition-rows";
 import type { RuleEditorBodyProps } from "./rule-editor";
 import { RuleActionsBlock } from "./rule-actions-block";
 import { RuleWhenTime } from "./rule-when-time";
@@ -309,7 +306,7 @@ export function RuleSimpleBody(
             ) : null}
           </div>
           {whenFieldError ? (
-            <FieldInlineAlert message={whenFieldError} />
+            <FieldErrorText>{whenFieldError}</FieldErrorText>
           ) : null}
 
           {draft.whenKind === "threshold-crossed" && watched && limit ? (
@@ -360,7 +357,7 @@ export function RuleSimpleBody(
             </div>
           ) : null}
           {whenConditionError ? (
-            <FieldInlineAlert message={whenConditionError} />
+            <FieldErrorText>{whenConditionError}</FieldErrorText>
           ) : null}
 
           {draft.whenKind === "date-reached" || isSchedule ? (
@@ -440,7 +437,7 @@ export function RuleSimpleBody(
               </div>
             )}
             {conditionsError && !showConditions ? (
-              <FieldInlineAlert message={conditionsError} />
+              <FieldErrorText>{conditionsError}</FieldErrorText>
             ) : null}
           </BuilderBlock>
         )}
@@ -491,8 +488,13 @@ export function RuleSimpleBody(
                 onDraftChange({ ...draft, name: event.target.value })
               }
               aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? `${id}-name-error` : undefined}
             />
-            {nameError ? <FieldInlineAlert message={nameError} /> : null}
+            {nameError ? (
+              <FieldErrorText id={`${id}-name-error`}>
+                {nameError}
+              </FieldErrorText>
+            ) : null}
           </div>
           <Toggle
             id={`${id}-enabled`}
@@ -533,7 +535,7 @@ export function RuleSimpleBody(
             </Button>
           </div>
         ) : null}
-        {formError ? <FieldInlineAlert message={formError} /> : null}
+        {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
       </div>
 
       <div className="order-1 max-xl:max-h-72 max-xl:overflow-y-auto xl:col-start-2 xl:row-start-1">

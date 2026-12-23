@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- An error under a field looks the same on every page: small red text with an icon. (#173)
 - The same "Try again" message for something that does not load is now also in Office, Comms, files, notifications and the Sandbox. (#172)
 - When something does not load, the message looks the same in Access, Manage, Boards, Settings and Profile, and its button always says "Try again". (#171)
 - Internal: the page fields of every list, and the filters in web addresses, use one shared definition. (#169)
