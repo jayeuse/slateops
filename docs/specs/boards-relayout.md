@@ -124,7 +124,7 @@ Findings BF-1 to BF-30 (Boards) and LF-1 to LF-5 (OpenView layouts) are in the f
 | BR80 | Every reader sees Kanban and Gantt; with no stages, managers see a setup state and others see "No stages yet". |
 | BR81 | Card activity reads the audit log, not a new table. |
 | BR82 | Board settings gains no Kanban or Gantt settings. |
-| BR83 | The OpenView record sheet is shared, not copied (`frontend/src/components/systems/shared/components/record-sheet.tsx`). |
+| BR83 | The OpenView record sheet is shared, not copied (`frontend/src/components/systems/openview/components/record-sheet.tsx`). |
 | D1 | (Owner, final review) Board groups save at once, with Undo on Remove. |
 | D2 | (Owner, final review) One set of level words: Read, Post, Manager. |
 

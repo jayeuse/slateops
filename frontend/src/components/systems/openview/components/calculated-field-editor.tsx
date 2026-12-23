@@ -23,7 +23,7 @@ import { SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { recordTitle } from "@/components/systems/shared/components/record-sheet";
+import { recordTitle } from "./record-sheet";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 import {

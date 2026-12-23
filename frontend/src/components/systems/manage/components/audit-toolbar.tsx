@@ -12,12 +12,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 
 import {
-  AccessToolbar,
+  ListToolbar,
   FilterRow,
   filterRowClassName,
   type FilterChip,
-} from "../../access/components/access-toolbar";
-import { ReferenceFilter } from "../../access/components/reference-filter";
+} from "../../shared/components/list-toolbar";
+import { ReferenceFilter } from "../../shared/components/reference-filter";
 import { Input } from "@/components/ui/input";
 import { auditKindLabel } from "../domain/audit-rules";
 import type {
@@ -199,7 +199,7 @@ export function AuditToolbar({
   );
 
   return (
-    <AccessToolbar
+    <ListToolbar
       searchLabel="Search activity"
       placeholder="Search people, records, or changes"
       searchMaxLength={100}
@@ -317,6 +317,6 @@ export function AuditToolbar({
         onApply={(reference) => onChange("reference", reference)}
         disabled={disabled}
       />
-    </AccessToolbar>
+    </ListToolbar>
   );
 }

@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/tooltip";
 
 import {
-  AccessToolbar,
+  ListToolbar,
   FilterSelect,
   type FilterChip,
-} from "../../access/components/access-toolbar";
+} from "../../shared/components/list-toolbar";
 import { JOB_KINDS, JOB_STATES, jobKindLabel } from "../domain/job-rules";
 
 const STATE_FILTERS = [
@@ -67,7 +67,7 @@ export function JobsToolbar({
   return (
     <div className="flex min-w-0 items-start gap-2">
       <div className="min-w-0 flex-1">
-        <AccessToolbar
+        <ListToolbar
           search={false}
           searchLabel="Jobs"
           chips={chips}
@@ -109,7 +109,7 @@ export function JobsToolbar({
             options={KIND_OPTIONS}
             onChange={(value) => onKindChange(value === "all" ? "" : value)}
           />
-        </AccessToolbar>
+        </ListToolbar>
       </div>
       <Tooltip>
         <TooltipTrigger

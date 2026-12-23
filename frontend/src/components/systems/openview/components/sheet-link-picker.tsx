@@ -15,7 +15,7 @@ import { ErrorReference } from "@/components/ui/error-reference";
 import { Input } from "@/components/ui/input";
 import { apiErrorReference } from "@/lib/api-errors";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
-import { recordTitle } from "@/components/systems/shared/components/record-sheet";
+import { recordTitle } from "./record-sheet";
 
 import {
   catalogFirstPageOptions,

@@ -6,7 +6,10 @@ import { LogOut, Monitor, Smartphone, UsersRound } from "lucide-react";
 import { type MouseEvent } from "react";
 import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { AccessToolbar, FilterSelect } from "./access-toolbar";
+import {
+  ListToolbar,
+  FilterSelect,
+} from "../../shared/components/list-toolbar";
 import { SessionsTableSkeleton } from "./table-skeleton";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -20,7 +23,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { tintRowClassName } from "./row-open-button";
+import { tintRowClassName } from "../../shared/components/row-open-button";
 import { sessionDetail, sessionDeviceWords } from "../helpers/security-policy";
 import type { PageResult } from "../../shared/helpers/page-collections";
 import {
@@ -277,7 +280,7 @@ export function SecurityPanel({
         </DisabledReason>
       </div>
 
-      <AccessToolbar
+      <ListToolbar
         searchLabel="Search sessions"
         placeholder="Person, device or browser"
         query={request.search}
@@ -319,7 +322,7 @@ export function SecurityPanel({
           ]}
           onChange={(device) => changeRequest({ device })}
         />
-      </AccessToolbar>
+      </ListToolbar>
 
       {sessions.status === "error" ? (
         <ReadError

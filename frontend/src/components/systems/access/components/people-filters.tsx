@@ -43,7 +43,11 @@ import {
   type DirectoryFilters,
   type DirectoryStatusFilter,
 } from "../helpers/people";
-import { FilterRow, FilterSelect, filterRowClassName } from "./access-toolbar";
+import {
+  FilterRow,
+  FilterSelect,
+  filterRowClassName,
+} from "../../shared/components/list-toolbar";
 
 type Change = (patch: Partial<DirectoryFilters>) => void;
 

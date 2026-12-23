@@ -28,7 +28,7 @@ import {
   FieldLabel,
   FieldErrorText,
 } from "@/components/ui/field";
-import { filterRowClassName } from "@/components/systems/access/components/access-toolbar";
+import { filterRowClassName } from "@/components/systems/shared/components/list-toolbar";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 

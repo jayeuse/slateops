@@ -24,7 +24,7 @@ import {
   type ApiErrorText,
 } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-import { tintRowClassName } from "@/components/systems/access/components/row-open-button";
+import { tintRowClassName } from "@/components/systems/shared/components/row-open-button";
 import {
   archiveOpenViewChart,
   chartArchiveUsage,

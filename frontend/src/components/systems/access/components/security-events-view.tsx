@@ -56,7 +56,10 @@ import {
   securityEventSentence,
   type PersonNames,
 } from "../helpers/security-event-sentences";
-import { openRowClassName, tintRowClassName } from "./row-open-button";
+import {
+  openRowClassName,
+  tintRowClassName,
+} from "../../shared/components/row-open-button";
 import {
   EventTime,
   OutcomeWord,

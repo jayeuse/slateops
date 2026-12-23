@@ -21,7 +21,7 @@ import {
   LiveRecordInspector,
   recordTitle,
   recordUpdatedDate,
-} from "@/components/systems/shared/components/record-sheet";
+} from "@/components/systems/openview/components/record-sheet";
 import { apiErrorReference } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { usePageFileDropGuard } from "@/lib/file-drop";

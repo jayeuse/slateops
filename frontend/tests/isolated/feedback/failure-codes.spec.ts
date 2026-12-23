@@ -8,7 +8,7 @@ import { pickerStatus } from "../../../src/components/systems/openview/component
 import { GroupChips } from "../../../src/components/systems/access/components/people-row-parts";
 import { TemplateDepartmentForm } from "../../../src/components/systems/sandbox/components/template-department-dialog";
 import { templateDepartmentGroups } from "../../../src/components/systems/sandbox/domain/template-merge";
-import { LiveRecordInspector } from "../../../src/components/systems/shared/components/record-sheet";
+import { LiveRecordInspector } from "../../../src/components/systems/openview/components/record-sheet";
 import { staticMarkup } from "../sandbox/static-markup";
 
 const requestId = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";

@@ -26,7 +26,7 @@ import {
   Columns3,
   MoreHorizontal,
 } from "lucide-react";
-import { AccessToolbar } from "@/components/systems/access/components/access-toolbar";
+import { ListToolbar } from "@/components/systems/shared/components/list-toolbar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -53,7 +53,7 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
   const noop = () => {};
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <AccessToolbar
+      <ListToolbar
         searchLabel="Search"
         searchId="openview-search"
         placeholder="Search"
@@ -82,7 +82,7 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
         }
       >
         {null}
-      </AccessToolbar>
+      </ListToolbar>
       <Card
         aria-label="Record results"
         className="min-w-0 self-auto overflow-hidden p-0"
