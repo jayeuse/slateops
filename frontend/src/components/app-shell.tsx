@@ -594,7 +594,7 @@ export function AppShell({
                     type="button"
                     variant="ghost"
                     className="size-11 shrink-0"
-                    aria-label="Retry logo"
+                    aria-label="Try again: logo"
                     onClick={retryLogo}
                   >
                     <RotateCcw aria-hidden="true" className="size-4" />
@@ -785,13 +785,13 @@ function AppSidebarHeader({
           type="button"
           variant="ghost"
           className="min-h-11 xl:min-h-8"
-          aria-label="Retry logo"
+          aria-label="Try again: logo"
           onClick={onRetry}
         >
           {collapsed ? (
             <RotateCcw aria-hidden="true" className="size-4" />
           ) : (
-            "Retry logo"
+            "Try again"
           )}
         </Button>
       ) : null}

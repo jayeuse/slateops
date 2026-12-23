@@ -144,7 +144,7 @@ function SessionVerificationMessage({
       {(unavailable || draftCleanupFailed) && (
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <Button className="min-h-11" onClick={onRetry} type="button">
-            {unavailable ? "Retry" : "Check again"}
+            {unavailable ? "Try again" : "Check again"}
           </Button>
           {onSignOut && (
             <Button
