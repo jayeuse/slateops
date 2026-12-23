@@ -151,7 +151,7 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
                   className={control}
                   onClick={state.retry}
                 >
-                  Retry
+                  Try again
                 </Button>
               </div>
             ) : state.kind === "loading" ? (

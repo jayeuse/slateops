@@ -4,7 +4,7 @@ import { formatDateTime } from "../helpers/people";
 
 import { LogOut, Monitor, Smartphone, UsersRound } from "lucide-react";
 import { type MouseEvent, type ReactNode } from "react";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { AccessToolbar, FilterSelect } from "./access-toolbar";
 import { SessionsTableSkeleton } from "./table-skeleton";
@@ -110,7 +110,7 @@ export function SecurityPanel({
       ? null
       : sessions.status === "loading"
         ? "Loading sessions…"
-        : "Retry sessions first.";
+        : "Load the sessions again first.";
   const page: PageResult<AccessAdminSession> | undefined = response
     ? {
         kind: "page",
@@ -347,16 +347,11 @@ export function SecurityPanel({
       </AccessToolbar>
 
       {sessions.status === "error" ? (
-        <Alert
-          role="alert"
-          variant="destructive"
+        <ReadError
+          message={sessions.message}
           reference={sessions.reference}
-        >
-          <p>{sessions.message}</p>
-          <Button type="button" variant="outline" onClick={onRetry}>
-            Retry sessions
-          </Button>
-        </Alert>
+          onRetry={onRetry}
+        />
       ) : null}
       <LoadingRegion
         loading={sessions.status === "loading"}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { PersonCardPopover } from "@/components/person-card";
 import { Button } from "@/components/ui/button";
@@ -162,17 +163,11 @@ function PostHistoryContent({
     );
   if (revisions.status === "error")
     return (
-      <Alert variant="destructive" reference={revisions.reference}>
-        <p>{revisions.error}</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-3 min-h-11"
-          onClick={() => setRetryKey((value) => value + 1)}
-        >
-          Retry
-        </Button>
-      </Alert>
+      <ReadError
+        message={revisions.error}
+        reference={revisions.reference}
+        onRetry={() => setRetryKey((value) => value + 1)}
+      />
     );
   if (items.length === 0)
     return (

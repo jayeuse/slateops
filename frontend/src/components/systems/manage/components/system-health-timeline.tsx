@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleGauge, CircleX } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 
-import { Button } from "@/components/ui/button";
-import { ErrorReference } from "@/components/ui/error-reference";
+import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { ApiError } from "@/lib/api";
@@ -132,9 +131,6 @@ export function SystemHealthTimeline() {
   );
 }
 
-const errorBlockClassName =
-  "flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-3";
-
 /** The timeline for one state (D15.1 to D15.8). */
 export function TimelineView({
   state,
@@ -174,20 +170,11 @@ export function TimelineView({
         skeleton={<TimelineRowsSkeleton />}
       >
         {state.kind === "error" ? (
-          <div className={errorBlockClassName}>
-            <p role="alert" className="text-destructive mr-auto text-sm">
-              The last 30 days could not be loaded.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 xl:min-h-8"
-              onClick={onRetry}
-            >
-              Retry
-            </Button>
-            <ErrorReference id={state.reference} className="basis-full" />
-          </div>
+          <ReadError
+            message="The last 30 days could not be loaded."
+            reference={state.reference}
+            onRetry={onRetry}
+          />
         ) : state.kind === "rows" && state.rows.length === 0 ? (
           <span className="text-muted-foreground flex min-h-11 items-center text-sm">
             {state.empty}
@@ -209,20 +196,11 @@ export function TimelineView({
         ) : null}
       </LoadingRegion>
       {typeof page === "object" ? (
-        <div className={errorBlockClassName}>
-          <p role="alert" className="text-destructive mr-auto text-sm">
-            Older periods could not be loaded.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            onClick={() => onPage(wanted)}
-          >
-            Retry
-          </Button>
-          <ErrorReference id={page.failed} className="basis-full" />
-        </div>
+        <ReadError
+          message="Older periods could not be loaded."
+          reference={page.failed}
+          onRetry={() => onPage(wanted)}
+        />
       ) : null}
       {pager && (pager.pageCount > 1 || pager.hasMore) ? (
         <PaginationControls

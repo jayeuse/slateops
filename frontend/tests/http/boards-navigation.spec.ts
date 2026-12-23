@@ -90,7 +90,7 @@ test("legacy sample Board URL cannot reveal browser-local Board content", async 
   await expect(
     main.getByRole("link", { name: "Go to Company board" }),
   ).toHaveAttribute("href", "/boards");
-  await expect(main.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(main.locator(".animate-pulse")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Organization board" }),
@@ -109,7 +109,7 @@ test("Board content sections stay on the authorized UUID and fail closed when co
   await expect(page.getByRole("heading", { name: board.name })).toBeVisible();
   await expect(
     page.getByText(
-      "No events are shown. Retry or ask a board manager to check your access.",
+      "No events are shown. Try again, or ask a board manager to check your access.",
     ),
   ).toBeVisible();
   await expect(page.getByText("Manager-visible event")).toHaveCount(0);
@@ -768,7 +768,7 @@ test("a refused board offers only the Company board; a failed read offers Retry"
   await expect(
     main.getByRole("link", { name: "Go to Company board" }),
   ).toHaveAttribute("href", "/boards");
-  await expect(main.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Try again" })).toHaveCount(0);
 
   // A temporary failure is not a refusal: Retry reads the board again.
   let failures = 1;
@@ -785,7 +785,7 @@ test("a refused board offers only the Company board; a failed read offers Retry"
   await expect(
     main.getByText("This board is not available.", { exact: true }),
   ).toHaveCount(0);
-  await main.getByRole("button", { name: "Retry" }).click();
+  await main.getByRole("button", { name: "Try again" }).click();
   await expect(
     page.getByRole("heading", {
       level: 1,

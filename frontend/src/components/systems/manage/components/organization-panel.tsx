@@ -4,6 +4,7 @@ import { ArrowRight, Layers, UserRound } from "lucide-react";
 
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
@@ -125,30 +126,20 @@ export function OrganizationPanel({
   return (
     <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:flex-1">
       {workspaceLoadFailed ? (
-        <Alert
-          role="alert"
-          variant="destructive"
-          reference={workspaceLoadReference}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p>The organization settings could not be loaded.</p>
+        <ReadError
+          message={
+            <>
+              The organization settings could not be loaded.
               {workspace ? (
-                <p className="text-muted-foreground text-sm">
+                <span className="text-muted-foreground block">
                   Your last loaded settings are still shown.
-                </p>
+                </span>
               ) : null}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={onRetryWorkspace}
-            >
-              Retry organization settings
-            </Button>
-          </div>
-        </Alert>
+            </>
+          }
+          reference={workspaceLoadReference}
+          onRetry={onRetryWorkspace}
+        />
       ) : null}
       {staleRevision ? (
         <Alert variant="destructive">
@@ -328,8 +319,9 @@ function OrganizationPreview({
             variant="outline"
             className="min-h-11 w-fit"
             onClick={logo.onRetryImage}
+            aria-label="Try again: logo"
           >
-            Retry logo
+            Try again
           </Button>
         ) : null}
         <dl className="divide-border divide-y">

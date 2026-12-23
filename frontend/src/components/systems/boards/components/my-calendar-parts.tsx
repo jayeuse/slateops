@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { CalendarSource } from "../adapters/board-calendar-sources-api";
@@ -120,19 +120,11 @@ export function MyLaterWindow({
   const items = shownItems(data.items, { hidden, show, viewerId, search });
   if (data.eventsError)
     return (
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-        <span role="alert" className="text-danger-text">
-          Later events could not be loaded.
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 xl:min-h-8"
-          onClick={() => data.retry("events")}
-        >
-          Retry later events
-        </Button>
-      </div>
+      <ReadError
+        message="Later events could not be loaded."
+        className="m-3"
+        onRetry={() => data.retry("events")}
+      />
     );
   if (!data.eventsReady)
     return (

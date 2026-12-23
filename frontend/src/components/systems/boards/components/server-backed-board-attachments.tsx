@@ -2,6 +2,7 @@
 
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { ApiContractError, ApiError, apiContractError } from "@/lib/api";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
@@ -500,23 +501,11 @@ export function ServerBoardAttachments(props: Props) {
             </p>
           ) : null}
           {listStatus === "error" ? (
-            <Alert
-              variant="destructive"
-              className="flex flex-wrap items-center gap-2"
+            <ReadError
+              message="Attachments are unavailable for this content."
               reference={listReference}
-            >
-              <p className="text-sm">
-                Attachments are unavailable for this content.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => setListRevision((value) => value + 1)}
-              >
-                Retry
-              </Button>
-            </Alert>
+              onRetry={() => setListRevision((value) => value + 1)}
+            />
           ) : null}
           {listStatus === "ready" && items.length === 0 ? (
             <p className="text-muted-foreground text-sm">No attachments yet.</p>

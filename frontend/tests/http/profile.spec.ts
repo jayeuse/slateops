@@ -443,7 +443,7 @@ test("Profile explains committed avatar cleanup 503 and never reserves or binds 
   ).toBeVisible();
   expect(api.people.get(profileUserA)?.avatar_file_id).toBe(avatarFileId);
   const count = api.writes.length;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(
     "Maya Chen",
   );
@@ -470,7 +470,7 @@ test("Profile refuses private avatar mime delivery without clearing the saved bi
   expect(api.writes).toEqual([]);
   expect(api.people.get(profileUserA)?.avatar_file_id).toBe(avatarFileId);
   api.avatarFault = null;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     page.getByRole("img", { name: "Your profile photo", exact: true }),
   ).toBeVisible();
@@ -534,7 +534,7 @@ test("Profile avatar refusal rechecks once and stays usable until explicit Retry
     expect(api.writes).toEqual([]);
     expect(api.people.get(profileUserA)?.avatar_file_id).toBe(avatarFileId);
     refused = false;
-    await alert.getByRole("button", { name: "Retry", exact: true }).click();
+    await alert.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(
       page.getByRole("img", { name: "Your profile photo", exact: true }),
     ).toBeVisible();
@@ -582,7 +582,7 @@ test("Profile uncertain upload preserves the existing photo and text draft witho
   ]);
   expect(api.people.get(profileUserA)?.avatar_file_id).toBe(profileUserB);
   api.uploadStatus = 200;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByLabel("Upload photo", { exact: true })).toBeEnabled();
   await expect(photo).toBeVisible();
   await expect(page.getByLabel("Phone", { exact: true })).toHaveValue(
@@ -755,7 +755,9 @@ test("Profile optional MFA unavailable status retries honestly and cancel remove
       dialog.getByRole("button", { name: "Set up authenticator", exact: true }),
     ).toHaveCount(0);
     mfa.statusFailure = 0;
-    await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "Try again", exact: true })
+      .click();
     await dialog
       .getByRole("button", { name: "Set up authenticator", exact: true })
       .click();

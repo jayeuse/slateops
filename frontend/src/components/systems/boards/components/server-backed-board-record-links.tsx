@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -324,16 +325,11 @@ export function ServerBoardRecordLinks(props: Props) {
       )}
       {listStatus === "loading" && <p role="status">Loading linked records…</p>}
       {listStatus === "error" && (
-        <Alert variant="destructive" reference={listReference}>
-          Record links could not be loaded.{" "}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setListReload((value) => value + 1)}
-          >
-            Retry
-          </Button>
-        </Alert>
+        <ReadError
+          message="Record links could not be loaded."
+          reference={listReference}
+          onRetry={() => setListReload((value) => value + 1)}
+        />
       )}
       {listStatus === "ready" &&
         (items.length === 0 ? (

@@ -197,10 +197,10 @@ function CalendarListItem({
             type="button"
             variant="ghost"
             className="text-danger-text h-auto min-h-11 px-1 text-xs underline xl:min-h-6"
-            aria-label={`Retry ${row.name}`}
+            aria-label={`Try again: ${row.name}`}
             onClick={() => actions.onRetry(row.id)}
           >
-            Retry
+            Try again
           </Button>
         </span>
       ) : status === "limited" ? (

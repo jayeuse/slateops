@@ -175,7 +175,7 @@ test("S4-C2: a failed older page keeps the rows and offers Retry with the refere
   });
   expect(markup).toContain(">Signed in<");
   expect(markup).toContain(">Older sign-in events could not be loaded.</p>");
-  expect(markup).toMatch(/<button[^>]*>Retry<\/button>/);
+  expect(markup).toMatch(/<button[^>]*>Try again<\/button>/);
   expect(markup).toContain(">2e1a0b2c</code>");
   expect(markup).not.toContain("Show older");
 });
@@ -192,7 +192,7 @@ test("S4-C2: the history says when it is empty, loading or failed", () => {
   expect(failed).toContain(
     ">Sign-in history could not be loaded. Try again.</p>",
   );
-  expect(failed).toMatch(/<button[^>]*>Retry sign-in history<\/button>/);
+  expect(failed).toMatch(/<button[^>]*>Try again<\/button>/);
   expect(failed).toContain(">2e1a0b2c</code>");
   // While the organization's date settings load, the time says so.
   expect(
@@ -210,6 +210,6 @@ test("S4-C2, D13 item 4: when the identity read fails, the history waits for the
   expect(markup).toContain(
     ">Your sign-in history shows when your sessions load.<",
   );
-  expect(markup).not.toMatch(/<ol|Show older|role="alert"|Retry/);
+  expect(markup).not.toMatch(/<ol|Show older|role="alert"|Try again/);
   expect(markup).not.toContain("Loading sign-in history");
 });

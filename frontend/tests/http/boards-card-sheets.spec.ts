@@ -435,7 +435,7 @@ test("an unknown card says it is not available, with no Retry; a locked card nev
   await expect(sheet).toContainText(
     "It may have been removed, or you may not have access.",
   );
-  await expect(sheet.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Close card" }).click();
   await expect(page).not.toHaveURL(/card=/);
   // A malformed id is the same answer: a Retry could never succeed.
@@ -443,7 +443,7 @@ test("an unknown card says it is not available, with no Retry; a locked card nev
   await expect(
     page.getByRole("dialog", { name: "This card is not available." }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await page.getByRole("button", { name: "Close card" }).click();
   await expect(page).not.toHaveURL(/card=/);
 

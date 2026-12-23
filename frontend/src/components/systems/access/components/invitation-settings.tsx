@@ -45,7 +45,7 @@ import { useAccessDraftRegistration } from "../state/draft-navigation";
 import { invitationSettingsDraftJournal } from "../state/form-drafts";
 import { ActionError } from "./editor-conflicts";
 import { TextField } from "./people-fields";
-import { ReadError } from "./read-error";
+import { ReadError } from "@/components/ui/read-error";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 
@@ -273,7 +273,7 @@ export function InvitationSettings({
       <ReadError
         message="The invitation settings could not be loaded."
         reference={apiErrorReference(settings.error)}
-        retry={() => void settings.refetch()}
+        onRetry={() => void settings.refetch()}
       />
     );
 

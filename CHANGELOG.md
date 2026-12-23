@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- When something does not load, the message looks the same in Access, Manage, Boards, Settings and Profile, and its button always says "Try again". (#171)
 - Internal: the page fields of every list, and the filters in web addresses, use one shared definition. (#169)
 - Internal: every file download, and every warning before a tab closes, uses one shared piece of code. (#168)
 - Every simple confirmation uses the shared modal, with the same small buttons on desktop. (#167)

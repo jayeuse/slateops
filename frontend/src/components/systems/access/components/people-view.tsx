@@ -71,7 +71,7 @@ import {
   catalogGroups,
 } from "../hooks/use-access-catalog";
 import { PersonPanel } from "./person-panel";
-import { ReadError } from "./read-error";
+import { ReadError } from "@/components/ui/read-error";
 import {
   DepartmentMarks,
   GroupChips,
@@ -411,7 +411,7 @@ export function PeopleView() {
         reference={apiErrorReference(
           users.isError ? users.error : catalog.error,
         )}
-        retry={() => {
+        onRetry={() => {
           if (users.isError) void users.refetch();
           if (catalogRequested && catalog.isError) void catalog.refetch();
         }}

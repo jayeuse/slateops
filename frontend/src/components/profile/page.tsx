@@ -4,6 +4,7 @@ import { Suspense, useEffect, type ReactNode } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UserCog } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -71,22 +72,12 @@ function ProfileContent() {
     );
   if (view.status === "failed")
     return (
-      <Alert
-        variant="destructive"
-        className="flex flex-wrap items-center gap-3"
+      <ReadError
+        message="This profile could not load."
         reference={view.reference}
-      >
-        <p className="mr-auto">This profile could not load.</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 xl:min-h-8"
-          disabled={view.retrying}
-          onClick={view.retry}
-        >
-          Retry
-        </Button>
-      </Alert>
+        retrying={view.retrying}
+        onRetry={view.retry}
+      />
     );
   return (
     <ProfileFrame>

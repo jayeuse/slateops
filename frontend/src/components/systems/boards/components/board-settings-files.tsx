@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import type { WorkspaceRegion } from "@/lib/date-time";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { AlertDialogFooter } from "@/components/ui/alert-dialog";
@@ -122,21 +123,11 @@ export function BoardUnattachedFiles({
             </p>
           ) : null}
           {error ? (
-            <div
-              role="alert"
-              className="text-danger-text flex flex-wrap items-center gap-2 text-sm"
-            >
-              <span>{error}</span>
-              <Button
-                type="button"
-                variant="outline"
-                className={control}
-                onClick={onRetry}
-              >
-                Retry file list
-              </Button>
-              <ErrorReference id={errorReference} className="basis-full" />
-            </div>
+            <ReadError
+              message={error}
+              reference={errorReference}
+              onRetry={onRetry}
+            />
           ) : null}
           {page ? (
             <>

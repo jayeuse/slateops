@@ -545,7 +545,7 @@ test("the list offers a retry after a failed load and explains a refusal", async
     page.getByRole("alert").filter({ hasText: "Groups could not be loaded" }),
   );
   fail = false;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByText("2 groups")).toBeVisible();
 
   api.on("GET", "/api/access/groups", (route) =>

@@ -226,7 +226,7 @@ test("a first load and a retriable failure show status without drafts", () => {
     error: "Draft posts are unavailable.",
   });
   expect(failed).toContain("Draft posts are unavailable.");
-  expect(failed).toContain("Retry");
+  expect(failed).toContain("Try again");
   expect(failed).not.toContain("Private change");
 });
 

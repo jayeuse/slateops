@@ -40,10 +40,10 @@ Counts are places / files in `frontend/src`, from searches on the PR #163 branch
 | F3 | Read error with Retry | about 100 / 70, of which 77 / 58 fit one owner | `ui/read-error.tsx`, moved from Access | Low | 4, 5 |
 | F4 | Field error text under a control | four forms: `FieldError` 22 / 15, `FieldInlineAlert` 41 / 10, red text by hand about 88 / 53, `role="alert"` paragraphs 9 / 6 | `ui/field.tsx`, with the look in Q7 | Medium | 7 |
 | F5 | Settings row, row note, row error, save footer | 2 copies of each (Settings, Manage) | `ui/settings-row.tsx`, `ui/save-footer.tsx` | Low | 6 |
-| F6 | Page fields of a list response (`has_more`, …) | 37 / 31 | `lib/list-pagination.ts` | Low | 8 |
-| F7 | Query string builder | 12 / 12 (11 `queryString`, 1 `queryPath`) | `lib/api.ts` | Low | 8 |
-| F8 | "Save this file" (create link, click, release) | 14 / 14 | `lib/download.ts` | Low | 9 |
-| F9 | Warning before the tab closes | 9 / 9 | `useBeforeUnload` in `workspace-navigation-guard.tsx` | Low | 9 |
+| F6 | Page fields of a list response (`has_more`, …) | 37 / 31 | `lib/list-pagination-schema.ts` | Low | 8 |
+| F7 | Query string builder | 12 / 12 (11 `queryString`, 1 `queryPath`) | `lib/query-string.ts` | Low | 8 |
+| F8 | "Save this file" (create link, click, release) | 14 / 14 | `lib/save-file.ts` | Low | 9 |
+| F9 | Warning before the tab closes | 9 / 9 | `components/use-before-unload.ts` | Low | 9 |
 | F10 | Unused exports | 23 | none: delete | Low | 1 |
 | F11 | Toolbar and row parts that live in Access but serve 3 other systems | 14 importing files outside Access | `systems/shared/components/` | Low | 10 |
 | F12 | `shared` imports OpenView, and OpenView imports `shared` | 1 file (`record-sheet.tsx`) | `openview/components/` | Low | 10 |

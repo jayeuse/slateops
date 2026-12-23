@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, ShieldCheck } from "lucide-react";
 
 import { DepartmentMark } from "@/components/sandbox/department-mark";
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,6 @@ import type { AccessUser, AccessUserAccess } from "../state/api";
 import { AccessLevelBadge } from "./access-level-badge";
 import { AddAccessForm } from "./add-access-form";
 import { useDepartmentOrder } from "./people-row-parts";
-import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 
 // A person's effective access: per department and module, the level and the
@@ -230,29 +230,21 @@ export function PersonAccess({ person }: { person: AccessUser }) {
           Deleted people have no access. Restore this person to see it again.
         </p>
       ) : failed ? (
-        <div role="alert" className="space-y-3 rounded-lg border p-4">
-          <p className="text-sm">Access could not be loaded.</p>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => {
-              if (access.isError) void access.refetch();
-              if (departments.error) void departments.retry();
-              if (modules.error) void modules.retry();
-            }}
-          >
-            Retry
-          </Button>
-          <ErrorReference
-            id={
-              access.isError
-                ? apiErrorReference(access.error)
-                : departments.error
-                  ? departments.reference
-                  : modules.reference
-            }
-          />
-        </div>
+        <ReadError
+          message="Access could not be loaded."
+          reference={
+            access.isError
+              ? apiErrorReference(access.error)
+              : departments.error
+                ? departments.reference
+                : modules.reference
+          }
+          onRetry={() => {
+            if (access.isError) void access.refetch();
+            if (departments.error) void departments.retry();
+            if (modules.error) void modules.retry();
+          }}
+        />
       ) : (
         <LoadingRegion
           loading={loading}

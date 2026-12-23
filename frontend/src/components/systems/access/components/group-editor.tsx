@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
@@ -728,21 +729,11 @@ export function GroupEditor({
           </p>
         ) : null}
         {section === "members" && peopleSearch.error ? (
-          <Alert
-            variant="destructive"
-            className="space-y-3"
+          <ReadError
+            message={peopleSearch.error}
             reference={peopleSearch.reference}
-          >
-            <p>{peopleSearch.error}</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => void peopleSearch.retry()}
-            >
-              Retry member names
-            </Button>
-          </Alert>
+            onRetry={() => void peopleSearch.retry()}
+          />
         ) : null}
         <UncertainDraftWarning
           subject="group"

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, ShieldCheck } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -312,20 +313,15 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
         </div>
       </div>
       {query.isError ? (
-        <Alert variant="destructive" reference={apiErrorReference(query.error)}>
-          <p>
-            {data
+        <ReadError
+          message={
+            data
               ? "Security could not be reloaded. The details below may be out of date."
-              : "Security could not be loaded."}
-          </p>
-          <Button
-            className="mt-3 min-h-11 w-fit"
-            variant="outline"
-            onClick={() => void refresh()}
-          >
-            Retry security
-          </Button>
-        </Alert>
+              : "Security could not be loaded."
+          }
+          reference={apiErrorReference(query.error)}
+          onRetry={() => void refresh()}
+        />
       ) : null}
       {!data ? (
         query.isError ? null : (

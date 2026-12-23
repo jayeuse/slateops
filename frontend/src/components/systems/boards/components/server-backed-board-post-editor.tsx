@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Plus, Upload } from "lucide-react";
+import { ReadError } from "@/components/ui/read-error";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -185,27 +186,15 @@ export function ServerBoardPostEditorDisplay({
   if (!view.canEdit || !view.form) {
     if (view.regionFailed || view.status === "error")
       return (
-        <Alert
-          variant="destructive"
-          className="flex flex-wrap items-center gap-3"
-          // A failed region read has its reference in the page's Regional
-          // settings alert: one reference for each failed request (D1.4).
-          reference={view.regionFailed ? undefined : view.errorReference}
-        >
-          <span>
-            {view.regionFailed
+        <ReadError
+          message={
+            view.regionFailed
               ? "Regional settings could not be loaded."
-              : (view.error ?? "Posts could not be loaded.")}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            onClick={onRetry}
-          >
-            Retry
-          </Button>
-        </Alert>
+              : (view.error ?? "Posts could not be loaded.")
+          }
+          reference={view.regionFailed ? undefined : view.errorReference}
+          onRetry={onRetry}
+        />
       );
     return (
       <p role="status" className="text-muted-foreground text-sm">

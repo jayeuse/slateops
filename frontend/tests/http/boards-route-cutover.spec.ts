@@ -591,7 +591,8 @@ test.describe("Boards workspace regional activity", () => {
     today = "2026-09-27";
     await refresh();
     const retry = page.getByRole("button", {
-      name: "Retry date",
+      name: "Try again",
+      description: /today’s date/i,
       exact: true,
     });
     await expect(retry).toBeVisible();
@@ -1399,7 +1400,7 @@ test("an author links a Record using its off-page title field without crawling t
   await expect(links).not.toContainText("Private failure canary");
   expect(submitted).toBeNull();
   listUnavailable = false;
-  await links.getByRole("button", { name: "Retry", exact: true }).click();
+  await links.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     links.getByText("No linked records.", { exact: true }),
   ).toBeVisible();

@@ -643,7 +643,7 @@ test("a published post's pane shows its files as downloads only", async ({
   ).toHaveCount(0);
   expect(api.mutations).toEqual([]);
   listUnavailable = false;
-  await panel.getByRole("button", { name: "Retry", exact: true }).click();
+  await panel.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     panel.getByRole("button", { name: "Download Fire drill route.pdf" }),
   ).toBeVisible();

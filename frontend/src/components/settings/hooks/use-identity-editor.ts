@@ -54,7 +54,7 @@ export const identityLabels: Record<IdentityField, string> = {
 };
 
 const PHOTO_UNCERTAIN =
-  "The photo may not have saved. Retry to check which photo is saved.";
+  "The photo may not have saved. Try again to check which photo is saved.";
 
 /**
  * The Identity editor of Account settings (PD10): one owner for the draft,

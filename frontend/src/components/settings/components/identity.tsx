@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,28 +35,16 @@ export function IdentitySection({
   return (
     <SettingsSection id="identity" title="Identity">
       {editor.loadError || (editor.retryable && editor.photoError) ? (
-        <Alert
+        <ReadError
           key="identity-error"
-          role="alert"
-          variant="destructive"
-          className="flex flex-wrap items-center gap-3"
+          message={editor.loadError || editor.photoError}
           reference={
             editor.loadError ? editor.loadReference : editor.photoReference
           }
-        >
-          <p className="mr-auto min-w-0">
-            {editor.loadError || editor.photoError}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 xl:min-h-8"
-            disabled={editor.pending || editor.retrying}
-            onClick={editor.retry}
-          >
-            Retry
-          </Button>
-        </Alert>
+          retrying={editor.retrying}
+          disabled={editor.pending}
+          onRetry={editor.retry}
+        />
       ) : null}
       <LoadingRegion
         key="identity-region"

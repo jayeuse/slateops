@@ -554,7 +554,7 @@ for (const fault of [403, 503, "malformed"] as const) {
       contact_email: "recovered@example.test",
     };
     await contact(page)
-      .getByRole("button", { name: "Retry", exact: true })
+      .getByRole("button", { name: "Try again", exact: true })
       .click();
     await expect(contact(page)).toContainText("recovered@example.test");
     await expect(contact(page).getByRole("alert")).toHaveCount(0);

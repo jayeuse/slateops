@@ -220,9 +220,7 @@ test("unavailable and malformed status stay unavailable until a fresh Retry", as
   ).toHaveCount(0);
   await expect(sheet).not.toContainText("Private provider routing detail");
   valid = true;
-  await sheet
-    .getByRole("button", { name: "Retry security", exact: true })
-    .click();
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(
     sheet.getByText("Two-step verification: On", { exact: true }),
   ).toBeVisible();

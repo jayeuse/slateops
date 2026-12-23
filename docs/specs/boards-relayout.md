@@ -65,7 +65,7 @@ Findings BF-1 to BF-30 (Boards) and LF-1 to LF-5 (OpenView layouts) are in the f
 | BR21 | The event editor in the shared dialog frame, opening on Title. |
 | BR22 | My calendar at `section=my-calendar` over every active board the person reads. |
 | BR23 | Revised by BR53. |
-| BR24 | A board whose events fail shows "not loaded · Retry" in the calendar list; the rest still show. |
+| BR24 | A board whose events fail shows "not loaded · Try again" in the calendar list; the rest still show. |
 | BR25 | New event from My calendar (BR35). |
 | BR26 | Board settings is one sheet: Details · Access · Activity. |
 | BR27 | Details: label-left rows; a department board's name is read-only; Archive asks once; Restore is neutral. |

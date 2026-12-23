@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -208,7 +208,7 @@ export function ServerBackedBoardGroups({
               setAdding({ groupId: "", level: "read" });
             }
             setChoicesError(
-              "Group choices could not be loaded. Retry.",
+              "Group choices could not be loaded. Try again.",
               failure,
             );
             setChoicesLoading(false);
@@ -374,17 +374,11 @@ export function ServerBackedBoardGroups({
       </div>
       {state.status === "loading" && !rereading && <BoardGroupsSkeleton />}
       {state.status === "error" && (
-        <Alert variant="destructive" reference={state.reference}>
-          <p>{state.error}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(control, "mt-3")}
-            onClick={() => setReloadKey((value) => value + 1)}
-          >
-            Retry
-          </Button>
-        </Alert>
+        <ReadError
+          message={state.error}
+          reference={state.reference}
+          onRetry={() => setReloadKey((value) => value + 1)}
+        />
       )}
       {saved && (
         <>

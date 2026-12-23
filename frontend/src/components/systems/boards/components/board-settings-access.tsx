@@ -2,8 +2,7 @@
 
 import { useId } from "react";
 import Link from "next/link";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { SearchSelect } from "@/components/ui/search-select";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
@@ -14,7 +13,6 @@ import { useBoardCheckPerson } from "../hooks/use-board-check-person";
 import { BoardLevelChip } from "./board-page-header";
 import { ServerBackedBoardGroups } from "./server-backed-board-groups";
 
-const control = "min-h-11 xl:min-h-8";
 const ACCESS_GROUPS_HREF = "/access?view=groups";
 const linkClass =
   "text-action-text focus-visible:outline-ring rounded-sm underline underline-offset-4 focus-visible:outline-2";
@@ -135,21 +133,11 @@ function CheckPerson({
               : ""}
           </p>
           {check.selected && check.preview.status === "error" ? (
-            <Alert
-              variant="destructive"
-              className="flex flex-wrap items-center justify-between gap-2"
+            <ReadError
+              message={check.preview.error}
               reference={check.preview.reference}
-            >
-              <span>{check.preview.error}</span>
-              <Button
-                type="button"
-                variant="outline"
-                className={control}
-                onClick={check.retryPreview}
-              >
-                Retry
-              </Button>
-            </Alert>
+              onRetry={check.retryPreview}
+            />
           ) : null}
           {check.selected && result && shown ? (
             <dl

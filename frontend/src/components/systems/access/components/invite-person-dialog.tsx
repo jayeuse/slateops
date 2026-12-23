@@ -12,6 +12,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Send, X } from "lucide-react";
 
+import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -67,7 +68,6 @@ import { Input } from "@/components/ui/input";
 import { ActionError } from "./editor-conflicts";
 import { SelectField, TextField } from "./people-fields";
 import { useErrorText } from "@/lib/use-error-text";
-import { ErrorReference } from "@/components/ui/error-reference";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
 import { emailSetupStatusOptions } from "@/components/systems/manage/adapters/manage-queries";
@@ -593,18 +593,11 @@ export function InvitePersonDialog({
                   <p role="status">Loading groups…</p>
                 ) : null}
                 {groupSearch.error ? (
-                  <div role="alert">
-                    <p>{groupSearch.error}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11"
-                      onClick={() => void groupSearch.retry()}
-                    >
-                      Retry groups
-                    </Button>
-                    <ErrorReference id={groupSearch.reference} />
-                  </div>
+                  <ReadError
+                    message={groupSearch.error}
+                    reference={groupSearch.reference}
+                    onRetry={() => void groupSearch.retry()}
+                  />
                 ) : null}
                 {groupSearch.hasMore ? (
                   <Button

@@ -304,11 +304,12 @@ export function PersonGroups({
           className="min-h-11"
           disabled={membership.recovering}
           onClick={() => void membership.retry()}
+          aria-label="Try again: groups"
         >
-          Retry groups
+          Try again
         </Button>
       ) : null}
-      {/* The reference is the last part of the error, after Retry (D1.4). */}
+      {/* The reference is the last part of the error, after its button (D1.4). */}
       {membership?.error ? (
         <ErrorReference id={membership.reference} className="mt-0" />
       ) : null}
