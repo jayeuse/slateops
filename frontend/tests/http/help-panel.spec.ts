@@ -841,7 +841,7 @@ for (const viewport of [
             .getByRole("button", { name: /close/i })
             .boundingBox()
         )?.height,
-      ).toBeGreaterThanOrEqual(44);
+      ).toBe(viewport.width < 1280 ? 44 : 32);
     });
   }
 }

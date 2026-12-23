@@ -49,6 +49,13 @@
       "added": "2026-12-12",
       "expires": "2026-12-26",
       "reason": "First CI attempt sent 'Lina Ford20000' and 23000 in the first write: the Employee and Salary inputs kept a typed value and the fill appended to it; the retry passed. The PR changes no record-editing code and not this spec. Find the race in the sheet's edit form and remove this entry."
+    },
+    {
+      "test": "http/platform-report-notifications.spec.ts › cached inbox revisits retain the authorized page while a refresh is held",
+      "owner": "Claude (found on PR #183)",
+      "added": "2026-12-23",
+      "expires": "2027-01-06",
+      "reason": "First CI attempt stayed on the Search page after the click on 'View all'; the retry passed. The trace shows the click reached the link and focused it, but no navigation followed and the popover stayed open. The PR changes only the height of the bell and of 'Mark all as read', not the link or the navigation guard. Find why GuardedWorkspaceLink ignored the click and remove this entry."
     }
   ]
 }
