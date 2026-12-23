@@ -2,18 +2,8 @@
 
 import { useId, type ReactNode } from "react";
 
+import { rowGrid } from "@/components/ui/settings-row";
 import { cn } from "@/lib/utils";
-
-/**
- * Label-left rows for Manage › Organization (MD4): from 768px a 160px muted
- * label column (`--row-label`; the two-column settings narrow it) and the
- * value on the right in a 40px row, so the panel reads as facts until someone
- * edits it. Phones stack the label above. The editor and the reader share the
- * grid, so a value sits in the same place in both.
- */
-const rowGrid =
-  "grid min-w-0 gap-2 md:grid-cols-[var(--row-label,10rem)_minmax(0,1fr)] md:gap-x-4";
-const labelText = "text-sm md:text-muted-foreground";
 
 /**
  * The settings in two columns once their panel is 46rem wide (container
@@ -79,84 +69,6 @@ export function SettingsGroup({
       </div>
       {children}
     </div>
-  );
-}
-
-/**
- * An editable row: a real `<label for>` and the controls beside it. The label
- * sits level with the first control line (44px below 1280px, 32px from it),
- * so a note or an error under the control never moves it.
- */
-export function SettingsRow({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn(rowGrid, "py-1 md:items-start")}>
-      <label
-        htmlFor={htmlFor}
-        className={cn(
-          labelText,
-          "md:flex md:min-h-11 md:items-center xl:min-h-8",
-        )}
-      >
-        {label}
-      </label>
-      <div className="grid min-w-0 gap-2">{children}</div>
-    </div>
-  );
-}
-
-/**
- * A row whose label names a set of choices (checkboxes), not one control:
- * the label is text, and it names the group the choices sit in. It sits
- * level with the first choice, as `SettingsRow`'s label does.
- */
-export function SettingsChoiceRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  const labelId = useId();
-  return (
-    <div className={cn(rowGrid, "py-1 md:items-start")}>
-      <p
-        id={labelId}
-        className={cn(
-          labelText,
-          "md:flex md:min-h-11 md:items-center xl:min-h-8",
-        )}
-      >
-        {label}
-      </p>
-      <div role="group" aria-labelledby={labelId} className="grid min-w-0">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-export function RowNote({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="text-muted-foreground text-xs">
-      {children}
-    </p>
-  );
-}
-
-export function RowError({ id, children }: { id: string; children?: string }) {
-  if (!children) return null;
-  return (
-    <p id={id} role="alert" className="text-destructive text-sm">
-      {children}
-    </p>
   );
 }
 

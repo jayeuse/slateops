@@ -13,7 +13,8 @@ import {
   identityLabels,
   type IdentityEditor,
 } from "../hooks/use-identity-editor";
-import { RowError, RowNote, SettingsRow, SettingsSection } from "./rows";
+import { RowError, RowNote, SettingsRow } from "@/components/ui/settings-row";
+import { SettingsSection } from "./rows";
 import { IdentityFieldsSkeleton } from "./loading-skeletons";
 
 /**

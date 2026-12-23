@@ -5,6 +5,7 @@ import { ArrowRight, Layers, UserRound } from "lucide-react";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
 import { ReadError } from "@/components/ui/read-error";
+import { SaveFooter } from "@/components/ui/save-footer";
 import { Button } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
@@ -18,7 +19,6 @@ import {
 } from "../adapters/workspace-api";
 import { readableTimezone } from "@/lib/timezone-options";
 import { OrganizationEditor } from "./organization-editor";
-import { OrganizationFooter } from "./organization-footer";
 import { LookSwatch } from "./organization-look";
 import { OrganizationReader } from "./organization-reader";
 import type { SettingsPanelForm } from "./panel-ui";
@@ -205,15 +205,27 @@ export function OrganizationPanel({
                   <span className="block min-h-11" />
                 </div>
               ) : (
-                <OrganizationFooter
+                <SaveFooter
+                  ariaLabel="Organization actions"
                   unsavedCount={unsavedCount}
-                  checkingSaved={checkingSaved}
+                  specialStateLabel={
+                    checkingSaved ? "Checking saved changes…" : undefined
+                  }
+                  savedLabel="Saved"
                   saveLabel={staleRevision ? "Save again" : "Save settings"}
+                  error={saveError}
+                  errorReference={saveErrorReference}
                   saving={saving}
-                  saveError={saveError}
-                  saveErrorReference={saveErrorReference}
                   disabled={editDisabled}
+                  waitReason={
+                    checkingSaved
+                      ? "Checking the saved changes first."
+                      : editDisabled
+                        ? "Wait for the settings to load."
+                        : undefined
+                  }
                   onDiscard={() => clearDraft("organization")}
+                  className="bg-card rounded-b-[var(--radius-container)]"
                 />
               )}
             </form>

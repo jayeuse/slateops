@@ -8,7 +8,8 @@ import {
   ORGANIZATION_TIMEZONE,
   personalTimezoneOptions,
 } from "../domain/regional";
-import { SettingsRow, SettingsSection } from "./rows";
+import { SettingsRow } from "@/components/ui/settings-row";
+import { SettingsSection } from "./rows";
 
 /** The row label names the field; the select keeps its full name. */
 const hiddenFieldLabel = "[&_[data-slot=field-label]]:sr-only";

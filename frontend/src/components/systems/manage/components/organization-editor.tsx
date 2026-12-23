@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Select, SelectItem } from "@/components/ui/select";
+import { RowError, RowNote, SettingsRow } from "@/components/ui/settings-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonMark } from "@/components/ui/skeleton-parts";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,14 +33,7 @@ import { activeCurrencies } from "../state/currency-options";
 import type { ManageSettings } from "../state/model";
 import { PROFILE_FIELDS, profileSummary } from "../state/organization-profile";
 import { OrganizationLook } from "./organization-look";
-import {
-  RowError,
-  RowNote,
-  SettingsChoiceRow,
-  SettingsColumns,
-  SettingsGroup,
-  SettingsRow,
-} from "./organization-rows";
+import { SettingsColumns, SettingsGroup } from "./organization-rows";
 import type { OrganizationLogoProps } from "./organization-panel";
 
 /** The row label names the field; the control keeps its full name. */
@@ -648,55 +642,60 @@ function SetupDefaultsRow({
 }) {
   const id = useId();
   return (
-    <SettingsChoiceRow label="Created at publish">
-      {SETUP_ITEMS.map(({ item, label, detail }) => {
-        const itemId = `${id}-${item}`;
-        const noteId = `${itemId}-note`;
-        // SD14: a cleared category puts the channel in no category.
-        const note =
-          item === "category" && !value.category
-            ? "The channel goes in no category."
-            : null;
-        return (
-          <div key={item} className="grid min-w-0">
-            <div className="flex min-h-11 min-w-0 items-center gap-2 xl:min-h-8">
-              <Checkbox
-                id={itemId}
-                checked={value[item]}
-                aria-describedby={note ? noteId : undefined}
-                onCheckedChange={(checked) => onChange(item, checked === true)}
-              />
-              <label
-                htmlFor={itemId}
-                className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm xl:min-h-8"
-              >
-                {label}
-                {detail ? (
-                  <span className="text-muted-foreground text-xs">
-                    · {detail}
-                  </span>
-                ) : null}
-              </label>
-            </div>
-            {note ? (
-              <p
-                id={noteId}
-                className="text-warn-text -mt-1 ml-6 flex items-start gap-2 pb-1 text-xs"
-              >
-                <TriangleAlert
-                  aria-hidden="true"
-                  className="mt-px size-3.5 shrink-0"
+    <SettingsRow label="Created at publish">
+      {/* One child keeps the group's rows tight, as the old group div did. */}
+      <div className="grid min-w-0">
+        {SETUP_ITEMS.map(({ item, label, detail }) => {
+          const itemId = `${id}-${item}`;
+          const noteId = `${itemId}-note`;
+          // SD14: a cleared category puts the channel in no category.
+          const note =
+            item === "category" && !value.category
+              ? "The channel goes in no category."
+              : null;
+          return (
+            <div key={item} className="grid min-w-0">
+              <div className="flex min-h-11 min-w-0 items-center gap-2 xl:min-h-8">
+                <Checkbox
+                  id={itemId}
+                  checked={value[item]}
+                  aria-describedby={note ? noteId : undefined}
+                  onCheckedChange={(checked) =>
+                    onChange(item, checked === true)
+                  }
                 />
-                {note}
-              </p>
-            ) : null}
-          </div>
-        );
-      })}
-      <p className="text-muted-foreground flex min-h-11 items-center pl-6 text-sm xl:min-h-8">
-        Board · always created
-      </p>
-    </SettingsChoiceRow>
+                <label
+                  htmlFor={itemId}
+                  className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm xl:min-h-8"
+                >
+                  {label}
+                  {detail ? (
+                    <span className="text-muted-foreground text-xs">
+                      · {detail}
+                    </span>
+                  ) : null}
+                </label>
+              </div>
+              {note ? (
+                <p
+                  id={noteId}
+                  className="text-warn-text -mt-1 ml-6 flex items-start gap-2 pb-1 text-xs"
+                >
+                  <TriangleAlert
+                    aria-hidden="true"
+                    className="mt-px size-3.5 shrink-0"
+                  />
+                  {note}
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
+        <p className="text-muted-foreground flex min-h-11 items-center pl-6 text-sm xl:min-h-8">
+          Board · always created
+        </p>
+      </div>
+    </SettingsRow>
   );
 }
 

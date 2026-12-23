@@ -17,7 +17,8 @@ import { useQuery } from "@tanstack/react-query";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { accessNavigationFor } from "@/components/workspace-navigation";
 import { startPageOptions } from "../domain/start-page";
-import { RowNote, SettingsRow, SettingsSection } from "./rows";
+import { RowNote, SettingsRow } from "@/components/ui/settings-row";
+import { SettingsSection } from "./rows";
 
 const modes = [
   ["light", "Light", Sun],
