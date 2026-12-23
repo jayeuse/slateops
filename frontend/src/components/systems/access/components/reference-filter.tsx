@@ -54,7 +54,7 @@ export function ReferenceFilter({
         <Input
           id={`${id}-reference`}
           value={state.draft}
-          placeholder="Error code 4f9c2e1a"
+          placeholder="4f9c2e1a"
           maxLength={36}
           autoComplete="off"
           spellCheck={false}
