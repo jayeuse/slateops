@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   answeredHeaders,
@@ -183,6 +183,17 @@ function watchApi(page: Page) {
     if (url.pathname.startsWith("/api/")) paths.push(url.pathname);
   });
   return paths;
+}
+
+/**
+ * Runs the paused clock until the target shows. The page draws an answer on
+ * its next tick, and the answer can arrive after any one step.
+ */
+async function runClockUntilVisible(page: Page, target: Locator) {
+  await expect(async () => {
+    await page.clock.runFor(100);
+    await expect(target).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
 }
 
 const summary = (page: Page) =>
@@ -461,11 +472,14 @@ test("Logs & details fits the window and pages the request log, holding page 2 s
   const held = await secondRow.textContent();
   state.body = { ...state.body, requests: requestsAt(3) };
   const before = state.reads;
+  const answer = page.waitForResponse("**/api/system/usage");
   await page.clock.runFor(5_000);
   await expect.poll(() => state.reads).toBe(before + 1);
+  await (await answer).finished();
   await page.clock.runFor(1_000);
   await expect(secondRow).toHaveText(held ?? "");
   await pager.getByRole("button", { name: /previous/i }).click();
+  await runClockUntilVisible(page, logCard(page).getByText("ref00997"));
   await expect(logCard(page).getByText("ref00997")).toBeVisible();
 });
 
@@ -478,10 +492,8 @@ test("a failed poll keeps the last figures and names the request reference", asy
   const before = state.reads;
   await page.clock.runFor(5_000);
   await expect.poll(() => state.reads).toBe(before + 1);
-  // The error render commits on the next tick of the paused clock.
-  await page.clock.runFor(1_000);
-
   const alert = summary(page).getByRole("alert");
+  await runClockUntilVisible(page, alert);
   await expect(alert).toContainText(
     "Live usage could not be refreshed. The figures below are from the last successful update.",
   );
