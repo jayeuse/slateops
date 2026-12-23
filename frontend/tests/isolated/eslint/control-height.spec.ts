@@ -40,6 +40,11 @@ new RuleTester({
       code: 'export const H = () => <NativeSelect className="w-full [&_select]:min-h-11 xl:[&_select]:min-h-9" />;',
       errors: refused("[&_select]:min-h-11", "xl:[&_select]:min-h-9"),
     },
+    // A variant with a colon of its own.
+    {
+      code: 'export const L = () => <Button className="[&:not(:hover)]:h-9 xl:data-[state=a:b]:px-2" />;',
+      errors: refused("[&:not(:hover)]:h-9"),
+    },
     // Inside a call, a condition and a template literal.
     {
       code: 'export const I = ({ on }) => <Button size="icon" className={cn("shrink-0", on && "size-11")} />;',

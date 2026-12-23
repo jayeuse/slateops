@@ -22,7 +22,15 @@ type Token = { node: Node; name: string };
 
 function bareName(token: string): string {
   // A variant's colon can sit inside brackets: `xl:[&_svg:hover]:size-4`.
-  return token.replace(/^(?:(?:\[[^\]]*\]|[^:[\]]|\([^)]*\))+:)+/, "");
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < token.length; index += 1) {
+    const letter = token[index];
+    if (letter === "[" || letter === "(") depth += 1;
+    else if (letter === "]" || letter === ")") depth -= 1;
+    else if (letter === ":" && depth === 0) start = index + 1;
+  }
+  return token.slice(start);
 }
 
 const rule: Rule.RuleModule = {
