@@ -629,3 +629,160 @@ test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind chang
       .getByRole("option", { name: "Status (has a status path)" }),
   ).toBeDisabled();
 });
+
+test("Escape on a changed check asks to discard, keeps the draft on Keep editing, and closes on Discard changes", async ({
+  page,
+}) => {
+  await installGuardsApi(page, {
+    edition: "office",
+    initialGuards: [makeSeededGuard()],
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page
+    .getByRole("list", { name: "Paylist checks" })
+    .getByRole("button", { name: "Edit Tax limit" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Edit Tax limit for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  const messageInput = dialog.getByLabel("Message people see");
+  await messageInput.fill("Edited message");
+  await page.keyboard.press("Escape");
+
+  const discard = page.getByRole("alertdialog", { name: "Discard changes?" });
+  await expect(discard).toBeVisible();
+  await expect(
+    discard.getByText("Your unsaved changes to this check will be lost."),
+  ).toBeVisible();
+
+  await discard.getByRole("button", { name: "Keep editing" }).click();
+  await expect(discard).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(messageInput).toHaveValue("Edited message");
+
+  await page.keyboard.press("Escape");
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "Discard changes" }).click();
+  await expect(discard).toBeHidden();
+  await expect(dialog).toBeHidden();
+});
+
+test("412 on check save shows the stale notice and Reload check loads the newer version", async ({
+  page,
+}) => {
+  const api = await installGuardsApi(page, {
+    edition: "office",
+    initialGuards: [makeSeededGuard()],
+  });
+  let returnedStale = false;
+  await page.route(`**/api/guards/${guardIds.guard1}`, async (route) => {
+    if (route.request().method() !== "PATCH" || returnedStale) {
+      return route.fallback();
+    }
+    returnedStale = true;
+    const current = api.state.guards.find(
+      (item) => item.id === guardIds.guard1,
+    );
+    if (current) {
+      current.message = "Server updated message";
+      current.updated_at = "2026-04-01T12:05:00Z";
+    }
+    return route.fulfill({
+      status: 412,
+      json: {
+        detail: {
+          code: "stale_guard",
+          message: "Guard changed since you opened it",
+        },
+      },
+    });
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page
+    .getByRole("list", { name: "Paylist checks" })
+    .getByRole("button", { name: "Edit Tax limit" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Edit Tax limit for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  const messageInput = dialog.getByLabel("Message people see");
+  await messageInput.fill("My unsaved message");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+
+  const staleAlert = dialog.getByRole("alert").filter({
+    hasText: "Someone changed this check. Reload it to see their version.",
+  });
+  await expect(staleAlert).toBeVisible();
+
+  await staleAlert.getByRole("button", { name: "Reload check" }).click();
+  await expect(staleAlert).toBeHidden();
+  await expect(messageInput).toHaveValue("Server updated message");
+
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("alertdialog", { name: "Discard changes?" }),
+  ).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+});
+
+test("Escape does nothing while a check save is held", async ({ page }) => {
+  await installGuardsApi(page, {
+    edition: "office",
+    initialGuards: [makeSeededGuard()],
+  });
+  let markSaveStarted: () => void = () => {};
+  let releaseSave: () => void = () => {};
+  const saveStarted = new Promise<void>((resolve) => {
+    markSaveStarted = resolve;
+  });
+  const saveHeld = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(`**/api/guards/${guardIds.guard1}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    markSaveStarted();
+    await saveHeld;
+    return route.fallback();
+  });
+
+  await page.goto(paylistAutomationsUrl);
+  await page
+    .getByRole("list", { name: "Paylist checks" })
+    .getByRole("button", { name: "Edit Tax limit" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Edit Tax limit for everyone on Paylist",
+  });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel("Message people see").fill("Held message");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await saveStarted;
+
+  await expect(dialog.getByRole("button", { name: "Saving…" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(
+    page.getByRole("alertdialog", { name: "Discard changes?" }),
+  ).toHaveCount(0);
+
+  releaseSave();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page
+      .getByRole("list", { name: "Paylist checks" })
+      .getByText('Shows: "Held message"'),
+  ).toBeVisible();
+});

@@ -16,7 +16,6 @@ import { AlertCircle } from "lucide-react";
 
 import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
-import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
@@ -76,10 +75,11 @@ import {
   type LinkInsertable,
 } from "../domain/calculated-expression";
 import {
-  AutomationSheet,
-  AutomationSheetFrame,
-  useAutomationSheetPresence,
-} from "./automation-sheet";
+  AutomationEditorShell,
+  StaleConflictNotice,
+  useAutomationEditorSheet,
+} from "./automation-editor-shell";
+import { AutomationSheetFrame } from "./automation-sheet";
 import { CalculatedBuilder } from "./calculated-builder";
 import {
   CalculatedSimpleBody,
@@ -404,38 +404,19 @@ export function CalculatedFieldEditorBody({
   const notices = (
     <>
       {staleConflict ? (
-        <div
-          role="alert"
-          className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
-        >
-          <span>
-            Someone changed this field. Reload it to see their version.
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 xl:min-h-8"
-            pending={reloading}
-            pendingLabel="Reloading…"
-            onClick={onReloadField}
-          >
-            Reload field
-          </Button>
-        </div>
+        <StaleConflictNotice
+          message="Someone changed this field. Reload it to see their version."
+          reloadLabel="Reload field"
+          reloading={reloading}
+          onReload={onReloadField}
+        />
       ) : null}
 
       {formError ? (
-        <p
-          role="alert"
-          className="text-danger-text flex items-start gap-2 text-xs"
-        >
-          <AlertCircle aria-hidden="true" className="mt-0 size-3.5 shrink-0" />
-          <span>
-            {formError}
-            <ErrorReference id={formErrorReference} />
-          </span>
-        </p>
+        <FieldErrorText>
+          {formError}
+          <ErrorReference id={formErrorReference} />
+        </FieldErrorText>
       ) : null}
     </>
   );
@@ -655,12 +636,6 @@ export function CalculatedFieldEditor({
   const expressionAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const builderFirstControlRef = useRef<HTMLSelectElement | null>(null);
   const submitLock = useRef(false);
-  const {
-    open: sheetOpen,
-    closing,
-    requestClose: closeSheet,
-    onOpenChangeComplete,
-  } = useAutomationSheetPresence(onClose);
 
   const focusNameInput = () => {
     nameContainerRef.current?.querySelector<HTMLInputElement>("input")?.focus();
@@ -752,7 +727,6 @@ export function CalculatedFieldEditor({
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [startedByCard, setStartedByCard] = useState(
     mode === "edit" || Boolean(initialCreateDraft),
   );
@@ -816,6 +790,8 @@ export function CalculatedFieldEditor({
   const name = typedName ?? initialName;
   const expression = typedExpression ?? initialExpression;
   const isDirty = name !== initialName || expression !== initialExpression;
+
+  const sheet = useAutomationEditorSheet({ isDirty, saving, onClose });
 
   const catalogLoading =
     fieldsLoading || linkedQueries.some((query) => query.isPending);
@@ -1204,15 +1180,6 @@ export function CalculatedFieldEditor({
       : `Edit ${activeField?.name ?? ""} for everyone on ${moduleName}`;
   const descriptionText = `Everyone who can open a ${moduleName} record sees this value.`;
 
-  const requestClose = () => {
-    if (saving || confirmDiscardOpen || closing) return;
-    if (isDirty) {
-      setConfirmDiscardOpen(true);
-      return;
-    }
-    closeSheet();
-  };
-
   const handleReloadField = async () => {
     if (!activeField || reloading) return;
     setReloading(true);
@@ -1233,7 +1200,7 @@ export function CalculatedFieldEditor({
   };
 
   const submit = async () => {
-    if (submitLock.current || saving || closing) return;
+    if (submitLock.current || saving || sheet.closing) return;
     setNameError(null);
     setSubmitExpressionError(null);
     setFormError(null);
@@ -1273,7 +1240,7 @@ export function CalculatedFieldEditor({
           expression: trimmedExpression,
         });
         onSaved(created);
-        closeSheet();
+        sheet.closeSheet();
         return;
       }
 
@@ -1286,7 +1253,7 @@ export function CalculatedFieldEditor({
         linkContext,
       });
       if (!patch) {
-        closeSheet();
+        sheet.closeSheet();
         return;
       }
       const updatedAt =
@@ -1302,7 +1269,7 @@ export function CalculatedFieldEditor({
         ...patch,
       });
       onSaved(updated);
-      closeSheet();
+      sheet.closeSheet();
     } catch (error) {
       const refusal = getCalculatedFieldRefusal(error);
       if (refusal?.kind === "field_name_conflict") {
@@ -1371,113 +1338,91 @@ export function CalculatedFieldEditor({
             null);
 
   return (
-    <>
-      <AutomationSheet
-        open={sheetOpen}
-        dismissible={!saving && !confirmDiscardOpen && !closing}
-        onOpenChange={(open) => {
-          if (!open) requestClose();
+    <AutomationEditorShell
+      sheet={sheet}
+      discardDescription="Your unsaved changes to this calculation will be lost."
+      initialFocus={initialFocus}
+      finalFocus={returnFocus}
+    >
+      <CalculatedFieldEditorBody
+        mode={mode}
+        moduleName={moduleName}
+        titleText={titleText}
+        descriptionText={descriptionText}
+        name={name}
+        onNameChange={(next) => {
+          setTypedName(next);
+          if (nameError) setNameError(null);
         }}
-        onOpenChangeComplete={onOpenChangeComplete}
-        initialFocus={initialFocus}
-        finalFocus={returnFocus}
-        wide
-      >
-        <CalculatedFieldEditorBody
-          mode={mode}
-          moduleName={moduleName}
-          titleText={titleText}
-          descriptionText={descriptionText}
-          name={name}
-          onNameChange={(next) => {
-            setTypedName(next);
-            if (nameError) setNameError(null);
-          }}
-          nameError={nameError}
-          nameContainerRef={nameContainerRef}
-          expression={expression}
-          onExpressionChange={(next) => {
-            setTypedExpression(next);
-            setPendingSwitchToBuild(false);
-            if (submitExpressionError) setSubmitExpressionError(null);
-            if (formError) setFormError(null);
-          }}
-          onExpressionKeyDown={handleExpressionKeyDown}
-          onExpressionTextareaMount={(node) => {
-            expressionAreaRef.current = node;
-          }}
-          markedNames={
-            localProblem ? localProblem.names : (activeMarks?.names ?? [])
-          }
-          operandFields={operandFields}
-          linkedInsertables={linkedChips}
-          fieldsLoading={fieldsLoading}
-          fieldsError={fieldsError}
-          onRetryFields={onRetryFields}
-          resultLine={resultLine}
-          warnings={checkEnabled ? (checkQuery.data?.warnings ?? []) : []}
-          expressionRefusal={
-            localProblem ? null : (activeMarks?.message ?? null)
-          }
-          expressionInvalid={Boolean(localProblem || activeMarks)}
-          formError={formError?.message ?? null}
-          formErrorReference={formError?.reference}
-          staleConflict={staleConflict}
-          reloading={reloading}
-          onReloadField={() => void handleReloadField()}
-          saving={saving}
-          onCancel={requestClose}
-          onSubmit={() => void submit()}
-          editorView={editorView}
-          onEditorViewChange={handleEditorViewChange}
-          buildUnavailableReason={
-            editorView === "write" && buildAvailability.available === false
-              ? buildAvailability.reason
-              : null
-          }
-          buildChecking={editorView === "write" && pendingSwitchToBuild}
-          builderDraft={activeBuilderDraft}
-          onBuilderDraftChange={handleBuilderDraftChange}
-          builderCatalog={builderCatalog}
-          builderResultType={builderResultType}
-          builderRefusal={builderValidationError}
-          builderFirstControlRef={builderFirstControlRef}
-          simple={{
-            started,
-            onStart: startFromCard,
-            onStartOver:
-              mode === "create" && !initialCreateDraft ? startOver : undefined,
-            sampleRows: sample.rows,
-            sampleLive: sample.live,
-            autoName,
-          }}
-          simpleComplete={simpleComplete}
-          showExamples={showExamples}
-          onApplyExample={(presetDraft) => {
-            const guarded = applyCalculatedBuilderPreset(
-              activeBuilderDraft,
-              expression,
-              presetDraft,
-            );
-            if (!guarded) return;
-            handleBuilderDraftChange(guarded);
-            requestAnimationFrame(() =>
-              builderFirstControlRef.current?.focus(),
-            );
-          }}
-        />
-      </AutomationSheet>
-
-      <DiscardChangesDialog
-        open={confirmDiscardOpen}
-        title="Discard changes?"
-        description="Your unsaved changes to this calculation will be lost."
-        onKeep={() => setConfirmDiscardOpen(false)}
-        onDiscard={() => {
-          setConfirmDiscardOpen(false);
-          closeSheet();
+        nameError={nameError}
+        nameContainerRef={nameContainerRef}
+        expression={expression}
+        onExpressionChange={(next) => {
+          setTypedExpression(next);
+          setPendingSwitchToBuild(false);
+          if (submitExpressionError) setSubmitExpressionError(null);
+          if (formError) setFormError(null);
+        }}
+        onExpressionKeyDown={handleExpressionKeyDown}
+        onExpressionTextareaMount={(node) => {
+          expressionAreaRef.current = node;
+        }}
+        markedNames={
+          localProblem ? localProblem.names : (activeMarks?.names ?? [])
+        }
+        operandFields={operandFields}
+        linkedInsertables={linkedChips}
+        fieldsLoading={fieldsLoading}
+        fieldsError={fieldsError}
+        onRetryFields={onRetryFields}
+        resultLine={resultLine}
+        warnings={checkEnabled ? (checkQuery.data?.warnings ?? []) : []}
+        expressionRefusal={localProblem ? null : (activeMarks?.message ?? null)}
+        expressionInvalid={Boolean(localProblem || activeMarks)}
+        formError={formError?.message ?? null}
+        formErrorReference={formError?.reference}
+        staleConflict={staleConflict}
+        reloading={reloading}
+        onReloadField={() => void handleReloadField()}
+        saving={saving}
+        onCancel={sheet.requestClose}
+        onSubmit={() => void submit()}
+        editorView={editorView}
+        onEditorViewChange={handleEditorViewChange}
+        buildUnavailableReason={
+          editorView === "write" && buildAvailability.available === false
+            ? buildAvailability.reason
+            : null
+        }
+        buildChecking={editorView === "write" && pendingSwitchToBuild}
+        builderDraft={activeBuilderDraft}
+        onBuilderDraftChange={handleBuilderDraftChange}
+        builderCatalog={builderCatalog}
+        builderResultType={builderResultType}
+        builderRefusal={builderValidationError}
+        builderFirstControlRef={builderFirstControlRef}
+        simple={{
+          started,
+          onStart: startFromCard,
+          onStartOver:
+            mode === "create" && !initialCreateDraft ? startOver : undefined,
+          sampleRows: sample.rows,
+          sampleLive: sample.live,
+          autoName,
+        }}
+        simpleComplete={simpleComplete}
+        showExamples={showExamples}
+        onApplyExample={(presetDraft) => {
+          const guarded = applyCalculatedBuilderPreset(
+            activeBuilderDraft,
+            expression,
+            presetDraft,
+          );
+          if (!guarded) return;
+          handleBuilderDraftChange(guarded);
+          requestAnimationFrame(() => builderFirstControlRef.current?.focus());
         }}
       />
-    </>
+    </AutomationEditorShell>
   );
 }

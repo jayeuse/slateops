@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { useErrorText } from "@/lib/use-error-text";
 import { Input } from "@/components/ui/input";
@@ -70,10 +69,13 @@ import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
 import { isWhoConditionDraft } from "../domain/rule-words";
 import {
+  AutomationEditorShell,
+  StaleConflictNotice,
+  useAutomationEditorSheet,
+} from "./automation-editor-shell";
+import {
   AUTOMATION_DELETE_DIALOG_CLASS,
-  AutomationSheet,
   AutomationSheetFrame,
-  useAutomationSheetPresence,
 } from "./automation-sheet";
 import { ConditionRows } from "./condition-rows";
 import {
@@ -528,25 +530,12 @@ export function GuardEditorBody({
       />
 
       {staleConflict ? (
-        <div
-          role="alert"
-          className="bg-warn-tint text-foreground flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
-        >
-          <span>
-            Someone changed this check. Reload it to see their version.
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 xl:min-h-8"
-            pending={reloading}
-            pendingLabel="Reloading…"
-            onClick={onReloadGuard}
-          >
-            Reload check
-          </Button>
-        </div>
+        <StaleConflictNotice
+          message="Someone changed this check. Reload it to see their version."
+          reloadLabel="Reload check"
+          reloading={reloading}
+          onReload={onReloadGuard}
+        />
       ) : null}
 
       {formError ? (
@@ -678,12 +667,6 @@ export function GuardEditor({
   const submitLock = useRef(false);
   const nextCondId = useRef(1);
   const nextMoveId = useRef(1);
-  const {
-    open: sheetOpen,
-    closing,
-    requestClose: closeSheet,
-    onOpenChangeComplete,
-  } = useAutomationSheetPresence(onClose);
 
   const [loadedGuard, setLoadedGuard] = useState<ModuleGuard | null>(null);
   const activeGuard = loadedGuard ?? existingGuard;
@@ -773,7 +756,6 @@ export function GuardEditor({
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [presetApplied, setPresetApplied] = useState(false);
   const [detailed, setDetailed] = useState(false);
   const [startedByCard, setStarted] = useState(mode === "edit");
@@ -828,6 +810,8 @@ export function GuardEditor({
     enabled !== initialDraft.enabled ||
     JSON.stringify(conditions) !== JSON.stringify(initialDraft.conditions) ||
     JSON.stringify(moves) !== JSON.stringify(initialDraft.moves);
+
+  const sheet = useAutomationEditorSheet({ isDirty, saving, onClose });
 
   // Typing in the full form counts as started, so going back to the plain
   // builder never hides a draft behind the choose-first cards.
@@ -920,15 +904,6 @@ export function GuardEditor({
     setStarted(false);
   };
 
-  const requestClose = () => {
-    if (saving || confirmDiscardOpen || closing) return;
-    if (isDirty) {
-      setConfirmDiscardOpen(true);
-      return;
-    }
-    closeSheet();
-  };
-
   const handleReloadGuard = async () => {
     if (!activeGuard || reloading) return;
     setReloading(true);
@@ -943,15 +918,16 @@ export function GuardEditor({
         setKind(fresh.kind);
         setRequiredFieldId(fresh.requiredFieldId ?? "");
         setMatch(fresh.match);
+        // The ids of initialDraft, so an unedited reload is not dirty.
         setConditions(
           fresh.conditions.map((cond, index) =>
-            conditionDraftFromWire(cond, allFields, `reload-${index}`),
+            conditionDraftFromWire(cond, allFields, `init-${index}`),
           ),
         );
         setStatusFieldId(fresh.statusFieldId ?? "");
         setMoves(
           (fresh.moves ?? []).map((move, index) =>
-            statusMoveDraftFromWire(move, `reload-move-${index}`),
+            statusMoveDraftFromWire(move, `init-move-${index}`),
           ),
         );
         setEnabled(fresh.enabled);
@@ -965,7 +941,7 @@ export function GuardEditor({
   };
 
   const submit = async () => {
-    if (submitLock.current || saving || closing) return;
+    if (submitLock.current || saving || sheet.closing) return;
     setNameError(null);
     setMessageError(null);
     setRequiredFieldError(null);
@@ -1048,7 +1024,7 @@ export function GuardEditor({
             enabled,
           });
           onSaved(created);
-          closeSheet();
+          sheet.closeSheet();
           return;
         }
         if (!activeGuard) return;
@@ -1061,7 +1037,7 @@ export function GuardEditor({
           enabled,
         });
         onSaved(updated);
-        closeSheet();
+        sheet.closeSheet();
         return;
       } catch (error) {
         const refusal = getModuleGuardRefusal(error);
@@ -1177,7 +1153,7 @@ export function GuardEditor({
           enabled,
         });
         onSaved(created);
-        closeSheet();
+        sheet.closeSheet();
         return;
       }
 
@@ -1195,7 +1171,7 @@ export function GuardEditor({
         enabled,
       });
       onSaved(updated);
-      closeSheet();
+      sheet.closeSheet();
     } catch (error) {
       const refusal = getModuleGuardRefusal(error);
       if (refusal?.kind === "guard_name_conflict") {
@@ -1237,197 +1213,178 @@ export function GuardEditor({
   const initialFocus = () => undefined;
 
   return (
-    <>
-      <AutomationSheet
-        open={sheetOpen}
-        wide
-        dismissible={!saving && !confirmDiscardOpen && !closing}
-        onOpenChange={(open) => {
-          if (!open) requestClose();
+    <AutomationEditorShell
+      sheet={sheet}
+      discardDescription="Your unsaved changes to this check will be lost."
+      initialFocus={initialFocus}
+      finalFocus={returnFocus}
+    >
+      <GuardEditorBody
+        simple={{
+          started,
+          onStart: startFromCard,
+          onStartOver: mode === "create" ? startOver : undefined,
+          sampleRows: sample.rows,
+          sampleLive: sample.live,
+          detailed,
+          onDetailedChange: setDetailed,
         }}
-        onOpenChangeComplete={onOpenChangeComplete}
-        initialFocus={initialFocus}
-        finalFocus={returnFocus}
-      >
-        <GuardEditorBody
-          simple={{
-            started,
-            onStart: startFromCard,
-            onStartOver: mode === "create" ? startOver : undefined,
-            sampleRows: sample.rows,
-            sampleLive: sample.live,
-            detailed,
-            onDetailedChange: setDetailed,
-          }}
-          mode={mode}
-          moduleName={moduleName}
-          titleText={titleText}
-          descriptionText={descriptionText}
-          name={name}
-          onNameChange={(next) => {
-            setName(next);
-            if (nameError) setNameError(null);
-          }}
-          nameError={nameError}
-          message={message}
-          onMessageChange={(next) => {
-            setMessage(next);
-            if (messageError) setMessageError(null);
-          }}
-          messageError={messageError}
-          severity={severity}
-          onSeverityChange={setSeverity}
-          kind={kind}
-          onKindChange={(next) => {
-            setKind(next);
-            if (next === "status_path") {
-              setSeverity("refuse");
-              if (moves.length === 0) {
-                setMoves([
-                  {
-                    id: `move-${nextMoveId.current++}`,
-                    from: null,
-                    to: null,
-                    whoMode: "anyone",
-                    who: emptyStatusMoveWho(),
-                  },
-                ]);
-              }
-            }
-            if (next === "condition" && requiredFieldError) {
-              setRequiredFieldError(null);
-            }
-            if (next !== "status_path") {
-              setStatusFieldError(null);
-              setMovesError(null);
-              setMoveRowError(null);
-            }
-          }}
-          requiredFieldId={requiredFieldId}
-          onRequiredFieldChange={(next) => {
-            setRequiredFieldId(next);
-            if (requiredFieldError) setRequiredFieldError(null);
-          }}
-          requiredFieldError={requiredFieldError}
-          match={match}
-          onMatchChange={setMatch}
-          conditions={conditions}
-          onConditionChange={(index, nextCond) => {
-            setConditions((prev) =>
-              prev.map((item, idx) => (idx === index ? nextCond : item)),
-            );
-            if (conditionsError) setConditionsError(null);
-          }}
-          onAddCondition={() => {
-            const firstField = conditionFields[0];
-            const id = `added-${nextCondId.current++}`;
-            setConditions((prev) => [
-              ...prev,
-              {
-                id,
-                leftFieldId: firstField?.id ?? "",
-                operator: firstField
-                  ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
-                  : "<",
-                rightMode: "literal",
-                rightLiteral: defaultGuardLiteralForField(firstField),
-                rightFieldId: "",
-              },
-            ]);
-          }}
-          onRemoveCondition={(index) => {
-            setConditions((prev) => prev.filter((_, idx) => idx !== index));
-            if (conditionsError) setConditionsError(null);
-          }}
-          conditionsError={conditionsError}
-          statusFieldId={statusFieldId}
-          onStatusFieldChange={(nextFieldId) => {
-            setStatusFieldId(nextFieldId);
-            if (statusFieldError) setStatusFieldError(null);
-            if (movesError) setMovesError(null);
-            if (moveRowError) setMoveRowError(null);
-            const nextField = allFields.find((f) => f.id === nextFieldId);
-            const validOptIds = new Set(
-              nextField ? selectOptions(nextField).map((opt) => opt.id) : [],
-            );
-            setMoves((prev) =>
-              prev.map((move) => ({
-                ...move,
-                from:
-                  move.from && validOptIds.has(move.from) ? move.from : null,
-                to: move.to && validOptIds.has(move.to) ? move.to : null,
-              })),
-            );
-          }}
-          statusFieldError={statusFieldError}
-          takenStatusFieldIds={takenStatusFieldIds}
-          moves={moves}
-          onMoveChange={(index, nextMove) => {
-            setMoves((prev) =>
-              prev.map((item, idx) => (idx === index ? nextMove : item)),
-            );
-            if (movesError) setMovesError(null);
-            if (moveRowError) setMoveRowError(null);
-          }}
-          onAddMove={() => {
-            setMoves((prev) => [
-              ...prev,
-              {
-                id: `move-${nextMoveId.current++}`,
-                from: null,
-                to: null,
-                whoMode: "anyone",
-                who: emptyStatusMoveWho(),
-              },
-            ]);
-            if (movesError) setMovesError(null);
-          }}
-          onRemoveMove={(index) => {
-            setMoves((prev) => prev.filter((_, idx) => idx !== index));
-            if (movesError) setMovesError(null);
-            if (moveRowError) setMoveRowError(null);
-          }}
-          movesError={movesError}
-          moveRowError={moveRowError}
-          groups={targets?.groups}
-          targetsLoading={targetsLoading}
-          targetsError={targetsError}
-          onRetryTargets={retryTargets}
-          enabled={enabled}
-          onEnabledChange={setEnabled}
-          inRepair={Boolean(activeGuard?.repair)}
-          allFields={allFields}
-          assignableUsers={usersQuery.data?.items}
-          formError={formError?.message ?? null}
-          formErrorReference={formError?.reference}
-          staleConflict={staleConflict}
-          reloading={reloading}
-          onReloadGuard={() => void handleReloadGuard()}
-          saving={saving}
-          onCancel={requestClose}
-          onSubmit={() => void submit()}
-          nameContainerRef={nameContainerRef}
-          messageContainerRef={messageContainerRef}
-          requiredFieldRef={requiredFieldRef}
-          firstConditionFieldRef={firstConditionFieldRef}
-          statusFieldRef={statusFieldRef}
-          moveRowFromRef={moveRowFromRef}
-          showExamples={showExamples}
-          onApplyExample={handleApplyExample}
-        />
-      </AutomationSheet>
-
-      <DiscardChangesDialog
-        open={confirmDiscardOpen}
-        title="Discard changes?"
-        description="Your unsaved changes to this check will be lost."
-        onKeep={() => setConfirmDiscardOpen(false)}
-        onDiscard={() => {
-          setConfirmDiscardOpen(false);
-          closeSheet();
+        mode={mode}
+        moduleName={moduleName}
+        titleText={titleText}
+        descriptionText={descriptionText}
+        name={name}
+        onNameChange={(next) => {
+          setName(next);
+          if (nameError) setNameError(null);
         }}
+        nameError={nameError}
+        message={message}
+        onMessageChange={(next) => {
+          setMessage(next);
+          if (messageError) setMessageError(null);
+        }}
+        messageError={messageError}
+        severity={severity}
+        onSeverityChange={setSeverity}
+        kind={kind}
+        onKindChange={(next) => {
+          setKind(next);
+          if (next === "status_path") {
+            setSeverity("refuse");
+            if (moves.length === 0) {
+              setMoves([
+                {
+                  id: `move-${nextMoveId.current++}`,
+                  from: null,
+                  to: null,
+                  whoMode: "anyone",
+                  who: emptyStatusMoveWho(),
+                },
+              ]);
+            }
+          }
+          if (next === "condition" && requiredFieldError) {
+            setRequiredFieldError(null);
+          }
+          if (next !== "status_path") {
+            setStatusFieldError(null);
+            setMovesError(null);
+            setMoveRowError(null);
+          }
+        }}
+        requiredFieldId={requiredFieldId}
+        onRequiredFieldChange={(next) => {
+          setRequiredFieldId(next);
+          if (requiredFieldError) setRequiredFieldError(null);
+        }}
+        requiredFieldError={requiredFieldError}
+        match={match}
+        onMatchChange={setMatch}
+        conditions={conditions}
+        onConditionChange={(index, nextCond) => {
+          setConditions((prev) =>
+            prev.map((item, idx) => (idx === index ? nextCond : item)),
+          );
+          if (conditionsError) setConditionsError(null);
+        }}
+        onAddCondition={() => {
+          const firstField = conditionFields[0];
+          const id = `added-${nextCondId.current++}`;
+          setConditions((prev) => [
+            ...prev,
+            {
+              id,
+              leftFieldId: firstField?.id ?? "",
+              operator: firstField
+                ? defaultGuardOperator(openViewEffectiveFieldType(firstField))
+                : "<",
+              rightMode: "literal",
+              rightLiteral: defaultGuardLiteralForField(firstField),
+              rightFieldId: "",
+            },
+          ]);
+        }}
+        onRemoveCondition={(index) => {
+          setConditions((prev) => prev.filter((_, idx) => idx !== index));
+          if (conditionsError) setConditionsError(null);
+        }}
+        conditionsError={conditionsError}
+        statusFieldId={statusFieldId}
+        onStatusFieldChange={(nextFieldId) => {
+          setStatusFieldId(nextFieldId);
+          if (statusFieldError) setStatusFieldError(null);
+          if (movesError) setMovesError(null);
+          if (moveRowError) setMoveRowError(null);
+          const nextField = allFields.find((f) => f.id === nextFieldId);
+          const validOptIds = new Set(
+            nextField ? selectOptions(nextField).map((opt) => opt.id) : [],
+          );
+          setMoves((prev) =>
+            prev.map((move) => ({
+              ...move,
+              from: move.from && validOptIds.has(move.from) ? move.from : null,
+              to: move.to && validOptIds.has(move.to) ? move.to : null,
+            })),
+          );
+        }}
+        statusFieldError={statusFieldError}
+        takenStatusFieldIds={takenStatusFieldIds}
+        moves={moves}
+        onMoveChange={(index, nextMove) => {
+          setMoves((prev) =>
+            prev.map((item, idx) => (idx === index ? nextMove : item)),
+          );
+          if (movesError) setMovesError(null);
+          if (moveRowError) setMoveRowError(null);
+        }}
+        onAddMove={() => {
+          setMoves((prev) => [
+            ...prev,
+            {
+              id: `move-${nextMoveId.current++}`,
+              from: null,
+              to: null,
+              whoMode: "anyone",
+              who: emptyStatusMoveWho(),
+            },
+          ]);
+          if (movesError) setMovesError(null);
+        }}
+        onRemoveMove={(index) => {
+          setMoves((prev) => prev.filter((_, idx) => idx !== index));
+          if (movesError) setMovesError(null);
+          if (moveRowError) setMoveRowError(null);
+        }}
+        movesError={movesError}
+        moveRowError={moveRowError}
+        groups={targets?.groups}
+        targetsLoading={targetsLoading}
+        targetsError={targetsError}
+        onRetryTargets={retryTargets}
+        enabled={enabled}
+        onEnabledChange={setEnabled}
+        inRepair={Boolean(activeGuard?.repair)}
+        allFields={allFields}
+        assignableUsers={usersQuery.data?.items}
+        formError={formError?.message ?? null}
+        formErrorReference={formError?.reference}
+        staleConflict={staleConflict}
+        reloading={reloading}
+        onReloadGuard={() => void handleReloadGuard()}
+        saving={saving}
+        onCancel={sheet.requestClose}
+        onSubmit={() => void submit()}
+        nameContainerRef={nameContainerRef}
+        messageContainerRef={messageContainerRef}
+        requiredFieldRef={requiredFieldRef}
+        firstConditionFieldRef={firstConditionFieldRef}
+        statusFieldRef={statusFieldRef}
+        moveRowFromRef={moveRowFromRef}
+        showExamples={showExamples}
+        onApplyExample={handleApplyExample}
       />
-    </>
+    </AutomationEditorShell>
   );
 }
 

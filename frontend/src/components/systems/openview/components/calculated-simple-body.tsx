@@ -26,6 +26,7 @@ import { BuilderBlock, StartOverButton } from "./builder-blocks";
 import { OperandPicker } from "./calculated-builder";
 import { PresetCardsSkeleton } from "./openview-sheet-skeletons";
 import { SampleRecord } from "./sample-record";
+import { StartCards } from "./start-cards";
 
 /** What the plain Calculation builder needs beyond the full form's props. */
 export type CalculatedSimpleOptions = {
@@ -41,58 +42,6 @@ export type CalculatedSimpleOptions = {
 };
 
 const SELECT_CLASS = "w-full [&_select]:min-h-11 xl:[&_select]:min-h-9";
-
-function StartCards({
-  catalog,
-  loading,
-  simple,
-}: {
-  catalog: BuilderCatalog;
-  loading: boolean;
-  simple: CalculatedSimpleOptions;
-}) {
-  const cardClass =
-    "hover:bg-tint-hover focus-visible:outline-ring rounded-container flex min-h-16 flex-col items-start gap-1 border p-3 text-left focus-visible:outline-2";
-  const presets = getCalculatedBuilderPresets(catalog).filter(
-    (preset) => preset.id !== "a-minus-b" || catalog.localOperands.length >= 2,
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium">What should this field work out?</p>
-      {loading ? (
-        <PresetCardsSkeleton />
-      ) : (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {presets.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={cn(cardClass, "bg-popover shadow-xs")}
-              onClick={() => simple.onStart(preset.id)}
-            >
-              <span className="text-sm font-semibold">
-                {CALCULATION_CARDS[preset.id].label}
-              </span>
-              <span className="text-muted-foreground text-xs">
-                {CALCULATION_CARDS[preset.id].hint}
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className={cn(cardClass, "bg-popover border-dashed shadow-xs")}
-            onClick={() => simple.onStart("blank")}
-          >
-            <span className="text-sm font-semibold">Start blank</span>
-            <span className="text-muted-foreground text-xs">
-              Build the calculation yourself.
-            </span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Pick a field by pointing at the sample record, with a list for the rest. */
 function FieldSlot({
@@ -221,9 +170,25 @@ export function CalculatedSimpleBody({
   const [pointing, setPointing] = useState<string | null>(null);
 
   if (!simple.started) {
+    const cards = getCalculatedBuilderPresets(catalog)
+      .filter(
+        (preset) =>
+          preset.id !== "a-minus-b" || catalog.localOperands.length >= 2,
+      )
+      .map((preset) => ({
+        id: preset.id,
+        title: CALCULATION_CARDS[preset.id].label,
+        hint: CALCULATION_CARDS[preset.id].hint,
+      }));
     return (
       <>
-        <StartCards catalog={catalog} loading={fieldsLoading} simple={simple} />
+        <StartCards
+          question="What should this field work out?"
+          cards={cards}
+          blankHint="Build the calculation yourself."
+          onSelect={simple.onStart}
+          loading={fieldsLoading ? <PresetCardsSkeleton /> : null}
+        />
         {moreOptions}
       </>
     );
