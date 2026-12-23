@@ -48,7 +48,7 @@ Counts are places / files in `frontend/src`, from searches on the PR #163 branch
 | F11 | Toolbar and row parts that live in Access but serve 3 other systems | 14 importing files outside Access | `systems/shared/components/` | Low | 10 |
 | F12 | `shared` imports OpenView, and OpenView imports `shared` | 1 file (`record-sheet.tsx`) | `openview/components/` | Low | 10 |
 | F13 | Sandbox code in two folders that import each other | 12 files, about 5,000 lines | `systems/sandbox/canvas/`; `DepartmentMark` goes to `shared` | Low | 11 |
-| F14 | Automation editor frame: discard, stale version, start cards | 3 editors of about 1,500 to 1,600 lines | `AutomationEditorShell`, `StartCards` | Medium | 12 |
+| F14 | Automation editor frame: discard, stale version, start cards | 3 editors of about 1,500 to 1,600 lines | `AutomationEditorShell`, `StaleConflictNotice`, `StartCards` | Medium | 12 |
 | F15 | File upload, check, download logic | 2 copies, about 250 lines | `useManagedFiles` | Medium | 13 |
 | F16 | Table plus phone list plus pages | 5 screens | `ui/data-table.tsx`, for the parts that match | Medium | 14 |
 | F17 | Menu item height: the default is 32px, and most items add the 44px touch size by hand | 104 items / 38; about 80 set a height | the default in `ui/dropdown-menu.tsx` | Low | 15 |
@@ -108,9 +108,9 @@ F10 deletes `compactId`, `SkeletonField`, `SkeletonKpi`, `SkeletonWell`, `Skelet
 | Step | Content | State |
 |---|---|---|
 | 15 | Menu item height default (F17), owner `ui/menu-item.ts` | #179 |
-| 16 | Census of rendered control sizes. The result is a separate proposal for F18 and F19 | Approved, no product code changes |
+| 16 | Census of rendered control sizes: 4,539 controls. The rule is 44px below 1280px and 32px from 1280px; 753 of 860 buttons set it by hand. The proposal waits for the owner | Measured, no product code changes |
 | 14 | Shared table parts for People, Groups, Security, Audit and Jobs, owner `ui/data-table.tsx`: the card, the header and the desktop rows. Phone rows, empty states and the place of a read error differ on purpose and stay in their screens | #180 |
-| 12 | Automation editor frame | Approved |
+| 12 | Automation editor frame, owners `automation-editor-shell.tsx` (sheet, discard question, stale notice) and `start-cards.tsx`. The connection editor asks no discard question, so it keeps its own sheet | #182 |
 | 10 | Move shared parts out of Access; break the `shared` and OpenView cycle | Later, not approved |
 | 11 | One home for the Sandbox canvas | Later, not approved |
 | 13 | File logic for record files and library files | Dropped: two copies that work |
