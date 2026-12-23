@@ -1044,7 +1044,19 @@ export function RecordDetailsControls({
                       onChange={(event) => setPurgePassword(event.target.value)}
                     />
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11"
+                      disabled={busy}
+                      onClick={() => {
+                        clearPurgeReview();
+                        setError("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
                     <DisabledReason
                       stable
                       reason={
@@ -1075,18 +1087,6 @@ export function RecordDetailsControls({
                         Delete record forever
                       </Button>
                     </DisabledReason>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11"
-                      disabled={busy}
-                      onClick={() => {
-                        clearPurgeReview();
-                        setError("");
-                      }}
-                    >
-                      Cancel
-                    </Button>
                   </div>
                 </form>
               )}
