@@ -28,7 +28,9 @@ import {
   newBoardEventDraft,
   prepareBoardEventConflictRetry,
 } from "../../../src/components/systems/boards/components/server-backed-board-event-editor";
+import { ApiError } from "../../../src/lib/api";
 import {
+  retainOnFailure,
   transitionCalendarState,
   type CalendarState,
 } from "../../../src/components/systems/boards/hooks/use-server-board-events";
@@ -743,6 +745,15 @@ test("calendar clears switched or denied content and ignores stale response", ()
   });
   expect(transientFailure.data).toEqual(page);
   expect(transientFailure.error).toBe("Refresh failed");
+});
+
+test("calendar keeps shown occurrences after timeout, rate limit, server or network failure", () => {
+  for (const status of [408, 429, 500, 503])
+    expect(retainOnFailure(new ApiError(status, "Unavailable"))).toBe(true);
+  expect(retainOnFailure(new TypeError("Failed to fetch"))).toBe(true);
+  for (const status of [400, 401, 403, 404, 409, 422])
+    expect(retainOnFailure(new ApiError(status, "Denied"))).toBe(false);
+  expect(retainOnFailure(new Error("Invalid response"))).toBe(false);
 });
 
 test("denied latest-version check clears cached occurrences even when retry fails", () => {

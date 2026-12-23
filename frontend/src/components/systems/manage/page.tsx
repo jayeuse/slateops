@@ -649,7 +649,7 @@ function ManageContent() {
       router.replace("/access?view=security");
   }, [legacySecurity, requestNavigation, router]);
 
-  useBeforeUnload(allDraftsDirty);
+  useBeforeUnload(allDraftsDirty || livePending);
 
   function discardAndLeave() {
     const leave = pendingLeave;

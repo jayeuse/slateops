@@ -560,7 +560,7 @@ export function GuardSimpleBody(
             className="bg-warn-tint flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[color:var(--warn-rule)] p-3 text-xs"
           >
             <span>
-              Someone changed this guard. Reload it to see their version.
+              Someone changed this check. Reload it to see their version.
             </span>
             <Button
               type="button"
@@ -571,7 +571,7 @@ export function GuardSimpleBody(
               pendingLabel="Reloading…"
               onClick={onReloadGuard}
             >
-              Reload guard
+              Reload check
             </Button>
           </div>
         ) : null}

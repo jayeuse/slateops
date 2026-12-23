@@ -775,6 +775,9 @@ export function ReportRecipeEditor({
                       const field = moduleFields.find(
                         (entry) => entry.id === filter.fieldId,
                       );
+                      const effectiveType = field
+                        ? openViewEffectiveFieldType(field)
+                        : filter.expectedType;
                       const selectOptions = selectOptionsForField(field);
                       const selectedChoiceIds = membershipIds(filter.value);
                       const selectedChoiceIdSet = new Set(selectedChoiceIds);
@@ -1036,6 +1039,28 @@ export function ReportRecipeEditor({
                                 <Input
                                   id={`report-filter-value-${filter.key}`}
                                   className="min-h-11"
+                                  type={
+                                    effectiveType === "int" ||
+                                    effectiveType === "number"
+                                      ? "number"
+                                      : effectiveType === "date"
+                                        ? "date"
+                                        : // A date input would hide a stored
+                                          // time with seconds or a zone.
+                                          "text"
+                                  }
+                                  step={
+                                    effectiveType === "int"
+                                      ? "1"
+                                      : effectiveType === "number"
+                                        ? "any"
+                                        : undefined
+                                  }
+                                  inputMode={
+                                    effectiveType === "decimal"
+                                      ? "decimal"
+                                      : undefined
+                                  }
                                   value={filter.value}
                                   disabled={!canEdit}
                                   maxLength={4000}

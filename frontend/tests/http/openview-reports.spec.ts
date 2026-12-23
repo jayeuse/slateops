@@ -768,6 +768,104 @@ test("Report filters display Select labels, submit stable IDs, and use module-el
   });
 });
 
+test("Report filters use numeric and date inputs and keep their values", async ({
+  page,
+}) => {
+  const api = await installModuleReportsApi(page);
+  const intFieldId = "00000000-0000-4000-8000-000000000140";
+  const decimalFieldId = "00000000-0000-4000-8000-000000000141";
+  const dateFieldId = "00000000-0000-4000-8000-000000000142";
+  const datetimeFieldId = "00000000-0000-4000-8000-000000000143";
+  const field = (id: string, name: string, type: string, position: number) => ({
+    id,
+    module_id: ids.module,
+    name,
+    type,
+    required: false,
+    position,
+    config: {},
+  });
+  await page.route(
+    `**/api/views/data-sources/${ids.module}/fields**`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            field(ids.assetField, "Asset", "text", 0),
+            field(intFieldId, "Quantity", "int", 1),
+            field(decimalFieldId, "Rate", "decimal", 2),
+            field(dateFieldId, "Due date", "date", 3),
+            field(datetimeFieldId, "Due at", "datetime", 4),
+          ],
+          pagination: {
+            limit: 100,
+            offset: 0,
+            count: 5,
+            total: 5,
+            has_more: false,
+            total_is_capped: false,
+          },
+        },
+      }),
+  );
+
+  await page.goto(modulePage("reports"));
+  await page.getByRole("button", { name: "New report" }).click();
+  const editor = page.getByRole("dialog", { name: "New report" });
+  await editor.getByLabel("Name").fill("Typed filters");
+  await editor.getByRole("checkbox", { name: "Asset" }).check();
+  const fieldIds = [intFieldId, decimalFieldId, dateFieldId, datetimeFieldId];
+  for (let index = 0; index < fieldIds.length; index += 1)
+    await editor.getByRole("button", { name: "Add filter" }).click();
+  const fields = editor.getByRole("combobox", { name: "Field" });
+  for (const [index, fieldId] of fieldIds.entries())
+    await fields.nth(index).selectOption(fieldId);
+
+  const values = editor.getByLabel("Value");
+  await expect(values.nth(0)).toHaveAttribute("type", "number");
+  await expect(values.nth(1)).toHaveAttribute("type", "text");
+  await expect(values.nth(1)).toHaveAttribute("inputmode", "decimal");
+  await expect(values.nth(2)).toHaveAttribute("type", "date");
+  await expect(values.nth(3)).toHaveAttribute("type", "text");
+  await values.nth(0).fill("42");
+  await values.nth(1).fill("12.50");
+  await values.nth(2).fill("2026-09-11");
+  await values.nth(3).fill("2026-09-11T09:30");
+  await editor.getByRole("button", { name: "Create report" }).click();
+  await expect(editor).toBeHidden();
+  expect(api.state.creates[0]).toMatchObject({
+    module_id: ids.module,
+    recipe: {
+      filters: [
+        {
+          field_id: intFieldId,
+          expected_type: "int",
+          operator: "eq",
+          value: 42,
+        },
+        {
+          field_id: decimalFieldId,
+          expected_type: "decimal",
+          operator: "eq",
+          value: "12.50",
+        },
+        {
+          field_id: dateFieldId,
+          expected_type: "date",
+          operator: "eq",
+          value: "2026-09-11",
+        },
+        {
+          field_id: datetimeFieldId,
+          expected_type: "datetime",
+          operator: "eq",
+          value: "2026-09-11T09:30",
+        },
+      ],
+    },
+  });
+});
+
 test("Duplicate opens a new report with the same recipe and creates a separate report", async ({
   page,
 }) => {

@@ -188,7 +188,7 @@ function formatLiteralWords(
   value: unknown,
   leftField: OpenViewDataSourceField | undefined,
 ): string {
-  if (value === null || value === undefined) return "blank";
+  if (value === null || value === undefined) return "empty";
   if (leftField) {
     const effective = openViewEffectiveFieldType(leftField);
     if (effective === "select" && typeof value === "string") {
