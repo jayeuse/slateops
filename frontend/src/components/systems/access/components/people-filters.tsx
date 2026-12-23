@@ -128,7 +128,6 @@ export function StatusStrip({
               key={filter.status}
               role="menuitemradio"
               aria-checked={filter.status === status}
-              className="min-h-11 xl:min-h-8"
               onClick={() => onChange({ status: filter.status })}
             >
               <Check

@@ -206,7 +206,6 @@ function SessionRow({
           <DropdownMenuItem
             variant="destructive"
             aria-label={words.endLabel}
-            className="min-h-11 xl:min-h-8"
             onClick={() => onEnd(trigger.current)}
           >
             <LogOut aria-hidden="true" />

@@ -166,7 +166,6 @@ export function RuleActionsBlock({
               {availableActionMenuItems.map((item) => (
                 <DropdownMenuItem
                   key={item.kind}
-                  className="min-h-11 xl:min-h-8"
                   onClick={() =>
                     onDraftChange({
                       ...draft,

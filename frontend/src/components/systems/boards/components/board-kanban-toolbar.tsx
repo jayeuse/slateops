@@ -178,7 +178,6 @@ export function KanbanToolbar({
                     key={person.id}
                     role="menuitemradio"
                     aria-checked={filters.assignee === person.id}
-                    className={control}
                     onClick={() => togglePerson(person.id)}
                   >
                     <Check
@@ -227,7 +226,6 @@ export function KanbanToolbar({
                       role="menuitemcheckbox"
                       aria-checked={on}
                       closeOnClick={false}
-                      className={control}
                       onClick={() =>
                         onFilters({
                           labels: on
@@ -248,7 +246,7 @@ export function KanbanToolbar({
               {manage ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className={control} onClick={onEditLabels}>
+                  <DropdownMenuItem onClick={onEditLabels}>
                     Edit labels…
                   </DropdownMenuItem>
                 </>
@@ -476,7 +474,6 @@ function ChoiceMenu({
             key={option}
             role="menuitemradio"
             aria-checked={option === value}
-            className={control}
             onClick={() => onChange(option)}
           >
             <Check

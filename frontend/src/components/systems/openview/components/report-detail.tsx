@@ -245,18 +245,12 @@ export function ReportDetail({
       <DropdownMenuContent align="end" className="slim-ui min-w-48">
         {archived ? (
           <>
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              onClick={onRestore}
-            >
-              Restore
-            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onRestore}>Restore</DropdownMenuItem>
             {purgeEnabled ? (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
-                  className="min-h-11 xl:min-h-8"
                   onClick={() => setPurgeOpen(true)}
                 >
                   Delete forever…
@@ -266,18 +260,9 @@ export function ReportDetail({
           </>
         ) : (
           <>
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              onClick={onDuplicate}
-            >
-              Duplicate
-            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onDuplicate}>Duplicate</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              className="min-h-11 xl:min-h-8"
-              onClick={onArchive}
-            >
+            <DropdownMenuItem variant="destructive" onClick={onArchive}>
               Archive
             </DropdownMenuItem>
           </>

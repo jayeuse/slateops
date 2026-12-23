@@ -2426,7 +2426,6 @@ export function Designer({
                         className="slim-ui min-w-52"
                       >
                         <DropdownMenuItem
-                          className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
                           onClick={() => {
                             graphRef.current?.center();
                             setCanvasAction("Canvas centered.");
@@ -2436,7 +2435,6 @@ export function Designer({
                           Center canvas
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
                           onClick={() => setCanvasHelpOpen((open) => !open)}
                         >
                           <CircleHelp aria-hidden="true" />
@@ -2448,7 +2446,6 @@ export function Designer({
                             Layout
                           </DropdownMenuLabel>
                           <DropdownMenuItem
-                            className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
                             role="menuitemcheckbox"
                             aria-checked={canvasView.gridVisible}
                             onClick={() =>
@@ -2465,7 +2462,6 @@ export function Designer({
                             </span>
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
                             role="menuitemcheckbox"
                             aria-checked={canvasView.snapEnabled}
                             onClick={() =>
@@ -2482,7 +2478,6 @@ export function Designer({
                             </span>
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
                             onClick={() => {
                               graphRef.current?.resetZoom();
                               setCanvasAction("Zoom reset.");
@@ -2492,7 +2487,6 @@ export function Designer({
                             Reset zoom
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            className="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0"
                             onClick={async () => {
                               const result = await change((previous) => ({
                                 ...previous,

@@ -243,7 +243,6 @@ export function BoardEventSheet({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="slim-ui">
                   <DropdownMenuItem
-                    className="min-h-11 xl:min-h-8"
                     onClick={() => {
                       // My calendar copies the board's own address for the
                       // event, which opens it from any month.
@@ -262,10 +261,7 @@ export function BoardEventSheet({
                     Copy link
                   </DropdownMenuItem>
                   {canArchive ? (
-                    <DropdownMenuItem
-                      className="min-h-11 xl:min-h-8"
-                      onClick={() => onArchive(event)}
-                    >
+                    <DropdownMenuItem onClick={() => onArchive(event)}>
                       Archive event
                     </DropdownMenuItem>
                   ) : null}

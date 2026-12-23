@@ -140,7 +140,6 @@ export function GanttToolbar({
               key={option.value}
               role="menuitemradio"
               aria-checked={option.value === group}
-              className="min-h-11 xl:min-h-8"
               onClick={() => onGroup(option.value)}
             >
               {option.label}

@@ -290,10 +290,9 @@ export function BoardPostPane({
                 {menu.map((action) => (
                   <DropdownMenuItem
                     key={action}
-                    className={cn(
-                      "min-h-11 xl:min-h-8",
-                      action === "delete" && "text-danger-text",
-                    )}
+                    className={
+                      action === "delete" ? "text-danger-text" : undefined
+                    }
                     onClick={() => onAction(action)}
                   >
                     {MENU_LABELS[action]}

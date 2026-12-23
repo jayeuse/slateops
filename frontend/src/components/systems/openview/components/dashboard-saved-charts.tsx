@@ -304,7 +304,6 @@ export function DashboardSavedCharts(props: {
                           className="slim-ui min-w-40"
                         >
                           <DropdownMenuItem
-                            className="min-h-11 xl:min-h-8"
                             onClick={() => void lifecycle(chart)}
                           >
                             {chart.isDeleted ? "Restore" : "Archive"}

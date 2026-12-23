@@ -4,6 +4,7 @@ import {
   expect,
   heldResponse,
   expectNoHorizontalScroll,
+  menuRowHeights,
   recheckSession,
   test,
   type Page,
@@ -1101,3 +1102,18 @@ test("Jobs phone rows show the full problem, the state word and 44px targets", a
   await expect(rowMenu(page, "Never ran")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
+
+for (const { width, height } of [
+  { width: 1440, height: 32 },
+  { width: 390, height: 44 },
+] as const) {
+  test(`a job's menu rows are ${height}px tall at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installJobs(page, { rows: [seedJobs()[1]] });
+    await openJobs(page);
+    await rowMenu(page, "Weekly Report").click();
+    expect(await menuRowHeights(page)).toEqual([height]);
+  });
+}

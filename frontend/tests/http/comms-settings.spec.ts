@@ -4,6 +4,7 @@ import {
   signedInAs,
   defaultOrganization,
   expectNoHorizontalScroll,
+  menuRowHeights,
   type Page,
 } from "./helpers/test";
 import { profilePreferences } from "./helpers/profile-api";
@@ -531,3 +532,39 @@ test("settings content comes first with one phone footer in light and dark", asy
       });
     }
 });
+
+for (const { width, height } of [
+  { width: 1440, height: 32 },
+  { width: 1024, height: 44 },
+] as const) {
+  test(`the rows of the Comms menus are ${height}px tall at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seedSettings(page);
+    await page.goto("/comms");
+    await page
+      .getByRole("button", { name: "OpenComms menu", exact: true })
+      .first()
+      .click();
+    // The nested menu is open too, so both menus are measured.
+    await page
+      .getByRole("menuitem", { name: "Admin tools", exact: true })
+      .click();
+    await expect(
+      page.getByRole("menuitem", { name: "Workspace settings", exact: true }),
+    ).toBeVisible();
+    expect(await menuRowHeights(page)).toEqual([height]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    const message = page
+      .getByLabel("Messages", { exact: true })
+      .getByRole("article")
+      .first();
+    await message.focus();
+    await page.keyboard.press("Shift+F10");
+    expect(await menuRowHeights(page)).toEqual([height]);
+  });
+}

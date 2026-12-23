@@ -111,7 +111,6 @@ export function RelationshipList({
               >
                 <DropdownMenuGroup>
                   <DropdownMenuItem
-                    className="min-h-11 xl:min-h-0"
                     aria-label={`Edit ${row.direction} relationship ${row.name}`}
                     onClick={() => onEdit(row.id)}
                   >
@@ -120,7 +119,6 @@ export function RelationshipList({
                   </DropdownMenuItem>
                   {row.lifecycle ? (
                     <DropdownMenuItem
-                      className="min-h-11 xl:min-h-0"
                       disabled={row.lifecycle.disabled}
                       aria-label={`${verb} relationship ${row.name}, ${row.direction}`}
                       onClick={() => onToggleLifecycle(row.id)}
@@ -134,7 +132,6 @@ export function RelationshipList({
                   {row.lifecycle?.canPurge ? (
                     <DropdownMenuItem
                       variant="destructive"
-                      className="min-h-11 xl:min-h-0"
                       disabled={row.lifecycle.disabled}
                       aria-label={`Delete relationship ${row.name} forever, ${row.direction}`}
                       onClick={() => onPurge(row.id)}
@@ -144,7 +141,6 @@ export function RelationshipList({
                   ) : null}
                   <DropdownMenuItem
                     variant="destructive"
-                    className="min-h-11 xl:min-h-0"
                     disabled={pending}
                     aria-label={`Delete relationship ${row.name}, ${row.direction}`}
                     onClick={() =>

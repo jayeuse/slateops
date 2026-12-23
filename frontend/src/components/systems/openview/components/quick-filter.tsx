@@ -194,7 +194,6 @@ export function QuickFilter({
                 key={choice.id}
                 role="menuitemradio"
                 aria-checked={choice.id === value}
-                className="min-h-11 xl:min-h-8"
                 onClick={() => onChange(choice.id)}
               >
                 <Check

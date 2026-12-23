@@ -811,7 +811,6 @@ export function RecordDetailsControls({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
-                    className="min-h-11 xl:min-h-8"
                     disabled={busy}
                     // SI-9.1: the OpenView sheet deletes at once with Undo;
                     // the Boards card sheet asks first (SI-9.5).

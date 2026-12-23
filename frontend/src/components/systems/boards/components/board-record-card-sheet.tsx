@@ -219,10 +219,7 @@ export function RecordCardSheetBody({
         menuItems={
           <>
             {copyLink}
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              render={<Link href={moduleHref} />}
-            >
+            <DropdownMenuItem render={<Link href={moduleHref} />}>
               Open in {record.moduleName}
             </DropdownMenuItem>
           </>

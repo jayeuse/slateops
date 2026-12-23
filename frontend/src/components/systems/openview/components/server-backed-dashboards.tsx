@@ -755,7 +755,6 @@ export default function ServerBackedDashboards() {
               {PRESETS.map((preset) => (
                 <DropdownMenuItem
                   key={preset.id}
-                  className="min-h-11 xl:min-h-8"
                   onClick={() =>
                     edit.widgets.length || edit.spaces.length
                       ? setPresetChoice(preset)
@@ -1098,10 +1097,7 @@ function DashboardMenu(props: {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="slim-ui min-w-56">
         {props.canManage ? (
-          <DropdownMenuItem
-            className="min-h-11 xl:min-h-8"
-            onClick={props.onSettings}
-          >
+          <DropdownMenuItem onClick={props.onSettings}>
             Settings…
           </DropdownMenuItem>
         ) : null}
@@ -1115,7 +1111,6 @@ function DashboardMenu(props: {
               {links.map((dashboard) => (
                 <DropdownMenuItem
                   key={dashboard.id}
-                  className="min-h-11 xl:min-h-8"
                   onClick={() => props.onOpen(dashboard.id)}
                 >
                   {dashboard.name}
@@ -1132,17 +1127,10 @@ function DashboardMenu(props: {
         {props.canManage ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              onClick={props.onArchived}
-            >
+            <DropdownMenuItem onClick={props.onArchived}>
               Archived dashboards…
             </DropdownMenuItem>
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              variant="destructive"
-              onClick={props.onArchive}
-            >
+            <DropdownMenuItem variant="destructive" onClick={props.onArchive}>
               Archive this dashboard…
             </DropdownMenuItem>
           </>

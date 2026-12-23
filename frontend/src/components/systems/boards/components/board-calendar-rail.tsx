@@ -248,25 +248,16 @@ function SourceMenu({
         <MoreHorizontal aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="slim-ui">
-        <DropdownMenuItem
-          className="min-h-11 xl:min-h-8"
-          onClick={() => actions.onToggle(row.id)}
-        >
+        <DropdownMenuItem onClick={() => actions.onToggle(row.id)}>
           {shown ? "Hide" : "Show"}
         </DropdownMenuItem>
         {row.undatedHref ? (
-          <DropdownMenuItem
-            className="min-h-11 xl:min-h-8"
-            render={<Link href={row.undatedHref as Route} />}
-          >
+          <DropdownMenuItem render={<Link href={row.undatedHref as Route} />}>
             Open records without a date
           </DropdownMenuItem>
         ) : null}
         {actions.onAddToMyCalendar ? (
-          <DropdownMenuItem
-            className="min-h-11 xl:min-h-8"
-            onClick={() => actions.onAddToMyCalendar?.(source)}
-          >
+          <DropdownMenuItem onClick={() => actions.onAddToMyCalendar?.(source)}>
             Add to My calendar
           </DropdownMenuItem>
         ) : null}
@@ -274,7 +265,7 @@ function SourceMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-danger-text min-h-11 xl:min-h-8"
+              className="text-danger-text"
               onClick={() => actions.onRemoveSource(source)}
             >
               Remove

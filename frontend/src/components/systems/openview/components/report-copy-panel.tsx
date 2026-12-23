@@ -508,7 +508,7 @@ export function ReportCopyPanel({
                 key={run.id}
                 role="menuitemradio"
                 aria-checked={run.id === current.id}
-                className="min-h-11 tabular-nums xl:min-h-8"
+                className="tabular-nums"
                 onClick={() => onSelectCopy(run.id)}
               >
                 <span className="min-w-0 flex-1 truncate">
@@ -528,7 +528,6 @@ export function ReportCopyPanel({
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="min-h-11 xl:min-h-8"
                   disabled={olderLoading}
                   closeOnClick={false}
                   onClick={() => void loadOlder()}

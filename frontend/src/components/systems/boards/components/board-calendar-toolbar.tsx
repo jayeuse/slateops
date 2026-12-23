@@ -181,7 +181,6 @@ export function BoardCalendarToolbar({
                 key={option}
                 role="menuitemradio"
                 aria-checked={option === show}
-                className="min-h-11 xl:min-h-8"
                 onClick={() => onShow(option)}
               >
                 {SHOW_LABELS[option]}

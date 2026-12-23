@@ -1142,7 +1142,6 @@ function AppHeaderActions({
         <DropdownMenuContent align="end" aria-label="Account">
           <DropdownMenuGroup>
             <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
               render={
                 <GuardedWorkspaceLink
                   href={"/profile" as Route}
@@ -1154,7 +1153,6 @@ function AppHeaderActions({
               Your profile
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
               render={
                 <GuardedWorkspaceLink
                   href={"/settings" as Route}
@@ -1165,10 +1163,7 @@ function AppHeaderActions({
               <Settings2 aria-hidden="true" />
               Account settings
             </DropdownMenuItem>
-            <DropdownMenuItem
-              className="min-h-11 xl:min-h-8"
-              onClick={requestLogout}
-            >
+            <DropdownMenuItem onClick={requestLogout}>
               <LogOut aria-hidden="true" />
               Sign out
             </DropdownMenuItem>
