@@ -14,6 +14,8 @@ import { FieldErrorText } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
+import { ErrorReference } from "@/components/ui/error-reference";
+import { useErrorText } from "@/lib/use-error-text";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -160,6 +162,7 @@ export type RuleEditorBodyProps = {
   conditionsError: string | null;
   actionErrors: Readonly<Record<number, ActionFieldErrors>>;
   formError: string | null;
+  formErrorReference?: string | null;
   repairMessage: string | null;
   onFocusBrokenPart?: () => void;
   staleConflict: boolean;
@@ -216,6 +219,7 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
     conditionsError,
     actionErrors,
     formError,
+    formErrorReference,
     repairMessage,
     onFocusBrokenPart,
     staleConflict,
@@ -927,7 +931,12 @@ export function RuleEditorBody(props: RuleEditorBodyProps) {
         </div>
       ) : null}
 
-      {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
+      {formError ? (
+        <FieldErrorText>
+          {formError}
+          <ErrorReference id={formErrorReference} />
+        </FieldErrorText>
+      ) : null}
     </>
   );
 
@@ -1131,7 +1140,7 @@ export function RuleEditor({
   const [actionErrors, setActionErrors] = useState<
     Record<number, ActionFieldErrors>
   >({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useErrorText();
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1317,8 +1326,8 @@ export function RuleEditor({
         setEnabled(fresh.enabled);
       }
       setStaleConflict(false);
-    } catch {
-      setFormError("The workflow could not be reloaded. Try again.");
+    } catch (caught) {
+      setFormError("The workflow could not be reloaded. Try again.", caught);
     } finally {
       setReloading(false);
     }
@@ -1406,7 +1415,7 @@ export function RuleEditor({
       ) {
         setFormError(refusal.message);
       } else {
-        setFormError("Changes could not be saved. Try again.");
+        setFormError("Changes could not be saved. Try again.", error);
       }
     } finally {
       submitLock.current = false;
@@ -1520,7 +1529,8 @@ export function RuleEditor({
           whenScheduleError={whenScheduleError}
           conditionsError={conditionsError}
           actionErrors={actionErrors}
-          formError={formError}
+          formError={formError?.message ?? null}
+          formErrorReference={formError?.reference}
           repairMessage={repairMessage}
           onFocusBrokenPart={
             repairTarget ? () => focusValidationTarget(repairTarget) : undefined

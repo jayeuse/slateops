@@ -53,9 +53,9 @@ test("Comms names the wait for a rate-limited send instead of generic copy", () 
   );
 });
 
-// S1-C4 and S1-C5 (docs/specs/system-health.md): a Comms failure keeps the
-// failed request's reference beside its words; a failure that never reached
-// the server has none.
+// S1-C4, S1-C5 and D1.4 (docs/specs/system-health.md): a Comms server failure
+// keeps its request's reference beside its words; a 412 conflict or a failure
+// that never reached the server has none.
 test("a Comms failure keeps its request's reference with its words", () => {
   const id = "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c";
   // The HTTP client keeps the ApiError instance and adds the typed failure.
@@ -83,7 +83,28 @@ test("a Comms failure keeps its request's reference with its words", () => {
   );
   expect(
     commsErrorText(conflict, "Try again.", "Load the latest version."),
-  ).toEqual({ message: "Load the latest version.", reference: id });
+  ).toEqual({ message: "Load the latest version.", reference: undefined });
+  const serverFailure = Object.assign(
+    new ApiError(
+      500,
+      "private server detail",
+      undefined,
+      undefined,
+      undefined,
+      id,
+    ),
+    {
+      kind: "http",
+      failure: {
+        status: 500,
+        body: { detail: "private server detail" },
+      },
+    },
+  );
+  expect(commsErrorText(serverFailure, "Try again.")).toEqual({
+    message: "Try again.",
+    reference: id,
+  });
   expect(
     commsErrorText(
       Object.assign(new Error("private transport detail"), {

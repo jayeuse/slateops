@@ -152,6 +152,7 @@ export type GuardEditorBodyProps = {
   allFields: readonly OpenViewDataSourceField[];
   assignableUsers?: readonly OpenViewAssignableUser[];
   formError: string | null;
+  formErrorReference?: string | null;
   staleConflict: boolean;
   reloading: boolean;
   onReloadGuard: () => void;
@@ -218,6 +219,7 @@ export function GuardEditorBody({
   allFields,
   assignableUsers,
   formError,
+  formErrorReference,
   staleConflict,
   reloading,
   onReloadGuard,
@@ -547,7 +549,12 @@ export function GuardEditorBody({
         </div>
       ) : null}
 
-      {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
+      {formError ? (
+        <FieldErrorText>
+          {formError}
+          <ErrorReference id={formErrorReference} />
+        </FieldErrorText>
+      ) : null}
     </>
   );
 
@@ -608,6 +615,7 @@ export function GuardEditorBody({
           allFields={allFields}
           assignableUsers={assignableUsers}
           formError={formError}
+          formErrorReference={formErrorReference}
           staleConflict={staleConflict}
           reloading={reloading}
           onReloadGuard={onReloadGuard}
@@ -761,7 +769,7 @@ export function GuardEditor({
     index: number;
     message: string;
   } | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useErrorText();
   const [staleConflict, setStaleConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -949,8 +957,8 @@ export function GuardEditor({
         setEnabled(fresh.enabled);
       }
       setStaleConflict(false);
-    } catch {
-      setFormError("The check could not be reloaded. Try again.");
+    } catch (caught) {
+      setFormError("The check could not be reloaded. Try again.", caught);
     } finally {
       setReloading(false);
     }
@@ -1122,7 +1130,7 @@ export function GuardEditor({
         ) {
           setFormError(refusal.message);
         } else {
-          setFormError("Changes could not be saved. Try again.");
+          setFormError("Changes could not be saved. Try again.", error);
         }
         return;
       } finally {
@@ -1212,7 +1220,7 @@ export function GuardEditor({
       ) {
         setFormError(refusal.message);
       } else {
-        setFormError("Changes could not be saved. Try again.");
+        setFormError("Changes could not be saved. Try again.", error);
       }
     } finally {
       submitLock.current = false;
@@ -1390,7 +1398,8 @@ export function GuardEditor({
           inRepair={Boolean(activeGuard?.repair)}
           allFields={allFields}
           assignableUsers={usersQuery.data?.items}
-          formError={formError}
+          formError={formError?.message ?? null}
+          formErrorReference={formError?.reference}
           staleConflict={staleConflict}
           reloading={reloading}
           onReloadGuard={() => void handleReloadGuard()}

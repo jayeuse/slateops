@@ -12,6 +12,11 @@ type Node = {
   type: string;
   value?: unknown;
   children?: Node[];
+  expression?: Node;
+  consequent?: Node;
+  alternate?: Node;
+  left?: Node;
+  right?: Node;
   openingElement?: {
     name: { type: string; name?: string };
     attributes: {
@@ -33,6 +38,50 @@ function plainButtons(node: Node): Node[] {
     else found.push(...plainButtons(child));
   }
   return found;
+}
+
+function hasAnyButton(node: Node): boolean {
+  for (const child of node.children ?? []) {
+    if (child.type === "JSXElement") {
+      if (BUTTONS.has(nameOf(child)) || hasAnyButton(child)) return true;
+    } else if (child.type === "JSXFragment") {
+      if (hasAnyButton(child)) return true;
+    } else if (child.type === "JSXExpressionContainer") {
+      if (hasExpressionButton(child.expression)) return true;
+    }
+  }
+  return false;
+}
+
+function hasExpressionButton(node: Node | null | undefined): boolean {
+  if (!node) return false;
+  if (node.type === "JSXElement")
+    return BUTTONS.has(nameOf(node)) || hasAnyButton(node);
+  if (node.type === "JSXFragment") return hasAnyButton(node);
+  if (node.type === "JSXExpressionContainer")
+    return hasExpressionButton(node.expression);
+  if (node.type === "ConditionalExpression")
+    return (
+      hasExpressionButton(node.consequent) ||
+      hasExpressionButton(node.alternate)
+    );
+  if (node.type === "LogicalExpression")
+    return hasExpressionButton(node.left) || hasExpressionButton(node.right);
+  return false;
+}
+
+function hasConditionalButton(node: Node): boolean {
+  for (const child of node.children ?? []) {
+    if (child.type === "JSXExpressionContainer") {
+      if (hasExpressionButton(child.expression)) return true;
+    } else if (
+      (child.type === "JSXElement" && !BUTTONS.has(nameOf(child))) ||
+      child.type === "JSXFragment"
+    ) {
+      if (hasConditionalButton(child)) return true;
+    }
+  }
+  return false;
 }
 
 const rule: Rule.RuleModule = {
@@ -73,6 +122,7 @@ const rule: Rule.RuleModule = {
           .join("");
         if (
           buttons.length === 1 &&
+          !hasConditionalButton(element) &&
           LABEL.test(text) &&
           !text.includes("\u0000")
         )

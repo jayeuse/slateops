@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
 import { reportDone } from "@/lib/feedback";
+import { useErrorText } from "@/lib/use-error-text";
 
 import { worksheetKeys } from "../adapters/worksheet-queries";
 import {
@@ -159,7 +160,7 @@ export function SheetDeleteDialog({ sheet, onClose, onGone }: Props) {
   const router = useRouter();
   const requestNavigation = useWorkspaceNavigationRequest();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorText();
   const confirm = async () => {
     if (pending) return;
     setPending(true);
@@ -181,7 +182,7 @@ export function SheetDeleteDialog({ sheet, onClose, onGone }: Props) {
         onGone();
         return;
       }
-      setError(refusal(failure, "deleted"));
+      setError(refusal(failure, "deleted"), failure);
       void client.invalidateQueries({
         queryKey: worksheetKeys.detail(sheet.id),
       });
@@ -203,7 +204,8 @@ export function SheetDeleteDialog({ sheet, onClose, onGone }: Props) {
       tone="destructive"
       pending={pending}
       pendingLabel="Deleting…"
-      error={error ?? undefined}
+      error={error?.message}
+      errorReference={error?.reference}
       onConfirm={() => void confirm()}
       onCancel={onClose}
     />

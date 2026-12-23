@@ -1,4 +1,11 @@
-import { expect, signedInAs, test, type Page } from "./helpers/test";
+import {
+  answeredHeaders,
+  expect,
+  expectAnsweredReference,
+  signedInAs,
+  test,
+  type Page,
+} from "./helpers/test";
 import { installListApi, listIds, recordId } from "./helpers/openview-list-api";
 import {
   installSheetEditApi,
@@ -825,4 +832,108 @@ test("the result counts the date and time cells the import left empty, with the 
     "3 rows were added. 1 cell did not fit its column and was added empty.",
   );
   expect(sheets.creates).toHaveLength(1);
+});
+
+test("import keeps the error code on unexpected responses for tab read and batch write, and hides it on 422 row validation", async ({
+  page,
+}) => {
+  await openRoster(page, {
+    file: (tab) =>
+      tab === 0
+        ? {
+            ...roster,
+            rows: [
+              ["Student", "Quiz 1", "Teacher"],
+              ["Ana Cruz", 18, "Rosa Lim"],
+            ],
+            row_count: 2,
+          }
+        : roster,
+    matches: {
+      "Ana Cruz": { record_id: studentId(0), label: "Ana Cruz" },
+    },
+  });
+  const header = page.locator("header").filter({
+    has: page.getByRole("heading", { level: 1 }),
+  });
+  await header.getByRole("button", { name: "Import" }).click();
+  const preview = page.getByRole("dialog", {
+    name: "Add rows to Class roster from a file",
+  });
+  await preview.getByLabel("Choose a file").setInputFiles(xlsx());
+  await expect(preview.getByRole("combobox", { name: "Tab" })).toHaveValue("0");
+
+  // Unexpected response when reading another tab keeps its error code.
+  let failTabRead = true;
+  await page.route(
+    (url) => url.pathname === "/api/worksheet-import-files",
+    (route) => {
+      if (!failTabRead) return route.fallback();
+      failTabRead = false;
+      return route.fulfill({
+        status: 200,
+        headers: answeredHeaders,
+        json: { unexpected: true },
+      });
+    },
+  );
+  await preview.getByRole("combobox", { name: "Tab" }).selectOption("1");
+  const tabAlert = preview
+    .getByRole("alert")
+    .filter({ hasText: "The server returned an invalid response" });
+  await expectAnsweredReference(tabAlert);
+
+  // A 422 row validation refusal on batch write shows no error code.
+  let batchAttempt = 0;
+  await page.route(
+    (url) => /^\/api\/worksheets\/[^/]+\/rows\/batch$/.test(url.pathname),
+    (route) => {
+      batchAttempt += 1;
+      if (batchAttempt === 1)
+        return route.fulfill({
+          status: 422,
+          headers: answeredHeaders,
+          json: {
+            detail: {
+              code: "cell_invalid",
+              key: "c3",
+              message: "Enter a whole number",
+            },
+          },
+        });
+      return route.fulfill({
+        status: 200,
+        headers: answeredHeaders,
+        json: { unexpected: true },
+      });
+    },
+  );
+  await preview
+    .getByRole("button", { name: "Add 1 row to Class roster" })
+    .click();
+  const validationAlert = preview
+    .getByRole("alert")
+    .filter({ hasText: "Quiz 1: Enter a whole number." });
+  await expect(validationAlert).toContainText(
+    "Quiz 1: Enter a whole number. The rest were not added.",
+  );
+  await expect(
+    validationAlert.getByRole("button", { name: /Copy error code/ }),
+  ).toHaveCount(0);
+
+  // An unexpected response on batch write lands in "unknown" and keeps its code.
+  await preview.getByRole("button", { name: "Close", exact: true }).click();
+  await header.getByRole("button", { name: "Import" }).click();
+  await preview.getByLabel("Choose a file").setInputFiles(xlsx());
+  await expect(preview.getByRole("combobox", { name: "Tab" })).toHaveValue("0");
+  await preview
+    .getByRole("button", { name: "Add 1 row to Class roster" })
+    .click();
+  const unknownAlert = preview
+    .getByRole("alert")
+    .filter({ hasText: "The connection was lost" });
+  await expect(unknownAlert).toContainText(
+    "The connection was lost, so the next rows may or may not have been added. Open the sheet to check.",
+  );
+  await expectAnsweredReference(unknownAlert);
 });

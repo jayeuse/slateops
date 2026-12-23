@@ -1,4 +1,11 @@
-import { expect, signedInAs, test, type Page } from "./helpers/test";
+import {
+  answeredHeaders,
+  expect,
+  expectAnsweredReference,
+  signedInAs,
+  test,
+  type Page,
+} from "./helpers/test";
 import {
   installSheetActionsApi,
   installSheetPageApi,
@@ -346,4 +353,37 @@ test("the owner renames and deletes a sheet with its version, and My sheets offe
   await expect(
     page.getByRole("button", { name: "Restore Class 1B" }),
   ).toBeVisible();
+});
+
+test("a server failure when deleting a sheet shows the error code", async ({
+  page,
+}) => {
+  await signedInAs(page, member);
+  const sheetState = await installSheetPageApi(page, sheet("owner"));
+  await installSheetActionsApi(page, sheetState, {
+    shares: [],
+    candidates: { people: [], groups: [] },
+  });
+  await page.route(
+    (url) => url.pathname === `/api/worksheets/${sheetId}`,
+    (route) =>
+      route.request().method() === "DELETE"
+        ? route.fulfill({
+            status: 500,
+            headers: answeredHeaders,
+            json: { detail: "Server error" },
+          })
+        : route.fallback(),
+  );
+  await page.goto(address);
+  await header(page)
+    .getByRole("button", { name: "More sheet actions" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete sheet" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Delete sheet?" });
+  await confirm.getByRole("button", { name: "Delete sheet" }).click();
+  await expect(confirm.getByRole("alert")).toContainText(
+    "The sheet could not be deleted. Try again.",
+  );
+  await expectAnsweredReference(confirm.getByRole("alert"));
 });

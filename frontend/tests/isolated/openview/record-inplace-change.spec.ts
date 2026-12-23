@@ -470,7 +470,7 @@ test("SI-C9.4 a refused Undo of a delete: deleted forever, already restored, the
       ),
       fields,
     ),
-    // Another 409, and a 503: the generic words with the reference.
+    // Another 409 (conflict: no error code under D1.4), and a 503 (keeps the reference).
     deleteUndoFailure(
       new ApiError(
         409,
@@ -504,7 +504,7 @@ test("SI-C9.4 a refused Undo of a delete: deleted forever, already restored, the
     {
       kind: "failed",
       message: "This item changed. Refresh it and try again.",
-      reference: requestId,
+      reference: undefined,
     },
     {
       kind: "failed",

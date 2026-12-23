@@ -1,4 +1,5 @@
 import {
+  answeredCode,
   answeredHeaders,
   expect,
   expectAnsweredReference,
@@ -265,7 +266,7 @@ test("UF-C10.6 after the add step is refused, the reason shows, and Try again jo
     "Finance write access was made, but this person was not added. Try again.",
   );
   await expect(failure).toContainText("Group membership is being changed.");
-  await expectAnsweredReference(failure);
+  await expect(answeredCode(failure)).toHaveCount(0);
   const from = api.calls.length;
   await form.getByRole("button", { name: "Try again" }).click();
 
@@ -385,7 +386,7 @@ test("P3F3-8 while Add access runs, the sheet holds close and tab changes, and a
 
   const failure = form.getByRole("alert");
   await expect(failure).toContainText("Group membership is being changed.");
-  await expectAnsweredReference(failure);
+  await expect(answeredCode(failure)).toHaveCount(0);
   await expect(sheet).toBeVisible();
 });
 
@@ -645,7 +646,7 @@ test("AA-AC7 the groups read shows nothing for 300 ms, then a skeleton heard as 
   await expect(form).toContainText("Finance readers gives exactly this.");
 });
 
-test('AA-AC7 a refused create reads "Only an administrator can make groups." with the reference', async ({
+test('AA-AC7 a refused create reads "Only an administrator can make groups." with no error code', async ({
   page,
 }) => {
   const api = await mockAccessApi(page);
@@ -668,6 +669,6 @@ test('AA-AC7 a refused create reads "Only an administrator can make groups." wit
     .getByRole("alert")
     .filter({ hasText: "Only an administrator can make groups." });
   await expect(refusal).toBeVisible();
-  await expectAnsweredReference(refusal);
+  await expect(answeredCode(refusal)).toHaveCount(0);
   expect(api.sent("PUT", `/api/access/groups/${made}/access`)).toHaveLength(0);
 });

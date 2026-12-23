@@ -158,13 +158,7 @@ export function SheetHeaderActions({
       saveFile(file.blob, file.filename);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) onGone();
-      else
-        onFailure(
-          exportFailure(error),
-          error instanceof ApiError && error.status === 403 && !error.code
-            ? undefined
-            : error,
-        );
+      else onFailure(exportFailure(error), error);
     } finally {
       exportLock.current = false;
       setExporting(false);

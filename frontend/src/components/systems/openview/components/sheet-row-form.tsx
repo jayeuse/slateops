@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -45,7 +46,7 @@ import SheetPersonPicker from "./sheet-person-picker";
 export type SaveResult =
   | { outcome: "saved" }
   | { outcome: "conflict"; current: WorksheetRow; line: string }
-  | { outcome: "refused"; message: string }
+  | { outcome: "refused"; message: string; reference?: string }
   /** The row was deleted by someone else: the page says so. */
   | { outcome: "gone" };
 
@@ -177,6 +178,7 @@ export function SheetRowForm({
   const [notice, setNotice] = useState<{
     kind: "conflict" | "refused";
     text: string;
+    reference?: string;
   } | null>(null);
   const catalog = useQuery(catalogFirstPageOptions());
   const moduleName = (moduleId: string | undefined) =>
@@ -241,7 +243,11 @@ export function SheetRowForm({
       setPicked({});
       setNotice({ kind: "conflict", text: result.line });
     } else if (result.message)
-      setNotice({ kind: "refused", text: result.message });
+      setNotice({
+        kind: "refused",
+        text: result.message,
+        reference: result.reference,
+      });
   };
 
   return (
@@ -456,6 +462,9 @@ export function SheetRowForm({
               }
             >
               {notice.text}
+              {notice.kind === "refused" ? (
+                <ErrorReference id={notice.reference} />
+              ) : null}
             </p>
           ) : null}
           <div className="bg-card sticky bottom-0 flex items-center justify-end gap-2 border-t pt-3">

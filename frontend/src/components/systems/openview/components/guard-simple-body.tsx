@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { MousePointerClick } from "lucide-react";
 
 import { FieldErrorText } from "@/components/ui/field";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -147,6 +148,7 @@ export function GuardSimpleBody(
     conditionsError,
     enabled,
     formError,
+    formErrorReference,
     messageContainerRef,
     messageError,
     name,
@@ -586,7 +588,12 @@ export function GuardSimpleBody(
             </Button>
           </div>
         ) : null}
-        {formError ? <FieldErrorText>{formError}</FieldErrorText> : null}
+        {formError ? (
+          <FieldErrorText>
+            {formError}
+            <ErrorReference id={formErrorReference} />
+          </FieldErrorText>
+        ) : null}
       </div>
 
       {detailMode || isStatusPath ? null : (
