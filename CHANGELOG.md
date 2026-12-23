@@ -30,7 +30,6 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
-- Report filters open the number or date keyboard, a shared calendar stays visible when the server is busy, closing the tab during an organization save asks first, and Enter confirms closing a module. (#PRX)
 - Internal: the page fields of every list, and the filters in web addresses, use one shared definition. (#169)
 - Internal: every file download, and every warning before a tab closes, uses one shared piece of code. (#168)
 - Every simple confirmation uses the shared modal, with the same small buttons on desktop. (#167)
@@ -58,6 +57,10 @@ This file lists what changed in each release of Slate Operations, in plain words
 ### Removed
 
 - The old record trigger feature is gone: every record rule is now a workflow, and the Sandbox keeps Build and History only. (#157)
+
+### Fixed
+
+- Report filters use number and date inputs, a shared calendar stays visible when the server is busy, closing the tab during an organization save asks first, and Enter confirms closing a module. (#170)
 
 ## [1.0.1] - 2026-11-25
 
