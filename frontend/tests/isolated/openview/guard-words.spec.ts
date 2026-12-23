@@ -171,6 +171,17 @@ test("formats condition, required_when, field comparison, empty checks, and remo
       allFields,
     ),
   ).toBe("Removed field is not empty");
+
+  expect(
+    guardConditionSummary(
+      makeGuard({
+        conditions: [
+          { left: `{f:${budgetId}}`, operator: ">", right: { literal: null } },
+        ],
+      }),
+      allFields,
+    ),
+  ).toBe("Budget > empty");
 });
 
 test("filters condition fields, required target fields, operators, and compatible right fields", () => {

@@ -409,6 +409,11 @@ test("bound module lifecycle uses the live name and refreshes the saved design",
   await expect(
     dialog.getByRole("button", { name: "Close module", exact: true }),
   ).toBeDisabled();
+  await dialog
+    .getByLabel("Administrator password", { exact: true })
+    .press("Enter");
+  await expect(dialog).toBeVisible();
+  expect(requests).toEqual([]);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(requests).toEqual([]);
   await page.getByRole("button", { name: "Close module", exact: true }).click();
@@ -424,9 +429,25 @@ test("bound module lifecycle uses the live name and refreshes the saved design",
   await dialog
     .getByLabel("Administrator password", { exact: true })
     .fill("owned-test-password");
+  await expect(
+    dialog.getByRole("button", { name: "Close module", exact: true }),
+  ).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(requests).toEqual([]);
+  await page.getByRole("button", { name: "Close module", exact: true }).click();
   await dialog
-    .getByRole("button", { name: "Close module", exact: true })
-    .click();
+    .getByLabel("Type the module name", { exact: true })
+    .fill("Requests");
+  await dialog
+    .getByLabel("Administrator password", { exact: true })
+    .fill("owned-test-password");
+  await expect(
+    dialog.getByRole("button", { name: "Close module", exact: true }),
+  ).toBeEnabled();
+  await dialog
+    .getByLabel("Administrator password", { exact: true })
+    .press("Enter");
   await expect(dialog).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Reopen module", exact: true }),
