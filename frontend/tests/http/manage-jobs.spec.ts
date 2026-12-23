@@ -443,7 +443,10 @@ test("unavailable identity never admits Jobs reads or intent prefetch", async ({
   expect(api.gets).toHaveLength(0);
   // The failed check says so and can be retried; a refusal could not.
   await expect(
-    page.getByText("Your access could not be checked.", { exact: true }),
+    page
+      .getByRole("main")
+      .getByRole("alert")
+      .filter({ hasText: "Your access could not be checked." }),
   ).toBeVisible();
   api.restoreIdentity();
   await page
