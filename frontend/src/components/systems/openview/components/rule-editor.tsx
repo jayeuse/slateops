@@ -1099,9 +1099,9 @@ export function RuleEditor({
     targets,
   ]);
 
-  // The baseline is the draft the panel opened with. Field and target data that arrives later
-  // must not make an untouched panel look edited (it hides the starter chips and asks to discard).
-  const [baseline] = useState(initialState);
+  // The baseline is the draft the panel opened with, or the version it reloaded.
+  // Field and target data that arrives later must not make an untouched panel look edited.
+  const [baseline, setBaseline] = useState(initialState);
   const [draft, setDraft] = useState<AutomationRuleDraft>(initialState.draft);
   const [enabled, setEnabled] = useState<boolean>(initialState.enabled);
   const [presetApplied, setPresetApplied] = useState(false);
@@ -1293,6 +1293,7 @@ export function RuleEditor({
           linkedFieldsByModule,
         });
         setLoadedRule(fresh);
+        setBaseline({ draft: nextDraft, enabled: fresh.enabled });
         setDraft(nextDraft);
         setEnabled(fresh.enabled);
       }
