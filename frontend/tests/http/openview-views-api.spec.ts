@@ -552,7 +552,10 @@ for (const broken of ["foreign", "department", "pagination"] as const) {
         ),
       );
     await files
-      .getByRole("button", { name: "Try again", description: /\bfiles\b/i })
+      .getByRole("button", {
+        name: "Try again",
+        description: /invalid attachment response/,
+      })
       .click();
     await expect(
       files.getByRole("button", { name: "Download Manual 24.pdf" }),
