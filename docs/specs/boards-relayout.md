@@ -6,7 +6,7 @@
 
 Boards became the team space. Every board has the tabs Posts · Calendar · Kanban · Gantt in the slim grammar. My calendar combines the events of every board a person reads, plus record-date sources and card due dates. A department's board is its **Announcements**. Board widgets, the Overview and board portability were removed, and OpenView lost its Kanban, Calendar and Timeline layouts (their saved views were deleted by a migration). Code: `frontend/src/components/systems/boards/`, `frontend/src/components/boards-navigation-model.ts`, `backend/app/systems/boards/` (stages, cards, labels, occurrences, calendar sources). Migrations: `4e015d0fb2ab` (widgets removed), `b7e2c4a9d1f3` (Kanban), `c3f8d2e6a1b7` (calendar sources).
 
-Preserved: `backend/app/systems/boards/access.py` stays the source of truth; posts, events, lifecycle and the live stream behave as before; OpenView Table, Grid and Gallery keep their saved views. URLs: `/boards` opens the Company board's Posts; `?board=<id>&section=posts&post=<id>` and `?board=<id>&section=calendar&event=<id>` still open the item; `section=overview` opens Posts; an OpenView address with `layout=kanban|calendar|timeline` opens Table.
+Preserved: `backend/app/systems/boards/access.py` stays the source of truth; posts, events, lifecycle and the live stream behave as before; OpenView Table and Grid keep their saved views (Gallery is gone since N7: its saved views open as Grid). URLs: `/boards` opens the Company board's Posts; `?board=<id>&section=posts&post=<id>` and `?board=<id>&section=calendar&event=<id>` still open the item; `section=overview` opens Posts; an OpenView address with `layout=kanban|calendar|timeline` opens Table.
 
 Out of scope: comments on posts, new post or event features, card automations, and changing a record from Boards by drag (BR79).
 
@@ -25,7 +25,7 @@ Two migrations delete data; downgrades recreate the schema, never the rows. Caut
 
 Board Activity no longer lists past widget rows (BE5); Manage › Audit keeps them.
 
-**B. OpenView's Kanban, Calendar and Timeline (BE6).** `ViewPresentation.layout` keeps `table`, `grid`, `gallery`. The migration deleted every saved view of the three layouts (Harbor 18 of 36, School 21 of 42) and stripped seven presentation keys from the rest. `/records/window-query`, `/records/grouped-query` and `/records/batch-update` stay.
+**B. OpenView's Kanban, Calendar and Timeline (BE6).** `ViewPresentation.layout` keeps `table` and `grid`; it also kept `gallery` until N7 removed it (a stored `gallery` reads as `grid`). The migration deleted every saved view of the three layouts (Harbor 18 of 36, School 21 of 42) and stripped seven presentation keys from the rest. `/records/window-query`, `/records/grouped-query` and `/records/batch-update` stay.
 
 **C. Kanban purge and reset (BE7).** A board purge deletes its stages, cards, labels, checklist items and card files and links. A record or module purge lists and removes the record cards that point at it and never blocks. Reset lists the new tables.
 
@@ -118,7 +118,7 @@ Findings BF-1 to BF-30 (Boards) and LF-1 to LF-5 (OpenView layouts) are in the f
 | BR74 | (Owner) A bar takes its first label color; a darker leading segment shows checklist progress; every bar edge holds 3:1. |
 | BR75 | Gantt behavior: today line, drag or keyboard to move and resize (staged), an Unscheduled list. |
 | BR76 | Phone Gantt: the panel scrolls sideways inside; 120px sticky names; Month zoom; bars are not targets. |
-| BR77 | (Owner) OpenView keeps Table, Grid, Gallery; `layout=kanban|calendar|timeline` opens Table. Supersedes DA11, DA20, OD4 and OD8. |
+| BR77 | (Owner) **Superseded in part by N7 (2026-12-24):** OpenView keeps Table and Grid (Gallery was removed; saved Gallery views open as Grid); `layout=kanban|calendar|timeline` opens Table. Supersedes DA11, DA20, OD4 and OD8. |
 | BR78 | (Owner) Saved views of the removed layouts are deleted by a migration (data safety B). |
 | BR79 | Boards never change a record by drag; a record card's stage and dates belong to the board. |
 | BR80 | Every reader sees Kanban and Gantt; with no stages, managers set them up on the Kanban, and others see "No stages yet". (Owner, 2026-12-23) The Gantt draws no setup: it says "No stages yet" and links managers to the Kanban. |

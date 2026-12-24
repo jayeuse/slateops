@@ -468,13 +468,12 @@ function RecordTableCell({
   }
 }
 /**
- * Grid and Gallery results while the rows read: the real card shells in the
- * real grids, with a title, a secondary line, key field pairs, and the
+ * Grid results while the rows read: the real card shells in the
+ * real grid, with a title, a secondary line, key field pairs, and the
  * updated line. The real cards show no media band or chips, so neither does
  * this.
  */
 export function RecordCardsSkeleton({
-  layout,
   cardSize,
   count = 6,
   pairs = 3,
@@ -482,7 +481,6 @@ export function RecordCardsSkeleton({
   seed = 11,
   className,
 }: {
-  layout: "grid" | "gallery";
   cardSize: "comfortable" | "compact";
   count?: number;
   /** Key field pairs per card, from the view's visible fields. */
@@ -492,7 +490,7 @@ export function RecordCardsSkeleton({
   className?: string;
 }) {
   // The exact grid and shell of LiveRecordCards, shared so neither drifts.
-  const articleClass = recordCardShellClass(layout, cardSize);
+  const articleClass = recordCardShellClass(cardSize);
   return (
     <Card
       aria-label="Record results"
@@ -502,16 +500,13 @@ export function RecordCardsSkeleton({
       )}
     >
       <div className="min-h-0 overflow-x-auto xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
-        <ul
-          aria-label={layout === "grid" ? "Grid records" : "Gallery records"}
-          className={recordCardGridClass(layout, cardSize)}
-        >
+        <ul aria-label="Grid records" className={recordCardGridClass(cardSize)}>
           {Array.from({ length: count }, (_, row) => (
             <li key={row} className="min-w-0">
               <article className={articleClass}>
                 <header className="min-w-0">
                   <SkeletonText
-                    size={layout === "gallery" ? "heading" : "body"}
+                    size="body"
                     seed={seed + row}
                     width={skeletonWidth(seed, row, 45, 75)}
                   />
@@ -522,12 +517,7 @@ export function RecordCardsSkeleton({
                     width={skeletonWidth(seed, row + 20, 35, 60)}
                   />
                 </header>
-                <dl
-                  className={cn(
-                    "grid min-w-0 gap-x-4 gap-y-3 text-sm",
-                    layout === "gallery" ? "sm:grid-cols-2" : "grid-cols-1",
-                  )}
-                >
+                <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 text-sm">
                   {Array.from({ length: pairs }, (_, pair) => (
                     <div key={pair} className="min-w-0">
                       <SkeletonText

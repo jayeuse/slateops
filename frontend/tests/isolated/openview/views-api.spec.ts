@@ -396,6 +396,25 @@ test("lists only module-scoped assignable user labels without caching", async ()
   }
 });
 
+test("a saved Gallery view reads as Grid with its fields and filters", async () => {
+  const mock = installFetch(() =>
+    Response.json({
+      ...viewResponse,
+      presentation: { ...viewResponse.presentation, layout: "gallery" },
+    }),
+  );
+  try {
+    const savedView = await getOpenViewSavedView(viewId);
+    expect(savedView.definition).toEqual(definition);
+    expect(savedView.presentation).toEqual({
+      ...presentation,
+      layout: "grid",
+    });
+  } finally {
+    mock.restore();
+  }
+});
+
 test("a saved view whose layout the page no longer has reads as Table", async () => {
   const mock = installFetch(() =>
     Response.json({

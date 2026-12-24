@@ -17,27 +17,19 @@ import {
   type WorkspaceRegion,
 } from "@/lib/date-time";
 
-type LiveRecordCardLayout = "grid" | "gallery";
-
-/** The card grid of a layout and size, shared with the loading skeleton. */
+/** The card grid of a size, shared with the loading skeleton. */
 export function recordCardGridClass(
-  layout: LiveRecordCardLayout,
   cardSize: "comfortable" | "compact",
 ): string {
   const columnsClass =
-    layout === "grid"
-      ? cardSize === "compact"
-        ? "sm:grid-cols-2 xl:grid-cols-4"
-        : "sm:grid-cols-2 xl:grid-cols-3"
-      : cardSize === "compact"
-        ? "sm:grid-cols-2 xl:grid-cols-3"
-        : "sm:grid-cols-2";
+    cardSize === "compact"
+      ? "sm:grid-cols-2 xl:grid-cols-4"
+      : "sm:grid-cols-2 xl:grid-cols-3";
   return `grid grid-cols-1 ${cardSize === "compact" ? "gap-2 p-2" : "gap-3 p-3"} ${columnsClass}`;
 }
 
-/** The card shell of a layout and size, shared with the loading skeleton. */
+/** The card shell of a size, shared with the loading skeleton. */
 export function recordCardShellClass(
-  layout: LiveRecordCardLayout,
   cardSize: "comfortable" | "compact",
 ): string {
   return [
@@ -45,15 +37,11 @@ export function recordCardShellClass(
     cardSize === "compact"
       ? "min-h-28 gap-3 p-3 [--r-inset:8px]"
       : "min-h-36 gap-4 p-4 [--r-inset:12px]",
-    layout === "gallery" && cardSize === "comfortable" ? "sm:p-5" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].join(" ");
 }
 
 type LiveRecordCardsProps = {
   region: WorkspaceRegion | undefined;
-  layout: LiveRecordCardLayout;
   rows: readonly OpenViewRecord[];
   fields: readonly OpenViewDataSourceField[];
   primaryFieldId: string | null;
@@ -147,7 +135,6 @@ function updatedDate(
 
 export function LiveRecordCards({
   region,
-  layout,
   rows,
   fields,
   primaryFieldId,
@@ -165,10 +152,9 @@ export function LiveRecordCards({
   const detailFields = fields.filter(
     (field) => field.id !== primaryField?.id && field.id !== secondaryField?.id,
   );
-  const listName = layout === "grid" ? "Grid records" : "Gallery records";
 
   return (
-    <ul aria-label={listName} className={recordCardGridClass(layout, cardSize)}>
+    <ul aria-label="Grid records" className={recordCardGridClass(cardSize)}>
       {rows.map((row) => {
         const primaryValue = primaryField
           ? formatOpenViewFieldValue(
@@ -179,12 +165,7 @@ export function LiveRecordCards({
             )
           : "Untitled record";
         const title = (
-          <h3
-            id={`openview-card-title-${row.id}`}
-            className={
-              layout === "gallery" ? "text-lg font-semibold" : "font-semibold"
-            }
-          >
+          <h3 id={`openview-card-title-${row.id}`} className="font-semibold">
             <button
               type="button"
               aria-label={`Open record: ${primaryValue}`}
@@ -207,7 +188,7 @@ export function LiveRecordCards({
           <li key={row.id} className="min-w-0">
             <article
               aria-labelledby={`openview-card-title-${row.id}`}
-              className={recordCardShellClass(layout, cardSize)}
+              className={recordCardShellClass(cardSize)}
             >
               <header className="min-w-0">
                 {newRecordIds?.has(row.id) ? (
@@ -236,9 +217,7 @@ export function LiveRecordCards({
                 ) : null}
               </header>
               {detailFields.length > 0 ? (
-                <dl
-                  className={`grid min-w-0 gap-x-4 gap-y-3 text-sm ${layout === "gallery" ? "sm:grid-cols-2" : "grid-cols-1"}`}
-                >
+                <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 text-sm">
                   {detailFields.map((field) => (
                     <div key={field.id} className="min-w-0">
                       <dt

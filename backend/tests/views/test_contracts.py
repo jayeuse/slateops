@@ -49,11 +49,15 @@ def test_presentation_uses_bounded_field_id_wire_projection() -> None:
     }
 
 
-# BR77: OpenView keeps Table, Grid and Gallery. A removed layout or one of the seven calendar
+# N7 and BR77: OpenView keeps Table and Grid. A removed layout or one of the seven calendar
 # and timeline settings is refused by the request schema, before any route logic runs.
 @pytest.mark.parametrize(
     ("method", "presentation", "loc", "error_type"),
     [
+        pytest.param("POST", {"layout": "gallery"}, "layout", "literal_error", id="gallery-create"),
+        pytest.param(
+            "PATCH", {"layout": "gallery"}, "layout", "literal_error", id="gallery-update"
+        ),
         pytest.param("POST", {"layout": "kanban"}, "layout", "literal_error", id="kanban"),
         pytest.param("POST", {"layout": "calendar"}, "layout", "literal_error", id="calendar"),
         pytest.param("PATCH", {"layout": "timeline"}, "layout", "literal_error", id="timeline"),
@@ -147,7 +151,7 @@ def test_saved_view_changes_keep_definitions_and_layouts_out_of_audit_snapshots(
     snapshot = build_update_snapshot(
         {
             "definition": ({"filters": []}, {"filters": [{"value": "private"}]}),
-            "presentation": ({"layout": "table"}, {"layout": "gallery"}),
+            "presentation": ({"layout": "table"}, {"layout": "grid"}),
         },
         SavedView.__audit_redacted_fields__,
     )
@@ -469,3 +473,136 @@ def test_get_view_write_rechecks_access_with_the_view_module(monkeypatch) -> Non
 
     assert views_router.get_view(db, user, view.id, write=True) is view
     assert seen == {"actor": user.id, "module": module_id, "level": AccessLevel.MANAGE}
+
+
+def _legacy_gallery_view(*, is_deleted: bool = False):
+    from datetime import UTC, datetime
+
+    field_id = uuid7()
+    now = datetime.now(UTC)
+    presentation = {
+        "version": 1,
+        "layout": "gallery",
+        "column_field_ids": [str(field_id)],
+        "pinned_field_ids": [],
+        "density": "comfortable",
+        "wrap": False,
+        "card_size": "compact",
+        "primary_field_id": str(field_id),
+        "secondary_field_id": None,
+        "group_by_field_id": None,
+    }
+    definition = {
+        "version": 1,
+        "logic": "and",
+        "columns": [{"field_id": str(field_id), "expected_type": "text"}],
+        "filters": [
+            {
+                "field_id": str(field_id),
+                "expected_type": "text",
+                "operator": "eq",
+                "value": "pump",
+            }
+        ],
+        "sort": [],
+        "deleted": "exclude",
+        "search": None,
+        "search_fields": [],
+    }
+    return (
+        SavedView(
+            id=uuid7(),
+            module_id=uuid7(),
+            name="Legacy gallery",
+            is_default=False,
+            revision=2,
+            definition=definition,
+            presentation=presentation.copy(),
+            is_deleted=is_deleted,
+            deleted_at=now if is_deleted else None,
+            created_at=now,
+            updated_at=now,
+        ),
+        presentation,
+        definition,
+    )
+
+
+def test_stored_gallery_view_reads_as_grid_on_read_list_and_restore(monkeypatch) -> None:
+    from app.common.listing import PaginationMetadata
+    from app.systems.openview.views.router import ViewList, list_views, read_view, restore_view
+    from app.systems.openview.views.schemas import ViewRestore
+
+    view, stored_presentation, stored_definition = _legacy_gallery_view()
+    admin, membership = _admin()
+    session = _NoRowSession(membership)
+    monkeypatch.setattr(views_router, "get_view", lambda *_args, **_kwargs: view)
+    monkeypatch.setattr(
+        views_router, "effective_levels", lambda *_args: EffectiveAccess(unrestricted=True)
+    )
+    monkeypatch.setattr(
+        views_router,
+        "execute_standard_list",
+        lambda *_args: SimpleNamespace(
+            items=[view],
+            pagination=PaginationMetadata(
+                limit=20, offset=0, count=1, total=1, has_more=False, total_is_capped=False
+            ),
+        ),
+    )
+
+    single = read_view(view.id, admin, session)
+    listed = list_views(admin, session, ViewList(), SimpleNamespace(query_params={}))
+
+    assert single.presentation.layout == "grid"
+    assert single.presentation.card_size == "compact"
+    assert single.presentation.column_field_ids == listed.items[0].presentation.column_field_ids
+    assert single.definition.model_dump(mode="json") == stored_definition
+    assert listed.items[0].presentation.layout == "grid"
+    assert view.presentation == stored_presentation
+
+    archived_view, archived_presentation, _ = _legacy_gallery_view(is_deleted=True)
+    monkeypatch.setattr(views_router, "get_view", lambda *_args, **_kwargs: archived_view)
+    monkeypatch.setattr(views_router, "require_module_access", lambda *_args: None)
+    monkeypatch.setattr(views_router, "_active_module", lambda *_args: None)
+    monkeypatch.setattr(views_router, "commit", lambda *_args: None)
+    monkeypatch.setattr(session, "refresh", lambda _obj: None, raising=False)
+    restored = restore_view(archived_view.id, ViewRestore(revision=2), admin, session)
+    assert restored.presentation.layout == "grid"
+    assert archived_view.presentation == archived_presentation
+
+
+@pytest.mark.parametrize(
+    ("next_name", "expected_revision", "commits"),
+    [
+        pytest.param("Renamed gallery", 3, True, id="rename"),
+        pytest.param("Legacy gallery", 2, False, id="noop-rename"),
+    ],
+)
+def test_stored_gallery_view_rename_returns_grid_without_rewriting_storage(
+    monkeypatch, next_name: str, expected_revision: int, commits: bool
+) -> None:
+    from unittest.mock import Mock
+
+    from app.systems.openview.views.router import update_view
+
+    view, stored_presentation, stored_definition = _legacy_gallery_view()
+    admin, membership = _admin()
+    database = Mock()
+    save = Mock()
+    monkeypatch.setattr(views_router, "get_view", lambda *_args, **_kwargs: view)
+    monkeypatch.setattr(views_router, "require_module_access", lambda *_args: None)
+    monkeypatch.setattr(views_router, "_active_module", lambda *_args: None)
+    monkeypatch.setattr(views_router, "_validate_definition", lambda *_args: None)
+    monkeypatch.setattr(views_router, "_validate_presentation", lambda *_args: None)
+    monkeypatch.setattr(views_router, "commit", save)
+
+    result = update_view(view.id, ViewUpdate(revision=2, name=next_name), admin, database)
+
+    assert result.name == next_name
+    assert result.revision == expected_revision
+    assert result.presentation.layout == "grid"
+    assert result.presentation.card_size == "compact"
+    assert result.definition.model_dump(mode="json") == stored_definition
+    assert view.presentation == stored_presentation
+    assert save.called is commits

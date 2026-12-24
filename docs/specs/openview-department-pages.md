@@ -20,7 +20,7 @@ Each department is a sidebar group, and each module is a page (Sales › Contact
 | DA8 | The breadcrumb reads "Sales › Contacts". |
 | DA9 | No readable module: no Departments section. An administrator with nothing published also sees none; the landing offers the Sandbox (OD13). |
 | DA10 | Each row starts with its `DepartmentMark` (`--dept-n`, Sandbox order). |
-| DA11 | **Superseded in part by `docs/specs/boards-relayout.md` BR77:** the Layout menu ("Table ▾") keeps Table, Grid and Gallery, with "Layout settings…" at its foot; Kanban, Calendar and Timeline move to Boards. |
+| DA11 | **Superseded by N7 (and in part by `docs/specs/boards-relayout.md` BR77):** the Layout menu ("Table ▾") keeps Table and Grid, with "Layout settings…" at its foot; Kanban, Calendar and Timeline moved to Boards, and Gallery was removed (stored Gallery views open as Grid). |
 | DA12 | With unsaved changes a manager sees "Save view" and, on an editable saved view, "Save as new view". |
 | DA13 | The view menu: Copy link, Reset changes, Archived views; for managers Save as new view…, Rename, Duplicate, Make or Clear default, Archive. |
 | DA14 | Refreshes show in the header meta line, not as banners. |

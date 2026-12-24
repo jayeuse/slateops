@@ -3,7 +3,6 @@
 import {
   Check,
   ChevronDown,
-  GalleryVerticalEnd,
   LayoutGrid,
   Table2,
   type LucideIcon,
@@ -27,12 +26,11 @@ const LAYOUTS: readonly {
 }[] = [
   { value: "table", label: "Table", icon: Table2 },
   { value: "grid", label: "Grid", icon: LayoutGrid },
-  { value: "gallery", label: "Gallery", icon: GalleryVerticalEnd },
 ];
 
 /**
  * The layout of the module page's records: one control that names the
- * current layout, opening Table, Grid and Gallery (BR77) with their icons
+ * current layout, opening Table and Grid (BR77, N7) with their icons
  * and, under them, the settings of the chosen layout.
  */
 export function LayoutMenu({

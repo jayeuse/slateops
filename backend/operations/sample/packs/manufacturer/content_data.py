@@ -30,7 +30,7 @@ PROJECTS = (
 )
 PROJECT_GROUPS = (("plant-staff", "write"), ("food-safety-auditors", "read"))
 POST_STATES = ("draft", "published", "scheduled", "archived")
-LAYOUTS = ("table", "grid", "gallery")
+LAYOUTS = ("table", "grid")
 REMINDERS = ("start", "15m", "1d")
 POSTS_PER_BOARD = 8
 EVENTS_PER_BOARD = 12

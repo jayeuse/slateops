@@ -76,7 +76,7 @@ type ResultsPresentation = Pick<
 type LiveRecordResultsProps = {
   region: WorkspaceRegion | undefined;
   page: RecordPage;
-  cardLayout: "grid" | "gallery" | null;
+  cardLayout: "grid" | null;
   cardFields: readonly OpenViewDataSourceField[];
   tableFields: readonly OpenViewDataSourceField[];
   pinnedFieldId: string | null;
@@ -381,7 +381,6 @@ export function LiveRecordResults({
         <div className="min-h-0 overflow-x-auto xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
           <LiveRecordCards
             region={region}
-            layout={cardLayout}
             rows={rows}
             newRecordIds={newIds}
             fields={cardFields}

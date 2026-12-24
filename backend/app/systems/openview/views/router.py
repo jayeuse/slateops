@@ -37,6 +37,7 @@ from app.systems.openview.views.schemas import (
     ViewResponse,
     ViewRestore,
     ViewUpdate,
+    read_view_presentation,
 )
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
@@ -118,7 +119,7 @@ def _view_response(view: SavedView, can_edit: bool) -> ViewResponse:
         name=view.name,
         is_default=view.is_default,
         definition=QueryDefinition.model_validate(view.definition),
-        presentation=ViewPresentation.model_validate(view.presentation),
+        presentation=read_view_presentation(view.presentation),
         revision=view.revision,
         is_deleted=view.is_deleted,
         can_edit=can_edit,
@@ -310,7 +311,7 @@ def update_view(
     presentation = (
         payload.presentation
         if payload.presentation is not None
-        else ViewPresentation.model_validate(view.presentation)
+        else read_view_presentation(view.presentation)
     )
     _validate_definition(db, user, view.module_id, definition)
     _validate_presentation(db, view.module_id, presentation, definition)
@@ -318,7 +319,7 @@ def update_view(
     name = payload.name if payload.name is not None else view.name
     normalized_definition = definition.model_dump(mode="json")
     normalized_presentation = presentation.model_dump(mode="json")
-    current_presentation = ViewPresentation.model_validate(view.presentation).model_dump(
+    current_presentation = read_view_presentation(view.presentation).model_dump(
         mode="json"
     )
     is_default = payload.is_default if payload.is_default is not None else view.is_default

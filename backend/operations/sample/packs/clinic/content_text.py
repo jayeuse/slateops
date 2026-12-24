@@ -168,7 +168,6 @@ BOARD_DESCRIPTIONS = {
 LAYOUT_NAMES = {
     "table": "{module}: all records",
     "grid": "{module} at a glance",
-    "gallery": "{module} cards",
 }
 
 _MODULE_NAMES = {module.key: module.name for module in _MODULES}

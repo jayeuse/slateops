@@ -10,8 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 
-type ColumnLayout =
-  "table" | "grid" | "gallery" | "kanban" | "calendar" | "timeline";
+type ColumnLayout = "table" | "grid" | "kanban" | "calendar" | "timeline";
 type ColumnPresentation = Pick<
   OpenViewPresentation,
   "pinnedFieldIds" | "density" | "cardSize" | "wrap"
@@ -49,7 +48,7 @@ export function SavedViewColumnControls({
   onWrapChange,
 }: SavedViewColumnControlsProps) {
   const isTable = layout === "table";
-  const hasCardSettings = layout === "grid" || layout === "gallery";
+  const hasCardSettings = layout === "grid";
   const pinnedIndex = pinnedFieldId
     ? visibleFields.findIndex((field) => field.id === pinnedFieldId)
     : -1;

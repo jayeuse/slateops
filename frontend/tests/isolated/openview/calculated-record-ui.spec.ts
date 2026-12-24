@@ -170,17 +170,15 @@ test("AC-U8d-1 header shortcut shows on an empty table for managers and never in
   expect(emptyTableHtml).toContain('aria-label="Add calculation"');
   expect(emptyTableHtml).toContain(">+ Calculated field<");
 
-  for (const cardLayout of ["grid", "gallery"] as const) {
-    const cardHtml = renderResults({
-      cardLayout,
-      onAddCalculated: () => undefined,
-      onEditCalculated: () => undefined,
-      onDeleteCalculated: () => undefined,
-    });
-    expect(cardHtml).not.toContain("Add calculation");
-    expect(cardHtml).not.toContain("+ Calculated field");
-    expect(cardHtml).not.toContain("Take-home pay options");
-  }
+  const cardHtml = renderResults({
+    cardLayout: "grid",
+    onAddCalculated: () => undefined,
+    onEditCalculated: () => undefined,
+    onDeleteCalculated: () => undefined,
+  });
+  expect(cardHtml).not.toContain("Add calculation");
+  expect(cardHtml).not.toContain("+ Calculated field");
+  expect(cardHtml).not.toContain("Take-home pay options");
 });
 
 test("AC-U8d-2 calculated column header shows calculator icon and Needs repair badge when in repair", () => {

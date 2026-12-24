@@ -45,15 +45,19 @@ const fieldTypeSchema = z.enum([
   "calculated",
 ]);
 const queryFieldTypeSchema = fieldTypeSchema;
-const viewLayoutSchema = z.enum(["table", "grid", "gallery"]);
+const viewLayoutSchema = z.enum(["table", "grid"]);
 /**
- * A saved View's layout as the server sends it. Only Table, Grid and Gallery
- * remain (BR77); a value the frontend does not know opens as Table instead
- * of refusing the whole View.
+ * A saved View's layout as the server sends it. A stored Gallery view opens
+ * as Grid (N7); any other unknown value opens as Table instead of refusing
+ * the whole View (BR77).
  */
 const wireViewLayoutSchema = z
   .string()
-  .transform((layout) => viewLayoutSchema.catch("table").parse(layout));
+  .transform((layout) =>
+    layout === "gallery"
+      ? "grid"
+      : viewLayoutSchema.catch("table").parse(layout),
+  );
 
 const pageRequestSchema = z
   .object({

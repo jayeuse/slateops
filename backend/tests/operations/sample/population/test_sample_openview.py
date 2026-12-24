@@ -222,7 +222,7 @@ def test_openview_population_uses_ui_routes_and_captures_disabled_schedule_runs(
     ]
 
     assert counts == {
-        "views": 18,
+        "views": 12,
         "dashboards": 6,
         "dashboard_widgets": 42,  # Seven widgets for each of the six departments.
         "reports": 12,
@@ -230,11 +230,10 @@ def test_openview_population_uses_ui_routes_and_captures_disabled_schedule_runs(
         "schedules": 12,
         "disabled_schedules": 12,
     }
-    assert len(view_bodies) == 18
+    assert len(view_bodies) == 12
     assert {body["presentation"]["layout"] for body in view_bodies} == {
         "table",
         "grid",
-        "gallery",
     }
     assert all(body["definition"]["columns"] for body in view_bodies)
     # One grouped view per department: its Table view, by the status column.

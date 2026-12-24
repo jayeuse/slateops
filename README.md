@@ -21,7 +21,7 @@
 ## What it does
 
 - **Sandbox.** Lay out your departments, their tables and the links between them on a canvas. Try the design with test values that make no real records, then publish it.
-- **Records.** Search, filter and sort each department's records, show them as a table, grid or gallery, save views, and export to CSV or Excel.
+- **Records.** Search, filter and sort each department's records, show them as a table or grid, save views, and export to CSV or Excel.
 - **Sheets.** Add your own tables for notes, checklists, costs or plans to a record. Start from a blank sheet, a CSV file or an Excel file.
 - **Boards.** Posts, a calendar, Kanban and Gantt for the whole organization, for each department and for each project.
 - **Messages.** Channels, direct messages and group messages, with threads, files and records inside messages.

@@ -187,7 +187,7 @@ PACK = OrganizationPack(
             "kanban_labels": 21,
             "kanban_cards": 84,
             "kanban_checklist_items": 7,
-            "views": 21,
+            "views": 14,
             "dashboards": 7,
             "dashboard_widgets": 49,
             "reports": 12,

@@ -159,7 +159,6 @@ _BOARD_DESCRIPTIONS = {
 _LAYOUT_NAMES = {
     "table": "{module}: all records",
     "grid": "{module} at a glance",
-    "gallery": "{module} cards",
 }
 
 
