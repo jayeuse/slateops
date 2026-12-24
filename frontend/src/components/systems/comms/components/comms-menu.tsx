@@ -183,7 +183,7 @@ export function CommsMenu({
         >
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-60 max-w-[calc(100vw-32px)] p-2">
+        <DropdownMenuContent className="slim-ui w-60 max-w-[calc(100vw-32px)] p-2">
           {groups.map((group, index) => (
             <DropdownMenuGroup key={group[0].id}>
               {index > 0 && <DropdownMenuSeparator />}
@@ -231,7 +231,7 @@ export function CommsMenu({
                 <DropdownMenuContent
                   side="right"
                   sideOffset={6}
-                  className="w-56 max-w-[calc(100vw-32px)] p-2"
+                  className="slim-ui w-56 max-w-[calc(100vw-32px)] p-2"
                 >
                   {adminGroups.map((group, index) => (
                     <DropdownMenuGroup key={group.label}>

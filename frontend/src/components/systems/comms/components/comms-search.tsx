@@ -224,7 +224,7 @@ export default function CommsSearch({
       <DialogContent
         initialFocus={() => document.getElementById(`${id}-what`)}
         finalFocus={returnFocus}
-        className="rounded-overlay flex max-h-[90dvh] max-w-2xl flex-col gap-4 p-4 sm:p-5"
+        className="slim-ui rounded-overlay flex max-h-[90dvh] max-w-2xl flex-col gap-4 p-4 sm:p-5"
       >
         <DialogCloseButton />
         <DialogHeader className="pr-10">

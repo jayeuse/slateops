@@ -31,6 +31,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- OpenComms uses the same slim buttons, menus and checkboxes as the rest of the app, and its composer icons are full size again. (#200)
 - The Records, Reports, Sheets and Automations tabs stay in one place under the module name on every tab. (#199)
 - Your profile shows your details, the departments you can open and your groups. Another person's profile shows the departments you share and a Message button. (#198)
 - Sign-in history is a table of fixed height with Newer and Older buttons, so Account settings no longer grows. (#198)

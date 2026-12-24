@@ -111,7 +111,7 @@ export function DirectDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
+      <DialogContent className="slim-ui max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
         <DialogTitle>Start direct message</DialogTitle>
         <DialogDescription>
           Choose people available for direct messages in this organization.
@@ -172,6 +172,7 @@ export function DirectDialog({
           </label>
         )}
         <SearchSelect
+          popupClassName="slim-ui"
           search={search}
           onSearchChange={setSearch}
           label={group ? "Add person" : "Person"}

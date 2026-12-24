@@ -350,7 +350,10 @@ export function ManagementTools({
       <FieldSet className="bg-popover rounded-container grid max-h-56 grid-cols-1 gap-2 overflow-auto border p-3 shadow-xs sm:grid-cols-2">
         <FieldLegend>Fields to apply</FieldLegend>
         {fields.map((key) => (
-          <Field key={key} className="flex-row items-center gap-2">
+          <Field
+            key={key}
+            className="min-h-11 flex-row items-center gap-2 xl:min-h-8"
+          >
             <Checkbox
               id={`tools-field-${key}`}
               checked={keys.includes(key)}
@@ -372,7 +375,10 @@ export function ManagementTools({
                 setPreview(undefined);
               }}
             />
-            <FieldLabel htmlFor={`tools-field-${key}`}>
+            <FieldLabel
+              htmlFor={`tools-field-${key}`}
+              className="flex min-h-11 items-center xl:min-h-8"
+            >
               {SETTINGS_LABELS[key]}
               {config.lockedSettings.includes(key)
                 ? " · Locked by workspace"
@@ -505,7 +511,10 @@ export function ManagementTools({
               channel.name.toLowerCase().includes(filter.toLowerCase()),
             )
             .map((channel) => (
-              <Field key={channel.id} className="flex-row items-center gap-2">
+              <Field
+                key={channel.id}
+                className="min-h-11 flex-row items-center gap-2 xl:min-h-8"
+              >
                 <Checkbox
                   id={`tools-target-${channel.id}`}
                   checked={targets.includes(channel.id)}
@@ -520,7 +529,7 @@ export function ManagementTools({
                 />
                 <FieldLabel
                   htmlFor={`tools-target-${channel.id}`}
-                  className="min-h-11 flex-1"
+                  className="flex min-h-11 flex-1 items-center xl:min-h-8"
                 >
                   #{channel.name}
                   {channel.archived ? " · Archived" : ""}

@@ -1107,6 +1107,8 @@ html[data-density="spacious"]
   :is(#main-content .slim-ui, .slim-ui)
     :is([data-slot="button"], [data-slot="tooltip-trigger"][data-variant]):not(
       [data-size="icon"],
+      [data-size="icon-sm"],
+      [data-size="icon-xs"],
       [class~="h-auto"]
     ) {
     padding-inline: 0.75rem;
@@ -1374,6 +1376,41 @@ html[data-density="spacious"]
 @media (max-width: 1279.98px) {
   .access-ui [data-slot="advanced-section"] > button {
     min-height: 2.75rem;
+  }
+  /* Portals render outside #main-content, and Comms frames set a 24px button
+     floor; keep tabs and controls at 44px below 1280px. */
+  .slim-ui
+    :is(
+      button:not(
+        [role="checkbox"],
+        [role="switch"],
+        [role="radio"],
+        [data-slot="checkbox"],
+        [data-slot="switch"],
+        [data-inline-toggle],
+        [data-size="xs"],
+        [data-size="icon-xs"]
+      ),
+      [role="tab"],
+      [data-slot="button"]:not(
+        [data-inline-toggle],
+        [data-size="xs"],
+        [data-size="icon-xs"]
+      ),
+      [data-slot="tooltip-trigger"][data-variant],
+      [data-slot="input"],
+      [data-slot="select"],
+      [data-slot="native-select"],
+      [data-slot="input-group"],
+      [data-slot="toggle-group-item"],
+      button[role="combobox"],
+      input[role="combobox"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"]
+    ) {
+    min-height: max(44px, 2.75rem);
   }
 }
 
