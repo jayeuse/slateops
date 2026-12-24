@@ -13,7 +13,7 @@ This spec supersedes two lines of the calculated-fields spec for S1: section 8 a
 
 ## 1. Surfaces and entry points
 
-Which layouts render a table header [O]: the **table** layout at 768px and wider (`live-record-results.tsx:345-392`), and the **grouped** view once a group is picked: the workspace renders `LiveRecordResults` under the group list (`server-backed-views-workspace.tsx:3794-3889`); before a pick, only group buttons show. The **grid** and **gallery** card layouts and the whole page below 768px (`NARROW_QUERY`, a two-line `<ul aria-label="Records">`) have no header and no pinned column. So the header button is a shortcut, and the Automations tab is the one home that every layout and width reaches.
+Which layouts render a table header [O]: the **table** layout at 768px and wider (`live-record-results.tsx:345-392`), and the **grouped** view once a group is picked: the workspace renders `LiveRecordResults` under the group list (`server-backed-views-workspace.tsx:3794-3889`); before a pick, only group buttons show. The **grid** card layout and the whole page below 768px (`NARROW_QUERY`, a two-line `<ul aria-label="Records">`) have no header and no pinned column. So the header button is a shortcut, and the Automations tab is the one home that every layout and width reaches.
 
 | Surface | Component to change | Who sees it | 1440px | 390px |
 |---|---|---|---|---|

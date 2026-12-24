@@ -69,4 +69,4 @@ def test_table_views_group_by_the_status_field_the_old_kanban_view_used(pack_key
             layout: _view_presentation(layout, fields)["group_by_field_id"]
             for layout in pack.content.data.layouts
         }
-        assert grouping == {"table": status, "grid": None, "gallery": None}, module.key
+        assert grouping == {"table": status, "grid": None}, module.key

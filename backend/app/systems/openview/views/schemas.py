@@ -1,5 +1,6 @@
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Literal, Self
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
@@ -14,7 +15,7 @@ class ViewPresentation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal[1] = 1
-    layout: Literal["table", "grid", "gallery"] = "table"
+    layout: Literal["table", "grid"] = "table"
     column_field_ids: list[UUID] = Field(default_factory=list, max_length=20)
     pinned_field_ids: list[UUID] = Field(default_factory=list, max_length=1)
     density: Literal["comfortable", "compact"] = "comfortable"
@@ -33,6 +34,13 @@ class ViewPresentation(BaseModel):
         if not set(self.pinned_field_ids).issubset(self.column_field_ids):
             raise ValueError("Pinned columns must also be visible columns")
         return self
+
+
+def read_view_presentation(raw: Mapping[str, Any]) -> ViewPresentation:
+    """Validate a stored presentation; removed ``gallery`` views read as ``grid`` (N7)."""
+    if raw.get("layout") == "gallery":
+        return ViewPresentation.model_validate({**raw, "layout": "grid"})
+    return ViewPresentation.model_validate(raw)
 
 
 class ViewCreate(BaseModel):

@@ -129,8 +129,9 @@ const REMOVED_PRESENTATION_KEYS = [
 ];
 
 /**
- * An old address with a removed layout opens Table and keeps its other
- * changes; the removed layouts' own settings are dropped.
+ * An old address with Gallery opens Grid (N7); any other removed layout opens
+ * Table and keeps its other changes; the removed layouts' own settings are
+ * dropped.
  */
 function currentPresentationChanges(
   changes: Record<string, unknown>,
@@ -140,7 +141,11 @@ function currentPresentationChanges(
       ([key]) => !REMOVED_PRESENTATION_KEYS.includes(key),
     ),
   );
-  if (typeof current.layout === "string" && REMOVED_LAYOUTS.has(current.layout))
+  if (current.layout === "gallery") current.layout = "grid";
+  else if (
+    typeof current.layout === "string" &&
+    REMOVED_LAYOUTS.has(current.layout)
+  )
     current.layout = "table";
   return current;
 }

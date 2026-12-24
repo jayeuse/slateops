@@ -21,7 +21,7 @@ Preserved: every capability for every role; the URL parameters `?section=`, `?mo
 | OD1 | One section header: title, one muted meta line ("Sales · 30 records"), pickers in the header row, quiet actions with at most one primary. No intro sentence or source card. |
 | OD2 | ~~Keep four sections.~~ Replaced by the department-pages direction. |
 | OD3 | The Views toolbar is one row: search, quick filter, Filters popover with chips, Sort, Columns, Layout. |
-| OD4 | **Reversed (2026-10-27) by `docs/specs/boards-relayout.md` BR77:** the Layout menu lists Table, Grid and Gallery only. The layout is a select, not tabs. |
+| OD4 | **Reversed (2026-10-27) by `docs/specs/boards-relayout.md` BR77, updated (2026-12-24) by N7:** the Layout menu lists Table and Grid only. The layout is a select, not tabs. |
 | OD5 | Save model: an "Unsaved changes" chip, then Save view (primary) and "Save as new view"; otherwise New record is the primary. Archived views, Copy link and Reset changes are in the menu. `docs/specs/ux-friction-pass.md` item 1 shows the chip and leave guard to view managers only. |
 | OD6 | 40px one-line rows; the whole row opens the record; people as avatar and name in ink; one date format. `docs/specs/subtle-interactions.md` candidate 1: a Choice list value opens its menu. |
 | OD7 | The record opens in a right sheet; `?record=` links are unchanged. |

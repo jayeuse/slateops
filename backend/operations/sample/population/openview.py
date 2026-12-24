@@ -111,7 +111,7 @@ def _view_presentation(
         "density": "comfortable",
         "wrap": False,
         "card_size": "comfortable",
-        "primary_field_id": primary if layout in {"grid", "gallery"} else None,
+        "primary_field_id": primary if layout == "grid" else None,
         "secondary_field_id": secondary if layout == "grid" else None,
         # The Table view groups by status, as the removed Kanban view did.
         "group_by_field_id": (secondary or primary) if layout == "table" else None,

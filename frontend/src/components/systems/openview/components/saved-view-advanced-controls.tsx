@@ -33,7 +33,7 @@ type SavedViewAdvancedControlsActions = {
   ) => void;
 };
 
-/** Sort priority and grouping; Table, Grid and Gallery all group (BR77). */
+/** Sort priority and grouping; Table and Grid both group (BR77, N7). */
 export function SavedViewAdvancedControls({
   model,
   actions,

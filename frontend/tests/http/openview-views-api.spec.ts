@@ -905,7 +905,7 @@ type SavedView = {
   definition: QueryDefinition;
   presentation: {
     version: 1;
-    layout: "table" | "grid" | "gallery";
+    layout: "table" | "grid";
     column_field_ids: string[];
     pinned_field_ids: string[];
     density: "comfortable" | "compact";
@@ -3056,7 +3056,7 @@ test("saved Views send, save, and reload up to three ordered sort rules", async 
   await expect.poll(() => api.saved().definition.sort).toEqual([]);
 });
 
-for (const layout of ["table", "grid", "gallery"] as const) {
+for (const layout of ["table", "grid"] as const) {
   test(`${layout} grouping uses server counts and separately paginates selected records`, async ({
     page,
   }) => {
@@ -3094,7 +3094,7 @@ for (const layout of ["table", "grid", "gallery"] as const) {
       await expect(
         page
           .getByRole("list", {
-            name: layout === "grid" ? "Grid records" : "Gallery records",
+            name: "Grid records",
           })
           .getByRole("listitem"),
       ).toHaveCount(25);
@@ -3142,7 +3142,7 @@ for (const layout of ["table", "grid", "gallery"] as const) {
       await expect(
         page
           .getByRole("list", {
-            name: layout === "grid" ? "Grid records" : "Gallery records",
+            name: "Grid records",
           })
           .getByRole("listitem"),
       ).toHaveCount(13);
@@ -3345,7 +3345,7 @@ test("saved table presentation controls persist and drive the rendered table", a
   await expect(firstDataRow.getByText(longName)).toBeVisible();
 });
 
-for (const layout of ["grid", "gallery"] as const) {
+for (const layout of ["grid"] as const) {
   test(`${layout} consumes saved card fields, wrapping, and size after reload`, async ({
     page,
   }) => {
@@ -3376,7 +3376,7 @@ for (const layout of ["grid", "gallery"] as const) {
       `/openview?section=views&module=${moduleId}&view=${viewId}`,
     );
     const records = page.getByRole("list", {
-      name: layout === "grid" ? "Grid records" : "Gallery records",
+      name: "Grid records",
     });
     const firstCard = records
       .getByRole("listitem")
@@ -3454,7 +3454,7 @@ for (const layout of ["grid", "gallery"] as const) {
   });
 }
 
-test("Grid and Gallery use the current server page and save only the selected layout", async ({
+test("Grid uses the current server page and saves only the selected layout", async ({
   page,
 }) => {
   const api = await installViewsApi(page, { cardFieldsNotInColumns: true });
@@ -3504,34 +3504,135 @@ test("Grid and Gallery use the current server page and save only the selected la
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByText("Showing 1–25 of 30")).toBeVisible();
 
-  await chooseLayout(page, "Gallery");
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect(
-    page
-      .getByRole("status")
-      .filter({ hasText: "“Equipment register” was saved." }),
-  ).toBeVisible();
-  expect(api.saved().presentation).toMatchObject({
-    ...initialPresentation,
-    layout: "gallery",
-  });
-  const gallery = page.getByRole("list", { name: "Gallery records" });
-  await expect(gallery.getByRole("listitem")).toHaveCount(25);
-  await expect(
-    gallery.getByRole("listitem").first().getByText("Status: In service"),
-  ).toBeVisible();
-  await expect(
-    gallery.getByText("Do not surface this query-only field", { exact: true }),
-  ).toHaveCount(0);
-
   await page.getByRole("button", { name: "Go to next page" }).click();
   await expect(page.getByText("Showing 26–30 of 30")).toBeVisible();
-  await expect(gallery.getByRole("listitem")).toHaveCount(5);
-  await gallery.getByRole("button", { name: "Open record: SN-55" }).focus();
+  await expect(grid.getByRole("listitem")).toHaveCount(5);
+  await grid.getByRole("button", { name: "Open record: SN-55" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(
     new RegExp(`record=00000000-0000-4000-8000-000000000055`),
   );
+});
+
+test("a saved Gallery view opens as Grid with its fields and filters and can be renamed", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, {
+    disableInitialSearch: true,
+    initialPresentation: {
+      layout: "gallery" as SavedViewLayout,
+      column_field_ids: [nameFieldId, statusFieldId, serialFieldId],
+      pinned_field_ids: [],
+      primary_field_id: nameFieldId,
+      secondary_field_id: statusFieldId,
+      card_size: "compact",
+      wrap: true,
+    },
+  });
+  api.saved().definition.filters = [
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+  ];
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await expect(
+    page.getByRole("button", { name: /^Layout: / }),
+  ).toHaveAccessibleName("Layout: Grid");
+  const grid = page.getByRole("list", { name: "Grid records" });
+  await expect(
+    grid.getByRole("listitem").first().getByText("Status: In service"),
+  ).toBeVisible();
+  await expect(grid.getByRole("listitem").first().locator("dt")).toHaveText([
+    "Serial number",
+  ]);
+  await expect(page.getByRole("table")).toHaveCount(0);
+  expect(api.recordQueryRequests.at(-1)?.definition.filters).toEqual([
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+  ]);
+
+  await openViewAction(page, "Rename view…");
+  const renameDialog = page.getByRole("dialog", { name: "Rename view" });
+  await renameDialog.getByLabel("View name").fill("Renamed equipment cards");
+  await renameDialog
+    .getByRole("button", { name: "Rename view", exact: true })
+    .click();
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "“Renamed equipment cards” was saved.",
+    }),
+  ).toBeVisible();
+  expect(api.saved().name).toBe("Renamed equipment cards");
+  expect(api.saved().presentation).toMatchObject({
+    layout: "grid",
+    column_field_ids: [nameFieldId, statusFieldId, serialFieldId],
+    primary_field_id: nameFieldId,
+    secondary_field_id: statusFieldId,
+    card_size: "compact",
+    wrap: true,
+  });
+  expect(api.saved().definition.filters).toEqual([
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+  ]);
+});
+
+test("an old link with gallery layout opens as Grid with its fields and filters", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  const changes = Buffer.from(
+    JSON.stringify({
+      d: {
+        filters: [
+          {
+            fieldId: statusFieldId,
+            expectedType: "select",
+            operator: "eq",
+            value: inServiceChoiceId,
+          },
+        ],
+      },
+      p: {
+        layout: "gallery",
+        columnFieldIds: [nameFieldId, statusFieldId, serialFieldId],
+        primaryFieldId: nameFieldId,
+        secondaryFieldId: statusFieldId,
+      },
+    }),
+    "utf8",
+  ).toString("base64url");
+
+  await page.goto(
+    `/openview?section=views&module=${moduleId}&view=${viewId}&changes=${changes}`,
+  );
+  await expect(
+    page.getByRole("button", { name: /^Layout: / }),
+  ).toHaveAccessibleName("Layout: Grid");
+  const grid = page.getByRole("list", { name: "Grid records" });
+  await expect(grid.getByRole("listitem").first().locator("dt")).toHaveText([
+    "Serial number",
+  ]);
+  expect(api.recordQueryRequests.at(-1)?.definition.filters).toEqual([
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+  ]);
 });
 
 test("the quick filter narrows the view by the first choice field with counts that ignore its own choice", async ({
@@ -3640,13 +3741,9 @@ test("Views exposes its filter, column, and layout editors on demand", async ({
   );
 
   const initialRevision = api.saved().revision;
-  // The Layout menu lists Table, Grid and Gallery only (BR77).
+  // The Layout menu lists Table and Grid only (BR77, N7).
   await page.getByRole("button", { name: /^Layout: / }).click();
-  await expect(page.getByRole("menuitemradio")).toHaveText([
-    "Table",
-    "Grid",
-    "Gallery",
-  ]);
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Table", "Grid"]);
   await page.keyboard.press("Escape");
   const sort = page.getByRole("combobox", { name: "Sort" });
   await sort.selectOption(statusFieldId + ":desc");
@@ -4316,7 +4413,7 @@ for (const localAction of ["revert", "save"] as const) {
 test.describe("OpenView workspace regional dates", () => {
   test.use({ locale: "en-US", timezoneId: "UTC" });
 
-  for (const layout of ["table", "grid", "gallery"] as const) {
+  for (const layout of ["table", "grid"] as const) {
     test(`${layout} Updated dates use the workspace locale and cross-midnight date`, async ({
       page,
     }) => {

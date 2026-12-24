@@ -201,4 +201,4 @@ SI-9.1 to SI-9.5.
 ## Open items
 
 - Known limits from PR #110: from 640 px to 1279 px a list status can wrap; Forward after Back does not re-apply "Show only"; a file from 10 MiB to 25 MB passes the browser check and is refused by the server.
-- Not in scope: selection and cell menus in grid, gallery, Kanban, Calendar and Gantt; Delete with Undo in the Boards card sheet.
+- Not in scope: selection and cell menus in grid, Kanban, Calendar and Gantt; Delete with Undo in the Boards card sheet.

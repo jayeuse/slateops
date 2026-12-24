@@ -236,7 +236,7 @@ Destination: `/openview`. Source: [`src/components/systems/openview/`](src/compo
 
 **Views**
 
-- 140. Select a view type (table, grid, calendar, kanban, timeline, gallery)
+- 140. Select a view type (table, grid, calendar, kanban, timeline)
 - 141. Add a filter
 - 142. Remove a filter
 - 143. Sort by a column

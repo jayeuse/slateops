@@ -267,7 +267,7 @@ Use the bar above the list.
 3. To filter, select **Filters** and add a condition.
 4. To remove all filters, clear them in the **Showing** line above the list.
 
-To change how the list looks, choose **Table**, **Grid**, or **Gallery** in the layout menu. To choose which fields show, select **Columns**.
+To change how the list looks, choose **Table** or **Grid** in the layout menu. To choose which fields show, select **Columns**.
 
 A saved view is a stored search, filter, and layout. To use one, choose it in **View**. **All records** shows the records with no saved view.
 

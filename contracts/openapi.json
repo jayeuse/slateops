@@ -29763,8 +29763,7 @@
             "default": "table",
             "enum": [
               "table",
-              "grid",
-              "gallery"
+              "grid"
             ],
             "title": "Layout",
             "type": "string"

@@ -279,7 +279,7 @@ type SaveConflict = {
   latest: OpenViewSavedView;
   local: SavedDraft;
 };
-/** Table, Grid and Gallery (BR77); each can group its records. */
+/** Table and Grid (BR77, N7); each can group its records. */
 type SavedViewLayout = OpenViewSavedView["presentation"]["layout"];
 const GROUP_PAGE_SIZE = 12;
 /** The module page's search, where focus returns when nothing else fits. */
@@ -332,7 +332,7 @@ function isUuid(value: string | null): value is string {
 }
 
 function isSavedViewLayout(value: string): value is SavedViewLayout {
-  return value === "table" || value === "grid" || value === "gallery";
+  return value === "table" || value === "grid";
 }
 
 function groupSelectorForValue(value: string | null): OpenViewGroupSelector {
@@ -1451,8 +1451,7 @@ export default function ServerBackedViewsWorkspace({
     draft.definition.columns,
     draft.presentation.columnFieldIds,
   );
-  const isCardPresentation =
-    presentationLayout === "grid" || presentationLayout === "gallery";
+  const isCardPresentation = presentationLayout === "grid";
   const visibleFields = displayFields.length
     ? displayFields
     : !isCardPresentation
@@ -4867,11 +4866,6 @@ export default function ServerBackedViewsWorkspace({
                         skeleton={
                           isCardPresentation ? (
                             <RecordCardsSkeleton
-                              layout={
-                                presentationLayout === "gallery"
-                                  ? "gallery"
-                                  : "grid"
-                              }
                               cardSize={draft.presentation.cardSize}
                               count={
                                 isUuid(requestedRecord) ? 1 : recordPageSize
@@ -4931,10 +4925,7 @@ export default function ServerBackedViewsWorkspace({
                           loading: rowPageLoading,
                         }}
                         cardLayout={
-                          presentationLayout === "grid" ||
-                          presentationLayout === "gallery"
-                            ? presentationLayout
-                            : null
+                          presentationLayout === "grid" ? "grid" : null
                         }
                         cardFields={cardFields}
                         tableFields={tableFields}
@@ -5081,7 +5072,6 @@ export default function ServerBackedViewsWorkspace({
                             >
                               <option value="table">Table</option>
                               <option value="grid">Grid</option>
-                              <option value="gallery">Gallery</option>
                             </Select>
                           </Field>
                           <SavedViewAdvancedControls

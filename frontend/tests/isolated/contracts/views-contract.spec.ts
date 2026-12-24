@@ -47,7 +47,7 @@ describeContracts("OpenView saved views", [
         name: "Open requests",
         isDefault: false,
         definition: emptyDefinition(fields),
-        presentation: { ...emptyPresentation(fields), layout: "gallery" },
+        presentation: { ...emptyPresentation(fields), layout: "grid" },
       }),
     responses: { "POST /api/views": pinnedVisible },
   },

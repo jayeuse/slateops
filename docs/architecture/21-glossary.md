@@ -88,7 +88,7 @@ OpenView is for reading records and reports. Its content belongs to departments 
 
 | Term | Also appears as | Meaning | Copy |
 | --- | --- | --- | --- |
-| View | `?section=views`, `temporary-view`, "Unsaved view", legacy `?section=records` | A query over one module, shown as Table, Grid, or Gallery. It is not saved until you save it. | Customer |
+| View | `?section=views`, `temporary-view`, "Unsaved view", legacy `?section=records` | A query over one module, shown as Table or Grid. It is not saved until you save it. | Customer |
 | Saved view | `SavedView` | A view that is stored for the module. Every reader of the module sees it; `manage` on the module changes it. | Customer |
 | View manager | `canManageViews`, `canManageOpenView` | A person with `manage` on the open module, directly or through its department. Only a view manager saves views, so only a view manager sees "Unsaved changes" and the question before leaving a changed view. | Internal |
 | "New" tag | `NewRecordTag`, `newRecord` | The tag on a record that you just created, shown first in the list while it matches the view. It goes at the next filter, sort, search, page, or view change. | Customer |

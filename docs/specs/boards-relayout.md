@@ -118,7 +118,7 @@ Findings BF-1 to BF-30 (Boards) and LF-1 to LF-5 (OpenView layouts) are in the f
 | BR74 | (Owner) A bar takes its first label color; a darker leading segment shows checklist progress; every bar edge holds 3:1. |
 | BR75 | Gantt behavior: today line, drag or keyboard to move and resize (staged), an Unscheduled list. |
 | BR76 | Phone Gantt: the panel scrolls sideways inside; 120px sticky names; Month zoom; bars are not targets. |
-| BR77 | (Owner) OpenView keeps Table, Grid, Gallery; `layout=kanban|calendar|timeline` opens Table. Supersedes DA11, DA20, OD4 and OD8. |
+| BR77 | (Owner) **Superseded in part by N7 (2026-12-24):** OpenView keeps Table and Grid (Gallery was removed; saved Gallery views open as Grid); `layout=kanban|calendar|timeline` opens Table. Supersedes DA11, DA20, OD4 and OD8. |
 | BR78 | (Owner) Saved views of the removed layouts are deleted by a migration (data safety B). |
 | BR79 | Boards never change a record by drag; a record card's stage and dates belong to the board. |
 | BR80 | Every reader sees Kanban and Gantt; with no stages, managers set them up on the Kanban, and others see "No stages yet". (Owner, 2026-12-23) The Gantt draws no setup: it says "No stages yet" and links managers to the Kanban. |

@@ -138,3 +138,44 @@ test("a shared address that is malformed or names unknown fields is refused", ()
   ).toBeNull();
   expect(decodeTemporaryView("a".repeat(7000), base, fields)).toBeNull();
 });
+
+test("an old address with the gallery layout opens Grid and keeps its filters and fields", () => {
+  const encoded = Buffer.from(
+    JSON.stringify({
+      d: {
+        filters: [
+          {
+            fieldId: stockField,
+            expectedType: "int",
+            operator: "lt",
+            value: 5,
+          },
+        ],
+      },
+      p: {
+        layout: "gallery",
+        cardSize: "compact",
+        columnFieldIds: [stockField, nameField],
+        primaryFieldId: stockField,
+      },
+    }),
+    "utf8",
+  ).toString("base64url");
+
+  expect(decodeTemporaryView(encoded, base, fields)).toEqual({
+    name: base.name,
+    definition: {
+      ...base.definition,
+      filters: [
+        { fieldId: stockField, expectedType: "int", operator: "lt", value: 5 },
+      ],
+    },
+    presentation: {
+      ...base.presentation,
+      layout: "grid",
+      cardSize: "compact",
+      columnFieldIds: [stockField, nameField],
+      primaryFieldId: stockField,
+    },
+  });
+});
