@@ -249,3 +249,179 @@ test("forced colors retain message boundaries and reduced motion avoids smooth f
     page.getByRole("region", { name: "Messages", exact: true }),
   ).toHaveCSS("scroll-behavior", "auto");
 });
+
+test("slim controls measure 32px with 16px composer icons on desktop and 44px below 1280px including settings tabs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const data = await seedTimeline(page, 6);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const conversation = page.getByRole("region", {
+    name: "Conversation",
+    exact: true,
+  });
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+
+  for (const label of [
+    "Choose files",
+    "Use emotes",
+    "Attach record",
+    "Schedule send",
+    "Send message",
+  ]) {
+    const button = conversation.getByRole("button", {
+      name: label,
+      exact: true,
+    });
+    const box = await button.boundingBox();
+    expect(box, label).not.toBeNull();
+    expect(Math.round(box!.width), `${label} width`).toBe(32);
+    expect(Math.round(box!.height), `${label} height`).toBe(32);
+    const svgBox = await button.locator("svg").boundingBox();
+    expect(svgBox, `${label} icon`).not.toBeNull();
+    expect(Math.round(svgBox!.width), `${label} icon width`).toBe(16);
+    expect(Math.round(svgBox!.height), `${label} icon height`).toBe(16);
+  }
+
+  for (const control of [
+    page.getByRole("textbox", { name: "Search conversations", exact: true }),
+    conversation.getByRole("textbox", { name: "Search messages", exact: true }),
+  ]) {
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.round(box!.height)).toBe(32);
+  }
+
+  for (const viewport of [
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    if (viewport.width < 640) {
+      const openButton = page.getByRole("button", { name: /^operations(,|$)/ });
+      if (await openButton.isVisible()) await openButton.click();
+    }
+    await expect(
+      conversation.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEnabled();
+
+    const controls = await conversation
+      .locator(
+        'button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea',
+      )
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.getClientRects().length > 0)
+          .map((node) => ({
+            name:
+              node.getAttribute("aria-label") ??
+              node.textContent?.trim() ??
+              node.tagName,
+            height: node.getBoundingClientRect().height,
+          })),
+      );
+    for (const control of controls) {
+      expect(
+        control.height,
+        `${viewport.width}px ${control.name}`,
+      ).toBeGreaterThanOrEqual(44);
+    }
+
+    if (viewport.width < 640) {
+      const details = conversation.getByRole("button", {
+        name: "Details",
+        exact: true,
+      });
+      if (await details.isVisible()) await details.click();
+    }
+    await page
+      .getByRole("button", { name: "OpenComms menu", exact: true })
+      .first()
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Channel settings", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Channel settings",
+      exact: true,
+    });
+    await expect(
+      dialog.getByRole("searchbox", { name: "Search settings", exact: true }),
+    ).toBeVisible();
+
+    const dialogControls = await dialog
+      .locator(
+        '[role="tab"], button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select',
+      )
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.getClientRects().length > 0)
+          .map((node) => ({
+            name:
+              node.getAttribute("aria-label") ??
+              node.textContent?.trim() ??
+              node.tagName,
+            height: node.getBoundingClientRect().height,
+          })),
+      );
+    for (const control of dialogControls) {
+      expect(
+        control.height,
+        `${viewport.width}px dialog ${control.name}`,
+      ).toBeGreaterThanOrEqual(44);
+    }
+
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("loading skeleton rows are 32px on desktop and 44px below 1280px", async ({
+  page,
+}) => {
+  await seedTimeline(page, 4);
+  let releaseBootstrap = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseBootstrap = resolve;
+  });
+  await page.route("**/api/comms/bootstrap**", async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await page.clock.install();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+  await page.clock.runFor(350);
+  const loading = page.locator(
+    '[data-slot="loading-region"][aria-busy="true"]',
+  );
+  await expect(
+    loading.getByText("Direct messages", { exact: true }),
+  ).toBeVisible();
+  const desktopHeights = await loading
+    .getByText("Direct messages", { exact: true })
+    .locator("xpath=following-sibling::div")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().height),
+    );
+  expect(desktopHeights.length).toBeGreaterThan(0);
+  for (const height of desktopHeights) expect(Math.round(height)).toBe(32);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const tabletHeights = await loading
+    .getByText("Direct messages", { exact: true })
+    .locator("xpath=following-sibling::div")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().height),
+    );
+  expect(tabletHeights.length).toBeGreaterThan(0);
+  for (const height of tabletHeights) expect(Math.round(height)).toBe(44);
+
+  releaseBootstrap();
+  await page.clock.runFor(400);
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+});

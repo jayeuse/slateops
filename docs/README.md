@@ -29,6 +29,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
 | [opencomms-department-access](specs/opencomms-department-access.md) | in progress (slice 5 open) | #56 |
+| [opencomms-slim-ui](specs/opencomms-slim-ui.md) | in progress | #200 |
 | [openview-dashboard](specs/openview-dashboard.md) | done | #68 |
 | [openview-department-pages](specs/openview-department-pages.md) | done | #68 |
 | [openview-relayout](specs/openview-relayout.md) | done | #68 |

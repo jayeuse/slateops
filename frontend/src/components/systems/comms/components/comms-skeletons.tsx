@@ -37,9 +37,9 @@ export function CommsMessageRowSkeleton({
   lines?: number;
 }) {
   return (
-    <div className="flex items-center gap-3 px-3">
+    <div className="flex items-start gap-3 px-3 py-1">
       <SkeletonAvatar size={32} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
           <Skeleton className="h-4" width={skeletonWidth(seed, 0, 20, 36)} />
           <Skeleton className="h-3" width={skeletonWidth(seed, 1, 12, 20)} />
@@ -63,7 +63,7 @@ export function CommsTimelineSkeleton({
   className?: string;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-5 py-4", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-3 py-3", className)}>
       {Array.from({ length: rows }, (_, index) => (
         <CommsMessageRowSkeleton
           key={index}
@@ -78,7 +78,7 @@ export function CommsTimelineSkeleton({
 
 function ChannelRowSkeleton({ seed }: { seed: number }) {
   return (
-    <div className="flex min-h-11 items-center gap-2 py-2 pr-12 pl-3 xl:pr-10">
+    <div className="flex min-h-11 items-center gap-2 py-1 pr-12 pl-3 xl:min-h-8 xl:pr-10">
       <Hash
         aria-hidden="true"
         className="text-muted-foreground size-4 shrink-0"
@@ -93,7 +93,7 @@ function ChannelRowSkeleton({ seed }: { seed: number }) {
 
 function DirectRowSkeleton({ seed }: { seed: number }) {
   return (
-    <div className="flex min-h-11 items-center gap-2 py-2 pr-12 pl-3 xl:pr-10">
+    <div className="flex min-h-11 items-center gap-2 py-1 pr-12 pl-3 xl:min-h-8 xl:pr-10">
       <SkeletonAvatar size={24} />
       <Skeleton className="h-4" width={skeletonWidth(seed, 0, 24, 56)} />
     </div>
@@ -110,8 +110,8 @@ export function CommsConversationListSkeleton({
   return (
     <div className={cn("flex min-w-0 flex-col px-2", className)}>
       {[0, 1].map((group) => (
-        <div key={group} className="mb-4">
-          <div className="flex min-h-11 items-center px-1 py-2">
+        <div key={group} className="mb-2">
+          <div className="flex min-h-11 items-center px-1 py-1 xl:min-h-8">
             <Skeleton
               className="h-4"
               width={skeletonWidth(seed + group, 0, 18, 30)}
@@ -122,8 +122,8 @@ export function CommsConversationListSkeleton({
           ))}
         </div>
       ))}
-      <div className="mt-2 mb-4">
-        <h2 className="text-muted-foreground px-2 py-2 text-xs font-semibold">
+      <div className="mt-2 mb-2">
+        <h2 className="text-muted-foreground flex min-h-11 items-center px-2 py-1 text-xs font-semibold xl:min-h-8">
           Direct messages
         </h2>
         {Array.from({ length: 3 }, (_, index) => (
@@ -146,18 +146,19 @@ export function CommsMembersSkeleton({
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex min-h-12 items-center gap-3 px-2 py-1">
-          <SkeletonAvatar size={32} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <Skeleton
-              className="h-4"
-              width={skeletonWidth(seed + index, 0, 28, 58)}
-            />
-            <Skeleton
-              className="h-3"
-              width={skeletonWidth(seed + index, 1, 36, 68)}
-            />
-          </div>
+        <div
+          key={index}
+          className="flex min-h-11 items-center gap-2 px-2 py-1 xl:min-h-8"
+        >
+          <SkeletonAvatar size={24} />
+          <Skeleton
+            className="h-4"
+            width={skeletonWidth(seed + index, 0, 28, 58)}
+          />
+          <SkeletonBadge
+            width={skeletonWidth(seed + index, 1, 14, 24)}
+            className="ml-auto"
+          />
         </div>
       ))}
     </div>
@@ -178,7 +179,7 @@ export function CommsSearchSkeleton({
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
-          className="flex min-w-0 flex-col gap-2 border-b px-3 py-3 last:border-b-0"
+          className="flex min-h-11 min-w-0 flex-col justify-center gap-1 border-b px-3 py-2 last:border-b-0 xl:min-h-10"
         >
           <div className="flex items-center justify-between gap-3">
             <SkeletonBadge width={skeletonWidth(seed + index, 0, 72, 128)} />
@@ -187,7 +188,7 @@ export function CommsSearchSkeleton({
               width={skeletonWidth(seed + index, 1, 14, 24)}
             />
           </div>
-          <SkeletonText size="label" lines={2.4} seed={seed + index * 2} />
+          <SkeletonText size="label" lines={1.4} seed={seed + index * 2} />
         </div>
       ))}
     </div>
@@ -208,15 +209,15 @@ export function CommsThreadRowsSkeleton({
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
-          className="flex min-h-11 w-full flex-col items-start justify-center gap-1 p-3"
+          className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-1 xl:min-h-10"
         >
           <Skeleton
             className="h-4"
-            width={skeletonWidth(seed + index, 0, 55, 92)}
+            width={skeletonWidth(seed + index, 0, 48, 72)}
           />
           <Skeleton
             className="h-3"
-            width={skeletonWidth(seed + index, 1, 30, 55)}
+            width={skeletonWidth(seed + index, 1, 18, 28)}
           />
         </div>
       ))}
@@ -238,7 +239,7 @@ export function CommsExportJobsSkeleton({
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
-          className="flex min-h-11 flex-wrap items-center gap-3 border-t py-3"
+          className="flex min-h-11 flex-wrap items-center gap-3 border-t py-1 xl:min-h-10"
         >
           <Skeleton
             className="h-4"

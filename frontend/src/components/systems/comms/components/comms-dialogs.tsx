@@ -15,6 +15,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Action } from "../../shared/components/ui";
+import { cn } from "@/lib/utils";
 import {
   ConfirmActionDialog,
   type ConfirmActionRequest,
@@ -84,7 +85,7 @@ function DialogLoading({
       <DialogContent
         aria-busy="true"
         finalFocus={() => opener ?? false}
-        className={className}
+        className={cn("slim-ui", className)}
       >
         <DialogTitle className="border-b px-5 py-4 sm:px-6">
           {title}
@@ -366,7 +367,7 @@ export function CommsDialogs({
       >
         <DialogContent
           finalFocus={() => state.directoryOpener.current}
-          className="max-w-lg max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+          className="slim-ui max-w-lg max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
         >
           <div className="flex items-start justify-between gap-4">
             <div>

@@ -748,3 +748,53 @@ test("common admin tasks stay reachable on desktop and phone in light and dark",
       }
     }
 });
+
+test("export and template target checkboxes align vertically with their labels on desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedTools(page);
+  await page.goto("/comms");
+
+  const expectAligned = async (
+    checkbox: ReturnType<Page["getByRole"]>,
+    description: string,
+  ) => {
+    const label = checkbox.locator("xpath=following-sibling::label[1]");
+    const checkboxBox = await checkbox.boundingBox();
+    const labelTextCenter = await label.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return rect.y + rect.height / 2;
+    });
+    expect(checkboxBox, `${description} checkbox`).not.toBeNull();
+    const checkboxCenter = checkboxBox!.y + checkboxBox!.height / 2;
+    expect(
+      Math.abs(checkboxCenter - labelTextCenter),
+      `${description} center drift`,
+    ).toBeLessThanOrEqual(2);
+  };
+
+  const exportTool = await openTool(page, "Export messages");
+  await expectAligned(
+    exportTool.getByRole("checkbox", { name: "#operations" }),
+    "export channel",
+  );
+
+  const templatesTool = await openTool(page, "Channel templates");
+  await expectAligned(
+    templatesTool.getByRole("checkbox", { name: "#operations" }),
+    "template target channel",
+  );
+  await templatesTool
+    .getByRole("button", { name: /Advanced settings/ })
+    .click();
+  await expectAligned(
+    templatesTool
+      .locator("fieldset", { hasText: "Fields to apply" })
+      .getByRole("checkbox")
+      .first(),
+    "template field",
+  );
+});

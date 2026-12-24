@@ -127,7 +127,7 @@ export function FloatingList({
         collisionPadding={12}
 
         aria-label={label}
-        className="w-[min(360px,calc(100vw-24px))] p-4 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+        className="slim-ui w-[min(360px,calc(100vw-24px))] p-4 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <div className="mb-3 flex items-center justify-between">
           <PopoverTitle className="text-sm font-semibold">{label}</PopoverTitle>
@@ -178,7 +178,7 @@ export function EmojiPicker({
         collisionPadding={12}
 
         aria-label="Emoji picker"
-        className="w-56 p-3"
+        className="slim-ui w-56 p-3"
       >
         <PopoverTitle className="text-muted-foreground mb-2 text-xs font-semibold">
           Common emotes
@@ -272,7 +272,7 @@ export function ProfilePopover({
 
         aria-label="Member profile"
         finalFocus={() => (activeId === null ? trigger.current : false)}
-        className="w-[min(280px,calc(100vw-24px))] gap-0 p-0 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+        className="slim-ui w-[min(280px,calc(100vw-24px))] gap-0 p-0 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <div className="bg-muted shadow-well h-14 border-b" />
         <div className="flex flex-col gap-3 px-4 pb-4">
@@ -444,7 +444,7 @@ export function MessageMenu({
           collisionPadding={10}
           aria-label={`Message actions: ${label}`}
           finalFocus={() => buttonAnchor ?? article.current}
-          className="w-56"
+          className="slim-ui w-56"
         >
           <ContextMenuGroup>
             <ContextMenuSub>
@@ -458,7 +458,7 @@ export function MessageMenu({
                 sideOffset={5}
                 collisionPadding={10}
                 aria-label="Common reactions"
-                className="w-44"
+                className="slim-ui w-44"
               >
                 <ContextMenuGroup>
                   {EMOTES.filter(
@@ -640,7 +640,7 @@ export function RowEditMenu({
             ? false
             : (buttonAnchor ?? row.current?.querySelector("button") ?? false)
         }
-        className="w-48"
+        className="slim-ui w-48"
       >
         <ContextMenuGroup>
           {onEdit && (
@@ -681,7 +681,7 @@ export function RowEditMenu({
                   ]
                 }
               </ContextMenuSubTrigger>
-              <ContextMenuSubContent>
+              <ContextMenuSubContent className="slim-ui">
                 <ContextMenuRadioGroup
                   value={notification.value}
                   onValueChange={(value) => {

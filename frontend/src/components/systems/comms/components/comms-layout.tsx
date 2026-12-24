@@ -55,7 +55,7 @@ export function CommsSkeleton({
 }) {
   return (
     <div
-      className="flex min-h-0 min-w-0 flex-1"
+      className="slim-ui flex min-h-0 min-w-0 flex-1"
       style={
         {
           "--comms-channel-width": `${channelWidth}px`,
@@ -265,7 +265,7 @@ export function CommsLayout({
     return (
       <section
         aria-label="OpenComms"
-        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+        className="slim-ui flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
       >
         <Alert role="alert" variant="destructive">
           {resource.error}
@@ -280,7 +280,7 @@ export function CommsLayout({
     <ProfilePopoverProvider>
       <div
         ref={container}
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+        className="slim-ui relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <ConnectionBanner />
         {resource.data && resource.error && !resource.refreshing && (
@@ -458,8 +458,8 @@ export function CommsLayout({
                     finalFocus={rightKind === "thread" ? false : undefined}
                     className={
                       detail
-                        ? "h-[calc(100dvh-24px)] max-h-[calc(100dvh-24px)] max-w-lg overflow-hidden p-0 [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
-                        : "h-[85dvh] max-w-md [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+                        ? "slim-ui h-[calc(100dvh-24px)] max-h-[calc(100dvh-24px)] max-w-lg overflow-hidden p-0 [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+                        : "slim-ui h-[85dvh] max-w-md [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
                     }
                   >
                     <DialogTitle className="sr-only">

@@ -117,7 +117,10 @@ export function ExportTools({
     return rooms
       .filter((room) => privateRoom(room.id) === privateSources)
       .map((room) => (
-        <Field key={room.id} className="flex-row items-center gap-3">
+        <Field
+          key={room.id}
+          className="min-h-11 flex-row items-center gap-3 xl:min-h-8"
+        >
           <Checkbox
             id={`export-source-${room.id}`}
             checked={selected.includes(room.id)}
@@ -133,7 +136,7 @@ export function ExportTools({
           />
           <FieldLabel
             htmlFor={`export-source-${room.id}`}
-            className="min-h-11 flex-1 font-normal"
+            className="flex min-h-11 flex-1 items-center font-normal xl:min-h-8"
           >
             {room.kind === "channel"
               ? `#${room.name}`

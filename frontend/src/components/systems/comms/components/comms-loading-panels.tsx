@@ -59,7 +59,7 @@ export function CommsModerationSkeleton({
       {[0, 1].map((index) => (
         <div
           key={index}
-          className="bg-popover rounded-concentric flex w-full flex-col gap-2 border p-4 shadow-xs"
+          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
         >
           <Skeleton
             className="h-4"
@@ -74,7 +74,7 @@ export function CommsModerationSkeleton({
       {[0, 1].map((index) => (
         <div
           key={index}
-          className="bg-popover rounded-concentric flex w-full flex-col gap-2 border p-4 shadow-xs"
+          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
         >
           <Skeleton
             className="h-4"
@@ -152,7 +152,7 @@ export function CommsHistorySkeleton() {
       {[0, 1].map((index) => (
         <div
           key={index}
-          className="bg-popover rounded-concentric flex w-full flex-col gap-2 border p-4 shadow-xs"
+          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
         >
           <Skeleton
             className="h-4"
@@ -179,7 +179,7 @@ export function CommsOutboxSkeleton() {
       {[0, 1].map((index) => (
         <div
           key={index}
-          className="bg-popover rounded-concentric flex w-full flex-col gap-2 border p-4 shadow-xs"
+          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
         >
           <p className="text-sm font-semibold">Scheduled message</p>
           <Skeleton
@@ -204,7 +204,7 @@ export function CommsMessageHistorySkeleton({
         <div
           key={index}
           role="article"
-          className="bg-popover rounded-concentric flex w-full flex-col gap-2 border p-4 shadow-xs"
+          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
         >
           <p className="text-sm font-semibold">Version {index + 1}</p>
           <Skeleton
@@ -217,7 +217,7 @@ export function CommsMessageHistorySkeleton({
       {currentMessage && (
         <div
           role="article"
-          className="bg-popover rounded-concentric flex w-full flex-col gap-2 border p-4 shadow-xs"
+          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
         >
           <p className="text-sm font-semibold">Current message</p>
           <p className="break-words whitespace-pre-wrap">
@@ -305,11 +305,11 @@ export function CommsAccessSkeleton() {
       {["Organization channels", "Department channels"].map((group, gi) => (
         <section key={group} aria-label={group} className="flex flex-col gap-2">
           <h4 className="text-sm font-semibold">{group}</h4>
-          <div className="bg-muted shadow-well rounded-container flex flex-col gap-2 border p-3">
+          <div className="bg-muted shadow-well rounded-container flex flex-col gap-1 border px-3 py-2">
             {Array.from({ length: 3 }, (_, index) => (
               <div
                 key={index}
-                className="flex min-h-11 flex-wrap items-center gap-3"
+                className="flex min-h-11 flex-wrap items-center gap-3 xl:min-h-8"
               >
                 <Skeleton
                   className="h-4"
