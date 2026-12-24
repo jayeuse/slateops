@@ -64,7 +64,7 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
         className="flex min-w-0 shrink-0 flex-wrap items-start gap-2 xl:flex-nowrap"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="relative w-full shrink-0 sm:w-60">
+          <div className="relative w-full shrink-0 md:w-60">
             <Search
               aria-hidden="true"
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -90,7 +90,7 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
             Filter
           </Button>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full max-md:justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden="true"

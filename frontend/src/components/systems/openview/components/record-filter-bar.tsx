@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -41,6 +42,7 @@ import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { assignableUsersOptions } from "../adapters/openview-queries";
 import type {
+  OpenViewAssignableUser,
   OpenViewDataSourceField,
   OpenViewQueryDefinition,
 } from "../adapters/views-api";
@@ -64,7 +66,8 @@ type SavedFilter = OpenViewQueryDefinition["filters"][number];
 
 const UNSAFE_INTEGER_FILTER_ERROR =
   "Enter a whole number from -9007199254740991 to 9007199254740991.";
-const MAX_FILTERS = 10;
+export const MAX_VIEW_FILTERS = 10;
+const FILTER_LIMIT_REASON = "A view can hold 10 filters. Remove one first.";
 
 const CHIP_BASE_CLASS =
   "focus-visible:outline-ring inline-flex min-h-11 max-w-[300px] items-center gap-1 text-sm outline-none focus-visible:outline-2 xl:min-h-8";
@@ -106,7 +109,9 @@ function filterSummary(
   filter: SavedFilter | null,
   field: OpenViewDataSourceField | undefined,
   userNames: ReadonlyMap<string, string>,
+  userListComplete: boolean,
 ): { active: boolean; display: string; aria: string } {
+  const unknownUserLabel = userListComplete ? "Unavailable person" : "Person";
   if (!filter || (!isFilterReady(filter) && !hasUnsafeIntegerFilter(filter))) {
     return { active: false, display: "Any", aria: "any" };
   }
@@ -147,7 +152,7 @@ function filterSummary(
           ? [filter.value]
           : [];
     const summary = summarizeValues(
-      values.map((item) => userNames.get(item) ?? "Unavailable person"),
+      values.map((item) => userNames.get(item) ?? unknownUserLabel),
     );
     return { active: true, display: summary.display, aria: summary.aria };
   }
@@ -163,8 +168,8 @@ function filterSummary(
   if (filter.expectedType === "user") {
     const name =
       typeof filter.value === "string"
-        ? (userNames.get(filter.value) ?? "Unavailable person")
-        : "Unavailable person";
+        ? (userNames.get(filter.value) ?? unknownUserLabel)
+        : unknownUserLabel;
     const text = `${op} ${name}`;
     return { active: true, display: text, aria: text };
   }
@@ -346,6 +351,7 @@ function UserFilterBody({
   filterIndex,
   userNames,
   open,
+  onRememberUsers,
   onChangeFilter,
 }: {
   moduleId: string;
@@ -354,6 +360,7 @@ function UserFilterBody({
   filterIndex: number | null;
   userNames: ReadonlyMap<string, string>;
   open: boolean;
+  onRememberUsers: (items: readonly OpenViewAssignableUser[]) => void;
   onChangeFilter: (next: SavedFilter | null) => void;
 }) {
   const [userSearch, setUserSearch] = useState("");
@@ -361,6 +368,16 @@ function UserFilterBody({
   const assignableUsers = useQuery(
     assignableUsersOptions(moduleId, userSearch, open),
   );
+  useEffect(() => {
+    if (!assignableUsers.isSuccess || assignableUsers.isFetching) return;
+    if (assignableUsers.data.items.length === 0) return;
+    onRememberUsers(assignableUsers.data.items);
+  }, [
+    assignableUsers.data,
+    assignableUsers.isFetching,
+    assignableUsers.isSuccess,
+    onRememberUsers,
+  ]);
   const eligiblePeople = useMemo(
     () =>
       assignableUsers.isSuccess && !assignableUsers.isFetching
@@ -390,7 +407,7 @@ function UserFilterBody({
       id: person.id,
       label: person.displayName?.trim() || person.username,
     }));
-    if (trimmedSearch !== "") {
+    if (!listComplete) {
       const present = new Set(rows.map((person) => person.id));
       for (const id of [...selectedIds].reverse()) {
         if (present.has(id)) continue;
@@ -399,7 +416,7 @@ function UserFilterBody({
       }
     }
     return rows;
-  }, [eligiblePeople, selectedIds, trimmedSearch, userNames]);
+  }, [eligiblePeople, listComplete, selectedIds, userNames]);
   const isChecklist = filter.operator === "eq" || filter.operator === "in";
   const togglePerson = (personId: string, checked: boolean) => {
     const nextIds = checked
@@ -558,6 +575,11 @@ function UserFilterBody({
               <option value={singleValue} disabled>
                 One selected person is unavailable.
               </option>
+            ) : singleValue &&
+              !shownPeople.some((user) => user.id === singleValue) ? (
+              <option value={singleValue} disabled>
+                Person
+              </option>
             ) : null}
             {shownPeople.map((user) => (
               <option key={user.id} value={user.id}>
@@ -581,12 +603,16 @@ function FilterChipPopover({
   logic,
   refreshKey,
   userNames,
+  userListComplete,
   open,
   refused,
   disabled,
+  disabledReason,
+  disabledReasonId,
   pinned,
   onOpenChange,
   onCloseDirect,
+  onRememberUsers,
   onChangeFilter,
   onRemove,
   returnFocusOnClose,
@@ -600,12 +626,16 @@ function FilterChipPopover({
   logic: OpenViewQueryDefinition["logic"];
   refreshKey: number;
   userNames: ReadonlyMap<string, string>;
+  userListComplete: boolean;
   open: boolean;
   refused: boolean;
   disabled: boolean;
+  disabledReason?: string;
+  disabledReasonId?: string;
   pinned: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseDirect: () => void;
+  onRememberUsers: (items: readonly OpenViewAssignableUser[]) => void;
   onChangeFilter: (next: SavedFilter | null) => void;
   onRemove: () => void;
   returnFocusOnClose: () => void;
@@ -619,7 +649,7 @@ function FilterChipPopover({
     operator: "eq",
     value: "",
   };
-  const summary = filterSummary(filter, field, userNames);
+  const summary = filterSummary(filter, field, userNames, userListComplete);
   const unsafeInteger = filter ? hasUnsafeIntegerFilter(filter) : false;
   const operators = operatorChoices(effectiveType, currentFilter.operator);
   const needsValue = !EMPTY_OPERATORS.has(currentFilter.operator);
@@ -635,6 +665,15 @@ function FilterChipPopover({
   const selectChoiceSelected = selectChoices.some(
     (option) => option.id === valueText,
   );
+  const removeAndReturnFocus = () => {
+    onCloseDirect();
+    onRemove();
+    returnFocusOnClose();
+  };
+  const handleBodyChange = (next: SavedFilter | null) => {
+    if (next === null) removeAndReturnFocus();
+    else onChangeFilter(next);
+  };
   const handleOpenChange = (nextOpen: boolean) => {
     onOpenChange(nextOpen);
     if (!nextOpen && filter) {
@@ -654,6 +693,8 @@ function FilterChipPopover({
             <button
               type="button"
               aria-label={chipLabel}
+              aria-describedby={disabled ? disabledReasonId : undefined}
+              title={disabledReason}
               className={cn(
                 CHIP_BASE_CLASS,
                 unsafeInteger
@@ -723,7 +764,7 @@ function FilterChipPopover({
               logic={logic}
               refreshKey={refreshKey}
               open={open}
-              onChangeFilter={onChangeFilter}
+              onChangeFilter={handleBodyChange}
             />
           ) : isUserField ? (
             <UserFilterBody
@@ -733,7 +774,8 @@ function FilterChipPopover({
               filterIndex={filterIndex}
               userNames={userNames}
               open={open}
-              onChangeFilter={onChangeFilter}
+              onRememberUsers={onRememberUsers}
+              onChangeFilter={handleBodyChange}
             />
           ) : needsValue ? (
             <Field>
@@ -753,8 +795,7 @@ function FilterChipPopover({
                   <option value="true">True</option>
                   <option value="false">False</option>
                 </Select>
-              ) : currentFilter.expectedType === "select" &&
-                currentFilter.operator === "neq" ? (
+              ) : currentFilter.expectedType === "select" ? (
                 <Select
                   id={valueId}
                   value={valueText}
@@ -864,11 +905,7 @@ function FilterChipPopover({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => {
-                  onCloseDirect();
-                  onRemove();
-                  returnFocusOnClose();
-                }}
+                onClick={removeAndReturnFocus}
               >
                 Remove filter
               </Button>
@@ -884,11 +921,7 @@ function FilterChipPopover({
           className={
             unsafeInteger ? ERROR_REMOVE_BUTTON_CLASS : REMOVE_BUTTON_CLASS
           }
-          onClick={() => {
-            onCloseDirect();
-            onRemove();
-            returnFocusOnClose();
-          }}
+          onClick={removeAndReturnFocus}
         >
           <X aria-hidden="true" className="size-3.5" />
         </button>
@@ -1044,14 +1077,39 @@ export function RecordFilterBar<T extends string>({
   onDeletedChange: (deleted: OpenViewQueryDefinition["deleted"]) => void;
   onUpdateFilter: (index: number, next: SavedFilter) => void;
   onRemoveFilter: (index: number) => void;
-  onAddFilter: (filter: SavedFilter) => string;
+  onAddFilter: (filter: SavedFilter) => string | null;
   onClearAll: () => void;
   actions?: ReactNode;
 }) {
   const sortId = useId();
+  const filterLimitReasonId = useId();
   const addTriggerRef = useRef<HTMLButtonElement>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [deletedMenuOpen, setDeletedMenuOpen] = useState(false);
+  const [knownUserNamesByModule, setKnownUserNamesByModule] = useState<
+    ReadonlyMap<string, ReadonlyMap<string, string>>
+  >(() => new Map());
+
+  const rememberUsers = useCallback(
+    (items: readonly OpenViewAssignableUser[]) => {
+      if (items.length === 0) return;
+      setKnownUserNamesByModule((current) => {
+        const existing = current.get(moduleId);
+        let nextModuleMap: Map<string, string> | null = null;
+        for (const person of items) {
+          const label = person.displayName?.trim() || person.username;
+          if (!label || existing?.get(person.id) === label) continue;
+          if (!nextModuleMap) nextModuleMap = new Map(existing);
+          nextModuleMap.set(person.id, label);
+        }
+        if (!nextModuleMap) return current;
+        const next = new Map(current);
+        next.set(moduleId, nextModuleMap);
+        return next;
+      });
+    },
+    [moduleId],
+  );
 
   const hasUserFilter = definition.filters.some(
     (filter) => filter.expectedType === "user",
@@ -1059,13 +1117,29 @@ export function RecordFilterBar<T extends string>({
   const userList = useQuery(
     assignableUsersOptions(moduleId, "", hasUserFilter),
   );
-  const userNames = useMemo(() => {
+  const userListComplete =
+    userList.isSuccess &&
+    !userList.isFetching &&
+    !userList.data.pagination.hasMore;
+  const completeUserNames = useMemo(() => {
     const map = new Map<string, string>();
+    if (userList.isSuccess && !userList.isFetching) {
+      for (const person of userList.data.items) {
+        map.set(person.id, person.displayName?.trim() || person.username);
+      }
+    }
+    return map;
+  }, [userList.data, userList.isFetching, userList.isSuccess]);
+  const knownUserNames = useMemo(() => {
+    const map = new Map<string, string>(knownUserNamesByModule.get(moduleId));
     for (const person of userList.data?.items ?? []) {
       map.set(person.id, person.displayName?.trim() || person.username);
     }
     return map;
-  }, [userList.data]);
+  }, [knownUserNamesByModule, moduleId, userList.data]);
+  const displayUserNames = userListComplete
+    ? completeUserNames
+    : knownUserNames;
 
   // First filter on `quickField` owns the pinned Status slot; additional
   // filters on `quickField` render as their own chips so saved views with 10
@@ -1136,8 +1210,10 @@ export function RecordFilterBar<T extends string>({
     });
   };
 
+  const pinnedLimitReached =
+    pinnedIndex === -1 && definition.filters.length >= MAX_VIEW_FILTERS;
   const addableFields =
-    definition.filters.length >= MAX_FILTERS
+    definition.filters.length >= MAX_VIEW_FILTERS
       ? []
       : fields.filter((field) =>
           pinnedIndex === -1 && quickField ? field.id !== quickField.id : true,
@@ -1176,7 +1252,7 @@ export function RecordFilterBar<T extends string>({
     >
       <div className="flex min-w-0 flex-wrap items-start gap-2 xl:flex-nowrap">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div data-search-row="" className="relative w-full shrink-0 sm:w-60">
+          <div data-search-row="" className="relative w-full shrink-0 md:w-60">
             <Search
               aria-hidden="true"
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -1204,24 +1280,35 @@ export function RecordFilterBar<T extends string>({
               definition={definition}
               logic={definition.logic}
               refreshKey={refreshKey}
-              userNames={userNames}
+              userNames={displayUserNames}
+              userListComplete={userListComplete}
               open={openKey === pinnedKey}
               refused={
                 pinnedIndex >= 0 && Boolean(refusedRowKeys?.has(pinnedKey))
               }
-              disabled={filtersDisabled}
+              disabled={filtersDisabled || pinnedLimitReached}
+              disabledReason={
+                pinnedLimitReached ? FILTER_LIMIT_REASON : undefined
+              }
+              disabledReasonId={
+                pinnedLimitReached ? filterLimitReasonId : undefined
+              }
               pinned
               onOpenChange={(nextOpen) =>
                 setOpenKey(nextOpen ? pinnedKey : null)
               }
               onCloseDirect={() => setOpenKey(null)}
+              onRememberUsers={rememberUsers}
               onChangeFilter={(next) => {
                 if (next === null) {
                   if (pinnedIndex >= 0) onRemoveFilter(pinnedIndex);
                   return;
                 }
                 if (pinnedIndex >= 0) onUpdateFilter(pinnedIndex, next);
-                else setOpenKey(onAddFilter(next));
+                else {
+                  const nextKey = onAddFilter(next);
+                  if (nextKey) setOpenKey(nextKey);
+                }
               }}
               onRemove={() => {
                 if (pinnedIndex >= 0) onRemoveFilter(pinnedIndex);
@@ -1253,13 +1340,15 @@ export function RecordFilterBar<T extends string>({
                   definition={definition}
                   logic={definition.logic}
                   refreshKey={refreshKey}
-                  userNames={userNames}
+                  userNames={displayUserNames}
+                  userListComplete={userListComplete}
                   open={openKey === key}
                   refused={Boolean(refusedRowKeys?.has(key))}
                   disabled={filtersDisabled}
                   pinned={false}
                   onOpenChange={(nextOpen) => setOpenKey(nextOpen ? key : null)}
                   onCloseDirect={() => setOpenKey(null)}
+                  onRememberUsers={rememberUsers}
                   onChangeFilter={(next) => {
                     if (next === null) onRemoveFilter(index);
                     else onUpdateFilter(index, next);
@@ -1312,7 +1401,7 @@ export function RecordFilterBar<T extends string>({
                         operator: "eq",
                         value: "",
                       });
-                      setOpenKey(nextKey);
+                      if (nextKey) setOpenKey(nextKey);
                     }}
                   >
                     {field.name}
@@ -1355,7 +1444,7 @@ export function RecordFilterBar<T extends string>({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full max-md:justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <label
               htmlFor={sortId}
@@ -1390,6 +1479,11 @@ export function RecordFilterBar<T extends string>({
           {actions}
         </div>
       </div>
+      {pinnedLimitReached ? (
+        <p id={filterLimitReasonId} className="text-muted-foreground text-xs">
+          {FILTER_LIMIT_REASON}
+        </p>
+      ) : null}
     </section>
   );
 }

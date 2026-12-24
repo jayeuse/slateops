@@ -658,6 +658,68 @@ test("FX-SR-1: on a phone the bar takes the search row only; Layout and the Stat
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
 });
 
+test("at 700px the selection bar covers only the search row; Status and Filter stay uncovered and usable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await installListApi(page);
+  await page.goto(contacts);
+  const statusChip = page.getByRole("button", { name: "Status: any" });
+  const filterButton = page.getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  const sortSelect = page.getByRole("combobox", { name: "Sort" });
+  const layoutButton = page.getByRole("button", { name: /^Layout: / });
+  await expect(statusChip).toBeVisible();
+  await expect(filterButton).toBeVisible();
+  await expect(sortSelect).toBeVisible();
+  await expect(layoutButton).toBeVisible();
+
+  await box(page, "Ana Cruz").click();
+
+  const bar = selectionBar(page);
+  await expect(bar).toContainText("1 selected");
+  await expect(
+    page.getByRole("searchbox", { name: "Search Contacts" }),
+  ).toHaveCount(0);
+  const [barBox, statusBox, filterBox, sortBox, layoutBox] = await Promise.all([
+    bar.boundingBox(),
+    statusChip.boundingBox(),
+    filterButton.boundingBox(),
+    sortSelect.boundingBox(),
+    layoutButton.boundingBox(),
+  ]);
+  if (!barBox || !statusBox || !filterBox || !sortBox || !layoutBox)
+    throw new Error("A toolbar part has no box");
+  expect(statusBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  expect(filterBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  expect(sortBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  expect(layoutBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+
+  for (const target of [statusChip, filterButton, sortSelect, layoutButton]) {
+    const hitSelf = await target.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const topElement = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return topElement !== null && element.contains(topElement);
+    });
+    expect(hitSelf).toBe(true);
+  }
+
+  await statusChip.click();
+  await page
+    .getByRole("dialog", { name: "Status filter" })
+    .getByRole("checkbox", { name: "Former" })
+    .check();
+  await page.keyboard.press("Escape");
+
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },

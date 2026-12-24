@@ -8250,3 +8250,520 @@ test("filter row wraps cleanly at 390px with 44px targets and no horizontal over
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("choice field contains condition uses the choice list, saves, and reopens", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+
+  const statusDialog = await openFilterChip(page, "Status");
+  await statusDialog
+    .getByRole("combobox", { name: "Condition" })
+    .selectOption("contains");
+  const value = statusDialog.getByRole("combobox", { name: "Value" });
+  await expect(value).toBeVisible();
+  await value.selectOption(inspectionDueChoiceId);
+  await page.keyboard.press("Escape");
+  await expect(statusDialog).toBeHidden();
+
+  await expect(
+    bar.getByRole("button", { name: "Status: contains Inspection due" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect
+    .poll(() => api.saved().definition.filters)
+    .toEqual([
+      {
+        field_id: statusFieldId,
+        expected_type: "select",
+        operator: "contains",
+        value: inspectionDueChoiceId,
+      },
+    ]);
+
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Status: contains Inspection due" }),
+  ).toBeVisible();
+  const reopened = await openFilterChip(page, "Status");
+  await expect(
+    reopened.getByRole("combobox", { name: "Condition" }),
+  ).toHaveValue("contains");
+  await expect(reopened.getByRole("combobox", { name: "Value" })).toHaveValue(
+    inspectionDueChoiceId,
+  );
+  await expect(
+    reopened.getByRole("combobox", { name: "Value" }).locator("option:checked"),
+  ).toHaveText("Inspection due");
+});
+
+test("ten filters on other fields disable the pinned choice filter with a plain reason", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: nameFieldId,
+      expected_type: "text",
+      operator: "contains",
+      value: "pump",
+    },
+    {
+      field_id: serialFieldId,
+      expected_type: "text",
+      operator: "prefix",
+      value: "SN",
+    },
+    {
+      field_id: unselectedQueryFieldId,
+      expected_type: "text",
+      operator: "blank",
+      value: null,
+    },
+    {
+      field_id: timelineStartFieldId,
+      expected_type: "date",
+      operator: "gte",
+      value: "2026-01-01",
+    },
+    {
+      field_id: timelineEndFieldId,
+      expected_type: "date",
+      operator: "lte",
+      value: "2026-12-31",
+    },
+    {
+      field_id: numberFieldId,
+      expected_type: "number",
+      operator: "gt",
+      value: 1,
+    },
+    {
+      field_id: integerFieldId,
+      expected_type: "int",
+      operator: "lt",
+      value: 99,
+    },
+    {
+      field_id: timelineProgressFieldId,
+      expected_type: "decimal",
+      operator: "not_blank",
+      value: null,
+    },
+    {
+      field_id: calendarDateFieldId,
+      expected_type: "datetime",
+      operator: "eq",
+      value: "2026-06-01T18:30:00.000Z",
+    },
+    {
+      field_id: timelineDeadlineFieldId,
+      expected_type: "date",
+      operator: "neq",
+      value: "2026-07-01",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const statusChip = bar.getByRole("button", { name: "Status: any" });
+  const reason = "A view can hold 10 filters. Remove one first.";
+
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(10);
+  await expect(statusChip).toBeDisabled();
+  await expect(bar.getByText(reason, { exact: true })).toBeVisible();
+  await expect(statusChip).toHaveAccessibleDescription(reason);
+
+  await bar
+    .getByRole("button", { name: "Remove filter: Equipment name" })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(9);
+  await expect(statusChip).toBeEnabled();
+  await expect(bar.getByText(reason, { exact: true })).toHaveCount(0);
+});
+
+test("user filter keeps searched names across searches, clear, and reload when more than 100 people exist", async ({
+  page,
+}) => {
+  const userFieldId = "00000000-0000-4000-8000-000000000084";
+  const zaraId = "00000000-0000-4000-8000-000000000101";
+  const benId = "00000000-0000-4000-8000-000000000102";
+  const firstPage = Array.from({ length: 100 }, (_, index) => {
+    const number = String(index + 1).padStart(3, "0");
+    return {
+      id: `00000000-0000-4000-8000-000000001${number}`,
+      display_name: `Member ${number}`,
+      username: `member.${number}`,
+    };
+  });
+  const allPeople = [
+    ...firstPage,
+    { id: zaraId, display_name: "Zara Field", username: "zara.field" },
+    { id: benId, display_name: "Ben Local", username: "ben.local" },
+  ];
+  await installViewsApi(page, { disableInitialSearch: true });
+  const view = baseView();
+  view.definition = {
+    ...view.definition,
+    columns: [
+      { field_id: nameFieldId, expected_type: "text" },
+      { field_id: userFieldId, expected_type: "user" },
+    ],
+    filters: [],
+    search: null,
+    search_fields: [],
+  };
+  view.presentation = {
+    ...view.presentation,
+    column_field_ids: [nameFieldId, userFieldId],
+    primary_field_id: nameFieldId,
+    secondary_field_id: userFieldId,
+  };
+  await page.route("**/api/views**", async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (
+      request.method() === "GET" &&
+      pathname === "/api/views/data-sources/" + moduleId + "/fields"
+    ) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(
+          pageOf(
+            [
+              wireField({
+                id: nameFieldId,
+                module_id: moduleId,
+                name: "Equipment name",
+                type: "text",
+                required: true,
+                position: 0,
+              }),
+              wireField({
+                id: userFieldId,
+                module_id: moduleId,
+                name: "Assignee",
+                type: "user",
+                position: 1,
+              }),
+            ],
+            { limit: 100 },
+          ),
+        ),
+      });
+    }
+    if (request.method() === "GET" && pathname === "/api/views")
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([view], { limit: 100 })),
+      });
+    if (request.method() === "GET" && pathname === "/api/views/" + viewId)
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(view),
+      });
+    if (request.method() === "PATCH" && pathname === "/api/views/" + viewId) {
+      const patch = request.postDataJSON() as { definition?: QueryDefinition };
+      if (patch.definition) view.definition = patch.definition;
+      view.revision += 1;
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(view),
+      });
+    }
+    return route.fallback();
+  });
+
+  let failPeople = false;
+  await page.route(
+    "**/api/modules/" + moduleId + "/assignable-users**",
+    async (route) => {
+      if (failPeople) {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "internal_error" } }),
+        });
+      }
+      const search = (
+        new URL(route.request().url()).searchParams.get("search") ?? ""
+      )
+        .trim()
+        .toLowerCase();
+      const matched = search
+        ? allPeople.filter(
+            (person) =>
+              person.display_name.toLowerCase().includes(search) ||
+              person.username.toLowerCase().includes(search),
+          )
+        : allPeople.slice(0, 100);
+      return route.fulfill({
+        headers: { "cache-control": "private, no-store" },
+        contentType: "application/json",
+        body: JSON.stringify(
+          pageOf(matched, {
+            limit: 100,
+            hasMore: search ? matched.length > 100 : true,
+          }),
+        ),
+      });
+    },
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Assignee", exact: true }).click();
+  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  const searchPeople = userDialog.getByRole("searchbox", {
+    name: "Search people",
+  });
+
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+        url.searchParams.get("search") === "Zara"
+      );
+    }),
+    searchPeople.fill("Zara"),
+  ]);
+  const zaraCheckbox = userDialog.getByRole("checkbox", { name: "Zara Field" });
+  await zaraCheckbox.check();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Zara Field" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+        url.searchParams.get("search") === "Ben"
+      );
+    }),
+    searchPeople.fill("Ben"),
+  ]);
+  await expect(
+    userDialog.getByRole("checkbox", { name: "Ben Local" }),
+  ).toBeVisible();
+  await expect(zaraCheckbox).toBeVisible();
+  await expect(zaraCheckbox).toBeChecked();
+  await expect(userDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+        (url.searchParams.get("search") ?? "") === ""
+      );
+    }),
+    searchPeople.fill(""),
+  ]);
+  await expect(zaraCheckbox).toBeVisible();
+  await expect(zaraCheckbox).toBeChecked();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Zara Field" }),
+  ).toBeVisible();
+  await expect(userDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect
+    .poll(() => view.definition.filters)
+    .toEqual([
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "eq",
+        value: zaraId,
+      },
+    ]);
+
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Person" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+
+  // "is not" also says Person (never Unavailable person) while incomplete or on error.
+  view.definition = {
+    ...view.definition,
+    filters: [
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "neq",
+        value: zaraId,
+      },
+    ],
+  };
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: is not Person" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+  const neqDialog = await openFilterChip(page, "Assignee");
+  await expect(
+    neqDialog
+      .getByRole("combobox", { name: "Value" })
+      .locator("option:checked"),
+  ).toHaveText("Person");
+  await expect(neqDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  failPeople = true;
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: is not Person" }),
+  ).toBeVisible();
+  const errorDialog = await openFilterChip(page, "Assignee");
+  await expect(
+    errorDialog.getByText("People could not be loaded."),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: is not Person" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+});
+
+test("removing the last unavailable choice with the keyboard closes the menu and returns focus", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: "00000000-0000-4000-8000-000000000099",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const statusChip = bar.getByRole("button", {
+    name: "Status: Unavailable option",
+  });
+  await statusChip.focus();
+  await page.keyboard.press("Enter");
+  const statusDialog = page.getByRole("dialog", { name: "Status filter" });
+  await expect(statusDialog).toBeVisible();
+
+  const removeButton = statusDialog.getByRole("button", {
+    name: "Remove unavailable options",
+  });
+  await removeButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(statusDialog).toBeHidden();
+  const clearedStatusChip = bar.getByRole("button", { name: "Status: any" });
+  await expect(clearedStatusChip).toBeVisible();
+  await expect(clearedStatusChip).toBeFocused();
+});
+
+test("removing the last unavailable person with the keyboard closes the menu and returns focus", async ({
+  page,
+}) => {
+  const userFieldId = "00000000-0000-4000-8000-000000000094";
+  const missingUserId = "00000000-0000-4000-8000-000000000099";
+  await installViewsApi(page, { disableInitialSearch: true });
+  const view = baseView();
+  view.definition = {
+    ...view.definition,
+    columns: [
+      { field_id: nameFieldId, expected_type: "text" },
+      { field_id: userFieldId, expected_type: "user" },
+    ],
+    filters: [
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "eq",
+        value: missingUserId,
+      },
+    ],
+    search: null,
+    search_fields: [],
+  };
+  await page.route("**/api/views**", async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (
+      request.method() === "GET" &&
+      pathname === "/api/views/data-sources/" + moduleId + "/fields"
+    ) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(
+          pageOf(
+            [
+              wireField({
+                id: nameFieldId,
+                module_id: moduleId,
+                name: "Equipment name",
+                type: "text",
+                required: true,
+                position: 0,
+              }),
+              wireField({
+                id: userFieldId,
+                module_id: moduleId,
+                name: "Assignee",
+                type: "user",
+                position: 1,
+              }),
+            ],
+            { limit: 100 },
+          ),
+        ),
+      });
+    }
+    if (request.method() === "GET" && pathname === "/api/views")
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([view], { limit: 100 })),
+      });
+    if (request.method() === "GET" && pathname === "/api/views/" + viewId)
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(view),
+      });
+    return route.fallback();
+  });
+  await page.route(
+    "**/api/modules/" + moduleId + "/assignable-users**",
+    async (route) =>
+      route.fulfill({
+        headers: { "cache-control": "private, no-store" },
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([], { limit: 100, hasMore: false })),
+      }),
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const userChip = bar.getByRole("button", {
+    name: "Assignee: Unavailable person",
+  });
+  await userChip.focus();
+  await page.keyboard.press("Enter");
+  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  await expect(userDialog).toBeVisible();
+
+  const removeButton = userDialog.getByRole("button", {
+    name: "Remove unavailable people",
+  });
+  await removeButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(userDialog).toBeHidden();
+  await expect(bar.getByRole("button", { name: /^Assignee:/ })).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeFocused();
+});

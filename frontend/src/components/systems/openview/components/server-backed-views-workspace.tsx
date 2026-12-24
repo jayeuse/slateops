@@ -102,7 +102,7 @@ import type { RecordInPlaceStatus } from "../domain/record-inplace-change";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Button } from "@/components/ui/button";
 import { LayoutMenu } from "./layout-menu";
-import { RecordFilterBar } from "./record-filter-bar";
+import { MAX_VIEW_FILTERS, RecordFilterBar } from "./record-filter-bar";
 import {
   Dialog,
   DialogContent,
@@ -2170,9 +2170,11 @@ export default function ServerBackedViewsWorkspace({
 
   const addFilter = (
     newFilter: OpenViewQueryDefinition["filters"][number],
-  ): string => {
+  ): string | null => {
+    if (draft.definition.filters.length >= MAX_VIEW_FILTERS) return null;
     const newKey = `${draftKey}:new-filter:${nextFilterRowKey.current++}`;
     updateDefinition((current) => {
+      if (current.filters.length >= MAX_VIEW_FILTERS) return current;
       const keys = new Map<object, string>();
       current.filters.forEach((item, itemIndex) => {
         keys.set(item, filterRowKeyFor(item, itemIndex));
