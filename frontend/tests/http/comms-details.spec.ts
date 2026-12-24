@@ -954,8 +954,15 @@ test("a reopened Comms person card reads the person again before it shows their 
     }
     // Access ended while the card was closed: nothing old shows meanwhile.
     ended = true;
-    await opener.click();
+    // The last read is old by now, so the pointer alone starts a new one.
+    await page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 31_000;
+    });
+    await page.mouse.move(0, 0);
+    await opener.hover();
     await denied.entered;
+    await opener.click();
     await expect(card).toBeVisible();
     await expect(card.getByText("noah@example.test")).toHaveCount(0);
     denied.release();

@@ -220,13 +220,7 @@ function BoundPersonCard({
       onOpenChange={(next) => {
         if (next) {
           const state = client.getQueryState(options.queryKey);
-          if (
-            comms &&
-            admitted &&
-            state?.data !== undefined &&
-            !state.error &&
-            state.fetchStatus !== "fetching"
-          ) {
+          if (comms && admitted && state?.data !== undefined && !state.error) {
             // Private details wait for the answer: access can have ended since.
             void client.resetQueries({
               queryKey: options.queryKey,
