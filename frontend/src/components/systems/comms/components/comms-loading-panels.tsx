@@ -52,144 +52,187 @@ export function CommsModerationSkeleton({
   restrictionHours: number;
 }) {
   return (
-    <>
-      <h3 data-slot="section-title" className="font-medium">
-        Message reports
-      </h3>
-      {[0, 1].map((index) => (
-        <div
-          key={index}
-          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
-        >
-          <Skeleton
-            className="h-4"
-            width={skeletonWidth(11 + index, 0, 25, 45)}
-          />
-          <SkeletonText size="label" lines={1.6} seed={11 + index} />
-        </div>
-      ))}
-      <h3 data-slot="section-title" className="font-medium">
-        Recoverable messages
-      </h3>
-      {[0, 1].map((index) => (
-        <div
-          key={index}
-          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
-        >
-          <Skeleton
-            className="h-4"
-            width={skeletonWidth(21 + index, 0, 30, 50)}
-          />
-          <SkeletonText size="label" lines={1.6} seed={21 + index} />
-        </div>
-      ))}
-      <FieldSet
-        disabled
-        className="bg-popover rounded-container flex flex-col gap-3 border p-4 shadow-xs"
+    <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+      <div
+        data-slot="tool-pane"
+        className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
       >
-        <FieldLegend className="px-1">Channel moderation</FieldLegend>
-        <Choice
-          label="Moderation channel"
-          value={moderationChannel}
-          onChange={() => undefined}
-        >
-          {channels.map((channel) => (
-            <NativeSelectOption key={channel.id} value={channel.id}>
-              #{channel.name}
-            </NativeSelectOption>
+        <div className="flex flex-col">
+          <h3 data-slot="section-title" className="pb-2 text-sm font-semibold">
+            Message reports
+          </h3>
+          {[0, 1].map((index) => (
+            <div
+              key={index}
+              className="border-border flex min-h-11 w-full flex-col justify-center gap-1 border-b py-2 xl:min-h-10"
+            >
+              <Skeleton
+                className="h-4"
+                width={skeletonWidth(11 + index, 0, 25, 45)}
+              />
+              <SkeletonText size="label" lines={1.6} seed={11 + index} />
+            </div>
           ))}
-        </Choice>
-        <Choice label="Restrict person" value="" onChange={() => undefined}>
-          <NativeSelectOption value="">Select a person</NativeSelectOption>
-          {people.map((person) => (
-            <NativeSelectOption key={person.id} value={person.id}>
-              {person.name}
-            </NativeSelectOption>
-          ))}
-        </Choice>
-        <DisabledField label="Restriction hours">
-          <Input
-            type="number"
-            min={1}
-            max={8760}
-            value={restrictionHours}
-            readOnly
-          />
-        </DisabledField>
-        <DisabledField label="Slow mode (seconds)">
-          <Input type="number" min={0} value={0} readOnly />
-        </DisabledField>
-        <Button type="button" variant="outline">
-          Save slow mode
-        </Button>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline">
-            Restrict posting
-          </Button>
-          <Button type="button" variant="outline">
-            Clear restrictions
-          </Button>
-          <Button type="button" variant="outline">
-            Lock channel
-          </Button>
         </div>
-      </FieldSet>
-    </>
+        <div className="flex flex-col">
+          <h3 data-slot="section-title" className="pb-2 text-sm font-semibold">
+            Recoverable messages
+          </h3>
+          {[0, 1].map((index) => (
+            <div
+              key={index}
+              className="border-border flex min-h-11 w-full flex-col justify-center gap-1 border-b py-2 xl:min-h-10"
+            >
+              <Skeleton
+                className="h-4"
+                width={skeletonWidth(21 + index, 0, 30, 50)}
+              />
+              <SkeletonText size="label" lines={1.6} seed={21 + index} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div
+        data-slot="tool-pane"
+        className="border-border flex min-w-0 flex-col gap-5 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+      >
+        <FieldSet disabled className="flex flex-col gap-3">
+          <FieldLegend className="text-sm font-semibold">
+            Limit posting
+          </FieldLegend>
+          <Choice
+            label="Moderation channel"
+            value={moderationChannel}
+            onChange={() => undefined}
+          >
+            {channels.map((channel) => (
+              <NativeSelectOption key={channel.id} value={channel.id}>
+                #{channel.name}
+              </NativeSelectOption>
+            ))}
+          </Choice>
+          <Choice label="Restrict person" value="" onChange={() => undefined}>
+            <NativeSelectOption value="">Select a person</NativeSelectOption>
+            {people.map((person) => (
+              <NativeSelectOption key={person.id} value={person.id}>
+                {person.name}
+              </NativeSelectOption>
+            ))}
+          </Choice>
+          <DisabledField label="Restriction hours">
+            <Input
+              type="number"
+              min={1}
+              max={8760}
+              className="max-w-[120px]"
+              value={restrictionHours}
+              readOnly
+            />
+          </DisabledField>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline">
+              Restrict posting
+            </Button>
+            <Button type="button" variant="outline">
+              Clear restrictions
+            </Button>
+          </div>
+        </FieldSet>
+        <FieldSet disabled className="flex flex-col gap-3">
+          <FieldLegend className="text-sm font-semibold">Channel</FieldLegend>
+          <DisabledField label="Slow mode (seconds)">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="number"
+                min={0}
+                className="max-w-[120px]"
+                value={0}
+                readOnly
+              />
+              <Button type="button" variant="outline">
+                Save slow mode
+              </Button>
+            </div>
+          </DisabledField>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline">
+              Lock channel
+            </Button>
+          </div>
+        </FieldSet>
+      </div>
+    </div>
   );
 }
 
 export function CommsHistorySkeleton() {
   return (
-    <>
-      <Choice
-        label="Change to restore"
-        value=""
-        disabled
-        onChange={() => undefined}
+    <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+      <div
+        data-slot="tool-pane"
+        className="xl:border-border flex min-w-0 flex-col p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
       >
-        <NativeSelectOption value="">Select a saved change</NativeSelectOption>
-      </Choice>
-      {[0, 1].map((index) => (
-        <div
-          key={index}
-          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
-        >
-          <Skeleton
-            className="h-4"
-            width={skeletonWidth(31 + index, 0, 35, 60)}
-          />
-          <SkeletonText size="caption" lines={1.6} seed={31 + index} />
-          <SkeletonText size="label" lines={2.4} seed={41 + index} />
+        {[0, 1].map((index) => (
+          <div
+            key={index}
+            className="border-border flex min-h-11 w-full items-center gap-3 border-b px-3 py-2 xl:min-h-10"
+          >
+            <Skeleton
+              className="h-4"
+              width={skeletonWidth(31 + index, 0, 35, 60)}
+            />
+            <SkeletonText size="caption" lines={1} seed={31 + index} />
+          </div>
+        ))}
+      </div>
+      <div
+        data-slot="tool-pane"
+        className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+      >
+        <Skeleton className="h-4" width={skeletonWidth(41, 0, 30, 50)} />
+        <SkeletonText size="label" lines={2.4} seed={42} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled>
+            Preview restoration
+          </Button>
         </div>
-      ))}
-      <Button type="button" variant="outline" disabled>
-        Preview restoration
-      </Button>
-    </>
+      </div>
+    </div>
   );
 }
 
 export function CommsOutboxSkeleton() {
   return (
-    <>
-      <p className="text-muted-foreground text-sm">
-        Scheduled messages send at their time. Send message now sends one at
-        once.
-      </p>
-      {[0, 1].map((index) => (
-        <div
-          key={index}
-          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
-        >
-          <p className="text-sm font-semibold">Scheduled message</p>
-          <Skeleton
-            className="h-3"
-            width={skeletonWidth(51 + index, 0, 40, 65)}
-          />
-          <SkeletonText size="label" lines={1.6} seed={51 + index} />
-        </div>
-      ))}
-    </>
+    <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+      <div
+        data-slot="tool-pane"
+        className="xl:border-border flex min-w-0 flex-col p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
+      >
+        <h3 data-slot="section-title" className="pb-2 text-sm font-semibold">
+          Waiting to send
+        </h3>
+        {[0, 1].map((index) => (
+          <div
+            key={index}
+            className="border-border flex min-h-11 w-full items-center gap-3 border-b px-3 py-2 xl:min-h-10"
+          >
+            <Skeleton
+              className="h-4"
+              width={skeletonWidth(51 + index, 0, 25, 40)}
+            />
+            <SkeletonText size="label" lines={1} seed={51 + index} />
+          </div>
+        ))}
+      </div>
+      <div
+        data-slot="tool-pane"
+        className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+      >
+        <Skeleton className="h-4" width={skeletonWidth(55, 0, 20, 35)} />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-8 max-w-[220px]" />
+      </div>
+    </div>
   );
 }
 
@@ -199,12 +242,11 @@ export function CommsMessageHistorySkeleton({
   currentMessage?: Message;
 }) {
   return (
-    <>
+    <div className="flex flex-col">
       {[0, 1].map((index) => (
-        <div
+        <article
           key={index}
-          role="article"
-          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
+          className="border-border flex min-h-11 w-full flex-col justify-center gap-1 border-b py-2 xl:min-h-10"
         >
           <p className="text-sm font-semibold">Version {index + 1}</p>
           <Skeleton
@@ -212,20 +254,17 @@ export function CommsMessageHistorySkeleton({
             width={skeletonWidth(61 + index, 0, 30, 50)}
           />
           <SkeletonText size="label" lines={2.6} seed={61 + index} />
-        </div>
+        </article>
       ))}
       {currentMessage && (
-        <div
-          role="article"
-          className="bg-popover rounded-concentric flex min-h-11 w-full flex-col justify-center gap-1 border px-3 py-2 shadow-xs xl:min-h-10"
-        >
+        <article className="border-border flex min-h-11 w-full flex-col justify-center gap-1 border-b py-2 xl:min-h-10">
           <p className="text-sm font-semibold">Current message</p>
-          <p className="break-words whitespace-pre-wrap">
+          <p className="text-sm break-words whitespace-pre-wrap">
             {currentMessage.text}
           </p>
-        </div>
+        </article>
       )}
-    </>
+    </div>
   );
 }
 

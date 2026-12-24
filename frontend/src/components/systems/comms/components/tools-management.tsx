@@ -22,7 +22,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Field,
   FieldDescription,
-  FieldGroup,
   FieldLabel,
   FieldSet,
   FieldLegend,
@@ -245,21 +244,23 @@ export function ManagementTools({
   }
   const editor = (
     <ToolAdvanced tool="templates" count={Number(edited)}>
-      <Button
-        variant="outline"
-        disabled={edited || isPending()}
-        onClick={() => {
-          setActive("");
-          version.current = null;
-          acceptedTemplate.current = null;
-          setName("New template");
-          setDescription("");
-          changeJson("{}");
-          setKeys([]);
-        }}
-      >
-        New template
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={edited || isPending()}
+          onClick={() => {
+            setActive("");
+            version.current = null;
+            acceptedTemplate.current = null;
+            setName("New template");
+            setDescription("");
+            changeJson("{}");
+            setKeys([]);
+          }}
+        >
+          New template
+        </Button>
+      </div>
       <Field>
         <FieldLabel htmlFor="tools-template-name">Template name</FieldLabel>
         <Input
@@ -404,18 +405,21 @@ export function ManagementTools({
           )
         }
       />
-      <Button
-        variant="outline"
-        disabled={!canManage || isPending()}
-        onClick={resetDefaults}
-      >
-        Reset to default
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={!canManage || isPending()}
+          onClick={resetDefaults}
+        >
+          Reset to default
+        </Button>
+      </div>
     </ToolAdvanced>
   );
   return (
     <ConfigurationFrame
       embedded={embedded}
+      scroll={false}
       className="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       title="Channel templates"
       description="Copy chosen settings from a saved template to several channels. Messages and members stay as they are."
@@ -431,192 +435,229 @@ export function ManagementTools({
           : "Only a workspace manager can save templates."
       }
     >
-      <FieldGroup className="p-5 sm:p-6">
-        {edited && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (active) void load(active);
-              else {
-                setName("New template");
-                setDescription("");
-                setJson("{}");
-                setKeys([]);
-                setEdited(false);
-              }
-            }}
-          >
-            Discard template draft
-          </Button>
-        )}
-        {!canManage && (
-          <Alert role="alert" variant="warning">
-            Workspace management access is required to change these settings.
-          </Alert>
-        )}
-        {(error || resource.error) && (
-          <Alert
-            role="alert"
-            variant="destructive"
-            reference={error ? errorFailure?.reference : resource.reference}
-          >
-            {error || "Templates could not be loaded."}
-            {resource.error && (
-              <Button variant="outline" onClick={resource.reload}>
-                Try again
-              </Button>
-            )}
-          </Alert>
-        )}
-        {status && (
-          <Alert role="status" variant="success">
-            {status}
-          </Alert>
-        )}
-        <Field>
-          <FieldLabel htmlFor="tools-template">Template</FieldLabel>
-          <NativeSelect
-            id="tools-template"
-            aria-describedby={noTemplates ? "tools-template-empty" : undefined}
-            className="w-full"
-            value={active}
-            disabled={edited || isPending()}
-            onChange={(event) => void load(event.target.value)}
-          >
-            <NativeSelectOption value="">Choose a template</NativeSelectOption>
-            {resource.data?.templates.map((template) => (
-              <NativeSelectOption key={template.id} value={template.id}>
-                {template.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {noTemplates && (
-            <FieldDescription id="tools-template-empty">
-              No templates yet. Create one in Advanced settings.
-            </FieldDescription>
-          )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tools-find-channels">Find channels</FieldLabel>
-          <Input
-            id="tools-find-channels"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-        </Field>
-        <FieldSet className="flex flex-col gap-2">
-          <FieldLegend>Target channels</FieldLegend>
-          {channels
-            .filter((channel) =>
-              channel.name.toLowerCase().includes(filter.toLowerCase()),
-            )
-            .map((channel) => (
-              <Field
-                key={channel.id}
-                className="min-h-11 flex-row items-center gap-2 xl:min-h-8"
-              >
-                <Checkbox
-                  id={`tools-target-${channel.id}`}
-                  checked={targets.includes(channel.id)}
-                  onCheckedChange={(checked) => {
-                    setTargets(
-                      checked
-                        ? [...targets, channel.id]
-                        : targets.filter((id) => id !== channel.id),
-                    );
-                    setPreview(undefined);
-                  }}
-                />
-                <FieldLabel
-                  htmlFor={`tools-target-${channel.id}`}
-                  className="flex min-h-11 flex-1 items-center xl:min-h-8"
-                >
-                  #{channel.name}
-                  {channel.archived ? " · Archived" : ""}
-                </FieldLabel>
-              </Field>
-            ))}
-        </FieldSet>
-        {/* Without a template there is nothing to preview; the hint says why. */}
-        <DisabledReason
-          reason={
-            noTemplates
-              ? "No templates yet. Create one in Advanced settings."
-              : undefined
-          }
-          reasonId="tools-template-empty"
-        >
-          <Button
-            variant="outline"
-            disabled={isPending()}
-            onClick={() => void previewChanges()}
-          >
-            Preview changes
-          </Button>
-        </DisabledReason>
-        {preview && (
-          <Card
-            aria-label="Change preview"
-            className="bg-popover w-full shadow-xs"
-          >
-            <CardHeader>
-              <CardTitle>Change preview</CardTitle>
-              <CardDescription>
-                {preview.response.data.items.length} channels · {keys.length}{" "}
-                selected fields. Membership stays unchanged.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {preview.response.data.items.map((item) => (
-                <div key={item.conversation_id}>
-                  <p className="font-medium">
-                    #
-                    {
-                      channels.find(
-                        (channel) => channel.id === item.conversation_id,
-                      )?.name
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain xl:overflow-hidden">
+        {(edited || !canManage || error || resource.error || status) && (
+          <div className="flex shrink-0 flex-col gap-3 px-5 pt-4 sm:px-6">
+            {edited && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (active) void load(active);
+                    else {
+                      setName("New template");
+                      setDescription("");
+                      setJson("{}");
+                      setKeys([]);
+                      setEdited(false);
                     }
-                  </p>
-                  {preview.request.keys.map((key) => (
-                    <p key={key} className="text-xs break-words">
-                      {key.replaceAll("_", " ")}:{" "}
-                      {JSON.stringify(item.before[key]) ?? "Inherited"} →{" "}
-                      {JSON.stringify(item.after[key])}
-                      {item.skipped_locked_keys.includes(key)
-                        ? " · Locked by workspace"
-                        : ""}
-                    </p>
-                  ))}
-                </div>
-              ))}
-              <Separator />
-              {/* TASK-0061 rules 4 and 6. */}
-              <DisabledReason
-                stable
-                reason={
-                  isPending("template-apply")
-                    ? null
-                    : !canManage
-                      ? "Only a workspace manager can apply these settings."
-                      : isPending()
-                        ? "Finish the current change first."
-                        : null
+                  }}
+                >
+                  Discard template draft
+                </Button>
+              </div>
+            )}
+            {!canManage && (
+              <Alert role="alert" variant="warning">
+                Workspace management access is required to change these
+                settings.
+              </Alert>
+            )}
+            {(error || resource.error) && (
+              <Alert
+                role="alert"
+                variant="destructive"
+                reference={error ? errorFailure?.reference : resource.reference}
+              >
+                {error || "Templates could not be loaded."}
+                {resource.error && (
+                  <Button variant="outline" onClick={resource.reload}>
+                    Try again
+                  </Button>
+                )}
+              </Alert>
+            )}
+            {status && (
+              <Alert role="status" variant="success">
+                {status}
+              </Alert>
+            )}
+          </div>
+        )}
+        <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+          <div
+            data-slot="tool-pane"
+            className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
+          >
+            <Field>
+              <FieldLabel htmlFor="tools-template">Template</FieldLabel>
+              <NativeSelect
+                id="tools-template"
+                aria-describedby={
+                  noTemplates ? "tools-template-empty" : undefined
                 }
+                className="w-full"
+                value={active}
+                disabled={edited || isPending()}
+                onChange={(event) => void load(event.target.value)}
+              >
+                <NativeSelectOption value="">
+                  Choose a template
+                </NativeSelectOption>
+                {resource.data?.templates.map((template) => (
+                  <NativeSelectOption key={template.id} value={template.id}>
+                    {template.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              {noTemplates && (
+                <FieldDescription id="tools-template-empty">
+                  No templates yet. Create one in Advanced settings.
+                </FieldDescription>
+              )}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="tools-find-channels">
+                Find channels
+              </FieldLabel>
+              <Input
+                id="tools-find-channels"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              />
+            </Field>
+            <FieldSet className="flex flex-col gap-2">
+              <FieldLegend>Target channels</FieldLegend>
+              {channels
+                .filter((channel) =>
+                  channel.name.toLowerCase().includes(filter.toLowerCase()),
+                )
+                .map((channel) => (
+                  <Field
+                    key={channel.id}
+                    className="min-h-11 flex-row items-center gap-2 xl:min-h-8"
+                  >
+                    <Checkbox
+                      id={`tools-target-${channel.id}`}
+                      checked={targets.includes(channel.id)}
+                      onCheckedChange={(checked) => {
+                        setTargets(
+                          checked
+                            ? [...targets, channel.id]
+                            : targets.filter((id) => id !== channel.id),
+                        );
+                        setPreview(undefined);
+                      }}
+                    />
+                    <FieldLabel
+                      htmlFor={`tools-target-${channel.id}`}
+                      className="flex min-h-11 flex-1 items-center xl:min-h-8"
+                    >
+                      #{channel.name}
+                      {channel.archived ? " · Archived" : ""}
+                    </FieldLabel>
+                  </Field>
+                ))}
+            </FieldSet>
+            {/* Without a template there is nothing to preview; the hint says why. */}
+            <div className="flex flex-wrap gap-2">
+              <DisabledReason
+                reason={
+                  noTemplates
+                    ? "No templates yet. Create one in Advanced settings."
+                    : undefined
+                }
+                reasonId="tools-template-empty"
               >
                 <Button
-                  onClick={() => void apply()}
-                  pending={isPending("template-apply")}
-                  pendingLabel="Applying…"
-                  disabled={!canManage || isPending()}
+                  variant="outline"
+                  disabled={isPending()}
+                  onClick={() => void previewChanges()}
                 >
-                  Apply selected settings
+                  Preview changes
                 </Button>
               </DisabledReason>
-            </CardContent>
-          </Card>
-        )}
-        {editor}
-      </FieldGroup>
+            </div>
+            {editor}
+          </div>
+          <div
+            data-slot="tool-pane"
+            className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+          >
+            <h3 data-slot="section-title" className="text-sm font-semibold">
+              Change preview
+            </h3>
+            {!preview ? (
+              <p className="text-muted-foreground text-sm">
+                Preview changes shows what changes in each channel. Messages and
+                members stay as they are.
+              </p>
+            ) : (
+              <Card
+                aria-label="Change preview"
+                className="bg-popover w-full shadow-xs"
+              >
+                <CardHeader>
+                  <CardTitle>Change preview</CardTitle>
+                  <CardDescription>
+                    {preview.response.data.items.length} channels ·{" "}
+                    {keys.length} selected fields. Membership stays unchanged.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  {preview.response.data.items.map((item) => (
+                    <div key={item.conversation_id}>
+                      <p className="font-medium">
+                        #
+                        {
+                          channels.find(
+                            (channel) => channel.id === item.conversation_id,
+                          )?.name
+                        }
+                      </p>
+                      {preview.request.keys.map((key) => (
+                        <p key={key} className="text-xs break-words">
+                          {key.replaceAll("_", " ")}:{" "}
+                          {JSON.stringify(item.before[key]) ?? "Inherited"} →{" "}
+                          {JSON.stringify(item.after[key])}
+                          {item.skipped_locked_keys.includes(key)
+                            ? " · Locked by workspace"
+                            : ""}
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                  <Separator />
+                  {/* TASK-0061 rules 4 and 6. */}
+                  <div className="flex flex-wrap gap-2">
+                    <DisabledReason
+                      stable
+                      reason={
+                        isPending("template-apply")
+                          ? null
+                          : !canManage
+                            ? "Only a workspace manager can apply these settings."
+                            : isPending()
+                              ? "Finish the current change first."
+                              : null
+                      }
+                    >
+                      <Button
+                        onClick={() => void apply()}
+                        pending={isPending("template-apply")}
+                        pendingLabel="Applying…"
+                        disabled={!canManage || isPending()}
+                      >
+                        Apply selected settings
+                      </Button>
+                    </DisabledReason>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
     </ConfigurationFrame>
   );
 }

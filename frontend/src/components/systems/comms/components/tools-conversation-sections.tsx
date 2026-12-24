@@ -5,7 +5,6 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { ToolAdvanced } from "./tool-advanced";
 import {
   Card,
   CardHeader,
@@ -14,7 +13,7 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -48,9 +47,14 @@ export function ThreadSettingsFields({
       </Empty>
     );
   return (
-    <>
-      <Field>
-        <FieldLabel htmlFor="tools-thread-name">Thread name</FieldLabel>
+    <div className="flex flex-col gap-3">
+      <Field className="grid min-w-0 gap-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-x-4">
+        <FieldLabel
+          htmlFor="tools-thread-name"
+          className="md:text-muted-foreground text-sm md:flex md:min-h-11 md:items-center xl:min-h-8"
+        >
+          Thread name
+        </FieldLabel>
         <Input
           id="tools-thread-name"
           value={meta.name ?? ""}
@@ -60,30 +64,40 @@ export function ThreadSettingsFields({
           }}
         />
       </Field>
-      {(["locked", "resolved", "archived", "followed"] as const).map((key) => (
-        <Field key={key} className="flex-row items-center gap-2">
-          <Checkbox
-            id={`tools-thread-${key}`}
-            checked={meta[key] ?? false}
-            onCheckedChange={(checked) => {
-              setMeta({ ...meta, [key]: checked });
-              setDirty(true);
-            }}
-          />
-          <FieldLabel htmlFor={`tools-thread-${key}`}>
-            {key === "followed"
-              ? "Follow thread"
-              : key[0].toUpperCase() + key.slice(1)}
-          </FieldLabel>
-        </Field>
-      ))}
+      <div className="flex flex-col">
+        {(["locked", "resolved", "archived", "followed"] as const).map(
+          (key) => (
+            <Field
+              key={key}
+              className="border-border min-h-11 flex-row items-center gap-2 border-b py-1 xl:min-h-8"
+            >
+              <Checkbox
+                id={`tools-thread-${key}`}
+                checked={meta[key] ?? false}
+                onCheckedChange={(checked) => {
+                  setMeta({ ...meta, [key]: checked });
+                  setDirty(true);
+                }}
+              />
+              <FieldLabel
+                htmlFor={`tools-thread-${key}`}
+                className="flex min-h-11 flex-1 items-center font-normal xl:min-h-8"
+              >
+                {key === "followed"
+                  ? "Follow thread"
+                  : key[0].toUpperCase() + key.slice(1)}
+              </FieldLabel>
+            </Field>
+          ),
+        )}
+      </div>
       {settings && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-xs">
           Channel defaults: auto-archive {settings.auto_archive_days || "off"};
           branches {settings.thread_branches}.
         </p>
       )}
-    </>
+    </div>
   );
 }
 export function MessageReportFields({
@@ -98,20 +112,20 @@ export function MessageReportFields({
   setDirty: Dispatch<SetStateAction<boolean>>;
 }) {
   return (
-    <>
-      <Card className="bg-popover w-full shadow-xs">
-        <CardHeader>
-          <CardTitle>Reported message</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <blockquote>{messageText ?? "Message unavailable"}</blockquote>
-        </CardContent>
-      </Card>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <p className="text-muted-foreground text-xs font-medium">
+          Reported message
+        </p>
+        <blockquote className="border-border border-l-2 py-1 pl-3 text-sm break-words whitespace-pre-wrap">
+          {messageText ?? "Message unavailable"}
+        </blockquote>
+      </div>
       <Field>
         <FieldLabel htmlFor="tools-report-reason">Reason</FieldLabel>
         <Textarea
           id="tools-report-reason"
-          className="min-h-28"
+          className="min-h-24"
           value={reason}
           onChange={(event) => {
             setReason(event.target.value);
@@ -119,7 +133,7 @@ export function MessageReportFields({
           }}
         />
       </Field>
-    </>
+    </div>
   );
 }
 export function OutboxFields({
@@ -127,6 +141,7 @@ export function OutboxFields({
   selectedSchedule,
   creatingSchedule,
   onSelectSchedule,
+  channelNames,
   text,
   setText,
   sendAt,
@@ -146,6 +161,7 @@ export function OutboxFields({
   selectedSchedule?: Schedule;
   creatingSchedule: boolean;
   onSelectSchedule: (schedule: Schedule) => void;
+  channelNames: Record<string, string>;
   text: string;
   setText: Dispatch<SetStateAction<string>>;
   sendAt: string;
@@ -167,199 +183,234 @@ export function OutboxFields({
     region ? formatWorkspaceDateTime(value, region) : value;
   const offsets =
     timeUnchanged || !region ? [] : datetimeOffsets(sendAt, region.timezone);
+  const selectedChannel = selectedSchedule
+    ? channelNames[selectedSchedule.request.conversation_id]
+    : undefined;
   return (
-    <>
-      <p className="text-muted-foreground text-sm">
-        Scheduled messages send at their time. Send message now sends one at
-        once.
-      </p>
-      {!schedules.length && (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No scheduled messages.</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      )}
-      {schedules.map((schedule) => (
-        <Card
-          key={schedule.id}
-          role="group"
-          aria-label={`Scheduled message: ${schedule.request.body}`}
-          className="bg-popover w-full shadow-xs"
-        >
-          <CardHeader>
-            <CardTitle>Scheduled message</CardTitle>
-            <CardDescription>
-              {timestamp(schedule.request.send_at)} · {schedule.status}
-              {schedule.failure_code
-                ? ` · ${schedule.failure_code.replaceAll("_", " ")}`
-                : ""}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm whitespace-pre-wrap">
-              {schedule.request.body}
-            </p>
-            <div className="flex flex-wrap gap-2">
+    <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+      <div
+        data-slot="tool-pane"
+        className="xl:border-border flex min-w-0 flex-col p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
+      >
+        <h3 data-slot="section-title" className="pb-2 text-sm font-semibold">
+          Waiting to send
+        </h3>
+        {!schedules.length && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No scheduled messages.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {schedules.map((schedule) => {
+          const isSelected = selectedSchedule?.id === schedule.id;
+          const roomName = channelNames[schedule.request.conversation_id];
+          return (
+            <button
+              key={schedule.id}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={`Edit scheduled message: ${schedule.request.body}`}
+              disabled={dirty || !region}
+              onClick={() => onSelectSchedule(schedule)}
+              className="border-border hover:bg-muted aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground focus-visible:ring-ring flex min-h-11 w-full items-center gap-3 border-b px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 xl:min-h-10"
+            >
+              <span className="shrink-0 font-medium">
+                {timestamp(schedule.request.send_at)}
+              </span>
+              <span className="text-muted-foreground min-w-0 flex-1 truncate">
+                {roomName ? `#${roomName} · ` : ""}
+                {schedule.request.body}
+              </span>
+              <span className="text-muted-foreground shrink-0 text-xs">
+                {schedule.status}
+                {schedule.failure_code
+                  ? ` · ${schedule.failure_code.replaceAll("_", " ")}`
+                  : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div
+        data-slot="tool-pane"
+        className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+      >
+        {!selectedSchedule && !creatingSchedule ? (
+          <p className="text-muted-foreground text-sm">
+            Choose a scheduled message on the left to review, edit, send now, or
+            cancel it.
+          </p>
+        ) : (
+          <>
+            <h3 data-slot="section-title" className="text-sm font-semibold">
+              {selectedSchedule
+                ? selectedChannel
+                  ? `#${selectedChannel}`
+                  : "Scheduled message"
+                : "New scheduled message"}
+            </h3>
+            <Field>
+              <FieldLabel htmlFor="tools-scheduled-message">
+                Scheduled message
+              </FieldLabel>
+              <Textarea
+                id="tools-scheduled-message"
+                className="min-h-24"
+                value={text}
+                disabled={
+                  !!selectedSchedule && selectedSchedule.status !== "pending"
+                }
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setDirty(true);
+                  setPreview(false);
+                }}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="tools-scheduled-time">
+                Scheduled time
+              </FieldLabel>
+              <Input
+                id="tools-scheduled-time"
+                type="datetime-local"
+                className="max-w-[220px]"
+                value={sendAt}
+                disabled={
+                  !!selectedSchedule && selectedSchedule.status !== "pending"
+                }
+                onChange={(event) => {
+                  setSendAt(event.target.value);
+                  setUtcOffset("");
+                  setDirty(true);
+                  setPreview(false);
+                }}
+              />
+              <FieldDescription>
+                {region
+                  ? `${region.timezone}, from your regional settings.`
+                  : "Loading regional settings…"}
+              </FieldDescription>
+            </Field>
+            {offsets.length > 1 && (
+              <Field>
+                <FieldLabel htmlFor="tools-scheduled-offset">
+                  Scheduled UTC offset
+                </FieldLabel>
+                <NativeSelect
+                  id="tools-scheduled-offset"
+                  className="max-w-[220px]"
+                  required
+                  value={utcOffset}
+                  disabled={
+                    !!selectedSchedule && selectedSchedule.status !== "pending"
+                  }
+                  onChange={(event) => {
+                    setUtcOffset(event.target.value);
+                    setDirty(true);
+                    setPreview(false);
+                  }}
+                >
+                  <NativeSelectOption value="">
+                    Choose offset
+                  </NativeSelectOption>
+                  {offsets.map((offset) => (
+                    <NativeSelectOption key={offset} value={offset}>
+                      {offset}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
               {/* TASK-0061 rules 2 and 6. */}
               <DisabledReason
                 stable
                 reason={
-                  schedule.status !== "pending"
-                    ? "This message is no longer scheduled."
-                    : dirty
-                      ? "Save your changes first."
-                      : !region
-                        ? "Wait for your regional settings to load."
-                        : null
+                  !selectedSchedule
+                    ? "Save the schedule first."
+                    : selectedSchedule.status !== "pending"
+                      ? "This message is no longer scheduled."
+                      : dirty
+                        ? "Save your changes first."
+                        : !region
+                          ? "Wait for your regional settings to load."
+                          : null
                 }
               >
                 <Button
                   variant="outline"
-                  disabled={dirty || !region || schedule.status !== "pending"}
-                  onClick={() => {
-                    onSelectSchedule(schedule);
-                    setPreview(true);
-                  }}
+                  disabled={
+                    dirty ||
+                    !region ||
+                    !selectedSchedule ||
+                    selectedSchedule.status !== "pending"
+                  }
+                  onClick={() => setPreview(true)}
                 >
                   Send message now
                 </Button>
               </DisabledReason>
               <Button
                 variant="outline"
-                className="h-auto justify-start text-left whitespace-normal"
-                aria-label={`Edit scheduled message: ${schedule.request.body}`}
-                disabled={dirty || !region}
-                onClick={() => onSelectSchedule(schedule)}
+                disabled={dirty || !selectedSchedule}
+                onClick={() => setPreview(true)}
               >
-                Edit
+                Preview scheduled message
               </Button>
               <Button
                 variant="outline"
-                disabled={dirty || schedule.status !== "pending"}
-                onClick={() => onCancelSchedule(schedule.id)}
+                disabled={
+                  dirty ||
+                  !selectedSchedule ||
+                  selectedSchedule.status !== "pending"
+                }
+                onClick={() => {
+                  if (selectedSchedule) onCancelSchedule(selectedSchedule.id);
+                }}
               >
                 Cancel scheduled message
               </Button>
             </div>
-          </CardContent>
-        </Card>
-      ))}
-      {(selectedSchedule || creatingSchedule) && (
-        <>
-          <Field>
-            <FieldLabel htmlFor="tools-scheduled-message">
-              Scheduled message
-            </FieldLabel>
-            <Textarea
-              id="tools-scheduled-message"
-              className="min-h-28"
-              value={text}
-              disabled={
-                !!selectedSchedule && selectedSchedule.status !== "pending"
-              }
-              onChange={(event) => {
-                setText(event.target.value);
-                setDirty(true);
-                setPreview(false);
-              }}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="tools-scheduled-time">
-              Scheduled time
-            </FieldLabel>
-            <Input
-              id="tools-scheduled-time"
-              type="datetime-local"
-              value={sendAt}
-              disabled={
-                !!selectedSchedule && selectedSchedule.status !== "pending"
-              }
-              onChange={(event) => {
-                setSendAt(event.target.value);
-                setUtcOffset("");
-                setDirty(true);
-                setPreview(false);
-              }}
-            />
-          </Field>
-          {offsets.length > 1 && (
-            <Field>
-              <FieldLabel htmlFor="tools-scheduled-offset">
-                Scheduled UTC offset
-              </FieldLabel>
-              <NativeSelect
-                id="tools-scheduled-offset"
-                className="w-full"
-                required
-                value={utcOffset}
-                disabled={
-                  !!selectedSchedule && selectedSchedule.status !== "pending"
-                }
-                onChange={(event) => {
-                  setUtcOffset(event.target.value);
-                  setDirty(true);
-                  setPreview(false);
-                }}
-              >
-                <NativeSelectOption value="">Choose offset</NativeSelectOption>
-                {offsets.map((offset) => (
-                  <NativeSelectOption key={offset} value={offset}>
-                    {offset}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
-          <Button
-            variant="outline"
-            disabled={dirty || !selectedSchedule}
-            onClick={() => setPreview(true)}
-          >
-            Preview scheduled message
-          </Button>
-          {dirty && <Alert>Save your changes before previewing.</Alert>}
-          {preview && selectedSchedule && (
-            <Card className="bg-popover w-full shadow-xs">
-              <CardHeader>
-                <CardTitle>Scheduled message preview</CardTitle>
-                <CardDescription>
-                  {timestamp(selectedSchedule.request.send_at)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <p>{selectedSchedule.request.body}</p>
-                <Separator />
-                {/* TASK-0061 rules 2, 4 and 6. */}
-                <DisabledReason
-                  stable
-                  reason={
-                    !sendingNow && selectedSchedule.status !== "pending"
-                      ? "This message is no longer scheduled."
-                      : null
-                  }
-                >
-                  <Button
-                    pending={sendingNow}
-                    pendingLabel="Sending now…"
-                    disabled={selectedSchedule.status !== "pending"}
-                    onClick={onSendNow}
-                  >
-                    Send this message now
-                  </Button>
-                </DisabledReason>
-              </CardContent>
-            </Card>
-          )}
-        </>
-      )}
-      <ToolAdvanced tool="outbox">
-        <p className="text-muted-foreground text-sm">
-          Time zone: {region?.timezone ?? "Loading regional settings…"}.
-          Scheduled times use your regional settings.
-        </p>
-      </ToolAdvanced>
-    </>
+            {dirty && <Alert>Save your changes before previewing.</Alert>}
+            {preview && selectedSchedule && (
+              <Card className="bg-popover w-full shadow-xs">
+                <CardHeader>
+                  <CardTitle>Scheduled message preview</CardTitle>
+                  <CardDescription>
+                    {timestamp(selectedSchedule.request.send_at)}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <p>{selectedSchedule.request.body}</p>
+                  <Separator />
+                  {/* TASK-0061 rules 2, 4 and 6. */}
+                  <div className="flex flex-wrap gap-2">
+                    <DisabledReason
+                      stable
+                      reason={
+                        !sendingNow && selectedSchedule.status !== "pending"
+                          ? "This message is no longer scheduled."
+                          : null
+                      }
+                    >
+                      <Button
+                        pending={sendingNow}
+                        pendingLabel="Sending now…"
+                        disabled={selectedSchedule.status !== "pending"}
+                        onClick={onSendNow}
+                      >
+                        Send this message now
+                      </Button>
+                    </DisabledReason>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 }
