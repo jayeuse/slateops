@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { BoardEventOccurrencePage } from "../../../src/components/systems/boards/adapters/board-events-api";
 import {
+  calendarCardItems,
   calendarEmptyStatus,
   calendarFilterEmpty,
   compactTime,
   dueCardItems,
   filterCalendarItems,
+  laterUpcomingGroups,
   occurrenceItems,
   recordItems,
   upcomingGroups,
@@ -245,6 +247,154 @@ test("a due card shows its title, a locked record card shows no name", () => {
   ]);
 });
 
+test("synced calendar cards render once as all-day board items and hide locked record titles", () => {
+  const base = {
+    boardId,
+    stageId: null,
+    rank: null,
+    inKanban: false,
+    inGantt: false,
+    inCalendar: true,
+    assigneeId: null,
+    labelIds: [],
+    checklist: { done: 0, total: 0 },
+    archivedAt: null,
+    revision: 1,
+    createdAt: "2026-10-01T00:00:00Z",
+    updatedAt: "2026-10-01T00:00:00Z",
+  };
+  const items = calendarCardItems(
+    [
+      {
+        ...base,
+        id: "c-span",
+        kind: "objective",
+        title: "Booth build",
+        startOn: "2026-11-02",
+        dueOn: "2026-11-04",
+        record: null,
+      },
+      {
+        ...base,
+        id: "c-start",
+        kind: "objective",
+        title: "Kickoff",
+        startOn: "2026-11-05",
+        dueOn: null,
+        record: null,
+      },
+      {
+        ...base,
+        id: "c-due",
+        kind: "objective",
+        title: "Submit invoice",
+        startOn: null,
+        dueOn: "2026-11-06",
+        record: null,
+      },
+      {
+        ...base,
+        id: "c-locked",
+        kind: "record",
+        title: null,
+        startOn: null,
+        dueOn: "2026-11-07",
+        record: { locked: true },
+      },
+      {
+        ...base,
+        id: "c-record",
+        kind: "record",
+        title: null,
+        startOn: null,
+        dueOn: "2026-11-08",
+        record: {
+          locked: false,
+          recordId: "r",
+          moduleId,
+          moduleName: "Quotes",
+          title: "Q-24118 Cebu",
+          fields: [],
+          status: null,
+        },
+      },
+      {
+        ...base,
+        id: "c-undated",
+        kind: "objective",
+        title: "Undated",
+        startOn: null,
+        dueOn: null,
+        record: null,
+      },
+    ],
+    `board:${boardId}`,
+  );
+  expect(
+    items.map((item) => [
+      item.key,
+      item.kind,
+      item.allDay,
+      item.title,
+      item.startDate,
+      item.endDate,
+      item.authorId,
+      item.target,
+    ]),
+  ).toEqual([
+    [
+      "card:c-span",
+      "event",
+      true,
+      "Booth build",
+      "2026-11-02",
+      "2026-11-04",
+      null,
+      { kind: "card", cardId: "c-span", boardId, locked: false },
+    ],
+    [
+      "card:c-start",
+      "event",
+      true,
+      "Kickoff",
+      "2026-11-05",
+      "2026-11-05",
+      null,
+      { kind: "card", cardId: "c-start", boardId, locked: false },
+    ],
+    [
+      "card:c-due",
+      "event",
+      true,
+      "Submit invoice",
+      "2026-11-06",
+      "2026-11-06",
+      null,
+      { kind: "card", cardId: "c-due", boardId, locked: false },
+    ],
+    [
+      "card:c-locked",
+      "event",
+      true,
+      "No access to this record",
+      "2026-11-07",
+      "2026-11-07",
+      null,
+      { kind: "card", cardId: "c-locked", boardId, locked: true },
+    ],
+    [
+      "card:c-record",
+      "event",
+      true,
+      "Q-24118 Cebu",
+      "2026-11-08",
+      "2026-11-08",
+      null,
+      { kind: "card", cardId: "c-record", boardId, locked: false },
+    ],
+  ]);
+});
+
 function plain(key: string, patch: Partial<CalendarItem>): CalendarItem {
   return {
     key,
@@ -326,6 +476,19 @@ test("Upcoming groups from today by day, all day first, a long event once", () =
     ["2026-11-02", ["expo", "morning", "noon"]],
     ["2026-11-04", ["later"]],
   ]);
+});
+
+test("a later Upcoming window lists only items that start in it", () => {
+  const groups = laterUpcomingGroups(
+    [
+      plain("crossed", { startDate: "2026-11-01", endDate: "2026-11-05" }),
+      plain("starts", { startDate: "2026-11-03", endDate: "2026-11-04" }),
+    ],
+    "2026-11-03",
+  );
+  expect(
+    groups.map(({ date, items }) => [date, items.map((entry) => entry.key)]),
+  ).toEqual([["2026-11-03", ["starts"]]]);
 });
 
 test("the empty month names the next event, or says there is none", () => {

@@ -123,6 +123,40 @@ test("Comms custom shortcuts are shared and profile-gated without changing compo
   await expect(composer).toBeFocused();
 });
 
+test("a personal shortcut on Ctrl+K wins over Find", async ({ page }) => {
+  const data = await seedTimeline(page, 8);
+  const prefs = profilePreferences(data.owner.user_id);
+  await page.route(`**/api/users/${data.owner.user_id}/preferences`, (route) =>
+    route.fulfill({
+      json: {
+        ...prefs,
+        appearance: { ...prefs.appearance, keyboard_shortcuts: true },
+      },
+    }),
+  );
+  const { client } = timelineServer(page).runtime;
+  const saved = await client.getPersonalPreferences();
+  await client.setPersonalPreferences(
+    {
+      ...saved.data,
+      shortcuts: { ...saved.data.shortcuts, search: "Ctrl+K" },
+    },
+    { if_match: saved.etag },
+  );
+  await page.goto("/comms");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(composer).toBeEnabled();
+  await composer.press("Control+k");
+  await expect(
+    page.getByRole("textbox", { name: "Search messages", exact: true }),
+  ).toBeFocused();
+  // Command K keeps opening Find.
+  await page.keyboard.press("Meta+k");
+  await expect(
+    page.getByRole("textbox", { name: "Search conversations", exact: true }),
+  ).toBeFocused();
+});
+
 test("message announcements are throttled rather than repeated for a send burst", async ({
   page,
 }) => {

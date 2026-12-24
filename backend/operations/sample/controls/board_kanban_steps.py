@@ -219,6 +219,14 @@ def _update(run: _Kanban) -> None:
     due = run.read("/api/boards/cards/due", "read_due_cards", DueCardListResponse,
                    **{"from": window["window_start"], "to": window["window_end"]})  # fmt: skip
     run.check(objective_id in {str(row.id) for row in due.items}, "read_due_cards")
+    calendar_cards = run.read(
+        "/api/boards/cards/calendar", "read_calendar_cards", DueCardListResponse,
+        **{"from": window["window_start"], "to": window["window_end"]},
+    )
+    run.check(
+        objective_id not in {str(row.id) for row in calendar_cards.items},
+        "read_calendar_cards",
+    )
 
 
 def _remove(run: _Kanban) -> None:

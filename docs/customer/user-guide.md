@@ -489,7 +489,7 @@ Each board has four tabs:
 | Tab | What it holds |
 |---|---|
 | **Posts** | Updates and news. |
-| **Calendar** | Events with dates. |
+| **Calendar** | Events and synced cards with dates. |
 | **Kanban** | Cards that move through stages. |
 | **Gantt** | The cards on a time line. |
 
@@ -553,7 +553,7 @@ To change an event, open it and select **Edit**. Then select **Save event**.
 
 ### 4.5 My calendar
 
-My calendar shows the events of all the boards that you can read in one calendar.
+My calendar shows the events and synced cards of all the boards that you can read in one calendar.
 
 1. In **Boards**, select **My calendar**.
 2. In **Calendars**, tick a calendar to show it. Clear the tick to hide it.

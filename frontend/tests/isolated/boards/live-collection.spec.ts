@@ -310,6 +310,10 @@ test("each Board has one address: Company without an id, a department by its dep
     boardId,
     section: null,
   });
+  // My calendar's card address carries its board, and stays My calendar.
+  expect(
+    parseBoardRoute(`?section=my-calendar&board=${boardId}&card=card-1`),
+  ).toEqual({ kind: "my-calendar" });
   expect(parseBoardRoute("?department=sales").kind).toBe("invalid-board");
   expect(
     parseBoardRoute(`?department=${departmentId}&board=${boardId}`).kind,

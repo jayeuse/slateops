@@ -19,6 +19,7 @@ from app.common.listing.schemas import PaginationMetadata
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.boards.access import visible_board_clause
+from app.systems.boards.card_router import searchable_card_title
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.event_schemas import MAX_WINDOW_DAYS, OccurrenceBoard
 from app.systems.boards.kanban_models import BoardCard, BoardStage
@@ -69,6 +70,89 @@ class DueCardResponse(CardResponse):
 class DueCardListResponse(BaseModel):
     items: list[DueCardResponse]
     pagination: PaginationMetadata
+
+
+class CalendarCardRequest(BaseModel):
+    """Inclusive window of at most 42 days for cards synced to Calendar."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    window_from: date = Field(alias="from")
+    window_to: date = Field(alias="to")
+    limit: int = Field(default=100, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+    search: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def bounded_window(self) -> Self:
+        if (
+            self.window_to < self.window_from
+            or (self.window_to - self.window_from).days + 1 > MAX_WINDOW_DAYS
+        ):
+            raise ValueError("Choose an inclusive window of at most 42 days")
+        return self
+
+
+@router.get("/cards/calendar", response_model=DueCardListResponse)
+def list_calendar_cards(
+    actor: Reader, db: Database, params: Annotated[CalendarCardRequest, Query()]
+) -> DueCardListResponse:
+    """Active objective and record cards synced to Calendar across readable Boards."""
+
+    eff_start = func.coalesce(BoardCard.start_on, BoardCard.due_on)
+    eff_end = func.coalesce(BoardCard.due_on, BoardCard.start_on)
+    statement = (
+        select(BoardCard, Board)
+        .join(Board, Board.id == BoardCard.board_id)
+        .where(
+            BoardCard.kind.in_(("objective", "record")),
+            BoardCard.in_calendar.is_(True),
+            BoardCard.archived_at.is_(None),
+            BoardCard.is_deleted.is_(False),
+            eff_start.is_not(None),
+            eff_start <= params.window_to,
+            eff_end >= params.window_from,
+            Board.status == BoardStatus.ACTIVE.value,
+            Board.is_deleted.is_(False),
+            Board.deleted_at.is_(None),
+            visible_board_clause(db, actor),
+        )
+    )
+    search = (params.search or "").strip()
+    if search:
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        statement = statement.where(
+            searchable_card_title(db, actor).ilike(f"%{escaped}%", escape="\\")
+        )
+    total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    rows = db.execute(
+        statement.order_by(eff_start, eff_end, BoardCard.board_id, BoardCard.id)
+        .limit(params.limit)
+        .offset(params.offset)
+    ).tuples().all()
+    cards = card_responses(db, actor, [card for card, _ in rows])
+    items = [
+        DueCardResponse(
+            **response.model_dump(),
+            board=OccurrenceBoard(
+                id=board.id,
+                name=board.name,
+                scope=BoardScope(board.scope),
+                department_id=board.department_id,
+            ),
+        )
+        for response, (_, board) in zip(cards, rows, strict=True)
+    ]
+    return DueCardListResponse(
+        items=items,
+        pagination=PaginationMetadata(
+            limit=params.limit,
+            offset=params.offset,
+            count=len(items),
+            total=total,
+            has_more=params.offset + len(items) < total,
+        ),
+    )
 
 
 @router.get("/cards/due", response_model=DueCardListResponse)

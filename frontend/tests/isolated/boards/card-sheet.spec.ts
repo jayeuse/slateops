@@ -166,21 +166,36 @@ test("the checklist counts done items, holds at most 50, and moves one place at 
 });
 
 test("missing tabs come from the card's flags only", () => {
-  expect(missingCardTabs(card({ inKanban: true, inGantt: true }))).toEqual([]);
+  expect(
+    missingCardTabs(card({ inKanban: true, inGantt: true, inCalendar: true })),
+  ).toEqual([]);
+  expect(missingCardTabs(card({ inKanban: true, inGantt: true }))).toEqual([
+    "calendar",
+  ]);
   expect(missingCardTabs(card({ inKanban: true, inGantt: false }))).toEqual([
     "gantt",
+    "calendar",
   ]);
   expect(missingCardTabs(card({ inKanban: false, inGantt: true }))).toEqual([
     "kanban",
+    "calendar",
   ]);
+  expect(
+    missingCardTabs(
+      card({ inKanban: false, inGantt: false, inCalendar: true }),
+    ),
+  ).toEqual(["kanban", "gantt"]);
 });
 
-test("a card's link is its board address with the Kanban and the card only", () => {
+test("a card's link is its board address with the card's first active tab", () => {
   expect(cardLink("https://slate.test", boardId, cardId)).toBe(
     `https://slate.test/boards?board=${boardId}&section=kanban&card=${cardId}`,
   );
   expect(cardLink("https://slate.test", boardId, cardId, false)).toBe(
     `https://slate.test/boards?board=${boardId}&section=gantt&card=${cardId}`,
+  );
+  expect(cardLink("https://slate.test", boardId, cardId, false, false)).toBe(
+    `https://slate.test/boards?board=${boardId}&section=calendar&card=${cardId}`,
   );
 });
 

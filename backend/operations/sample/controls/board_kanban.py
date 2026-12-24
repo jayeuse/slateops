@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 KANBAN_ROUTES = frozenset(
     {
         ("GET", "/api/boards/occurrences"),
+        ("GET", "/api/boards/cards/calendar"),
         ("GET", "/api/boards/cards/due"),
         ("GET", "/api/boards/{board_id}/people"),
         ("GET", "/api/boards/{board_id}/stages"),

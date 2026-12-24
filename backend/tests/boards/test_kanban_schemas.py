@@ -99,6 +99,20 @@ def _validate(model: Any, payload: dict[str, Any]) -> Any:
             CardListRequest, {"due_from": "2026-11-02", "due_to": "2026-11-01"},
             id="list-due-range-inverted",
         ),
+        pytest.param(
+            CardListRequest, {"window_start": "2026-11-01"}, id="list-window-missing-end"
+        ),
+        pytest.param(
+            CardListRequest, {"window_end": "2026-11-30"}, id="list-window-missing-start"
+        ),
+        pytest.param(
+            CardListRequest, {"window_start": "2026-11-02", "window_end": "2026-11-01"},
+            id="list-window-inverted",
+        ),
+        pytest.param(
+            CardListRequest, {"window_start": "2026-11-01", "window_end": "2026-12-13"},
+            id="list-window-over-42-days",
+        ),
         pytest.param(CardListRequest, {"assignee": "someone"}, id="list-assignee-word"),
         pytest.param(ChecklistPatch, {"revision": 1, "done": None}, id="checklist-null-done"),
         pytest.param(ChecklistOrder, {"item_ids": [ID, ID]}, id="checklist-repeated-item"),
@@ -129,4 +143,9 @@ def test_kanban_input_accepts_each_card_kind_and_clearing_values() -> None:
     assert (left_kanban.in_kanban, left_kanban.stage_id) == (False, None)
     assert CardListRequest.model_validate({"assignee": "me"}).assignee == "me"
     assert CardListRequest.model_validate({"assignee": "me", "tab": "gantt"}).tab == "gantt"
+    cal = CardListRequest.model_validate({
+        "tab": "calendar", "exclude_in_calendar": True,
+        "window_start": "2026-11-01", "window_end": "2026-12-12",
+    })
+    assert (cal.tab, cal.exclude_in_calendar) == ("calendar", True)
     assert StagePatch.model_validate({"revision": 1, "wip_limit": None}).wip_limit is None

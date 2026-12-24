@@ -8,7 +8,10 @@ import {
   listBoardCalendarSources,
   removeBoardCalendarSource,
 } from "../../../src/components/systems/boards/adapters/board-calendar-sources-api";
-import { listDueBoardCards } from "../../../src/components/systems/boards/adapters/board-due-cards-api";
+import {
+  listCalendarBoardCards,
+  listDueBoardCards,
+} from "../../../src/components/systems/boards/adapters/board-due-cards-api";
 import {
   parseWorkspaceInvalidation,
   relayedInvalidation,
@@ -260,6 +263,11 @@ test("Cards · Due reads the visible window and pages to completion", async () =
       to: "2026-11-30",
     });
     expect(cards).toHaveLength(102);
+    expect(
+      mock.requests.every((entry) =>
+        String(entry.input).includes("exclude_in_calendar=true"),
+      ),
+    ).toBe(true);
     expect(cards.slice(100)).toEqual([
       {
         id: "00000000-0000-4000-8000-100000000001",
@@ -295,8 +303,51 @@ test("Cards · Due reads the visible window and pages to completion", async () =
       },
     ]);
     expect(mock.requests.map(({ input }) => String(input))).toEqual([
-      `/api/boards/${boardId}/cards?due_from=2026-11-01&due_to=2026-11-30&limit=100&offset=0`,
-      `/api/boards/${boardId}/cards?due_from=2026-11-01&due_to=2026-11-30&limit=100&offset=100`,
+      `/api/boards/${boardId}/cards?due_from=2026-11-01&due_to=2026-11-30&exclude_in_calendar=true&limit=100&offset=0`,
+      `/api/boards/${boardId}/cards?due_from=2026-11-01&due_to=2026-11-30&exclude_in_calendar=true&limit=100&offset=100`,
+    ]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Board calendar cards reads tab=calendar for the window and keeps start-only cards", async () => {
+  const startOnly = {
+    ...card("00000000-0000-4000-8000-200000000001", "2026-11-02"),
+    stage_id: null,
+    rank: null,
+    in_kanban: false,
+    in_gantt: false,
+    in_calendar: true,
+    start_on: "2026-11-05",
+    due_on: null,
+  };
+  const mock = installFetch(() =>
+    Response.json({
+      items: [startOnly],
+      pagination: {
+        limit: 100,
+        offset: 0,
+        count: 1,
+        total: 1,
+        has_more: false,
+        total_is_capped: false,
+      },
+    }),
+  );
+  try {
+    const cards = await listCalendarBoardCards(boardId, {
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+    expect(cards).toHaveLength(1);
+    expect([cards[0].startOn, cards[0].dueOn, cards[0].inCalendar]).toEqual([
+      "2026-11-05",
+      null,
+      true,
+    ]);
+    expect(mock.requests.map(({ input }) => String(input))).toEqual([
+      `/api/boards/${boardId}/cards?tab=calendar&window_start=2026-11-01&window_end=2026-11-30&limit=100&offset=0`,
     ]);
   } finally {
     mock.restore();

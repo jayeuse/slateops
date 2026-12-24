@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { BoardEventOccurrencePage } from "../adapters/board-events-api";
 import type { DueCard } from "../adapters/board-due-cards-api";
+import type { KanbanCard } from "../adapters/board-kanban-schemas";
 import { openViewRecordTitle } from "../../openview/domain/record-display";
 import { formatWorkspaceClockTime } from "@/lib/date-time-display";
 import type { WorkspaceRegion } from "@/lib/date-time-display";
@@ -29,7 +30,13 @@ export type CalendarItem = {
   target:
     | { kind: "event"; eventId: string; occurrenceDate: string }
     | { kind: "record"; moduleId: string; recordId: string }
-    | { kind: "card"; cardId: string };
+    | {
+        kind: "card";
+        cardId: string;
+        /** A synced calendar card's board and locked mark; a due card has neither. */
+        boardId?: string;
+        locked?: boolean;
+      };
 };
 
 /**
@@ -208,6 +215,45 @@ export function dueCardItems(
   }));
 }
 
+export function calendarCardTitle(card: KanbanCard): string {
+  if (card.record?.locked) return LOCKED_CARD_TITLE;
+  if (card.record) return card.record.title;
+  return card.title ?? "Untitled card";
+}
+
+export function calendarCardItems(
+  cards: readonly KanbanCard[],
+  calendarId: string,
+): CalendarItem[] {
+  return cards.flatMap((card) => {
+    const startDate = card.startOn ?? card.dueOn;
+    const endDate = card.dueOn ?? card.startOn;
+    if (!startDate || !endDate) return [];
+    return [
+      {
+        key: `card:${card.id}`,
+        calendarId,
+        kind: "event",
+        title: calendarCardTitle(card),
+        startDate,
+        endDate,
+        allDay: true,
+        startMinute: null,
+        endMinute: null,
+        location: "",
+        repeat: "none",
+        authorId: null,
+        target: {
+          kind: "card",
+          cardId: card.id,
+          boardId: card.boardId,
+          locked: card.record?.locked === true,
+        },
+      },
+    ];
+  });
+}
+
 /** Hidden calendars, Created by me, and the search apply in the browser. */
 export function filterCalendarItems(
   items: readonly CalendarItem[],
@@ -271,6 +317,20 @@ export function upcomingGroups(
   return [...groups.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([date, list]) => ({ date, items: list.sort(compareCalendarItems) }));
+}
+
+/**
+ * A later Upcoming window lists only what starts in it: an item that crossed
+ * the previous window's edge already showed there.
+ */
+export function laterUpcomingGroups(
+  items: readonly CalendarItem[],
+  from: string,
+): { date: string; items: CalendarItem[] }[] {
+  return upcomingGroups(
+    items.filter((item) => item.startDate >= from),
+    from,
+  );
 }
 
 /** The empty month's status (BR43, FN2): the next event, or none. */

@@ -90,7 +90,7 @@ function dueCard(card: KanbanCard): DueCard {
   };
 }
 
-/** Every card due in the window, read page by page to the end. */
+/** Every card due in the window (excluding cards synced to Calendar), read page by page. */
 export async function listDueBoardCards(
   boardId: string,
   window: { from: string; to: string },
@@ -98,9 +98,27 @@ export async function listDueBoardCards(
   const filter = {
     dueFrom: date.parse(window.from),
     dueTo: date.parse(window.to),
+    excludeInCalendar: true,
   };
   try {
     return (await listBoardCards(boardId, filter)).map(dueCard);
+  } catch (error) {
+    throw safe(error);
+  }
+}
+
+/** Every card synced to Calendar overlapping the window, read page by page. */
+export async function listCalendarBoardCards(
+  boardId: string,
+  window: { from: string; to: string },
+): Promise<KanbanCard[]> {
+  const filter = {
+    tab: "calendar" as const,
+    windowStart: date.parse(window.from),
+    windowEnd: date.parse(window.to),
+  };
+  try {
+    return await listBoardCards(boardId, filter);
   } catch (error) {
     throw safe(error);
   }
@@ -121,6 +139,7 @@ export async function listBoardStageNames(
 }
 
 export type MyDueCard = DueCard & { board: OccurrenceBoard };
+export type MyCalendarCard = KanbanCard & { board: OccurrenceBoard };
 
 const myCardPageWire = cardPageWire(
   z
@@ -128,6 +147,48 @@ const myCardPageWire = cardPageWire(
     .strict()
     .transform(({ board, ...card }) => ({ ...toCard(card), board })),
 );
+
+/**
+ * Synced Calendar cards overlapping the window on every board the person reads,
+ * read page by page to the end.
+ */
+export async function listMyCalendarCards(window: {
+  from: string;
+  to: string;
+  search?: string;
+}): Promise<MyCalendarCard[]> {
+  const from = date.parse(window.from);
+  const to = date.parse(window.to);
+  const search = window.search?.trim() || "";
+  const cards: MyCalendarCard[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const query = new URLSearchParams({
+      from,
+      to,
+      ...(search ? { search } : {}),
+      limit: String(PAGE),
+      offset: String(cards.length),
+    });
+    let result: z.output<typeof myCardPageWire>;
+    try {
+      result = await apiFetch(
+        `/boards/cards/calendar?${query.toString()}`,
+        myCardPageWire,
+        { cache: "no-store" },
+      );
+    } catch (error) {
+      throw safe(error);
+    }
+    if (result.pagination.offset !== cards.length)
+      throw apiContractError(result);
+    for (const card of result.items) {
+      if (card.boardId !== card.board.id) throw apiContractError(result);
+      cards.push(card);
+    }
+    if (!result.pagination.has_more) return cards;
+  }
+  throw new ApiContractError();
+}
 
 /**
  * "My cards · Due" (BR58): the person's cards due in the window on every
