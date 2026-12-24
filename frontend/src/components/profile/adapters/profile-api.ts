@@ -70,6 +70,7 @@ const accountSchema = selfSchema.omit({
 const profileSchema = selfSchema.extend({
   operator: z.boolean(),
   default_organization_blocked: defaultOrganizationBlockedSchema,
+  password_change_required: z.boolean(),
   account: accountSchema,
   memberships: z.array(membershipSchema),
   pending_invitations: z.array(

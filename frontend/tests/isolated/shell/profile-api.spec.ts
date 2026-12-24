@@ -92,6 +92,7 @@ function self(overrides: Record<string, unknown> = {}) {
     pending_invitations: [],
     current_organization: { ...org, access: flat.access, owner: false },
     default_organization_blocked: null,
+    password_change_required: false,
     ...overrides,
   };
 }

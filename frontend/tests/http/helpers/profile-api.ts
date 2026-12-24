@@ -96,6 +96,7 @@ export function profileSelf(
       ? { ...org, access: flat.access, owner: role === "admin" }
       : null,
     default_organization_blocked: null,
+    password_change_required: false,
   };
 }
 

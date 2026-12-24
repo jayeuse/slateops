@@ -78,6 +78,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- Account settings shows your profile again, so you can change your name, job title, phone, bio, photo and email. (#195)
 - Tabs and filters stay still when you choose another one; only the highlight slides. (#190)
 - The Gantt of a board with no stages points to the Kanban instead of showing the Kanban's setup. (#190)
 - Report filters use number and date inputs, a shared calendar stays visible when the server is busy, closing the tab during an organization save asks first, and Enter confirms closing a module. (#170)
