@@ -697,7 +697,7 @@ test("the removal dialog closes when a live update removes its card", async ({
   await expect(dialog).toHaveCount(0);
 });
 
-test("Cancel and Escape return focus to the card menu trigger", async ({
+test("Cancel and Escape return focus to the card menu button", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
