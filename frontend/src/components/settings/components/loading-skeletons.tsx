@@ -138,7 +138,7 @@ export function SignInHistorySkeleton({
       aria-hidden="true"
       className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1"
     >
-      <div className="bg-muted h-[22.25rem] min-h-[13.75rem] overflow-hidden rounded-t-lg xl:h-auto xl:flex-1">
+      <div className="bg-muted h-[22.25rem] min-h-[13.75rem] overflow-hidden rounded-t-lg xl:h-auto xl:min-h-40 xl:flex-1">
         <div className="bg-popover h-8 max-sm:hidden" />
         <div className="divide-border/70 divide-y">
           {Array.from({ length: rows }, (_, row) => (

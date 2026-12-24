@@ -161,7 +161,7 @@ export default function AccountSettings() {
               Sign-in
             </h2>
           </div>
-          <div className="relative flex min-w-0 flex-col px-4 pb-2 text-sm xl:min-h-0 xl:flex-1">
+          <div className="relative flex min-w-0 flex-col px-4 pb-2 text-sm xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
             <div className="grid min-w-0 shrink-0 gap-1">
               <SettingsRow label="Password">
                 <FactValue

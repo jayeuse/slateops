@@ -95,6 +95,7 @@ function isAccountRoute(pathname: string) {
   return (
     pathname === "/profile" ||
     pathname === "/settings" ||
+    pathname === "/settings/appearance" ||
     pathname === "/preferences"
   );
 }

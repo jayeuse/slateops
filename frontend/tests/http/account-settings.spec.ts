@@ -1213,6 +1213,49 @@ test("N11: failed and paused sign-ins use distinct colors, full sentence tooltip
   ).toBe(true);
 });
 
+test("N11: at 1280×720 the history table gives way, so its pager is never cut off", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  await installSessions(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const events = Array.from({ length: 48 }, (_, index) =>
+    signInEvent(index + 1),
+  );
+  await page.route("**/api/auth/sign-in-events?**", (route) =>
+    route.fulfill({ json: signInEventPage(events.slice(0, 10), 0, 48) }),
+  );
+  await page.goto("/settings#security");
+  const panel = signInPanel(page);
+  const older = panel.getByRole("button", { name: "Older events" });
+  await expect(older).toBeEnabled();
+  const [panelBox, olderBox, tableBox] = await Promise.all([
+    panel.boundingBox(),
+    older.boundingBox(),
+    panel
+      .getByRole("region", { name: "Sign-in history", exact: true })
+      .boundingBox(),
+  ]);
+  if (!panelBox || !olderBox || !tableBox)
+    throw new Error("Sign-in history geometry missing");
+  const bottom = panelBox.y + panelBox.height;
+  expect(olderBox.y + olderBox.height).toBeLessThanOrEqual(bottom);
+  // The table fills the room above the pager; it does not stop at its rows.
+  expect(bottom - (olderBox.y + olderBox.height)).toBeLessThan(32);
+  expect(tableBox.y + tableBox.height).toBeLessThanOrEqual(olderBox.y);
+});
+
+test("without an organization the old Appearance link still opens Preferences", async ({
+  page,
+}) => {
+  await installProfileApi(page, { role: null });
+  await page.goto("/settings/appearance");
+  await expect(page).toHaveURL(/\/preferences#look$/);
+  await expect(
+    page.getByRole("combobox", { name: "Timezone", exact: true }),
+  ).toBeVisible();
+});
+
 test("N11: on a phone each sign-in history event has two lines and the page does not scroll sideways", async ({
   page,
 }) => {
