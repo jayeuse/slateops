@@ -506,10 +506,13 @@ for (const width of widths)
             await page.goto(conversationUrl);
             if (width === 390)
               await page
-                .getByRole("button", { name: "Details", exact: true })
+                .getByRole("button", { name: "Conversation menu", exact: true })
                 .click();
             await page
-              .getByRole("button", { name: "Channel settings", exact: true })
+              .getByRole(width === 390 ? "menuitem" : "button", {
+                name: "Channel settings",
+                exact: true,
+              })
               .click();
             const settings = page.getByRole("dialog", {
               name: "Channel settings",
