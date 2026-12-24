@@ -177,15 +177,12 @@ def archive_board_stage(
     """Archive a stage; its active cards move to another active stage or archive too."""
 
     board = write_board(db, actor, board_id, AccessLevel.MANAGE)
-    row = stage(db, board.id, stage_id, lock=True)
+    row = stage(db, board.id, stage_id)
     check_revision(row, payload.revision, "stale_stage_revision")
     if row.archived_at is not None:
         raise kanban_error("stage_archived", "The stage is already archived")
-    target = None
-    if payload.target_stage_id is not None:
-        if payload.target_stage_id == row.id:
-            raise kanban_error("stage_unavailable", "Move the cards to another stage")
-        target = active_stage(db, board.id, payload.target_stage_id)
+    if payload.target_stage_id == row.id:
+        raise kanban_error("stage_unavailable", "Move the cards to another stage")
     wanted = select(BoardCard).where(
         BoardCard.stage_id == row.id,
         BoardCard.archived_at.is_(None),
@@ -219,6 +216,12 @@ def archive_board_stage(
             .execution_options(populate_existing=True)
         )
     )
+    row = stage(db, board.id, stage_id, lock=True)
+    target = (
+        active_stage(db, board.id, payload.target_stage_id)
+        if payload.target_stage_id is not None
+        else None
+    )
     timestamp = now()
     for item in cards:
         if target is not None:
@@ -237,10 +240,6 @@ def archive_board_stage(
                 item.rank = None
                 item.archived_at = timestamp
             else:
-                item.in_kanban = False
-                item.in_gantt = False
-                item.stage_id = None
-                item.rank = None
                 item.archived_at = timestamp
                 if event is not None and not event.archived:
                     event.archived = True

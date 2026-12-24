@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowUpRight, MoreHorizontal, X } from "lucide-react";
@@ -187,8 +187,15 @@ export function BoardEventSheet({
   onRemoveOrDelete?: (event: BoardEvent) => void;
 }) {
   const event = state.status === "ready" ? state.event : null;
+  const eventId = event?.id ?? null;
   const [syncing, setSyncing] = useState<CardTab | null>(null);
   const [syncFailure, setSyncError] = useErrorText();
+  const syncRequest = useRef<string | null>(null);
+  useEffect(() => {
+    syncRequest.current = null;
+    setSyncing(null);
+    setSyncError(null);
+  }, [eventId, setSyncError]);
   const syncedTabs = event
     ? [
         ...(event.inKanban ? [CARD_TAB_NAMES.kanban] : []),
@@ -216,14 +223,20 @@ export function BoardEventSheet({
   const calendarBlocked = event !== null && !canEdit;
   const syncTo = async (target: CardTab) => {
     if (!event || syncing !== null || !onSync) return;
+    const forEvent = event.id;
+    syncRequest.current = forEvent;
     setSyncing(target);
     setSyncError(null);
     try {
       await onSync(event, target);
     } catch (failure) {
-      setSyncError(kanbanErrorMessage(failure), failure);
+      if (syncRequest.current === forEvent)
+        setSyncError(kanbanErrorMessage(failure), failure);
     } finally {
-      setSyncing(null);
+      if (syncRequest.current === forEvent) {
+        syncRequest.current = null;
+        setSyncing(null);
+      }
     }
   };
   return (

@@ -16,6 +16,7 @@ import {
   salesBoardId,
   salesDepartmentId,
   townHallEventId,
+  viewerId,
   wireEvent,
 } from "./helpers/my-calendar-api";
 
@@ -802,4 +803,133 @@ test("a resync refreshes an open card sheet on My calendar", async ({
     ).__sendOpenViewEvent("resync", "{}"),
   );
   await expect(title).toHaveValue("Renew contract again");
+});
+
+test("removing an event from Calendar refreshes My cards · Due", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-000000000f40";
+  const cardId = "00000000-0000-4000-8000-000000000f41";
+  const synced = {
+    ...wireEvent(salesBoard, {
+      id: eventId,
+      title: "Synced town hall",
+      author: viewerId,
+      start: "2026-11-18T09:00:00Z",
+      end: "2026-11-18T10:00:00Z",
+    }),
+    in_calendar: true,
+    in_kanban: true,
+    in_gantt: false,
+    card_id: cardId,
+    revision: 2,
+  };
+  const api = await installMyCalendarApi(page, {
+    extraEvents: [
+      {
+        board: salesBoard,
+        event: synced as unknown as ReturnType<typeof wireEvent>,
+      },
+    ],
+  });
+  let patchBody: Record<string, unknown> | null = null;
+  await page.route(
+    `**/api/boards/${salesBoardId}/events/${eventId}`,
+    (route) => {
+      if (route.request().method() === "PATCH") {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({
+          json: {
+            id: eventId,
+            event_revision: 3,
+            board_revision: 5,
+            card_id: cardId,
+          },
+        });
+      }
+      return route.fulfill({ json: synced });
+    },
+  );
+  await page.goto(myCalendarHref());
+  await expect.poll(() => api.dueReads.length).toBeGreaterThan(0);
+  const dueBefore = api.dueReads.length;
+  await page.getByRole("button", { name: /^Synced town hall, Sales,/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Synced town hall" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "More event actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Calendar, or delete everywhere?",
+  });
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect.poll(() => patchBody).toMatchObject({ in_calendar: false });
+  await expect.poll(() => api.dueReads.length).toBeGreaterThan(dueBefore);
+});
+
+test("editing or removing a synced card refreshes My calendar's events", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const cardId = "00000000-0000-4000-8000-000000000f50";
+  const api = await installMyCalendarApi(page, {
+    cards: [
+      myDueCard(salesBoard, cardId, {
+        title: "Ripple card",
+        start_on: "2026-11-19",
+        due_on: "2026-11-19",
+        in_calendar: true,
+        in_kanban: true,
+        in_gantt: false,
+      }),
+    ],
+  });
+  await page.goto(myCalendarHref());
+  await expect.poll(() => api.occurrenceReads.length).toBe(1);
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  await month
+    .getByRole("button", {
+      name: "Ripple card, Sales, Thu, Nov 19, all day",
+      exact: true,
+    })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Ripple card" });
+  const due = sheet.getByLabel("Due", { exact: true });
+  await due.fill("2026-11-20");
+  await due.press("Enter");
+  await expect.poll(() => api.cardWrites.length).toBeGreaterThan(0);
+  await expect.poll(() => api.occurrenceReads.length).toBeGreaterThan(1);
+  const beforeRemove = api.occurrenceReads.length;
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Calendar, or delete everywhere?",
+  });
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect
+    .poll(() => api.occurrenceReads.length)
+    .toBeGreaterThan(beforeRemove);
+});
+
+test("a board event change refreshes My cards · Due", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const api = await installMyCalendarApi(page);
+  await page.goto(myCalendarHref());
+  await expect.poll(() => api.dueReads.length).toBeGreaterThan(0);
+  const before = api.dueReads.length;
+  await page.evaluate(
+    (boardId) =>
+      (
+        window as unknown as {
+          __sendOpenViewEvent: (type: string, data: string) => void;
+        }
+      ).__sendOpenViewEvent(
+        "invalidate",
+        JSON.stringify({ entity: "board_events", board_id: boardId }),
+      ),
+    salesBoardId,
+  );
+  await expect.poll(() => api.dueReads.length).toBeGreaterThan(before);
 });

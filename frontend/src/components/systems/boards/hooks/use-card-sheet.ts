@@ -18,6 +18,11 @@ import {
   kanbanErrorMessage,
 } from "../adapters/board-kanban-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
+import { boardCalendarKeys } from "./use-board-calendar-data";
+import {
+  invalidateBoardEventReads,
+  myCalendarKeys,
+} from "./use-my-calendar-data";
 import type {
   CardSheet,
   ChecklistItem,
@@ -131,13 +136,11 @@ export function useCardSheet({
       const others = cards.filter((card) => card.id !== next.card.id);
       return next.card.archivedAt === null ? [...others, next.card] : others;
     });
-    for (const queryKey of [
-      ["boards", "calendar", "calendar-cards", boardId],
-      ["boards", "calendar", "due-cards", boardId],
-      ["boards", "calendar", "my-calendar-cards"],
-      ["boards", "calendar", "my-due"],
-    ])
-      void client.invalidateQueries({ queryKey });
+    invalidateBoardEventReads(client, boardId);
+    void client.invalidateQueries({
+      queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
+    });
+    void client.invalidateQueries({ queryKey: myCalendarKeys.calendarCards });
   };
   const reread = async () => {
     const next = await client.fetchQuery({

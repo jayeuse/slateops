@@ -68,7 +68,12 @@ import {
   type CalendarItem,
   type CalendarTone,
 } from "../domain/calendar-items";
-import { cardName, cardTabs, type CardTab } from "../domain/kanban";
+import {
+  CARD_TAB_NAMES,
+  cardName,
+  cardTabs,
+  type CardTab,
+} from "../domain/kanban";
 import { eventCardEditable } from "../domain/card-sheet";
 import {
   browserStorage,
@@ -85,6 +90,7 @@ import {
   useBoardCalendarWindow,
 } from "../hooks/use-board-calendar-data";
 import { useBoardEventEditor } from "../hooks/use-board-event-editor";
+import { invalidateBoardEventReads } from "../hooks/use-my-calendar-data";
 import { useCalendarPeriod } from "../hooks/use-calendar-period";
 import { useBoardEventLifecycle } from "../hooks/use-board-event-lifecycle";
 import { useKanbanCommands } from "../hooks/use-kanban-commands";
@@ -293,6 +299,10 @@ export function ServerBackedBoardCalendar({
   const { state, retry, invalidate } = data.events;
   const selectedCalendarDate = period.newEventDate;
   const invalidateRef = useRef(invalidate);
+  function invalidateEventViews() {
+    invalidateRef.current();
+    invalidateBoardEventReads(queryClient, boardId);
+  }
   const accessKey = `${boardId}:${refreshKey}:${boardActive}:${isPurgeAdmin}:${accessVersion}`;
   // A re-check keeps this Board's last confirmed access, so open menus and
   // editors stay mounted; a denial or failure still clears it.
@@ -333,6 +343,7 @@ export function ServerBackedBoardCalendar({
     invalidate,
     onSaved: (savedId) => {
       // After Create or Save, the event sheet opens on it (BR21).
+      invalidateBoardEventReads(queryClient, boardId);
       setSelectedOccurrence(null);
       onParams({ event: savedId });
       setAccessVersion((value) => value + 1);
@@ -361,7 +372,7 @@ export function ServerBackedBoardCalendar({
     selectedEventId,
     // Archiving the open event closes its sheet, as Close does.
     onArchivedSelected: () => closeSheet(),
-    invalidate,
+    invalidate: invalidateEventViews,
     onAccessChanged: () => setAccessVersion((value) => value + 1),
     onAccessDenied: () => {
       setBlockedBoardId(boardId);
@@ -541,9 +552,8 @@ export function ServerBackedBoardCalendar({
           }
         : current,
     );
-    reportDone(`Synced to ${target === "kanban" ? "Kanban" : "Gantt"}.`);
-    invalidateRef.current();
-    void queryClient.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+    reportDone(`Synced to ${CARD_TAB_NAMES[target]}.`);
+    invalidateEventViews();
   }
   async function removeEventFromCalendar(event: BoardEvent): Promise<void> {
     await updateBoardEvent(boardId, event.id, {
@@ -553,8 +563,7 @@ export function ServerBackedBoardCalendar({
     });
     setRemovingEvent(null);
     if (selectedEventId === event.id) closeSheet();
-    invalidateRef.current();
-    void queryClient.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+    invalidateEventViews();
   }
   const toneOf = (index: number | null): CalendarTone =>
     index === null
@@ -707,24 +716,21 @@ export function ServerBackedBoardCalendar({
           void queryClient.invalidateQueries({
             queryKey: boardCalendarKeys.sources(boardId),
           });
+        else if (event.entity === "board_events" && event.boardId === boardId)
+          invalidateBoardEventReads(queryClient, boardId);
         // Synced cards, "Cards · Due", and any open card sheet follow card and stage changes.
         else if (
           (event.entity === "board_cards" || event.entity === "board_stages") &&
           event.boardId === boardId
         ) {
           if (event.entity === "board_cards") {
+            invalidateBoardEventReads(queryClient, boardId);
             void queryClient.invalidateQueries({
-              queryKey: ["boards", "calendar", "due-cards", boardId],
-            });
-            void queryClient.invalidateQueries({
-              queryKey: ["boards", "calendar", "calendar-cards", boardId],
-            });
-            void queryClient.invalidateQueries({
-              queryKey: kanbanKeys.board(boardId),
+              queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
             });
           } else {
             void queryClient.invalidateQueries({
-              queryKey: ["boards", "calendar", "stage-names", boardId],
+              queryKey: boardCalendarKeys.stageNames(boardId),
             });
             void queryClient.invalidateQueries({
               queryKey: kanbanKeys.stages(boardId),
@@ -736,10 +742,10 @@ export function ServerBackedBoardCalendar({
           });
           // A record title change shows on synced and due record cards too.
           void queryClient.invalidateQueries({
-            queryKey: ["boards", "calendar", "due-cards", boardId],
+            queryKey: boardCalendarKeys.dueCardsPrefix(boardId),
           });
           void queryClient.invalidateQueries({
-            queryKey: ["boards", "calendar", "calendar-cards", boardId],
+            queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
           });
           void queryClient.invalidateQueries({
             queryKey: kanbanKeys.board(boardId),

@@ -56,7 +56,12 @@ import {
   type CalendarItem,
   type CalendarTone,
 } from "../domain/calendar-items";
-import { cardName, cardTabs, type CardTab } from "../domain/kanban";
+import {
+  CARD_TAB_NAMES,
+  cardName,
+  cardTabs,
+  type CardTab,
+} from "../domain/kanban";
 import { eventCardEditable } from "../domain/card-sheet";
 import {
   browserStorage,
@@ -69,8 +74,12 @@ import {
   postableBoards,
   type MyCalendarBoard,
 } from "../domain/my-calendar";
-import { boardSourceCalendarId } from "../hooks/use-board-calendar-data";
 import {
+  boardCalendarKeys,
+  boardSourceCalendarId,
+} from "../hooks/use-board-calendar-data";
+import {
+  invalidateBoardEventReads,
   MY_DUE_CALENDAR,
   myCalendarKeys,
   myCalendarSourcesOptions,
@@ -228,6 +237,8 @@ export function ServerBackedMyCalendar({
   // Remove source runs: its button reads "Removing…" (TASK-0061 rule 4).
   const [removingSource, setRemovingSource] = useState(false);
   const [editorBoardId, setEditorBoardId] = useState<string | null>(null);
+  // The boards an event draft has belonged to, so a board change refreshes both.
+  const editorBoards = useRef<string[]>([]);
   // Each board's live changes, so an open draft or sheet rechecks its own.
   const [liveKeys, setLiveKeys] = useState<Record<string, number>>({});
 
@@ -409,6 +420,12 @@ export function ServerBackedMyCalendar({
     (editorBoardId ? boardById.get(editorBoardId) : undefined) ??
     postable[0] ??
     null;
+  function invalidateEventViews() {
+    invalidateBoardEventReads(queryClient, [
+      sheetBoard?.id ?? "",
+      editorBoard?.id ?? "",
+    ]);
+  }
   const editor = useBoardEventEditor({
     boardId: editorBoard?.id ?? "",
     viewerId,
@@ -429,6 +446,13 @@ export function ServerBackedMyCalendar({
     retry: refetchWindow,
     invalidate: refetchWindow,
     onSaved: (savedId) => {
+      const boards = editorBoards.current.length
+        ? editorBoards.current
+        : editorBoard
+          ? [editorBoard.id]
+          : [];
+      editorBoards.current = [];
+      invalidateBoardEventReads(queryClient, boards);
       if (editorBoard) sheet.remember(savedId, editorBoard.id);
       onParams({ event: savedId });
     },
@@ -451,7 +475,7 @@ export function ServerBackedMyCalendar({
     hasDraft: activeDraft !== null,
     selectedEventId,
     onArchivedSelected: () => closeSheet(),
-    invalidate: refetchWindow,
+    invalidate: invalidateEventViews,
     onAccessChanged: refetchWindow,
     onAccessDenied: refreshAccess,
   });
@@ -497,15 +521,17 @@ export function ServerBackedMyCalendar({
       }
       if (event.entity === "board_events" || event.entity === "boards") {
         const boardId = event.boardId;
-        if (event.entity === "boards" || !boardId || ids.has(boardId))
-          void queryClient.invalidateQueries({
-            queryKey: myCalendarKeys.occurrences,
-          });
-        if (boardId && ids.has(boardId))
+        if (boardId && ids.has(boardId)) {
+          invalidateBoardEventReads(queryClient, boardId);
           setLiveKeys((current) => ({
             ...current,
             [boardId]: (current[boardId] ?? 0) + 1,
           }));
+        } else if (event.entity === "boards" || !boardId) {
+          void queryClient.invalidateQueries({
+            queryKey: myCalendarKeys.occurrences,
+          });
+        }
       } else if (event.entity === "board_cards") {
         // Synced cards and "My cards · Due" span every board the person reads.
         if (!event.boardId || ids.has(event.boardId)) {
@@ -521,7 +547,7 @@ export function ServerBackedMyCalendar({
       } else if (event.entity === "board_stages" && event.boardId) {
         if (ids.has(event.boardId)) {
           void queryClient.invalidateQueries({
-            queryKey: ["boards", "calendar", "stage-names", event.boardId],
+            queryKey: boardCalendarKeys.stageNames(event.boardId),
           });
           void queryClient.invalidateQueries({
             queryKey: kanbanKeys.stages(event.boardId),
@@ -529,7 +555,7 @@ export function ServerBackedMyCalendar({
         }
       } else if (invalidatesRecords(event.entity)) {
         void queryClient.invalidateQueries({
-          queryKey: ["boards", "calendar", "source-records"],
+          queryKey: boardCalendarKeys.sourceRecords,
         });
         // A record title change shows on synced and due record cards too.
         void queryClient.invalidateQueries({ queryKey: myCalendarKeys.due });
@@ -731,12 +757,12 @@ export function ServerBackedMyCalendar({
           ? { inGantt: true }
           : { inCalendar: true }),
     });
-    reportDone(`Synced to ${target === "kanban" ? "Kanban" : "Gantt"}.`);
+    reportDone(`Synced to ${CARD_TAB_NAMES[target]}.`);
     sheet.retry();
-    refetchWindow();
-    void queryClient.invalidateQueries({
-      queryKey: kanbanKeys.board(sheetBoard.id),
-    });
+    invalidateBoardEventReads(queryClient, [
+      sheetBoard.id,
+      editorBoard?.id ?? "",
+    ]);
   }
   async function removeEventFromCalendar(event: BoardEvent): Promise<void> {
     if (!sheetBoard) return;
@@ -747,10 +773,10 @@ export function ServerBackedMyCalendar({
     });
     setRemovingEvent(null);
     closeSheet();
-    refetchWindow();
-    void queryClient.invalidateQueries({
-      queryKey: kanbanKeys.board(sheetBoard.id),
-    });
+    invalidateBoardEventReads(queryClient, [
+      sheetBoard.id,
+      editorBoard?.id ?? "",
+    ]);
   }
 
   // ---- The period ----
@@ -836,6 +862,7 @@ export function ServerBackedMyCalendar({
                     onClick={() => {
                       const board = postable[0];
                       if (board.revision === null) return;
+                      editorBoards.current = [board.id];
                       setEditorBoardId(board.id);
                       editor.newEvent(board.revision, period.newEventDate);
                     }}
@@ -972,6 +999,7 @@ export function ServerBackedMyCalendar({
         onRetry={sheet.retry}
         onEdit={(event) => {
           if (!mayEdit(event) || !sheetBoard) return;
+          editorBoards.current = [sheetBoard.id];
           setEditorBoardId(sheetBoard.id);
           editor.editEvent(event);
         }}
@@ -996,6 +1024,13 @@ export function ServerBackedMyCalendar({
               disabled={editor.pending}
               onChange={(board) => {
                 if (board.revision === null) return;
+                editorBoards.current = [
+                  ...new Set([
+                    ...editorBoards.current,
+                    editorBoard?.id ?? "",
+                    board.id,
+                  ]),
+                ].filter(Boolean);
                 setEditorBoardId(board.id);
                 editor.change({
                   boardId: board.id,

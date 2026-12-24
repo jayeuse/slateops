@@ -1126,3 +1126,62 @@ test("a record's date order error links to both date fields", async ({
     await expect(field).toHaveAttribute("aria-describedby", describedBy!);
   }
 });
+
+test("a non-author writer's event card menu disables Calendar sync and hides Archive event", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000a021";
+  const cardId = "00000000-0000-4000-8000-00000000a022";
+  const eventCard = wireCard("Solo event", stageIds.todo, 1024, {
+    id: cardId,
+    kind: "event",
+    in_calendar: false,
+    in_gantt: false,
+    start_on: "2026-09-14",
+    due_on: "2026-09-16",
+    event: {
+      event_id: eventId,
+      author_id: peopleIds.ana,
+      all_day: true,
+      start_at: null,
+      end_at: null,
+      timezone_name: "Asia/Manila",
+      location: "Hall",
+      revision: 2,
+      board_revision: 1,
+    },
+  });
+  await installKanbanApi(page, { level: "write", cards: [eventCard] });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: "Card actions for Solo event" })
+    .click();
+  const syncCalendar = page.getByRole("menuitem", {
+    name: "Sync to Calendar",
+  });
+  await expect(syncCalendar).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    page.getByText(
+      "Only the event author or a board manager can edit event details and dates.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Archive event" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await board(page)
+    .getByRole("button", { name: /^Solo event, event/ })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Solo event" });
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: "Sync to Calendar", exact: true }),
+  ).toBeDisabled();
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Archive event" }),
+  ).toHaveCount(0);
+});

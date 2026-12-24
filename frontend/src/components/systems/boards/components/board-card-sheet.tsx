@@ -253,6 +253,8 @@ function ReadySheet({
   const [moving, setMoving] = useState(false);
   const [syncing, setSyncing] = useState<CardTab | null>(null);
   const otherTabs = otherTabsLabel(card, currentTab);
+  const hideSingleTabArchive =
+    eventCard && !eventDetailsEditable && cardTabs(card).length <= 1;
   const syncTo = async (target: CardTab) => {
     if (syncing !== null) return;
     setSyncing(target);
@@ -447,7 +449,7 @@ function ReadySheet({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="slim-ui min-w-48">
               {copyLink}
-              {canWrite ? (
+              {canWrite && !hideSingleTabArchive ? (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={archive}>

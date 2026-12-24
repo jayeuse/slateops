@@ -28,6 +28,11 @@ import type { WorkspaceRegion } from "@/lib/date-time";
 import { usePageFileDropGuard } from "@/lib/file-drop";
 import { readCardRecord } from "../adapters/board-card-sheet-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
+import { boardCalendarKeys } from "../hooks/use-board-calendar-data";
+import {
+  invalidateBoardEventReads,
+  myCalendarKeys,
+} from "../hooks/use-my-calendar-data";
 import type {
   KanbanLabel,
   KanbanRecord,
@@ -317,13 +322,13 @@ export function RecordCardSheetBody({
                   void client.invalidateQueries({
                     queryKey: kanbanKeys.card(boardId, card.id),
                   });
-                  for (const queryKey of [
-                    ["boards", "calendar", "calendar-cards", boardId],
-                    ["boards", "calendar", "due-cards", boardId],
-                    ["boards", "calendar", "my-calendar-cards"],
-                    ["boards", "calendar", "my-due"],
-                  ])
-                    void client.invalidateQueries({ queryKey });
+                  invalidateBoardEventReads(client, boardId);
+                  void client.invalidateQueries({
+                    queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
+                  });
+                  void client.invalidateQueries({
+                    queryKey: myCalendarKeys.calendarCards,
+                  });
                 },
                 onEditingChange: (next) => {
                   setEditing(next);

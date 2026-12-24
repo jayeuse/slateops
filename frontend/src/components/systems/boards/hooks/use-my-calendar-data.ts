@@ -1,8 +1,14 @@
 "use client";
 
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQueries,
+  useQuery,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { apiErrorReference } from "@/lib/api-errors";
 import { listMyCalendarSources } from "../adapters/board-calendar-sources-api";
+import { kanbanKeys } from "../adapters/board-kanban-queries";
 import type { CalendarSource } from "../adapters/board-calendar-sources-api";
 import {
   listMyCalendarCards,
@@ -25,6 +31,7 @@ import {
 } from "../domain/calendar-items";
 import { myCalendarBoards, type MyCalendarBoard } from "../domain/my-calendar";
 import {
+  boardCalendarKeys,
   boardSourceCalendarId,
   sourceRecordsOptions,
   type CalendarReadStatus,
@@ -68,6 +75,24 @@ export const myCalendarKeys = {
 export const MY_DUE_CALENDAR = "my-due";
 export function myDueCalendarId(boardId: string): string {
   return `my-due:${boardId}`;
+}
+
+/** One invalidation for event and card writes across boards and both calendars. */
+export function invalidateBoardEventReads(
+  client: QueryClient,
+  boardIds: string | readonly string[],
+): void {
+  const ids = new Set(
+    (typeof boardIds === "string" ? [boardIds] : boardIds).filter(Boolean),
+  );
+  for (const boardId of ids) {
+    void client.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+    void client.invalidateQueries({
+      queryKey: boardCalendarKeys.dueCardsPrefix(boardId),
+    });
+  }
+  void client.invalidateQueries({ queryKey: myCalendarKeys.due });
+  void client.invalidateQueries({ queryKey: myCalendarKeys.occurrences });
 }
 
 export const myCalendarSourcesOptions = () =>
