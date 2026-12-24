@@ -776,7 +776,7 @@ Wrong: a disabled, boxed "Email" field that the person cannot change (it is read
 
 A rail or toolbar that scrolls sideways on a narrow screen sets `overflow-y-hidden` with its `overflow-x-auto`: alone, `overflow-x-auto` also scrolls up and down, and a 1px rounding then shows a vertical scrollbar (Human Owner, 2026-11-14; `tests/isolated/shell/sideways-strips.spec.ts` checks the source).
 
-Only the pill moves (Human Owner, 2026-12-23). The rail, its options and their words stay still when the choice changes, although the chosen label is bolder. `PillLabel` (`components/ui/pill-label.tsx`) keeps the room of the wider form for each label. Tabs and the segmented `ToggleGroup` add it to their own words; every other rail wraps each label in it.
+Only the pill moves (Human Owner, 2026-12-23). The rail, its options and their words stay still when the choice changes, although the chosen label is bolder. `PillLabel` (`components/ui/pill-label.tsx`) keeps the room of the wider form for each label. Tabs and the segmented `ToggleGroup` add it to their own words; every other rail wraps each label in it (`tests/isolated/shell/pill-labels.spec.ts` checks the source).
 
 Correct: a new view switch uses `pillRailClass` and `pillClass`, and its chosen option shows the shared pill.
 Correct: `<PillLabel>{tab.label}</PillLabel>` inside a link drawn as a tab.

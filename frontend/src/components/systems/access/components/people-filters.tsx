@@ -27,6 +27,7 @@ import {
 import { toggleVariants } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { pillOptionHeightClass } from "@/components/ui/pill";
+import { PillLabel } from "@/components/ui/pill-label";
 
 import {
   catalogDepartments,
@@ -123,7 +124,7 @@ export function StatusStrip({
           }
         >
           {rare ? <SegmentedPill /> : null}
-          {rare ? rare.label : "More"}
+          <PillLabel>{rare ? rare.label : "More"}</PillLabel>
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="slim-ui">
