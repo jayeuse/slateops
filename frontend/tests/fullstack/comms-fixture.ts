@@ -892,6 +892,8 @@ export async function messageAction(
   page: Page,
   action: string,
 ) {
+  // The message bar takes clicks only while the pointer is on the message.
+  await article.hover();
   await article.getByRole("button", { name: /^Message actions: /u }).click();
   await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
