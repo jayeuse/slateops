@@ -1,14 +1,17 @@
 """What the announcement wall reads of each post: Important, its files, and its author."""
 
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
-from app.systems.access.users.models import User
+from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.boards.attachment_models import BoardAttachment
 from app.systems.boards.models import Board
+from app.systems.boards.post_author_router import router as author_router
 from app.systems.boards.post_models import BoardPost
 from app.systems.boards.post_router import router
 from app.systems.platform.files.models import File
@@ -172,3 +175,41 @@ def test_a_search_finds_posts_by_the_name_that_the_wall_shows(
     author.display_name = ""
     db.commit()
     assert found(author.username) == [post_id]
+
+
+@pytest.mark.parametrize("change", ["disabled_account", "left_the_organization"])
+def test_a_search_never_finds_the_hidden_name_of_a_former_author(
+    integration_owner_db: Session, change: str
+) -> None:
+    db = integration_owner_db
+    board, author, reader, root = _world(db)
+    author.display_name = "Marisol Quintana"
+    db.commit()
+    post_id = _create(db, board, author, root)
+    _publish(db, board, author, root, post_id)
+    searcher = client(db, reader, router, author_router)
+
+    def found(term: str) -> list[str]:
+        answer = searcher.get(root, params={"view": "published", "search": term})
+        assert answer.status_code == 200, answer.text
+        return [item["id"] for item in answer.json()["items"]]
+
+    assert found("quintana") == [post_id]
+    if change == "disabled_account":
+        author.status = UserStatus.DISABLED.value
+    else:
+        membership = db.scalar(
+            select(Membership).where(
+                Membership.user_id == author.id, Membership.org_id == board.org_id
+            )
+        )
+        assert membership is not None
+        membership.is_deleted = True
+        membership.deleted_at = datetime.now(UTC)
+    db.commit()
+    # The wall names this author "Author unavailable", so a search must not confirm the name.
+    names = searcher.get(f"/api/boards/{board.id}/post-authors").json()
+    assert names["items"] == []
+    assert found("quintana") == []
+    assert found(author.username) == []
+    assert found("notice") == [post_id]

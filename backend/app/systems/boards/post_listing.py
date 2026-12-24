@@ -8,9 +8,24 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.common.listing import ListQuerySpec
-from app.systems.access.users.models import User
+from app.systems.access.identity.eligibility import identity_eligible_clause
+from app.systems.access.users.eligibility import established_user_clause
+from app.systems.access.users.membership import bound_membership_join
+from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_schemas import PostSort, PostView
+
+
+def named_author_clause() -> ColumnElement[bool]:
+    """Active, unexpired members of this organization: the only authors that readers see named."""
+
+    return and_(
+        User.status == UserStatus.ACTIVE.value,
+        Membership.status == UserStatus.ACTIVE.value,
+        User.deleted_at.is_(None),
+        identity_eligible_clause(),
+        established_user_clause(),
+    )
 
 
 def author_name(
@@ -20,7 +35,9 @@ def author_name(
 
     return (
         select(func.coalesce(func.nullif(User.display_name, ""), User.username))
-        .where(User.id == source.author_id)
+        .join(Membership, bound_membership_join())
+        .where(User.id == source.author_id, named_author_clause())
+        .correlate(source)
         .scalar_subquery()
     )
 
