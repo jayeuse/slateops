@@ -33,6 +33,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Admin tools in OpenComms show the list and its actions side by side on wide screens. (#207)
 - OpenComms settings dialogs are smaller, with a side list and a search, and new channel and category dialogs start with the basic fields. (#206)
 - OpenComms has a slimmer conversation list with a Find field, one-line Inbox, Threads and Activity rows, and shorter channel menus. (#204)
 - Kanban and Gantt now hold their own items, can sync an item to the other view, and work without stages. (#203)
