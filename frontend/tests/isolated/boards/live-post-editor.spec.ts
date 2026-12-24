@@ -22,6 +22,9 @@ const draft: BoardPost = {
   publishAt: null,
   expiresAt: null,
   pinned: false,
+  important: false,
+  hasFile: false,
+  hasImage: false,
   postRevision: 2,
   boardRevision: 5,
   publicationNumber: null,
@@ -40,6 +43,7 @@ const baseView: PostEditorView = {
   selected: draft,
   form: {
     pinned: false,
+    important: false,
     expiresLocal: "",
     title: draft.title,
     body: draft.body,
@@ -289,4 +293,15 @@ test("only a board manager can pin; a writer sees why", () => {
   expect(markup({ ...baseView, canManage: true })).not.toContain(
     "Only board managers pin posts.",
   );
+});
+
+test("any writer can toggle the Important switch beside Pin to top", () => {
+  const html = markup(baseView);
+  expect(html).toContain('role="switch"');
+  expect(html).toContain('id="board-post-important"');
+  expect(html).toContain(">Important<");
+  expect(html).not.toMatch(/id="board-post-important"[^>]*disabled=""/);
+  expect(
+    markup({ ...baseView, form: { ...baseView.form!, important: true } }),
+  ).toContain('aria-checked="true"');
 });

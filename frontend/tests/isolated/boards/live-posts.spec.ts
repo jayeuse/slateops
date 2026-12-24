@@ -3,9 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ApiError } from "../../../src/lib/api";
 import type { BoardPostPage } from "../../../src/components/systems/boards/adapters/board-posts-api";
-import { BoardPostPane } from "../../../src/components/systems/boards/components/board-post-pane";
+import { BoardPostWall } from "../../../src/components/systems/boards/components/board-post-wall";
 import {
-  postFeedQueryForSort,
   postFeedKey,
   postFeedFailure,
   postAuthorChoiceFailure,
@@ -14,9 +13,9 @@ import {
   initialPostAuthorsState,
   transitionPostAuthors,
   transitionPostFeed,
-  visiblePostAuthorId,
   type PostFeedState,
 } from "../../../src/components/systems/boards/hooks/use-server-board-posts";
+import { wireBoard } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
@@ -38,6 +37,9 @@ const page: BoardPostPage = {
       publishAt: publishedAt,
       expiresAt: null,
       pinned: true,
+      important: false,
+      hasFile: false,
+      hasImage: false,
       postRevision: null,
       boardRevision: 4,
       publicationNumber: 1,
@@ -69,6 +71,9 @@ const wirePost = {
   publish_at: publishedAt,
   expires_at: null,
   pinned: true,
+  important: false,
+  has_file: false,
+  has_image: false,
   post_revision: null,
   board_revision: 4,
   publication_number: 1,
@@ -163,74 +168,7 @@ test("selected visible author is sent as a server filter and isolated in the fee
   }
 });
 
-test("published sort and page size reach the server before offset paging", async () => {
-  const mock = installFetch(() =>
-    Response.json({
-      ...wirePage([]),
-      pagination: {
-        limit: 5,
-        offset: 10,
-        count: 0,
-        total: 12,
-        has_more: true,
-        total_is_capped: false,
-      },
-    }),
-  );
-  try {
-    const sorts = [
-      {
-        selection: "newest" as const,
-        expectedBy: "updated_at",
-        expectedOrder: "desc",
-      },
-      {
-        selection: "oldest" as const,
-        expectedBy: "updated_at",
-        expectedOrder: "asc",
-      },
-      {
-        selection: "title" as const,
-        expectedBy: "title",
-        expectedOrder: "asc",
-      },
-    ];
-    for (const [index, sort] of sorts.entries()) {
-      const options = {
-        limit: 5,
-        ...postFeedQueryForSort(sort.selection),
-      };
-      const loaded = await loadPublishedPostFeed(
-        boardId,
-        10,
-        "",
-        null,
-        options,
-      );
-      const query = new URL(mock.paths[index] ?? "", "https://example.test")
-        .searchParams;
-      expect(query.get("limit")).toBe("5");
-      expect(query.get("offset")).toBe("10");
-      expect(query.get("sort_by")).toBe(sort.expectedBy);
-      expect(query.get("sort_order")).toBe(sort.expectedOrder);
-      expect(loaded.pagination).toMatchObject({
-        limit: 5,
-        offset: 10,
-        total: 12,
-        hasMore: true,
-        totalIsCapped: false,
-      });
-      if (sort.selection === "title")
-        expect(postFeedKey(boardId, 10, authorId, "", null, options)).not.toBe(
-          postFeedKey(boardId, 10, authorId),
-        );
-    }
-  } finally {
-    mock.restore();
-  }
-});
-
-test("author choices clear across identity or denial and remove an author that disappears", () => {
+test("author choices clear across identity or denial and ignore late responses", () => {
   const firstKey = `${authorId}:${boardId}`;
   const secondKey = `${otherUserId}:${boardId}`;
   const choices = [{ id: authorId, label: "Avery" }];
@@ -243,11 +181,6 @@ test("author choices clear across identity or denial and remove an author that d
     { type: "resolve", key: firstKey, sequence: 1, data: choices },
   );
   expect(loaded.data).toEqual(choices);
-  expect(visiblePostAuthorId(authorId, choices)).toBe(authorId);
-  expect(visiblePostAuthorId(authorId, [])).toBeNull();
-  expect(postFeedKey(boardId, 0, authorId, "", authorId)).not.toBe(
-    postFeedKey(boardId, 0, authorId, "", visiblePostAuthorId(authorId, [])),
-  );
   for (const status of [401, 403, 404])
     expect(
       postAuthorChoiceFailure(new ApiError(status, "Hidden")),
@@ -301,37 +234,84 @@ test("author choices clear across identity or denial and remove an author that d
   ).toEqual(switched);
 });
 
-test("published post revision renders its validated external links safely", () => {
-  const linked: BoardPostPage = {
-    ...page,
-    items: [
+test("published post renders its validated external links and search marks safely", () => {
+  const linkedPost = {
+    ...page.items[0],
+    title: "Policy <script>alert(1)</script>",
+    links: [
       {
-        ...page.items[0],
-        links: [
-          {
-            label: "Policy <script>update</script>",
-            url: "https://example.org/policy?a=1&b=2",
-          },
-        ],
+        label: "Policy <script>update</script>",
+        url: "https://example.org/policy?a=1&b=2",
       },
     ],
   };
+  const board = wireBoard({
+    id: boardId,
+    name: "Sales",
+    description: null,
+    scope: "department",
+    department_id: otherBoardId,
+    level: "read",
+    created_at: publishedAt,
+    updated_at: publishedAt,
+  });
   const html = renderToStaticMarkup(
-    createElement(BoardPostPane, {
-      state: { kind: "post", post: linked.items[0] },
+    createElement(BoardPostWall, {
+      board: {
+        id: board.id,
+        scope: board.scope,
+        departmentId: board.department_id,
+        name: board.name,
+        description: board.description,
+        status: board.status,
+        revision: board.revision,
+        level: board.level,
+        createdAt: board.created_at,
+        updatedAt: board.updated_at,
+      },
+      departmentIndex: 0,
+      states: ["published"],
+      state: "published",
+      onStateChange: () => undefined,
+      query: "<script>",
+      appliedSearch: "<script>",
+      onQueryChange: () => undefined,
+      onClearSearch: () => undefined,
+      posts: [linkedPost],
+      page: { ...page, items: [linkedPost] },
+      loading: false,
+      loadingMore: false,
+      error: null,
+      onRetry: () => undefined,
+      onLoadMore: () => undefined,
       region: { timezone: "UTC", locale: "en-US" },
-      authorLabel: "Avery",
-      canEdit: false,
-      actions: [],
-      busy: false,
-      onEdit: () => undefined,
-      onAction: () => undefined,
-      onBack: () => undefined,
-      onMenuOpen: () => undefined,
-      focusTitle: false,
-      onTitleFocused: () => undefined,
+      now: Date.parse(publishedAt),
+      authorLabelFor: () => "Avery",
+      expandedIds: new Set([linkedPost.id]),
+      onTogglePost: () => undefined,
+      deepLinkedPost: null,
+      unavailablePost: null,
+      empty: null,
+      emptyTitle: "No published posts yet",
+      actions: {
+        viewer: {
+          actorId: otherUserId,
+          canWrite: false,
+          canManage: false,
+          boardActive: true,
+        },
+        canEditPosts: false,
+        publishedBeforeFor: () => null,
+        editorBusy: false,
+        busyPostId: null,
+        onEdit: () => undefined,
+        onAction: () => undefined,
+        onMenuOpen: () => undefined,
+      },
     }),
   );
+  expect(html).toContain("<mark");
+  expect(html).toContain("&lt;script&gt;");
   expect(html).toContain("Policy &lt;script&gt;update&lt;/script&gt;");
   expect(html).toContain('href="https://example.org/policy?a=1&amp;b=2"');
   expect(html).toContain('target="_blank"');
@@ -462,6 +442,7 @@ test("post feed retains same-board last-good only for transient failure", () => 
   });
   expect(transient.data).toEqual(page);
   expect(transient.error).toContain("refresh");
+  expect(transient.refused).toBeUndefined();
   const contractFailure = transitionPostFeed(refreshing, {
     type: "reject",
     key: `${boardId}:0`,
@@ -469,6 +450,7 @@ test("post feed retains same-board last-good only for transient failure", () => 
     ...postFeedFailure(new Error("Invalid response")),
   });
   expect(contractFailure.data).toBeNull();
+  expect(contractFailure.refused).toBe(true);
 });
 
 test("scheduled and draft lists split one complete draft read before paging", async () => {

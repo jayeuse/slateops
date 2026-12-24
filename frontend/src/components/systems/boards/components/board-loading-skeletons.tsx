@@ -10,17 +10,9 @@ import {
   SkeletonMark,
   SkeletonFileCard,
   SkeletonInput,
-  SkeletonParagraphs,
   skeletonUnit,
   skeletonWidth,
 } from "@/components/ui/skeleton-parts";
-import { Button } from "@/components/ui/button";
-import {
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  ListFilter,
-} from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -282,137 +274,71 @@ export function GanttBoardSkeleton() {
   );
 }
 
-const POST_LIST_ROWS = 12;
-
-/** Posts list rows: the title and the author/date meta, at row height. */
-export function PostListRowsSkeleton({ seed = 31 }: { seed?: number }) {
-  return (
-    <div className="flex flex-col">
-      {Array.from({ length: POST_LIST_ROWS }, (_, row) => (
-        <div
-          key={row}
-          className="flex min-h-14 flex-col justify-center gap-2 border-b px-4 py-2 xl:min-h-[3.25rem]"
-        >
-          <SkeletonText
-            size="body"
-            seed={seed}
-            width={skeletonWidth(seed, row, 55, 92)}
-          />
-          <SkeletonText
-            size="caption"
-            seed={seed + 1}
-            width={skeletonWidth(seed + 1, row, 35, 60)}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /**
- * The Posts tab while the feed loads: the list panel (toolbar, rows, pager)
- * beside the reading pane (heading, meta, tapered paragraphs, links).
- * Phones show only the list, as the loaded view does with no selection.
+ * The Posts tab while the wall loads: optional toolbar row, the front sheet
+ * (lead notice beside three stacked recent stories), and date-grouped headlines.
  */
-export function PostsBoardSkeleton() {
+export function PostsBoardSkeleton({
+  includeToolbar = true,
+}: {
+  includeToolbar?: boolean;
+}) {
   return (
-    <div className="slim-ui flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col xl:min-h-0">
-        <section
-          aria-label="Posts"
-          className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border lg:min-h-0 xl:flex-1"
-        >
-          <div className="flex shrink-0 flex-col gap-2 border-b p-3">
-            <div className="flex min-w-0 items-center gap-1">
-              <SkeletonInput width="35%" className="min-w-0 flex-1" />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0 [&_svg]:size-4"
-                disabled
-                aria-label="Filters"
-              >
-                <ListFilter aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0 [&_svg]:size-4"
-                disabled
-                aria-label="Sort"
-              >
-                <ArrowUpDown aria-hidden="true" />
-              </Button>
+    <div className="slim-ui flex min-w-0 flex-col gap-3">
+      {includeToolbar ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <SkeletonInput
+            width="35%"
+            className="min-w-0 flex-1 max-sm:basis-full sm:max-w-[340px]"
+          />
+          <span aria-hidden="true" className="min-h-11 xl:min-h-8" />
+        </div>
+      ) : null}
+      <div className="border-card-edge bg-card shadow-card rounded-container grid overflow-hidden border md:grid-cols-[1.2fr_1fr]">
+        <div className="flex flex-col gap-4 p-6 lg:px-8 lg:py-7">
+          <SkeletonText size="heading" seed={41} width="80%" />
+          <SkeletonText size="body" lines={3} seed={43} />
+          <div className="flex items-center gap-3 pt-2">
+            <SkeletonAvatar size={40} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <SkeletonText size="label" width={140} />
+              <SkeletonText size="caption" width={180} />
             </div>
-            {/* The status tabs vary with the viewer's access: their row's
-                height stays, so the list never shifts. */}
-            <span aria-hidden="true" className="min-h-11 xl:min-h-8" />
           </div>
-          <PostListRowsSkeleton />
-          <nav
-            aria-label="Post pages"
-            className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2"
-          >
-            <SkeletonText size="caption" width={64} />
-            <span className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
-                disabled
-                aria-label="Previous page"
-              >
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
-                disabled
-                aria-label="Next page"
-              >
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </span>
-          </nav>
-        </section>
+        </div>
+        <div className="flex flex-col px-5 lg:px-6">
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className="border-border flex flex-1 flex-col gap-2 py-4 not-first:border-t"
+            >
+              <SkeletonText
+                size="label"
+                seed={31 + index}
+                width={skeletonWidth(31, index, 55, 85)}
+              />
+              <SkeletonText size="caption" lines={2} seed={35 + index} />
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="flex min-w-0 flex-col max-lg:hidden xl:min-h-0">
-        <PostPaneSkeleton />
+      <div className="border-border flex flex-col border-t pt-3">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="border-border flex min-h-12 items-center gap-4 border-b py-2"
+          >
+            <SkeletonText size="caption" width={56} />
+            <SkeletonText
+              size="body"
+              seed={45}
+              width={skeletonWidth(45, row, 45, 78)}
+              className="min-w-0 flex-1"
+            />
+          </div>
+        ))}
       </div>
     </div>
-  );
-}
-
-/** The reading pane while a post loads: heading, meta, body, links. */
-export function PostPaneSkeleton() {
-  return (
-    <article
-      aria-label="Post"
-      className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col overflow-hidden border lg:min-h-0 xl:flex-1"
-    >
-      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-b px-5 pt-3 pb-4">
-        <div className="col-span-2 row-start-2 flex min-w-0 flex-col gap-2 pt-1 lg:col-span-1 lg:row-start-1">
-          <SkeletonText size="heading" seed={41} width="75%" />
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <SkeletonAvatar size={24} />
-            <SkeletonText size="label" width={140} />
-            <SkeletonText size="label" width={120} />
-          </span>
-        </div>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 px-5 py-5">
-        <SkeletonParagraphs paragraphs={[3.75, 2.55]} seed={43} />
-        <div className="flex max-w-2xl flex-col gap-3">
-          <SkeletonFileCard seed={44} />
-          <SkeletonFileCard seed={49} className="max-w-md" />
-        </div>
-      </div>
-    </article>
   );
 }
 

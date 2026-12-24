@@ -39,6 +39,9 @@ const wirePost = {
   publish_at: publishedAt,
   expires_at: null,
   pinned: true,
+  important: false,
+  has_file: false,
+  has_image: false,
   post_revision: null,
   board_revision: 4,
   publication_number: 1,
@@ -80,18 +83,15 @@ function hiddenPostList(page: Page) {
   });
 }
 function postRow(page: Page, title: string) {
+  return postList(page).getByRole("article", { name: title, exact: true });
+}
+function headlineButton(page: Page, title: string) {
   return postList(page).getByRole("button", {
     name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`),
   });
 }
 function postPane(page: Page, title: string) {
   return page.getByRole("article", { name: title, exact: true });
-}
-async function openFilters(page: Page) {
-  await postList(page)
-    .getByRole("button", { name: /^Filters/ })
-    .click();
-  return page.getByRole("dialog", { name: "Filters", exact: true });
 }
 
 function versionRow(history: Locator, number: number) {
@@ -321,10 +321,30 @@ async function installPostBrowserApi(page: Page) {
     if (path === `${prefix}/posts`) {
       const view = url.searchParams.get("view");
       const author = url.searchParams.get("author_id");
+      const search = (url.searchParams.get("search") ?? "")
+        .trim()
+        .toLocaleLowerCase();
+      const authorNameById = new Map(
+        authorChoices.map((choice) => [
+          choice.id,
+          choice.label.toLocaleLowerCase(),
+        ]),
+      );
       const items =
         view === "published"
           ? publishedItems.filter(
-              (post) => !author || post.author_id === author,
+              (post) =>
+                (!author || post.author_id === author) &&
+                (!search ||
+                  String(post.title ?? "")
+                    .toLocaleLowerCase()
+                    .includes(search) ||
+                  String(post.body ?? "")
+                    .toLocaleLowerCase()
+                    .includes(search) ||
+                  (
+                    authorNameById.get(String(post.author_id ?? "")) ?? ""
+                  ).includes(search)),
             )
           : [];
       const limit = Number(url.searchParams.get("limit") ?? 25);
@@ -515,100 +535,108 @@ test("a late read of a post that is no longer open never replaces the open post"
   );
   await page.goto(`/boards?board=${boardId}&section=posts&post=${postId}`);
   await requested;
-  await postRow(page, nextPost.title).click();
+  await page.goto(
+    `/boards?board=${boardId}&section=posts&post=${otherBoardId}`,
+  );
   const nextReader = postPane(page, nextPost.title);
   await expect(nextReader).toBeVisible();
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("post") === otherBoardId,
   );
-  const response = page.waitForResponse(
-    `**/api/boards/${boardId}/posts/${postId}?view=published`,
-  );
   release();
-  await (await response).finished();
   await expect(
     nextReader.getByText(nextPost.body, { exact: true }),
   ).toBeVisible();
   await expect(postPane(page, browserPost.title)).toHaveCount(0);
 });
 
-test("list rows are two lines that open the post, pinned first, with no cards or zone", async ({
+test("announcement wall orders pinned lead, pinned recent, three recent, and date-grouped headlines", async ({
   page,
 }) => {
   const api = await installPostBrowserApi(page);
+  const make = (
+    id: number,
+    title: string,
+    date: string,
+    pinned = false,
+    extra = {},
+  ) => ({
+    ...browserPost,
+    id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    title,
+    pinned,
+    published_at: date,
+    updated_at: date,
+    ...extra,
+  });
   api.setPublishedItems([
-    browserPost,
-    {
-      ...browserPost,
-      id: otherBoardId,
-      title: "Older yard notice",
-      pinned: false,
-      published_at: "2026-09-20T00:00:00Z",
-    },
+    make(1, "Newest regular post", "2026-11-18T10:00:00Z"),
+    make(2, "Newest pinned post", "2026-11-17T10:00:00Z", true, {
+      important: true,
+    }),
+    make(3, "Second regular post", "2026-11-16T10:00:00Z", false, {
+      has_file: true,
+    }),
+    make(4, "Older pinned post", "2026-11-15T10:00:00Z", true, {
+      has_image: true,
+    }),
+    make(5, "Headline one", "2026-11-14T10:00:00Z"),
+    make(6, "Headline two", "2026-11-13T10:00:00Z"),
+    make(7, "Headline three", "2026-10-29T10:00:00Z", false, {
+      expires_at: "2026-10-30T10:00:00Z",
+    }),
   ]);
-  await page.route(
-    `**/api/boards/${boardId}/posts/${otherBoardId}?view=published`,
-    (route) =>
-      route.fulfill({
-        json: { ...browserPost, id: otherBoardId, title: "Older yard notice" },
-      }),
-  );
   await page.goto(`/boards?board=${boardId}&section=posts`);
-  const list = postList(page);
-  const rows = list.getByRole("listitem");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("Published safety update");
-  await expect(rows.nth(0)).toContainText("Pinned");
-  await expect(rows.nth(0)).toContainText("Avery");
-  await expect(rows.nth(0)).toContainText("Sep 23");
-  await expect(list).not.toContainText("UTC");
-  await expect(list.getByRole("button", { name: "Open post" })).toHaveCount(0);
-  await expect(list.getByRole("article")).toHaveCount(0);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  await expect(articles).toHaveCount(7);
+  await expect(articles.nth(0)).toContainText("Newest pinned post");
+  await expect(articles.nth(0)).toContainText("Pinned");
+  await expect(articles.nth(0)).toContainText("Important");
+  await expect(articles.nth(0)).toContainText("Avery");
+  await expect(articles.nth(1)).toContainText("Older pinned post");
+  await expect(articles.nth(1)).toContainText("Has picture");
+  await expect(articles.nth(2)).toContainText("Newest regular post");
+  await expect(articles.nth(3)).toContainText("Second regular post");
+  await expect(articles.nth(3)).toContainText("Has file");
+  await expect(
+    wall.getByRole("heading", { name: "Earlier in November" }),
+  ).toBeVisible();
+  await expect(wall.getByRole("heading", { name: "October" })).toBeVisible();
+  await expect(headlineButton(page, "Headline three")).toContainText("Expired");
+  await expect(wall).not.toContainText("UTC");
+  await expect(page.getByRole("button", { name: "Back to posts" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: /^Filters/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Sort:/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More filters" })).toHaveCount(
     0,
   );
-  // Exact: the header's "Search workspace" button is not a Boards control.
   await expect(page.getByRole("button", { name: /^Search$/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Manage posts" })).toHaveCount(
     0,
   );
-  await expect(list.getByText("Rows per page")).toHaveCount(0);
-  await expect(
-    list.getByRole("navigation", { name: "Post pages" }),
-  ).toContainText("1–2 of 2");
+  await expect(wall.getByText("Rows per page")).toHaveCount(0);
+  await expect(articles.nth(0).locator("script")).toHaveCount(0);
 
-  // From 1024px the bare view opens its first post with a URL replace.
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("post") === postId,
-  );
-  // The open row's button carries aria-current.
-  await expect(rows.nth(0).getByRole("button")).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  const reader = postPane(page, browserPost.title);
-  await expect(
-    reader.getByText(browserPost.body, { exact: true }),
-  ).toBeVisible();
-  await expect(reader.locator("script")).toHaveCount(0);
-
-  await postRow(page, "Older yard notice").click();
-  await expect(postPane(page, "Older yard notice")).toBeVisible();
-  await expect(rows.nth(1).getByRole("button")).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(rows.nth(0).getByRole("button")).not.toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  // Two opened headlines both stay open, and focus stays on the toggled button.
+  const h1 = headlineButton(page, "Headline one");
+  const h2 = headlineButton(page, "Headline two");
+  await h1.click();
+  await expect(h1).toHaveAttribute("aria-expanded", "true");
+  await expect(h1).toBeFocused();
+  await h2.click();
+  await expect(h2).toHaveAttribute("aria-expanded", "true");
+  await expect(h1).toHaveAttribute("aria-expanded", "true");
+  await expect(h2).toBeFocused();
 
   api.setPublishedItems([]);
   await page.goto(`/boards?board=${boardId}&section=posts`);
   await expect(
-    list.getByRole("heading", { name: "No published posts yet" }),
+    wall.getByRole("heading", { name: "No published posts yet" }),
   ).toBeVisible();
-  await expect(rows).toHaveCount(0);
+  await expect(articles).toHaveCount(0);
 });
 
 test("a row's author uses only an authorized label or a generic fallback", async ({
@@ -676,12 +704,11 @@ test.describe("Boards workspace regional post dates", () => {
       }),
     );
     await page.goto(`/boards?board=${boardId}&section=posts`);
-    await expect(postList(page).getByRole("listitem")).toContainText(
-      "22 sept.",
-    );
     const reader = postPane(page, "Published safety update");
-    await expect(reader.locator("time").first()).toHaveText(
-      /22 sept\. 2026.*17:00/,
+    await expect(reader.locator("time").first()).toContainText("22 sept.");
+    await expect(reader.locator("time").first()).toHaveAttribute(
+      "title",
+      /22 sept(?:embre|\.) 2026.*17:00/,
     );
     await reader.getByRole("button", { name: "Edited", exact: true }).click();
     const history = page.getByRole("dialog", {
@@ -706,85 +733,162 @@ test("a post published once shows no edit history", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("the Author filter searches beyond the first page, shows a chip, and resets on reload", async ({
+test("search shows a plain result list with marked words and count, and Load more appends page two", async ({
   page,
 }) => {
   const api = await installPostBrowserApi(page);
-  const laterId = "00000000-0000-4000-8000-000000000099";
   api.setAuthorChoices([
     { id: authorId, label: "Avery" },
-    ...Array.from({ length: 25 }, (_, index) => ({
-      id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`,
-      label: `First author ${index}`,
-    })),
-    { id: laterId, label: "Zora later-page author" },
+    { id: "00000000-0000-4000-8000-000000000099", label: "Zora" },
   ]);
   api.setPublishedItems([
     browserPost,
     ...Array.from({ length: 25 }, (_, index) => ({
       ...browserPost,
       id: `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
-      author_id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`,
-      title: `First author ${index} update`,
+      author_id: "00000000-0000-4000-8000-000000000099",
+      title: `Daily update ${index + 1}`,
+      pinned: false,
     })),
-    {
-      ...browserPost,
-      id: laterId,
-      author_id: laterId,
-      title: "Zora safety update",
-    },
   ]);
   await page.goto(`/boards?board=${boardId}&section=posts`);
-  await expect(
-    postList(page).getByText("Avery", { exact: true }),
-  ).toBeVisible();
-  expect(api.authorRequests.length).toBeGreaterThan(0);
-  expect(
-    api.authorRequests.every(
-      (query) => new URLSearchParams(query).get("offset") === "0",
-    ),
-  ).toBe(true);
-  const filters = await openFilters(page);
-  await filters.getByRole("combobox", { name: "Author", exact: true }).click();
-  await page.getByRole("button", { name: "Load more", exact: true }).click();
-  await page.getByRole("option", { name: "Zora later-page author" }).click();
-  const selectedAuthorControl = filters
-    .getByRole("combobox", { name: "Author", exact: true })
-    .filter({ hasText: "Zora later-page author" });
-  await expect(selectedAuthorControl).toContainText("Zora later-page author");
-  await selectedAuthorControl.click();
-  await page
-    .getByRole("combobox", { name: "Search author", exact: true })
-    .fill("First author 0");
-  await expect
-    .poll(() =>
-      api.authorRequests.some(
-        (query) =>
-          new URLSearchParams(query).get("search") === "First author 0",
-      ),
-    )
-    .toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(selectedAuthorControl).toContainText("Zora later-page author");
-  await page.keyboard.press("Escape");
-  const chips = page.getByRole("group", { name: "Active filters" });
-  await expect(chips).toContainText("Author: Zora later-page author");
-  await expect(
-    postList(page).getByRole("button", { name: "Filters, 1 active" }),
-  ).toBeVisible();
-  await expect(postRow(page, "Zora safety update")).toBeVisible();
-  await expect(postList(page).getByRole("listitem")).toHaveCount(1);
-  await chips.getByRole("button", { name: "Remove Author filter" }).click();
-  await expect(chips).toHaveCount(0);
-  await expect(postList(page).getByRole("listitem")).toHaveCount(25);
-  await page.reload();
-  const again = await openFilters(page);
-  await expect(
-    again.getByRole("combobox", { name: "Author", exact: true }),
-  ).toContainText("All authors");
+  await expect(postList(page).getByRole("article")).toHaveCount(25);
+  await postList(page).getByRole("button", { name: "Load more posts" }).click();
+  await expect(postList(page).getByRole("article")).toHaveCount(26);
+
+  await postList(page)
+    .getByRole("searchbox", { name: "Search posts" })
+    .fill("safety");
+  await expect(postList(page).getByText("1 post matches")).toBeVisible();
+  await expect(postList(page).locator("mark").first()).toHaveText("safety");
+  await expect(postList(page).getByRole("article")).toHaveCount(1);
 });
 
-test("off-page authors keep their labels through the picker, the pane and history", async ({
+/** A board of `count` posts whose list reads the test can hold or fail. */
+async function installLongPostList(page: Page, count: number) {
+  const api = await installPostBrowserApi(page);
+  api.setPublishedItems(
+    Array.from({ length: count }, (_, index) => ({
+      ...browserPost,
+      id: `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
+      title: `Daily update ${index + 1}`,
+      pinned: false,
+    })),
+  );
+  const reads: string[] = [];
+  const control = {
+    status: 200,
+    gate: Promise.resolve(),
+  };
+  await page.route(`**/api/boards/${boardId}/posts?**`, async (route) => {
+    const url = new URL(route.request().url());
+    reads.push(
+      `${url.searchParams.get("offset")}:${url.searchParams.get("limit")}`,
+    );
+    const { status, gate } = control;
+    await gate;
+    if (status !== 200)
+      return route.fulfill({ status, json: { detail: "Unavailable" } });
+    return route.fallback();
+  });
+  return {
+    api,
+    reads,
+    control,
+    hold() {
+      let release = () => {};
+      control.gate = new Promise<void>((resolve) => {
+        release = () => {
+          control.gate = Promise.resolve();
+          resolve();
+        };
+      });
+      return () => release();
+    },
+  };
+}
+
+test("Load more keeps the loaded posts and its button on screen while the next page loads or fails", async ({
+  page,
+}) => {
+  const list = await installLongPostList(page, 60);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  const more = wall.getByRole("button", { name: "Load more posts" });
+  await expect(articles).toHaveCount(25);
+
+  const release = list.hold();
+  list.control.status = 503;
+  await more.click();
+  await expect(wall.getByRole("button", { name: "Loading…" })).toBeVisible();
+  await expect(articles).toHaveCount(25);
+  await expect(wall.locator('[data-slot="skeleton"]')).toHaveCount(0);
+  release();
+  await expect(
+    wall.getByText("Could not refresh posts. Try again.", { exact: true }),
+  ).toBeVisible();
+  await expect(articles).toHaveCount(25);
+
+  list.control.status = 200;
+  await more.click();
+  await expect(articles).toHaveCount(50);
+  await expect(wall.getByText("50 of 60 posts")).toBeVisible();
+});
+
+test("a live update keeps every loaded post and reads the same number again", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  const list = await installLongPostList(page, 60);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect(articles).toHaveCount(50);
+
+  const release = list.hold();
+  const before = list.reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await expect.poll(() => list.reads.slice(before)).toContain("0:50");
+  await expect(articles).toHaveCount(50);
+  release();
+  await expect(wall.getByText("50 of 60 posts")).toBeVisible();
+  await expect(articles).toHaveCount(50);
+  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect(articles).toHaveCount(60);
+  expect(list.reads.at(-1)).toBe("50:25");
+});
+
+test("a refused Load more clears every loaded post, and Retry reads the first page", async ({
+  page,
+}) => {
+  const list = await installLongPostList(page, 60);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  await expect(articles).toHaveCount(25);
+  list.control.status = 403;
+  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect(
+    wall.getByText("Posts unavailable. Check your access or try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(articles).toHaveCount(0);
+  await expect(page.getByText("Daily update 1", { exact: true })).toHaveCount(
+    0,
+  );
+  list.control.status = 200;
+  await wall.getByRole("button", { name: /^(Retry|Try again)/ }).click();
+  await expect(articles).toHaveCount(25);
+  expect(list.reads.at(-1)).toBe("0:25");
+});
+
+test("off-page authors keep their labels on the wall and in history", async ({
   page,
 }) => {
   const api = await installPostBrowserApi(page);
@@ -809,7 +913,7 @@ test("off-page authors keep their labels through the picker, the pane and histor
   api.setDetailPost(editedPost);
   await page.goto(`/boards?board=${boardId}&section=posts`);
   const list = postList(page);
-  await expect(list.getByText(label, { exact: true })).toBeVisible();
+  await expect(list.getByText(label, { exact: true }).first()).toBeVisible();
 
   const lookupQueries = () =>
     api.authorRequests
@@ -823,17 +927,6 @@ test("off-page authors keep their labels through the picker, the pane and histor
     expect(query.has("search")).toBe(false);
   }
 
-  const filters = await openFilters(page);
-  await filters.getByRole("combobox", { name: "Author", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Search author", exact: true })
-    .fill("First author 0");
-  await expect(
-    page.getByRole("option", { name: "First author 0", exact: true }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await expect(list.getByText(label, { exact: true })).toBeVisible();
   const reader = postPane(page, browserPost.title);
   await expect(reader.getByText(label, { exact: true })).toBeVisible();
   await expectPostAppearanceMatrix(page, async () => {
@@ -956,39 +1049,26 @@ test("an author refusal clears names and an older label response cannot restore 
       await held;
       try {
         await route.fulfill({
-          json: pageOf([{ id: authorId, label: "Private author" }], {
-            limit: Number(query.get("limit")),
-          }),
+          status: 403,
+          json: { detail: "Private denial detail" },
         });
       } finally {
         settled();
       }
       return;
     }
-    if (query.has("search"))
-      return route.fulfill({
-        status: 403,
-        json: { detail: "Private denial detail" },
-      });
     return route.fallback();
   });
   try {
     await page.goto(`/boards?board=${boardId}&section=posts`);
     await labelStarted;
-    const filters = await openFilters(page);
-    await filters
-      .getByRole("combobox", { name: "Author", exact: true })
-      .click();
-    await page
-      .getByRole("combobox", { name: "Search author", exact: true })
-      .fill("Private author");
-    await expect(
-      page
-        .getByText("Author choices unavailable. Check your access or retry.")
-        .first(),
-    ).toBeVisible();
     release();
     await labelSettled;
+    await expect(
+      page
+        .getByText("Author labels unavailable. Check your access or retry.")
+        .first(),
+    ).toBeVisible();
     await expect(page.getByText("Private author", { exact: true })).toHaveCount(
       0,
     );
@@ -1161,26 +1241,7 @@ for (const status of [403, 404]) {
     try {
       await page.goto(`/boards?board=${boardId}&section=posts`);
       const list = postList(page);
-      const rows = list.getByRole("list");
-      await expect(rows.getByText("Avery", { exact: true })).toBeVisible();
-      const filters = await openFilters(page);
-      const picker = filters.getByRole("combobox", {
-        name: "Author",
-        exact: true,
-      });
-      await picker.click();
-      const selectedFeed = page.waitForResponse((response) => {
-        const url = new URL(response.url());
-        return (
-          url.pathname === `/api/boards/${boardId}/posts` &&
-          url.searchParams.get("author_id") === authorId
-        );
-      });
-      await page.getByRole("option", { name: "Avery", exact: true }).click();
-      await selectedFeed;
-      await expect(rows.getByText("Avery", { exact: true })).toBeVisible();
-      await expect(picker).toContainText("Avery");
-      await page.keyboard.press("Escape");
+      await expect(list.getByText("Avery", { exact: true })).toBeVisible();
       await expect.poll(() => activeReads).toBe(0);
       refused = true;
       await sendOpenViewEvent(page, "invalidate", {
@@ -1198,11 +1259,6 @@ for (const status of [403, 404]) {
       await expect(
         page.getByText("Private refusal detail", { exact: true }),
       ).toHaveCount(0);
-      const reopened = await openFilters(page);
-      await expect(
-        reopened.getByRole("combobox", { name: "Author", exact: true }),
-      ).toBeDisabled();
-      await page.keyboard.press("Escape");
       await expect.poll(() => activeReads).toBe(0);
       recoveryArmed = true;
       await Promise.all([
@@ -1212,7 +1268,7 @@ for (const status of [403, 404]) {
       await expect(page.getByText("Avery", { exact: true })).toHaveCount(0);
       releaseRecovery();
       await recoveryComplete;
-      await expect(rows.getByText("Avery", { exact: true })).toBeVisible();
+      await expect(list.getByText("Avery", { exact: true })).toBeVisible();
     } finally {
       releaseRecovery();
     }
@@ -1534,10 +1590,10 @@ test("matching post burst refreshes the bounded list without wrong-scope reads o
   expect(api.writes).toHaveLength(0);
 });
 
-/** Opens a draft from the Drafts list in the post editor. */
+/** Opens a draft from the Drafts headline list in the post editor. */
 async function editDraft(page: Page, title: string) {
   await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
-  await postRow(page, title).click();
+  await headlineButton(page, title).click();
   await postPane(page, title)
     .getByRole("button", { name: "Edit", exact: true })
     .click();
@@ -2146,9 +2202,7 @@ test("an expired publication shows Expired in its row and its pane", async ({
   await page.clock.setFixedTime(new Date("2035-06-03T00:00:00Z"));
   api.setPublished({ ...browserPost, expires_at: "2035-06-02T04:30:00Z" });
   await page.goto(`/boards?board=${boardId}&section=posts`);
-  await expect(
-    postList(page).getByText("Expired", { exact: true }),
-  ).toBeVisible();
+  await expect(postList(page).getByText(/Expired .*Jun 2, 2035/)).toBeVisible();
   await expectPostMotionMatrix(page);
   await expect(postPane(page, browserPost.title)).toContainText(
     /Expired .*Jun 2, 2035/,
@@ -2277,6 +2331,7 @@ test("the state filter follows the viewer's level and keeps its state in the add
   await expect(
     states.getByRole("button", { name: "Scheduled" }),
   ).toHaveAttribute("aria-pressed", "true");
+  await headlineButton(page, "Shift change next week").click();
   await expect(postPane(page, "Shift change next week")).toBeVisible();
   await states.getByRole("button", { name: "Drafts" }).click();
   await expect(
@@ -2364,6 +2419,7 @@ test("the pane shows Links and Files only when the post has them, at the reading
   const api = await installPostBrowserApi(page);
   const linked = {
     ...browserPost,
+    has_file: true,
     body: "Supplier costs went up. ".repeat(20),
     links: [{ label: "Supplier notice", url: "https://example.org/notice" }],
   };
@@ -2419,7 +2475,7 @@ test("the pane shows Links and Files only when the post has them, at the reading
   const message = reader.getByText(linked.body.trim(), { exact: false });
   const box = await message.boundingBox();
   expect(box?.width ?? 0).toBeLessThanOrEqual(672);
-  await expect(message).toHaveCSS("line-height", "24px");
+  await expect(message).toHaveCSS("line-height", "28px");
 });
 
 test("a failed regional settings read shows in the post dialog, and its Retry opens the editor", async ({
@@ -2581,6 +2637,7 @@ test("archiving asks once with its consequence; restore acts at once with Undo",
     .getByRole("button", { name: "Archived" })
     .click();
   const archived = postPane(page, browserPost.title);
+  await headlineButton(page, browserPost.title).click();
   await archived.getByRole("button", { name: "More post actions" }).click();
   const writesBefore = api.writes.length;
   await page.getByRole("menuitem", { name: "Restore", exact: true }).click();
@@ -2608,7 +2665,7 @@ test.describe("still page", () => {
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },
   ])
-    test(`only the list and the pane scroll at ${viewport.width}×${viewport.height}`, async ({
+    test(`only the wall scrolls at ${viewport.width}×${viewport.height}`, async ({
       page,
     }) => {
       const api = await installPostBrowserApi(page);
@@ -2620,38 +2677,26 @@ test.describe("still page", () => {
           pinned: false,
         })),
       );
-      api.setDetailPost({
-        ...browserPost,
-        id: "00000000-0000-4000-8000-000000000400",
-        title: "Yard notice 1",
-        body: "A long message line.\n".repeat(80),
-      });
-      await page.route(
-        `**/api/boards/${boardId}/posts/00000000-0000-4000-8000-000000000400?view=published`,
-        (route) =>
-          route.fulfill({
-            json: {
-              ...browserPost,
-              id: "00000000-0000-4000-8000-000000000400",
-              title: "Yard notice 1",
-              body: "A long message line.\n".repeat(80),
-            },
-          }),
-      );
       await page.setViewportSize(viewport);
       await page.goto(`/boards?board=${boardId}&section=posts`);
       await expect(postPane(page, "Yard notice 1")).toBeVisible();
       await expectNoPageScroll(page);
-      const listBody = postList(page).getByRole("list");
+      const wall = postList(page);
       expect(
-        await listBody.evaluate(
-          (list) =>
-            list.parentElement!.scrollHeight > list.parentElement!.clientHeight,
-        ),
+        await wall.evaluate((element) => {
+          let node: HTMLElement | null = element.parentElement;
+          while (node && node.tagName !== "MAIN") {
+            if (
+              node.scrollHeight > node.clientHeight + 1 &&
+              ["auto", "scroll"].includes(getComputedStyle(node).overflowY)
+            )
+              return true;
+            node = node.parentElement;
+          }
+          return false;
+        }),
       ).toBe(true);
-      const search = postList(page).getByRole("searchbox", {
-        name: "Search posts",
-      });
+      const search = wall.getByRole("searchbox", { name: "Search posts" });
       expect(
         (
           await search
@@ -2659,64 +2704,52 @@ test.describe("still page", () => {
             .boundingBox()
         )?.height,
       ).toBeLessThanOrEqual(32);
-      const row = postList(page).getByRole("listitem").first();
-      expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+      const headline = headlineButton(page, "Yard notice 5");
+      expect((await headline.boundingBox())?.height).toBeGreaterThanOrEqual(40);
     });
 
-  test("a phone shows the list, then the post with Back, at 44px targets", async ({
+  test("a phone keeps 44px targets and expands headlines in place with focus retained", async ({
     page,
   }) => {
-    await installPostBrowserApi(page);
+    const api = await installPostBrowserApi(page);
+    api.setPublishedItems(
+      Array.from({ length: 6 }, (_, index) => ({
+        ...browserPost,
+        id: `00000000-0000-4000-8000-${String(index + 500).padStart(12, "0")}`,
+        title: `Notice ${index + 1}`,
+        pinned: false,
+      })),
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/boards?board=${boardId}&section=posts`);
-    const row = postRow(page, browserPost.title);
-    await expect(row).toBeVisible();
-    await expect(page).toHaveURL((url) => !url.searchParams.has("post"));
+    const headline = headlineButton(page, "Notice 5");
+    await expect(headline).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Back to posts" }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Filters/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sort:/ })).toHaveCount(0);
     await expectNoHorizontalScroll(page);
     for (const target of [
-      row,
+      headline,
       postList(page).getByRole("searchbox", { name: "Search posts" }),
-      postList(page).getByRole("button", { name: /^Filters/ }),
-      postList(page).getByRole("button", { name: /^Sort/ }),
+      postPane(page, "Notice 1").getByRole("button", {
+        name: "More post actions",
+      }),
     ])
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await row.click();
-    const reader = postPane(page, browserPost.title);
-    await expect(reader).toBeVisible();
-    await expect(postList(page)).toBeHidden();
-    const back = reader.getByRole("button", { name: "Back to posts" });
-    expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await expectNoHorizontalScroll(page);
-    await back.click();
-    await expect(postList(page)).toBeVisible();
-    await expect(page).toHaveURL((url) => !url.searchParams.has("post"));
-  });
-
-  test("a phone moves focus with the post, and Back works like the system Back", async ({
-    page,
-  }) => {
-    await installPostBrowserApi(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/boards?board=${boardId}&section=posts`);
-    const row = postRow(page, browserPost.title);
-    await row.click();
-    const reader = postPane(page, browserPost.title);
-    // The open post takes focus at its title, where a screen reader starts.
+    await headline.click();
+    await expect(headline).toHaveAttribute("aria-expanded", "true");
+    await expect(headline).toBeFocused();
     await expect(
-      reader.getByRole("heading", { level: 2, name: browserPost.title }),
-    ).toBeFocused();
-    await reader.getByRole("button", { name: "Back to posts" }).click();
-    await expect(postList(page)).toBeVisible();
-    // Focus returns to the row of the post that was open.
-    await expect(row).toBeFocused();
-    // Opening the row added a history entry, and Back to posts went back
-    // over it, so Forward opens the post again.
-    await page.goForward();
-    await expect(reader).toBeVisible();
-    // The system Back returns to the list.
-    await page.goBack();
-    await expect(postList(page)).toBeVisible();
-    await expect(page).toHaveURL((url) => !url.searchParams.has("post"));
+      postPane(page, "Notice 5").getByRole("button", {
+        name: "Person card: Avery",
+      }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await headline.click();
+    await expect(headline).toHaveAttribute("aria-expanded", "false");
+    await expect(headline).toBeFocused();
   });
 });
 
@@ -2773,6 +2806,7 @@ test("Delete draft shows only for a draft that was never published, and asks onc
   api.setPublishedBefore(true);
   await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
   const pane = postPane(page, s05Draft.title);
+  await headlineButton(page, s05Draft.title).click();
   const more = pane.getByRole("button", { name: "More post actions" });
   await more.click();
   await expect(page.getByRole("menuitem")).toHaveText(["Archive"]);
@@ -2864,4 +2898,125 @@ test("a post's body lines stop at 65 characters in a wide reading pane", async (
     return node.getBoundingClientRect().width / ch;
   });
   expect(characters).toBeLessThanOrEqual(65.5);
+});
+
+test("long lead message shows Read all, 390px opened headline shows author, and no sideways scroll occurs", async ({
+  page,
+}) => {
+  const api = await installPostBrowserApi(page);
+  const make = (id: number, title: string, date: string, extra = {}) => ({
+    ...browserPost,
+    id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    title,
+    pinned: false,
+    published_at: date,
+    updated_at: date,
+    ...extra,
+  });
+  api.setPublishedItems([
+    make(1, "Lead notice", "2026-11-18T10:00:00Z", {
+      body: "Long lead update text. ".repeat(30),
+    }),
+    make(2, "Recent one", "2026-11-17T10:00:00Z"),
+    make(3, "Recent two", "2026-11-16T10:00:00Z"),
+    make(4, "Recent three", "2026-11-15T10:00:00Z"),
+    make(5, "Older headline", "2026-11-14T10:00:00Z"),
+  ]);
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/boards?board=${boardId}&section=posts`);
+    await expect(postPane(page, "Lead notice")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
+  await expect(
+    postPane(page, "Lead notice").getByRole("button", { name: "Read all" }),
+  ).toBeVisible();
+  await headlineButton(page, "Older headline").click();
+  await expect(
+    postPane(page, "Older headline").getByText("Avery", { exact: true }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+});
+
+test("a short recent post shows Edit and its linked records without Read all, and the state tabs sit beside the search", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installPostBrowserApi(page);
+  api.setViewerId(authorId);
+  const recentId = "00000000-0000-4000-8000-000000000002";
+  api.setPublishedItems([
+    { ...browserPost, title: "Lead notice" },
+    {
+      ...browserPost,
+      id: recentId,
+      title: "Short recent post",
+      body: "One line.",
+      links: [],
+      published_at: "2026-09-01T10:00:00Z",
+    },
+  ]);
+  const records = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith(`/${recentId}/record-links`),
+  );
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const recent = postPane(page, "Short recent post");
+  await expect(
+    recent.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  await expect(recent.getByRole("button", { name: "Read all" })).toHaveCount(0);
+  await records;
+  await expect(
+    postPane(page, "Lead notice")
+      .getByText("A", { exact: true })
+      .filter({ visible: true }),
+  ).toHaveCount(1);
+
+  const search = (await page
+    .getByRole("searchbox", { name: "Search posts" })
+    .boundingBox())!;
+  const states = (await page
+    .getByRole("group", { name: "Post state" })
+    .boundingBox())!;
+  expect(states.x).toBeGreaterThan(search.x + search.width);
+  expect(Math.abs(states.y - search.y)).toBeLessThan(16);
+});
+
+test("writer toggles Important in the post editor without manage access", async ({
+  page,
+}) => {
+  await installS05PostApi(page, false);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const newPost = page
+    .getByRole("button", { name: "New post", exact: true })
+    .first();
+  await expect(newPost).not.toHaveAttribute("aria-disabled", "true");
+  await newPost.click();
+  const editor = page.getByRole("dialog", { name: "New post", exact: true });
+  await editor.getByLabel("Title", { exact: true }).fill("Important notice");
+  await editor.getByLabel("Message", { exact: true }).fill("Read this today.");
+  await openAdvanced(editor);
+  const important = editor.getByRole("switch", { name: "Important" });
+  await expect(important).toBeEnabled();
+  await important.click();
+  await expect(important).toBeChecked();
+  await expect(
+    editor.getByRole("checkbox", { name: "Pin to top" }),
+  ).toBeDisabled();
+  const saved = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === `/api/boards/${boardId}/posts`,
+  );
+  await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+  const request = await saved;
+  expect(request.postDataJSON()).toMatchObject({
+    title: "Important notice",
+    body: "Read this today.",
+    important: true,
+  });
 });

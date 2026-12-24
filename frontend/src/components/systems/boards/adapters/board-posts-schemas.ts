@@ -57,6 +57,9 @@ export const postWire = z
     publish_at: utc.nullable(),
     expires_at: utc.nullable(),
     pinned: z.boolean(),
+    important: z.boolean(),
+    has_file: z.boolean(),
+    has_image: z.boolean(),
     post_revision: revision.nullable(),
     board_revision: revision,
     publication_number: revision.nullable(),
@@ -80,6 +83,8 @@ export const postWire = z
       author_id,
       publish_at,
       expires_at,
+      has_file,
+      has_image,
       post_revision,
       board_revision,
       publication_number,
@@ -93,6 +98,8 @@ export const postWire = z
       authorId: author_id,
       publishAt: publish_at,
       expiresAt: expires_at,
+      hasFile: has_file,
+      hasImage: has_image,
       postRevision: post_revision,
       boardRevision: board_revision,
       publicationNumber: publication_number,
@@ -180,6 +187,7 @@ const contentFields = {
   links,
   expiresAt: utc.nullable(),
   pinned: z.boolean(),
+  important: z.boolean(),
 };
 export const createInput = z
   .object({
@@ -189,6 +197,7 @@ export const createInput = z
     links: contentFields.links.optional(),
     expiresAt: contentFields.expiresAt.optional(),
     pinned: contentFields.pinned.optional(),
+    important: contentFields.important.optional(),
   })
   .strict();
 export const patchInput = z
@@ -200,6 +209,7 @@ export const patchInput = z
     links: contentFields.links.optional(),
     expiresAt: contentFields.expiresAt.optional(),
     pinned: contentFields.pinned.optional(),
+    important: contentFields.important.optional(),
   })
   .strict()
   .refine((input) =>

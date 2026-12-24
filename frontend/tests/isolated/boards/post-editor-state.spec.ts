@@ -28,6 +28,9 @@ const draft: BoardPost = {
   publishAt: null,
   expiresAt: null,
   pinned: false,
+  important: false,
+  hasFile: false,
+  hasImage: false,
   postRevision: 1,
   boardRevision: 2,
   publicationNumber: null,
@@ -56,6 +59,7 @@ const ready: PostEditorState = {
   selected: draft,
   form: {
     pinned: false,
+    important: false,
     expiresLocal: "",
     title: "Unsaved title",
     body: "Unsaved body",
@@ -115,6 +119,7 @@ test("a draft update never sends an audience", () => {
       body: "Changed body",
       links: [],
       pinned: false,
+      important: false,
       expiresLocal: "",
     },
     6,
@@ -128,11 +133,34 @@ test("a draft update never sends an audience", () => {
   });
 });
 
+test("a writer marks a post important without manage access and dirty tracks it", () => {
+  const form = {
+    title: draft.title,
+    body: draft.body,
+    links: [],
+    pinned: false,
+    important: true,
+    expiresLocal: "",
+  };
+  expect(dirty(form, draft, "UTC")).toBe(true);
+  expect(postPatchForForm(draft, form, 6, "UTC", false)).toEqual({
+    boardRevision: 6,
+    postRevision: 1,
+    title: draft.title,
+    body: draft.body,
+    important: true,
+  });
+  expect(
+    postPatchForForm(draft, { ...form, pinned: true }, 6, "UTC", false),
+  ).not.toHaveProperty("pinned");
+});
+
 test("post links validate before save and omit untouched links from text-only edits", () => {
   const original = [{ label: "Runbook", url: "https://example.test/runbook" }];
   const linked = { ...draft, links: original };
   const form = {
     pinned: false,
+    important: false,
     expiresLocal: "",
     title: "New title",
     body: draft.body,
@@ -222,6 +250,7 @@ test("a concurrent schedule edit conflicts without replacing the local time sele
     selected,
     form: {
       pinned: false,
+      important: false,
       expiresLocal: "",
       title: selected.title,
       body: selected.body,
@@ -351,6 +380,7 @@ test("clean refresh adopts the concurrent post edit and its revisions", () => {
     pending: false,
     form: {
       pinned: false,
+      important: false,
       expiresLocal: "",
       title: draft.title,
       body: draft.body,
@@ -421,6 +451,7 @@ test("a new post counts as changed only once it has content", () => {
     body: "",
     links: [],
     pinned: false,
+    important: false,
     expiresLocal: "",
   };
   expect(dirty(blank, null, "UTC")).toBe(false);
@@ -431,6 +462,7 @@ test("a new post counts as changed only once it has content", () => {
     { ...blank, body: "Use Dock 4." },
     { ...blank, links: [{ label: "", url: "" }] },
     { ...blank, pinned: true },
+    { ...blank, important: true },
     { ...blank, expiresLocal: "2035-06-01T12:30" },
   ])
     expect(dirty(changed, null, "UTC")).toBe(true);

@@ -19,12 +19,10 @@ from app.common.listing import (
     execute_standard_list,
 )
 from app.core.database import get_db
-from app.systems.access.identity.eligibility import identity_eligible_clause
 from app.systems.access.policy.models import AccessLevel
-from app.systems.access.users.eligibility import established_user_clause
 from app.systems.access.users.membership import bound_membership_join
-from app.systems.access.users.models import Membership, User, UserStatus
-from app.systems.boards.post_listing import display_join
+from app.systems.access.users.models import Membership, User
+from app.systems.boards.post_listing import display_join, named_author_clause
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_service import manager, published_expiry
 from app.systems.boards.router import _board_with_access
@@ -99,13 +97,7 @@ def list_post_authors(
         select(User)
         .join(visible_author_ids, visible_author_ids.c.author_id == User.id)
         .join(Membership, bound_membership_join())
-        .where(
-            User.status == UserStatus.ACTIVE.value,
-            Membership.status == UserStatus.ACTIVE.value,
-            User.deleted_at.is_(None),
-            identity_eligible_clause(),
-            established_user_clause(),
-        )
+        .where(named_author_clause())
     )
     if params.ids is not None:
         statement = statement.where(User.id.in_(params.ids))

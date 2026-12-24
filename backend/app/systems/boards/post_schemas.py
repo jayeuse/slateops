@@ -19,6 +19,7 @@ class PostContent(BaseModel):
     links: list[ContentLink] = Field(default_factory=list, max_length=20)
     expires_at: datetime | None = None
     pinned: StrictBool = False
+    important: StrictBool = False
 
     @model_validator(mode="after")
     def utc_expiry(self) -> Self:
@@ -45,6 +46,7 @@ class PostPatch(BaseModel):
     links: list[ContentLink] | None = Field(default=None, max_length=20)
     expires_at: datetime | None = None
     pinned: StrictBool | None = None
+    important: StrictBool | None = None
 
     @model_validator(mode="after")
     def changed(self) -> Self:
@@ -107,6 +109,10 @@ class PostResponse(BaseModel):
     publish_at: datetime | None
     expires_at: datetime | None
     pinned: bool
+    important: bool
+    # What the shown version holds: any other file, and any picture.
+    has_file: bool
+    has_image: bool
     post_revision: int | None
     board_revision: int
     publication_number: int | None

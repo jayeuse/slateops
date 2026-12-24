@@ -102,15 +102,6 @@ export function transitionPostAuthors(
   };
 }
 
-export function visiblePostAuthorId(
-  selectedId: string | null,
-  choices: readonly BoardPostAuthorChoice[] | null,
-): string | null {
-  return selectedId && choices?.some((choice) => choice.id === selectedId)
-    ? selectedId
-    : null;
-}
-
 export function postAuthorChoiceFailure(
   error: unknown,
   subject: "choices" | "labels" = "choices",
@@ -149,96 +140,7 @@ export function postAuthorChoiceFailure(
         };
 }
 
-export function useServerBoardPostAuthors(
-  boardId: string,
-  refreshKey: number,
-  search = "",
-) {
-  const actorId = useVerifiedWorkspaceUserId();
-  const [state, setState] = useState<PostAuthorsState>(initialPostAuthorsState);
-  const [retryKey, setRetryKey] = useState(0);
-  const [readableKey, setReadableKey] = useState<string | null>(null);
-  const [requestedPage, setRequestedPage] = useState<{
-    key: string;
-    offset: number;
-  } | null>(null);
-  const sequence = useRef(0);
-  const scopeKey = JSON.stringify([boardId, actorId]);
-  const key = JSON.stringify([boardId, actorId, search.trim()]);
-  const pageKey = `${key}:${refreshKey}:${retryKey}`;
-  const offset = requestedPage?.key === pageKey ? requestedPage.offset : 0;
-
-  useEffect(() => {
-    const request = ++sequence.current;
-    const controller = new AbortController();
-    setState((current) =>
-      transitionPostAuthors(current, { type: "begin", key, sequence: request }),
-    );
-    const timer = setTimeout(
-      () => {
-        void listBoardPostAuthors(boardId, {
-          limit: 25,
-          offset,
-          search,
-          signal: controller.signal,
-        })
-          .then((page) => {
-            if (request !== sequence.current || controller.signal.aborted)
-              return;
-            setReadableKey(scopeKey);
-            setState((current) =>
-              transitionPostAuthors(current, {
-                type: "resolve",
-                key,
-                sequence: request,
-                data: page.items,
-                pagination: page.pagination,
-                append: offset > 0,
-              }),
-            );
-          })
-          .catch((error: unknown) => {
-            if (request !== sequence.current || controller.signal.aborted)
-              return;
-            const failure = postAuthorChoiceFailure(error);
-            if (!failure.retain) setReadableKey(null);
-            setState((current) =>
-              transitionPostAuthors(current, {
-                type: "reject",
-                key,
-                sequence: request,
-                ...failure,
-              }),
-            );
-          });
-      },
-      search ? 200 : 0,
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-      sequence.current += 1;
-    };
-  }, [boardId, key, offset, refreshKey, retryKey, scopeKey, search]);
-
-  const visibleState =
-    state.key === key
-      ? state
-      : { ...initialPostAuthorsState, key, status: "loading" as const };
-  return {
-    state: visibleState,
-    readyToRead: readableKey === scopeKey && visibleState.status !== "denied",
-    loadingMore: offset > 0 && visibleState.status === "loading",
-    retry: () => setRetryKey((value) => value + 1),
-    loadMore: () => {
-      const page = visibleState.pagination;
-      if (visibleState.status === "ready" && page?.hasMore)
-        setRequestedPage({ key: pageKey, offset: page.offset + page.count });
-    },
-  };
-}
-
-/** Current post labels are detail reads, independent of the author picker. */
+/** Current post labels are detail reads for the posts shown on the wall. */
 export function useServerBoardPostAuthorLabels(
   boardId: string,
   refreshKey: number,
@@ -330,7 +232,6 @@ export function useServerBoardPostAuthorLabels(
   };
 }
 
-export type PublishedPostSort = "newest" | "oldest" | "title";
 export type PostFeedQueryOptions = {
   limit: number;
   sortBy: NonNullable<BoardPostListOptions["sortBy"]>;
@@ -343,19 +244,6 @@ export const defaultPostFeedQuery: PostFeedQueryOptions = {
   sortOrder: "desc",
 };
 
-export function postFeedQueryForSort(
-  sort: PublishedPostSort,
-): Pick<PostFeedQueryOptions, "sortBy" | "sortOrder"> {
-  switch (sort) {
-    case "newest":
-      return { sortBy: "updated_at", sortOrder: "desc" };
-    case "oldest":
-      return { sortBy: "updated_at", sortOrder: "asc" };
-    case "title":
-      return { sortBy: "title", sortOrder: "asc" };
-  }
-}
-
 export type PostFeedState = {
   key: string | null;
   sequence: number;
@@ -364,6 +252,8 @@ export type PostFeedState = {
   error: string | null;
   /** The failed read's request ID, shown under `error` (D1.6). */
   reference?: string;
+  /** The server refused this list: nothing read before may stay on screen. */
+  refused?: boolean;
 };
 
 export type PostFeedEvent =
@@ -414,6 +304,7 @@ export function transitionPostFeed(
       status: "loading",
       error: null,
       reference: undefined,
+      refused: undefined,
     };
   if (state.key !== event.key || state.sequence !== event.sequence)
     return state;
@@ -432,6 +323,7 @@ export function transitionPostFeed(
     status: data ? "ready" : "error",
     error: event.error,
     reference: event.reference,
+    refused: event.retain ? undefined : true,
   };
 }
 

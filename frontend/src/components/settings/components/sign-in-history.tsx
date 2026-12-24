@@ -256,7 +256,7 @@ export function SignInHistoryView({
       <LoadingRegion
         loading={state.kind === "loading"}
         label="Loading sign-in history…"
-        className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1"
+        className="flex min-w-0 flex-col *:flex *:min-w-0 *:flex-col xl:min-h-0 xl:flex-1 xl:*:min-h-0 xl:*:flex-1"
         skeleton={<SignInHistorySkeleton />}
       >
         {state.kind === "waiting" ? (
@@ -282,7 +282,7 @@ export function SignInHistoryView({
               tabIndex={0}
               role="region"
               aria-labelledby="sign-in-history-heading"
-              className="bg-muted focus-visible:outline-ring h-[22.25rem] min-h-[13.75rem] overflow-auto rounded-t-lg outline-offset-2 focus-visible:outline-2 xl:h-auto xl:flex-1"
+              className="bg-muted focus-visible:outline-ring h-[22.25rem] min-h-[13.75rem] overflow-auto rounded-t-lg outline-offset-2 focus-visible:outline-2 xl:h-auto xl:min-h-40 xl:flex-1"
             >
               <table
                 aria-labelledby="sign-in-history-heading"

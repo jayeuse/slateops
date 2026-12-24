@@ -18,6 +18,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field, FieldLabel, FieldErrorText } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
@@ -217,7 +218,10 @@ export function ServerBoardPostEditorDisplay({
     (selected !== null && !view.dirty && selected.status !== "published"
       ? "No changes to save."
       : null);
-  const advancedSet = (form.pinned ? 1 : 0) + (form.expiresLocal ? 1 : 0);
+  const advancedSet =
+    (form.pinned ? 1 : 0) +
+    (form.important ? 1 : 0) +
+    (form.expiresLocal ? 1 : 0);
   const saveState = view.pending
     ? picked && !picked.saved
       ? "Saving…"
@@ -474,24 +478,40 @@ export function ServerBoardPostEditorDisplay({
         forceOpen={view.expiryError !== null}
       >
         <div className="flex min-w-0 flex-col gap-3">
-          <DisabledReason
-            reason={view.canManage ? null : "Only board managers pin posts."}
-          >
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <DisabledReason
+              reason={view.canManage ? null : "Only board managers pin posts."}
+            >
+              <label
+                htmlFor="board-post-pinned"
+                className="flex min-h-11 items-center gap-3 text-sm font-medium xl:min-h-8"
+              >
+                <Checkbox
+                  id="board-post-pinned"
+                  checked={form.pinned}
+                  disabled={locked || !view.canManage}
+                  onCheckedChange={(checked: boolean) =>
+                    onChange({ ...form, pinned: checked })
+                  }
+                />
+                Pin to top
+              </label>
+            </DisabledReason>
             <label
-              htmlFor="board-post-pinned"
+              htmlFor="board-post-important"
               className="flex min-h-11 items-center gap-3 text-sm font-medium xl:min-h-8"
             >
-              <Checkbox
-                id="board-post-pinned"
-                checked={form.pinned}
-                disabled={locked || !view.canManage}
+              <Switch
+                id="board-post-important"
+                checked={form.important}
+                disabled={locked}
                 onCheckedChange={(checked: boolean) =>
-                  onChange({ ...form, pinned: checked })
+                  onChange({ ...form, important: checked })
                 }
               />
-              Pin to top
+              Important
             </label>
-          </DisabledReason>
+          </div>
           <Field className="gap-2">
             <FieldLabel htmlFor="board-post-expires-on">Expires on</FieldLabel>
             <Input

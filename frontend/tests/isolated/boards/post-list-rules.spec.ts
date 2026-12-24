@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { BoardPost } from "../../../src/components/systems/boards/adapters/board-posts-api";
 import {
+  authorInitials,
   canEditPost,
+  groupPostsByDate,
+  highlightMatches,
   parsePostShow,
   postAudienceLine,
   postListEmpty,
@@ -11,6 +14,7 @@ import {
   postViewForState,
   postingReason,
   readsPostManageState,
+  splitWallPosts,
   type PostViewer,
 } from "../../../src/components/systems/boards/domain/post-list";
 
@@ -31,6 +35,9 @@ const published: BoardPost = {
   publishAt: "2026-10-24T09:15:00Z",
   expiresAt: null,
   pinned: false,
+  important: false,
+  hasFile: false,
+  hasImage: false,
   postRevision: null,
   boardRevision: 4,
   publicationNumber: 1,
@@ -247,4 +254,101 @@ test("only a menu that can offer Delete draft reads the manage state", () => {
   expect(readsPostManageState(draft, { ...author, boardActive: false })).toBe(
     false,
   );
+});
+
+test("splitWallPosts leads with the newest pinned post, then places other pinned posts first in recent", () => {
+  const make = (id: number, updatedAt: string, pinned = false): BoardPost => ({
+    ...published,
+    id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    title: `Post ${id}`,
+    pinned,
+    publishedAt: updatedAt,
+    updatedAt,
+  });
+  const posts = [
+    make(1, "2026-11-18T10:00:00Z", false),
+    make(2, "2026-11-17T10:00:00Z", true),
+    make(3, "2026-11-16T10:00:00Z", false),
+    make(4, "2026-11-15T10:00:00Z", true),
+    make(5, "2026-11-14T10:00:00Z", false),
+    make(6, "2026-11-13T10:00:00Z", false),
+    make(7, "2026-11-12T10:00:00Z", false),
+  ];
+  const wall = splitWallPosts(posts);
+  expect(wall.lead?.title).toBe("Post 2");
+  expect(wall.recent.map((post) => post.title)).toEqual([
+    "Post 4",
+    "Post 1",
+    "Post 3",
+  ]);
+  expect(wall.headlines.map((post) => post.title)).toEqual([
+    "Post 5",
+    "Post 6",
+    "Post 7",
+  ]);
+
+  const unpinned = splitWallPosts(posts.map((p) => ({ ...p, pinned: false })));
+  expect(unpinned.lead?.title).toBe("Post 1");
+  expect(unpinned.recent.map((post) => post.title)).toEqual([
+    "Post 2",
+    "Post 3",
+    "Post 4",
+  ]);
+  expect(unpinned.headlines.map((post) => post.title)).toEqual([
+    "Post 5",
+    "Post 6",
+    "Post 7",
+  ]);
+});
+
+test("groupPostsByDate groups by workspace month and day and separates years", () => {
+  const make = (id: number, publishedAt: string): BoardPost => ({
+    ...published,
+    id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    publishedAt,
+    updatedAt: publishedAt,
+  });
+  const groups = groupPostsByDate(
+    [
+      make(1, "2026-11-18T10:00:00Z"),
+      make(2, "2026-11-18T08:00:00Z"),
+      make(3, "2026-10-29T10:00:00Z"),
+      make(4, "2025-11-10T10:00:00Z"),
+    ],
+    region,
+    true,
+  );
+  expect(groups.map((g) => g.label)).toEqual([
+    "Earlier in November",
+    "October",
+    "November 2025",
+  ]);
+  expect(groups[0]?.days).toHaveLength(1);
+  expect(groups[0]?.days[0]?.day).toBe("18");
+  expect(groups[0]?.days[0]?.posts).toHaveLength(2);
+  expect(
+    groupPostsByDate([make(1, "2026-11-18T10:00:00Z")], undefined)[0]?.label,
+  ).toBe("Date unavailable");
+});
+
+test("highlightMatches marks case-insensitive matches as plain text segments", () => {
+  expect(highlightMatches("Discount (10%) <script>", "(10%)")).toEqual([
+    { text: "Discount ", matched: false },
+    { text: "(10%)", matched: true },
+    { text: " <script>", matched: false },
+  ]);
+  expect(highlightMatches("Safety update", "SAFETY")).toEqual([
+    { text: "Safety", matched: true },
+    { text: " update", matched: false },
+  ]);
+  expect(highlightMatches("Safety update", "   ")).toEqual([
+    { text: "Safety update", matched: false },
+  ]);
+});
+
+test("authorInitials extracts up to two uppercase initials", () => {
+  expect(authorInitials("Nico Bautista")).toBe("NB");
+  expect(authorInitials("Avery")).toBe("A");
+  expect(authorInitials("Marina De La Cruz")).toBe("MD");
+  expect(authorInitials("   ")).toBe("?");
 });
