@@ -32,6 +32,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Kanban and Gantt now hold their own items, can sync an item to the other view, and work without stages. (#203)
 - Module lists have one filter row: a pinned filter, clear "and" and "or" words, and a Filter menu. A person filter can hold several people. (#202)
 - Board posts are an announcement wall: the newest or pinned post leads, three recent posts sit beside it, and older posts are headlines that open in place. (#201)
 - OpenComms uses the same slim buttons, menus and checkboxes as the rest of the app, and its composer icons are full size again. (#200)

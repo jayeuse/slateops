@@ -36,12 +36,14 @@ export const kanbanCellKey = (stageId: string, laneId: string) =>
  */
 export function useKanbanBoardData({
   boardId,
+  tab,
   filters,
   today,
   weekStart,
   phone,
 }: {
   boardId: string;
+  tab: "kanban" | "gantt";
   filters: KanbanFilters;
   today: string;
   weekStart: WeekStart;
@@ -64,6 +66,7 @@ export function useKanbanBoardData({
           ((event.entity === "board_stages" ||
             event.entity === "board_cards" ||
             event.entity === "board_labels" ||
+            event.entity === "board_events" ||
             event.entity === "boards") &&
             event.boardId === boardId);
         if (!ours) return;
@@ -86,7 +89,14 @@ export function useKanbanBoardData({
   // ---- Derived board ----
   const stages = useMemo(() => stagesRead.data ?? [], [stagesRead.data]);
   const labels = useMemo(() => labelsRead.data ?? [], [labelsRead.data]);
-  const allCards = useMemo(() => cardsRead.data ?? [], [cardsRead.data]);
+  const storedCards = useMemo(() => cardsRead.data ?? [], [cardsRead.data]);
+  const allCards = useMemo(
+    () =>
+      storedCards.filter((card) =>
+        tab === "kanban" ? card.inKanban : card.inGantt,
+      ),
+    [storedCards, tab],
+  );
   const labelMap = useMemo(
     () => new Map(labels.map((label) => [label.id, label])),
     [labels],

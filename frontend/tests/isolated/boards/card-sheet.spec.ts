@@ -19,7 +19,9 @@ import {
   cardMetaLine,
   checklistCount,
   movedChecklist,
+  otherTabsLabel,
 } from "../../../src/components/systems/boards/domain/card-sheet";
+import { missingCardTabs } from "../../../src/components/systems/boards/domain/kanban";
 import { installFetch } from "../helpers/fake-fetch";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
@@ -37,6 +39,9 @@ function card(extra: Partial<KanbanCard> = {}): KanbanCard {
     kind: "objective",
     title: "Renewal terms for Bayview",
     rank: 1024,
+    inKanban: true,
+    inGantt: false,
+    inCalendar: false,
     assigneeId: null,
     startOn: null,
     dueOn: null,
@@ -70,6 +75,9 @@ function wireSheet(extra: Record<string, unknown> = {}) {
     kind: "objective",
     title: "Renewal terms for Bayview",
     rank: 1024,
+    in_kanban: true,
+    in_gantt: false,
+    in_calendar: false,
     assignee_id: null,
     start_on: null,
     due_on: null,
@@ -112,6 +120,19 @@ test("the meta line names the stage, then the due date, in warn when it is late"
   );
 });
 
+test("a sheet meta line names the other tabs an item is in", () => {
+  expect(otherTabsLabel(card({ inGantt: true }), "kanban")).toBe(
+    "Also in Gantt",
+  );
+  expect(
+    otherTabsLabel(card({ inGantt: true, inCalendar: true }), "kanban"),
+  ).toBe("Also in Gantt, Calendar");
+  expect(otherTabsLabel(card({ inGantt: false }), "kanban")).toBeNull();
+  expect(otherTabsLabel(card({ inGantt: true, inKanban: true }), "gantt")).toBe(
+    "Also in Kanban",
+  );
+});
+
 test("the checklist counts done items, holds at most 50, and moves one place at a time", () => {
   expect(checklistCount([])).toBeNull();
   expect(
@@ -144,9 +165,22 @@ test("the checklist counts done items, holds at most 50, and moves one place at 
   expect(movedChecklist(list, item(3).id, 1)).toBeNull();
 });
 
+test("missing tabs come from the card's flags only", () => {
+  expect(missingCardTabs(card({ inKanban: true, inGantt: true }))).toEqual([]);
+  expect(missingCardTabs(card({ inKanban: true, inGantt: false }))).toEqual([
+    "gantt",
+  ]);
+  expect(missingCardTabs(card({ inKanban: false, inGantt: true }))).toEqual([
+    "kanban",
+  ]);
+});
+
 test("a card's link is its board address with the Kanban and the card only", () => {
   expect(cardLink("https://slate.test", boardId, cardId)).toBe(
     `https://slate.test/boards?board=${boardId}&section=kanban&card=${cardId}`,
+  );
+  expect(cardLink("https://slate.test", boardId, cardId, false)).toBe(
+    `https://slate.test/boards?board=${boardId}&section=gantt&card=${cardId}`,
   );
 });
 

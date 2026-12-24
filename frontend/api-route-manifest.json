@@ -499,6 +499,12 @@
   },
   {
     "adapter": "frontend/src/components/systems/boards/adapters/board-kanban-api.ts",
+    "function": "setKanbanCardTabs",
+    "method": "PATCH",
+    "path": "/api/boards/{param}/cards/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/boards/adapters/board-kanban-api.ts",
     "function": "updateKanbanLabel",
     "method": "PATCH",
     "path": "/api/boards/{param}/labels/{param}"

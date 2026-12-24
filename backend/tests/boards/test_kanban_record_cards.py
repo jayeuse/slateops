@@ -176,7 +176,7 @@ def test_writers_move_and_archive_a_locked_card_and_change_nothing_else(
     assert moved.json()["record"] == {"locked": True}
     _assert_nothing_of(source, moved.text)
     for change in ({"assignee_id": str(reader.id)}, {"due_on": "2026-12-01"},
-                   {"label_ids": []}):
+                   {"label_ids": []}, {"in_gantt": True}):
         refused = api.patch(path, json={"revision": 2, **change})
         assert refused.status_code == 403, change
         assert refused.json()["detail"]["code"] == "record_locked"

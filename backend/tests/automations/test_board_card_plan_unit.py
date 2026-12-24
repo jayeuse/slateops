@@ -201,6 +201,9 @@ def test_plan_and_apply_board_card_creates_objective_card_in_explicit_or_first_s
     assert cards[0].description == "Details"
     assert cards[0].module_id is None
     assert cards[0].record_id is None
+    assert (cards[0].in_kanban, cards[0].in_gantt, cards[0].in_calendar) == (
+        True, True, False,
+    )
     assert placed == [(board.id, explicit_stage.id, None)]
     assert applied.applied_count == 1
     assert applied.summary[0]["detail"]["card_id"] == str(cards[0].id)

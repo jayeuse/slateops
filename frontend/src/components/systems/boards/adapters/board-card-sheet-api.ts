@@ -52,6 +52,9 @@ export type CardFieldChanges = Partial<{
   startOn: string | null;
   dueOn: string | null;
   labelIds: readonly string[];
+  inKanban: boolean;
+  inGantt: boolean;
+  inCalendar: boolean;
 }>;
 
 /** The PATCH body: the revision the edit started from, then the changes. */
@@ -70,6 +73,9 @@ export function cardFieldsBody(
   if (changes.dueOn !== undefined) body.due_on = changes.dueOn || null;
   if (changes.labelIds !== undefined)
     body.label_ids = changes.labelIds.map((id) => uuid.parse(id));
+  if (changes.inKanban !== undefined) body.in_kanban = changes.inKanban;
+  if (changes.inGantt !== undefined) body.in_gantt = changes.inGantt;
+  if (changes.inCalendar !== undefined) body.in_calendar = changes.inCalendar;
   return body;
 }
 

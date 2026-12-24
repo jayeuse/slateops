@@ -24,6 +24,7 @@ export const pricingEventId = "00000000-0000-4000-8000-000000000b03";
 export const quoteEventId = "00000000-0000-4000-8000-000000000b04";
 export const objectiveCardId = "00000000-0000-4000-8000-000000000c01";
 export const lockedCardId = "00000000-0000-4000-8000-000000000c02";
+export const ganttOnlyCardId = "00000000-0000-4000-8000-000000000c03";
 
 const stamp = "2026-10-01T00:00:00Z";
 export const calendarName = "Calendar board announcements";
@@ -185,6 +186,9 @@ function dueCard(
     kind: "objective",
     title: "Update the price list",
     rank: 1,
+    in_kanban: true,
+    in_gantt: true,
+    in_calendar: false,
     assignee_id: null,
     start_on: null,
     due_on: dueOn,
@@ -209,6 +213,8 @@ export type CalendarApiOptions = {
   }) => { date: string } | null;
   sources?: (typeof quotesSourceWire)[];
   sourceFailures?: number;
+  /** Adds a due card in Gantt only, with no stage. */
+  ganttOnlyDue?: boolean;
 };
 
 export async function installCalendarApi(
@@ -226,6 +232,7 @@ export async function installCalendarApi(
     myCalendarWrites: [] as unknown[],
     eventListReads: [] as string[],
     limitRefusal: false,
+    stageReads: 0,
   };
   const board = wireBoard({
     id: calendarBoardId,
@@ -460,6 +467,16 @@ export async function installCalendarApi(
           title: null,
           record: { locked: true },
         }),
+        ...(options.ganttOnlyDue
+          ? [
+              dueCard(ganttOnlyCardId, "2026-11-21", {
+                title: "Plan the quarter",
+                stage_id: null,
+                in_kanban: false,
+                in_gantt: true,
+              }),
+            ]
+          : []),
       ].filter((card) => card.due_on >= from && card.due_on <= to);
       return route.fulfill({
         json: {
@@ -472,7 +489,8 @@ export async function installCalendarApi(
         },
       });
     }
-    if (path === `${prefix}/stages`)
+    if (path === `${prefix}/stages`) {
+      state.stageReads += 1;
       return route.fulfill({
         json: {
           items: [
@@ -492,6 +510,7 @@ export async function installCalendarApi(
           pagination: wirePagination({ limit: 100, count: 1, total: 1 }),
         },
       });
+    }
     return route.fulfill({
       status: 404,
       json: { detail: "Not in this test" },

@@ -220,6 +220,11 @@ def _store(db: Session, row: object) -> None:
         ("dates_reversed", "ck_board_cards_dates"),
         ("second_active_record_card", "uq_board_cards_board_record_active"),
         ("duplicate_active_rank", "uq_board_cards_stage_rank_active"),
+        ("active_kanban_without_stage", "ck_board_cards_kanban_placement"),
+        ("active_kanban_without_rank", "ck_board_cards_kanban_placement"),
+        ("active_card_outside_every_tab", "ck_board_cards_active_tab"),
+        ("calendar_card_without_date", "ck_board_cards_calendar_date"),
+        ("recurring_event_outside_calendar", "ck_board_events_recurring_in_calendar"),
         ("stage_color", "ck_board_stages_color"),
         ("stage_wip_zero", "ck_board_stages_wip_limit"),
         ("duplicate_active_stage_position", "uq_board_stages_board_position_active"),
@@ -236,7 +241,8 @@ def test_kanban_storage_rejects_invalid_rows(
     source = record_source(db)
     rows = _kanban(db, board, source)
     stage, card = rows["stage"], rows["objective"]
-    base = {"org_id": board.org_id, "board_id": board.id, "stage_id": stage.id}
+    base = {"org_id": board.org_id, "board_id": board.id, "stage_id": stage.id,
+            "in_kanban": True}
     other_label = BoardLabel(org_id=other.org_id, board_id=other.id, name="Theirs",
                              color="chart-2", position=0)
     _store(db, other_label)
@@ -259,6 +265,23 @@ def test_kanban_storage_rejects_invalid_rows(
                                                record_id=source.record.id,
                                                module_id=source.module.id),
         "duplicate_active_rank": BoardCard(**base, kind="objective", title="x", rank=1024),
+        "active_kanban_without_stage": BoardCard(
+            org_id=board.org_id, board_id=board.id, kind="objective", title="x",
+            in_kanban=True, rank=9,
+        ),
+        "active_kanban_without_rank": BoardCard(**base, kind="objective", title="x",
+                                                 rank=None),
+        "active_card_outside_every_tab": BoardCard(
+            org_id=board.org_id, board_id=board.id, kind="objective", title="x",
+        ),
+        "calendar_card_without_date": BoardCard(**base, kind="objective", title="x",
+                                                in_calendar=True, rank=9),
+        "recurring_event_outside_calendar": BoardEvent(
+            org_id=board.org_id, board_id=board.id, author_id=member(db).id,
+            title="Weekly review", all_day=True, start_date=date(2026, 11, 2),
+            end_date=date(2026, 11, 2), timezone_name="UTC", recurrence="weekly",
+            repeat_until=date(2026, 11, 16), in_calendar=False,
+        ),
         "stage_color": BoardStage(org_id=board.org_id, board_id=board.id, name="x",
                                   position=5, color="red"),
         "stage_wip_zero": BoardStage(org_id=board.org_id, board_id=board.id, name="x",
