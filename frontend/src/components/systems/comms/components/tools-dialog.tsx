@@ -28,6 +28,7 @@ import {
   MessageReportFields,
   OutboxFields,
   ThreadSettingsFields,
+  revealDetailsHeading,
   type ThreadDraft,
 } from "./tools-conversation-sections";
 import { ModerationFields } from "./tools-moderation-section";
@@ -257,18 +258,37 @@ function LifecycleTools({
     preview: C.Versioned<C.ConfigurationRestorePreview>;
   }>();
   const [historyId, setHistoryId] = useState("");
+  const [historyRevealToken, setHistoryRevealToken] = useState(0);
+  const historyDetailsHeading = useRef<HTMLHeadingElement>(null);
+  const historyRightPane = useRef<HTMLElement>(null);
+  const previewRestoreButton = useRef<HTMLButtonElement>(null);
+  const latestHistoryId = useRef(historyId);
+  const restoreFocus = useRef<"preview" | "previewButton" | "details" | null>(
+    null,
+  );
   const [scheduleId, setScheduleId] = useState("");
+  const observedSchedule = useRef<{
+    id: string;
+    body: string;
+    sendAt: string;
+    timezone: string;
+  } | null>(null);
   const createdSchedule = useRef<string | null>(null);
   const scheduleKey = useRef<string | null>(null);
   const selectedSchedule = resource.data?.schedules.find(
     (row) => row.id === scheduleId,
   );
-  const [creatingSchedule, setCreatingSchedule] = useState(
-    view === "outbox" && !!message,
+  // The conversation closes when the tool opens, so its message is read again.
+  const copying = view === "outbox" && !!messageId;
+  const copy = useCommsRead(
+    `schedule-copy:${conversationId}:${messageId ?? ""}`,
+    async (client, signal) =>
+      (await client.getMessage(conversationId, messageId!, { signal })).data,
+    copying,
   );
-  const [text, setText] = useState(
-    view === "outbox" ? (message?.text ?? "") : "",
-  );
+  const copyStarted = useRef(false);
+  const [creatingSchedule, setCreatingSchedule] = useState(false);
+  const [text, setText] = useState("");
   const [sendAt, setSendAt] = useState("");
   const [originalTime, setOriginalTime] = useState<{
     instant: string;
@@ -292,6 +312,84 @@ function LifecycleTools({
       resource.data.retention.data.policy.message_days === null,
     );
   }, [resource.data?.retention, dirty]);
+  useEffect(() => {
+    if (view !== "history" || !resource.data?.history.length) return;
+    if (resource.data.history.some((row) => row.id === historyId)) return;
+    latestHistoryId.current = resource.data.history[0].id;
+    setHistoryId(resource.data.history[0].id);
+    setRestore(undefined);
+  }, [view, resource.data, historyId]);
+  useEffect(() => {
+    if (!historyRevealToken) return;
+    revealDetailsHeading(historyDetailsHeading.current);
+  }, [historyRevealToken]);
+  useEffect(() => {
+    if (view !== "outbox" || !resource.data || !region || creatingSchedule)
+      return;
+    if (copying && !copyStarted.current) {
+      if (copy.status === "loading") return;
+      copyStarted.current = true;
+      if (copy.data?.state === "live") {
+        setCreatingSchedule(true);
+        setText(copy.data.body);
+        return;
+      }
+      setError("This message could not be copied. It may have been deleted.");
+    }
+    if (selectedSchedule) {
+      createdSchedule.current = null;
+      const seen = {
+        id: selectedSchedule.id,
+        body: selectedSchedule.request.body,
+        sendAt: selectedSchedule.request.send_at,
+        timezone,
+      };
+      const previous = observedSchedule.current;
+      const changed =
+        !previous ||
+        previous.id !== seen.id ||
+        previous.body !== seen.body ||
+        previous.sendAt !== seen.sendAt ||
+        previous.timezone !== seen.timezone;
+      if (!changed) return;
+      observedSchedule.current = seen;
+      if (dirty) return;
+      setText(seen.body);
+      setOriginalTime({ instant: seen.sendAt, timezone });
+      setSendAt(formatDateTimeLocal(seen.sendAt, timezone));
+      setUtcOffset("");
+      return;
+    }
+    observedSchedule.current = null;
+    // A new schedule stays chosen until the refreshed list has its row.
+    if (dirty || (scheduleId && scheduleId === createdSchedule.current)) return;
+    const next =
+      resource.data.schedules.find((row) => row.status === "pending") ??
+      resource.data.schedules[0];
+    if (!next) {
+      setScheduleId("");
+      return;
+    }
+    setScheduleId(next.id);
+    setText(next.request.body);
+    setOriginalTime({ instant: next.request.send_at, timezone });
+    setSendAt(formatDateTimeLocal(next.request.send_at, timezone));
+    setUtcOffset("");
+    setPreview(false);
+  }, [
+    view,
+    resource.data,
+    region,
+    creatingSchedule,
+    dirty,
+    scheduleId,
+    timezone,
+    selectedSchedule,
+    copying,
+    copy.status,
+    copy.data,
+    setError,
+  ]);
   async function action(
     key: string,
     operation: Parameters<typeof run<void>>[1],
@@ -462,9 +560,68 @@ function LifecycleTools({
       disabled={isPending()}
     />
   );
+  const twoPane =
+    view === "moderation" ||
+    view === "outbox" ||
+    view === "retention" ||
+    view === "history";
+  const selectedHistory = resource.data?.history.find(
+    (row) => row.id === historyId,
+  );
+  const activeRestore =
+    restore && selectedHistory && restore.entry.id === selectedHistory.id
+      ? restore
+      : undefined;
+  const saveDisabled = view === "outbox" && !dirty;
+  useEffect(() => {
+    const target = restoreFocus.current;
+    if (!target) return;
+    restoreFocus.current = null;
+    if (target === "preview")
+      historyRightPane.current
+        ?.querySelector<HTMLElement>(
+          '[aria-label="Restoration preview"] [data-slot="card-title"]',
+        )
+        ?.focus();
+    else if (target === "previewButton") previewRestoreButton.current?.focus();
+    else historyDetailsHeading.current?.focus();
+  }, [activeRestore]);
+  const alerts = (error || resource.error || status) && (
+    <div
+      className={
+        twoPane
+          ? "flex shrink-0 flex-col gap-3 px-5 pt-4 sm:px-6"
+          : "flex flex-col gap-3"
+      }
+    >
+      {(error || resource.error) && (
+        <Alert
+          role="alert"
+          variant="destructive"
+          reference={error ? errorFailure?.reference : resource.reference}
+        >
+          {error || "Tool data could not be loaded."}
+          {resource.error && (
+            <Button variant="outline" onClick={resource.reload}>
+              Try again
+            </Button>
+          )}
+        </Alert>
+      )}
+      {status && (
+        <Alert role="status" variant="success">
+          {status}
+        </Alert>
+      )}
+    </div>
+  );
+  const channelNames = Object.fromEntries(
+    channels.map((channel) => [channel.id, channel.name]),
+  );
   return (
     <ConfigurationFrame
       embedded={embedded}
+      scroll={!twoPane}
       className="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       title={titles[view]}
       description={
@@ -480,10 +637,13 @@ function LifecycleTools({
       onClose={onClose}
       dirty={dirty}
       disabled={isPending() || (view === "outbox" && !region)}
+      saveDisabled={saveDisabled}
       disabledReason={
         view === "outbox" && !region
           ? "Wait for your regional settings to load."
-          : undefined
+          : saveDisabled
+            ? "Change the message or time first."
+            : undefined
       }
       onSave={
         view === "report" ||
@@ -495,546 +655,651 @@ function LifecycleTools({
       }
       saveLabel={view === "report" ? "Submit report" : "Save changes"}
     >
-      <FieldGroup className="p-5 sm:p-6">
-        {(error || resource.error) && (
-          <Alert
-            role="alert"
-            variant="destructive"
-            reference={error ? errorFailure?.reference : resource.reference}
-          >
-            {error || "Tool data could not be loaded."}
-            {resource.error && (
-              <Button variant="outline" onClick={resource.reload}>
-                Try again
-              </Button>
+      {twoPane ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain xl:overflow-hidden">
+          {alerts}
+          {!resource.data &&
+            resource.status === "loading" &&
+            view !== "retention" && (
+              <>
+                <span role="status" className="sr-only">
+                  Loading tool
+                </span>
+                {view === "moderation" ? (
+                  <CommsModerationSkeleton
+                    channels={channels}
+                    people={people}
+                    moderationChannel={moderationChannel}
+                    restrictionHours={restrictionHours}
+                  />
+                ) : view === "history" ? (
+                  <CommsHistorySkeleton />
+                ) : (
+                  <CommsOutboxSkeleton />
+                )}
+              </>
             )}
-          </Alert>
-        )}
-        {status && (
-          <Alert role="status" variant="success">
-            {status}
-          </Alert>
-        )}
-        {!resource.data &&
-          resource.status === "loading" &&
-          view !== "thread" &&
-          view !== "report" && (
-            <>
-              <span role="status" className="sr-only">
-                Loading tool
-              </span>
-              {view === "moderation" ? (
-                <CommsModerationSkeleton
-                  channels={channels}
-                  people={people}
-                  moderationChannel={moderationChannel}
-                  restrictionHours={restrictionHours}
-                />
-              ) : view === "retention" ? null : view === "history" ? ( // itself until its read resolves — no placeholder needed. // The retention form renders from local state and disables
-                <CommsHistorySkeleton />
-              ) : view === "outbox" ? (
-                <CommsOutboxSkeleton />
-              ) : (
-                <CommsMessageHistorySkeleton currentMessage={message} />
-              )}
-            </>
-          )}
-        {view === "thread" && (
-          <ThreadSettingsFields
-            thread={thread}
-            meta={meta}
-            setMeta={setMeta}
-            setDirty={setDirty}
-            settings={resource.data?.settings}
-          />
-        )}
-        {view === "report" && (
-          <MessageReportFields
-            messageText={message?.text}
-            reason={reason}
-            setReason={setReason}
-            setDirty={setDirty}
-          />
-        )}
-        {view === "message-history" && resource.data && (
-          <MessageHistoryFields
-            history={resource.data.revisions}
-            currentMessage={message}
-          />
-        )}
-        {view === "history" && resource.data && (
-          <>
-            <ConfigurationHistoryFields
-              history={resource.data.history}
-              names={names}
-            />
-            <ToolAdvanced tool="history">
-              <Choice
-                label="Change to restore"
-                value={historyId}
-                disabled={isPending()}
-                onChange={(event) => {
-                  setHistoryId(event.target.value);
-                  setRestore(undefined);
-                }}
+          {view === "history" && resource.data && (
+            <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+              <section
+                aria-label="Saved changes"
+                data-slot="tool-pane"
+                className="xl:border-border flex min-w-0 flex-col p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
               >
-                <NativeSelectOption value="">
-                  Select a saved change
-                </NativeSelectOption>
-                {resource.data.history.map((entry) => (
-                  <NativeSelectOption key={entry.id} value={entry.id}>
-                    {entry.scope.kind} ·{" "}
-                    {new Date(entry.created_at).toLocaleString()}
-                  </NativeSelectOption>
-                ))}
-              </Choice>
-              {historyId && proofField}
-              <DisabledReason
-                reason={
-                  !historyId
-                    ? "Select a saved change first."
-                    : !proofReady
-                      ? "Enter your current password to preview."
-                      : undefined
-                }
-              >
-                <Button
-                  variant="outline"
-                  disabled={!proofReady || isPending() || !historyId}
-                  onClick={() => {
-                    const entry = resource.data?.history.find(
-                      (row) => row.id === historyId,
-                    );
-                    if (!entry) return;
-                    void action(
-                      `history-preview:${entry.id}`,
-                      async (client, signal) => {
-                        const current = await client.getSettings(entry.scope, {
-                          signal,
-                        });
-                        const preview =
-                          await client.previewConfigurationRestore(
-                            entry.scope,
-                            entry.id,
-                            {
-                              signal,
-                              if_match: current.etag,
-                              password,
-                            },
-                          );
-                        setRestore({ entry, preview });
-                      },
-                    );
+                <ConfigurationHistoryFields
+                  history={resource.data.history}
+                  names={names}
+                  selectedId={historyId}
+                  disabled={isPending()}
+                  onSelect={(entry) => {
+                    latestHistoryId.current = entry.id;
+                    setHistoryId(entry.id);
+                    setRestore(undefined);
+                    setHistoryRevealToken((value) => value + 1);
                   }}
-                >
-                  Preview restoration
-                </Button>
-              </DisabledReason>
-              {restore && (
-                <Card
-                  aria-label="Restoration preview"
-                  className="bg-popover w-full shadow-xs"
-                >
-                  <CardHeader>
-                    <CardTitle>
-                      Restore {restore.entry.scope.kind} settings
-                    </CardTitle>
-                    <CardDescription>
-                      Replaces these settings with the previewed values. Other
-                      settings stay as they are.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-3">
+                />
+              </section>
+              <section
+                ref={historyRightPane}
+                aria-label="Change details"
+                data-slot="tool-pane"
+                className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+              >
+                {!selectedHistory ? (
+                  <p className="text-muted-foreground text-sm">
+                    Select a saved change to inspect its earlier and new values.
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <h3
+                        ref={historyDetailsHeading}
+                        tabIndex={-1}
+                        data-slot="section-title"
+                        className="text-sm font-semibold outline-none"
+                      >
+                        Changed {selectedHistory.scope.kind} settings
+                      </h3>
+                      <p className="text-muted-foreground text-xs">
+                        {new Date(selectedHistory.created_at).toLocaleString()}{" "}
+                        ·{" "}
+                        {names[selectedHistory.actor_id] ??
+                          "Unavailable person"}
+                      </p>
+                    </div>
                     <ConfigurationChanges
-                      before={restore.preview.data.before}
-                      after={restore.preview.data.after}
+                      before={selectedHistory.before}
+                      after={selectedHistory.after}
                       names={names}
                     />
-                    {/* TASK-0061 rules 4 and 6: this restore's own request
-                        is its busy state; another running change and a
-                        missing password are reasons. */}
+                    {proofField}
+                    {!activeRestore ? (
+                      <div className="flex flex-wrap gap-2">
+                        <DisabledReason
+                          reason={
+                            !proofReady
+                              ? "Enter your current password to preview."
+                              : undefined
+                          }
+                        >
+                          <Button
+                            ref={previewRestoreButton}
+                            variant="outline"
+                            disabled={!proofReady || isPending()}
+                            onClick={() => {
+                              const entry = selectedHistory;
+                              void action(
+                                `history-preview:${entry.id}`,
+                                async (client, signal) => {
+                                  const current = await client.getSettings(
+                                    entry.scope,
+                                    { signal },
+                                  );
+                                  const preview =
+                                    await client.previewConfigurationRestore(
+                                      entry.scope,
+                                      entry.id,
+                                      {
+                                        signal,
+                                        if_match: current.etag,
+                                        password,
+                                      },
+                                    );
+                                  if (latestHistoryId.current !== entry.id)
+                                    return;
+                                  restoreFocus.current = "preview";
+                                  setRestore({ entry, preview });
+                                },
+                              );
+                            }}
+                          >
+                            Preview restoration
+                          </Button>
+                        </DisabledReason>
+                      </div>
+                    ) : (
+                      <Card
+                        aria-label="Restoration preview"
+                        className="bg-popover w-full shadow-xs"
+                      >
+                        <CardHeader>
+                          <CardTitle tabIndex={-1} className="outline-none">
+                            Restore {activeRestore.entry.scope.kind} settings
+                          </CardTitle>
+                          <CardDescription>
+                            Replaces these settings with the previewed values.
+                            Other settings stay as they are.
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-3">
+                          <ConfigurationChanges
+                            before={activeRestore.preview.data.before}
+                            after={activeRestore.preview.data.after}
+                            names={names}
+                          />
+                          {/* TASK-0061 rules 4 and 6: this restore's own request
+                              is its busy state; another running change and a
+                              missing password are reasons. */}
+                          <div className="flex flex-wrap gap-2">
+                            <DisabledReason
+                              stable
+                              reason={
+                                isPending(`restore:${activeRestore.entry.id}`)
+                                  ? null
+                                  : isPending()
+                                    ? "Finish the current change first."
+                                    : !proofReady
+                                      ? "Enter your current password to restore."
+                                      : null
+                              }
+                            >
+                              <Button
+                                pending={isPending(
+                                  `restore:${activeRestore.entry.id}`,
+                                )}
+                                pendingLabel="Restoring…"
+                                disabled={!proofReady || isPending()}
+                                onClick={() => {
+                                  const active = activeRestore;
+                                  void action(
+                                    `restore:${active.entry.id}`,
+                                    async (client, signal) => {
+                                      await client.restoreConfiguration(
+                                        active.entry.scope,
+                                        {
+                                          history_id: active.entry.id,
+                                          preview_digest:
+                                            active.preview.data.preview_digest,
+                                        },
+                                        {
+                                          signal,
+                                          if_match: active.preview.etag,
+                                          password,
+                                        },
+                                      );
+                                      restoreFocus.current = "details";
+                                      setRestore(undefined);
+                                    },
+                                    "Configuration restored.",
+                                    () => setRestore(undefined),
+                                  );
+                                }}
+                              >
+                                Confirm restoration
+                              </Button>
+                            </DisabledReason>
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                restoreFocus.current = "previewButton";
+                                setRestore(undefined);
+                              }}
+                            >
+                              Cancel restoration
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </>
+                )}
+              </section>
+            </div>
+          )}
+          {view === "retention" && (
+            <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
+              <section
+                aria-label="Retention policy"
+                data-slot="tool-pane"
+                className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
+              >
+                <h3 data-slot="section-title" className="text-sm font-semibold">
+                  {retentionTarget === "workspace"
+                    ? "This organization's retention"
+                    : `Channel override: #${channels.find((row) => row.id === retentionTarget)?.name}`}
+                </h3>
+                <RetentionPreviewFields
+                  days={days}
+                  setDays={(value) => {
+                    setDays(value);
+                    setDirty(true);
+                    setRetentionPreview(undefined);
+                  }}
+                  previewReason={
+                    !dirty
+                      ? "Change the retention days to preview."
+                      : !proofReady
+                        ? "Enter your current password to preview."
+                        : undefined
+                  }
+                  disabled={
+                    !proofReady || isPending() || !resource.data?.retention
+                  }
+                  inherited={
+                    retentionTarget !== "workspace" && inheritRetention
+                  }
+                  onPreview={() => {
+                    void action("retention-preview", async (client, signal) => {
+                      const current = await client.getRetention(
+                        retentionScope,
+                        {
+                          signal,
+                        },
+                      );
+                      const policy: C.RetentionPolicy =
+                        retentionScope.kind === "workspace"
+                          ? {
+                              scope: retentionScope,
+                              message_days: days,
+                              file_days: fileDays,
+                            }
+                          : {
+                              scope: retentionScope,
+                              message_days: inheritRetention ? null : days,
+                              file_days: inheritFiles ? null : fileDays,
+                            };
+                      const value = await client.previewRetention(policy, {
+                        signal,
+                        if_match: current.etag,
+                        password,
+                      });
+                      setRetentionPreview({
+                        value,
+                        policy,
+                        etag: current.etag,
+                      });
+                    });
+                  }}
+                />
+                <ToolAdvanced tool="retention" count={Number(dirty)}>
+                  <Choice
+                    label="Retention applies to"
+                    value={retentionTarget}
+                    disabled={dirty || isPending()}
+                    onChange={(event) => {
+                      setRetentionTarget(event.target.value);
+                      setRetentionPreview(undefined);
+                    }}
+                  >
+                    <NativeSelectOption value="workspace">
+                      This organization
+                    </NativeSelectOption>
+                    {channels.map((channel) => (
+                      <NativeSelectOption key={channel.id} value={channel.id}>
+                        #{channel.name}
+                      </NativeSelectOption>
+                    ))}
+                  </Choice>
+                  {retentionTarget !== "workspace" && (
+                    <>
+                      <Toggle
+                        label="Inherit organization message retention"
+                        disabled={isPending()}
+                        checked={inheritRetention}
+                        onCheckedChange={(value) => {
+                          setInheritRetention(value);
+                          setDirty(true);
+                          setRetentionPreview(undefined);
+                        }}
+                      />
+                      <Toggle
+                        label="Inherit organization file retention"
+                        disabled={isPending()}
+                        checked={inheritFiles}
+                        onCheckedChange={(value) => {
+                          setInheritFiles(value);
+                          setDirty(true);
+                          setRetentionPreview(undefined);
+                        }}
+                      />
+                    </>
+                  )}
+                  <TextField
+                    label="File retention days (0 keeps everything)"
+                    type="number"
+                    min={0}
+                    className="max-w-[120px]"
+                    value={fileDays}
+                    disabled={
+                      isPending() ||
+                      (retentionTarget !== "workspace" && inheritFiles)
+                    }
+                    onChange={(event) => {
+                      setFileDays(Number(event.target.value));
+                      setDirty(true);
+                      setRetentionPreview(undefined);
+                    }}
+                  />
+                </ToolAdvanced>
+              </section>
+              <section
+                aria-label="What this deletes"
+                data-slot="tool-pane"
+                className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
+              >
+                <h3 data-slot="section-title" className="text-sm font-semibold">
+                  What this deletes
+                </h3>
+                {retentionPreview ? (
+                  <Alert role="status">
+                    {retentionPreview.value.message_count} messages and{" "}
+                    {retentionPreview.value.file_count} files would be affected.
+                  </Alert>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    Preview impact shows the number of messages and files here.
+                    A preview deletes nothing.
+                  </p>
+                )}
+                {dirty && proofField}
+                {retentionPreview && (
+                  <div className="flex flex-wrap gap-2">
                     <DisabledReason
                       stable
                       reason={
-                        isPending(`restore:${restore.entry.id}`)
+                        isPending("retention-save") ||
+                        (proofReady &&
+                          !isPending() &&
+                          !!resource.data?.retention)
                           ? null
                           : isPending()
                             ? "Finish the current change first."
                             : !proofReady
-                              ? "Enter your current password to restore."
-                              : null
+                              ? "Enter your current password to apply."
+                              : "Wait for the retention settings to load."
                       }
                     >
                       <Button
-                        pending={isPending(`restore:${restore.entry.id}`)}
-                        pendingLabel="Restoring…"
-                        disabled={!proofReady || isPending()}
+                        pending={isPending("retention-save")}
+                        pendingLabel="Applying…"
+                        disabled={
+                          !proofReady ||
+                          isPending() ||
+                          !resource.data?.retention
+                        }
                         onClick={() => {
                           void action(
-                            `restore:${restore.entry.id}`,
+                            "retention-save",
                             async (client, signal) => {
-                              await client.restoreConfiguration(
-                                restore.entry.scope,
+                              await client.updateRetention(
                                 {
-                                  history_id: restore.entry.id,
+                                  ...retentionPreview.policy,
                                   preview_digest:
-                                    restore.preview.data.preview_digest,
+                                    retentionPreview.value.preview_digest,
                                 },
                                 {
                                   signal,
-                                  if_match: restore.preview.etag,
+                                  if_match: retentionPreview.etag,
                                   password,
                                 },
                               );
-                              setRestore(undefined);
+                              setRetentionPreview(undefined);
+                              setDirty(false);
                             },
-                            "Configuration restored.",
-                            () => setRestore(undefined),
+                            "Retention policy saved.",
+                            () => setRetentionPreview(undefined),
                           );
                         }}
                       >
-                        Confirm restoration
+                        Apply retention policy
                       </Button>
                     </DisabledReason>
-                    <Button
-                      variant="outline"
-                      onClick={() => setRestore(undefined)}
-                    >
-                      Cancel restoration
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </ToolAdvanced>
-          </>
-        )}
-        {view === "retention" && (
-          <>
-            <p className="text-sm font-semibold">
-              {retentionTarget === "workspace"
-                ? "This organization's retention"
-                : `Channel override: #${channels.find((row) => row.id === retentionTarget)?.name}`}
-            </p>
-            <RetentionPreviewFields
-              days={days}
-              setDays={(value) => {
-                setDays(value);
-                setDirty(true);
-                setRetentionPreview(undefined);
-              }}
-              preview={retentionPreview?.value}
-              proof={dirty ? proofField : undefined}
-              previewReason={
-                !dirty
-                  ? "Change the retention days to preview."
-                  : !proofReady
-                    ? "Enter your current password to preview."
-                    : undefined
-              }
-              disabled={!proofReady || isPending() || !resource.data?.retention}
-              applying={isPending("retention-save")}
-              applyReason={
-                isPending()
-                  ? "Finish the current change first."
-                  : !proofReady
-                    ? "Enter your current password to apply."
-                    : "Wait for the retention settings to load."
-              }
-              inherited={retentionTarget !== "workspace" && inheritRetention}
-              onPreview={() => {
-                void action("retention-preview", async (client, signal) => {
-                  const current = await client.getRetention(retentionScope, {
-                    signal,
-                  });
-                  const policy: C.RetentionPolicy =
-                    retentionScope.kind === "workspace"
-                      ? {
-                          scope: retentionScope,
-                          message_days: days,
-                          file_days: fileDays,
-                        }
-                      : {
-                          scope: retentionScope,
-                          message_days: inheritRetention ? null : days,
-                          file_days: inheritFiles ? null : fileDays,
-                        };
-                  const value = await client.previewRetention(policy, {
-                    signal,
-                    if_match: current.etag,
-                    password,
-                  });
-                  setRetentionPreview({ value, policy, etag: current.etag });
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+          {view === "outbox" && resource.data && (
+            <OutboxFields
+              schedules={resource.data.schedules}
+              selectedSchedule={selectedSchedule}
+              creatingSchedule={creatingSchedule}
+              channelNames={channelNames}
+              onSelectSchedule={(schedule) => {
+                setScheduleId(schedule.id);
+                setCreatingSchedule(false);
+                setText(schedule.request.body);
+                setOriginalTime({
+                  instant: schedule.request.send_at,
+                  timezone,
                 });
+                setSendAt(
+                  formatDateTimeLocal(schedule.request.send_at, timezone),
+                );
+                setUtcOffset("");
+                setPreview(false);
+                setDirty(false);
               }}
-              onApply={() => {
-                if (!retentionPreview) return;
+              text={text}
+              setText={setText}
+              sendAt={sendAt}
+              setSendAt={setSendAt}
+              timeUnchanged={timeUnchanged}
+              utcOffset={utcOffset}
+              setUtcOffset={setUtcOffset}
+              dirty={dirty}
+              setDirty={setDirty}
+              preview={preview}
+              setPreview={setPreview}
+              sendingNow={
+                !!selectedSchedule &&
+                isPending(`send-now:${selectedSchedule.id}`)
+              }
+              onSendNow={() => {
+                if (!selectedSchedule) return;
                 void action(
-                  "retention-save",
+                  `send-now:${selectedSchedule.id}`,
                   async (client, signal) => {
-                    await client.updateRetention(
-                      {
-                        ...retentionPreview.policy,
-                        preview_digest: retentionPreview.value.preview_digest,
-                      },
+                    const current = await client.getSchedule(
+                      selectedSchedule.id,
+                      { signal },
+                    );
+                    const result = await client.sendScheduleNow(
+                      current.data.id,
                       {
                         signal,
-                        if_match: retentionPreview.etag,
-                        password,
+                        if_match: current.etag,
                       },
                     );
-                    setRetentionPreview(undefined);
-                    setDirty(false);
+                    if (result.status !== "succeeded")
+                      throw new Error("Scheduled message did not send");
                   },
-                  "Retention policy saved.",
-                  () => setRetentionPreview(undefined),
+                  "Scheduled message sent.",
+                );
+              }}
+              onCancelSchedule={(id) => {
+                void action(
+                  `cancel:${id}`,
+                  async (client, signal) => {
+                    const current = await client.getSchedule(id, { signal });
+                    await client.cancelSchedule(id, {
+                      signal,
+                      if_match: current.etag,
+                    });
+                  },
+                  "Scheduled message cancelled.",
                 );
               }}
             />
-            <ToolAdvanced tool="retention" count={Number(dirty)}>
-              <Choice
-                label="Retention applies to"
-                value={retentionTarget}
-                disabled={dirty || isPending()}
-                onChange={(event) => {
-                  setRetentionTarget(event.target.value);
-                  setRetentionPreview(undefined);
-                }}
-              >
-                <NativeSelectOption value="workspace">
-                  This organization
-                </NativeSelectOption>
-                {channels.map((channel) => (
-                  <NativeSelectOption key={channel.id} value={channel.id}>
-                    #{channel.name}
-                  </NativeSelectOption>
-                ))}
-              </Choice>
-              {retentionTarget !== "workspace" && (
-                <>
-                  <Toggle
-                    label="Inherit organization message retention"
-                    disabled={isPending()}
-                    checked={inheritRetention}
-                    onCheckedChange={(value) => {
-                      setInheritRetention(value);
-                      setDirty(true);
-                      setRetentionPreview(undefined);
-                    }}
-                  />
-                  <Toggle
-                    label="Inherit organization file retention"
-                    disabled={isPending()}
-                    checked={inheritFiles}
-                    onCheckedChange={(value) => {
-                      setInheritFiles(value);
-                      setDirty(true);
-                      setRetentionPreview(undefined);
-                    }}
-                  />
-                </>
-              )}
-              <TextField
-                label="File retention days (0 keeps everything)"
-                type="number"
-                min={0}
-                value={fileDays}
-                disabled={
-                  isPending() ||
-                  (retentionTarget !== "workspace" && inheritFiles)
-                }
-                onChange={(event) => {
-                  setFileDays(Number(event.target.value));
-                  setDirty(true);
-                  setRetentionPreview(undefined);
-                }}
-              />
-            </ToolAdvanced>
-          </>
-        )}
-        {view === "outbox" && resource.data && (
-          <OutboxFields
-            schedules={resource.data.schedules}
-            selectedSchedule={selectedSchedule}
-            creatingSchedule={creatingSchedule}
-            onSelectSchedule={(schedule) => {
-              setScheduleId(schedule.id);
-              setCreatingSchedule(false);
-              setText(schedule.request.body);
-              setOriginalTime({ instant: schedule.request.send_at, timezone });
-              setSendAt(
-                formatDateTimeLocal(schedule.request.send_at, timezone),
-              );
-              setUtcOffset("");
-              setPreview(false);
-              setDirty(false);
-            }}
-            text={text}
-            setText={setText}
-            sendAt={sendAt}
-            setSendAt={setSendAt}
-            timeUnchanged={timeUnchanged}
-            utcOffset={utcOffset}
-            setUtcOffset={setUtcOffset}
-            dirty={dirty}
-            setDirty={setDirty}
-            preview={preview}
-            setPreview={setPreview}
-            sendingNow={
-              !!selectedSchedule && isPending(`send-now:${selectedSchedule.id}`)
-            }
-            onSendNow={() => {
-              if (!selectedSchedule) return;
-              void action(
-                `send-now:${selectedSchedule.id}`,
-                async (client, signal) => {
-                  const current = await client.getSchedule(
-                    selectedSchedule.id,
-                    { signal },
-                  );
-                  const result = await client.sendScheduleNow(current.data.id, {
-                    signal,
-                    if_match: current.etag,
-                  });
-                  if (result.status !== "succeeded")
-                    throw new Error("Scheduled message did not send");
-                },
-                "Scheduled message sent.",
-              );
-            }}
-            onCancelSchedule={(id) => {
-              void action(
-                `cancel:${id}`,
-                async (client, signal) => {
-                  const current = await client.getSchedule(id, { signal });
-                  await client.cancelSchedule(id, {
-                    signal,
-                    if_match: current.etag,
-                  });
-                },
-                "Scheduled message cancelled.",
-              );
-            }}
-          />
-        )}
-        {view === "moderation" && resource.data && (
-          <ModerationFields
-            key={moderationChannel}
-            channels={channels}
-            people={people}
-            messages={[
-              ...messages,
-              ...threads.flatMap((thread) => thread.replies),
-            ]}
-            reports={resource.data.reports}
-            removed={resource.data.removed}
-            settings={resource.data.settings}
-            moderationChannel={moderationChannel}
-            setModerationChannel={setModerationChannel}
-            restrictedId={restrictedId}
-            setRestrictedId={setRestrictedId}
-            restrictionHours={restrictionHours}
-            setRestrictionHours={setRestrictionHours}
-            pending={isPending()}
-            updateModeration={(operation, seconds) => {
-              void action(
-                `moderation:${moderationChannel}`,
-                async (client, signal) => {
-                  const scope = {
-                    kind: "channel",
-                    id: moderationChannel,
-                  } as const;
-                  const current = await client.getSettings(scope, { signal });
-                  if (operation === "slow")
-                    await client.updateSettings(
-                      scope,
-                      { slow_mode_seconds: seconds ?? 0 },
+          )}
+          {view === "moderation" && resource.data && (
+            <ModerationFields
+              key={moderationChannel}
+              channels={channels}
+              people={people}
+              messages={[
+                ...messages,
+                ...threads.flatMap((thread) => thread.replies),
+              ]}
+              reports={resource.data.reports}
+              removed={resource.data.removed}
+              settings={resource.data.settings}
+              moderationChannel={moderationChannel}
+              setModerationChannel={setModerationChannel}
+              restrictedId={restrictedId}
+              setRestrictedId={setRestrictedId}
+              restrictionHours={restrictionHours}
+              setRestrictionHours={setRestrictionHours}
+              pending={isPending()}
+              updateModeration={(operation, seconds) => {
+                void action(
+                  `moderation:${moderationChannel}`,
+                  async (client, signal) => {
+                    const scope = {
+                      kind: "channel",
+                      id: moderationChannel,
+                    } as const;
+                    const current = await client.getSettings(scope, { signal });
+                    if (operation === "slow")
+                      await client.updateSettings(
+                        scope,
+                        { slow_mode_seconds: seconds ?? 0 },
+                        { signal, if_match: current.etag },
+                      );
+                    else if (operation === "lock")
+                      await client.updateSettings(
+                        scope,
+                        { locked: !current.data.effective.locked },
+                        { signal, if_match: current.etag },
+                      );
+                    else
+                      await client.setPostingRestrictions(
+                        moderationChannel,
+                        {
+                          user_ids:
+                            operation === "clear"
+                              ? []
+                              : [
+                                  ...new Set([
+                                    ...current.data.effective
+                                      .restricted_person_ids,
+                                    restrictedId,
+                                  ]),
+                                ],
+                          until:
+                            operation === "clear"
+                              ? null
+                              : new Date(
+                                  Date.now() + restrictionHours * 3600000,
+                                ).toISOString(),
+                        },
+                        { signal, if_match: current.etag },
+                      );
+                  },
+                  "Moderation settings saved.",
+                );
+              }}
+              resolveReport={(id) => {
+                void action(
+                  `resolve-report:${id}`,
+                  async (client, signal) => {
+                    const current = await client.getReport(id, { signal });
+                    await client.resolveReport(id, {
+                      signal,
+                      if_match: current.etag,
+                    });
+                  },
+                  "Report resolved.",
+                );
+              }}
+              removeReportedMessage={(report) => {
+                void action(
+                  `remove:${report.message_id}`,
+                  async (client, signal) => {
+                    const current = await client.getMessage(
+                      report.conversation_id,
+                      report.message_id,
+                      { signal },
+                    );
+                    await client.removeMessage(
+                      report.conversation_id,
+                      report.message_id,
                       { signal, if_match: current.etag },
                     );
-                  else if (operation === "lock")
-                    await client.updateSettings(
-                      scope,
-                      { locked: !current.data.effective.locked },
+                  },
+                  "Message removed and kept recoverable.",
+                );
+              }}
+              restoreMessage={(message) => {
+                void action(
+                  `restore:${message.id}`,
+                  async (client, signal) => {
+                    const current = await client.getMessage(
+                      message.conversation_id,
+                      message.id,
+                      { signal },
+                    );
+                    await client.restoreMessage(
+                      message.conversation_id,
+                      message.id,
                       { signal, if_match: current.etag },
                     );
-                  else
-                    await client.setPostingRestrictions(
-                      moderationChannel,
-                      {
-                        user_ids:
-                          operation === "clear"
-                            ? []
-                            : [
-                                ...new Set([
-                                  ...current.data.effective
-                                    .restricted_person_ids,
-                                  restrictedId,
-                                ]),
-                              ],
-                        until:
-                          operation === "clear"
-                            ? null
-                            : new Date(
-                                Date.now() + restrictionHours * 3600000,
-                              ).toISOString(),
-                      },
-                      { signal, if_match: current.etag },
-                    );
-                },
-                "Moderation settings saved.",
-              );
-            }}
-            resolveReport={(id) => {
-              void action(
-                `resolve-report:${id}`,
-                async (client, signal) => {
-                  const current = await client.getReport(id, { signal });
-                  await client.resolveReport(id, {
-                    signal,
-                    if_match: current.etag,
-                  });
-                },
-                "Report resolved.",
-              );
-            }}
-            removeReportedMessage={(report) => {
-              void action(
-                `remove:${report.message_id}`,
-                async (client, signal) => {
-                  const current = await client.getMessage(
-                    report.conversation_id,
-                    report.message_id,
-                    { signal },
-                  );
-                  await client.removeMessage(
-                    report.conversation_id,
-                    report.message_id,
-                    { signal, if_match: current.etag },
-                  );
-                },
-                "Message removed and kept recoverable.",
-              );
-            }}
-            restoreMessage={(message) => {
-              void action(
-                `restore:${message.id}`,
-                async (client, signal) => {
-                  const current = await client.getMessage(
-                    message.conversation_id,
-                    message.id,
-                    { signal },
-                  );
-                  await client.restoreMessage(
-                    message.conversation_id,
-                    message.id,
-                    { signal, if_match: current.etag },
-                  );
-                },
-                "Message restored.",
-              );
-            }}
-          />
-        )}
-      </FieldGroup>
+                  },
+                  "Message restored.",
+                );
+              }}
+            />
+          )}
+        </div>
+      ) : (
+        <FieldGroup className="p-5 sm:p-6">
+          {alerts}
+          {!resource.data &&
+            resource.status === "loading" &&
+            view !== "thread" &&
+            view !== "report" && (
+              <>
+                <span role="status" className="sr-only">
+                  Loading tool
+                </span>
+                <CommsMessageHistorySkeleton currentMessage={message} />
+              </>
+            )}
+          {view === "thread" && (
+            <ThreadSettingsFields
+              thread={thread}
+              meta={meta}
+              setMeta={setMeta}
+              setDirty={setDirty}
+              settings={resource.data?.settings}
+            />
+          )}
+          {view === "report" && (
+            <MessageReportFields
+              messageText={message?.text}
+              reason={reason}
+              setReason={setReason}
+              setDirty={setDirty}
+            />
+          )}
+          {view === "message-history" && resource.data && (
+            <MessageHistoryFields
+              history={resource.data.revisions}
+              currentMessage={message}
+            />
+          )}
+        </FieldGroup>
+      )}
     </ConfigurationFrame>
   );
 }

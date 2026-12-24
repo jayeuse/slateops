@@ -334,6 +334,7 @@ function CommsScreen({
             embedded={{ registerGuard }}
             opener={dialogs.toolOpener}
             channelId={navigation.selected || undefined}
+            messageId={navigation.messageId || undefined}
             onClose={navigation.closeTool}
           />
         ) : undefined

@@ -568,10 +568,14 @@ for (const width of widths)
                 exact: true,
               }),
             ).toBeVisible();
+            const hasAdvanced =
+              id === "retention" || id === "export" || id === "templates";
             const toggle = tool.getByRole("button", {
               name: /Advanced settings/,
             });
-            await expect(toggle).toHaveAttribute("aria-expanded", "false");
+            if (hasAdvanced)
+              await expect(toggle).toHaveAttribute("aria-expanded", "false");
+            else await expect(toggle).toHaveCount(0);
             if (id === "moderation")
               await expect(
                 tool.getByText("Review dispatch wording", { exact: true }),
@@ -592,26 +596,40 @@ for (const width of widths)
               await tool
                 .getByLabel("Template", { exact: true })
                 .selectOption({ label: "Dispatch defaults" });
-            if (id === "history")
-              await tool
-                .getByRole("button", { name: "Before and after", exact: true })
-                .first()
-                .click();
+            if (id === "history") {
+              await tool.locator("button[aria-pressed]").first().click();
+              await expect(
+                tool.getByRole("button", {
+                  name: "Before and after",
+                  exact: true,
+                }),
+              ).toHaveCount(0);
+            }
             await capture(
               `tool-${id}-closed`,
               `Open ${title} through OpenComms > Admin tools; common task ready`,
             );
-            await toggle.click();
-            await expect(toggle).toHaveAttribute("aria-expanded", "true");
-            await toggle.evaluate((node) =>
-              node.scrollIntoView({ block: "start" }),
-            );
-            await capture(
-              `tool-${id}-open`,
-              `Expand ${title} Advanced; no destructive or server-side action`,
-            );
+            if (hasAdvanced) {
+              await toggle.click();
+              await expect(toggle).toHaveAttribute("aria-expanded", "true");
+              await toggle.evaluate((node) =>
+                node.scrollIntoView({ block: "start" }),
+              );
+              await capture(
+                `tool-${id}-open`,
+                `Expand ${title} Advanced; no destructive or server-side action`,
+              );
+            }
           }
-          expect(captures).toHaveLength(section === "core" ? 7 : 2);
+          expect(captures).toHaveLength(
+            section === "core"
+              ? 7
+              : section === "retention" ||
+                  section === "export" ||
+                  section === "templates"
+                ? 2
+                : 1,
+          );
           expect(pageErrors).toEqual([]);
           expect(
             consoleMessages.filter((message) => message.type === "error"),

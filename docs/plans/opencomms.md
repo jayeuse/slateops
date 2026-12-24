@@ -33,7 +33,7 @@ Code and tests cite these slice IDs. S00 Setup: base and Alembic head recorded; 
 | D15 | A small safe message renderer, with no new dependency and no raw HTML. |
 | D16 | Search covers OpenComms only: who, what, when, where, `has` and `is`. |
 | D17 | Retention per organization, keep forever by default, with channel overrides and file retention. Only org admins set it, with a fresh password and an impact preview. Batched individual ORM deletes through `AuditSession`. No legal hold. |
-| D18 | Admin tools are one surface; each tool opens on its common task. |
+| D18 | Admin tools are one surface; each tool opens on its common task. From 1280px a tool has two panes, the list or form on the left and its result on the right; below that they stack. Moderation, Scheduled messages and Settings history show all their controls, with no "Advanced settings"; choosing a history row shows its change at once. Retention, Export messages and Channel templates keep "Advanced settings" closed on the left. |
 | D19 | Limits: 20 sends per 10 seconds per user per organization; body at most 4,000 characters; at most 10 attachments of 10 MiB each; group messages of 3 to 50 people. |
 | D20 | Capacity target 300 concurrent users per installation, with one SSE stream and one Realtime socket per browser and organization (leader tab). Below 200 with correct delivery is a defect; 200 to 300 is a known issue. Levers, changed only with measurements and a SEC-R6 note: Realtime tenant limits (`max_concurrent_users` up to 500; channels per client 100), SSE hub caps, `SERVER_MAX_CONCURRENCY`, database pool size. |
 | D21 | Sample executors land in the same commit as each frontend-called route. |
