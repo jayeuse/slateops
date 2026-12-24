@@ -986,12 +986,17 @@ function LoadedCommsSettingsDialog({
     visibleKeys(sectionKeys).some((key) => key !== "dmRule");
   const matchingCapabilities =
     !personal &&
-    capabilitySchema.options.some((key) =>
-      PERMISSION_LABELS[key].toLowerCase().includes(search),
+    capabilitySchema.options.some(
+      (key) =>
+        PERMISSION_LABELS[key].toLowerCase().includes(search) &&
+        (!modifiedOnly ||
+          Object.hasOwn(draft.capabilities.everyone, key) ||
+          draft.capabilities.group_grants.some(
+            (grant) => grant.capability === key,
+          )),
     );
   const hasAdvancedContent = search
     ? personal ||
-      section === "permissions" ||
       visibleKeys(advancedKeys).length > 0 ||
       hasWorkspaceLocks ||
       matchingCapabilities
@@ -1033,7 +1038,7 @@ function LoadedCommsSettingsDialog({
         />
       )}
       {!personal &&
-        (section === "permissions" || search) &&
+        (search ? matchingCapabilities : section === "permissions") &&
         capabilities(search)}
       {!search && !personal && section === "overview" && overviewAdvanced}
     </>
