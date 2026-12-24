@@ -3525,7 +3525,7 @@ export default function ServerBackedViewsWorkspace({
       <div className="flex min-w-0 items-center gap-2">
         <label
           htmlFor="openview-saved-view"
-          className="text-muted-foreground shrink-0 text-sm max-sm:sr-only"
+          className="text-muted-foreground shrink-0 text-sm max-md:sr-only"
         >
           View
         </label>
@@ -3548,13 +3548,13 @@ export default function ServerBackedViewsWorkspace({
             ))}
         </Select>
       </div>
-      {/* On a phone Export moves into the view menu, so the header keeps
+      {/* Below 768px Export moves into the view menu, so the header keeps
           the view, the menu and the primary on one line. */}
       <Button
         ref={exportButtonRef}
         type="button"
         variant="outline"
-        className="max-sm:hidden"
+        className="max-md:hidden"
         disabled={!canExport}
         onClick={openExport}
       >
@@ -3577,7 +3577,7 @@ export default function ServerBackedViewsWorkspace({
         <DropdownMenuContent align="end" className="slim-ui min-w-56">
           <DropdownMenuGroup>
             <DropdownMenuItem
-              className="sm:hidden"
+              className="md:hidden"
               disabled={!canExport}
               onClick={openExport}
             >
@@ -3797,7 +3797,16 @@ export default function ServerBackedViewsWorkspace({
     identity.data?.role === "admin" && identity.data.id === verifiedUserId;
   return (
     <div className="openview-ui slim-ui flex min-h-0 min-w-0 flex-col xl:flex-1">
-      <div className="mb-3 grid min-w-0 shrink-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+      <div
+        className={cn(
+          "mb-3 grid min-w-0 shrink-0 gap-x-4 gap-y-3 sm:items-start",
+          // A name keeps its longest word clear of the actions; the loading
+          // bar is wider than most names and may shrink.
+          moduleName
+            ? "sm:grid-cols-[minmax(min-content,1fr)_auto]"
+            : "sm:grid-cols-[minmax(0,1fr)_auto]",
+        )}
+      >
         <div className="order-1 min-w-0 sm:col-start-1 sm:row-start-1">
           <PageHeader
             title={moduleName ?? "Records"}
@@ -3812,7 +3821,9 @@ export default function ServerBackedViewsWorkspace({
             {headerActions}
           </div>
         )}
-        <div className="order-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:order-3 sm:col-span-2 sm:row-start-2 xl:flex-nowrap">
+        {/* Zero width with a full minimum: the tabs never widen the title's
+            column, which would push the actions onto a second line. */}
+        <div className="order-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:order-3 sm:col-span-2 sm:row-start-2 sm:w-0 sm:min-w-full xl:flex-nowrap">
           {pageSwitch ??
             (headerPends ? (
               <ModulePageSwitchSkeleton
