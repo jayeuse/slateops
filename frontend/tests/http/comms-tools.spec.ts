@@ -824,6 +824,9 @@ test("all six main admin tools split into two scrolling panes on desktop", async
   for (const name of mainAdminTools) {
     await page.goto("/comms");
     const tool = await openTool(page, name);
+    await expect(tool.getByText("Loading tool", { exact: true })).toHaveCount(
+      0,
+    );
     const panes = await tool
       .locator('[data-slot="tool-pane"]')
       .evaluateAll((elements) =>
@@ -882,6 +885,9 @@ for (const viewport of [
     for (const name of mainAdminTools) {
       await page.goto("/comms");
       const tool = await openTool(page, name);
+      await expect(tool.getByText("Loading tool", { exact: true })).toHaveCount(
+        0,
+      );
       const panes = await tool
         .locator('[data-slot="tool-pane"]')
         .evaluateAll((elements) =>
@@ -1520,6 +1526,58 @@ test("a scheduled message without edits follows the reloaded text while a draft 
   await expect(save).toBeEnabled();
 });
 
+test("a new schedule stays selected while the list still has only the older ones", async ({
+  page,
+}) => {
+  await seedTools(page);
+  await page.goto("/comms");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("Copy me for later");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const sent = page
+    .getByRole("article")
+    .filter({ hasText: "Copy me for later" });
+  await sent.hover();
+  await sent.getByRole("button", { name: /^Message actions: / }).click();
+  await page
+    .getByRole("menuitem", { name: "Schedule a copy", exact: true })
+    .click();
+  const tool = page.getByRole("region", {
+    name: "Scheduled messages",
+    exact: true,
+  });
+  const message = tool.getByLabel("Scheduled message", { exact: true });
+  await expect(message).toHaveValue("Copy me for later");
+  await expect(
+    tool.getByRole("button", { name: /Deliver scheduled update/ }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(message).toHaveValue("Copy me for later");
+  await tool
+    .getByLabel("Scheduled time", { exact: true })
+    .fill("2099-12-02T09:00");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/comms/scheduled-messages?*", async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.fallback();
+  });
+  await tool.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(
+    tool.getByText("Scheduled message saved.", { exact: true }),
+  ).toBeVisible();
+  release();
+  const created = tool.getByRole("button", { name: /Copy me for later/ });
+  await expect(created).toHaveAttribute("aria-pressed", "true");
+  await expect(message).toHaveValue("Copy me for later");
+  await expect(page).toHaveURL(/[?&]message=/);
+  // From the menu, the tool starts from the list again, not from a copy.
+  await openTool(page, "Moderation");
+  await expect(page).not.toHaveURL(/[?&]message=/);
+  await openTool(page, "Scheduled messages");
+  await expect(message).toHaveValue("Deliver scheduled update");
+});
+
 test("settings history moves focus to the preview heading, back to preview, and to the details heading", async ({
   page,
 }) => {
@@ -1582,6 +1640,9 @@ test("each admin tool pane is a named section and the history and retention list
   for (const name of mainAdminTools) {
     await page.goto("/comms");
     const tool = await openTool(page, name);
+    await expect(tool.getByText("Loading tool", { exact: true })).toHaveCount(
+      0,
+    );
     const panes = await tool
       .locator('[data-slot="tool-pane"]')
       .evaluateAll((elements) =>

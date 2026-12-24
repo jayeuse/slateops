@@ -92,6 +92,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- "Schedule a copy" in OpenComms opens with the text of the message again. (#207)
 - On a tablet or a small window, a module's title no longer covers the view menu beside it. (#204)
 - The header of the records table and of the Access tables stays on top of the rows while you scroll. (#196)
 - Manage > Organization no longer causes a page error while its preview loads. (#196)

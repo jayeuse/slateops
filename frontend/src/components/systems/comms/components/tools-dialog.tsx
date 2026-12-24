@@ -278,12 +278,17 @@ function LifecycleTools({
   const selectedSchedule = resource.data?.schedules.find(
     (row) => row.id === scheduleId,
   );
-  const [creatingSchedule, setCreatingSchedule] = useState(
-    view === "outbox" && !!message,
+  // The conversation closes when the tool opens, so its message is read again.
+  const copying = view === "outbox" && !!messageId;
+  const copy = useCommsRead(
+    `schedule-copy:${conversationId}:${messageId ?? ""}`,
+    async (client, signal) =>
+      (await client.getMessage(conversationId, messageId!, { signal })).data,
+    copying,
   );
-  const [text, setText] = useState(
-    view === "outbox" ? (message?.text ?? "") : "",
-  );
+  const copyStarted = useRef(false);
+  const [creatingSchedule, setCreatingSchedule] = useState(false);
+  const [text, setText] = useState("");
   const [sendAt, setSendAt] = useState("");
   const [originalTime, setOriginalTime] = useState<{
     instant: string;
@@ -321,7 +326,18 @@ function LifecycleTools({
   useEffect(() => {
     if (view !== "outbox" || !resource.data || !region || creatingSchedule)
       return;
+    if (copying && !copyStarted.current) {
+      if (copy.status === "loading") return;
+      copyStarted.current = true;
+      if (copy.data?.state === "live") {
+        setCreatingSchedule(true);
+        setText(copy.data.body);
+        return;
+      }
+      setError("This message could not be copied. It may have been deleted.");
+    }
     if (selectedSchedule) {
+      createdSchedule.current = null;
       const seen = {
         id: selectedSchedule.id,
         body: selectedSchedule.request.body,
@@ -345,7 +361,8 @@ function LifecycleTools({
       return;
     }
     observedSchedule.current = null;
-    if (dirty) return;
+    // A new schedule stays chosen until the refreshed list has its row.
+    if (dirty || (scheduleId && scheduleId === createdSchedule.current)) return;
     const next =
       resource.data.schedules.find((row) => row.status === "pending") ??
       resource.data.schedules[0];
@@ -368,6 +385,10 @@ function LifecycleTools({
     scheduleId,
     timezone,
     selectedSchedule,
+    copying,
+    copy.status,
+    copy.data,
+    setError,
   ]);
   async function action(
     key: string,
