@@ -1,6 +1,6 @@
 # Backend Guide
 
-FastAPI application data API: Python 3.12, synchronous SQLAlchemy 2 + Alembic, and Supabase Auth identity mapped to Slate Operations profiles and revocable sessions. Run commands from `backend/` (`uv run ...`); the project is not installed as a package. Global rules are in `../AGENTS.md`; deeper architecture is in `../docs/architecture/README.md`.
+FastAPI application data API: Python 3.12 syntax (it runs on 3.12 to 3.14; CI and the server image use 3.14), synchronous SQLAlchemy 2 + Alembic, and Supabase Auth identity mapped to Slate Operations profiles and revocable sessions. Run commands from `backend/` (`uv run ...`); the project is not installed as a package. Global rules are in `../AGENTS.md`; deeper architecture is in `../docs/architecture/README.md`.
 
 Keep the synchronous stack: plain `sqlalchemy.orm.Session` from `get_db`, `create_engine`, and `db.commit()` in routes/services. Do not introduce async SQLAlchemy, keyset pagination beyond D4 and D1, or per-organization schemas without an explicit decision.
 

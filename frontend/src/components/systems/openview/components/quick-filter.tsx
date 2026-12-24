@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { pillOptionHeightClass } from "@/components/ui/pill";
+import { PillLabel } from "@/components/ui/pill-label";
 import { queryOpenViewAggregates } from "../adapters/analytics-api";
 import { openViewKeys } from "../adapters/openview-queries";
 import type {
@@ -185,7 +186,7 @@ export function QuickFilter({
             }
           >
             {chosenMore ? <SegmentedPill /> : null}
-            {chosenMore ? chosenMore.label : "More"}
+            <PillLabel>{chosenMore ? chosenMore.label : "More"}</PillLabel>
             <ChevronDown aria-hidden="true" className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="slim-ui">
