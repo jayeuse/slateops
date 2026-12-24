@@ -193,9 +193,51 @@ test("a refused Kanban write says what happened in plain words", async () => {
       new ApiError(409, "x", { code: "record_card_exists" }, undefined),
     ),
   ).toBe("This record already has a card on this board.");
+  expect(
+    kanbanErrorMessage(
+      new ApiError(
+        409,
+        "x",
+        {
+          code: "calendar_date_required",
+          message: "Remove this item from Calendar before clearing its dates.",
+        },
+        undefined,
+      ),
+    ),
+  ).toBe("Remove this item from Calendar before clearing its dates.");
+  expect(
+    kanbanErrorMessage(
+      new ApiError(409, "x", { code: "calendar_date_required" }, undefined),
+    ),
+  ).toBe("Add a start or due date before syncing to Calendar.");
   expect(kanbanErrorMessage(new ApiError(500, "Traceback ..."))).toBe(
     "The change was not saved. Try again.",
   );
+});
+
+test("listBoardCards passes calendar tab, exclude_in_calendar, and date window filters", async () => {
+  const mock = installFetch(() =>
+    Response.json({ items: [], pagination: page(0, 0, 0) }),
+  );
+  try {
+    await listBoardCards(boardId, {
+      tab: "calendar",
+      windowStart: "2026-11-01",
+      windowEnd: "2026-11-30",
+    });
+    await listBoardCards(boardId, {
+      dueFrom: "2026-11-01",
+      dueTo: "2026-11-30",
+      excludeInCalendar: true,
+    });
+    expect(mock.requests.map(({ input }) => String(input))).toEqual([
+      `/api/boards/${boardId}/cards?tab=calendar&window_start=2026-11-01&window_end=2026-11-30&limit=100&offset=0`,
+      `/api/boards/${boardId}/cards?due_from=2026-11-01&due_to=2026-11-30&exclude_in_calendar=true&limit=100&offset=0`,
+    ]);
+  } finally {
+    mock.restore();
+  }
 });
 
 test("a stage archive names where its cards go; a record card names its record and dates", async () => {

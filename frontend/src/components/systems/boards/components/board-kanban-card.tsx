@@ -388,24 +388,36 @@ function CardMenu({
               <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
                 Sync
               </DropdownMenuLabel>
-              {missing.map((target) => (
-                <DropdownMenuItem
-                  key={target}
-                  disabled={locked}
-                  onClick={() =>
-                    onSync(
-                      card,
-                      target === "kanban"
-                        ? { inKanban: true }
-                        : target === "gantt"
-                          ? { inGantt: true }
-                          : { inCalendar: true },
-                    )
-                  }
-                >
-                  Sync to {CARD_TAB_NAMES[target]}
-                </DropdownMenuItem>
-              ))}
+              {missing.map((target) => {
+                const undated =
+                  target === "calendar" && !card.startOn && !card.dueOn;
+                return (
+                  <DropdownMenuItem
+                    key={target}
+                    disabled={locked || undated}
+                    onClick={() =>
+                      onSync(
+                        card,
+                        target === "kanban"
+                          ? { inKanban: true }
+                          : target === "gantt"
+                            ? { inGantt: true }
+                            : { inCalendar: true },
+                      )
+                    }
+                  >
+                    Sync to {CARD_TAB_NAMES[target]}
+                  </DropdownMenuItem>
+                );
+              })}
+              {!locked &&
+              missing.includes("calendar") &&
+              !card.startOn &&
+              !card.dueOn ? (
+                <p className="text-muted-foreground max-w-60 px-2 py-1 text-xs">
+                  Add a start or due date before syncing to Calendar.
+                </p>
+              ) : null}
             </DropdownMenuGroup>
           </>
         ) : null}

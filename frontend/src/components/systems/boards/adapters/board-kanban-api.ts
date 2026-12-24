@@ -67,14 +67,22 @@ const MESSAGES: Record<string, string> = {
   card_objectives_only: "Only objectives have files and linked records.",
 };
 
+const CALENDAR_CLEAR_REFUSAL =
+  "Remove this item from Calendar before clearing its dates.";
+
 /** What a failed Kanban request tells the person; never the server's words. */
 export function kanbanErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    const code =
-      typeof error.code === "string"
-        ? error.code
-        : z.object({ code: z.string() }).passthrough().safeParse(error.details)
-            .data?.code;
+    const parsed = z
+      .object({ code: z.string(), message: z.string().optional() })
+      .passthrough()
+      .safeParse(error.details).data;
+    const code = typeof error.code === "string" ? error.code : parsed?.code;
+    if (
+      code === "calendar_date_required" &&
+      parsed?.message === CALENDAR_CLEAR_REFUSAL
+    )
+      return CALENDAR_CLEAR_REFUSAL;
     if (code && code in MESSAGES) return MESSAGES[code];
     if (error.status === 403 || error.status === 404)
       return "You no longer have access to change this board.";
@@ -125,19 +133,33 @@ export async function listKanbanLabels(
 
 const cardsPage = cardPageWire(cardWire);
 
+export type BoardCardsFilter = {
+  dueFrom?: string;
+  dueTo?: string;
+  tab?: "kanban" | "gantt" | "calendar";
+  excludeInCalendar?: boolean;
+  windowStart?: string;
+  windowEnd?: string;
+};
+
 /**
  * The board's active cards, read page by page to the end. The Kanban needs
  * the whole order of every stage: a drop names its place in it.
  */
 export async function listBoardCards(
   rawBoardId: string,
-  filter: { dueFrom: string; dueTo: string } | null = null,
+  filter: BoardCardsFilter | null = null,
 ): Promise<KanbanCard[]> {
   const boardId = uuid.parse(rawBoardId);
   const cards: KanbanCard[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const query = new URLSearchParams({
-      ...(filter ? { due_from: filter.dueFrom, due_to: filter.dueTo } : {}),
+      ...(filter?.dueFrom ? { due_from: filter.dueFrom } : {}),
+      ...(filter?.dueTo ? { due_to: filter.dueTo } : {}),
+      ...(filter?.tab ? { tab: filter.tab } : {}),
+      ...(filter?.excludeInCalendar ? { exclude_in_calendar: "true" } : {}),
+      ...(filter?.windowStart ? { window_start: filter.windowStart } : {}),
+      ...(filter?.windowEnd ? { window_end: filter.windowEnd } : {}),
       limit: String(PAGE),
       offset: String(cards.length),
     });

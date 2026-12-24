@@ -49,6 +49,9 @@ type BoardChoice = {
 export function parseBoardRoute(search: string): BoardRoute {
   const params = new URLSearchParams(search);
   const sections = params.getAll("section");
+  // My calendar's card link carries its board; My calendar still wins.
+  if (sections.length === 1 && sections[0] === "my-calendar")
+    return { kind: "my-calendar" };
   const section =
     sections.length === 1 && SECTIONS.includes(sections[0] as BoardSection)
       ? (sections[0] as BoardSection)
@@ -58,9 +61,7 @@ export function parseBoardRoute(search: string): BoardRoute {
   if (boards.length === 0 && departments.length === 0)
     return sections.length === 1 && sections[0] === "all"
       ? { kind: "all" }
-      : sections.length === 1 && sections[0] === "my-calendar"
-        ? { kind: "my-calendar" }
-        : { kind: "none", section };
+      : { kind: "none", section };
   if (boards.length > 0 && departments.length > 0)
     return { kind: "invalid-board", section };
   if (departments.length > 0)

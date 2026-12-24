@@ -14,10 +14,13 @@ import {
   type CalendarSource,
 } from "../adapters/board-calendar-sources-api";
 import {
+  listCalendarBoardCards,
   listDueBoardCards,
   type DueCard,
 } from "../adapters/board-due-cards-api";
+import type { KanbanCard } from "../adapters/board-kanban-schemas";
 import {
+  calendarCardItems,
   dueCardItems,
   occurrenceItems,
   recordItems,
@@ -44,6 +47,15 @@ export const boardCalendarKeys = {
       "boards",
       "calendar",
       "due-cards",
+      boardId,
+      window.start,
+      window.end,
+    ] as const,
+  calendarCards: (boardId: string, window: DateWindow) =>
+    [
+      "boards",
+      "calendar",
+      "calendar-cards",
       boardId,
       window.start,
       window.end,
@@ -153,6 +165,8 @@ export type CalendarWindowData = {
   references: Map<string, string>;
   /** The due cards behind the "Cards · Due" items, for their summary. */
   dueCards: readonly DueCard[];
+  /** The board cards synced to Calendar (`in_calendar: true`). */
+  calendarCards: readonly KanbanCard[];
   retry: (calendarId: string) => void;
   /** The events read, for the editor and lifecycle checks. */
   events: ReturnType<typeof useServerBoardEvents>;
@@ -217,13 +231,27 @@ export function useBoardCalendarWindow({
       }),
     enabled: dueCards && window !== null && !hidden.has(dueCalendar),
   });
-
   const eventCalendar = boardEventsCalendarId(boardId);
+  const calendarCardsRead = useQuery({
+    queryKey: boardCalendarKeys.calendarCards(
+      boardId,
+      window ?? { start: "", end: "" },
+    ),
+    queryFn: () =>
+      listCalendarBoardCards(boardId, {
+        from: window?.start ?? "",
+        to: window?.end ?? "",
+      }),
+    enabled: window !== null && !hidden.has(eventCalendar),
+  });
+
   const eventsPage = state.data;
   // Derived on each render: a few hundred items at most per window.
   const items: CalendarItem[] = eventsPage
     ? occurrenceItems(eventsPage.items, eventCalendar)
     : [];
+  if (calendarCardsRead.data)
+    items.push(...calendarCardItems(calendarCardsRead.data, eventCalendar));
   visibleSources.forEach((source, index) => {
     const data = sourceReads[index]?.data;
     if (!data) return;
@@ -244,12 +272,17 @@ export function useBoardCalendarWindow({
   });
   if (dueRead.data) items.push(...dueCardItems(dueRead.data, dueCalendar));
 
+  const eventsFailed = Boolean(state.error || loadMoreError);
+  const eventsComplete =
+    !eventsFailed &&
+    state.status === "ready" &&
+    !state.data?.pagination.hasMore;
   const statuses = new Map<string, CalendarReadStatus>();
   statuses.set(
     eventCalendar,
-    state.error || loadMoreError
+    eventsFailed || calendarCardsRead.isError
       ? "error"
-      : state.status === "ready" && !state.data?.pagination.hasMore
+      : eventsComplete
         ? "ready"
         : "loading",
   );
@@ -258,6 +291,8 @@ export function useBoardCalendarWindow({
     const reference = apiErrorReference(error);
     if (reference) references.set(calendarId, reference);
   };
+  if (calendarCardsRead.isError)
+    keepReference(eventCalendar, calendarCardsRead.error);
   // The events read's reference is in the calendar's own alert, once (D1.4).
   visibleSources.forEach((source, index) => {
     const read = sourceReads[index];
@@ -279,16 +314,29 @@ export function useBoardCalendarWindow({
   return {
     items,
     nextOccurrence: eventsPage?.nextOccurrence ?? null,
-    eventsReady: statuses.get(eventCalendar) === "ready",
-    eventsError: state.error ?? loadMoreError,
-    eventsReference: state.error ? state.reference : loadMoreReference,
+    eventsReady: eventsComplete,
+    eventsError:
+      state.error ??
+      loadMoreError ??
+      (calendarCardsRead.isError
+        ? "Synced cards could not be loaded. Try again."
+        : null),
+    eventsReference: state.error
+      ? state.reference
+      : loadMoreError
+        ? loadMoreReference
+        : calendarCardsRead.isError
+          ? apiErrorReference(calendarCardsRead.error)
+          : undefined,
     statuses,
     references,
     dueCards: dueRead.data ?? [],
+    calendarCards: calendarCardsRead.data ?? [],
     retry: (calendarId) => {
       if (calendarId === eventCalendar) {
         if (loadMoreError) void loadMore();
         else events.retry();
+        void calendarCardsRead.refetch();
         return;
       }
       if (calendarId === dueCalendar) {

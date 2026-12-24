@@ -385,7 +385,7 @@ test("the Kanban composer syncs a new card to Gantt when checked", async ({
   });
 });
 
-test("on a phone the composer's Sync to other checkbox is a 44px row", async ({
+test("on a phone the composer's Sync to other checkboxes stack as 44px rows", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -395,16 +395,102 @@ test("on a phone the composer's Sync to other checkbox is a 44px row", async ({
     .getByRole("button", { name: "Add a card" })
     .click();
   const sync = page.getByRole("group", { name: "Sync to other" });
-  const row = sync.locator("label");
-  const box = await row.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  expect(box!.width).toBeGreaterThanOrEqual(44);
+  const rows = sync.locator("label");
+  await expect(rows).toHaveCount(2);
+  const ganttBox = (await rows.nth(0).boundingBox())!;
+  const calendarBox = (await rows.nth(1).boundingBox())!;
+  expect(ganttBox.height).toBeGreaterThanOrEqual(44);
+  expect(calendarBox.height).toBeGreaterThanOrEqual(44);
+  expect(calendarBox.y).toBeGreaterThanOrEqual(
+    ganttBox.y + ganttBox.height - 1,
+  );
   await expect(sync.getByRole("checkbox", { name: "Gantt" })).toBeAttached();
+  await expect(sync.getByRole("checkbox", { name: "Calendar" })).toBeAttached();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+test("checking Calendar in the Kanban composer asks for a date, then creates a Calendar-synced card that can stay Calendar only", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, { level: "write" });
+  await page.goto(kanbanHref());
+  await stage(page, "To do")
+    .getByRole("button", { name: "Add a card" })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Card title" })
+    .fill("Trade show prep");
+  const sync = page.getByRole("group", { name: "Sync to other" });
+  await sync.getByText("Calendar", { exact: true }).click();
+  await expect(sync.getByRole("checkbox", { name: "Calendar" })).toBeChecked();
+  const add = page.getByRole("button", { name: "Add card", exact: true });
+  await expect(add).toHaveAccessibleDescription(
+    "Add a start or due date before syncing to Calendar.",
+  );
+  await stage(page, "To do")
+    .getByLabel("Due", { exact: true })
+    .fill("2026-11-20");
+  await add.click();
+  await expect(
+    stage(page, "To do").getByRole("button", {
+      name: /^Trade show prep, objective/,
+    }),
+  ).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "objective",
+      stage_id: stageIds.todo,
+      title: "Trade show prep",
+      in_kanban: true,
+      in_gantt: false,
+      in_calendar: true,
+      due_on: "2026-11-20",
+    },
+  });
+  // Removing it from Kanban keeps it active in Calendar only.
+  await page
+    .getByRole("button", { name: "Card actions for Trade show prep" })
+    .click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Kanban, or delete everywhere?",
+  });
+  await expect(dialog.getByText("Keeps this item in Calendar.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect([
+    api.cards[0].in_kanban,
+    api.cards[0].in_gantt,
+    api.cards[0].in_calendar,
+    api.cards[0].stage_id,
+    api.cards[0].archived_at,
+  ]).toEqual([false, false, true, null, null]);
+});
+
+test("an undated card disables Sync to Calendar in its menu with the plain refusal", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installKanbanApi(page, {
+    level: "write",
+    cards: [wireCard("Undated task", stageIds.todo, 1024)],
+  });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: "Card actions for Undated task" })
+    .click();
+  const item = page.getByRole("menuitem", { name: "Sync to Calendar" });
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    page.getByText("Add a start or due date before syncing to Calendar."),
+  ).toBeVisible();
 });
 
 test("a Kanban-only card syncs to Gantt from its menu", async ({ page }) => {
@@ -855,4 +941,32 @@ test("stages keep a readable width, and Add a card follows the last card", async
   // On a short stage the block sits under the last card, not at the foot.
   expect(add!.y - (last!.y + last!.height)).toBeGreaterThanOrEqual(0);
   expect(add!.y - (last!.y + last!.height)).toBeLessThan(24);
+});
+
+test("a record's date order error links to both date fields", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installKanbanApi(page, { level: "write" });
+  await page.goto(kanbanHref());
+  await stage(page, "Doing")
+    .getByRole("button", { name: "Add a card" })
+    .click();
+  await page.getByRole("button", { name: "Find a record" }).click();
+  await page.getByRole("searchbox", { name: "Find a record" }).fill("Q-241");
+  await page.getByRole("button", { name: "Q-24112, Quotes" }).click();
+  const start = page.getByRole("combobox", { name: "Start" });
+  const due = page.getByRole("combobox", { name: "Due" });
+  await start.selectOption(recordIds.validUntil);
+  await due.selectOption(recordIds.validFrom);
+  const message = page.getByRole("alert").filter({
+    hasText: "The start must not be after the due date.",
+  });
+  await expect(message).toBeVisible();
+  const describedBy = await message.getAttribute("id");
+  expect(describedBy).not.toBeNull();
+  for (const field of [start, due]) {
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAttribute("aria-describedby", describedBy!);
+  }
 });
