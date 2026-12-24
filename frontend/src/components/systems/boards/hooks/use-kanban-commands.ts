@@ -25,11 +25,6 @@ import {
   type StageChanges,
 } from "../adapters/board-kanban-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
-import { boardCalendarKeys } from "./use-board-calendar-data";
-import {
-  invalidateBoardEventReads,
-  myCalendarKeys,
-} from "./use-my-calendar-data";
 import type {
   ChartColor,
   KanbanCard,
@@ -37,6 +32,7 @@ import type {
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
 import { applyMove, STARTER_STAGES, type CardTab } from "../domain/kanban";
+import { invalidateCardCalendarReads } from "./use-my-calendar-data";
 
 /**
  * Every Kanban change for one board: card moves that save at once with
@@ -60,11 +56,7 @@ export function useKanbanCommands(boardId: string) {
       cards ? update(cards) : cards,
     );
   const invalidateCalendarCards = useCallback(() => {
-    invalidateBoardEventReads(client, boardId);
-    void client.invalidateQueries({
-      queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
-    });
-    void client.invalidateQueries({ queryKey: myCalendarKeys.calendarCards });
+    invalidateCardCalendarReads(client, boardId);
   }, [boardId, client]);
   const replaceCard = (saved: KanbanCard) => {
     setCards((cards) => {
@@ -75,8 +67,8 @@ export function useKanbanCommands(boardId: string) {
   };
   const refresh = useCallback(() => {
     invalidateCalendarCards();
-    return Promise.resolve();
-  }, [invalidateCalendarCards]);
+    return client.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+  }, [boardId, client, invalidateCalendarCards]);
   const fail = (error: unknown) => {
     toast.add({
       title: kanbanErrorMessage(error),
@@ -122,6 +114,7 @@ export function useKanbanCommands(boardId: string) {
         position,
       });
       replaceCard(saved);
+      void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
       if (!options.undo && !options.quiet) {
         const from = client
           .getQueryData<KanbanStage[]>(kanbanKeys.stages(boardId))
@@ -173,6 +166,7 @@ export function useKanbanCommands(boardId: string) {
   }) {
     const card = await createObjectiveCard(boardId, input);
     replaceCard(card);
+    void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
     return card;
   }
 
@@ -187,6 +181,7 @@ export function useKanbanCommands(boardId: string) {
   }) {
     const card = await createRecordCard(boardId, input);
     replaceCard(card);
+    void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
     return card;
   }
 
@@ -200,6 +195,10 @@ export function useKanbanCommands(boardId: string) {
     try {
       const saved = await setKanbanCardTabs(boardId, card, changes);
       replaceCard(saved);
+      void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
+      void client.invalidateQueries({
+        queryKey: kanbanKeys.card(boardId, card.id),
+      });
       return saved;
     } catch (error) {
       if (options.throwOnError) throw error;
@@ -248,6 +247,7 @@ export function useKanbanCommands(boardId: string) {
     try {
       const saved = await archiveKanbanCard(boardId, card);
       replaceCard(saved);
+      void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
       toast.add({
         title: `${name} archived`,
         type: "success",

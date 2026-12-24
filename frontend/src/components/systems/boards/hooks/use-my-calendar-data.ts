@@ -77,7 +77,25 @@ export function myDueCalendarId(boardId: string): string {
   return `my-due:${boardId}`;
 }
 
-/** One invalidation for event and card writes across boards and both calendars. */
+/**
+ * Both calendars' reads after a card write. The board's own card list already
+ * holds the saved card, so it is not read again.
+ */
+export function invalidateCardCalendarReads(
+  client: QueryClient,
+  boardId: string,
+): void {
+  for (const queryKey of [
+    boardCalendarKeys.calendarCardsPrefix(boardId),
+    boardCalendarKeys.dueCardsPrefix(boardId),
+    myCalendarKeys.calendarCards,
+    myCalendarKeys.due,
+    myCalendarKeys.occurrences,
+  ])
+    void client.invalidateQueries({ queryKey });
+}
+
+/** Every read that an event write can change: its boards' tabs and both calendars. */
 export function invalidateBoardEventReads(
   client: QueryClient,
   boardIds: string | readonly string[],

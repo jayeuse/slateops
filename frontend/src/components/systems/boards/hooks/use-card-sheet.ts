@@ -18,11 +18,6 @@ import {
   kanbanErrorMessage,
 } from "../adapters/board-kanban-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
-import { boardCalendarKeys } from "./use-board-calendar-data";
-import {
-  invalidateBoardEventReads,
-  myCalendarKeys,
-} from "./use-my-calendar-data";
 import type {
   CardSheet,
   ChecklistItem,
@@ -32,6 +27,7 @@ import { uuid } from "../adapters/board-kanban-schemas";
 import { readBoard } from "../adapters/board-management-api";
 import { movedChecklist } from "../domain/card-sheet";
 import { useErrorText } from "@/lib/use-error-text";
+import { invalidateCardCalendarReads } from "./use-my-calendar-data";
 
 /** The words a save announces ("Due saved."), by the field it changed. */
 export const CARD_FIELD_WORDS = {
@@ -136,11 +132,7 @@ export function useCardSheet({
       const others = cards.filter((card) => card.id !== next.card.id);
       return next.card.archivedAt === null ? [...others, next.card] : others;
     });
-    invalidateBoardEventReads(client, boardId);
-    void client.invalidateQueries({
-      queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
-    });
-    void client.invalidateQueries({ queryKey: myCalendarKeys.calendarCards });
+    invalidateCardCalendarReads(client, boardId);
   };
   const reread = async () => {
     const next = await client.fetchQuery({

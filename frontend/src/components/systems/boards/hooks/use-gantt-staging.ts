@@ -7,11 +7,6 @@ import {
   saveCardDates,
 } from "../adapters/board-kanban-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
-import { boardCalendarKeys } from "./use-board-calendar-data";
-import {
-  invalidateBoardEventReads,
-  myCalendarKeys,
-} from "./use-my-calendar-data";
 import type { KanbanCard } from "../adapters/board-kanban-schemas";
 import {
   batchPayload,
@@ -28,6 +23,7 @@ import {
 import { EVENT_EDIT_REFUSAL } from "../domain/card-sheet";
 import { cardName } from "../domain/kanban";
 import { useErrorText } from "@/lib/use-error-text";
+import { invalidateCardCalendarReads } from "./use-my-calendar-data";
 
 export type GanttProblem = { cardId: string; text: string };
 
@@ -131,15 +127,13 @@ export function useGanttStaging(boardId: string, cards: readonly KanbanCard[]) {
           };
         }),
       );
-      if (settled.updated.length > 0) {
-        invalidateBoardEventReads(client, boardId);
-        void client.invalidateQueries({
-          queryKey: boardCalendarKeys.calendarCardsPrefix(boardId),
-        });
-        void client.invalidateQueries({
-          queryKey: myCalendarKeys.calendarCards,
-        });
-      }
+      if (settled.updated.length > 0)
+        invalidateCardCalendarReads(client, boardId);
+      if (
+        settled.updated.some((item) => byId.get(item.cardId)?.kind === "event")
+      )
+        // An event card's event revision and clock time live on the board read.
+        void client.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
       if (settled.problems.length > 0)
         // The refused cards show as the server has them now.
         void client.invalidateQueries({ queryKey: kanbanKeys.cards(boardId) });
