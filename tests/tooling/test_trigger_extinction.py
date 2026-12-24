@@ -179,6 +179,7 @@ LINE_EXCEPTIONS: tuple[tuple[str, str, str], ...] = (
     ("frontend/tests/http/manage-security-recovery.spec.ts", r"tooltip trigger", "UI anchor"),
     ("frontend/tests/http/user-theme-preferences.spec.ts", r"trigger shows", "UI anchor"),
     ("frontend/tests/behavior-maps/shell.md", r"from its trigger", "UI anchor"),
+    ("frontend/tests/", r'data-slot="tabs-trigger"', "UI anchor attribute"),
     # English verb: refuse guards fire.
     ("backend/app/systems/sandbox/guards/schemas.py", r"guards trigger", "verb"),
     # Links to the allowlisted removal record.
