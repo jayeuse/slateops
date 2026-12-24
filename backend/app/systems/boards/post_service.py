@@ -1,10 +1,12 @@
 """Post reads, and ordered, multi-row publication coordination."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, select, true
+from sqlalchemy import func, or_, select, true, union_all
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
@@ -29,6 +31,7 @@ from app.systems.boards.post_schemas import (
 )
 from app.systems.boards.record_link_models import BoardPostRevisionRecordLink, BoardRecordLink
 from app.systems.manage.audit.context import set_audit_actor
+from app.systems.platform.files.models import File
 from app.systems.platform.scheduling.models import ScheduledWork
 
 
@@ -41,7 +44,8 @@ def manager(db: Session, board: Board, actor: User) -> bool:
 def set_content(item: BoardPost, content: PostContent) -> None:
     item.title, item.body = content.title, content.body
     item.links = [link.model_dump() for link in content.links]
-    item.expires_at, item.pinned = content.expires_at, content.pinned
+    item.expires_at = content.expires_at
+    item.pinned, item.important = content.pinned, content.important
 
 
 def current_content(item: BoardPost) -> PostContent:
@@ -51,6 +55,7 @@ def current_content(item: BoardPost) -> PostContent:
         links=item.links,
         expires_at=item.expires_at.astimezone(UTC) if item.expires_at else None,
         pinned=item.pinned,
+        important=item.important,
     )
 
 
@@ -312,10 +317,61 @@ def commit(db: Session) -> None:
         raise
 
 
+@dataclass(frozen=True)
+class ShownFiles:
+    """Whether one shown version holds a picture, and whether it holds any other file."""
+
+    file: bool
+    image: bool
+
+
+NO_FILES = ShownFiles(file=False, image=False)
+
+
+def shown_files(
+    db: Session, shown: Sequence[BoardPost | BoardPostRevision]
+) -> dict[UUID, ShownFiles]:
+    """The files of each shown version, by its ID, in one read. No entry means no file.
+
+    A published version counts only the files of its own snapshot. The files of the
+    working copy would tell a reader that an unpublished change exists.
+    """
+
+    ids = [source.id for source in shown]
+    if not ids:
+        return {}
+    links = union_all(
+        select(
+            BoardPostRevisionAttachment.revision_id.label("source_id"),
+            BoardPostRevisionAttachment.file_id,
+        ).where(BoardPostRevisionAttachment.revision_id.in_(ids)),
+        select(BoardAttachment.post_id, BoardAttachment.file_id).where(
+            BoardAttachment.post_id.in_(ids), BoardAttachment.is_linked.is_(True)
+        ),
+    ).subquery()
+    image = func.coalesce(File.media_type, "").like("image/%")
+    rows = db.execute(
+        select(links.c.source_id, func.bool_or(~image), func.bool_or(image))
+        .join(File, File.id == links.c.file_id)
+        .where(
+            File.purpose == "board_attachment",
+            File.state == "ready",
+            File.is_deleted.is_(False),
+            File.deleted_at.is_(None),
+        )
+        .group_by(links.c.source_id)
+    )
+    return {source_id: ShownFiles(file=file, image=picture) for source_id, file, picture in rows}
+
+
 def response(
-    item: BoardPost, board: Board, published: BoardPostRevision | None = None
+    item: BoardPost,
+    board: Board,
+    published: BoardPostRevision | None,
+    files: dict[UUID, ShownFiles],
 ) -> PostResponse:
     source = published if published is not None else item
+    shown = files.get(source.id, NO_FILES)
     return PostResponse(
         id=item.id,
         board_id=item.board_id,
@@ -327,6 +383,9 @@ def response(
         publish_at=published.published_at.astimezone(UTC) if published else item.publish_at,
         expires_at=source.expires_at.astimezone(UTC) if source.expires_at else None,
         pinned=item.pinned,
+        important=item.important,
+        has_file=shown.file,
+        has_image=shown.image,
         post_revision=None if published is not None else item.revision,
         board_revision=board.revision,
         publication_number=published.publication_number if published else None,

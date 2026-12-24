@@ -17746,6 +17746,11 @@
             ],
             "title": "Expires At"
           },
+          "important": {
+            "default": false,
+            "title": "Important",
+            "type": "boolean"
+          },
           "links": {
             "items": {
               "$ref": "#/components/schemas/ContentLink"
@@ -18015,6 +18020,17 @@
             ],
             "title": "Expires At"
           },
+          "important": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Important"
+          },
           "links": {
             "anyOf": [
               {
@@ -18172,10 +18188,22 @@
             ],
             "title": "Expires At"
           },
+          "has_file": {
+            "title": "Has File",
+            "type": "boolean"
+          },
+          "has_image": {
+            "title": "Has Image",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "important": {
+            "title": "Important",
+            "type": "boolean"
           },
           "links": {
             "items": {
@@ -18259,6 +18287,9 @@
           "publish_at",
           "expires_at",
           "pinned",
+          "important",
+          "has_file",
+          "has_image",
           "post_revision",
           "board_revision",
           "publication_number",

@@ -2,14 +2,27 @@
 
 from typing import Any, cast
 
-from sqlalchemy import and_, literal, or_, tuple_
+from sqlalchemy import and_, func, literal, or_, select, tuple_
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.common.listing import ListQuerySpec
 from app.systems.access.users.models import User
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_schemas import PostSort, PostView
+
+
+def author_name(
+    source: type[BoardPost] | type[BoardPostRevision],
+) -> ScalarSelect[str]:
+    """The name that readers see on the shown version, so a search finds it."""
+
+    return (
+        select(func.coalesce(func.nullif(User.display_name, ""), User.username))
+        .where(User.id == source.author_id)
+        .scalar_subquery()
+    )
 
 
 def list_spec(view: PostView, *, pinned_first: bool) -> ListQuerySpec[PostSort]:
@@ -28,6 +41,7 @@ def list_spec(view: PostView, *, pinned_first: bool) -> ListQuerySpec[PostSort]:
         search_fields=(
             cast(ColumnElement[str], source.title),
             cast(ColumnElement[str], source.body),
+            cast(ColumnElement[str], author_name(source)),
         ),
         deleted_field=None,
     )

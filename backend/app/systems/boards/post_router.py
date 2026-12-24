@@ -49,6 +49,7 @@ from app.systems.boards.post_service import (
     published_expiry,
     published_result,
     set_content,
+    shown_files,
 )
 from app.systems.boards.post_service import (
     response as post_response,
@@ -135,14 +136,16 @@ def list_posts(
                     )
                 )
             }
-    items = []
+    shown: list[tuple[BoardPost, BoardPostRevision | None]] = []
     for item in result.items:
         published = None
         if params.view is PostView.PUBLISHED and item.displayed_publication_number is not None:
             published = displayed.get((item.id, item.displayed_publication_number))
             if published is None:
                 raise conflict("publication_invalid", "The displayed publication is unavailable")
-        items.append(post_response(item, board, published))
+        shown.append((item, published))
+    files = shown_files(db, [published or item for item, published in shown])
+    items = [post_response(item, board, published, files) for item, published in shown]
     return PostListResponse(
         items=items, pagination=result.pagination, board_revision=board.revision
     )
@@ -212,7 +215,8 @@ def read_post(
         found = _published_post(db, board, post_id, actor)
         if found is None:
             raise not_found()
-        return post_response(found, board, displayed_revision(db, found))
+        published = displayed_revision(db, found)
+        return post_response(found, board, published, shown_files(db, [published or found]))
     item = post(db, board.id, post_id)
     is_manager = manager(db, board, actor)
     if item.author_id != actor.id and not is_manager:
@@ -223,7 +227,7 @@ def read_post(
         raise not_found()
     if view is PostView.ARCHIVE and (item.status != "archived" or not is_manager):
         raise not_found()
-    return post_response(item, board)
+    return post_response(item, board, None, shown_files(db, [item]))
 
 
 def _editable(
