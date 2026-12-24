@@ -499,12 +499,14 @@ What you can do on a board depends on your access level on that board.
 
 1. Open the board.
 2. Select **Posts**.
-3. Select a post to read it.
-4. Select **Back to posts** to go back to the list.
+3. Read the lead notice at the top and the three recent posts beside it (below it on phones).
+4. Scroll to older headlines grouped by date and select a headline to open it in place. You can keep more than one headline open at once.
 
-To find a post, type in **Search posts**. To filter by author, select **Filters**. A pinned post stays at the top and shows **Pinned**.
+Long messages in the lead and recent posts show **Read all** to expand the rest. A pinned post stays at the top and shows **Pinned**. Important posts show **Important**. Small icons mark posts with a file or a picture.
 
-If you can only read the board, you see the published posts. With **Write**, you also see **Scheduled** and **Drafts**. With **Manage**, you also see **Archived**.
+To find a post, type in **Search posts**. Results match the title, the message, and the author's name, with matched words highlighted and a result count. Select **Load more posts** when more posts are available.
+
+If you can only read the board, you see the published posts. With **Write**, you also see **Scheduled** and **Drafts**. With **Manage**, you also see **Archived**. Those tabs show headline rows only.
 
 ### 4.3 Write a post
 
@@ -516,7 +518,8 @@ You need **Write** on the board.
 4. Type the text in **Message**.
 5. To attach a file, select **Choose file**.
 6. To add a web link, select **Add link**.
-7. Select **Publish post**.
+7. To mark the post important, open **Advanced** and turn on **Important**. Board managers can also turn on **Pin to top**.
+8. Select **Publish post**.
 
 To keep the post as a draft, select **Save draft**. Only people who can write on the board see drafts.
 

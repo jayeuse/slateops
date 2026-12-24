@@ -36,6 +36,9 @@ const published = {
   publish_at: timestamp,
   expires_at: null,
   pinned: false,
+  important: false,
+  has_file: false,
+  has_image: false,
   post_revision: null,
   board_revision: 4,
   publication_number: 1,
@@ -89,6 +92,9 @@ test("post published list uses bounded query and immutable published fields", as
       publicationNumber: 1,
       publishedAt: timestamp,
       links: [{ label: "Release", url: "https://example.org/release" }],
+      important: false,
+      hasFile: false,
+      hasImage: false,
       edited: false,
     });
     expect(result.pagination).toEqual({
@@ -157,6 +163,7 @@ test("post draft read and writes send UTC fields and no audience", async () => {
         body: "  News  ",
         expiresAt: "2026-09-30T00:00:00Z",
         pinned: false,
+        important: true,
         links: [{ label: "  Source  ", url: "  https://example.org/source  " }],
       }),
     ).resolves.toEqual({
@@ -170,6 +177,7 @@ test("post draft read and writes send UTC fields and no audience", async () => {
         postRevision: 2,
         title: "  Revised  ",
         expiresAt: null,
+        important: false,
         links: [],
       }),
     ).resolves.toMatchObject({ id: postId });
@@ -194,6 +202,7 @@ test("post draft read and writes send UTC fields and no audience", async () => {
       body: "News",
       expires_at: "2026-09-30T00:00:00Z",
       pinned: false,
+      important: true,
       links: [{ label: "Source", url: "https://example.org/source" }],
     });
     expect(JSON.parse(String(mock.requests[2]?.init?.body))).toEqual({
@@ -201,6 +210,7 @@ test("post draft read and writes send UTC fields and no audience", async () => {
       post_revision: 2,
       title: "Revised",
       expires_at: null,
+      important: false,
       links: [],
     });
     expect(JSON.parse(String(mock.requests[3]?.init?.body))).toEqual({
@@ -345,6 +355,9 @@ test("post adapter fails closed on leaked or cross-Board DTOs and inconsistent p
     { ...published, post_revision: 2 },
     { ...published, audience: { kind: "everyone" } },
     { ...published, edited: undefined },
+    { ...published, important: undefined },
+    { ...published, has_file: undefined },
+    { ...published, has_image: undefined },
     { ...published, links: undefined },
     { ...published, links: [{ label: "Unsafe", url: "javascript:alert(1)" }] },
     {

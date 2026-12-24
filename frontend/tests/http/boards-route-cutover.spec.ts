@@ -115,6 +115,9 @@ test("a cold /boards opens Posts for a member reader without widget, record or f
     publish_at: published,
     expires_at: null,
     pinned: false,
+    important: false,
+    has_file: false,
+    has_image: false,
     post_revision: null,
     board_revision: 1,
     publication_number: 1,
@@ -1075,6 +1078,9 @@ async function installAuthorPosts(page: Page, archiveStatus: 200 | 409) {
     publish_at: now,
     expires_at: null,
     pinned: false,
+    important: false,
+    has_file: false,
+    has_image: false,
     post_revision: null,
     board_revision: 1,
     publication_number: 1,
@@ -1224,6 +1230,9 @@ test("an author links a Record using its off-page title field without crawling t
     publish_at: null,
     expires_at: null,
     pinned: false,
+    important: false,
+    has_file: false,
+    has_image: false,
     post_revision: 2,
     board_revision: 1,
     publication_number: null,
@@ -1382,10 +1391,12 @@ test("an author links a Record using its off-page title field without crawling t
   });
 
   await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
-  await page
-    .getByRole("article", { name: "Request handoff", exact: true })
-    .getByRole("button", { name: "Edit", exact: true })
-    .click();
+  const draftArticle = page.getByRole("article", {
+    name: "Request handoff",
+    exact: true,
+  });
+  await draftArticle.getByRole("button", { name: /^Request handoff/ }).click();
+  await draftArticle.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Edit post", exact: true });
   const links = editor.getByRole("region", { name: "Record links" });
   await expect(links).toContainText("Record links could not be loaded.");

@@ -175,6 +175,7 @@ function contentBody(
     ...(input.links !== undefined && { links: input.links }),
     ...(input.expiresAt !== undefined && { expires_at: input.expiresAt }),
     ...(input.pinned !== undefined && { pinned: input.pinned }),
+    ...(input.important !== undefined && { important: input.important }),
   };
 }
 

@@ -63,6 +63,9 @@ function postWire(
     publish_at: status === "published" ? now : null,
     expires_at: null,
     pinned: false,
+    important: false,
+    has_file: false,
+    has_image: false,
     post_revision: postRevision,
     board_revision: boardRevision,
     publication_number: status === "published" ? 1 : null,
@@ -269,10 +272,9 @@ async function installAttachmentApi(page: Page, options: Options) {
 
 async function openDraftAttachments(page: Page) {
   await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
-  await page
-    .getByRole("article", { name: title, exact: true })
-    .getByRole("button", { name: "Edit", exact: true })
-    .click();
+  const draft = page.getByRole("article", { name: title, exact: true });
+  await draft.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+  await draft.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Edit post", exact: true });
   const panel = editor.getByRole("region", { name: "Post attachments" });
   await expect(panel.getByText("No attachments yet.")).toBeVisible();

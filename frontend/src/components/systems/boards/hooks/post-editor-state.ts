@@ -14,6 +14,7 @@ export type PostEditorForm = {
   body: string;
   links: BoardPost["links"];
   pinned: boolean;
+  important: boolean;
   expiresLocal: string;
 };
 
@@ -225,6 +226,7 @@ export function formFor(item: BoardPost, timezone: string): PostEditorForm {
     body: item.body,
     links: item.links.map((link) => ({ ...link })),
     pinned: item.pinned,
+    important: item.important,
     expiresLocal: localTimeValue(item.expiresAt, timezone),
   };
 }
@@ -281,7 +283,8 @@ export function samePostContent(left: BoardPost, right: BoardPost): boolean {
     left.status === right.status &&
     left.publishAt === right.publishAt &&
     left.expiresAt === right.expiresAt &&
-    left.pinned === right.pinned
+    left.pinned === right.pinned &&
+    left.important === right.important
   );
 }
 
@@ -299,6 +302,7 @@ export function dirty(
       form.body.trim() !== "" ||
       form.links.length > 0 ||
       form.pinned ||
+      form.important ||
       form.expiresLocal !== ""
     );
   const original = formFor(item, timezone);
@@ -307,6 +311,7 @@ export function dirty(
     form.body !== original.body ||
     !linksEqual(form.links, original.links) ||
     form.pinned !== original.pinned ||
+    form.important !== original.important ||
     form.expiresLocal !== original.expiresLocal
   );
 }
@@ -338,6 +343,9 @@ export function postPatchForForm(
     ...(!linksEqual(form.links, selected.links) ? { links: form.links } : {}),
     ...(canManage && form.pinned !== selected.pinned
       ? { pinned: form.pinned }
+      : {}),
+    ...(form.important !== selected.important
+      ? { important: form.important }
       : {}),
     ...(form.expiresLocal !== localTimeValue(selected.expiresAt, timezone)
       ? { expiresAt: postExpiryTimeToUtc(form.expiresLocal, timezone) }

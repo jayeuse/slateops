@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import type { BoardAccessLevel } from "../adapters/board-management-api";
 import type { BoardPost, BoardPostView } from "../adapters/board-posts-api";
@@ -228,4 +229,140 @@ export function postMenuActions(
   if (post.status !== "published" && publishedBefore === false)
     actions.push("delete");
   return actions;
+}
+
+/** Up to two uppercase initials for the lead post's author avatar. */
+export function authorInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+/** The timestamp the wall shows and groups a post by. */
+export function postDisplayDate(post: BoardPost): string {
+  if (post.status === "published" && post.publishedAt) return post.publishedAt;
+  if (post.status === "scheduled" && post.publishAt) return post.publishAt;
+  return post.updatedAt;
+}
+
+/**
+ * Splits published posts for the announcement wall (N2-3): the newest pinned
+ * post leads (else the newest post), remaining pinned posts take the first
+ * recent places (up to three recent posts total), and the rest become headline
+ * rows grouped by date.
+ */
+export function splitWallPosts(posts: readonly BoardPost[]): {
+  lead: BoardPost | null;
+  recent: readonly BoardPost[];
+  headlines: readonly BoardPost[];
+} {
+  const sorted = [...posts].sort((left, right) => {
+    const pinnedDiff = Number(right.pinned) - Number(left.pinned);
+    if (pinnedDiff !== 0) return pinnedDiff;
+    return (
+      Date.parse(right.updatedAt) - Date.parse(left.updatedAt) ||
+      Date.parse(postDisplayDate(right)) - Date.parse(postDisplayDate(left))
+    );
+  });
+  return {
+    lead: sorted[0] ?? null,
+    recent: sorted.slice(1, 4),
+    headlines: sorted.slice(4),
+  };
+}
+
+export type HighlightPart = { text: string; matched: boolean };
+
+/** Splits text into plain matched and unmatched segments; never emits HTML. */
+export function highlightMatches(text: string, query: string): HighlightPart[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [{ text, matched: false }];
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`(${escaped})`, "ig");
+  const parts: HighlightPart[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    if (start > cursor)
+      parts.push({ text: text.slice(cursor, start), matched: false });
+    if (match[0]) parts.push({ text: match[0], matched: true });
+    cursor = start + match[0].length;
+  }
+  if (cursor < text.length)
+    parts.push({ text: text.slice(cursor), matched: false });
+  return parts.length > 0 ? parts : [{ text, matched: false }];
+}
+
+export type PostDayGroup = {
+  key: string;
+  day: string;
+  weekday: string;
+  posts: BoardPost[];
+};
+
+export type PostMonthGroup = {
+  key: string;
+  label: string;
+  days: PostDayGroup[];
+};
+
+/** Groups posts by workspace month and day, separating distinct years. */
+export function groupPostsByDate(
+  posts: readonly BoardPost[],
+  region: WorkspaceRegion | undefined,
+  prefixFirstMonth = false,
+): PostMonthGroup[] {
+  if (posts.length === 0) return [];
+  if (!region)
+    return [
+      {
+        key: "unavailable",
+        label: "Date unavailable",
+        days: [{ key: "unavailable", day: "", weekday: "", posts: [...posts] }],
+      },
+    ];
+  const months: PostMonthGroup[] = [];
+  let referenceYear: number | null = null;
+  for (const post of posts) {
+    const instant = postDisplayDate(post);
+    const local = Temporal.Instant.from(instant).toZonedDateTimeISO(
+      region.timezone,
+    );
+    if (referenceYear === null) referenceYear = local.year;
+    const monthKey = `${local.year}-${String(local.month).padStart(2, "0")}`;
+    const dayKey = `${monthKey}-${String(local.day).padStart(2, "0")}`;
+    let month = months.at(-1);
+    if (month?.key !== monthKey) {
+      const monthName = formatWorkspaceDateTime(instant, region, {
+        month: "long",
+        ...(local.year !== referenceYear ? { year: "numeric" as const } : {}),
+      });
+      month = {
+        key: monthKey,
+        label:
+          months.length === 0 && prefixFirstMonth
+            ? `Earlier in ${monthName}`
+            : monthName,
+        days: [],
+      };
+      months.push(month);
+    }
+    let day = month.days.at(-1);
+    if (day?.key !== dayKey) {
+      day = {
+        key: dayKey,
+        day: String(local.day),
+        weekday: formatWorkspaceDateTime(instant, region, {
+          weekday: "short",
+        }),
+        posts: [],
+      };
+      month.days.push(day);
+    }
+    day.posts.push(post);
+  }
+  return months;
 }

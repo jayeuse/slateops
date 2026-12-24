@@ -456,6 +456,8 @@ Correct: `<DepartmentName id={channel.departmentId} />` renders the mark, then "
 
 Wrong: a category row with only a colored left edge, or a second, larger mark drawn for the same department.
 
+**Announcement lead tint.** On a department board's announcement wall, the lead signed notice mixes the department color into the card surface (`color-mix(in oklab, var(--dept-n) 20%, var(--surface))`), and its author initials circle uses `40%`, keeping at least 4.5:1 text contrast in light and dark across every look. Company and project boards use a neutral tint (`color-mix(in oklab, var(--ink) 6%, var(--surface))`).
+
 ### Look-private tokens
 
 A look may define private material tokens for its own skin rules: `--wb-*` (Whiteboard frame, tape, board, grid), `--tp-*` (Triplicate paper rule and perforation), and `--sr-*` (Stockroom steel, tape, and wall). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
@@ -511,7 +513,7 @@ Wrong: a new chip tint that is checked only in Slate light.
 
 ### Hierarchy
 
-- **Headline** (`--font-display`, 700, 24px, 30px from 640px up, line height 1.25, -0.025em): page titles only, through `PageHeader` (`data-slot="page-title"`). One per page. The one larger step is the signed-out home title: 36px, 48px from 1024px, line height 1.1, with the same hook (Signed-out pages).
+- **Headline** (`--font-display`, 700, 24px, 30px from 640px up, line height 1.25, -0.025em): page titles only, through `PageHeader` (`data-slot="page-title"`). One per page. The two other uses are the signed-out home title (36px, 48px from 1024px, line height 1.1, with the same hook) and the lead announcement title on the Boards Posts wall (`--font-display`, 700, 24px on phones and 30px from 640px up, line height 1.2, -0.025em).
 - **Title Large** (600, 18px, 28px line, tight tracking): section headings inside a page, such as "Organization look" (`data-slot="section-title"`).
 - **Title** (600, 16px): card titles (`data-slot="card-title"`).
 - **Body** (400, 14px, 20px line; descriptions use a 24px line and a 672px maximum width): the default text size for content, tables, and descriptions.

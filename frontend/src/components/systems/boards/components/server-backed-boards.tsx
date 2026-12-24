@@ -349,8 +349,21 @@ function ServerBackedBoardsContent() {
     [router, search],
   );
   const updatePostParams = useCallback(
-    ({ history, ...params }: PostParams) => updateBoardParams(params, history),
-    [updateBoardParams],
+    ({ history, skipGuard, ...params }: PostParams) => {
+      if (!skipGuard) {
+        updateBoardParams(params, history);
+        return;
+      }
+      const next = new URLSearchParams(search);
+      for (const [name, value] of Object.entries(params)) {
+        if (value === undefined) continue;
+        if (value === null) next.delete(name);
+        else next.set(name, value);
+      }
+      const href = `/boards?${next.toString()}` as Route;
+      if (href !== `/boards?${search}`) router.replace(href, { scroll: false });
+    },
+    [router, search, updateBoardParams],
   );
   const updateDraftState = useCallback(
     (
@@ -748,6 +761,7 @@ function ServerBackedBoardsContent() {
             ) : (
               <ServerBackedBoardPosts
                 board={board}
+                departmentIndex={departmentIndex >= 0 ? departmentIndex : null}
                 region={displayRegion}
                 // While a read is in flight the editor keeps its loading
                 // frame; only a settled failure shows with Retry.

@@ -3,7 +3,6 @@ import {
   boardId,
   installBoardDirectory,
   installPublishedPost,
-  openPublishedPost,
 } from "./helpers/boards-api";
 import {
   ganttHref,
@@ -111,25 +110,20 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
-test("Posts list and post view keep 44px targets at 390", async ({ page }) => {
+test("Posts wall keeps 44px targets at 390", async ({ page }) => {
   await installKanbanApi(page, { level: "manage" });
   await installPublishedPost(page);
   await page.goto(`/boards?board=${boardId}&section=posts`);
-  const row = page
-    .getByRole("region", { name: "Posts", exact: true })
-    .getByRole("button", { name: /^Use the new loading bay/ });
-  await expect(row).toBeVisible();
-  await expectPhoneTargets(page, "Posts list");
-  await openPublishedPost(page, row);
   const post = page.getByRole("article", {
     name: "Use the new loading bay",
     exact: true,
   });
+  await expect(post).toBeVisible();
   await expect(
     post.getByRole("button", { name: "Back to posts", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(post.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  await expectPhoneTargets(page, "Post view");
+  await expectPhoneTargets(page, "Posts wall");
 });
 
 test("Calendar Month, Week day list and Upcoming keep 44px targets at 390", async ({

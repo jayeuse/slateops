@@ -281,7 +281,14 @@ export function useServerBoardPostEditor({
     setState((previous) => ({
       ...previous,
       selected: null,
-      form: { title: "", body: "", links: [], pinned: false, expiresLocal: "" },
+      form: {
+        title: "",
+        body: "",
+        links: [],
+        pinned: false,
+        important: false,
+        expiresLocal: "",
+      },
       scheduleLocal: "",
       scheduleError: null,
       expiryError: null,
@@ -362,6 +369,7 @@ export function useServerBoardPostEditor({
           body: form.body,
           links: form.links,
           expiresAt: postExpiryTimeToUtc(form.expiresLocal, timezone),
+          important: form.important,
           ...(canManage ? { pinned: form.pinned } : {}),
         });
     const saved = await readBoardPost(boardId, result.id, "draft");

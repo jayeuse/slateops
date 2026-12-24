@@ -4,7 +4,6 @@ import {
   boardId,
   installBoardDirectory,
   installPublishedPost,
-  openPublishedPost,
 } from "./helpers/boards-api";
 import {
   ganttHref,
@@ -83,10 +82,6 @@ test("Posts, Kanban, the card sheet, Gantt and All boards use plain words", asyn
   await installKanbanApi(page, { level: "manage", cards: [card] });
   await installPublishedPost(page);
   await page.goto(`/boards?board=${boardId}&section=posts`);
-  const row = page
-    .getByRole("region", { name: "Posts", exact: true })
-    .getByRole("button", { name: /^Use the new loading bay/ });
-  await openPublishedPost(page, row);
   await expect(
     page.getByRole("article", { name: "Use the new loading bay" }),
   ).toBeVisible();
