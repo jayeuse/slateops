@@ -78,7 +78,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
-- The header of the records table and of the Access tables stays on top of the rows while you scroll. (#197)
+- The header of the records table and of the Access tables stays on top of the rows while you scroll. (#196)
 - Manage > Organization no longer causes a page error while its preview loads. (#196)
 - Account settings shows your profile again, so you can change your name, job title, phone, bio, photo and email. (#195)
 - Tabs and filters stay still when you choose another one; only the highlight slides. (#190)
