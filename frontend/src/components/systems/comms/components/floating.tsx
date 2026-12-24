@@ -454,7 +454,7 @@ export function MessageMenu({
           aria-label="Message actions"
           className={cn(
             "bg-popover absolute top-0 right-2 z-10 hidden items-center rounded-[var(--radius)] border shadow-md sm:flex",
-            "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100",
+            "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
             open && "pointer-events-auto opacity-100",
           )}
         >
@@ -496,7 +496,6 @@ export function MessageMenu({
             aria-label={`Message actions: ${label}`}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="pointer-events-auto"
             onClick={(event) => {
               event.stopPropagation();
               onOpen?.();

@@ -238,6 +238,7 @@ test("thread follow copy resolve reopen and also-send use the existing client", 
     "id",
     (await inThread.getAttribute("id"))!,
   );
+  await inThread.hover();
   await inThread.getByRole("button", { name: /^Message actions:/ }).click();
   await expect(
     page.getByRole("menuitem", { name: "Create thread", exact: true }),
@@ -494,12 +495,24 @@ test("phone record cards keep their title readable with inline context and a sep
   const card = page.getByRole("button", {
     name: /Open record:.*Riverside service visit/,
   });
+  await expect(card).toHaveAccessibleName(
+    /Open record: .*Riverside service visit/,
+  );
   const title = card.getByText("Riverside service visit", { exact: true });
   await expect(title).toBeVisible();
+  await expect(title).toHaveCSS("white-space", "nowrap");
+  await expect(title).toHaveCSS("text-overflow", "ellipsis");
   expect(
-    await title.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    await title.evaluate((node) => node.scrollWidth > node.clientWidth),
   ).toBe(true);
-  await expect(title).toHaveCSS("white-space", "normal");
+  const titleBox = (await title.boundingBox())!;
+  const cardBox = (await card.boundingBox())!;
+  expect(Math.round(cardBox.height)).toBe(44);
+  expect(titleBox.height).toBeLessThanOrEqual(20);
+  expect(titleBox.y).toBeGreaterThanOrEqual(cardBox.y);
+  expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(
+    cardBox.y + cardBox.height,
+  );
   const icon = await card.locator("svg").boundingBox();
   const context = await card
     .getByText("Service requests", { exact: true })

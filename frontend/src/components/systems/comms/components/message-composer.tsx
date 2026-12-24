@@ -629,7 +629,7 @@ export function MessageComposer({
             id={`record-${fileInputId}`}
             value={recordId}
             onChange={(event) => setRecordId(event.target.value)}
-            disabled={isPending}
+            disabled={!canPost || isPending}
             className="w-auto min-w-0 flex-1"
           >
             <NativeSelectOption value="">No record</NativeSelectOption>
@@ -648,6 +648,7 @@ export function MessageComposer({
             onClick={() => {
               setRecordId("");
               setRecordPickerOpen(false);
+              requestAnimationFrame(() => textarea.current?.focus());
             }}
             className="shrink-0"
           >
@@ -658,7 +659,7 @@ export function MessageComposer({
       {scheduleOpen && (
         <div
           data-slot="composer-strip"
-          className="bg-muted shadow-well mb-1 flex h-11 items-center gap-2 overflow-hidden rounded-[var(--radius)] px-2 xl:h-8"
+          className="bg-muted shadow-well mb-1 flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-[var(--radius)] px-2 py-1 xl:min-h-8 xl:gap-2 xl:py-0"
         >
           <label
             htmlFor={`schedule-${fileInputId}`}
@@ -672,7 +673,7 @@ export function MessageComposer({
             value={scheduleAt}
             onChange={(event) => setScheduleAt(event.target.value)}
             disabled={!canPost || isPending}
-            className="max-w-64 min-w-0 flex-1"
+            className="max-w-64 min-w-48 flex-1"
           />
           <Button
             type="button"
@@ -683,6 +684,7 @@ export function MessageComposer({
             onClick={() => {
               setScheduleOpen(false);
               setScheduleAt("");
+              requestAnimationFrame(() => textarea.current?.focus());
             }}
             className="ml-auto shrink-0"
           >
@@ -1027,7 +1029,7 @@ export function MessageComposer({
                 disabled={
                   !canPost || isPending || !capabilities?.linkRecords.allowed
                 }
-                aria-expanded={recordPickerOpen}
+                aria-expanded={recordPickerOpen || !!recordId}
                 onClick={() => setRecordPickerOpen(!recordPickerOpen)}
               >
                 <Table className="size-4" />

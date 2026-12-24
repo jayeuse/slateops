@@ -4,6 +4,7 @@ import {
   timelineId,
   timelineServer,
 } from "./helpers/comms-timeline-fixture";
+import { installCommsWorld } from "./helpers/comms-world";
 import { profilePreferences } from "./helpers/profile-api";
 test("connection feedback delays reconnecting and recovers without losing a draft or bypassing a limit", async ({
   page,
@@ -568,4 +569,211 @@ test("conversation header is 48px with words at 1440, icons at 1024, and Convers
     await expect(
       page.getByRole("menuitem", { name, exact: true }),
     ).toBeVisible();
+});
+
+test("Alt+F opens message search from every list view and phone list and returns focus", async ({
+  page,
+}) => {
+  await seedTimeline(page, 6);
+  for (const view of ["inbox", "threads", "activity", "browse"]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/comms?view=${view}`);
+    const find = page.getByRole("textbox", {
+      name: "Search conversations",
+      exact: true,
+    });
+    await expect(find).toBeEnabled();
+    await find.focus();
+    await find.press("Alt+f");
+    const dialog = page.getByRole("dialog", {
+      name: "Search messages",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("textbox", { name: "What", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(find).toBeFocused();
+  }
+
+  // With nothing focused, Escape returns to the visible Find input.
+  await page.goto("/comms?view=inbox");
+  const find = page.getByRole("textbox", {
+    name: "Search conversations",
+    exact: true,
+  });
+  await expect(find).toBeEnabled();
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await page.keyboard.press("Alt+f");
+  const dialog = page.getByRole("dialog", {
+    name: "Search messages",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(find).toBeFocused();
+
+  // Closing search from a view never leaves it open for the next conversation.
+  await find.focus();
+  await find.press("Alt+f");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page
+    .getByRole("complementary", { name: "Conversations", exact: true })
+    .getByRole("button", { name: /^operations(,|$)/ })
+    .click();
+  await expect(dialog).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/comms");
+  const phoneFind = page.getByRole("textbox", {
+    name: "Search conversations",
+    exact: true,
+  });
+  await expect(phoneFind).toBeEnabled();
+  await phoneFind.focus();
+  await phoneFind.press("Alt+f");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("textbox", { name: "What", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(phoneFind).toBeFocused();
+});
+
+test("phone Conversation menu opens this conversation's threads in a dialog and returns focus", async ({
+  page,
+}) => {
+  const world = await installCommsWorld(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${world.ids.room}`);
+  const conversation = page.getByRole("region", {
+    name: "Conversation",
+    exact: true,
+  });
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  const menuButton = conversation
+    .locator("header")
+    .first()
+    .getByRole("button", { name: "Conversation menu", exact: true });
+  await menuButton.click();
+  await page.getByRole("menuitem", { name: "Threads", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Threads", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Two vans are loaded\./)).toBeVisible();
+  await expect(page).not.toHaveURL(/view=threads/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(menuButton).toBeFocused();
+});
+
+test("between 640 and 767 the Conversation menu reaches OpenComms menu without duplicate actions", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const conversation = page.getByRole("region", {
+    name: "Conversation",
+    exact: true,
+  });
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  const header = conversation.locator("header").first();
+  const menuButton = header.getByRole("button", {
+    name: "Conversation menu",
+    exact: true,
+  });
+  await expect(menuButton).toBeVisible();
+  for (const name of [
+    "Threads",
+    "Pinned messages",
+    "Members",
+    "Channel settings",
+  ])
+    await expect(header.getByRole("button", { name, exact: true })).toHaveCount(
+      0,
+    );
+  await menuButton.click();
+  for (const name of [
+    "Threads",
+    "Pinned messages",
+    "Members",
+    "Channel settings",
+    "OpenComms menu",
+  ])
+    await expect(
+      page.getByRole("menuitem", { name, exact: true }),
+    ).toBeVisible();
+  await page
+    .getByRole("menuitem", { name: "OpenComms menu", exact: true })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "My preferences", exact: true }),
+  ).toBeVisible();
+});
+
+test("conversation header shows the channel topic from 1024px and the phone menu starts with scope and topic", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6);
+  const topic = "Daily coordination, handovers, and field updates.";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const conversation = page.getByRole("region", {
+    name: "Conversation",
+    exact: true,
+  });
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  const header = conversation.locator("header").first();
+  const desktopTopic = header.getByText(topic, { exact: true });
+  await expect(desktopTopic).toBeVisible();
+  await expect(desktopTopic).toHaveCSS("white-space", "nowrap");
+  await expect(desktopTopic).toHaveCSS("text-overflow", "ellipsis");
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(desktopTopic).toBeVisible();
+  expect((await desktopTopic.boundingBox())!.height).toBeLessThanOrEqual(20);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    conversation.locator("header").first().getByText(topic, { exact: true }),
+  ).toBeHidden();
+  await conversation
+    .locator("header")
+    .first()
+    .getByRole("button", { name: "Conversation menu", exact: true })
+    .click();
+  const menu = page.getByRole("menu", {
+    name: "Conversation menu",
+    exact: true,
+  });
+  const menuTopic = menu.getByText(topic, { exact: true });
+  await expect(menuTopic).toBeVisible();
+  const threadsItem = menu.getByRole("menuitem", {
+    name: "Threads",
+    exact: true,
+  });
+  expect((await menuTopic.boundingBox())!.y).toBeLessThan(
+    (await threadsItem.boundingBox())!.y,
+  );
+  const scopeLine = menu.getByText(/^(Organization|Department)/).first();
+  await expect(scopeLine).toBeVisible();
+  expect((await scopeLine.boundingBox())!.y).toBeLessThan(
+    (await threadsItem.boundingBox())!.y,
+  );
 });

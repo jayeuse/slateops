@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ExternalLink,
   MessagesSquare,
@@ -48,6 +49,7 @@ import {
 } from "../../shared/adapters/files-api";
 import { recordContext } from "../domain/records";
 import { useCommsClient } from "../state/client-context";
+import { localAttachmentUrl } from "../../shared/runtime/local-attachments";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { VirtualMessageList } from "./virtual-message-list";
 import { apiErrorReference } from "@/lib/api-errors";
@@ -103,6 +105,33 @@ function TableGlyph() {
       <rect x="2" y="2.5" width="12" height="11" rx="2" />
       <path d="M2 6.5h12M6.5 6.5v7" />
     </svg>
+  );
+}
+
+function FileLead({
+  file,
+  preview,
+}: {
+  file: { id: string; name: string };
+  preview: boolean;
+}) {
+  const source = preview ? localAttachmentUrl(file.id) : undefined;
+  if (source)
+    return (
+      <Image
+        src={source}
+        alt={`Preview of ${file.name}`}
+        width={24}
+        height={24}
+        unoptimized
+        className="size-6 shrink-0 rounded object-cover"
+      />
+    );
+  return (
+    <Paperclip
+      aria-hidden="true"
+      className="text-muted-foreground size-4 shrink-0"
+    />
   );
 }
 
@@ -509,14 +538,14 @@ const TimelineRow = memo(function TimelineRow({
               ) : (
                 !scope && <Avatar name={authorName} />
               ))
-            ) : (
+            ) : preferences.timestamps !== "none" ? (
               <time
                 aria-hidden="true"
                 className="text-muted-foreground text-right text-xs leading-5 tabular-nums opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
               >
                 {timeLabel.replace(/\s.*$/, "")}
               </time>
-            )}
+            ) : null}
           </div>
           <div className="col-start-2 row-start-1 flex min-w-0 flex-col">
             {!grouped && (
@@ -642,33 +671,38 @@ const TimelineRow = memo(function TimelineRow({
                     href={preview.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="bg-popover hover:bg-tint-hover mt-1 flex min-h-8 max-w-md min-w-0 items-center gap-2 rounded-[var(--radius)] border px-2 text-xs shadow-xs"
+                    className="bg-popover hover:bg-tint-hover mt-1 flex min-h-11 max-w-md min-w-0 items-center gap-2 rounded-[var(--radius)] border px-2 text-xs shadow-xs xl:min-h-8"
                   >
-                    <strong className="min-w-0 truncate font-medium">
+                    <strong className="min-w-0 flex-1 truncate font-medium">
                       {preview.title}
                     </strong>
-                    <span className="text-muted-foreground ml-auto shrink-0 truncate">
+                    <span className="text-muted-foreground max-w-[45%] min-w-0 shrink truncate">
                       {preview.site_name}
                     </span>
                   </a>
                 ))}
               {message.files?.map((file) => {
+                const showPreview =
+                  settings.filePreviews &&
+                  preferences.previews &&
+                  file.type.startsWith("image/");
                 const policyDisabled =
                   !settings.fileDownloads || !allowDownload;
                 if (policyDisabled)
                   return (
                     <div
                       key={file.id}
-                      className="text-muted-foreground mt-1 flex min-h-11 max-w-full min-w-0 items-center gap-2 text-xs xl:min-h-8"
+                      className="text-muted-foreground mt-1 flex min-h-11 max-w-full min-w-0 items-start gap-2 text-xs xl:min-h-8 xl:items-center"
                     >
-                      <Paperclip
-                        aria-hidden="true"
-                        className="size-4 shrink-0"
-                      />
-                      <span className="min-w-0 truncate">{file.name}</span>
-                      <span className="shrink-0">
-                        Downloads disabled by channel policy.
-                      </span>
+                      <FileLead file={file} preview={showPreview} />
+                      <div className="flex min-w-0 flex-1 flex-col xl:flex-row xl:items-center xl:gap-2">
+                        <span className="min-w-0 wrap-anywhere">
+                          {file.name}
+                        </span>
+                        <span className="min-w-0 xl:shrink-0">
+                          Downloads disabled by channel policy.
+                        </span>
+                      </div>
                     </div>
                   );
                 return (
@@ -713,10 +747,7 @@ const TimelineRow = memo(function TimelineRow({
                         }
                       }}
                     >
-                      <Paperclip
-                        aria-hidden="true"
-                        className="text-muted-foreground size-4 shrink-0"
-                      />
+                      <FileLead file={file} preview={showPreview} />
                       <span className="min-w-0 truncate">{file.name}</span>
                       <span className="text-muted-foreground shrink-0 text-xs font-normal">
                         {formatFileSize(file.size)}
@@ -751,7 +782,7 @@ const TimelineRow = memo(function TimelineRow({
                           {module}
                         </span>
                         {record && (
-                          <span className="min-w-0 text-sm font-medium whitespace-normal sm:truncate sm:whitespace-nowrap">
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium">
                             {title}
                           </span>
                         )}

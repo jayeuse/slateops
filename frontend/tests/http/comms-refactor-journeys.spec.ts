@@ -296,6 +296,7 @@ test("Comms keeps separate conversation drafts and clears only a successfully se
   const sentMessage = page
     .getByRole("article")
     .filter({ hasText: "Operations unsent journey draft" });
+  await sentMessage.hover();
   await sentMessage.getByRole("button", { name: /^Message actions: / }).click();
   await page
     .getByRole("menuitem", { name: "Edit message", exact: true })
@@ -310,6 +311,7 @@ test("Comms keeps separate conversation drafts and clears only a successfully se
   const edited = page
     .getByRole("article")
     .filter({ hasText: "Edited operations journey message" });
+  await edited.hover();
   await edited.getByRole("button", { name: /^Message actions:/ }).click();
   await page
     .getByRole("menuitem", { name: "Create thread", exact: true })
@@ -575,6 +577,7 @@ test("a deleted message can be put back from the visible Undo notice", async ({
   const sent = page
     .getByRole("article")
     .filter({ hasText: "Undo journey message" });
+  await sent.hover();
   await sent.getByRole("button", { name: /^Message actions: / }).click();
   await page
     .getByRole("menuitem", { name: "Delete message", exact: true })
@@ -589,6 +592,7 @@ test("a deleted message can be put back from the visible Undo notice", async ({
   await expect(sent).toHaveCount(1);
   // A used or dismissed notice clears, so the next delete reports again.
   for (const close of ["Undo", "Dismiss notification"]) {
+    await sent.hover();
     await sent.getByRole("button", { name: /^Message actions: / }).click();
     await page
       .getByRole("menuitem", { name: "Delete message", exact: true })
@@ -848,6 +852,7 @@ test("two quick deletes each get their own Undo", async ({ page }) => {
   const article = (text: string) =>
     page.getByRole("article").filter({ hasText: text });
   for (const text of ["First quick delete", "Second quick delete"]) {
+    await article(text).hover();
     await article(text)
       .getByRole("button", { name: /^Message actions: / })
       .click();
@@ -998,11 +1003,11 @@ test("each message's actions are named for it and fit its author", async ({
   );
   expect(new Set(names).size).toBe(names.length);
   // Someone else's message can be reported, not scheduled.
-  await page
+  const someone = page
     .getByRole("article")
-    .filter({ hasText: "Two vans are loaded." })
-    .getByRole("button", { name: /^Message actions: / })
-    .click();
+    .filter({ hasText: "Two vans are loaded." });
+  await someone.hover();
+  await someone.getByRole("button", { name: /^Message actions: / }).click();
   await expect(
     page.getByRole("menuitem", { name: "Report message" }),
   ).toBeVisible();
@@ -1021,6 +1026,7 @@ test("Comms rechecks reaction capabilities when the admitted member becomes a gu
   const root = page
     .getByRole("article")
     .filter({ hasText: "Two vans are loaded." });
+  await root.hover();
   await root.getByRole("button", { name: /^Message actions:/ }).click();
   await expect(
     page.getByRole("menuitem", { name: "Add reaction", exact: true }),
@@ -1030,6 +1036,7 @@ test("Comms rechecks reaction capabilities when the admitted member becomes a gu
   await world.setRole("guest", { event: "none" });
   await page.reload();
   await expect(root).toBeVisible();
+  await root.hover();
   await root.getByRole("button", { name: /^Message actions:/ }).click();
   await expect(
     page.getByRole("menuitem", { name: "Add reaction", exact: true }),

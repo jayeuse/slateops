@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useState, type RefObject } from "react";
-import dynamic from "next/dynamic";
+import { useState, type RefObject } from "react";
 import {
   ArrowLeft,
   Hash,
@@ -46,66 +45,34 @@ import type { NavigationState } from "../state/use-comms-navigation";
 import type { CommsConversation } from "../state/use-comms-conversation";
 import type { CommsDialogsState } from "./comms-dialogs";
 
-const CommsSearch = dynamic(() => import("./comms-search"), { ssr: false });
-
 const headerButton =
   "gap-2 px-2 font-medium max-[1099px]:w-11 max-[1099px]:px-0";
 
 function SearchEntry({
-  navigation,
   open,
   onOpenChange,
-  returnFocus,
   buttonRef,
 }: {
-  navigation: NavigationState;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  returnFocus: () => HTMLElement | false;
   buttonRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { client, scope, error } = useCommsClient();
-  const [state, setState] = useState<{
-    owner: typeof client;
-    query: string;
-  } | null>(null);
-  const [openedFor, setOpenedFor] = useState<typeof client | null>(null);
-  const owned = state?.owner === client ? state : null;
-  const query = owned?.query ?? "";
   const available = !!client && !!scope && !scope.signal.aborted && !error;
-  useEffect(() => {
-    if (open && available && client) setOpenedFor(client);
-  }, [open, available, client]);
-  const mounted = available && (open || openedFor === client);
-  const setQuery = (value: string) => {
-    if (client) setState({ owner: client, query: value });
-  };
   return (
-    <>
-      <Button
-        ref={buttonRef}
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Search messages"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={!available}
-        onClick={() => onOpenChange(true)}
-      >
-        <Search aria-hidden="true" className="size-4" />
-      </Button>
-      {mounted && (
-        <CommsSearch
-          open={open}
-          onOpenChange={onOpenChange}
-          query={query}
-          onQueryChange={setQuery}
-          returnFocus={returnFocus}
-          navigation={navigation}
-        />
-      )}
-    </>
+    <Button
+      ref={buttonRef}
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label="Search messages"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      disabled={!available}
+      onClick={() => onOpenChange(true)}
+    >
+      <Search aria-hidden="true" className="size-4" />
+    </Button>
   );
 }
 
@@ -122,7 +89,7 @@ function AccessChip({
     </span>
   );
   const chip =
-    "text-muted-foreground hidden max-w-64 min-w-0 shrink-0 items-center gap-1 sm:inline-flex";
+    "text-muted-foreground hidden max-w-64 min-w-0 shrink-0 items-center gap-1 md:inline-flex";
   return onOpen ? (
     <Button
       type="button"
@@ -189,7 +156,6 @@ export function ConversationHeader({
   jumpToMessage,
   searchOpen,
   onSearchOpenChange,
-  searchReturnFocus,
   searchButtonRef,
   conversationMenuRef,
 }: {
@@ -200,7 +166,6 @@ export function ConversationHeader({
   jumpToMessage: (id: string) => void;
   searchOpen: boolean;
   onSearchOpenChange: (open: boolean) => void;
-  searchReturnFocus: () => HTMLElement | false;
   searchButtonRef: RefObject<HTMLButtonElement | null>;
   conversationMenuRef: RefObject<HTMLButtonElement | null>;
 }) {
@@ -213,8 +178,11 @@ export function ConversationHeader({
     channel?.name ??
     direct?.user ??
     (selected ? "Not available" : "Choose a conversation");
+  const description =
+    channel?.description ?? (direct ? "Private conversation" : "");
   const [menuOpen, setMenuOpen] = useState(false);
   const [pinnedOpen, setPinnedOpen] = useState(false);
+  const [threadsOpen, setThreadsOpen] = useState(false);
   const [threadFilter, setThreadFilter] = useState<"active" | "inactive">(
     "active",
   );
@@ -237,6 +205,31 @@ export function ConversationHeader({
   const openChannel = (opener: HTMLElement) => {
     if (channel) dialogs.setEditor({ kind: "channel", value: channel, opener });
   };
+  const renderThreads = (close: () => void) => (
+    <CommsThreadList
+      items={channelThreads.map((thread) => ({
+        id: thread.id,
+        title:
+          allMessages.find((message) => message.id === thread.messageId)
+            ?.text ?? "",
+        inactive: thread.resolved,
+        metadata: (
+          <>
+            {thread.replyCount ?? thread.replies.length} replies ·{" "}
+            {thread.resolved ? "Resolved" : "Active"}
+          </>
+        ),
+      }))}
+      filter={threadFilter}
+      onFilterChange={setThreadFilter}
+      onSelect={(item) => {
+        close();
+        navigation.setThreadId(item.id);
+      }}
+      emptyDescription={`No ${threadFilter} threads in this conversation.`}
+      filterClassName="mb-3"
+    />
+  );
   return (
     <>
       <header className="flex h-14 shrink-0 items-center gap-1 border-b px-2 sm:h-12 sm:px-3">
@@ -267,46 +260,24 @@ export function ConversationHeader({
               onOpen={menuAccess.canManageChannel ? openChannel : undefined}
             />
           )}
+          {description && (
+            <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs lg:block">
+              {description}
+            </span>
+          )}
         </div>
         <SearchEntry
-          navigation={navigation}
           open={searchOpen}
           onOpenChange={onSearchOpenChange}
-          returnFocus={searchReturnFocus}
           buttonRef={searchButtonRef}
         />
-        <span className="hidden sm:contents">
+        <span className="hidden md:contents">
           <FloatingList
             label="Threads"
             text="Threads"
             icon={<MessageSquare className="size-4" />}
           >
-            {(close) => (
-              <CommsThreadList
-                items={channelThreads.map((thread) => ({
-                  id: thread.id,
-                  title:
-                    allMessages.find(
-                      (message) => message.id === thread.messageId,
-                    )?.text ?? "",
-                  inactive: thread.resolved,
-                  metadata: (
-                    <>
-                      {thread.replyCount ?? thread.replies.length} replies ·{" "}
-                      {thread.resolved ? "Resolved" : "Active"}
-                    </>
-                  ),
-                }))}
-                filter={threadFilter}
-                onFilterChange={setThreadFilter}
-                onSelect={(item) => {
-                  close();
-                  navigation.setThreadId(item.id);
-                }}
-                emptyDescription={`No ${threadFilter} threads in this conversation.`}
-                filterClassName="mb-3"
-              />
-            )}
+            {(close) => renderThreads(close)}
           </FloatingList>
           <FloatingList
             label="Pinned messages"
@@ -358,7 +329,7 @@ export function ConversationHeader({
               variant="ghost"
               size="icon"
               aria-label="Channel settings"
-              className="hidden sm:inline-flex"
+              className="hidden md:inline-flex"
               onClick={(event) => openChannel(event.currentTarget)}
             >
               <Settings2 className="size-4" />
@@ -369,7 +340,7 @@ export function ConversationHeader({
           <DropdownMenuTrigger
             ref={conversationMenuRef}
             aria-label="Conversation menu"
-            className="control-height hover:bg-tint-hover focus-visible:outline-ring inline-grid w-(--control-height) shrink-0 place-items-center rounded-[var(--radius)] outline-none focus-visible:outline-2 sm:hidden"
+            className="control-height hover:bg-tint-hover focus-visible:outline-ring inline-grid w-(--control-height) shrink-0 place-items-center rounded-[var(--radius)] outline-none focus-visible:outline-2 md:hidden"
           >
             <MoreHorizontal aria-hidden="true" className="size-4" />
           </DropdownMenuTrigger>
@@ -378,10 +349,22 @@ export function ConversationHeader({
             aria-label="Conversation menu"
             className="slim-ui w-56 p-1"
           >
+            {(channel || description) && (
+              <div className="text-muted-foreground flex flex-col gap-1 px-2 pt-1 pb-2 text-xs">
+                {channel && (
+                  <span className="min-w-0 truncate">
+                    <ScopeLabel channel={channel} />
+                  </span>
+                )}
+                {description && (
+                  <p className="break-words whitespace-normal">{description}</p>
+                )}
+              </div>
+            )}
             <DropdownMenuItem
               onClick={() => {
                 setMenuOpen(false);
-                navigation.showView("threads");
+                setThreadsOpen(true);
               }}
             >
               <MessageSquare aria-hidden="true" />
@@ -463,6 +446,18 @@ export function ConversationHeader({
             jumpToMessage={jumpToMessage}
             close={() => setPinnedOpen(false)}
           />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={threadsOpen} onOpenChange={setThreadsOpen}>
+        <DialogContent
+          finalFocus={() => conversationMenuRef.current ?? false}
+          className="slim-ui rounded-overlay max-w-md p-4"
+        >
+          <DialogTitle className="text-sm font-semibold">Threads</DialogTitle>
+          <DialogDescription className="sr-only">
+            Threads in this conversation.
+          </DialogDescription>
+          {renderThreads(() => setThreadsOpen(false))}
         </DialogContent>
       </Dialog>
     </>

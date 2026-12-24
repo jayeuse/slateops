@@ -44,6 +44,9 @@ const CommsDestinations = dynamic(() =>
     (module) => module.CommsDestinations,
   ),
 );
+const CommsSearch = dynamic(() => import("./components/comms-search"), {
+  ssr: false,
+});
 
 /** Focus a target once it exists and is laid out, stopping on cancel or focus move. */
 function focusWhenReady(
@@ -113,7 +116,29 @@ function CommsScreen({
   const searchReturn = useRef<HTMLElement | null>(null);
   const searchButton = useRef<HTMLButtonElement | null>(null);
   const conversationMenu = useRef<HTMLButtonElement | null>(null);
-  const { client: searchClient } = useCommsClient();
+  const {
+    client: searchClient,
+    scope: searchScope,
+    error: searchError,
+  } = useCommsClient();
+  const searchAvailable =
+    !!searchClient &&
+    !!searchScope &&
+    !searchScope.signal.aborted &&
+    !searchError;
+  const [searchQueryState, setSearchQueryState] = useState<{
+    owner: typeof searchClient;
+    query: string;
+  } | null>(null);
+  const searchQuery =
+    searchQueryState?.owner === searchClient ? searchQueryState.query : "";
+  const setSearchQuery = (value: string) => {
+    if (searchClient)
+      setSearchQueryState({ owner: searchClient, query: value });
+  };
+  const [searchMountedFor, setSearchMountedFor] = useState<
+    typeof searchClient | null
+  >(null);
   const previousSearchClient = useRef(searchClient);
   useEffect(() => {
     if (previousSearchClient.current === searchClient) return;
@@ -121,6 +146,12 @@ function CommsScreen({
     setSearchOpen(false);
     searchReturn.current = null;
   }, [searchClient]);
+  useEffect(() => {
+    if (searchOpen && searchAvailable && searchClient)
+      setSearchMountedFor(searchClient);
+  }, [searchOpen, searchAvailable, searchClient]);
+  const searchMounted =
+    searchAvailable && (searchOpen || searchMountedFor === searchClient);
   const openSearch = (returnTo: HTMLElement | null) => {
     searchReturn.current = returnTo;
     setSearchOpen(true);
@@ -143,6 +174,7 @@ function CommsScreen({
     }
     if (searchButton.current?.getClientRects().length)
       return searchButton.current;
+    if (findInput.current?.getClientRects().length) return findInput.current;
     return false;
   };
   const runFindFocus = (resolve: () => HTMLElement | null, select = false) => {
@@ -320,119 +352,132 @@ function CommsScreen({
     actions.select(id);
   };
   return (
-    <CommsLayout
-      resource={resource}
-      layout={layout}
-      navigation={navigation}
-      patchPreferences={patchPreferences}
-      findOpen={findOpen}
-      tool={
-        mainTool ? (
-          <AdminTools
-            key={tool}
-            view={tool}
-            embedded={{ registerGuard }}
-            opener={dialogs.toolOpener}
-            channelId={navigation.selected || undefined}
-            messageId={navigation.messageId || undefined}
-            onClose={navigation.closeTool}
-          />
-        ) : undefined
-      }
-      rightKind={
-        currentThread || threadLoading
-          ? "thread"
-          : openRecord
-            ? "record"
-            : "members"
-      }
-      dialogOpen={
-        !!navigation.query.get("tool") || !!dialogs.settings || !!dialogs.editor
-      }
-      list={
-        <ConversationList
-          conversation={conversation}
-          navigation={navigation}
-          dialogs={dialogs}
-          select={choose}
-          openThread={actions.openThread}
-          findInputRef={findInput}
-          onLeaveFind={leaveFind}
-        />
-      }
-      conversation={
-        navigation.view ? (
-          <CommsDestinations
-            navigation={navigation}
-            select={choose}
-            openThread={actions.openThread}
-          />
-        ) : !navigation.selected &&
-          !navigation.messageId &&
-          !navigation.threadId ? (
-          <Empty
-            role="region"
-            aria-label="No conversation open"
-            className="bg-card shadow-card h-full rounded-none"
-          >
-            <h2 className="text-sm font-semibold">No conversation open</h2>
-            <EmptyDescription>
-              Conversations you open appear here.
-            </EmptyDescription>
-          </Empty>
-        ) : (
-          <ConversationView
+    <>
+      <CommsLayout
+        resource={resource}
+        layout={layout}
+        navigation={navigation}
+        patchPreferences={patchPreferences}
+        findOpen={findOpen}
+        tool={
+          mainTool ? (
+            <AdminTools
+              key={tool}
+              view={tool}
+              embedded={{ registerGuard }}
+              opener={dialogs.toolOpener}
+              channelId={navigation.selected || undefined}
+              messageId={navigation.messageId || undefined}
+              onClose={navigation.closeTool}
+            />
+          ) : undefined
+        }
+        rightKind={
+          currentThread || threadLoading
+            ? "thread"
+            : openRecord
+              ? "record"
+              : "members"
+        }
+        dialogOpen={
+          !!navigation.query.get("tool") ||
+          !!dialogs.settings ||
+          !!dialogs.editor
+        }
+        list={
+          <ConversationList
             conversation={conversation}
             navigation={navigation}
             dialogs={dialogs}
-            header={
-              <ConversationHeader
-                conversation={conversation}
-                navigation={navigation}
-                dialogs={dialogs}
-                wide={layout.wide}
-                jumpToMessage={actions.jumpToMessage}
-                searchOpen={searchOpen}
-                onSearchOpenChange={(open) => {
-                  if (open) openSearch(null);
-                  else setSearchOpen(false);
-                }}
-                searchReturnFocus={searchReturnFocus}
-                searchButtonRef={searchButton}
-                conversationMenuRef={conversationMenu}
-              />
-            }
-            startThread={operations.startThread}
-            startDirect={operations.startDirect}
-            jumpToMessage={actions.jumpToMessage}
-            beginReply={actions.beginReply}
-            scrollToLatest={actions.scrollToLatest}
-            hydrated={resource.hydrated}
-            desktop={layout.desktop}
+            select={choose}
+            openThread={actions.openThread}
+            findInputRef={findInput}
+            onLeaveFind={leaveFind}
           />
-        )
-      }
-      right={
-        <RightPane
+        }
+        conversation={
+          navigation.view ? (
+            <CommsDestinations
+              navigation={navigation}
+              select={choose}
+              openThread={actions.openThread}
+            />
+          ) : !navigation.selected &&
+            !navigation.messageId &&
+            !navigation.threadId ? (
+            <Empty
+              role="region"
+              aria-label="No conversation open"
+              className="bg-card shadow-card h-full rounded-none"
+            >
+              <h2 className="text-sm font-semibold">No conversation open</h2>
+              <EmptyDescription>
+                Conversations you open appear here.
+              </EmptyDescription>
+            </Empty>
+          ) : (
+            <ConversationView
+              conversation={conversation}
+              navigation={navigation}
+              dialogs={dialogs}
+              header={
+                <ConversationHeader
+                  conversation={conversation}
+                  navigation={navigation}
+                  dialogs={dialogs}
+                  wide={layout.wide}
+                  jumpToMessage={actions.jumpToMessage}
+                  searchOpen={searchOpen}
+                  onSearchOpenChange={(open) => {
+                    if (open) openSearch(null);
+                    else setSearchOpen(false);
+                  }}
+                  searchButtonRef={searchButton}
+                  conversationMenuRef={conversationMenu}
+                />
+              }
+              startThread={operations.startThread}
+              startDirect={operations.startDirect}
+              jumpToMessage={actions.jumpToMessage}
+              beginReply={actions.beginReply}
+              scrollToLatest={actions.scrollToLatest}
+              hydrated={resource.hydrated}
+              desktop={layout.desktop}
+            />
+          )
+        }
+        right={
+          <RightPane
+            navigation={navigation}
+            conversation={conversation}
+            dialogs={dialogs}
+            currentThread={currentThread}
+            threadLoading={threadLoading}
+            operations={operations}
+            jumpToMessage={actions.jumpToMessage}
+            wide={layout.wide}
+          />
+        }
+        dialogs={
+          <CommsDialogs
+            state={dialogs}
+            navigation={navigation}
+            select={choose}
+            fallbackOpener={layout.container}
+          />
+        }
+      />
+      {searchMounted && (
+        <CommsSearch
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          returnFocus={searchReturnFocus}
           navigation={navigation}
-          conversation={conversation}
-          dialogs={dialogs}
-          currentThread={currentThread}
-          threadLoading={threadLoading}
-          operations={operations}
-          jumpToMessage={actions.jumpToMessage}
-          wide={layout.wide}
         />
-      }
-      dialogs={
-        <CommsDialogs
-          state={dialogs}
-          navigation={navigation}
-          select={choose}
-          fallbackOpener={layout.container}
-        />
-      }
-    />
+      )}
+    </>
   );
 }
 function CommsWorkspace() {

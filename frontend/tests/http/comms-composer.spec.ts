@@ -17,6 +17,10 @@ import {
   type CommsTestClock,
 } from "./helpers/comms-world";
 import type { Settings } from "../../src/components/systems/comms/contract/types";
+import {
+  commsDraftTextKey,
+  ownedCommsDraftTextId,
+} from "../../src/components/systems/comms/state/draft-text";
 import { profilePreferences } from "./helpers/profile-api";
 
 const png =
@@ -527,9 +531,11 @@ test("record and schedule strips stay one line and Schedule names the Clock Send
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedComposer(page);
   await page.goto("/comms");
-  await expect(
-    page.getByRole("textbox", { name: "Message", exact: true }),
-  ).toBeEnabled();
+  const messageInput = page.getByRole("textbox", {
+    name: "Message",
+    exact: true,
+  });
+  await expect(messageInput).toBeEnabled();
   await page
     .getByRole("button", { name: "Attach record", exact: true })
     .click();
@@ -547,6 +553,7 @@ test("record and schedule strips stay one line and Schedule names the Clock Send
     .click();
   await expect(recordSelect).toHaveCount(0);
   await expect(recordStrip).toHaveCount(0);
+  await expect(messageInput).toBeFocused();
 
   await page
     .getByRole("button", { name: "Schedule send", exact: true })
@@ -573,6 +580,7 @@ test("record and schedule strips stay one line and Schedule names the Clock Send
     page.getByRole("button", { name: "Send message", exact: true }),
   ).toBeVisible();
   await expect(schedule).toHaveCount(0);
+  await expect(messageInput).toBeFocused();
 });
 
 test("thread and phone composers group their tools under Add to reply and Add to message", async ({
@@ -643,4 +651,121 @@ test("thread and phone composers group their tools under Add to reply and Add to
     await expect(
       page.getByRole("menuitem", { name, exact: true }),
     ).toBeVisible();
+});
+
+test("record strip reports expanded while a saved record keeps it visible", async ({
+  page,
+}) => {
+  await seedComposer(page);
+  await page.goto("/comms");
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  const attach = page.getByRole("button", {
+    name: "Attach record",
+    exact: true,
+  });
+  await attach.click();
+  const select = page.getByLabel("Attach record link", { exact: true });
+  await select.selectOption({ label: "Riverside service visit" });
+  await attach.click();
+  await expect(select).toBeVisible();
+  const strip = page.locator('[data-slot="composer-strip"]');
+  await expect(strip).toBeVisible();
+  await expect(attach).toHaveAttribute("aria-expanded", "true");
+});
+
+test("record select is disabled while posting is not allowed", async ({
+  page,
+}) => {
+  const fixture = await seedComposer(page, { locked: true });
+  const snapshot = fixture.runtime.exportSnapshot();
+  const room = Object.values(snapshot.state.conversations)[0].id;
+  const record = Object.values(snapshot.state.records)[0].id;
+  const owner = "00000000-0000-4000-8000-000000000101";
+  const ownedId = ownedCommsDraftTextId(
+    owner,
+    `live:draft:comms-draft-record-${room}`,
+    defaultOrganization.org_id,
+  );
+  const key = commsDraftTextKey(ownedId);
+  const value = JSON.stringify({ id: ownedId, value: JSON.stringify(record) });
+  await page.addInitScript(
+    ({ key, value }) => sessionStorage.setItem(key, value),
+    { key, value },
+  );
+  await page.goto("/comms");
+  const attach = page.getByRole("button", {
+    name: "Attach record",
+    exact: true,
+  });
+  await expect(attach).toHaveAttribute("aria-expanded", "true");
+  const select = page.getByLabel("Attach record link", { exact: true });
+  await expect(select).toBeVisible();
+  await expect(select).toBeDisabled();
+});
+
+test("schedule field stays fully visible in a 320px thread panel and on a 390px phone", async ({
+  page,
+}) => {
+  const world = await installCommsWorld(page);
+  const saved = await world.runtime.client.getPersonalPreferences();
+  await world.runtime.client.setPersonalPreferences(
+    { ...saved.data, thread_width: 320 },
+    { if_match: saved.etag },
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    `/comms?conversation=${world.ids.room}&thread=${world.ids.thread}`,
+  );
+  const thread = page.getByRole("region", {
+    name: "Thread conversation",
+    exact: true,
+  });
+  await expect(
+    thread.getByRole("textbox", { name: "Thread reply", exact: true }),
+  ).toBeEnabled();
+  const threadBox = (await thread.boundingBox())!;
+  await thread
+    .getByRole("button", { name: "Add to reply", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Schedule send", exact: true })
+    .click();
+  const threadField = thread.getByLabel("Send at (local time)", {
+    exact: true,
+  });
+  await expect(threadField).toBeVisible();
+  const threadFieldBox = (await threadField.boundingBox())!;
+  expect(threadFieldBox.x).toBeGreaterThanOrEqual(threadBox.x);
+  expect(threadFieldBox.x + threadFieldBox.width).toBeLessThanOrEqual(
+    threadBox.x + threadBox.width + 1,
+  );
+  expect(threadFieldBox.width).toBeGreaterThanOrEqual(200);
+  await threadField.fill("2026-10-20T13:00");
+  await expect(threadField).toHaveValue("2026-10-20T13:00");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${world.ids.room}`);
+  const composer = page.getByRole("form", {
+    name: "Message composer",
+    exact: true,
+  });
+  await expect(
+    composer.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  await composer
+    .getByRole("button", { name: "Add to message", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Schedule send", exact: true })
+    .click();
+  const phoneField = page.getByLabel("Send at (local time)", { exact: true });
+  await expect(phoneField).toBeVisible();
+  const phoneBox = (await phoneField.boundingBox())!;
+  expect(phoneBox.x).toBeGreaterThanOrEqual(0);
+  expect(phoneBox.x + phoneBox.width).toBeLessThanOrEqual(390);
+  expect(phoneBox.width).toBeGreaterThanOrEqual(200);
+  await phoneField.fill("2026-10-20T13:00");
+  await expect(phoneField).toHaveValue("2026-10-20T13:00");
+  await expectNoHorizontalScroll(page);
 });

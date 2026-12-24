@@ -112,7 +112,8 @@ export function CommsSkeleton({
           <Skeleton className="hidden size-5 shrink-0 sm:block" />
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Skeleton className="h-4 w-40 max-w-full" />
-            <SkeletonBadge width={64} className="hidden sm:inline-flex" />
+            <SkeletonBadge width={64} className="hidden md:inline-flex" />
+            <Skeleton className="hidden h-3 w-48 max-w-full lg:block" />
           </div>
           <Button
             type="button"
@@ -123,7 +124,7 @@ export function CommsSkeleton({
           >
             <Skeleton className="size-4" />
           </Button>
-          <span className="hidden sm:contents">
+          <span className="hidden md:contents">
             {["Threads", "Pinned messages", "Members"].map((name) => (
               <Button
                 key={name}
@@ -143,7 +144,7 @@ export function CommsSkeleton({
             size="icon"
             disabled
             aria-label="Conversation menu"
-            className="sm:hidden"
+            className="md:hidden"
           >
             <Skeleton className="size-4" />
           </Button>
