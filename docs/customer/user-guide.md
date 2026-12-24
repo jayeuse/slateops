@@ -264,8 +264,8 @@ Use the bar above the list.
 
 1. Type a word in **Search**. The list shows the records that match.
 2. To sort, choose an order in the sort list.
-3. To filter, select **Filters** and add a condition.
-4. To remove all filters, clear them in the **Showing** line above the list.
+3. To filter, use the pinned choice filter (such as **Status**) or select **Filter** and choose a field. When two or more filters are active, select **and** or **or** between them to switch how they combine.
+4. To remove one filter, select its remove button. To clear search and all filters, select **Clear all**.
 
 To change how the list looks, choose **Table** or **Grid** in the layout menu. To choose which fields show, select **Columns**.
 
@@ -336,8 +336,8 @@ Slate Operations shows "Record deleted." with **Undo**. Select **Undo** to bring
 
 To restore a record later:
 
-1. Select **Filters**.
-2. In **Deleted**, choose **Show only deleted records**.
+1. Select **Filter**, then **Show deleted records**.
+2. Open the **Deleted records** filter and choose **Show only deleted records**.
 3. Open the record.
 4. Select **Restore record**.
 

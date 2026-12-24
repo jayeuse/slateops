@@ -29,10 +29,12 @@ import {
   ChevronRight,
   Columns3,
   MoreHorizontal,
+  Plus,
+  Search,
 } from "lucide-react";
-import { ListToolbar } from "@/components/systems/shared/components/list-toolbar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -57,36 +59,66 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
   const noop = () => {};
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <ListToolbar
-        searchLabel="Search"
-        searchId="openview-search"
-        placeholder="Search"
-        query=""
-        onQueryChange={noop}
-        sort=""
-        sortOptions={[{ value: "", label: "Default order" }]}
-        onSortChange={noop}
-        sortDisabled
-        filtersDisabled
-        chips={[]}
-        onClearFilters={noop}
-        sortInFiltersBelowXl
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="max-md:hidden"
-              disabled
-            >
-              <Columns3 aria-hidden="true" />
-              Columns
-            </Button>
-          </div>
-        }
+      <section
+        aria-label="Search controls"
+        className="flex min-w-0 shrink-0 flex-wrap items-start gap-2 xl:flex-nowrap"
       >
-        {null}
-      </ListToolbar>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="relative w-full shrink-0 sm:w-60">
+            <Search
+              aria-hidden="true"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            />
+            <Input
+              id="openview-search"
+              aria-label="Search"
+              type="search"
+              className="pl-9"
+              placeholder="Search"
+              value=""
+              disabled
+              onChange={noop}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            className="shrink-0 gap-1 px-2"
+            disabled
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Filter
+          </Button>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="text-muted-foreground text-sm whitespace-nowrap max-sm:sr-only"
+            >
+              Sort:
+            </span>
+            <NativeSelect
+              aria-label="Sort"
+              className="max-w-full [&_select]:field-sizing-content [&_select]:font-medium"
+              value=""
+              disabled
+              onChange={noop}
+            >
+              <NativeSelectOption value="">Default order</NativeSelectOption>
+            </NativeSelect>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="max-md:hidden"
+            disabled
+          >
+            <Columns3 aria-hidden="true" />
+            Columns
+          </Button>
+        </div>
+      </section>
       <Card
         aria-label="Record results"
         className="min-w-0 self-auto overflow-hidden p-0"

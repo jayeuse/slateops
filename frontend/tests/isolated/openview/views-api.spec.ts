@@ -712,3 +712,72 @@ test("resolves an active primitive field by ID and rejects a mismatched module",
     fake.restore();
   }
 });
+
+test("accepts membership (in) filters on user fields and rejects invalid list values", async () => {
+  const { queryDefinitionSchema, wireQueryDefinitionSchema } =
+    await import("../../../src/components/systems/openview/adapters/views-schemas");
+  const secondUserId = "00000000-0000-4000-8000-000000000099";
+  const parsed = queryDefinitionSchema.parse({
+    ...definition,
+    filters: [
+      {
+        fieldId: userFieldId,
+        expectedType: "user",
+        operator: "in",
+        value: [eligibleUserId, secondUserId],
+      },
+    ],
+  });
+  expect(parsed.filters[0]).toEqual({
+    fieldId: userFieldId,
+    expectedType: "user",
+    operator: "in",
+    value: [eligibleUserId, secondUserId],
+  });
+
+  const wireParsed = wireQueryDefinitionSchema.parse({
+    version: 1,
+    logic: "and",
+    columns: [{ field_id: userFieldId, expected_type: "user" }],
+    filters: [
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "in",
+        value: [eligibleUserId, secondUserId],
+      },
+    ],
+    sort: [],
+    deleted: "exclude",
+    search: null,
+    search_fields: [],
+  });
+  expect(wireParsed.filters[0]?.value).toEqual([eligibleUserId, secondUserId]);
+
+  expect(() =>
+    queryDefinitionSchema.parse({
+      ...definition,
+      filters: [
+        {
+          fieldId: userFieldId,
+          expectedType: "user",
+          operator: "in",
+          value: eligibleUserId,
+        },
+      ],
+    }),
+  ).toThrow();
+  expect(() =>
+    queryDefinitionSchema.parse({
+      ...definition,
+      filters: [
+        {
+          fieldId: userFieldId,
+          expectedType: "user",
+          operator: "in",
+          value: [],
+        },
+      ],
+    }),
+  ).toThrow();
+});

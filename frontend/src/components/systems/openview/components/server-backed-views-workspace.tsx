@@ -101,13 +101,8 @@ import { ErrorReference } from "@/components/ui/error-reference";
 import type { RecordInPlaceStatus } from "../domain/record-inplace-change";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Button } from "@/components/ui/button";
-import {
-  ListToolbar,
-  FilterSelect,
-  type FilterChip,
-} from "@/components/systems/shared/components/list-toolbar";
 import { LayoutMenu } from "./layout-menu";
-import { QuickFilter, useQuickFilterCounts } from "./quick-filter";
+import { RecordFilterBar } from "./record-filter-bar";
 import {
   Dialog,
   DialogContent,
@@ -154,7 +149,6 @@ import {
   isFilterApplied,
   isFilterReady,
   normalizeFilterValues,
-  operatorLabel,
   upsertSavedView,
 } from "../domain/server-view-draft";
 import type { SavedDraft } from "../domain/server-view-draft";
@@ -263,7 +257,6 @@ import {
 } from "../../shared/runtime/workspace-identity";
 import { reportDone } from "@/lib/feedback";
 import { SavedViewColumnControls } from "./saved-view-column-controls";
-import { SavedViewFilterControls } from "./saved-view-filter-controls";
 import { SavedViewAdvancedControls } from "./saved-view-advanced-controls";
 import {
   ModulePageSwitchSkeleton,
@@ -349,51 +342,6 @@ function groupName(value: string | null, label: string): string {
   if (value === null) return "Unspecified";
   if (value === "") return "Blank value";
   return label;
-}
-
-function selectLabelForId(
-  field: OpenViewDataSourceField | undefined,
-  value: unknown,
-): string {
-  if (!field || field.type !== "select" || typeof value !== "string")
-    return "Unavailable option";
-  const options = field.config.options;
-  if (!Array.isArray(options)) return "Unavailable option";
-  const option = options.find(
-    (candidate): candidate is { id: string; label: string } =>
-      typeof candidate === "object" &&
-      candidate !== null &&
-      "id" in candidate &&
-      candidate.id === value &&
-      "label" in candidate &&
-      typeof candidate.label === "string",
-  );
-  return option?.label ?? "Unavailable option";
-}
-
-/** A filter's condition without its field, for its chip ("is Active"). */
-function filterCondition(
-  filter: OpenViewQueryDefinition["filters"][number],
-  field: OpenViewDataSourceField | undefined,
-): string {
-  // DR-9.3: the chip reads a stored empty apart where its result differs.
-  const label = operatorLabel(filter.operator, filter.expectedType);
-  if (filter.expectedType === "user") return `${label} person`;
-  if (filter.value === null || filter.value === undefined) return label;
-  if (filter.expectedType === "select") {
-    const values = Array.isArray(filter.value) ? filter.value : [filter.value];
-    return `${label} ${values
-      .map((value) => selectLabelForId(field, value))
-      .join(", ")}`;
-  }
-  const value = Array.isArray(filter.value)
-    ? filter.value.join(", ")
-    : typeof filter.value === "boolean"
-      ? filter.value
-        ? "Yes"
-        : "No"
-      : String(filter.value);
-  return value ? `${label} ${value}` : label;
 }
 
 function quickSortLabel(
@@ -618,8 +566,7 @@ export default function ServerBackedViewsWorkspace({
     kind: "columns" | "layout";
     open: boolean;
   }>({ kind: "columns", open: false });
-  // DR-3.5: a refused save opens Filters and names its unfinished rows.
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  // DR-3.5: a refused save names its unfinished filter rows.
   const [refusedFilterRows, setRefusedFilterRows] = useState<{
     draftKey: string;
     keys: ReadonlySet<string>;
@@ -2039,60 +1986,8 @@ export default function ServerBackedViewsWorkspace({
       };
     });
 
-  // OD14: the first choice field is the quick filter. Its choice is an
-  // "is" filter on that field, shown in the strip rather than as a chip.
+  // OD14, N6: the first choice field stays pinned in the filter row even under `or`.
   const quickField = fields.find((field) => field.type === "select");
-  const isQuickFilter = (filter: OpenViewQueryDefinition["filters"][number]) =>
-    filter.fieldId === quickField?.id &&
-    filter.operator === "eq" &&
-    typeof filter.value === "string" &&
-    filter.value !== "";
-  const quickFilterValue = draft.definition.filters.find(isQuickFilter)?.value;
-  const quickFilterCounts = useQuickFilterCounts({
-    moduleId: moduleId ?? "",
-    fieldId: quickField?.id ?? "",
-    definition: {
-      ...appliedDraftDefinition,
-      filters: appliedDraftDefinition.filters.filter(
-        (filter) => !isQuickFilter(filter),
-      ),
-    },
-    refreshKey: recordInvalidation,
-    // Any-condition logic would widen the view with the strip's choice.
-    enabled: Boolean(
-      moduleId && quickField && draft.definition.logic === "and",
-    ),
-  });
-  // The strip shows its choice; without a strip the choice is a chip. While
-  // the first counts read the strip holds its row with pills.
-  const quickFilterShown =
-    quickFilterCounts.choices.length > 0 || quickFilterCounts.pending;
-  const setQuickFilter = (value: string | null) => {
-    if (!quickField) return;
-    updateDefinition((current) => {
-      const keys = new Map<object, string>();
-      const filters = current.filters.filter((item, itemIndex) => {
-        if (isQuickFilter(item)) return false;
-        keys.set(item, filterRowKeyFor(item, itemIndex));
-        return true;
-      });
-      if (value !== null) {
-        const quick: OpenViewQueryDefinition["filters"][number] = {
-          fieldId: quickField.id,
-          expectedType: "select",
-          operator: "eq",
-          value,
-        };
-        keys.set(
-          quick,
-          `${draftKey}:quick-filter:${nextFilterRowKey.current++}`,
-        );
-        filters.push(quick);
-      }
-      setFilterRowKeyState({ draftKey, keys });
-      return { ...current, filters };
-    });
-  };
   // DR-SI-1.4: "<Field> is <value>" replaces the field's applied conditions;
   // on the quick-filter field it is that strip's choice. Back removes it.
   const applyShowOnly = (field: OpenViewDataSourceField, value: string) => {
@@ -2273,58 +2168,20 @@ export default function ServerBackedViewsWorkspace({
     );
   };
 
-  const filterChips: FilterChip[] = [
-    // DR-3.4: an unfinished condition gets no chip until it applies.
-    ...draft.definition.filters.flatMap((filter, index) =>
-      !isFilterApplied(filter) || (quickFilterShown && isQuickFilter(filter))
-        ? []
-        : [
-            {
-              key: filterRowKeyFor(filter, index),
-              label:
-                activeFields.get(filter.fieldId)?.name ?? "Unavailable field",
-              value: filterCondition(filter, activeFields.get(filter.fieldId)),
-              onRemove: () => removeFilter(index),
-            },
-          ],
-    ),
-    ...(draft.definition.deleted === "exclude"
-      ? []
-      : [
-          {
-            key: "deleted",
-            label: "Deleted records",
-            value: draft.definition.deleted === "only" ? "Only" : "Shown",
-            onRemove: () =>
-              updateDefinition((current) => ({
-                ...current,
-                deleted: "exclude",
-              })),
-          },
-        ]),
-  ];
-  const addFilter = () => {
-    const field = fields[0];
-    if (!field) return;
+  const addFilter = (
+    newFilter: OpenViewQueryDefinition["filters"][number],
+  ): string => {
+    const newKey = `${draftKey}:new-filter:${nextFilterRowKey.current++}`;
     updateDefinition((current) => {
-      const newFilter: OpenViewQueryDefinition["filters"][number] = {
-        fieldId: field.id,
-        // The server compares the effective type, never "calculated" (D6).
-        expectedType: openViewEffectiveFieldType(field),
-        operator: "eq",
-        value: "",
-      };
       const keys = new Map<object, string>();
       current.filters.forEach((item, itemIndex) => {
         keys.set(item, filterRowKeyFor(item, itemIndex));
       });
-      keys.set(
-        newFilter,
-        `${draftKey}:new-filter:${nextFilterRowKey.current++}`,
-      );
+      keys.set(newFilter, newKey);
       setFilterRowKeyState({ draftKey, keys });
       return { ...current, filters: [...current.filters, newFilter] };
     });
+    return newKey;
   };
 
   const updatePresentation = (
@@ -2548,8 +2405,8 @@ export default function ServerBackedViewsWorkspace({
     }
   };
 
-  // DR-3.5: Save view with an unfinished row sends nothing; Filters opens
-  // with the error under each unfinished row, and focus goes to the first.
+  // DR-3.5: Save view with an unfinished row sends nothing; the filter opens
+  // with the error under it, and focus moves to the first unfinished one.
   const refuseUnfinishedSave = () => {
     const keys = new Set(
       draft.definition.filters.flatMap((filter, index) =>
@@ -2558,7 +2415,6 @@ export default function ServerBackedViewsWorkspace({
     );
     if (keys.size === 0) return false;
     setRefusedFilterRows({ draftKey, keys, focus: true });
-    setFiltersOpen(true);
     return true;
   };
 
@@ -4592,14 +4448,7 @@ export default function ServerBackedViewsWorkspace({
                     its state is there when the bar goes. */}
                   <div className="relative min-w-0 shrink-0">
                     {selectedRows.length > 0 ? (
-                      <div
-                        className={cn(
-                          "absolute inset-x-0 top-0 z-10",
-                          // A phone: the bar sits on the search row's input line,
-                          // under the row's "Search" label.
-                          narrowList && "pt-6",
-                        )}
-                      >
+                      <div className="absolute inset-x-0 top-0 z-10">
                         <RecordSelectionBar
                           rows={selectedRows}
                           fields={queriedFields.filter(changesFromList)}
@@ -4616,22 +4465,22 @@ export default function ServerBackedViewsWorkspace({
                       </div>
                     ) : null}
                     {/* From 768px the whole toolbar yields. A phone's toolbar
-                      has several rows: only the search row (search and Filters)
-                      yields; Layout and the quick filter stay usable, and a
-                      change there ends the selection (DR-SI-5.4, DR-SI-5.10). */}
+                      has several rows: only the search row yields; Status,
+                      Filter, Sort, and Layout stay usable, and a change there
+                      ends the selection (DR-SI-5.4, DR-SI-5.10, N6). */}
                     <div
                       inert={selectedRows.length > 0 && !narrowList}
                       className={cn(
                         selectedRows.length > 0 &&
                           (narrowList
-                            ? "[&_[aria-describedby$='-filter-count']]:invisible [&_div:has(>[data-slot=field-label])]:invisible"
+                            ? "[&_[data-search-row]]:invisible"
                             : "invisible"),
                       )}
                     >
-                      <ListToolbar
-                        searchLabel={`Search ${moduleName}`}
+                      <RecordFilterBar
+                        moduleId={moduleId}
+                        moduleName={moduleName}
                         searchId={SEARCH_ID}
-                        placeholder={`Search ${moduleName.toLowerCase()}`}
                         query={draft.definition.search ?? ""}
                         onQueryChange={(query) =>
                           updateDefinition((current) => ({
@@ -4639,7 +4488,12 @@ export default function ServerBackedViewsWorkspace({
                             search: query || null,
                           }))
                         }
-                        searchMaxLength={240}
+                        definition={draft.definition}
+                        fields={fields}
+                        activeFields={activeFields}
+                        quickField={quickField}
+                        rowKeyFor={filterRowKeyFor}
+                        refreshKey={recordInvalidation}
                         sort={quickSortValue}
                         sortOptions={[
                           ...(!quickSortFields.some(
@@ -4668,31 +4522,47 @@ export default function ServerBackedViewsWorkspace({
                         onSortChange={changeQuickSort}
                         sortDisabled={Boolean(pendingAction)}
                         filtersDisabled={Boolean(pendingAction)}
-                        chips={filterChips}
-                        filtersOpen={filtersOpen}
-                        onFiltersOpenChange={setFiltersOpen}
-                        onClearFilters={() =>
+                        refusedRowKeys={
+                          refusedFilterRows?.draftKey === draftKey
+                            ? refusedFilterRows.keys
+                            : undefined
+                        }
+                        focusRefusedRow={
+                          refusedFilterRows?.draftKey === draftKey &&
+                          refusedFilterRows.focus
+                        }
+                        onRefusedRowFocused={() =>
+                          setRefusedFilterRows((current) =>
+                            current?.focus
+                              ? { ...current, focus: false }
+                              : current,
+                          )
+                        }
+                        onLogicChange={(logic) =>
                           updateDefinition((current) => ({
                             ...current,
-                            filters: [],
-                            deleted: "exclude",
+                            logic,
                           }))
                         }
-                        sortInFiltersBelowXl
-                        quickFilters={
-                          quickField && quickFilterShown ? (
-                            <QuickFilter
-                              field={quickField}
-                              counts={quickFilterCounts}
-                              value={
-                                typeof quickFilterValue === "string"
-                                  ? quickFilterValue
-                                  : null
-                              }
-                              disabled={Boolean(pendingAction)}
-                              onChange={setQuickFilter}
-                            />
-                          ) : null
+                        onDeletedChange={(deleted) =>
+                          updateDefinition((current) => ({
+                            ...current,
+                            deleted,
+                          }))
+                        }
+                        onUpdateFilter={(index, next) =>
+                          updateFilter(index, () => next)
+                        }
+                        onRemoveFilter={removeFilter}
+                        onAddFilter={addFilter}
+                        onClearAll={() =>
+                          updateDefinition((current) => ({
+                            ...current,
+                            logic: "and",
+                            filters: [],
+                            deleted: "exclude",
+                            search: null,
+                          }))
                         }
                         actions={
                           <div className="flex items-center gap-2">
@@ -4719,61 +4589,7 @@ export default function ServerBackedViewsWorkspace({
                             />
                           </div>
                         }
-                      >
-                        <SavedViewFilterControls
-                          moduleId={moduleId}
-                          logic={draft.definition.logic}
-                          filters={draft.definition.filters}
-                          fields={fields}
-                          activeFields={activeFields}
-                          rowKeyFor={filterRowKeyFor}
-                          onLogicChange={(logic) =>
-                            updateDefinition((current) => ({
-                              ...current,
-                              logic,
-                            }))
-                          }
-                          onUpdateFilter={updateFilter}
-                          onRemoveFilter={removeFilter}
-                          onAddFilter={addFilter}
-                          refusedRowKeys={
-                            refusedFilterRows?.draftKey === draftKey
-                              ? refusedFilterRows.keys
-                              : undefined
-                          }
-                          focusRefusedRow={
-                            refusedFilterRows?.draftKey === draftKey &&
-                            refusedFilterRows.focus
-                          }
-                          onRefusedRowFocused={() =>
-                            setRefusedFilterRows((current) =>
-                              current?.focus
-                                ? { ...current, focus: false }
-                                : current,
-                            )
-                          }
-                        />
-                        <FilterSelect
-                          id="openview-deleted-records"
-                          label="Deleted"
-                          ariaLabel="Deleted records"
-                          value={draft.definition.deleted}
-                          options={[
-                            { value: "exclude", label: "Hide deleted records" },
-                            { value: "include", label: "Show deleted records" },
-                            {
-                              value: "only",
-                              label: "Show only deleted records",
-                            },
-                          ]}
-                          onChange={(deleted) =>
-                            updateDefinition((current) => ({
-                              ...current,
-                              deleted,
-                            }))
-                          }
-                        />
-                      </ListToolbar>
+                      />
                     </div>
                   </div>
 
@@ -4876,7 +4692,7 @@ export default function ServerBackedViewsWorkspace({
                               fields={tableFields}
                               showSelection={selectionAllowed}
                               compact={draft.presentation.density === "compact"}
-                              showChip={quickFilterShown}
+                              showChip={Boolean(quickField)}
                               wrap={draft.presentation.wrap}
                               rows={
                                 isUuid(requestedRecord) ? 1 : recordPageSize

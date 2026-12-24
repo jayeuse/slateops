@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "./helpers/test";
+import { ids, mockAccessApi } from "./helpers/access-api";
 import { installKanbanApi, kanbanHref } from "./helpers/board-kanban-api";
-import { installListApi, listIds } from "./helpers/openview-list-api";
 import { installProfileApi } from "./helpers/profile-api";
 
 // One selection pill (Human Owner, 2026-11-14). Every rail of choices (tabs,
@@ -8,8 +8,6 @@ import { installProfileApi } from "./helpers/profile-api";
 // the tab look: a sunken rail with an inset --rule hairline and a 4px pad,
 // a raised pill with --lift and an inset --rule hairline, concentric with
 // the rail (the rail's radius less its 4px pad, never under --radius-min), the chosen label in --action-text at weight 600, and one height.
-
-const contacts = `/openview?section=views&module=${listIds.module}&view=${listIds.view}`;
 
 /** Box shadows without Tailwind's empty ring layers. */
 const visibleShadow = (shadow: string) =>
@@ -112,13 +110,17 @@ async function expectTabLook(
   }).toEqual(want);
 }
 
-test("a segmented filter and the tabs beside it share one look and height, in every look", async ({
+test("a segmented filter and the tabs on its page share one look and height, in every look", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await installListApi(page, { viewer: "writer" });
-  await page.goto(contacts);
-  const filter = page.getByRole("group", { name: "Status" });
+  await mockAccessApi(page);
+  // The open person sheet hides the list from the role tree, not from view.
+  await page.goto(`/access?view=people&user=${ids.ben}`);
+  const filter = page.getByRole("group", {
+    name: "Status",
+    includeHidden: true,
+  });
   const filterPill = filter.locator('[data-slot="segmented-pill"]');
   const tabs = page.locator('[data-slot="tabs-list"]').first();
   await expect(filterPill).toHaveCount(1);
