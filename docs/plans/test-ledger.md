@@ -2285,3 +2285,4 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/app-shell.spec.ts | 1 | frontend/tests/http/app-shell.spec.ts | N12: the account menu has a Preferences item, and the same list now names it |
 | frontend/tests/http/sandbox-relationship-mappings.spec.ts | 1 | frontend/tests/http/sandbox-relationship-mappings.spec.ts | N12: the shortcuts hint names Preferences › Appearance |
 | backend/tests/users/test_person_profile_visibility.py | 1 | backend/tests/users/test_person_profile_visibility.py | N13: the exact field list of a profile answer now includes `departments` and `can_message` |
+| backend/tests/operations/test_seed_sample_data.py | 1 | backend/tests/operations/test_seed_sample_data.py::test_plan_summary_reports_exact_profile_counts_and_fixed_supporting_catalogue | N7: Gallery was removed; the same exact summary now expects 12 sample views instead of 18 |
