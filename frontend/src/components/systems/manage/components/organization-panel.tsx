@@ -305,24 +305,25 @@ function OrganizationPreview({
             className="size-11 rounded-[var(--radius)] text-sm"
           />
           <div className="min-w-0">
-            <h3 className="font-semibold break-words">
-              {workspace ? (
-                organizationName
-              ) : loading ? (
+            {loading && !workspace ? (
+              <>
                 <SkeletonText size="body" width="70%" />
-              ) : (
-                "Organization details unavailable"
-              )}
-            </h3>
-            <p className="text-muted-foreground text-sm break-words">
-              {workspace ? (
-                `${organizationLocaleLabel(current.locale)} · ${readableTimezone(current.timezone)}`
-              ) : loading ? (
                 <SkeletonText size="label" width="85%" />
-              ) : (
-                "Load the organization settings to preview them here."
-              )}
-            </p>
+              </>
+            ) : (
+              <>
+                <h3 className="font-semibold break-words">
+                  {workspace
+                    ? organizationName
+                    : "Organization details unavailable"}
+                </h3>
+                <p className="text-muted-foreground text-sm break-words">
+                  {workspace
+                    ? `${organizationLocaleLabel(current.locale)} · ${readableTimezone(current.timezone)}`
+                    : "Load the organization settings to preview them here."}
+                </p>
+              </>
+            )}
           </div>
         </div>
         {logo.onRetryImage ? (

@@ -494,6 +494,7 @@ export function LiveRecordResults({
                 {selection ? (
                   <TableHead
                     scope="col"
+                    data-pinned={pinnedFieldId ? "" : undefined}
                     className={cn(
                       headClassName,
                       "w-10 px-3",
@@ -518,6 +519,7 @@ export function LiveRecordResults({
                   <TableHead
                     key={field.id}
                     scope="col"
+                    data-pinned={field.id === pinnedFieldId ? "" : undefined}
                     className={cn(
                       headClassName,
                       field.id === pinnedFieldId &&

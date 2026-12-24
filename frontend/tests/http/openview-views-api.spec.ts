@@ -20,6 +20,7 @@ import { keysetPageOf, pageOf, wirePagination } from "../helpers/pagination";
 import { gate } from "./helpers/gate";
 import { wireField, wireRecord, wireView } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
+import { rowContentOverHeads } from "./helpers/table-heads";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -3322,6 +3323,11 @@ test("saved table presentation controls persist and drive the rendered table", a
       pinnedHeader.evaluate((element) => element.getBoundingClientRect().left),
     )
     .toBe(initialPinnedLeft);
+  // From 1280px the table scrolls inside the page and its heads stick.
+  const narrow = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await rowContentOverHeads(table)).toEqual([]);
+  if (narrow) await page.setViewportSize(narrow);
 
   const firstDataRow = table
     .getByRole("rowgroup")
