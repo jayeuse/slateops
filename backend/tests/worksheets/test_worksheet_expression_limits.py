@@ -48,6 +48,9 @@ def test_a_fan_out_chain_over_the_budget_is_refused_at_save_within_a_second(
                _computed("c2", "Step 0", " + ".join(["{Points}"] * 50))]
     columns += [_computed(f"c{3 + index}", f"Step {index + 1}",
                           " + ".join([f"{{Step {index}}}"] * 50)) for index in range(9)]
+    # The first request also starts the application; only the refusal itself is timed.
+    warm_up = _save(application, integration_db, world, [_computed("c1", "Open", "(")])
+    assert warm_up.status_code == 422, warm_up.text
     started = time.perf_counter()
     refused = _save(application, integration_db, world, columns)
     elapsed = time.perf_counter() - started
