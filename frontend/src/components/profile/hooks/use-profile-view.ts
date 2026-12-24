@@ -6,7 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
-import { formatWorkspaceDate } from "@/lib/date-time-display";
+import {
+  formatWorkspaceDate,
+  type WorkspaceRegion,
+} from "@/lib/date-time-display";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import { workspaceCalendarQueryOptions } from "@/components/systems/manage/adapters/workspace-api";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
@@ -15,7 +18,10 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "@/components/systems/shared/runtime/workspace-identity";
-import { useDisplayRegion } from "@/components/use-display-region";
+import {
+  useDisplayRegion,
+  usePersonalDisplayRegion,
+} from "@/components/use-display-region";
 import {
   personProfileFromSelf,
   type PersonProfile,
@@ -56,16 +62,10 @@ const personId = z.uuid();
 
 function formatCreatedDate(
   iso: string | undefined,
-  region: ReturnType<typeof useDisplayRegion>,
+  region: WorkspaceRegion,
 ): string | null {
-  if (!iso) return null;
-  if (region) return formatWorkspaceDate(iso, region, { dateStyle: "medium" });
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(date);
+  if (!iso || Number.isNaN(Date.parse(iso))) return null;
+  return formatWorkspaceDate(iso, region, { dateStyle: "medium" });
 }
 
 /**
@@ -142,7 +142,8 @@ export function useProfileView(): ProfileView {
     staleTime: 30_000,
     enabled: !accountOnly && valid && own && !suspended,
   });
-  const region = useDisplayRegion(workspace.data);
+  const personalRegion = usePersonalDisplayRegion();
+  const region = useDisplayRegion(workspace.data) ?? personalRegion;
 
   if (!valid) return { status: "unavailable" };
 
