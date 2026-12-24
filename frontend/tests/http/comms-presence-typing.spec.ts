@@ -231,13 +231,20 @@ test("typing names expire and exclude own unknown foreign and inactive conversat
       gates.push(gate);
       server.publishAuthorizationChange(event);
       await gate.entered;
-      await expect(refreshing).toBeVisible();
+      await expect(refreshing).toHaveCount(0);
       await expect(typing).toBeEmpty();
       server.publishTyping(person.user_id);
       await page.clock.runFor(100);
       await expect(typing).toBeEmpty();
+      const membersRead = page.waitForResponse((response) =>
+        response
+          .url()
+          .includes(`/api/comms/conversations/${server.room}/members?`),
+      );
       gate.release();
       gate = null;
+      await (await membersRead).finished();
+      await page.clock.runFor(100);
       await expect(refreshing).toBeHidden();
       // The unchanged authorized member body must still count as a fresh read.
       server.publishTyping(person.user_id);

@@ -5,7 +5,6 @@ import {
   ChevronDown,
   MessageSquare,
   Pin,
-  Search,
   Users,
   X,
 } from "lucide-react";
@@ -32,10 +31,11 @@ import {
   CommsMembersSkeleton,
   CommsTimelineSkeleton,
 } from "./comms-skeletons";
-import { SkeletonBadge } from "@/components/ui/skeleton-parts";
+import { SkeletonBadge, skeletonWidth } from "@/components/ui/skeleton-parts";
 import { ProfilePopoverProvider } from "./floating";
 import { ConnectionBanner } from "./connection-banner";
 import { cn } from "@/lib/utils";
+import { useCommsClient } from "../state/client-context";
 import type { useCommsPanelLayout } from "../state/use-comms-panel-layout";
 import type { useCommsWorkspace } from "../state/use-comms-workspace";
 import type { NavigationState } from "../state/use-comms-navigation";
@@ -46,7 +46,7 @@ export function CommsSkeleton({
   channelWidth = 240,
   memberWidth = 240,
   conversationFirst = false,
-  members = true,
+  members = false,
 }: {
   channelWidth?: number;
   memberWidth?: number;
@@ -75,42 +75,27 @@ export function CommsSkeleton({
             <ChevronDown aria-hidden="true" className="size-4" />
           </Button>
         </div>
-        <div className="border-b px-2 py-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled
-            className="w-full justify-start gap-2 px-2"
-          >
-            <Search aria-hidden="true" className="size-4" />
-            <span className="min-w-0 truncate">Switch conversation</span>
-          </Button>
-        </div>
-        <nav
-          aria-label="OpenComms views"
-          className="grid grid-cols-2 gap-1 px-2 pt-2"
-        >
-          {(["Inbox", "Activity", "Threads", "Browse channels"] as const).map(
-            (label) => (
-              <Button
-                key={label}
-                type="button"
-                variant="ghost"
-                disabled
-                className="justify-start px-2 text-left text-xs leading-tight"
-              >
-                {label}
-              </Button>
-            ),
-          )}
-        </nav>
-        <div className="p-3">
+        <div className="px-2 pt-2">
           <Input
             disabled
             aria-label="Search conversations"
-            placeholder="Find a conversation…"
+            placeholder="Find"
           />
         </div>
+        <nav aria-label="OpenComms views" className="flex flex-col px-2 pt-1">
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className="flex min-h-11 items-center gap-2 px-2 xl:min-h-8"
+            >
+              <Skeleton className="size-4 shrink-0" />
+              <Skeleton
+                className="h-4"
+                width={skeletonWidth(index, 0, 28, 48)}
+              />
+            </div>
+          ))}
+        </nav>
         <CommsConversationListSkeleton seed={1} className="min-h-0 flex-1" />
       </div>
       <div className="bg-border hidden w-px shrink-0 md:block" />
@@ -231,12 +216,14 @@ type Props = {
   dialogs: ReactNode;
   rightKind: "thread" | "record" | "members";
   dialogOpen: boolean;
+  findOpen: boolean;
 };
 export function CommsLayout({
   resource,
   layout,
   navigation,
   patchPreferences,
+  findOpen,
   list,
   conversation,
   tool,
@@ -245,6 +232,7 @@ export function CommsLayout({
   rightKind,
   dialogOpen,
 }: Props) {
+  const { reloading } = useCommsClient();
   const {
     container,
     channelsPanel,
@@ -283,27 +271,40 @@ export function CommsLayout({
         className="slim-ui relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <ConnectionBanner />
-        {resource.data && resource.error && !resource.refreshing && (
-          // A failed refresh is a request failure: the danger band, spoken as
-          // an alert. It sits in the flow above the panes, so its reference
-          // makes the panes shorter and covers nothing (D4 item 13).
-          <div className="border-danger-rule bg-danger-tint text-foreground flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b px-4 text-xs">
-            <p role="alert" className="flex-1">
-              {`Showing the last saved conversations. ${resource.error}`}
-            </p>
-            <Action
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resource.reload}
-            >
-              Try again
-            </Action>
-            <ErrorReference
-              id={resource.reference}
-              className="mt-0 basis-full pb-2"
-            />
-          </div>
+        {resource.data &&
+          resource.error &&
+          !resource.refreshing &&
+          !resource.manualRefreshing &&
+          !reloading && (
+            // A failed refresh is a request failure: the danger band, spoken as
+            // an alert. It sits in the flow above the panes, so its reference
+            // makes the panes shorter and covers nothing (D4 item 13).
+            <div className="border-danger-rule bg-danger-tint text-foreground flex min-h-11 shrink-0 flex-wrap items-center gap-2 px-4 text-xs shadow-[inset_0_-1px_0_var(--danger-rule)] xl:min-h-8">
+              <p role="alert" className="flex-1">
+                {`Showing the last saved conversations. ${resource.error}`}
+              </p>
+              <Action
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resource.reload}
+              >
+                Try again
+              </Action>
+              <ErrorReference
+                id={resource.reference}
+                className="mt-0 shrink-0"
+              />
+            </div>
+          )}
+        {resource.data && (resource.manualRefreshing || reloading) && (
+          // One line over the panes while conversations refresh.
+          <p
+            role="status"
+            className="bg-background text-muted-foreground flex min-h-11 shrink-0 items-center px-4 text-xs shadow-[inset_0_-1px_0_var(--border)] xl:min-h-8"
+          >
+            Refreshing conversations…
+          </p>
         )}
         <LoadingRegion
           loading={resource.status === "loading" && !resource.hydrated}
@@ -312,7 +313,7 @@ export function CommsLayout({
             <CommsSkeleton
               channelWidth={channelWidth}
               memberWidth={memberWidth}
-              conversationFirst={navigation.mobileConversation}
+              conversationFirst={navigation.mobileConversation && !findOpen}
               members={navigation.membersVisible}
             />
           }
@@ -334,15 +335,6 @@ export function CommsLayout({
             </div>
           )}
           <Activity mode={resource.data ? "visible" : "hidden"}>
-            {resource.refreshing && (
-              // One line over the 44px connection strip while it refreshes.
-              <p
-                role="status"
-                className="bg-background text-muted-foreground absolute inset-x-0 top-0 z-20 flex min-h-11 items-center border-b px-4 text-xs"
-              >
-                Refreshing conversations…
-              </p>
-            )}
             {dialogs}
             <ResizablePanelGroup
               orientation="horizontal"
@@ -362,7 +354,7 @@ export function CommsLayout({
                 });
               }}
             >
-              {(desktop || !navigation.mobileConversation) && (
+              {(desktop || !navigation.mobileConversation || findOpen) && (
                 <ResizablePanel
                   id="channels"
                   panelRef={channelsPanel}
@@ -381,6 +373,7 @@ export function CommsLayout({
                 <ResizablePanel
                   id="conversation"
                   minSize={desktop ? minimumChatWidth : 0}
+                  className={cn(!desktop && findOpen && "hidden")}
                 >
                   <Activity mode={tool ? "hidden" : "visible"}>
                     {conversation}

@@ -47,7 +47,14 @@ export function focusComposerWhenReady(
       if (document.activeElement === composer) return;
     }
     const active = document.activeElement;
-    if (active && active !== document.body && active !== start) return;
+    // On a phone the page first moves focus to the back button of the header.
+    if (
+      active &&
+      active !== document.body &&
+      active !== start &&
+      active.ariaLabel !== "Conversations"
+    )
+      return;
     if (performance.now() < deadline) handle = frame(step);
   };
   handle = frame(step);
@@ -179,7 +186,7 @@ export function PeopleMatches({
             onClick={() => void start(person)}
             className={
               list
-                ? "text-muted-foreground h-auto min-h-11 w-full justify-start gap-2 py-2 pr-3 pl-3 text-left font-medium"
+                ? "text-muted-foreground w-full justify-start gap-2 py-0 pr-3 pl-3 text-left font-medium"
                 : "w-full justify-start"
             }
           >
@@ -197,7 +204,7 @@ export function PeopleMatches({
           <div
             role="status"
             aria-label="Loading people…"
-            className="flex min-h-11 items-center gap-2 px-3"
+            className="flex min-h-11 items-center gap-2 px-3 xl:min-h-8"
           >
             <Skeleton className="size-4 shrink-0 rounded-full" />
             <Skeleton className="h-3 w-32" />

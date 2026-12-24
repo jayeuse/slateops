@@ -6,7 +6,7 @@ import { useCommsClient } from "../state/client-context";
 import { Action } from "../../shared/components/ui";
 
 export function ConnectionBanner() {
-  const { client, error, reload, organizationName } = useCommsClient();
+  const { client, error, reload } = useCommsClient();
   const [observed, setObserved] = useState<{
     client: CommsClient;
     state: ConnectionState;
@@ -72,6 +72,10 @@ export function ConnectionBanner() {
               ? "Reconnecting"
               : ""
             : "Connecting";
+  const quiet =
+    state === "live" ||
+    state === "connecting" ||
+    (state === "reconnecting" && !observed?.delayed);
   return (
     <div
       role="status"
@@ -80,16 +84,12 @@ export function ConnectionBanner() {
         state === "connecting" ||
         (state === "reconnecting" && !observed?.delayed)
       }
-      className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 border-b px-3 py-1 text-xs"
+      className={
+        quiet
+          ? "sr-only"
+          : "flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 px-3 text-xs shadow-[inset_0_-1px_0_var(--border)] xl:min-h-8"
+      }
     >
-      {organizationName && (
-        <span
-          aria-label="Current organization"
-          className="text-sm font-semibold"
-        >
-          {organizationName}
-        </span>
-      )}
       <span className="text-muted-foreground">Connection</span>
       <span>{label}</span>
       {(state === "offline" || state === "paused") && (

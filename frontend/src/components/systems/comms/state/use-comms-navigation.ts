@@ -238,7 +238,6 @@ export function createCommsNavigationActions({
   allMessages,
   threads,
   canParticipate,
-  setThreadDirectory,
 }: {
   state: NavigationState;
   preferences: CommsPreferences;
@@ -247,7 +246,6 @@ export function createCommsNavigationActions({
   threads: Thread[];
   canParticipate: boolean;
   patchPreferences: (patch: Partial<CommsPreferences>) => Promise<void>;
-  setThreadDirectory: (opener: HTMLElement | null) => void;
 }) {
   function latestChannelActivity(id: string) {
     return Math.max(
@@ -283,7 +281,6 @@ export function createCommsNavigationActions({
 
   function openThread(item: Thread, conversation: string) {
     select(conversation, { thread: item.id, panel: "thread" });
-    setThreadDirectory(null);
   }
 
   function jumpToMessage(id: string) {

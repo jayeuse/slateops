@@ -318,7 +318,7 @@ for (const [role, sandbox] of [
       shortcuts(page).getByText("Undo", { exact: true }),
     ).toHaveCount(sandbox ? 1 : 0);
     await expect(
-      shortcuts(page).getByText("Switch conversation", { exact: true }),
+      shortcuts(page).getByText("Search conversations", { exact: true }),
     ).toBeVisible();
   });
 

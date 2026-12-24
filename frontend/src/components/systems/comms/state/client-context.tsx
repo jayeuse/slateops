@@ -61,6 +61,8 @@ export type CommsClientState = {
   live: LiveCommsRuntime | null;
   scope: ReturnType<typeof createCommsQueryScope> | null;
   bootstrap: Bootstrap | undefined;
+  /** A person-started connection reload is running. */
+  reloading: boolean;
   error: string;
   reload: () => void;
   requestCatalog?: () => void;
@@ -106,12 +108,16 @@ function OwnedClient({
   const [runtime, setRuntime] = useState<LiveCommsRuntime | null>(null);
   const [error, setError] = useState("");
   const [generation, setGeneration] = useState(0);
+  const [reloading, setReloading] = useState(false);
   const [catalogOwner, setCatalogOwner] = useState<CommsViewClient | null>(
     null,
   );
   const [departmentsOwner, setDepartmentsOwner] =
     useState<CommsViewClient | null>(null);
-  const reload = useCallback(() => setGeneration((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setReloading(true);
+    setGeneration((value) => value + 1);
+  }, []);
   const reverify = useRef(false);
   const role = identity.data?.currentOrganization?.role;
   const organization = identity.data?.currentOrganization?.orgId;
@@ -167,11 +173,14 @@ function OwnedClient({
             org_id: orgId,
           });
           setRuntime(owned);
+          setReloading(false);
           void owned.start().catch(() => {});
         })
         .catch(() => {
-          if (!retired)
+          if (!retired) {
+            setReloading(false);
             setError("Your organization could not be verified. Try again.");
+          }
         });
     return () => {
       unregister();
@@ -318,6 +327,7 @@ function OwnedClient({
         live: admitted,
         scope: admitted?.scope ?? null,
         bootstrap: admitted ? bootstrap.data : undefined,
+        reloading,
         error:
           error ||
           (admitted && bootstrap.isError

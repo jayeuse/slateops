@@ -33,6 +33,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- OpenComms has a slimmer conversation list with a Find field, one-line Inbox, Threads and Activity rows, and shorter channel menus. (#204)
 - Kanban and Gantt now hold their own items, can sync an item to the other view, and work without stages. (#203)
 - Module lists have one filter row: a pinned filter, clear "and" and "or" words, and a Filter menu. A person filter can hold several people. (#202)
 - Board posts are an announcement wall: the newest or pinned post leads, three recent posts sit beside it, and older posts are headlines that open in place. (#201)
@@ -89,6 +90,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- On a tablet or a small window, a module's title no longer covers the view menu beside it. (#204)
 - The header of the records table and of the Access tables stays on top of the rows while you scroll. (#196)
 - Manage > Organization no longer causes a page error while its preview loads. (#196)
 - Account settings shows your profile again, so you can change your name, job title, phone, bio, photo and email. (#195)

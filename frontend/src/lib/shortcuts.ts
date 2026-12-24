@@ -2,14 +2,14 @@
 export const SANDBOX_SHORTCUT_SCOPE = "Sandbox · Build";
 
 export const COMMS_SHORTCUTS = {
-  switchConversation: {
+  findConversation: {
     key: "k",
-    label: "Switch conversation",
+    label: "Search conversations",
     modifier: "Ctrl / Command",
   },
 } as const;
 
-/** Outside OpenComms, where Ctrl or Command K stays Switch conversation (DR-4.1). */
+/** Outside OpenComms, where Ctrl or Command K focuses Find (DR-4.1). */
 export const WORKSPACE_SHORTCUTS = {
   searchWorkspace: {
     key: "k",

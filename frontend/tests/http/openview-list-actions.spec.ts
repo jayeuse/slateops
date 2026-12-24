@@ -658,6 +658,46 @@ test("FX-SR-1: on a phone the bar takes the search row only; Layout and the Stat
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
 });
 
+for (const width of [640, 700, 768, 1024]) {
+  test(`at ${width}px the module title keeps clear of the view controls`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installListApi(page);
+    await page.goto(contacts);
+    const title = page.getByRole("heading", { level: 1, name: "Contacts" });
+    const view = page.getByRole("combobox", { name: "Saved view" });
+    await expect(view).toBeVisible();
+    const [text, label, control] = await Promise.all([
+      title.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().right;
+      }),
+      page
+        .locator('label[for="openview-saved-view"]')
+        .evaluate((element) => element.getBoundingClientRect().left),
+      view.boundingBox(),
+    ]);
+    if (!control) throw new Error("The view control has no box");
+    expect(text).toBeLessThanOrEqual(width >= 768 ? label : control.x);
+    // The actions stay on one line.
+    const add = await page
+      .getByRole("button", { name: "New record" })
+      .boundingBox();
+    expect(add?.y).toBeCloseTo(control.y, 0);
+    if (width < 768) {
+      await expect(
+        page.getByRole("button", { name: "Export", exact: true }),
+      ).toBeHidden();
+      await page.getByRole("button", { name: "More view actions" }).click();
+      await expect(
+        page.getByRole("menuitem", { name: "Export…" }),
+      ).toBeVisible();
+    }
+  });
+}
+
 test("at 700px the selection bar covers only the search row; Status and Filter stay uncovered and usable", async ({
   page,
 }) => {

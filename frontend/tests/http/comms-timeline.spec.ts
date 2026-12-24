@@ -41,9 +41,12 @@ test("Comms Mark unread on fully read history survives refresh until new engagem
   const fixture = await seedTimeline(page, 80);
   await page.goto("/comms");
   await expect(page.locator(`[id="${timelineId(80)}"]`)).toBeInViewport();
-  await page
-    .getByRole("button", { name: "Channel actions: operations", exact: true })
-    .click();
+  const channelMenu = page.getByRole("button", {
+    name: "Channel actions: operations",
+    exact: true,
+  });
+  await channelMenu.locator("xpath=..").hover();
+  await channelMenu.click();
   // The reminder is saved over HTTP; wait for that save, not for timers.
   await Promise.all([
     page.waitForResponse(
@@ -409,4 +412,79 @@ test("Comms keeps an older-reading anchor when the existing client delivers anot
   await expect(
     page.getByText("A newly delivered scheduled message", { exact: true }),
   ).toBeInViewport();
+});
+
+test("Find on a phone keeps a reply and its text when the conversation stays mounted", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const data = await seedTimeline(page, 12);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  const target = page.locator(`[id="${timelineId(1)}"]`);
+  await target.getByRole("button", { name: /^Message actions:/ }).click();
+  await page.getByRole("menuitem", { name: "Reply", exact: true }).click();
+  const cancelReply = page.getByRole("button", {
+    name: "Cancel reply",
+    exact: true,
+  });
+  await expect(cancelReply).toBeVisible();
+  await input.fill("Reply text kept through Find");
+  await page.keyboard.press("Control+k");
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  await expect(list).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Search conversations", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(cancelReply).toBeVisible();
+  await expect(input).toHaveValue("Reply text kept through Find");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        Object.values(readTimelineSnapshot(page).state.messages).find(
+          (row) => row.body === "Reply text kept through Find",
+        )?.reply_to_id,
+    )
+    .toBe(timelineId(1));
+});
+
+test("Find on a phone keeps an open edit and its text when the conversation stays mounted", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const data = await seedTimeline(page, 12);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("An owned message for editing through Find");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const message = page
+    .getByRole("article")
+    .filter({ hasText: "An owned message for editing through Find" });
+  await expect(message).toBeVisible();
+  await message.getByRole("button", { name: /^Message actions:/ }).click();
+  await page
+    .getByRole("menuitem", { name: "Edit message", exact: true })
+    .click();
+  const edit = page.getByRole("textbox", { name: "Edit message", exact: true });
+  await edit.fill("Draft text kept through Find");
+  await page.keyboard.press("Control+k");
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  await expect(list).toBeVisible();
+  await expect(edit).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(edit).toBeVisible();
+  await expect(edit).toHaveValue("Draft text kept through Find");
+  await expect(edit).toBeFocused();
 });

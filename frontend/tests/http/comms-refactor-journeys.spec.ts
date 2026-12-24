@@ -715,9 +715,9 @@ test("the OpenComms menu keeps everyday items up front and admin tools behind on
   const menu = page.getByRole("menu", { name: "OpenComms menu" });
   await expect(menu.getByRole("menuitem")).toHaveText([
     "My preferences",
-    "Browse threads",
     "Channel settings",
     "Category settings",
+    "Browse channels",
     "New channel",
     "New category",
     "Admin tools",
@@ -1054,9 +1054,11 @@ test("category and channel Access tabs summarize department roles and fold capab
   await expect(
     page.getByRole("complementary", { name: "Channel members" }),
   ).toContainText("Members 4");
-  await page
-    .getByRole("button", { name: "Category actions: Service delivery" })
-    .click();
+  const menu = page.getByRole("button", {
+    name: "Category actions: Service delivery",
+  });
+  await menu.locator("xpath=..").hover();
+  await menu.click();
   await page
     .getByRole("menuitem", { name: "Category settings", exact: true })
     .click();
