@@ -1211,7 +1211,6 @@ export function ModulePageSwitchSkeleton({
       {widths.map((width, index) => (
         <span
           key={index}
-          data-slot="tabs-trigger"
           className={cn(linkTabsTriggerClass, "pointer-events-none")}
         >
           <SkeletonText size="label" width={width} />
