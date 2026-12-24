@@ -8,6 +8,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { SearchSelect } from "@/components/ui/search-select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -116,28 +117,33 @@ export function DirectDialog({
         <DialogDescription>
           Choose people available for direct messages in this organization.
         </DialogDescription>
-        <div className="my-4 flex gap-2">
-          <Button
-            variant={!group ? "secondary" : "ghost"}
-            onClick={() => {
-              setGroup(false);
-              setSelected([]);
-            }}
-            disabled={pending}
+        <ToggleGroup
+          aria-label="Message type"
+          variant="segmented"
+          multiple={false}
+          value={[group ? "group" : "direct"]}
+          onValueChange={(values) => {
+            const next = values[0];
+            if (next !== "direct" && next !== "group") return;
+            setGroup(next === "group");
+            setSelected([]);
+          }}
+          disabled={pending}
+          className="my-4 w-fit"
+        >
+          <ToggleGroupItem
+            value="direct"
+            className="flex-none whitespace-nowrap"
           >
             Direct message
-          </Button>
-          <Button
-            variant={group ? "secondary" : "ghost"}
-            onClick={() => {
-              setGroup(true);
-              setSelected([]);
-            }}
-            disabled={pending}
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="group"
+            className="flex-none whitespace-nowrap"
           >
             Group message
-          </Button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
         {guest && (
           <Alert id={guestNoticeId}>Guests cannot start conversations.</Alert>
         )}

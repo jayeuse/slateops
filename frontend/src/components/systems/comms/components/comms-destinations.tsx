@@ -1,5 +1,13 @@
 "use client";
 import { useState } from "react";
+import {
+  ArrowLeft,
+  Hash,
+  MessageSquare,
+  Reply,
+  User,
+  Users,
+} from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,10 +17,15 @@ import { complete } from "../state/workspace-view";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import { useCommsSidebar, rowLabel } from "../state/use-comms-sidebar";
 import type { NavigationState } from "../state/use-comms-navigation";
-import type { Thread } from "../domain/view-model";
+import type { Channel, Thread } from "../domain/view-model";
 import { ConversationCounts } from "./conversation-row";
+import { ScopeLabel } from "./channel-scope";
 import { CommsThreadList } from "./thread-list";
 import { CommsThreadRowsSkeleton } from "./comms-skeletons";
+
+// The Comms frame floors buttons at 24px; rows keep their own min-height.
+const listRowClass =
+  "hover:bg-tint-hover focus-visible:outline-ring flex min-h-11! w-full items-center gap-3 border-b px-2 text-left text-sm outline-offset-[-2px] focus-visible:outline-2 xl:min-h-10!";
 
 function ActivityView({ navigation }: { navigation: NavigationState }) {
   const { rows } = useCommsSidebar();
@@ -46,7 +59,7 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
     rows.some((row) => row.conversation.id === notice.conversation_id),
   );
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col">
       {visible.map((notice) => {
         const label =
           notice.kind === "comms-mention"
@@ -56,23 +69,35 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
               : notice.kind === "comms-thread-reply"
                 ? "Thread reply"
                 : "Keyword match";
+        const Icon =
+          notice.kind === "comms-mention"
+            ? User
+            : notice.kind === "comms-direct"
+              ? MessageSquare
+              : Reply;
+        const name = rows.find(
+          (row) => row.conversation.id === notice.conversation_id,
+        )?.name;
         return (
-          <Button
+          <button
             key={notice.id}
-            variant="outline"
-            className="justify-start"
+            type="button"
+            className={listRowClass}
             onClick={() =>
               navigation.navigate(notice.conversation_id, {
                 message: notice.message_id,
               })
             }
           >
-            {label} in{" "}
-            {
-              rows.find((row) => row.conversation.id === notice.conversation_id)
-                ?.name
-            }
-          </Button>
+            <Icon
+              aria-hidden="true"
+              className="text-muted-foreground size-4 shrink-0"
+            />
+            <span className="font-medium">{label}</span>{" "}
+            <span className="text-muted-foreground min-w-0 flex-1 truncate">
+              in {name}
+            </span>
+          </button>
         );
       })}
       {!visible.length && (
@@ -121,27 +146,61 @@ function BrowseView({ select }: { select: (id: string) => void }) {
           <span />
         </LoadingRegion>
       ) : (
-        <div className="flex flex-col gap-2">
-          {channels.map((channel) => (
-            <div key={channel.id} className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1 justify-start"
-                onClick={() => select(channel.id)}
+        <div className="flex flex-col">
+          {channels.map((room) => {
+            if (room.kind !== "channel") return null;
+            const channel: Channel = {
+              id: room.id,
+              name: room.name,
+              description: room.topic,
+              categoryId: room.category_id ?? "",
+              archived: room.archived_at !== null,
+              scope: room.scope,
+              departmentId:
+                room.scope === "department" ? room.department_id : "",
+            };
+            const hidden = rows.find((row) => row.conversation.id === room.id)
+              ?.preferences.hidden;
+            return (
+              <div
+                key={room.id}
+                className="flex min-h-11 items-center gap-3 border-b px-2 xl:min-h-10"
               >
-                {channel.kind === "channel" ? channel.name : "Conversation"}
-              </Button>
-              {rows.find((row) => row.conversation.id === channel.id)
-                ?.preferences.hidden && (
-                <Button
-                  variant="outline"
-                  onClick={() => void change(channel.id, { hidden: false })}
+                <Hash
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 shrink-0"
+                />
+                <button
+                  type="button"
+                  aria-label={room.name}
+                  className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11! min-w-0 flex-1 items-center gap-3 rounded-[var(--radius)] text-left text-sm outline-offset-[-2px] focus-visible:outline-2 xl:min-h-10!"
+                  onClick={() => select(room.id)}
                 >
-                  Show in sidebar
-                </Button>
-              )}
-            </div>
-          ))}
+                  <span className="min-w-0 truncate font-medium">
+                    {room.name}
+                  </span>
+                  <span className="text-muted-foreground min-w-0 truncate text-xs">
+                    <ScopeLabel channel={channel} />
+                  </span>
+                  {room.topic && (
+                    <span className="text-muted-foreground min-w-0 flex-1 truncate">
+                      {room.topic}
+                    </span>
+                  )}
+                </button>
+                {hidden && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void change(room.id, { hidden: false })}
+                  >
+                    Show in sidebar
+                  </Button>
+                )}
+              </div>
+            );
+          })}
           {!channels.length && (
             <p className="text-muted-foreground py-4">No channels match.</p>
           )}
@@ -176,17 +235,19 @@ export function CommsDestinations({
       aria-label={title}
       className="bg-card shadow-card flex h-full min-h-0 flex-col"
     >
-      <header className="flex min-h-14 items-center gap-3 border-b px-4">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:px-3">
         <Button
           data-comms-back=""
           variant="ghost"
+          size="icon"
+          aria-label="Back to conversation"
           onClick={() => navigation.navigate(navigation.selected)}
         >
-          Back to conversation
+          <ArrowLeft aria-hidden="true" className="size-4" />
         </Button>
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="min-w-0 truncate font-semibold">{title}</h2>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
         {navigation.view === "activity" ? (
           <ActivityView navigation={navigation} />
         ) : navigation.view === "browse" ? (
@@ -216,19 +277,33 @@ export function CommsDestinations({
             filterClassName="mb-4"
           />
         ) : (
-          <div className="flex flex-col gap-2">
-            {unread.map((row) => (
-              <Button
-                key={row.conversation.id}
-                variant="outline"
-                className="justify-start"
-                aria-label={rowLabel(row)}
-                onClick={() => select(row.conversation.id)}
-              >
-                {row.name}
-                <ConversationCounts row={row} />
-              </Button>
-            ))}
+          <div className="flex flex-col">
+            {unread.map((row) => {
+              const Icon =
+                row.conversation.kind === "channel"
+                  ? Hash
+                  : row.conversation.kind === "group"
+                    ? Users
+                    : MessageSquare;
+              return (
+                <button
+                  key={row.conversation.id}
+                  type="button"
+                  aria-label={rowLabel(row)}
+                  className={listRowClass}
+                  onClick={() => select(row.conversation.id)}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className="text-muted-foreground size-4 shrink-0"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {row.name}
+                  </span>
+                  <ConversationCounts row={row} />
+                </button>
+              );
+            })}
             {!unread.length && (
               <p className="text-muted-foreground py-4">
                 You’re caught up. No unread conversations.

@@ -2329,3 +2329,5 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/comms-timeline.spec.ts | 3 | frontend/tests/http/comms-timeline.spec.ts | N9: the conversation opens at its end, and the message bar takes clicks only on hover or focus |
 | frontend/tests/http/comms-settings.spec.ts | 4 | frontend/tests/http/comms-settings.spec.ts | N9: phones open Channel settings and OpenComms menu from Conversation menu in place of Details |
 | frontend/tests/http/comms-phase-a-finish.spec.ts | 1 | frontend/tests/http/comms-settings.spec.ts | N9: phones open Channel settings from Conversation menu in place of Details |
+| frontend/tests/http/comms-search.spec.ts | 1 | frontend/tests/http/comms-search.spec.ts | PR 17 replaces the six filter chips with Where, Add filter and inline filters; the same renamed test checks their names |
+| frontend/tests/http/comms-sidebar.spec.ts | 2 | frontend/tests/http/comms-sidebar.spec.ts | PR 17 shows the search scope in the Where select; the same two tests check its value |

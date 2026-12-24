@@ -10,7 +10,7 @@ import {
 } from "./helpers/test";
 import { profilePreferences } from "./helpers/profile-api";
 import { wireWorkspace } from "../helpers/wire";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import { installCommsLiveApi } from "./helpers/comms-live-api";
@@ -176,6 +176,27 @@ async function openRowMenu(page: Page, label: string) {
   const menu = page.getByRole("button", { name: label, exact: true });
   await menu.locator("xpath=..").hover();
   await menu.click();
+}
+async function countUnnamedControls(scope: Locator) {
+  return scope
+    .locator('button, input:not([type="hidden"]), select, textarea')
+    .evaluateAll(
+      (nodes) =>
+        nodes
+          .filter((node) => node.getClientRects().length > 0)
+          .filter((node) => !node.closest('[aria-hidden="true"]'))
+          .filter((node) => {
+            if (node.getAttribute("aria-label")?.trim()) return false;
+            if (node.textContent?.trim()) return false;
+            return !(
+              (node instanceof HTMLInputElement ||
+                node instanceof HTMLSelectElement ||
+                node instanceof HTMLTextAreaElement) &&
+              node.labels &&
+              node.labels.length > 0
+            );
+          }).length,
+    );
 }
 async function rowAction(page: Page, name: string, action: string) {
   await openRowMenu(page, `Channel actions: ${name}`);
@@ -1559,6 +1580,221 @@ test("nav rows and Browse channels entry stay slim at 1440px and accessible acro
   ).toBeVisible();
 });
 
+test("list pages use a 48px back header and 40px hairline rows at 1440px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedSidebar(page, "admin", true, undefined, { notifications: true });
+  const pages = [
+    { view: "inbox", region: "Inbox", row: /^operations/ },
+    { view: "activity", region: "Activity", row: /^Mention in deliveries$/ },
+    { view: "threads", region: "Threads", row: /Morning handover/ },
+    { view: "browse", region: "Browse channels", row: /^operations$/ },
+  ] as const;
+  for (const entry of pages) {
+    await page.goto(`/comms?view=${entry.view}`);
+    const region = page.getByRole("region", {
+      name: entry.region,
+      exact: true,
+    });
+    const row = region.getByRole("button", { name: entry.row });
+    await expect(row).toBeVisible();
+    expect(
+      Math.round((await region.locator("header").boundingBox())!.height),
+      entry.region,
+    ).toBe(48);
+    const back = region.getByRole("button", {
+      name: "Back to conversation",
+      exact: true,
+    });
+    await expect(back).toBeVisible();
+    expect(Math.round((await back.boundingBox())!.width), entry.region).toBe(
+      32,
+    );
+    expect(Math.round((await back.boundingBox())!.height), entry.region).toBe(
+      32,
+    );
+    expect(Math.round((await row.boundingBox())!.height), entry.region).toBe(
+      40,
+    );
+    if (entry.view === "threads")
+      expect(
+        Math.round(
+          (await region
+            .getByRole("button", { name: "Active", exact: true })
+            .boundingBox())!.height,
+        ),
+      ).toBe(28);
+    expect(await countUnnamedControls(region), entry.region).toBe(0);
+    await expectNoHorizontalScroll(page);
+  }
+});
+
+test("list pages keep 44px rows and controls with no sideways scroll at 1024px and 390px", async ({
+  page,
+}) => {
+  await seedSidebar(page, "admin", true, undefined, { notifications: true });
+  const pages = [
+    { view: "inbox", region: "Inbox", row: /^operations/ },
+    { view: "activity", region: "Activity", row: /^Mention in deliveries$/ },
+    { view: "threads", region: "Threads", row: /Morning handover/ },
+    { view: "browse", region: "Browse channels", row: /^operations$/ },
+  ] as const;
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const entry of pages) {
+      await page.goto(`/comms?view=${entry.view}`);
+      const region = page.getByRole("region", {
+        name: entry.region,
+        exact: true,
+      });
+      const row = region.getByRole("button", { name: entry.row });
+      await expect(row).toBeVisible();
+      expect(
+        Math.round((await region.locator("header").boundingBox())!.height),
+        `${entry.region} ${width}px`,
+      ).toBe(48);
+      const back = region.getByRole("button", {
+        name: "Back to conversation",
+        exact: true,
+      });
+      expect(
+        Math.round((await back.boundingBox())!.width),
+        `${entry.region} ${width}px`,
+      ).toBe(44);
+      expect(
+        Math.round((await back.boundingBox())!.height),
+        `${entry.region} ${width}px`,
+      ).toBe(44);
+      expect(
+        Math.round((await row.boundingBox())!.height),
+        `${entry.region} ${width}px`,
+      ).toBe(44);
+      if (entry.view === "threads")
+        for (const name of ["Active", "Resolved"])
+          expect(
+            Math.round(
+              (await region
+                .getByRole("button", { name, exact: true })
+                .boundingBox())!.height,
+            ),
+            `${entry.region} ${width}px ${name}`,
+          ).toBe(44);
+      expect(
+        await countUnnamedControls(region),
+        `${entry.region} ${width}px`,
+      ).toBe(0);
+      await expectNoHorizontalScroll(page);
+    }
+  }
+});
+
+test("Browse channels shows scope and topic and restores a hidden channel to the sidebar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const ids = await seedSidebar(page, "admin");
+  await ids.server.runtime.client.updateMemberPreferences(ids.second, {
+    hidden: true,
+  });
+  await page.goto("/comms?view=browse");
+  const browser = page.getByRole("region", {
+    name: "Browse channels",
+    exact: true,
+  });
+  const operations = browser.getByRole("button", {
+    name: "operations",
+    exact: true,
+  });
+  await expect(operations).toBeVisible();
+  await expect(operations).toContainText("Department · Operations");
+  await expect(operations).toContainText(
+    "Daily coordination, handovers, and field updates.",
+  );
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  await expect(
+    list.getByRole("button", { name: /^deliveries(,|$)/ }),
+  ).toHaveCount(0);
+  const show = browser.getByRole("button", {
+    name: "Show in sidebar",
+    exact: true,
+  });
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(show).toHaveCount(0);
+  await expect(
+    list.getByRole("button", { name: /^deliveries(,|$)/ }),
+  ).toBeVisible();
+});
+
+test("Start direct message uses a segmented pill and slim people rows", async ({
+  page,
+}) => {
+  await seedSidebar(page, "admin");
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/comms");
+    await page
+      .getByRole("button", { name: "Start direct message", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Start direct message",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.locator('[data-slot="toggle-group"][data-variant="segmented"]'),
+    ).toBeVisible();
+    const direct = dialog.getByRole("button", {
+      name: "Direct message",
+      exact: true,
+    });
+    const group = dialog.getByRole("button", {
+      name: "Group message",
+      exact: true,
+    });
+    await expect(direct).toHaveAttribute("aria-pressed", "true");
+    await expect(group).toHaveAttribute("aria-pressed", "false");
+    expect(Math.round((await direct.boundingBox())!.height)).toBe(
+      width === 1440 ? 28 : 44,
+    );
+    expect(Math.round((await group.boundingBox())!.height)).toBe(
+      width === 1440 ? 28 : 44,
+    );
+    await group.click();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await expect(direct).toHaveAttribute("aria-pressed", "false");
+    const person = dialog.getByRole("combobox", {
+      name: "Add person",
+      exact: true,
+    });
+    await expect(person).toBeVisible();
+    expect(Math.round((await person.boundingBox())!.height)).toBe(
+      width === 1440 ? 32 : 44,
+    );
+    await person.click();
+    await page
+      .getByRole("combobox", { name: "Search add person", exact: true })
+      .fill("Noah Tan");
+    const option = page.getByRole("option", {
+      name: "Noah Tan",
+      exact: true,
+    });
+    await expect(option).toBeVisible();
+    expect(
+      await option.evaluate((node) => (node as HTMLElement).offsetHeight),
+    ).toBe(width === 1440 ? 32 : 44);
+    expect(
+      await countUnnamedControls(dialog),
+      `unnamed direct controls at ${width}px`,
+    ).toBe(0);
+    await expectNoHorizontalScroll(page);
+  }
+});
+
 test("collapsed categories keep unread and active channels visible and empty sections hide by role", async ({
   page,
 }) => {
@@ -1809,9 +2045,7 @@ test("Search messages from Find starts with all conversations and shows a match 
     name: "Search messages",
     exact: true,
   });
-  await expect(
-    dialog.getByText("All readable conversations", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByLabel("Where", { exact: true })).toHaveValue("all");
   await expect(
     dialog.getByRole("button", {
       name: /Open message from .* in deliveries/,
@@ -1845,9 +2079,7 @@ test("Search messages from Find starts with all conversations when no conversati
     name: "Search messages",
     exact: true,
   });
-  await expect(
-    dialog.getByText("All readable conversations", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByLabel("Where", { exact: true })).toHaveValue("all");
   await expect(
     dialog.getByRole("button", {
       name: /Open message from .* in deliveries/,
