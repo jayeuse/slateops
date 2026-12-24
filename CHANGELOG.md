@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a finished frontend plan is shorter, and a test keeps the words of hand-built tabs and filters still. (#193)
 - Internal: the instructions for coding agents are much shorter and keep only the rules that matter for this project. (#191)
 - Internal: the Sandbox canvas code now lives in the Sandbox folder. (#187)
 - Internal: the list toolbar and row button that several pages use now live in the shared folder. (#186)
