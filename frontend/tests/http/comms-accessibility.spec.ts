@@ -116,9 +116,17 @@ test("Comms custom shortcuts are shared and profile-gated without changing compo
   await page.reload();
   await expect(composer).toHaveValue("Keep typing");
   await composer.press("Alt+f");
+  const search = page.getByRole("dialog", {
+    name: "Search messages",
+    exact: true,
+  });
+  await expect(search).toBeVisible();
   await expect(
-    page.getByRole("textbox", { name: "Search messages", exact: true }),
+    search.getByRole("textbox", { name: "What", exact: true }),
   ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(composer).toBeFocused();
   await page.keyboard.press("Alt+n");
   await expect(composer).toBeFocused();
 });
@@ -147,9 +155,16 @@ test("a personal shortcut on Ctrl+K wins over Find", async ({ page }) => {
   const composer = page.getByRole("textbox", { name: "Message", exact: true });
   await expect(composer).toBeEnabled();
   await composer.press("Control+k");
+  const search = page.getByRole("dialog", {
+    name: "Search messages",
+    exact: true,
+  });
+  await expect(search).toBeVisible();
   await expect(
-    page.getByRole("textbox", { name: "Search messages", exact: true }),
+    search.getByRole("textbox", { name: "What", exact: true }),
   ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
   // Command K keeps opening Find.
   await page.keyboard.press("Meta+k");
   await expect(
@@ -181,7 +196,7 @@ test("message announcements are throttled rather than repeated for a send burst"
   await expect(live).toContainText("Message sent");
 });
 
-test("phone conversation keeps Back title and Details with reachable controls in light and dark", async ({
+test("phone conversation keeps Back title and Conversation menu with reachable controls in light and dark", async ({
   page,
 }, testInfo) => {
   const data = await seedTimeline(page, 12, 12, false, false, false, {
@@ -219,19 +234,27 @@ test("phone conversation keeps Back title and Details with reachable controls in
         });
       if (width === 390) {
         const header = conversation.locator("header").first();
-        await expect(header.getByRole("button")).toHaveCount(2);
+        await expect(header.getByRole("button")).toHaveCount(3);
         await expect(
           header.getByRole("button", { name: "Conversations", exact: true }),
         ).toBeVisible();
+        await expect(
+          header.getByRole("button", { name: "Search messages", exact: true }),
+        ).toBeVisible();
         await header
-          .getByRole("button", { name: "Details", exact: true })
+          .getByRole("button", { name: "Conversation menu", exact: true })
           .click();
-        await expect(
-          header.getByRole("button", { name: "Members", exact: true }),
-        ).toBeVisible();
-        await expect(
-          header.getByRole("textbox", { name: "Search messages", exact: true }),
-        ).toBeVisible();
+        for (const name of [
+          "Threads",
+          "Pinned messages",
+          "Members",
+          "Channel settings",
+          "OpenComms menu",
+        ])
+          await expect(
+            page.getByRole("menuitem", { name, exact: true }),
+          ).toBeVisible();
+        await page.keyboard.press("Escape");
       }
       const sizes = await conversation
         .locator('button, input:not([type="hidden"]), textarea, a[href]')
@@ -321,7 +344,7 @@ test("slim controls measure 32px with 16px composer icons on desktop and 44px be
 
   for (const control of [
     page.getByRole("textbox", { name: "Search conversations", exact: true }),
-    conversation.getByRole("textbox", { name: "Search messages", exact: true }),
+    conversation.getByRole("button", { name: "Search messages", exact: true }),
   ]) {
     const box = await control.boundingBox();
     expect(box).not.toBeNull();
@@ -333,10 +356,6 @@ test("slim controls measure 32px with 16px composer icons on desktop and 44px be
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    if (viewport.width < 640) {
-      const openButton = page.getByRole("button", { name: /^operations(,|$)/ });
-      if (await openButton.isVisible()) await openButton.click();
-    }
     await expect(
       conversation.getByRole("textbox", { name: "Message", exact: true }),
     ).toBeEnabled();
@@ -364,16 +383,15 @@ test("slim controls measure 32px with 16px composer icons on desktop and 44px be
     }
 
     if (viewport.width < 640) {
-      const details = conversation.getByRole("button", {
-        name: "Details",
-        exact: true,
-      });
-      if (await details.isVisible()) await details.click();
+      await conversation
+        .getByRole("button", { name: "Conversation menu", exact: true })
+        .click();
+    } else {
+      await page
+        .getByRole("button", { name: "OpenComms menu", exact: true })
+        .first()
+        .click();
     }
-    await page
-      .getByRole("button", { name: "OpenComms menu", exact: true })
-      .first()
-      .click();
     await page
       .getByRole("menuitem", { name: "Channel settings", exact: true })
       .click();
@@ -458,4 +476,96 @@ test("loading skeleton rows are 32px on desktop and 44px below 1280px", async ({
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeEnabled();
+});
+
+test("Alt+F opens Search messages at What and Escape restores focus at desktop and phone widths", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/comms?conversation=${data.conversationId}`);
+    const composer = page.getByRole("textbox", {
+      name: "Message",
+      exact: true,
+    });
+    await expect(composer).toBeEnabled();
+    await composer.focus();
+    await composer.press("Alt+f");
+    const dialog = page.getByRole("dialog", {
+      name: "Search messages",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("textbox", { name: "What", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(composer).toBeFocused();
+  }
+});
+
+test("conversation header is 48px with words at 1440, icons at 1024, and Conversation menu at 390", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const conversation = page.getByRole("region", {
+    name: "Conversation",
+    exact: true,
+  });
+  const header = conversation.locator("header").first();
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  expect(Math.round((await header.boundingBox())!.height)).toBe(48);
+  await expect(
+    header.getByRole("button", { name: "Search messages", exact: true }),
+  ).toBeVisible();
+  await expect(
+    header.getByRole("textbox", { name: "Search messages" }),
+  ).toHaveCount(0);
+  for (const name of ["Threads", "Pinned messages", "Members"])
+    await expect(
+      header.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  await expect(header.getByText("Threads", { exact: true })).toBeVisible();
+  await expect(header.getByText("Pinned", { exact: true })).toBeVisible();
+  await expect(header.getByText("Members", { exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  expect(Math.round((await header.boundingBox())!.height)).toBe(48);
+  for (const name of ["Threads", "Pinned messages", "Members"])
+    await expect(
+      header.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  await expect(header.getByText("Threads", { exact: true })).toBeHidden();
+  await expect(header.getByText("Pinned", { exact: true })).toBeHidden();
+  await expect(header.getByText("Members", { exact: true })).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  await expect(
+    conversation.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  expect(Math.round((await header.boundingBox())!.height)).toBe(56);
+  await expect(
+    header.getByRole("button", { name: "Conversation menu", exact: true }),
+  ).toBeVisible();
+  await expect(header.getByRole("button", { name: "Details" })).toHaveCount(0);
+  await header
+    .getByRole("button", { name: "Conversation menu", exact: true })
+    .click();
+  for (const name of [
+    "Threads",
+    "Pinned messages",
+    "Members",
+    "Channel settings",
+    "OpenComms menu",
+  ])
+    await expect(
+      page.getByRole("menuitem", { name, exact: true }),
+    ).toBeVisible();
 });

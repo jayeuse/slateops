@@ -6,7 +6,7 @@ import {
 
 async function openSearch(page: import("@playwright/test").Page) {
   await page
-    .getByRole("textbox", { name: "Search messages", exact: true })
+    .getByRole("button", { name: "Search messages", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
     name: "Search messages",
@@ -348,7 +348,11 @@ test("a late search response cannot replace newer criteria", async ({
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await page
-      .getByRole("textbox", { name: "Search messages", exact: true })
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole("textbox", { name: "What", exact: true })
       .fill("needle");
     await expect(dialog).toBeVisible();
     await expect(
@@ -429,8 +433,8 @@ for (const boundary of ["account", "organization"] as const)
           .getByRole("link", { name: "OpenComms", exact: true })
           .click();
       await expect(
-        page.getByRole("textbox", { name: "Search messages", exact: true }),
-      ).toHaveValue("");
+        page.getByRole("button", { name: "Search messages", exact: true }),
+      ).toBeVisible();
       const fresh = await openSearch(page);
       await expect(
         fresh.getByRole("textbox", { name: "What", exact: true }),
@@ -444,17 +448,18 @@ for (const boundary of ["account", "organization"] as const)
     }
   });
 
-test("search keeps shortcut focus, phone Details and readable light/dark results", async ({
+test("search keeps shortcut focus, phone Conversation menu and readable light/dark results", async ({
   page,
 }, info) => {
   const server = await installCommsSearchApi(page);
   try {
     await page.goto(`/comms?conversation=${server.room}`);
     // Focus is the existing shortcut contract; no second shortcut listener is introduced.
-    const entry = page.getByRole("textbox", {
+    const entry = page.getByRole("button", {
       name: "Search messages",
       exact: true,
     });
+    await expect(entry).toBeEnabled();
     await entry.focus();
     await expect(entry).toBeFocused();
     await entry.press("Enter");
@@ -494,11 +499,13 @@ test("search keeps shortcut focus, phone Details and readable light/dark results
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(
-      page.getByRole("button", { name: "Details", exact: true }),
+      page.getByRole("button", { name: "Conversation menu", exact: true }),
     ).toBeFocused();
-    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Conversation menu", exact: true })
+      .click();
     await expect(
-      page.getByRole("textbox", { name: "Search messages", exact: true }),
+      page.getByRole("button", { name: "Search messages", exact: true }),
     ).toBeVisible();
   } finally {
     server.close();

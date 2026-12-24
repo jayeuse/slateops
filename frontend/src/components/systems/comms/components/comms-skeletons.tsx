@@ -1,4 +1,4 @@
-import { Hash, Paperclip, Send, Table, Clock } from "lucide-react";
+import { Hash, Paperclip, Plus, Send, Table, Clock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
   SkeletonBadge,
-  SkeletonFileCard,
   SkeletonText,
   skeletonWidth,
 } from "@/components/ui/skeleton-parts";
@@ -37,7 +36,7 @@ export function CommsMessageRowSkeleton({
   lines?: number;
 }) {
   return (
-    <div className="flex items-start gap-3 px-3 py-1">
+    <div className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3 px-3 py-1">
       <SkeletonAvatar size={32} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
@@ -45,9 +44,7 @@ export function CommsMessageRowSkeleton({
           <Skeleton className="h-3" width={skeletonWidth(seed, 1, 12, 20)} />
         </div>
         <SkeletonText size="label" lines={lines} seed={seed + 2} />
-        {attachment ? (
-          <SkeletonFileCard seed={seed + 5} className="mt-1 max-w-md" />
-        ) : null}
+        {attachment ? <Skeleton className="mt-1 h-8 w-48 max-w-full" /> : null}
       </div>
     </div>
   );
@@ -270,35 +267,55 @@ export function CommsComposerFrame({ className }: { className?: string }) {
   return (
     <InputGroup
       className={cn(
-        "bg-muted shadow-well has-disabled:bg-muted dark:has-disabled:bg-muted rounded-container has-disabled:opacity-100",
+        "bg-muted shadow-well has-disabled:bg-muted rounded-container dark:has-disabled:bg-muted h-auto min-h-11 has-disabled:opacity-100 xl:min-h-8",
         className,
       )}
     >
-      <InputGroupTextarea
-        disabled
-        aria-label="Message"
-        placeholder="Message…"
-        rows={2}
-        value=""
-        onChange={() => undefined}
-      />
-      <InputGroupAddon align="block-end" className="flex-wrap gap-1">
+      <InputGroupAddon
+        align="inline-start"
+        className="shrink-0 gap-1 px-1 py-0"
+      >
         <InputGroupButton
           type="button"
           size="icon-sm"
           variant="ghost"
-          className={buttonClassName}
+          className={cn(buttonClassName, "sm:hidden")}
+          aria-label="Add to message"
+          disabled
+        >
+          <Plus aria-hidden="true" className="size-4" />
+        </InputGroupButton>
+        <InputGroupButton
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          className={cn(buttonClassName, "max-sm:hidden")}
           aria-label="Choose files"
           disabled
         >
           <Paperclip aria-hidden="true" className="size-4" />
         </InputGroupButton>
-        <EmojiPicker disabled onSelect={() => undefined} />
+      </InputGroupAddon>
+      <InputGroupTextarea
+        disabled
+        aria-label="Message"
+        placeholder="Message…"
+        rows={1}
+        value=""
+        className="max-h-[140px] min-h-11 resize-none py-1 leading-6 xl:min-h-8"
+        onChange={() => undefined}
+      />
+      <InputGroupAddon align="inline-end" className="shrink-0 gap-1 px-1 py-0">
+        <EmojiPicker
+          disabled
+          triggerClassName="max-sm:hidden"
+          onSelect={() => undefined}
+        />
         <InputGroupButton
           type="button"
           size="icon-sm"
           variant="ghost"
-          className={buttonClassName}
+          className={cn(buttonClassName, "max-sm:hidden")}
           aria-label="Attach record"
           disabled
         >
@@ -308,21 +325,19 @@ export function CommsComposerFrame({ className }: { className?: string }) {
           type="button"
           size="icon-sm"
           variant="ghost"
-          className={buttonClassName}
+          className={cn(buttonClassName, "max-sm:hidden")}
           aria-label="Schedule send"
           disabled
         >
           <Clock aria-hidden="true" className="size-4" />
         </InputGroupButton>
-        <span className="text-muted-foreground ml-auto text-xs">
-          Enter to send
-        </span>
         <InputGroupButton
           type="submit"
           size="icon-sm"
           variant="default"
           className={buttonClassName}
           aria-label="Send message"
+          title="Enter to send"
           disabled
         >
           <Send aria-hidden="true" className="size-4" />

@@ -1,4 +1,5 @@
 import { expect, heldResponse, test } from "./helpers/test";
+import { installCommsWorld } from "./helpers/comms-world";
 import { profilePreferences } from "./helpers/profile-api";
 import {
   readTimelineSnapshot,
@@ -487,4 +488,159 @@ test("Find on a phone keeps an open edit and its text when the conversation stay
   await expect(edit).toBeVisible();
   await expect(edit).toHaveValue("Draft text kept through Find");
   await expect(edit).toBeFocused();
+});
+
+test("message hover bar exposes reaction, reply, and actions on hover and keyboard focus", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6, 6);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const article = page.locator(`[id="${timelineId(6)}"]`);
+  await expect(article).toBeVisible();
+  const bar = article.getByRole("group", {
+    name: "Message actions",
+    exact: true,
+  });
+  await expect(bar).toHaveCSS("opacity", "0");
+  await expect(bar).toHaveCSS("pointer-events", "none");
+  await article.hover();
+  await expect(bar).toHaveCSS("opacity", "1");
+  await expect(
+    bar.getByRole("button", { name: "Add reaction", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Reply", exact: true }),
+  ).toBeVisible();
+  const actions = bar.getByRole("button", { name: /^Message actions:/ });
+  await expect(actions).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(bar).toHaveCSS("opacity", "0");
+  const addReaction = bar.getByRole("button", {
+    name: "Add reaction",
+    exact: true,
+  });
+  await expect(addReaction).toBeEnabled();
+  await addReaction.focus();
+  await expect(bar).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Tab");
+  await expect(
+    bar.getByRole("button", { name: "Reply", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(actions).toBeFocused();
+  await bar.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Cancel reply", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel reply", exact: true }).click();
+  await article.hover();
+  await bar.getByRole("button", { name: "Add reaction", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "React with 👍", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menuitem", { name: "React with 👍", exact: true }),
+  ).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menu", { name: /^Message actions:/ }),
+  ).toBeHidden();
+  await article.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(
+    page.getByRole("menu", { name: /^Message actions:/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(article).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const phoneArticle = page.locator(`[id="${timelineId(6)}"]`);
+  await expect(phoneArticle).toBeVisible();
+  await expect(
+    phoneArticle.getByRole("button", { name: /^Message actions:/ }),
+  ).toBeVisible();
+  await expect(
+    phoneArticle.getByRole("button", { name: "Add reaction" }),
+  ).toHaveCount(0);
+  const phoneActions = await phoneArticle
+    .getByRole("button", { name: /^Message actions:/ })
+    .boundingBox();
+  expect(Math.round(phoneActions!.height)).toBe(44);
+});
+
+test("grouped messages align their body under the name and show gutter time on hover and focus", async ({
+  page,
+}) => {
+  await seedTimeline(page, 6, 6);
+  await page.goto("/comms");
+  const first = page.locator(`[id="${timelineId(1)}"]`);
+  const grouped = page.locator(`[id="${timelineId(3)}"]`);
+  await expect(first).toBeVisible();
+  await expect(grouped).toBeVisible();
+  const nameBox = (await first.locator("strong bdi").boundingBox())!;
+  const bodyBox = (await grouped
+    .getByText(/^Timeline message 3\./)
+    .boundingBox())!;
+  expect(
+    Math.abs(Math.round(nameBox.x) - Math.round(bodyBox.x)),
+  ).toBeLessThanOrEqual(2);
+  await expect(grouped).toHaveAttribute("aria-label", /^Message 3: Noah Tan, /);
+  const gutter = grouped.locator('time[aria-hidden="true"]');
+  await expect(gutter).toHaveCount(1);
+  await expect(gutter).toHaveCSS("opacity", "0");
+  await grouped.hover();
+  await expect(gutter).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await expect(gutter).toHaveCSS("opacity", "0");
+  await grouped.focus();
+  await expect(gutter).toHaveCSS("opacity", "1");
+});
+
+test("one-line file buttons download and one-line record cards open the record pane", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const world = await installCommsWorld(page);
+  await page.goto("/comms");
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("Here is the route note");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles({
+    name: "route-note.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 owned synthetic route note"),
+  });
+  await expect
+    .poll(() => Object.values(world.snapshot().files).map((file) => file.state))
+    .toEqual(["ready"]);
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const download = page.getByRole("button", {
+    name: "Download route-note.pdf",
+    exact: true,
+  });
+  await expect(download).toBeVisible();
+  expect(Math.round((await download.boundingBox())!.height)).toBe(32);
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    download.click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("route-note.pdf");
+
+  const record = page.getByRole("button", {
+    name: /Open record:.*Riverside service visit/,
+  });
+  await expect(record).toBeVisible();
+  expect(Math.round((await record.boundingBox())!.height)).toBe(32);
+  await expect(
+    page.getByRole("link", {
+      name: "Open in OpenView: Riverside service visit",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", `/openview?record=${world.ids.record}`);
+  await record.click();
+  await expect(
+    page.getByRole("complementary", { name: "Record", exact: true }),
+  ).toBeVisible();
 });

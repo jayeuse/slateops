@@ -14,25 +14,24 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import Image from "next/image";
-import { Clock, Paperclip, Reply, Send, Table, X } from "lucide-react";
+import {
+  Clock,
+  Paperclip,
+  Plus,
+  Reply,
+  Send,
+  Smile,
+  Table,
+  X,
+} from "lucide-react";
 import type { SampleRecord } from "../../shared/data/sample-data";
 import {
+  EMOTES,
   messageAuthorId,
   type LocalAttachment,
   type Message,
 } from "../domain/view-model";
 import { Alert } from "@/components/ui/alert";
-import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentGroup,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,7 +40,19 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
-import { Choice } from "../../shared/components/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import { z } from "zod";
 import { useCommsDraftValue } from "../state/draft-values";
 import {
@@ -49,10 +60,7 @@ import {
   useVerifiedWorkspaceOrganizationId,
 } from "../../shared/runtime/workspace-identity";
 import { ownedCommsDraftTextId, useCommsDraftText } from "../state/draft-text";
-import {
-  localAttachmentUrl,
-  releaseLocalAttachment,
-} from "../../shared/runtime/local-attachments";
+import { releaseLocalAttachment } from "../../shared/runtime/local-attachments";
 import { EmojiPicker } from "./floating";
 import {
   DEFAULT_COMMS_PREFERENCES,
@@ -73,7 +81,6 @@ import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
 
-type FilePreview = LocalAttachment & { previewUrl?: string };
 const filesSchema = z.array(
   z.strictObject({
     id: z.uuid(),
@@ -156,14 +163,10 @@ export function MessageComposer({
     filesSchema,
     noFiles,
   );
-  const files = savedFiles.map((file) => ({
-    ...file,
-    previewUrl: file.type.startsWith("image/")
-      ? localAttachmentUrl(file.id)
-      : undefined,
-  }));
+  const files: LocalAttachment[] = savedFiles;
   function setFiles(
-    action: FilePreview[] | ((current: FilePreview[]) => FilePreview[]),
+    action:
+      LocalAttachment[] | ((current: LocalAttachment[]) => LocalAttachment[]),
   ) {
     setSavedFiles((current) =>
       (typeof action === "function" ? action(current) : action).map(
@@ -212,6 +215,10 @@ export function MessageComposer({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const restoreComposerFocus = useRef(false);
   const isPending = sending || pending;
+  const sendShortcutTitle =
+    preferences.sendShortcut === "ctrl-enter"
+      ? "Ctrl + Enter to send"
+      : "Enter to send";
   const uploads = useComposerUploads(conversationId, settings, (file) =>
     setFiles((current) => [...current, file]),
   );
@@ -340,7 +347,7 @@ export function MessageComposer({
     const input = textarea.current;
     if (input) {
       input.style.height = "auto";
-      input.style.height = `${Math.min(160, input.scrollHeight)}px`;
+      input.style.height = `${Math.min(140, input.scrollHeight)}px`;
     }
   }, [text]);
   function insert(
@@ -607,26 +614,56 @@ export function MessageComposer({
           </Button>
         </div>
       )}
-      {recordPickerOpen && (
-        <div className="mb-3">
-          <Choice
-            label="Attach record link"
+      {(recordPickerOpen || recordId) && (
+        <div
+          data-slot="composer-strip"
+          className="bg-muted shadow-well mb-1 flex h-11 items-center gap-2 overflow-hidden rounded-[var(--radius)] px-2 xl:h-8"
+        >
+          <label
+            htmlFor={`record-${fileInputId}`}
+            className="text-muted-foreground shrink-0 text-xs"
+          >
+            Attach record link
+          </label>
+          <NativeSelect
+            id={`record-${fileInputId}`}
             value={recordId}
             onChange={(event) => setRecordId(event.target.value)}
             disabled={isPending}
+            className="w-auto min-w-0 flex-1"
           >
-            <option value="">No record</option>
+            <NativeSelectOption value="">No record</NativeSelectOption>
             {records.map((record) => (
-              <option key={record.id} value={record.id}>
+              <NativeSelectOption key={record.id} value={record.id}>
                 {record.title}
-              </option>
+              </NativeSelectOption>
             ))}
-          </Choice>
+          </NativeSelect>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Remove record"
+            disabled={isPending}
+            onClick={() => {
+              setRecordId("");
+              setRecordPickerOpen(false);
+            }}
+            className="shrink-0"
+          >
+            <X className="size-4" />
+          </Button>
         </div>
       )}
       {scheduleOpen && (
-        <div className="mb-2">
-          <label htmlFor={`schedule-${fileInputId}`} className="text-xs">
+        <div
+          data-slot="composer-strip"
+          className="bg-muted shadow-well mb-1 flex h-11 items-center gap-2 overflow-hidden rounded-[var(--radius)] px-2 xl:h-8"
+        >
+          <label
+            htmlFor={`schedule-${fileInputId}`}
+            className="text-muted-foreground shrink-0 text-xs"
+          >
             Send at (local time)
           </label>
           <Input
@@ -635,10 +672,22 @@ export function MessageComposer({
             value={scheduleAt}
             onChange={(event) => setScheduleAt(event.target.value)}
             disabled={!canPost || isPending}
+            className="max-w-64 min-w-0 flex-1"
           />
-          <p className="text-muted-foreground text-xs">
-            The server sends accepted scheduled messages at the chosen time.
-          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Remove schedule"
+            disabled={isPending}
+            onClick={() => {
+              setScheduleOpen(false);
+              setScheduleAt("");
+            }}
+            className="ml-auto shrink-0"
+          >
+            <X className="size-4" />
+          </Button>
         </div>
       )}
       {uploads.items.map((item) => (
@@ -708,78 +757,146 @@ export function MessageComposer({
           ))}
         </div>
       )}
-      {(files.length > 0 || recordId) && (
-        <AttachmentGroup className="mb-2 max-h-40 flex-wrap gap-2 overflow-y-auto">
+      {files.length > 0 && (
+        <div className="mb-2 flex max-h-40 flex-wrap gap-1 overflow-y-auto">
           {files.map((file) => (
-            <Attachment
+            <span
               key={file.id}
-              size="sm"
-              className="bg-popover rounded-container shadow-xs"
+              className="bg-popover shadow-well inline-flex max-w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border pl-2 text-xs"
             >
-              <AttachmentMedia className="bg-muted shadow-well">
-                {file.previewUrl &&
-                settings.filePreviews &&
-                preferences.previews ? (
-                  <Image
-                    src={file.previewUrl}
-                    alt={`Preview of ${file.name}`}
-                    width={48}
-                    height={48}
-                    unoptimized
-                    className="size-12 rounded object-cover"
-                  />
-                ) : (
-                  <Paperclip className="text-muted-foreground size-5 shrink-0" />
-                )}
-              </AttachmentMedia>
-              <AttachmentContent>
-                <AttachmentTitle className="max-w-40">
-                  <bdi>{file.name}</bdi>
-                </AttachmentTitle>
-                <AttachmentDescription>
-                  {formatFileSize(file.size)} · Uploaded attachment
-                </AttachmentDescription>
-              </AttachmentContent>
-              <AttachmentActions>
-                <AttachmentAction
+              <Paperclip
+                aria-hidden="true"
+                className="text-muted-foreground size-4 shrink-0"
+              />
+              <span className="min-w-0 truncate">
+                <bdi>{file.name}</bdi>
+              </span>
+              <span className="text-muted-foreground hidden shrink-0 sm:inline">
+                {formatFileSize(file.size)}
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => removeFile(file.id)}
+                disabled={isPending}
+                className="rounded-concentric shrink-0"
+              >
+                <X className="size-3" />
+              </Button>
+            </span>
+          ))}
+        </div>
+      )}
+      <InputGroup className="bg-muted shadow-well has-disabled:bg-muted rounded-container dark:has-disabled:bg-muted h-auto min-h-11 has-disabled:opacity-100 xl:min-h-8">
+        <InputGroupAddon
+          align="inline-start"
+          className="shrink-0 gap-1 px-1 py-0"
+        >
+          <Input
+            id={fileInputId}
+            type="file"
+            multiple
+            accept={uploads.accept}
+            aria-label="Upload files"
+            className="sr-only"
+            disabled={!canAttach || isPending}
+            onChange={(event) => {
+              const chosen = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              addFiles(chosen);
+            }}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
                   type="button"
                   size="icon"
                   variant="ghost"
-                  aria-label={`Remove ${file.name}`}
-                  onClick={() => removeFile(file.id)}
-                  disabled={isPending}
-                >
-                  <X className="size-3" />
-                </AttachmentAction>
-              </AttachmentActions>
-            </Attachment>
-          ))}
-          {recordId && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="max-w-full"
-              aria-label="Remove record attachment"
-              onClick={() => setRecordId("")}
-              disabled={isPending}
+                  aria-label={rootId ? "Add to reply" : "Add to message"}
+                  disabled={!canPost || isPending}
+                  className={cn(
+                    "rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]",
+                    !rootId && "sm:hidden",
+                  )}
+                />
+              }
             >
-              <span className="truncate">
-                {records.find((record) => record.id === recordId)?.title}
-              </span>
-              <X className="size-3 shrink-0" />
-            </Button>
+              <Plus className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              className="slim-ui w-48"
+            >
+              <DropdownMenuItem
+                disabled={!canAttach || isPending}
+                onClick={() => document.getElementById(fileInputId)?.click()}
+              >
+                <Paperclip aria-hidden="true" />
+                <span>Upload files</span>
+              </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Smile aria-hidden="true" className="size-4" />
+                  <span>Use emotes</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuContent side="right" className="slim-ui">
+                  {EMOTES.map(({ emoji, label }) => (
+                    <DropdownMenuItem
+                      key={emoji}
+                      aria-label={`Insert ${emoji}`}
+                      onClick={() => insert(emoji)}
+                    >
+                      <span className="text-lg">{emoji}</span>
+                      <span className="text-muted-foreground ml-auto text-xs">
+                        {label}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenuSub>
+              <DropdownMenuItem
+                disabled={
+                  !canPost || isPending || !capabilities?.linkRecords.allowed
+                }
+                onClick={() => setRecordPickerOpen(true)}
+              >
+                <Table aria-hidden="true" />
+                <span>Attach record</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={isPending}
+                onClick={() => setScheduleOpen(true)}
+              >
+                <Clock aria-hidden="true" />
+                <span>Schedule send</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {!rootId && (
+            <InputGroupButton
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)] max-sm:hidden"
+              aria-label="Choose files"
+              disabled={!canAttach || isPending}
+              onClick={() => document.getElementById(fileInputId)?.click()}
+            >
+              <Paperclip className="size-4" />
+            </InputGroupButton>
           )}
-        </AttachmentGroup>
-      )}
-      <InputGroup className="bg-muted shadow-well has-disabled:bg-muted dark:has-disabled:bg-muted rounded-container has-disabled:opacity-100">
+        </InputGroupAddon>
         <InputGroupTextarea
           id={`composer-${id}`}
           ref={textarea}
           aria-label={label}
-          rows={2}
+          rows={1}
           dir="auto"
-          className="max-h-40 min-h-12 resize-none"
+          className="max-h-[140px] min-h-11 resize-none py-1 leading-6 xl:min-h-8"
           aria-describedby={seconds ? `cooldown-${fileInputId}` : undefined}
           aria-controls={picking ? `mentions-${fileInputId}` : undefined}
           aria-autocomplete="list"
@@ -890,75 +1007,54 @@ export function MessageComposer({
           disabled={!canPost || isPending}
           placeholder={`Message ${conversationName}…`}
         />
-        <InputGroupAddon align="block-end" className="flex-wrap gap-1">
-          <Input
-            id={fileInputId}
-            type="file"
-            multiple
-            accept={uploads.accept}
-            aria-label="Upload files"
-            className="sr-only"
-            disabled={!canAttach || isPending}
-            onChange={(event) => {
-              const chosen = Array.from(event.target.files ?? []);
-              event.target.value = "";
-              addFiles(chosen);
-            }}
-          />
-          <InputGroupButton
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
-            aria-label="Choose files"
-            disabled={!canAttach || isPending}
-            onClick={() => document.getElementById(fileInputId)?.click()}
-          >
-            <Paperclip className="size-4" />
-          </InputGroupButton>
-          <EmojiPicker
-            disabled={!canPost || isPending}
-            onSelect={(emoji) => insert(emoji)}
-          />
-          <InputGroupButton
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
-            aria-label="Attach record"
-            disabled={
-              !canPost || isPending || !capabilities?.linkRecords.allowed
-            }
-            aria-expanded={recordPickerOpen}
-            onClick={() => setRecordPickerOpen(!recordPickerOpen)}
-          >
-            <Table className="size-4" />
-          </InputGroupButton>
-          {canPost && (
-            <InputGroupButton
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
-              aria-label="Schedule send"
-              aria-expanded={scheduleOpen}
-              disabled={isPending}
-              onClick={() => setScheduleOpen(!scheduleOpen)}
-            >
-              <Clock className="size-4" />
-            </InputGroupButton>
+        <InputGroupAddon
+          align="inline-end"
+          className="shrink-0 gap-1 px-1 py-0"
+        >
+          {!rootId && (
+            <>
+              <EmojiPicker
+                disabled={!canPost || isPending}
+                triggerClassName="max-sm:hidden"
+                onSelect={(emoji) => insert(emoji)}
+              />
+              <InputGroupButton
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)] max-sm:hidden"
+                aria-label="Attach record"
+                disabled={
+                  !canPost || isPending || !capabilities?.linkRecords.allowed
+                }
+                aria-expanded={recordPickerOpen}
+                onClick={() => setRecordPickerOpen(!recordPickerOpen)}
+              >
+                <Table className="size-4" />
+              </InputGroupButton>
+              {canPost && (
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)] max-sm:hidden"
+                  aria-label="Schedule send"
+                  aria-expanded={scheduleOpen}
+                  disabled={isPending}
+                  onClick={() => setScheduleOpen(!scheduleOpen)}
+                >
+                  <Clock className="size-4" />
+                </InputGroupButton>
+              )}
+            </>
           )}
-          <span className="text-muted-foreground ml-auto text-xs">
-            {preferences.sendShortcut === "ctrl-enter"
-              ? "Ctrl + Enter to send"
-              : "Enter to send"}
-          </span>
           <InputGroupButton
             type="submit"
             size="icon-sm"
             variant="default"
             className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
             aria-label={scheduleOpen ? "Schedule message" : sendLabel}
+            title={scheduleOpen ? "Schedule message" : sendShortcutTitle}
             disabled={
               !canPost ||
               isPending ||
@@ -968,7 +1064,11 @@ export function MessageComposer({
               (!text.trim() && !files.length && !recordId)
             }
           >
-            <Send className="size-4" />
+            {scheduleOpen ? (
+              <Clock className="size-4" />
+            ) : (
+              <Send className="size-4" />
+            )}
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
