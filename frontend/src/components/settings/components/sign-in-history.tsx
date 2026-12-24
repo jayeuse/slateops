@@ -1,7 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ChevronLeft,
+  ChevronRight,
   Lock,
   LogIn,
   LogOut,
@@ -10,35 +12,44 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 
-import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import {
-  extendsRead,
-  readStamp,
-} from "@/components/systems/openview/adapters/openview-queries";
+import { ReadError } from "@/components/ui/read-error";
 import {
   listOwnSignInEvents,
+  SIGN_IN_EVENT_PAGE_SIZE,
   type SignInEvent,
+  type SignInEventPage,
 } from "@/components/systems/platform/adapters/account-api";
-import { signInHistoryOptions } from "@/components/systems/platform/adapters/platform-queries";
+import {
+  platformKeys,
+  signInHistoryOptions,
+} from "@/components/systems/platform/adapters/platform-queries";
 import { apiErrorReference } from "@/lib/api-errors";
+import { listNumberText, listTotalText } from "@/lib/list-pagination";
 import { cn } from "@/lib/utils";
 
 import { signInEventWords, type SignInEventWords } from "../domain/sessions";
 import type { SettingsRegion } from "../hooks/use-settings-region";
 import { SignInHistorySkeleton } from "./loading-skeletons";
 
-/** The older pages after the first: "none" when no older event exists. */
-export type OlderEvents =
-  "none" | "idle" | "loading" | { failed: string | undefined };
-
 export type SignInHistoryState =
   /** The identity read failed; the sessions block shows that error. */
   | { kind: "waiting" }
   | { kind: "loading" }
   | { kind: "error"; reference: string | undefined }
-  | { kind: "rows"; rows: SignInEventWords[]; older: OlderEvents };
+  | {
+      kind: "rows";
+      rows: SignInEventWords[];
+      page: number;
+      start: number;
+      end: number;
+      total: number;
+      totalIsCapped: boolean;
+      hasMore: boolean;
+      loading?: "newer" | "older";
+      pageError?: { message: string; reference: string | undefined };
+    };
 
 const ICONS: Readonly<Record<SignInEvent["kind"], LucideIcon>> = {
   signed_in: LogIn,
@@ -54,10 +65,11 @@ const TONES: Readonly<Record<SignInEventWords["tone"], string>> = {
 };
 
 /**
- * Your sign-in history (S4-C2, docs/specs/system-health.md D9): the first
- * ten events from the cached read, then ten more for each "Show older". The
- * history reads when Settings opens and again after a session ends
- * (`useAccountSecurity`); it has no poll and no focus refresh.
+ * Sign-in history (N11, docs/specs/system-health.md D9): a fixed-height
+ * four-column table with ten events per page and Newer/Older controls.
+ * Page 1 uses the cached query so ending a session updates it; pages after
+ * the first stay pinned to the rows they loaded until the person switches
+ * pages, so new sign-ins never shift rows under their eyes.
  */
 export function SignInHistory({
   accountId,
@@ -69,57 +81,130 @@ export function SignInHistory({
   identityFailed: boolean;
   region: SettingsRegion;
 }) {
+  const queryClient = useQueryClient();
   const query = useQuery(signInHistoryOptions(accountId));
-  // Pages after the first belong to the read that gave the first page.
-  const [older, setOlder] = useState<{
-    readAt: number;
-    events: SignInEvent[];
-    hasMore: boolean;
-    status: Exclude<OlderEvents, "none">;
+  const [loaded, setLoaded] = useState<{
+    accountId: string;
+    page: number;
+    data: SignInEventPage;
   } | null>(null);
-  const [focusKey, setFocusKey] = useState<string | null>(null);
-  const extension = older && extendsRead(older.readAt, query) ? older : null;
-  const first = query.data;
+  const [navigating, setNavigating] = useState<{
+    accountId: string;
+    direction: "newer" | "older";
+  } | null>(null);
+  const [pageError, setPageError] = useState<{
+    accountId: string;
+    direction: "newer" | "older";
+    message: string;
+    reference: string | undefined;
+  } | null>(null);
+  const tableRef = useRef<HTMLDivElement | null>(null);
+  const newerRef = useRef<HTMLButtonElement | null>(null);
+  const olderRef = useRef<HTMLButtonElement | null>(null);
+  const requestSeq = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      requestSeq.current += 1;
+      controllerRef.current?.abort();
+    };
+  }, [accountId]);
+
+  const activeLoaded = loaded && loaded.accountId === accountId ? loaded : null;
+  const currentPage = activeLoaded ? activeLoaded.page : 0;
+  const activeData = activeLoaded ? activeLoaded.data : query.data;
+  const activeLoading =
+    navigating && navigating.accountId === accountId
+      ? navigating.direction
+      : undefined;
+  const activeError =
+    pageError && pageError.accountId === accountId ? pageError : null;
 
   let state: SignInHistoryState;
-  if (first) {
-    const events = [...first.items, ...(extension?.events ?? [])];
-    const hasMore = extension ? extension.hasMore : first.pagination.has_more;
-    const status = extension?.status ?? "idle";
+  if (activeData) {
+    const start =
+      activeData.items.length === 0 ? 0 : activeData.pagination.offset + 1;
+    const end =
+      activeData.items.length === 0
+        ? 0
+        : activeData.pagination.offset + activeData.items.length;
     state = {
       kind: "rows",
-      rows: events.map((event) => signInEventWords(event, region.display)),
-      older: typeof status === "object" ? status : hasMore ? status : "none",
+      rows: activeData.items.map((event) =>
+        signInEventWords(event, region.display),
+      ),
+      page: currentPage,
+      start,
+      end,
+      total: activeData.pagination.total,
+      totalIsCapped: activeData.pagination.total_is_capped,
+      hasMore: activeData.pagination.has_more,
+      loading: activeLoading,
+      pageError: activeError
+        ? { message: activeError.message, reference: activeError.reference }
+        : undefined,
     };
   } else if (!accountId && identityFailed) state = { kind: "waiting" };
   else if (query.isError)
     state = { kind: "error", reference: apiErrorReference(query.error) };
   else state = { kind: "loading" };
 
-  async function showOlder() {
-    if (!first || extension?.status === "loading") return;
-    const readAt = readStamp(query);
-    const loaded = extension?.events ?? [];
-    const base = {
-      readAt,
-      events: loaded,
-      hasMore: extension?.hasMore ?? first.pagination.has_more,
-    };
-    setOlder({ ...base, status: "loading" });
+  async function goToPage(direction: "newer" | "older") {
+    if (!activeData || activeLoading) return;
+    const nextPage =
+      direction === "older" ? currentPage + 1 : Math.max(0, currentPage - 1);
+    if (direction === "older" && !activeData.pagination.has_more) return;
+    if (direction === "newer" && currentPage === 0) return;
+
+    const seq = (requestSeq.current += 1);
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const requestedAccount = accountId;
+
+    setNavigating({ accountId: requestedAccount, direction });
+    setPageError(null);
     try {
-      const page = await listOwnSignInEvents(
-        first.items.length + loaded.length,
+      const nextData = await listOwnSignInEvents(
+        nextPage * SIGN_IN_EVENT_PAGE_SIZE,
+        controller.signal,
       );
-      setOlder({
-        readAt,
-        events: [...loaded, ...page.items],
-        hasMore: page.pagination.has_more,
-        status: "idle",
-      });
-      const next = page.items[0];
-      if (next) setFocusKey(`${next.kind}:${next.id}`);
+      if (seq !== requestSeq.current || controller.signal.aborted) return;
+      if (nextPage === 0) {
+        queryClient.setQueryData(
+          platformKeys.signInHistory(requestedAccount),
+          nextData,
+        );
+        setLoaded(null);
+      } else {
+        setLoaded({
+          accountId: requestedAccount,
+          page: nextPage,
+          data: nextData,
+        });
+      }
+      if (tableRef.current) tableRef.current.scrollTop = 0;
+      if (direction === "newer" && nextPage === 0)
+        requestAnimationFrame(() => olderRef.current?.focus());
+      else if (direction === "older" && !nextData.pagination.has_more)
+        requestAnimationFrame(() => newerRef.current?.focus());
     } catch (error) {
-      setOlder({ ...base, status: { failed: apiErrorReference(error) } });
+      if (seq !== requestSeq.current || controller.signal.aborted) return;
+      setPageError({
+        accountId: requestedAccount,
+        direction,
+        message:
+          direction === "older"
+            ? "Older sign-in events could not be loaded."
+            : "Sign-in events could not be loaded.",
+        reference: apiErrorReference(error),
+      });
+    } finally {
+      if (seq === requestSeq.current) {
+        controllerRef.current = null;
+        setNavigating(null);
+      }
     }
   }
 
@@ -127,51 +212,52 @@ export function SignInHistory({
     <SignInHistoryView
       state={state}
       timeState={region.state}
-      focusKey={focusKey}
+      tableRef={tableRef}
+      newerRef={newerRef}
+      olderRef={olderRef}
       onRetry={() => void query.refetch()}
-      onShowOlder={() => void showOlder()}
+      onPageChange={(direction) => void goToPage(direction)}
+      onRetryPage={() => {
+        if (activeError) void goToPage(activeError.direction);
+      }}
     />
   );
 }
 
-/** The history for one state, below the active sessions (D9.1 to D9.5). */
+/** The fixed four-column sign-in history table and its pager (N11, D9). */
 export function SignInHistoryView({
   state,
   timeState,
-  focusKey,
+  tableRef,
+  newerRef,
+  olderRef,
   onRetry,
-  onShowOlder,
+  onPageChange,
+  onRetryPage,
 }: {
   state: SignInHistoryState;
   timeState: SettingsRegion["state"];
-  /** The first row of the page that loaded last; it takes focus. */
-  focusKey: string | null;
+  tableRef?: Ref<HTMLDivElement>;
+  newerRef?: Ref<HTMLButtonElement>;
+  olderRef?: Ref<HTMLButtonElement>;
   onRetry: () => void;
-  onShowOlder: () => void;
+  onPageChange: (direction: "newer" | "older") => void;
+  onRetryPage?: () => void;
 }) {
-  const target = useRef<HTMLLIElement | null>(null);
-  useEffect(() => {
-    if (focusKey) target.current?.focus();
-  }, [focusKey]);
-  const older = state.kind === "rows" ? state.older : "none";
+  const busy = state.kind === "rows" && state.loading !== undefined;
   return (
-    <div className="mt-2 grid min-w-0 gap-2">
-      <div>
-        <h3
-          id="sign-in-history-heading"
-          className="text-foreground text-sm font-semibold"
-        >
-          Your sign-in history
-        </h3>
-        <p className="text-muted-foreground text-sm">
-          Sign-ins, failed attempts and ended sessions on your account, newest
-          first. If you do not recognize one, change your password.
-        </p>
-      </div>
+    <div className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1">
+      <h3
+        id="sign-in-history-heading"
+        className="text-foreground mt-2 flex min-h-10 shrink-0 items-center text-sm font-semibold"
+      >
+        Sign-in history
+      </h3>
       <LoadingRegion
         loading={state.kind === "loading"}
         label="Loading sign-in history…"
-        skeleton={<SignInHistorySkeleton rows={3} />}
+        className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1"
+        skeleton={<SignInHistorySkeleton />}
       >
         {state.kind === "waiting" ? (
           // One cause, one error, one retry: the sessions block above
@@ -190,44 +276,107 @@ export function SignInHistoryView({
             No sign-in events are recorded yet.
           </span>
         ) : state.kind === "rows" ? (
-          <ol
-            aria-label="Your sign-in history"
-            className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
-          >
-            {state.rows.map((row) => (
-              <HistoryRow
-                key={row.key}
-                row={row}
-                timeState={timeState}
-                rowRef={row.key === focusKey ? target : undefined}
-              />
-            ))}
-          </ol>
+          <div className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1">
+            <div
+              ref={tableRef}
+              tabIndex={0}
+              role="region"
+              aria-labelledby="sign-in-history-heading"
+              className="bg-muted focus-visible:outline-ring h-[22.25rem] min-h-[13.75rem] overflow-auto rounded-t-lg outline-offset-2 focus-visible:outline-2 xl:h-auto xl:flex-1"
+            >
+              <table
+                aria-labelledby="sign-in-history-heading"
+                className="w-full table-fixed border-separate border-spacing-0 max-sm:block"
+              >
+                <colgroup className="max-sm:hidden">
+                  <col className="w-[26%]" />
+                  <col className="w-[24%]" />
+                  <col className="w-[21%]" />
+                  <col className="w-[29%]" />
+                </colgroup>
+                <thead className="max-sm:hidden">
+                  <tr>
+                    <th
+                      scope="col"
+                      className="bg-popover text-muted-foreground sticky top-0 z-10 h-8 px-3 text-left text-xs font-medium"
+                    >
+                      Event
+                    </th>
+                    <th
+                      scope="col"
+                      className="bg-popover text-muted-foreground sticky top-0 z-10 h-8 px-3 text-left text-xs font-medium"
+                    >
+                      Device
+                    </th>
+                    <th
+                      scope="col"
+                      className="bg-popover text-muted-foreground sticky top-0 z-10 h-8 px-3 text-left text-xs font-medium"
+                    >
+                      Address
+                    </th>
+                    <th
+                      scope="col"
+                      className="bg-popover text-muted-foreground sticky top-0 z-10 h-8 px-3 text-left text-xs font-medium"
+                    >
+                      Time
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="max-sm:block">
+                  {state.rows.map((row) => (
+                    <HistoryRow key={row.key} row={row} timeState={timeState} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {state.pageError ? (
+              <div className="mt-2 shrink-0">
+                <ReadError
+                  message={state.pageError.message}
+                  reference={state.pageError.reference}
+                  onRetry={() => onRetryPage?.()}
+                />
+              </div>
+            ) : null}
+            <div className="text-muted-foreground flex min-h-11 shrink-0 items-center gap-1 text-[0.8125rem] tabular-nums">
+              <span role="status" className="mr-auto">
+                {listNumberText(state.start)}–{listNumberText(state.end)} of{" "}
+                {listTotalText(state.total, state.totalIsCapped)}
+              </span>
+              <Button
+                ref={newerRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Newer events"
+                disabled={state.page === 0}
+                aria-disabled={busy || undefined}
+                aria-busy={state.loading === "newer" || undefined}
+                onClick={() => {
+                  if (!busy && state.page > 0) onPageChange("newer");
+                }}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <Button
+                ref={olderRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Older events"
+                disabled={!state.hasMore}
+                aria-disabled={busy || undefined}
+                aria-busy={state.loading === "older" || undefined}
+                onClick={() => {
+                  if (!busy && state.hasMore) onPageChange("older");
+                }}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
         ) : null}
       </LoadingRegion>
-      {typeof older === "object" ? (
-        <ReadError
-          message="Older sign-in events could not be loaded."
-          reference={older.failed}
-          onRetry={onShowOlder}
-        />
-      ) : older === "idle" || older === "loading" ? (
-        <div>
-          {/* A focused button that turns disabled loses focus, so a running
-              page uses aria-disabled and ignores presses (D9.3). */}
-          <Button
-            type="button"
-            variant="outline"
-            aria-disabled={older === "loading" || undefined}
-            aria-busy={older === "loading" || undefined}
-            onClick={() => {
-              if (older !== "loading") onShowOlder();
-            }}
-          >
-            Show older
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -235,39 +384,56 @@ export function SignInHistoryView({
 function HistoryRow({
   row,
   timeState,
-  rowRef,
 }: {
   row: SignInEventWords;
   timeState: SettingsRegion["state"];
-  rowRef: Ref<HTMLLIElement> | undefined;
 }) {
   const Icon = ICONS[row.kind];
   const time =
     timeState === "loading" ? "Loading organization date settings…" : row.time;
+  const shortened = row.label !== row.sentence;
   return (
-    <li
-      ref={rowRef}
-      tabIndex={-1}
-      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset md:min-h-10 md:items-center md:py-1"
-    >
-      <Icon
-        aria-hidden="true"
-        className={cn("mt-1 size-4 shrink-0 md:mt-0", TONES[row.tone])}
-      />
-      <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2">
-        <span className="font-medium md:shrink-0">{row.sentence}</span>
-        <span className="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-[0.8125rem] tabular-nums md:ml-auto md:justify-end">
-          <span className="whitespace-nowrap">
-            <span title={row.userAgent ?? undefined}>{row.device}</span>
-            <span aria-hidden="true"> ·</span>
+    <tr className="group hover:bg-tint-hover max-sm:border-border max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:border-t max-sm:px-3 max-sm:py-2 max-sm:first:border-t-0">
+      <td
+        title={row.sentence}
+        className={cn(
+          "border-border/70 h-8 overflow-hidden border-t px-3 text-[0.8125rem] font-medium text-ellipsis whitespace-nowrap group-first:border-t-0 max-sm:h-5 max-sm:border-0 max-sm:p-0",
+          row.tone === "danger"
+            ? "text-danger-text"
+            : row.tone === "warn"
+              ? "text-warn-text"
+              : "text-foreground",
+        )}
+      >
+        <span className="inline-flex max-w-full min-w-0 items-center gap-2">
+          <Icon
+            aria-hidden="true"
+            className={cn("size-3.5 shrink-0", TONES[row.tone])}
+          />
+          <span className="truncate" aria-hidden={shortened ? true : undefined}>
+            {row.label}
           </span>
-          <span className="break-all">
-            {row.address}
-            <span aria-hidden="true"> ·</span>
-          </span>
-          <span className="whitespace-nowrap">{time}</span>
+          {shortened ? <span className="sr-only">{row.sentence}</span> : null}
         </span>
-      </span>
-    </li>
+      </td>
+      <td
+        title={row.userAgent ?? row.device}
+        className="border-border/70 text-muted-foreground h-8 overflow-hidden border-t px-3 text-[0.8125rem] text-ellipsis whitespace-nowrap group-first:border-t-0 max-sm:col-start-1 max-sm:row-start-2 max-sm:h-5 max-sm:border-0 max-sm:p-0 max-sm:pl-6"
+      >
+        {row.device}
+      </td>
+      <td
+        title={row.address}
+        className="border-border/70 text-muted-foreground h-8 overflow-hidden border-t px-3 text-[0.8125rem] text-ellipsis whitespace-nowrap tabular-nums group-first:border-t-0 max-sm:col-start-2 max-sm:row-start-2 max-sm:h-5 max-sm:max-w-[9.375rem] max-sm:border-0 max-sm:p-0 max-sm:text-right"
+      >
+        {row.address}
+      </td>
+      <td
+        title={time}
+        className="border-border/70 text-muted-foreground h-8 overflow-hidden border-t px-3 text-[0.8125rem] text-ellipsis whitespace-nowrap tabular-nums group-first:border-t-0 max-sm:col-start-2 max-sm:row-start-1 max-sm:h-5 max-sm:border-0 max-sm:p-0 max-sm:text-right"
+      >
+        {time}
+      </td>
+    </tr>
   );
 }

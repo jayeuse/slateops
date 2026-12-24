@@ -62,14 +62,15 @@ const routeLabels: Record<string, string> = {
   "/sandbox": "Sandbox",
   "/comms": "OpenComms",
   "/settings": "Account settings",
-  "/settings/appearance": "Appearance",
+  "/settings/appearance": "Preferences",
+  "/preferences": "Preferences",
 };
 
-// Profile and Account settings carry their whole title in the page heading,
-// the row under the bar on phones (PD49): a person's name or "Account
+// Profile, Account settings and Preferences carry their whole title in the page
+// heading, the row under the bar on phones (PD49): a person's name or "Account
 // settings" would be cut beside the bar's 44px controls, so below 768px the
 // bar names no page there.
-const titledInPage = new Set(["/profile", "/settings"]);
+const titledInPage = new Set(["/profile", "/settings", "/preferences"]);
 
 // Links in the header bar keep a 24px target.
 const crumbTarget = "inline-flex min-h-6 items-center";

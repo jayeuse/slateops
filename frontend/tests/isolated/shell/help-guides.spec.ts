@@ -66,7 +66,12 @@ const guides: { href: string; title: string; tasks: RegExp[] }[] = [
   {
     href: "/settings",
     title: "Account settings",
-    tasks: [/identity/i, /sign-in/i, /appearance/i, /regional/i],
+    tasks: [/identity/i, /sign-in/i, /active sessions/i, /history/i],
+  },
+  {
+    href: "/preferences",
+    title: "Preferences",
+    tasks: [/appearance/i, /regional/i, /preview/i],
   },
 ];
 

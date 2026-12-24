@@ -71,29 +71,10 @@ export function IdentityFieldsSkeleton({ seed = 11 }: { seed?: number }) {
 }
 
 /**
- * The "How others see you" card while the profile loads: the real card shell
- * with a skeleton avatar and name lines, so the Preview never shows the
- * empty "?" avatar. The phone row stays hidden until known (its existence
- * depends on fetched data).
- */
-export function PreviewPersonSkeleton() {
-  return (
-    <div
-      aria-hidden="true"
-      className="border-border bg-popover rounded-concentric grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border p-3 shadow-xs [--r-inset:16px] [--r-parent:var(--radius-container)]"
-    >
-      <SkeletonAvatar size={40} className="row-span-2" />
-      <SkeletonText size="label" width={120} />
-      <SkeletonText size="caption" width={88} seed={2} />
-    </div>
-  );
-}
-
-/**
  * Active device sessions while the list loads: 40px rows on desktop (56px
  * stacked on phones) with the device icon, the device name + badge, the
  * address + last-active line, and a hollow ⋯ menu. Mirrors SessionRow's
- * `min-h-14 md:min-h-10` geometry and the popover list shell.
+ * `min-h-14 md:min-h-10` geometry.
  */
 export function SessionsListSkeleton({
   rows = 2,
@@ -106,7 +87,7 @@ export function SessionsListSkeleton({
     <ul
       aria-hidden="true"
       aria-label="Active sessions"
-      className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
+      className="border-border @container min-w-0 border-t"
     >
       {Array.from({ length: rows }, (_, row) => (
         <li
@@ -142,45 +123,51 @@ export function SessionsListSkeleton({
 }
 
 /**
- * Sign-in history while the first page loads: icon + sentence + device ·
- * address · time at the real `min-h-14 md:min-h-10` history-row geometry.
+ * Sign-in history while the first page loads: mirrors the fixed-height
+ * four-column table and its pager row.
  */
 export function SignInHistorySkeleton({
-  rows = 3,
+  rows = 6,
   seed = 31,
 }: {
   rows?: number;
   seed?: number;
 }) {
   return (
-    <ol
+    <div
       aria-hidden="true"
-      aria-label="Your sign-in history"
-      className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
+      className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1"
     >
-      {Array.from({ length: rows }, (_, row) => (
-        <li
-          key={row}
-          className="border-border flex min-h-14 min-w-0 items-start gap-2 border-b px-3 py-2 last:border-b-0 md:min-h-10 md:items-center md:py-1"
-        >
-          <Skeleton className="mt-1 size-4 shrink-0 rounded md:mt-0" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2">
-            <SkeletonText
-              size="label"
-              seed={seed}
-              width={skeletonWidth(seed, row, 80, 140)}
-              className="md:shrink-0"
-            />
-            <SkeletonText
-              size="caption"
-              seed={seed + 1}
-              width={skeletonWidth(seed + 1, row, 160, 260)}
-              className="md:ml-auto"
-            />
-          </span>
-        </li>
-      ))}
-    </ol>
+      <div className="bg-muted h-[22.25rem] min-h-[13.75rem] overflow-hidden rounded-t-lg xl:h-auto xl:flex-1">
+        <div className="bg-popover h-8 max-sm:hidden" />
+        <div className="divide-border/70 divide-y">
+          {Array.from({ length: rows }, (_, row) => (
+            <div
+              key={row}
+              className="flex h-8 items-center gap-3 px-3 max-sm:h-14"
+            >
+              <Skeleton className="size-3.5 shrink-0 rounded" />
+              <SkeletonText
+                size="label"
+                seed={seed}
+                width={skeletonWidth(seed, row, 76, 120)}
+              />
+              <SkeletonText
+                size="caption"
+                seed={seed + 1}
+                width={skeletonWidth(seed + 1, row, 90, 140)}
+                className="ml-auto max-sm:hidden"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex min-h-11 shrink-0 items-center gap-1">
+        <SkeletonText size="caption" width={72} className="mr-auto" />
+        <span className="border-border block size-11 rounded-[var(--radius)] border xl:size-8" />
+        <span className="border-border block size-11 rounded-[var(--radius)] border xl:size-8" />
+      </div>
+    </div>
   );
 }
 

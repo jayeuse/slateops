@@ -93,10 +93,10 @@ async function installIdentity(
   };
 }
 
-async function openAccount(page: Page) {
+async function openPreferences(page: Page) {
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page
-    .getByRole("menuitem", { name: "Account settings", exact: true })
+    .getByRole("menuitem", { name: "Preferences", exact: true })
     .click();
   await expect(
     page.getByRole("region", { name: "Appearance", exact: true }),
@@ -251,15 +251,15 @@ test("legacy Appearance and Your profile share only confirmed theme saves, prese
     await expect(light(page)).toBeChecked();
     await expect(dark(page)).toBeDisabled();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
-    await openAccount(page);
-    // Account settings owns a pending-navigation guard. Section anchors
+    await openPreferences(page);
+    // Preferences owns a pending-navigation guard. Section anchors
     // still keep the incumbent controls mounted while the save is in flight.
-    await expect(page).toHaveURL(/\/settings#look$/);
+    await expect(page).toHaveURL(/\/preferences#look$/);
     // The group anchors are in-page links; the section link bar is gone.
     await page.evaluate(() => {
-      window.location.hash = "security";
+      window.location.hash = "regional";
     });
-    await expect(page).toHaveURL(/\/settings#security$/);
+    await expect(page).toHaveURL(/\/preferences#regional$/);
     const control = dark(page);
     await expect(light(page)).toBeChecked();
     await expect(control).toBeDisabled();
@@ -300,14 +300,14 @@ test("legacy Appearance and Your profile share only confirmed theme saves, prese
       .toBeNull();
     await expect(page.locator("html")).not.toHaveAttribute("data-motion");
     // The account row opens the read-only Profile view (PD16); the account
-    // menu leads back to Account settings and its confirmed saves.
+    // menu leads back to Preferences and its confirmed saves.
     await page.getByRole("link", { name: /^Your profile, / }).click();
     await expect(page).toHaveURL(/\/profile$/);
     await page.getByRole("button", { name: "Account", exact: true }).click();
     await page
-      .getByRole("menuitem", { name: "Account settings", exact: true })
+      .getByRole("menuitem", { name: "Preferences", exact: true })
       .click();
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/preferences$/);
     await expect(dark(page)).toBeChecked();
     await page.reload();
     await expect(dark(page)).toBeChecked();
@@ -500,7 +500,7 @@ for (const delayed of ["GET", "PATCH"] as const) {
       const startedOldRequests = oldRequests;
       gate.release();
       await answered.released;
-      await openAccount(page);
+      await openPreferences(page);
       await expect(light(page)).toBeChecked();
       await expect(page.locator("html")).not.toHaveClass(/dark/);
       expect(oldRequests).toBe(startedOldRequests);
@@ -696,7 +696,7 @@ test("additive regional appearance remains display-only while partial theme and 
   await page.goto("/settings/appearance");
   await expect(light(page)).toBeChecked();
   await expect(dark(page)).toBeEnabled();
-  await expect(page).toHaveURL(/\/settings#look$/);
+  await expect(page).toHaveURL(/\/preferences#look$/);
   await dark(page).click();
   await expect(dark(page)).toBeChecked();
   await page.getByRole("switch", { name: "Reduce motion" }).click();
@@ -726,7 +726,7 @@ test("additive regional appearance remains display-only while partial theme and 
     ["Start page after sign-in", "manage"],
   ])
     await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
-  await expect(page).toHaveURL(/\/settings#look$/);
+  await expect(page).toHaveURL(/\/preferences#look$/);
 });
 
 test("System follows OS color without writes and explicit color stays fixed", async ({

@@ -439,6 +439,8 @@ test("on a phone the Profile and Account settings title is whole under the bar, 
             bio: null,
             role: "member",
             groups: [],
+            departments: [],
+            can_message: false,
           },
         })
       : route.fallback(),
@@ -446,6 +448,7 @@ test("on a phone the Profile and Account settings title is whole under the bar, 
   const header = page.locator('[data-skin="topbar"]');
   for (const [path, title] of [
     ["/settings", "Account settings"],
+    ["/preferences", "Preferences"],
     ["/profile", "Maya Chen"],
     [`/profile?person=${profileUserB}`, longName],
   ]) {
@@ -464,7 +467,7 @@ test("on a phone the Profile and Account settings title is whole under the bar, 
       path,
     ).toBe(390);
   }
-  // Only these two routes, and only below 768px, leave the bar without a
+  // Only these routes, and only below 768px, leave the bar without a
   // page name: from 768px the profile is named again, and Access keeps its
   // name on a phone.
   const crumb = page
@@ -496,6 +499,7 @@ test("on a phone every target in the header, the account menu and the drawer is 
   await expect(menu.getByRole("menuitem")).toHaveText([
     "Your profile",
     "Account settings",
+    "Preferences",
     "Sign out",
   ]);
   expect(await smallTargets(menu, '[role="menuitem"]')).toEqual([]);

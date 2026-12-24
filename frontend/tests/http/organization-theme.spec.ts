@@ -516,9 +516,9 @@ test("Organization preview survives personal storage events and Save when storag
   expect(api.writes).toEqual([{ revision: 4, theme: "stockroom" }]);
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page
-    .getByRole("menuitem", { name: "Account settings", exact: true })
+    .getByRole("menuitem", { name: "Preferences", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/preferences$/);
   await expect(
     page.getByRole("radiogroup", { name: "Color mode", exact: true }),
   ).toBeVisible();

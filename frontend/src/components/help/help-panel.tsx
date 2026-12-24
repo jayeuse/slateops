@@ -216,13 +216,13 @@ export function HelpPanel() {
               </p>
             ) : keyboardShortcuts === false ? (
               <p className="text-muted-foreground text-sm">
-                Shortcuts are off. Turn on Use shortcuts in Account settings ›
+                Shortcuts are off. Turn on Use shortcuts in Preferences ›
                 Appearance.
               </p>
             ) : disabled ? (
               <p className="text-muted-foreground text-sm">
                 Your shortcut preference could not be loaded. Retry it in
-                Account settings.
+                Preferences.
               </p>
             ) : null}
             {enabled ? (
@@ -279,11 +279,11 @@ export function HelpPanel() {
               Arrow editing and Enter or Space activation always work.
             </p>
             <GuardedWorkspaceLink
-              href="/settings#look"
+              href="/preferences#look"
               onAcceptedNavigate={() => setOpen(false)}
               className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center rounded-md text-sm underline underline-offset-4 focus-visible:outline-2"
             >
-              Open Account settings
+              Open Preferences
             </GuardedWorkspaceLink>
           </section>
           <section

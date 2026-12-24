@@ -44,7 +44,7 @@ The page blocks: 1 headline (the band), 2 Parts of Slate Operations with Last 30
 | D6 | Error code wording by role (D6-C1), shown after a copy: members and guests "Copied. Send it to your administrator."; a non-owner admin "Copied. Send it to the person who runs your server."; the installation owner "Copied.". The tooltip follows the same rule ("Copy for your administrator"). Block 6 follows the same rule. |
 | D7 | Audit and Security events find an entry by the 8-character reference or the full ID (D7-C1). |
 | D8 | Block 3 "Your organization": rows Backups, Failed jobs, Sign-in activity, File storage, from the same status request. |
-| D9 | Your sign-in history: an `ol` under the active sessions in Settings, 10 rows, then "Show older" adds 10. D9.2: each row has an icon, a sentence ("Signed in", "Sign-in failed", "Session ended" and others) and a meta line "{device} · {address} · {time}". |
+| D9 | Sign-in history: a fixed-height table under Active sessions in Account settings › Sign-in (N11), with Event, Device, Address, and Time columns, 10 rows per page, `"1–10 of 48"`, and Newer/Older buttons. Pages after the first keep the rows they loaded until the person switches pages. Failed sign-ins are red; paused sign-ins are amber, show `"Sign-in paused"`, and keep the full sentence in the tooltip and for screen readers. Long addresses truncate with the full address in the tooltip. Below 640px each row wraps onto two lines. |
 | D10 | Record history for readers: the History tab shows to everyone who can open the record; hidden fields and entries that only change them are left out. |
 | D11, D20 | Contract values; D11 item 1 was not adopted. |
 | D13, D22, D35 | Review answers, folded into the rules here. |

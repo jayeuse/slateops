@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Settings2,
   Sheet as SheetIcon,
+  SlidersHorizontal,
   UserCircle,
   X,
 } from "lucide-react";
@@ -165,9 +166,11 @@ export function AppShell({
         searchParams.get("section") === "automations"));
   // Boards is a still page from 1280px too; only its panels scroll (BR8).
   const isBoards = pathname === "/boards";
-  // Profile and Account settings keep their panes in the viewport from 1280px.
+  // Profile, Account settings and Preferences keep their panes in the viewport from 1280px.
   const isAccountPane =
-    pathname === "/profile" || pathname.startsWith("/settings");
+    pathname === "/profile" ||
+    pathname.startsWith("/settings") ||
+    pathname === "/preferences";
   // The top bar and the server banner publish their height, so a phone
   // notice and a viewport-bound panel sit below them (D3.5,
   // docs/specs/system-health.md).
@@ -1151,6 +1154,17 @@ function AppHeaderActions({
             >
               <Settings2 aria-hidden="true" />
               Account settings
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={
+                <GuardedWorkspaceLink
+                  href={"/preferences" as Route}
+                  onAcceptedNavigate={() => onAccountOpenChange(false)}
+                />
+              }
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              Preferences
             </DropdownMenuItem>
             <DropdownMenuItem onClick={requestLogout}>
               <LogOut aria-hidden="true" />

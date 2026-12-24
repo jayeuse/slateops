@@ -4583,7 +4583,7 @@ test("disabled convenience shortcuts preserve canvas buttons and essential arrow
   await expect(
     page.getByRole("region", { name: "Canvas controls", exact: true }),
   ).toContainText(
-    "Shortcuts are off. Turn on Use shortcuts in Account settings › Appearance",
+    "Shortcuts are off. Turn on Use shortcuts in Preferences › Appearance",
   );
 });
 

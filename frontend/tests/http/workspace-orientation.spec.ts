@@ -20,6 +20,7 @@ const routeTitles = [
   ["/platform", "Platform | Slate Operations"],
   ["/profile", "Your profile | Slate Operations"],
   ["/settings", "Account settings | Slate Operations"],
+  ["/preferences", "Preferences | Slate Operations"],
   ["/setup", "Setup guide | Slate Operations"],
 ] as const;
 
@@ -159,7 +160,7 @@ test("125 percent text scales the resizable sidebar and keeps resize units and s
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  await page.goto("/settings#look");
+  await page.goto("/preferences#look");
   const textSize = page.getByRole("combobox", { name: "Text size" });
   await expect(textSize).toHaveValue("100");
   const sidebar = page.locator("#primary-sidebar");
@@ -168,7 +169,7 @@ test("125 percent text scales the resizable sidebar and keeps resize units and s
     (el) => el.getBoundingClientRect().width,
   );
   const heading = page.getByRole("heading", {
-    name: "Account settings",
+    name: "Preferences",
     exact: true,
   });
   const headingSize = () =>
@@ -179,7 +180,7 @@ test("125 percent text scales the resizable sidebar and keeps resize units and s
     .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
     .toBeCloseTo(baseline * 1.25, 0);
   await expect(
-    page.getByRole("heading", { name: "Account settings", exact: true }),
+    page.getByRole("heading", { name: "Preferences", exact: true }),
   ).toHaveCSS("font-size", "37.5px");
   // Page headings scale with the text size, like the sidebar.
   await expect

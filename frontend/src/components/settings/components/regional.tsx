@@ -43,7 +43,7 @@ export function RegionalSection({
   return (
     <SettingsSection id="regional" title="Regional" end={status}>
       <SettingsRow label="Timezone" htmlFor="profile-timezone">
-        <div className={`${hiddenFieldLabel} md:max-w-[35rem]`}>
+        <div className={`${hiddenFieldLabel} md:max-w-[27.5rem]`}>
           <SearchSelect
             id="profile-timezone"
             popupClassName="slim-ui"

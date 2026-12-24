@@ -46,7 +46,7 @@ coverage, dedicated provider-reset acceptance and separate real-stack/release
 boundaries. These commands describe the configured workflow, not current-tip
 parity or hosted/deployment acceptance.
 
-Workspace pages use `/sandbox`, `/boards`, `/comms`, `/access`, `/openview`, `/manage`, and `/platform`. `/profile` owns the signed-in person's identity, security and personal preferences. No route mounts a browser-local sample runtime.
+Workspace pages use `/sandbox`, `/boards`, `/comms`, `/access`, `/openview`, `/manage`, and `/platform`. `/profile` shows the read-only profile view, `/settings` owns identity and sign-in, and `/preferences` owns personal appearance and regional preferences. No route mounts a browser-local sample runtime.
 
 The active workspace implementation lives in `src/components/systems/`.
 The sidebar owns top-level section navigation for Sandbox, Boards, Access,

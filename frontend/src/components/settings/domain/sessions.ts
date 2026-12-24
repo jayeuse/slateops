@@ -93,23 +93,35 @@ export function endSessionConsequence(
 const SIGN_IN_SENTENCES: Readonly<
   Record<
     SignInEvent["kind"],
-    { sentence: string; tone: "muted" | "danger" | "warn" }
+    { label: string; sentence: string; tone: "muted" | "danger" | "warn" }
   >
 > = {
-  signed_in: { sentence: "Signed in", tone: "muted" },
-  sign_in_failed: { sentence: "Sign-in failed", tone: "danger" },
+  signed_in: { label: "Signed in", sentence: "Signed in", tone: "muted" },
+  sign_in_failed: {
+    label: "Sign-in failed",
+    sentence: "Sign-in failed",
+    tone: "danger",
+  },
   locked_out: {
+    label: "Sign-in paused",
     sentence: "Sign-in paused after too many failed attempts",
     tone: "warn",
   },
   // The contract stores no ender, so D9.2's fallback words apply to all.
-  session_ended: { sentence: "Session ended", tone: "muted" },
+  session_ended: {
+    label: "Session ended",
+    sentence: "Session ended",
+    tone: "muted",
+  },
 };
 
 export type SignInEventWords = {
   /** Unique as `kind:id`: a session's sign-in and its end share the id. */
   key: string;
   kind: SignInEvent["kind"];
+  /** Short label rendered in the Event column. */
+  label: string;
+  /** Full tooltip and screen-reader sentence. */
   sentence: string;
   tone: "muted" | "danger" | "warn";
   device: string;

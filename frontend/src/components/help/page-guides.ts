@@ -77,16 +77,23 @@ export const PAGE_GUIDES = {
     entries: [
       "Your profile shows your photo, name, job title, phone, role, groups, and bio, as people in your organization see them.",
       "View profile on a person card opens that person's profile. Guests see only the photo, name, and job title.",
-      "Account settings holds your profile details, sign-in, appearance, and regional preferences. Open it from your profile or the account menu.",
+      "Account settings holds your profile details and sign-in. Preferences holds your look, shortcuts, and date and time formats. Open both from the account menu.",
     ],
   },
   "account-settings": {
     title: "Account settings",
     entries: [
       "Identity holds your photo, display name, job title, phone, bio, and sign-in email. Save profile saves only the fields you changed; the photo saves at once.",
-      "Sign-in holds your password, two-step verification, and your sessions.",
-      "Appearance holds your color mode, reduced-motion choice, and keyboard shortcuts, and saves each choice at once. Text size and page spacing apply to this device.",
+      "Sign-in holds your password, two-step verification, and your active sessions. Sign out other sessions ends every session except this one.",
+      "Sign-in history lists your sign-ins, failed sign-ins, and ended sessions, ten at a time. Use the arrows below it to see newer or older ones.",
+    ],
+  },
+  preferences: {
+    title: "Preferences",
+    entries: [
+      "Appearance holds your color mode, reduced-motion choice, keyboard shortcuts, and start page, and saves each choice at once. Text size and page spacing apply to this device.",
       "Regional holds your timezone and date, time, and week formats, and saves each choice at once. Organization defaults remain in Manage.",
+      "Preview shows today, the time, and an amount in your formats, and a sample record in your look.",
     ],
   },
 } as const satisfies Record<string, PageGuide>;

@@ -149,12 +149,12 @@ test("a segmented filter and the tabs beside it share one look and height, in ev
   }
 });
 
-test("Color mode in Account settings has the tab look and height", async ({
+test("Color mode in Preferences has the tab look and height", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installProfileApi(page);
-  await page.goto("/settings");
+  await page.goto("/preferences");
   const mode = page.getByRole("radiogroup", { name: "Color mode" });
   await expect(mode).toBeVisible();
   const chosen = mode.locator('[role="radio"][aria-checked="true"]');
