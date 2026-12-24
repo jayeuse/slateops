@@ -41,9 +41,18 @@ export function ModulePageSwitch({
   sheetCount: number | null;
   automationsCount?: number | null;
 }) {
-  const count = (value: number | null) =>
-    value === null ? null : (
-      <span className="text-muted-foreground font-normal tabular-nums">
+  const count = (value: number | null, reserveWhenNull: boolean) =>
+    value === null ? (
+      reserveWhenNull ? (
+        <span aria-hidden="true" className="inline-block w-[2ch] shrink-0" />
+      ) : null
+    ) : (
+      <span
+        className={cn(
+          "text-muted-foreground font-normal tabular-nums",
+          reserveWhenNull && "inline-block min-w-[2ch] text-center",
+        )}
+      >
         {value}
       </span>
     );
@@ -52,6 +61,7 @@ export function ModulePageSwitch({
     href: string,
     value: number | null,
     current: boolean,
+    reserveWhenNull = false,
   ) => (
     <Link
       href={href as Route}
@@ -68,7 +78,7 @@ export function ModulePageSwitch({
           className={indicator}
         />
       ) : null}
-      <PillLabel>{label}</PillLabel> {count(value)}
+      <PillLabel>{label}</PillLabel> {count(value, reserveWhenNull)}
     </Link>
   );
   return (
@@ -77,6 +87,7 @@ export function ModulePageSwitch({
       data-slot="tabs-list"
       className={cn(
         list,
+        "shrink-0",
         automationsHref ? "max-sm:grid max-sm:grid-cols-2" : "max-sm:flex-wrap",
       )}
     >
@@ -90,6 +101,7 @@ export function ModulePageSwitch({
             automationsHref,
             automationsCount,
             view === "automations",
+            true,
           )
         : null}
     </nav>

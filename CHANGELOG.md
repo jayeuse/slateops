@@ -31,6 +31,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The Records, Reports, Sheets and Automations tabs stay in one place under the module name on every tab. (#199)
 - Your profile shows your details, the departments you can open and your groups. Another person's profile shows the departments you share and a Message button. (#198)
 - Sign-in history is a table of fixed height with Newer and Older buttons, so Account settings no longer grows. (#198)
 - Records are shown as Table or Grid. The Gallery layout is gone, because it looked almost the same as Grid; saved Gallery views open as Grid. (#197)

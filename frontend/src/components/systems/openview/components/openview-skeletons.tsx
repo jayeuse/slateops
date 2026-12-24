@@ -3,6 +3,10 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import {
+  linkTabsListClass,
+  linkTabsTriggerClass,
+} from "@/components/ui/link-tabs";
+import {
   SkeletonAvatar,
   SkeletonBadge,
   SkeletonChart,
@@ -1181,6 +1185,39 @@ function DashboardLoadingCard({
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">{children}</div>
     </article>
+  );
+}
+
+/**
+ * The module page's Records / Reports / Sheets / Automations tab rail while
+ * the catalog or module loads: matches `ModulePageSwitch`'s frame and heights.
+ */
+export function ModulePageSwitchSkeleton({
+  showAutomations = false,
+}: {
+  showAutomations?: boolean;
+}) {
+  const widths = showAutomations ? [68, 64, 56, 96] : [68, 64, 56];
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="tabs-list"
+      className={cn(
+        linkTabsListClass,
+        "shrink-0",
+        showAutomations ? "max-sm:grid max-sm:grid-cols-2" : "max-sm:flex-wrap",
+      )}
+    >
+      {widths.map((width, index) => (
+        <span
+          key={index}
+          data-slot="tabs-trigger"
+          className={cn(linkTabsTriggerClass, "pointer-events-none")}
+        >
+          <SkeletonText size="label" width={width} />
+        </span>
+      ))}
+    </div>
   );
 }
 
