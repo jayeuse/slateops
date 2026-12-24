@@ -27,6 +27,9 @@ export function RecordPanel({
   onClose: () => void;
 }) {
   const { module } = recordContext(record);
+  const fields = (record.fields ?? []).filter((field) =>
+    field.displayValue.trim(),
+  );
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:h-12">
@@ -58,9 +61,9 @@ export function RecordPanel({
           <p className="text-muted-foreground text-xs">{module}</p>
           <h3 className="text-base leading-6 font-semibold">{record.title}</h3>
         </div>
-        {record.fields?.length ? (
+        {fields.length ? (
           <dl className="bg-muted shadow-well border-card-edge rounded-container overflow-hidden border text-sm">
-            {record.fields.map((field) => (
+            {fields.map((field) => (
               <div
                 key={field.id}
                 className="grid grid-cols-[112px_minmax(0,1fr)] items-baseline gap-x-3 border-b px-3 py-1 last:border-b-0 xl:min-h-8"

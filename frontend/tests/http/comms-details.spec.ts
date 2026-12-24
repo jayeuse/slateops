@@ -51,8 +51,15 @@ async function seedDetails(
     label: "Priority",
     display_value: "High",
   });
+  const blank = "79000000-0000-4000-8000-000000000002";
+  state.fields[blank] = { ...state.fields[field], id: blank };
+  record.fields.push({
+    field_id: blank,
+    label: "Reference",
+    display_value: " ",
+  });
   state.configuration.workspace = {
-    settings: { record_card_fields: [field] },
+    settings: { record_card_fields: [field, blank] },
     capabilities: {
       scope: { kind: "workspace" },
       everyone: {},
@@ -1050,6 +1057,8 @@ test("record pane uses a 48px header, label-left facts, slim Mentioned in rows, 
     Math.round((await record.locator("header").boundingBox())!.height),
   ).toBe(48);
   const dt = record.locator("dt").filter({ hasText: "Priority" });
+  await expect(dt).toBeVisible();
+  await expect(record.getByText("Reference", { exact: true })).toHaveCount(0);
   const dd = record.locator("dd").filter({ hasText: "High" });
   const dtBox = (await dt.boundingBox())!;
   const ddBox = (await dd.boundingBox())!;
