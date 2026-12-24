@@ -162,23 +162,10 @@ def card(db: Session, board_id: UUID, card_id: UUID, *, lock: bool = False) -> B
 
 
 def card_with_event(
-    db: Session, board_id: UUID, card_id: UUID, *, lock: bool = False
+    db: Session, board_id: UUID, card_id: UUID
 ) -> tuple[BoardCard, BoardEvent | None]:
     """The card and its event, locked in order: BoardEvent before BoardCard."""
 
-    if not lock:
-        item = card(db, board_id, card_id)
-        event = None
-        if item.kind == "event" and item.event_id is not None:
-            event = db.scalar(
-                select(BoardEvent).where(
-                    BoardEvent.id == item.event_id, BoardEvent.board_id == board_id,
-                    BoardEvent.is_deleted.is_(False), BoardEvent.deleted_at.is_(None),
-                )
-            )
-            if event is None:
-                raise not_found("Event")
-        return item, event
     preview = card(db, board_id, card_id)
     event = None
     if preview.kind == "event" and preview.event_id is not None:
@@ -255,18 +242,6 @@ def event_date_values(
     if new_start is None or new_end is None or new_end <= new_start:
         raise ValueError("Event end must be after its start")
     return {"start_at": new_start, "end_at": new_end}
-
-
-def apply_event_dates(
-    event: BoardEvent, start_on: date | None, due_on: date | None
-) -> tuple[date, date]:
-    """Move an event to new local calendar days, keeping its wall-clock times."""
-
-    values = event_date_values(event, start_on, due_on)
-    for key, value in values.items():
-        setattr(event, key, value)
-    assert start_on is not None and due_on is not None
-    return start_on, due_on
 
 
 def events_for_cards(

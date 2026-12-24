@@ -785,6 +785,97 @@ def test_event_card_tabs_leave_and_archive_the_card_but_keep_calendar(
 
 
 @pytest.mark.integration
+def test_event_card_refuses_wrong_dates_and_a_stage_outside_kanban(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, todo, doing, event, card, author, writer, _manager, _reader = _event_world(db)
+    db.commit()
+    root = f"/api/boards/{board.id}/cards/{card.id}"
+    api = kanban(db, author)
+
+    reversed_dates = api.patch(
+        root, json={"revision": 1, "start_on": "2026-09-20", "due_on": "2026-09-10"}
+    )
+    assert reversed_dates.status_code == 422
+    assert api.patch(root, json={"revision": 1, "due_on": None}).status_code == 422
+    assert api.patch(root, json={"revision": 1, "title": "x" * 101}).status_code == 422
+    db.expire_all()
+    stored_event, stored_card = db.get(BoardEvent, event.id), db.get(BoardCard, card.id)
+    assert stored_event is not None and stored_card is not None
+    assert (stored_event.revision, stored_card.revision) == (1, 1)
+
+    edited = api.patch(root, json={"revision": 1, "description": "Bring the plan"})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["description"] == "Bring the plan"
+    db.expire_all()
+    stored_event = db.get(BoardEvent, event.id)
+    assert stored_event is not None
+    assert (stored_event.details, stored_event.revision) == ("Bring the plan", 2)
+
+    left = api.patch(root, json={"revision": 2, "in_kanban": False, "in_gantt": True})
+    assert left.status_code == 200, left.text
+    outside = api.patch(root, json={"revision": 3, "stage_id": str(doing.id)})
+    assert outside.status_code == 409
+    assert outside.json()["detail"]["code"] == "card_not_in_kanban"
+    back = kanban(db, writer).patch(
+        root, json={"revision": 3, "in_kanban": True, "stage_id": str(doing.id)}
+    )
+    assert back.status_code == 200, back.text
+    assert back.json()["stage_id"] == str(doing.id) != str(todo.id)
+
+    archived = api.post(f"{root}/archive", json={"revision": 4})
+    assert archived.status_code == 200, archived.text
+    again = api.post(f"{root}/archive", json={"revision": 5})
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "card_archived"
+
+
+@pytest.mark.integration
+def test_an_event_card_outside_kanban_restores_without_a_stage(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, todo, _doing, event, card, author, _writer, _manager, _reader = _event_world(db)
+    db.commit()
+    root = f"/api/boards/{board.id}/cards/{card.id}"
+    event_root = f"/api/boards/{board.id}/events/{event.id}"
+    api = kanban(db, author)
+    assert api.patch(
+        root, json={"revision": 1, "in_kanban": False, "in_gantt": True}
+    ).status_code == 200
+    assert api.post(f"{root}/archive", json={"revision": 2}).status_code == 200
+    with_stage = api.post(
+        f"{root}/restore", json={"revision": 3, "stage_id": str(todo.id)}
+    )
+    assert with_stage.status_code == 422
+    assert with_stage.json()["detail"]["code"] == "stage_without_kanban"
+    db.refresh(board)
+    db.refresh(event)
+    versions = {"board_revision": board.revision, "event_revision": event.revision}
+    event_with_stage = api.post(
+        f"{event_root}/restore", json={**versions, "stage_id": str(todo.id)}
+    )
+    assert event_with_stage.status_code == 422
+    assert event_with_stage.json()["detail"]["code"] == "stage_without_kanban"
+    restored = api.post(f"{event_root}/restore", json=versions)
+    assert restored.status_code == 200, restored.text
+    db.expire_all()
+    stored = db.get(BoardCard, card.id)
+    assert stored is not None
+    assert (stored.in_kanban, stored.in_gantt, stored.stage_id, stored.archived_at) == (
+        False, True, None, None,
+    )
+
+    # Out of both card tabs, the card has nothing to restore; the event stays in Calendar.
+    out = api.patch(root, json={"revision": stored.revision, "in_gantt": False})
+    assert out.status_code == 200, out.text
+    unsynced = api.post(f"{root}/restore", json={"revision": out.json()["revision"]})
+    assert unsynced.status_code == 409
+    assert unsynced.json()["detail"]["code"] == "card_not_synced"
+
+
+@pytest.mark.integration
 def test_event_card_archive_and_restore_permissions_for_author_manager_writer_reader_and_other_org(
     integration_owner_db: Session,
 ) -> None:

@@ -339,6 +339,39 @@ def test_archiving_a_stage_keeps_a_kanban_only_event_restorable(
     assert restored_second_card.stage_id == target.id
 
 
+def test_archiving_a_stage_keeps_events_that_are_also_in_gantt_or_calendar(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, manager, writer, *_ = _people(db)
+    source = add_stage(db, board, "Sent", 0)
+    in_gantt = add_event(db, board, writer, "Also in Gantt", in_calendar=False)
+    in_calendar = add_event(db, board, writer, "Also in Calendar")
+    gantt_card = add_event_card(
+        db, board, in_gantt, source, 10, in_kanban=True, in_gantt=True
+    )
+    calendar_card = add_event_card(db, board, in_calendar, source, 20, in_kanban=True)
+    db.commit()
+    archived = kanban(db, manager).post(
+        f"/api/boards/{board.id}/stages/{source.id}/archive",
+        json={"revision": 1, "cards": "archive"},
+    )
+    assert archived.status_code == 200, archived.text
+    db.expire_all()
+    for event in (in_gantt, in_calendar):
+        stored = db.get(BoardEvent, event.id)
+        assert stored is not None and (stored.archived, stored.revision) == (False, 1)
+    kept, left = db.get(BoardCard, gantt_card.id), db.get(BoardCard, calendar_card.id)
+    assert kept is not None and left is not None
+    assert (kept.in_kanban, kept.in_gantt, kept.stage_id, kept.rank, kept.archived_at) == (
+        False, True, None, None, None,
+    )
+    assert (left.in_kanban, left.in_gantt, left.stage_id, left.rank) == (
+        False, False, None, None,
+    )
+    assert left.archived_at is not None
+
+
 def test_archiving_a_stage_locks_events_and_cards_before_stages(
     integration_owner_db: Session,
 ) -> None:

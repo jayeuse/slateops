@@ -1100,6 +1100,43 @@ def test_event_card_activity_includes_event_audit_rows(
     )
     assert updated["summary"] == "Event edited"
 
+    event_revision = 2
+    for changes, summary in (
+        ({"start_date": "2026-09-15", "end_date": "2026-09-15"}, "Event time changed"),
+        ({"in_calendar": False}, "Event removed from Calendar"),
+        ({"in_calendar": True}, "Event added to Calendar"),
+    ):
+        db.refresh(board)
+        saved = api.patch(
+            f"{collection}/{event_id}",
+            json={"board_revision": board.revision, "event_revision": event_revision,
+                  **changes},
+        )
+        assert saved.status_code == 200, saved.text
+        event_revision += 1
+        latest = [
+            item
+            for item in api.get(f"/api/boards/{board.id}/cards/{card_id}/activity")
+            .json()["items"]
+            if item["kind"] == "event"
+        ]
+        assert latest[0]["summary"] == summary
+    for action, summary in (("archive", "Event archived"), ("restore", "Event restored")):
+        db.refresh(board)
+        saved = api.post(
+            f"{collection}/{event_id}/{action}",
+            json={"board_revision": board.revision, "event_revision": event_revision},
+        )
+        assert saved.status_code == 200, saved.text
+        event_revision += 1
+        latest = [
+            item
+            for item in api.get(f"/api/boards/{board.id}/cards/{card_id}/activity")
+            .json()["items"]
+            if item["kind"] == "event"
+        ]
+        assert latest[0]["summary"] == summary
+
 
 @pytest.mark.integration
 def test_active_event_lists_hide_off_calendar_events_but_archived_lists_keep_them(
@@ -1152,6 +1189,10 @@ def test_active_event_lists_hide_off_calendar_events_but_archived_lists_keep_the
     ) == ["Archived off calendar", "Off calendar", "Visible"]
     mine = _client(db, author).get(f"{root_read}/mine").json()["items"]
     assert [item["title"] for item in mine] == ["Visible"]
+    mine_archived = _client(db, author).get(
+        f"{root_read}/mine", params={"archived": "archived"}
+    ).json()["items"]
+    assert [item["title"] for item in mine_archived] == ["Archived off calendar"]
     occurrences = _client(db, reader).get(
         f"{root_read}/occurrences",
         params={"window_start": "2026-09-01", "window_end": "2026-09-30"},

@@ -281,13 +281,6 @@ def _event_invalid() -> HTTPException:
     )
 
 
-def _recurring_conflict(message: str) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT,
-        detail={"code": "recurring_event_sync_unsupported", "message": message},
-    )
-
-
 def _update_event_card(
     db: Session,
     board: Any,
@@ -330,22 +323,6 @@ def _update_event_card(
         raise kanban_error(
             "last_tab", "A card stays in at least one tab. Remove it or delete it instead."
         )
-    recurrence = definition.recurrence if definition is not None else event.recurrence
-    if recurrence != "none":
-        if definition is not None and event.recurrence == "none" and (
-            item.in_kanban or item.in_gantt or new_in_kanban or new_in_gantt
-        ):
-            raise _recurring_conflict(
-                "Remove this event from Kanban and Gantt before making it repeat."
-            )
-        if new_in_kanban or new_in_gantt:
-            raise _recurring_conflict(
-                "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
-            )
-        if not new_in_calendar:
-            raise _recurring_conflict(
-                "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
-            )
     previous_timings = tuple(getattr(event, key) for key in TIMING_FIELDS)
     if definition is not None:
         set_event_definition(event, definition)
@@ -416,7 +393,7 @@ def update_board_card(
     """Change fields, move (stage and position), tabs and dates in one revisioned save."""
 
     board = write_board(db, actor, board_id, AccessLevel.WRITE)
-    item, event = card_with_event(db, board.id, card_id, lock=True)
+    item, event = card_with_event(db, board.id, card_id)
     check_revision(item, payload.revision, "stale_card_revision")
     if item.archived_at is not None:
         raise kanban_error("card_archived", "Restore the card before changing it")
@@ -529,7 +506,7 @@ def archive_board_card(
     board_id: UUID, card_id: UUID, payload: RevisionWrite, actor: Reader, db: Database
 ) -> CardDetail:
     board = write_board(db, actor, board_id, AccessLevel.WRITE)
-    item, event = card_with_event(db, board.id, card_id, lock=True)
+    item, event = card_with_event(db, board.id, card_id)
     check_revision(item, payload.revision, "stale_card_revision")
     if item.archived_at is not None:
         raise kanban_error("card_archived", "The card is already archived")
@@ -560,7 +537,7 @@ def restore_board_card(
     """Restore to the end of its stage, or of ``stage_id`` when its stage is archived."""
 
     board = write_board(db, actor, board_id, AccessLevel.WRITE)
-    item, event = card_with_event(db, board.id, card_id, lock=True)
+    item, event = card_with_event(db, board.id, card_id)
     check_revision(item, payload.revision, "stale_card_revision")
     if item.archived_at is None:
         raise kanban_error("card_not_archived", "Archive the card before restoring it")

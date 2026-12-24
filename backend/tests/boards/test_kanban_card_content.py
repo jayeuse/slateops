@@ -187,6 +187,17 @@ def test_event_card_files_and_links_bind_to_the_event_for_author_or_manager(
     ] == [linked.json()["id"]]
     assert _api(db, outsider, store).get(files_root).status_code == 404
 
+    event_row.archived = True
+    db.commit()
+    db.refresh(board)
+    refused = _api(db, author, store).post(
+        links_root,
+        json={"record_id": str(source.record.id), "board_revision": board.revision,
+              "content_revision": event_row.revision},
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "event_archived"
+
 
 def test_objective_record_links_follow_record_access(
     integration_owner_db: Session,
