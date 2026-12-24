@@ -1410,9 +1410,7 @@ test("a person-started Try again shows the 32px refresh line in flow without the
   await expect(band).toBeVisible();
   // The live connection reads everything again when it opens. Wait for the end
   // of that, or it replaces the read that the button starts.
-  await expect
-    .poll(() => Date.now() - lastRead)
-    .toBeGreaterThan(1_000);
+  await expect.poll(() => Date.now() - lastRead).toBeGreaterThan(1_000);
   fail = false;
   hold = heldResponse();
   await band
