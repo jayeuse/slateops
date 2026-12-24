@@ -33,6 +33,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- OpenComms threads, members, linked records and person cards are shorter and easier to scan. (#209)
 - OpenComms conversations have a shorter header, simpler messages and files, and a message box that grows as you type. (#208)
 - Admin tools in OpenComms show the list and its actions side by side on wide screens. (#207)
 - OpenComms settings dialogs are smaller, with a side list and a search, and new channel and category dialogs start with the basic fields. (#206)

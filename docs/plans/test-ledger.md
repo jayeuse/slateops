@@ -2329,3 +2329,5 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/comms-timeline.spec.ts | 3 | frontend/tests/http/comms-timeline.spec.ts | N9: the conversation opens at its end, and the message bar takes clicks only on hover or focus |
 | frontend/tests/http/comms-settings.spec.ts | 4 | frontend/tests/http/comms-settings.spec.ts | N9: phones open Channel settings and OpenComms menu from Conversation menu in place of Details |
 | frontend/tests/http/comms-phase-a-finish.spec.ts | 1 | frontend/tests/http/comms-settings.spec.ts | N9: phones open Channel settings from Conversation menu in place of Details |
+| frontend/tests/http/comms-details.spec.ts | 7 | frontend/tests/http/comms-details.spec.ts | PR 16 moves Follow/Unfollow, Resolve/Reopen, Copy thread link, and Thread settings into the Thread actions menu, moves Locked/Archived to the 48px header, and removes per-row departments from MembersPanel |
+| frontend/tests/http/comms-live-api-helper.spec.ts | 2 | frontend/tests/http/comms-live-api-helper.spec.ts | PR 16 moves Follow/Unfollow thread into the Thread actions menu |

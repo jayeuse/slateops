@@ -56,6 +56,8 @@ type PersonCardPopoverProps = {
   /** Keep an open card attached to its actor when a live list regroups them. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** OpenComms opts into slim label-left cards without empty facts or Reload at rest. */
+  variant?: "default" | "comms";
 };
 
 /** One read-only identity disclosure. The account QueryClient deduplicates known visible targets. */
@@ -89,8 +91,10 @@ function BoundPersonCard({
   presence,
   open: controlledOpen,
   onOpenChange,
+  variant = "default",
   viewerId,
 }: PersonCardPopoverProps & { viewerId: string }) {
+  const comms = variant === "comms";
   const suspended = useWorkspaceInteractionSuspended();
   const client = useQueryClient();
   const identity = useQuery({ ...authMeOptions(), enabled: !suspended });
@@ -214,7 +218,18 @@ function BoundPersonCard({
     <Popover
       open={open && admitted}
       onOpenChange={(next) => {
-        if (next) prepare();
+        if (next) {
+          const state = client.getQueryState(options.queryKey);
+          if (comms && admitted && state?.data !== undefined && !state.error) {
+            // Private details wait for the answer: access can have ended since.
+            void client.resetQueries({
+              queryKey: options.queryKey,
+              exact: true,
+            });
+          } else {
+            prepare();
+          }
+        }
         setOpen(next);
       }}
     >
@@ -226,6 +241,7 @@ function BoundPersonCard({
         onFocus={prepare}
         className={cn(
           "text-primary focus-visible:outline-ring relative z-10 inline-flex min-h-11 max-w-full min-w-11 items-center gap-2 rounded-sm text-left break-words focus-visible:outline-2 focus-visible:outline-offset-2",
+          comms && "xl:min-h-8 xl:min-w-8",
           className,
         )}
       >
@@ -260,7 +276,10 @@ function BoundPersonCard({
         aria-label="Person card"
         align="start"
         collisionPadding={12}
-        className="w-80 max-w-[calc(100vw-1.5rem)] gap-4 p-4"
+        className={cn(
+          "w-80 max-w-[calc(100vw-1.5rem)]",
+          comms ? "slim-ui gap-3 p-3" : "gap-4 p-4",
+        )}
       >
         <div className="flex items-center justify-between gap-3">
           <PopoverTitle>Person card</PopoverTitle>
@@ -301,7 +320,7 @@ function BoundPersonCard({
           <LoadingRegion
             loading={!current}
             label="Loading person card…"
-            skeleton={<PersonCardSkeleton />}
+            skeleton={<PersonCardSkeleton comms={comms} />}
           >
             {current ? (
               <>
@@ -309,30 +328,42 @@ function BoundPersonCard({
                   key={`${viewerId}:${viewer.role}:${personId}`}
                   card={current}
                   active={open && admitted}
+                  comms={comms}
                   onRefused={refuse}
                   onAccepted={accept}
                 />
-                {presence && (
-                  <p className="text-muted-foreground text-sm">{presence}</p>
-                )}
+                {presence &&
+                  (comms ? (
+                    <dl className="grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-2 text-sm">
+                      <dt className="text-muted-foreground text-xs">Status</dt>
+                      <dd>{presence}</dd>
+                    </dl>
+                  ) : (
+                    <p className="text-muted-foreground text-sm">{presence}</p>
+                  ))}
               </>
             ) : null}
           </LoadingRegion>
         )}
         {current ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={read.isFetching}
-              onClick={() => void read.refetch()}
-            >
-              Reload person card
-            </Button>
+            {!comms && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={read.isFetching}
+                onClick={() => void read.refetch()}
+              >
+                Reload person card
+              </Button>
+            )}
             <GuardedWorkspaceLink
               href={`/profile?person=${encodeURIComponent(personId)}` as Route}
               onAcceptedNavigate={() => setOpen(false)}
-              className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+              className={cn(
+                "text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2",
+                comms && "xl:min-h-8",
+              )}
             >
               View profile
               <ChevronRight aria-hidden="true" className="size-4" />
@@ -350,11 +381,23 @@ function BoundPersonCard({
  * heights (labels real, values bars). No SkeletonAvatar 56 exists, so the
  * 56px photo slot is a local circle.
  */
-function PersonCardSkeleton({ seed = 3 }: { seed?: number }) {
+function PersonCardSkeleton({
+  seed = 3,
+  comms = false,
+}: {
+  seed?: number;
+  comms?: boolean;
+}) {
   return (
-    <div aria-hidden="true" className="min-w-0 space-y-4">
+    <div
+      aria-hidden="true"
+      className={cn("min-w-0", comms ? "space-y-3" : "space-y-4")}
+    >
       <div className="flex min-w-0 items-start gap-3">
-        <Skeleton circle className="size-14 shrink-0" />
+        <Skeleton
+          circle
+          className={cn("shrink-0", comms ? "size-12" : "size-14")}
+        />
         <div className="min-w-0 flex-1">
           <SkeletonText
             size="body"
@@ -369,11 +412,18 @@ function PersonCardSkeleton({ seed = 3 }: { seed?: number }) {
           />
         </div>
       </div>
-      <dl className="space-y-3">
+      <dl className={comms ? "space-y-2" : "space-y-3"}>
         {(["Email", "Phone", "Bio"] as const).map((label, index) => (
-          <div key={label}>
+          <div
+            key={label}
+            className={
+              comms
+                ? "grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-2"
+                : undefined
+            }
+          >
             <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="mt-1">
+            <dd className={comms ? "min-w-0" : "mt-1"}>
               <SkeletonText
                 size="label"
                 seed={seed + 2 + index}
@@ -390,11 +440,13 @@ function PersonCardSkeleton({ seed = 3 }: { seed?: number }) {
 function PersonCardDetails({
   card,
   active,
+  comms = false,
   onRefused,
   onAccepted,
 }: {
   card: PersonCard;
   active: boolean;
+  comms?: boolean;
   onRefused: (source: PersonCard, error: Error) => void;
   onAccepted: (source: PersonCard, card: PersonCard) => boolean;
 }) {
@@ -458,33 +510,56 @@ function PersonCardDetails({
   ]);
 
   const privateData = "email" in card.data ? card.data : null;
+  const facts = privateData
+    ? (
+        [
+          ["Email", privateData.email],
+          ["Phone", privateData.phone],
+          ["Bio", privateData.bio],
+        ] as const
+      ).filter(([, value]) => !comms || value?.trim())
+    : [];
+  const jobTitle = card.data.job_title?.trim();
   return (
-    <div className="min-w-0 space-y-4">
+    <div className={cn("min-w-0", comms ? "space-y-3" : "space-y-4")}>
       <div className="flex min-w-0 items-start gap-3">
         {photo && active ? (
           <Image
             unoptimized
             src={photo}
             alt={`${card.data.display_name} photo`}
-            width={56}
-            height={56}
-            className="size-14 shrink-0 rounded-full object-cover"
+            width={comms ? 48 : 56}
+            height={comms ? 48 : 56}
+            className={cn(
+              "shrink-0 rounded-full object-cover",
+              comms ? "size-12" : "size-14",
+            )}
           />
         ) : (
           <span
             aria-hidden="true"
-            className="bg-accent text-accent-foreground flex size-14 shrink-0 items-center justify-center rounded-full"
+            className={cn(
+              "bg-accent text-accent-foreground flex shrink-0 items-center justify-center rounded-full",
+              comms ? "size-12" : "size-14",
+            )}
           >
-            <UserRound className="size-7" />
+            <UserRound className={comms ? "size-6" : "size-7"} />
           </span>
         )}
         <div className="min-w-0">
           <p className="font-semibold wrap-anywhere">
             {card.data.display_name}
           </p>
-          <p className="text-muted-foreground mt-1 wrap-anywhere">
-            {card.data.job_title?.trim() ? card.data.job_title : "Not provided"}
-          </p>
+          {(!comms || jobTitle) && (
+            <p
+              className={cn(
+                "text-muted-foreground wrap-anywhere",
+                comms ? "mt-1 text-xs" : "mt-1",
+              )}
+            >
+              {jobTitle ? card.data.job_title : "Not provided"}
+            </p>
+          )}
         </div>
       </div>
       {photoError ? (
@@ -502,18 +577,24 @@ function PersonCardDetails({
           </Button>
         </div>
       ) : null}
-      {privateData ? (
-        <dl className="space-y-3">
-          {(
-            [
-              ["Email", privateData.email],
-              ["Phone", privateData.phone],
-              ["Bio", privateData.bio],
-            ] as const
-          ).map(([name, value]) => (
-            <div key={name}>
+      {facts.length > 0 ? (
+        <dl className={comms ? "flex flex-col gap-2 text-sm" : "space-y-3"}>
+          {facts.map(([name, value]) => (
+            <div
+              key={name}
+              className={
+                comms
+                  ? "grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-2"
+                  : undefined
+              }
+            >
               <dt className="text-muted-foreground text-xs">{name}</dt>
-              <dd className="mt-1 wrap-anywhere whitespace-pre-wrap">
+              <dd
+                className={cn(
+                  "wrap-anywhere whitespace-pre-wrap",
+                  comms ? "min-w-0 text-sm" : "mt-1",
+                )}
+              >
                 {value?.trim() ? value : "Not provided"}
               </dd>
             </div>

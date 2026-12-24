@@ -433,7 +433,7 @@ export function CommsLayout({
                     className={
                       detail
                         ? "slim-ui h-[calc(100dvh-24px)] max-h-[calc(100dvh-24px)] max-w-lg overflow-hidden p-0 [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
-                        : "slim-ui h-[85dvh] max-w-md [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+                        : "slim-ui h-[85dvh] max-w-md overflow-hidden p-0 [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
                     }
                   >
                     <DialogTitle className="sr-only">
