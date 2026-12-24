@@ -250,6 +250,8 @@ export async function installCommsLiveApi(
       });
     // A navigation can replace the page mid-read; the Node clock is then close enough.
     const now = await page.evaluate(() => Date.now()).catch(() => Date.now());
+    // The test ended during the read, and its sample data closed with the page.
+    if (page.isClosed()) return;
     const topics = options.runtime
       ? (await memory.client.bootstrap()).conversations
           .map(
