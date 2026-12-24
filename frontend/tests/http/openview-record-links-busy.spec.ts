@@ -842,12 +842,11 @@ test("a failed status check offers a read-only check again action", async ({
   ).toBeDisabled();
 
   await checkAgain.click();
-  await expect(
-    page.getByRole("button", {
-      name: "Try again to link Loading Bay follow-up visit",
-      exact: true,
-    }),
-  ).toBeEnabled();
+  const tryLinkAgain = page.getByRole("button", {
+    name: "Try again to link Loading Bay follow-up visit",
+    exact: true,
+  });
+  await expect(tryLinkAgain).toBeEnabled();
   await expect(
     handover.getByRole("button", { name: "Add link" }),
   ).toBeEnabled();
