@@ -124,7 +124,9 @@ function DialogLoading({
     </Dialog>
   );
 }
-const largeDialog = "flex h-[90dvh] max-h-[90dvh] max-w-5xl flex-col p-0";
+const largeDialog =
+  "flex h-[min(640px,90dvh)] max-h-[90dvh] max-w-[860px] flex-col p-0";
+const createDialog = "flex max-h-[90dvh] max-w-[560px] flex-col p-0";
 const scopeTitles = {
   workspace: "Workspace settings",
   category: "Category settings",
@@ -349,7 +351,7 @@ export function CommsDialogs({
               status="Loading editor…"
               opener={state.editor.opener}
               onClose={() => state.setEditor(null)}
-              className={largeDialog}
+              className={state.editor.value.id ? largeDialog : createDialog}
               editor={state.editor.kind}
             />
           }

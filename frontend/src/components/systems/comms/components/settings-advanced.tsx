@@ -58,9 +58,11 @@ export function SettingsAdvanced({
           className={open ? "rotate-90" : undefined}
         />
         <span className="mr-auto">Advanced settings</span>
-        <span className="text-muted-foreground text-xs font-normal">
-          {count} changed
-        </span>
+        {count > 0 && (
+          <span className="text-muted-foreground text-xs font-normal">
+            {count} changed
+          </span>
+        )}
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex flex-col gap-5 border-t p-3">{children}</div>

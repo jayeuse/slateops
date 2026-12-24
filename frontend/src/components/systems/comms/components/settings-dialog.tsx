@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,11 +10,16 @@ import {
 import Link from "next/link";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { useNotificationPermission } from "../state/use-notification-permission";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FieldGroup } from "@/components/ui/field";
-import { NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Alert } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
 import {
   Empty,
   EmptyHeader,
@@ -22,12 +28,14 @@ import {
 } from "@/components/ui/empty";
 import type { Person, Role } from "../../shared/data/sample-people";
 import { useVerifiedWorkspaceUserId } from "../../shared/runtime/workspace-identity";
-import { Action, Choice, Toggle } from "../../shared/components/ui";
+import { Action } from "../../shared/components/ui";
 import type { Category, Channel } from "../domain/view-model";
 import type * as C from "../contract/types";
-import { lockableCapabilitySchema } from "../contract/schemas";
+import {
+  capabilitySchema,
+  lockableCapabilitySchema,
+} from "../contract/schemas";
 import { ConfigurationFrame } from "./configuration-frame";
-import { TextField } from "./message-shared";
 import { useCommsConfiguration } from "../state/configuration-state";
 import { useConversationDetail } from "../state/use-conversation-detail";
 import { useVisiblePeople } from "../state/use-visible-people";
@@ -59,7 +67,11 @@ import {
   SETTINGS_LABELS,
   SETTINGS_SECTIONS,
 } from "./settings-fields";
-import { PermissionFields, PermissionInspector } from "./permission-inspector";
+import {
+  PERMISSION_LABELS,
+  PermissionFields,
+  PermissionInspector,
+} from "./permission-inspector";
 import { AccessSummary } from "./channel-scope";
 import { AccessGrantsEditor } from "./access-grants";
 import {
@@ -111,6 +123,11 @@ export interface CommsSettingsDialogProps {
  * rows will land. The editor draft renders for real but inert: its labels
  * are static and its values are the local draft.
  */
+const SETTINGS_DIALOG_CLASS =
+  "h-[min(640px,90dvh)] max-w-[860px] [--row-label:176px]";
+const CREATE_DIALOG_CLASS =
+  "h-auto max-h-[90dvh] max-w-[560px] [--row-label:176px]";
+
 function SettingsLoadingPanel({
   personal,
   initialTab,
@@ -120,6 +137,8 @@ function SettingsLoadingPanel({
   initialTab?: string;
   overview?: ReactNode;
 }) {
+  const searchId = useId();
+  const selectId = useId();
   const sections = personal
     ? [
         { id: "appearance", label: "Appearance" },
@@ -138,60 +157,70 @@ function SettingsLoadingPanel({
       <span role="status" className="sr-only">
         Loading settings data…
       </span>
-      <div className="flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <TextField
-            label="Search settings"
-            type="search"
-            value=""
-            placeholder="Find a setting…"
-            disabled
-            onChange={() => undefined}
-          />
-        </div>
-        <Toggle
-          label="Modified only"
-          checked={false}
-          disabled
-          onCheckedChange={() => undefined}
-        />
-      </div>
-      <Separator />
       <Tabs
         value={section}
         onValueChange={() => undefined}
-        className="gap-0 sm:grid sm:grid-cols-[200px_minmax(0,1fr)]"
+        className="min-h-0 flex-1 gap-0 md:grid md:grid-cols-[200px_minmax(0,1fr)] md:overflow-hidden"
       >
-        <div className="px-5 pt-3 sm:hidden">
-          <Choice
-            label="Settings section"
-            value={section}
-            disabled
-            onChange={() => undefined}
+        <div className="flex shrink-0 flex-col gap-2 border-b p-3 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0">
+          <div className="min-w-0">
+            <label htmlFor={searchId} className="sr-only">
+              Search settings
+            </label>
+            <Input
+              id={searchId}
+              type="search"
+              value=""
+              placeholder="Find a setting…"
+              disabled
+              onChange={() => undefined}
+            />
+          </div>
+          <div className="flex items-center gap-3 md:hidden">
+            <div className="min-w-0 flex-1">
+              <label htmlFor={selectId} className="sr-only">
+                Settings section
+              </label>
+              <NativeSelect
+                id={selectId}
+                className="w-full"
+                value={section}
+                disabled
+                onChange={() => undefined}
+              >
+                {sections.map((item) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    {item.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <label className="text-muted-foreground flex min-h-11 shrink-0 items-center gap-2 text-sm">
+              <Checkbox checked={false} disabled />
+              <span>Modified only</span>
+            </label>
+          </div>
+          <TabsList
+            aria-label="Settings sections"
+            className="hidden w-full max-w-full flex-col items-stretch justify-start bg-transparent p-0 shadow-none md:flex"
           >
             {sections.map((item) => (
-              <NativeSelectOption key={item.id} value={item.id}>
+              <TabsTrigger
+                key={item.id}
+                value={item.id}
+                disabled
+                className="w-full shrink-0 justify-start whitespace-nowrap md:whitespace-normal"
+              >
                 {item.label}
-              </NativeSelectOption>
+              </TabsTrigger>
             ))}
-          </Choice>
+          </TabsList>
+          <label className="text-muted-foreground mt-auto hidden min-h-11 items-center gap-2 pt-2 text-sm md:flex xl:min-h-8">
+            <Checkbox checked={false} disabled />
+            <span>Modified only</span>
+          </label>
         </div>
-        <TabsList
-          aria-label="Settings sections"
-          className="hidden max-w-full items-stretch justify-start sm:sticky sm:top-0 sm:my-4 sm:ml-6 sm:flex sm:flex-col sm:self-start"
-        >
-          {sections.map((item) => (
-            <TabsTrigger
-              key={item.id}
-              value={item.id}
-              disabled
-              className="shrink-0 justify-start whitespace-nowrap sm:whitespace-normal"
-            >
-              {item.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <div className="min-w-0 px-5 py-4 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           {overview ? (
             <div inert>{overview}</div>
           ) : section === "permissions" && !personal ? (
@@ -290,6 +319,7 @@ export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
           : existingChannel && detail.isError
             ? apiErrorReference(detail.error)
             : undefined;
+    const basicLoading = Boolean(props.unsavedChannel && props.overview);
     return (
       <ConfigurationFrame
         title={
@@ -302,49 +332,49 @@ export function CommsSettingsDialog(props: CommsSettingsDialogProps) {
         }
         opener={props.opener}
         onClose={props.onClose}
+        scroll={basicLoading || Boolean(error) || admission.data === false}
+        className={basicLoading ? CREATE_DIALOG_CLASS : SETTINGS_DIALOG_CLASS}
       >
-        <div className="p-5">
-          {error || admission.data === false ? (
-            <>
-              <Alert
-                role="alert"
-                variant="destructive"
-                reference={error ? errorReference : undefined}
+        {error || admission.data === false ? (
+          <div className="p-5">
+            <Alert
+              role="alert"
+              variant="destructive"
+              reference={error ? errorReference : undefined}
+            >
+              {error
+                ? "Settings data could not be loaded. Try again."
+                : "You cannot manage these settings."}
+            </Alert>
+            {error && (
+              <Action
+                onClick={() => {
+                  admission.reload();
+                  if (detail.isError) void detail.refetch();
+                  if (!personal && admission.data) {
+                    if (locks.error) locks.reload();
+                    if (catalogStatus === "error") retryCatalog?.();
+                  }
+                }}
               >
-                {error
-                  ? "Settings data could not be loaded. Try again."
-                  : "You cannot manage these settings."}
-              </Alert>
-              {error && (
-                <Action
-                  onClick={() => {
-                    admission.reload();
-                    if (detail.isError) void detail.refetch();
-                    if (!personal && admission.data) {
-                      if (locks.error) locks.reload();
-                      if (catalogStatus === "error") retryCatalog?.();
-                    }
-                  }}
-                >
-                  Try again
-                </Action>
-              )}
-            </>
-          ) : props.overview ? (
-            <>
-              <span role="status" className="sr-only">
-                Loading settings data…
-              </span>
-              <div inert>{props.overview}</div>
-            </>
-          ) : (
-            <SettingsLoadingPanel
-              personal={personal}
-              initialTab={props.initialTab}
-              overview={props.overview}
-            />
-          )}
-        </div>
+                Try again
+              </Action>
+            )}
+          </div>
+        ) : props.overview && props.unsavedChannel ? (
+          <div className="px-5 py-4 sm:px-6">
+            <span role="status" className="sr-only">
+              Loading settings data…
+            </span>
+            <div inert>{props.overview}</div>
+          </div>
+        ) : (
+          <SettingsLoadingPanel
+            personal={personal}
+            initialTab={props.initialTab}
+            overview={props.overview}
+          />
+        )}
       </ConfigurationFrame>
     );
   }
@@ -433,12 +463,19 @@ function LoadedCommsSettingsDialog({
   >({});
   const confirmedRoles = useRef<Record<string, "member" | "manager">>({});
   const [verticalTabs, setVerticalTabs] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const searchInputId = useId();
+  const sectionSelectId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 640px)");
+    if (showMore) searchInputRef.current?.focus();
+  }, [showMore]);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
     const update = () => setVerticalTabs(media.matches);
     update();
     media.addEventListener("change", update);
@@ -868,6 +905,7 @@ function LoadedCommsSettingsDialog({
         title={title ?? currentLabel}
         opener={opener}
         onClose={onClose}
+        className={SETTINGS_DIALOG_CLASS}
       >
         <div className="p-5">
           <Alert role={admission.status === "loading" ? "status" : "alert"}>
@@ -931,6 +969,80 @@ function LoadedCommsSettingsDialog({
       {children}
     </SettingsAdvanced>
   );
+  const basic = Boolean(unsavedChannel && !showMore);
+  const sectionHasCommon =
+    !!search ||
+    personal ||
+    (section === "overview"
+      ? Boolean(overview)
+      : section === "members"
+        ? Boolean(channel)
+        : section === "permissions"
+          ? true
+          : commonKeys.length > 0);
+  const hasWorkspaceLocks =
+    !personal &&
+    target.kind === "workspace" &&
+    visibleKeys(sectionKeys).some((key) => key !== "dmRule");
+  const matchingCapabilities =
+    !personal &&
+    capabilitySchema.options.some(
+      (key) =>
+        PERMISSION_LABELS[key].toLowerCase().includes(search) &&
+        (!modifiedOnly ||
+          Object.hasOwn(draft.capabilities.everyone, key) ||
+          draft.capabilities.group_grants.some(
+            (grant) => grant.capability === key,
+          )),
+    );
+  const hasAdvancedContent = search
+    ? personal ||
+      visibleKeys(advancedKeys).length > 0 ||
+      hasWorkspaceLocks ||
+      matchingCapabilities
+    : personal
+      ? true
+      : section === "overview"
+        ? Boolean(overviewAdvanced) || visibleKeys(advancedKeys).length > 0
+        : section === "permissions"
+          ? true
+          : visibleKeys(advancedKeys).length > 0 || hasWorkspaceLocks;
+  const advancedContent = (
+    <>
+      {showPersonalFields ? (
+        <PersonalFields
+          preferences={preferences}
+          baseline={initialPreferences}
+          setPreferences={setPreferences}
+          section={search ? "all" : section}
+          search={search}
+          modifiedOnly={modifiedOnly}
+          channels={channels}
+          tier="advanced"
+        />
+      ) : (
+        fields(advancedKeys)
+      )}
+      {personal && search && fields(advancedKeys)}
+      {hasWorkspaceLocks && (
+        <SettingsLocks
+          keys={visibleKeys(sectionKeys)}
+          locked={lockedSettings}
+          onLock={(key, locked) =>
+            setLockedSettings((current) =>
+              locked
+                ? [...new Set([...current, key])]
+                : current.filter((item) => item !== key),
+            )
+          }
+        />
+      )}
+      {!personal &&
+        (search ? matchingCapabilities : section === "permissions") &&
+        capabilities(search)}
+      {!search && !personal && section === "overview" && overviewAdvanced}
+    </>
+  );
   return (
     <ConfigurationFrame
       title={title ?? currentLabel}
@@ -943,193 +1055,224 @@ function LoadedCommsSettingsDialog({
               ? "Defaults for the channels in this category."
               : channel?.name
                 ? `Settings for #${channel.name} only.`
-                : "Choose the new channel's details and settings."
+                : undefined
       }
       opener={opener}
       dirty={dirty}
       onClose={onClose}
       onSave={save}
       saveLabel={saveLabel}
+      scroll={basic}
+      className={basic ? CREATE_DIALOG_CLASS : SETTINGS_DIALOG_CLASS}
       footer={
-        <Action
-          type="button"
-          className="mr-auto"
-          onClick={(event) =>
-            setConfirmReset({
-              title: `Reset ${personal ? "preferences" : `${target.kind} settings`}?`,
-              description: `This clears every section of this dialog back to its default. Nothing is saved until you select ${saveLabel ?? "Save changes"}.`,
-              confirmLabel: "Reset to default",
-              onConfirm: resetDefaults,
-              opener: event.currentTarget,
-            })
-          }
-        >
-          Reset to default
-        </Action>
+        basic ? (
+          <Action
+            key="more-settings"
+            type="button"
+            className="mr-auto"
+            onClick={() => setShowMore(true)}
+          >
+            More settings
+          </Action>
+        ) : (
+          <Action
+            key="reset-to-default"
+            type="button"
+            className="mr-auto"
+            onClick={(event) =>
+              setConfirmReset({
+                title: `Reset ${personal ? "preferences" : `${target.kind} settings`}?`,
+                description: `This clears every section of this dialog back to its default. Nothing is saved until you select ${saveLabel ?? "Save changes"}.`,
+                confirmLabel: "Reset to default",
+                onConfirm: resetDefaults,
+                opener: event.currentTarget,
+              })
+            }
+          >
+            Reset to default
+          </Action>
+        )
       }
     >
-      <div className="flex flex-wrap items-end gap-3 px-5 py-3 sm:px-6">
-        <div className="min-w-0 flex-1">
-          <TextField
-            label="Search settings"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a setting…"
-          />
-        </div>
-        <Toggle
-          label="Modified only"
-          checked={modifiedOnly}
-          onCheckedChange={setModifiedOnly}
-        />
-      </div>
-      <Separator />
-      {error && (
-        <div ref={errorRef} tabIndex={-1} className="px-6 py-3 outline-none">
-          <Alert
-            role="alert"
-            variant="destructive"
-            reference={errorFailure?.reference}
-          >
-            {error}
-          </Alert>
-        </div>
-      )}
-      <Tabs
-        orientation={verticalTabs ? "vertical" : "horizontal"}
-        value={search ? "search" : section}
-        onValueChange={(value) => setSection(String(value))}
-        className="gap-0 sm:grid sm:grid-cols-[200px_minmax(0,1fr)]"
-      >
-        {!verticalTabs && (
-          <div className="px-5 pt-3">
-            <Choice
-              label="Settings section"
-              value={section}
-              onChange={(event) => {
-                setSection(event.target.value);
-                setQuery("");
-              }}
-            >
-              {sections.map((item) => (
-                <NativeSelectOption key={item.id} value={item.id}>
-                  {item.label}
-                </NativeSelectOption>
-              ))}
-            </Choice>
-          </div>
-        )}
-        <TabsList
-          aria-label="Settings sections"
-          className="hidden max-w-full items-stretch justify-start sm:sticky sm:top-0 sm:my-4 sm:ml-6 sm:flex sm:flex-col sm:self-start"
-        >
-          {sections.map((item) => (
-            <TabsTrigger
-              key={item.id}
-              value={item.id}
-              type="button"
-              onClick={() => setQuery("")}
-              className="shrink-0 justify-start whitespace-nowrap sm:whitespace-normal"
-            >
-              {item.label}
-            </TabsTrigger>
-          ))}
-          {search && (
-            <TabsTrigger value="search" className="sr-only">
-              Search results
-            </TabsTrigger>
+      {basic ? (
+        <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+          {error && (
+            <div ref={errorRef} tabIndex={-1} className="outline-none">
+              <Alert
+                role="alert"
+                variant="destructive"
+                reference={errorFailure?.reference}
+              >
+                {error}
+              </Alert>
+            </div>
           )}
-        </TabsList>
-        <div className="min-w-0 px-5 py-4 sm:px-6">
-          <TabsContent value={search ? "search" : section}>
-            <FieldGroup>
-              <div>
-                <h3 className="text-sm font-semibold">
-                  {search
-                    ? "Search results"
-                    : sections.find((item) => item.id === section)?.label}
-                </h3>
-                {!search && (currentSection || section === "permissions") && (
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {currentSection?.description ??
-                      "See who can use it and what people can do."}
-                  </p>
-                )}
-              </div>
-              {!search && !personal && section === "overview" && overview}
-              {!search && !personal && section === "members" && channel && (
-                <MembershipPreview
-                  channel={channel}
-                  saved={!unsavedChannel}
-                  roles={memberRoles}
-                  onRoleChange={(id, role) =>
-                    setMemberRoles((current) => ({
-                      ...current,
-                      [id]: role,
-                    }))
-                  }
-                />
-              )}
-              {!search && !personal && section === "permissions" && (
-                <AccessSummary
-                  scope={target.kind}
-                  channel={channel}
-                  category={category}
-                  onNavigate={(event) => {
-                    if (dirty) {
-                      event.preventDefault();
-                      setError(
-                        "Save or cancel your changes before opening Access.",
-                      );
-                    }
-                  }}
-                />
-              )}
-              {!search &&
-                !personal &&
-                section === "permissions" &&
-                !unsavedChannel &&
-                accessTarget && (
-                  // Organization channels already admit everyone (D45).
-                  <AccessGrantsEditor
-                    target={{ kind: accessTarget.kind, id: target.id }}
-                    departmentId={accessTarget.departmentId}
-                    categoryName={accessTarget.categoryName}
+          {overview}
+        </div>
+      ) : (
+        <Tabs
+          orientation={verticalTabs ? "vertical" : "horizontal"}
+          value={search ? "search" : section}
+          onValueChange={(value) => setSection(String(value))}
+          className="min-h-0 flex-1 gap-0 md:grid md:grid-cols-[200px_minmax(0,1fr)] md:overflow-hidden"
+        >
+          <div className="flex shrink-0 flex-col gap-2 border-b p-3 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0">
+            <div className="min-w-0">
+              <label htmlFor={searchInputId} className="sr-only">
+                Search settings
+              </label>
+              <Input
+                ref={searchInputRef}
+                id={searchInputId}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find a setting…"
+              />
+            </div>
+            {!verticalTabs ? (
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor={sectionSelectId} className="sr-only">
+                    Settings section
+                  </label>
+                  <NativeSelect
+                    id={sectionSelectId}
+                    className="w-full"
+                    value={section}
+                    onChange={(event) => {
+                      setSection(event.target.value);
+                      setQuery("");
+                    }}
+                  >
+                    {sections.map((item) => (
+                      <NativeSelectOption key={item.id} value={item.id}>
+                        {item.label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={modifiedOnly}
+                    onCheckedChange={setModifiedOnly}
                   />
-                )}
-              {!personal && (section === "permissions" || search) && (
-                <Action className="self-start" onClick={() => setInspect(true)}>
-                  Check one person
-                </Action>
+                  <span>Modified only</span>
+                </label>
+              </div>
+            ) : (
+              <>
+                <TabsList
+                  aria-label="Settings sections"
+                  className="flex w-full max-w-full flex-col items-stretch justify-start bg-transparent p-0 shadow-none"
+                >
+                  {sections.map((item) => (
+                    <TabsTrigger
+                      key={item.id}
+                      value={item.id}
+                      type="button"
+                      onClick={() => setQuery("")}
+                      className="w-full shrink-0 justify-start whitespace-nowrap md:whitespace-normal"
+                    >
+                      {item.label}
+                    </TabsTrigger>
+                  ))}
+                  {search && (
+                    <TabsTrigger value="search" className="sr-only">
+                      Search results
+                    </TabsTrigger>
+                  )}
+                </TabsList>
+                <label className="mt-auto flex min-h-11 cursor-pointer items-center gap-2 pt-2 text-sm xl:min-h-8">
+                  <Checkbox
+                    checked={modifiedOnly}
+                    onCheckedChange={setModifiedOnly}
+                  />
+                  <span>Modified only</span>
+                </label>
+              </>
+            )}
+          </div>
+          <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-viewport]]:[scrollbar-gutter:stable] [&_[data-slot=scroll-area-viewport]]:overscroll-contain">
+            <div className="flex min-w-0 flex-col gap-3 px-5 py-4 sm:px-6">
+              {error && (
+                <div ref={errorRef} tabIndex={-1} className="outline-none">
+                  <Alert
+                    role="alert"
+                    variant="destructive"
+                    reference={errorFailure?.reference}
+                  >
+                    {error}
+                  </Alert>
+                </div>
               )}
-              {showPersonalFields ? (
-                <PersonalFields
-                  preferences={preferences}
-                  baseline={initialPreferences}
-                  setPreferences={setPreferences}
-                  section={search ? "all" : section}
-                  search={search}
-                  modifiedOnly={modifiedOnly}
-                  channels={channels}
-                  tier="common"
-                />
-              ) : (
-                fields(commonKeys)
-              )}
-              {personal && search && fields(commonKeys)}
-              {search && !visibleKeys(sectionKeys).length && !personal && (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>No settings match these filters.</EmptyTitle>
-                    <EmptyDescription>
-                      Try another search or turn off Modified only.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
-              {advanced(
-                <>
+              <TabsContent value={search ? "search" : section}>
+                <FieldGroup className="gap-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold">
+                        {search
+                          ? "Search results"
+                          : sections.find((item) => item.id === section)?.label}
+                      </h3>
+                      {!search &&
+                        (currentSection || section === "permissions") && (
+                          <p className="text-muted-foreground mt-1 text-xs">
+                            {currentSection?.description ??
+                              "See who can use it and what people can do."}
+                          </p>
+                        )}
+                    </div>
+                    {!personal && (section === "permissions" || search) && (
+                      <Action
+                        className="shrink-0"
+                        onClick={() => setInspect(true)}
+                      >
+                        Check one person
+                      </Action>
+                    )}
+                  </div>
+                  {!search && !personal && section === "overview" && overview}
+                  {!search && !personal && section === "members" && channel && (
+                    <MembershipPreview
+                      channel={channel}
+                      saved={!unsavedChannel}
+                      roles={memberRoles}
+                      onRoleChange={(id, role) =>
+                        setMemberRoles((current) => ({
+                          ...current,
+                          [id]: role,
+                        }))
+                      }
+                    />
+                  )}
+                  {!search && !personal && section === "permissions" && (
+                    <AccessSummary
+                      scope={target.kind}
+                      channel={channel}
+                      category={category}
+                      onNavigate={(event) => {
+                        if (dirty) {
+                          event.preventDefault();
+                          setError(
+                            "Save or cancel your changes before opening Access.",
+                          );
+                        }
+                      }}
+                    />
+                  )}
+                  {!search &&
+                    !personal &&
+                    section === "permissions" &&
+                    !unsavedChannel &&
+                    accessTarget && (
+                      // Organization channels already admit everyone (D45).
+                      <AccessGrantsEditor
+                        target={{ kind: accessTarget.kind, id: target.id }}
+                        departmentId={accessTarget.departmentId}
+                        categoryName={accessTarget.categoryName}
+                      />
+                    )}
                   {showPersonalFields ? (
                     <PersonalFields
                       preferences={preferences}
@@ -1139,120 +1282,119 @@ function LoadedCommsSettingsDialog({
                       search={search}
                       modifiedOnly={modifiedOnly}
                       channels={channels}
-                      tier="advanced"
+                      tier="common"
                     />
                   ) : (
-                    fields(advancedKeys)
+                    fields(commonKeys)
                   )}
-                  {personal && search && fields(advancedKeys)}
-                  {!personal &&
-                    target.kind === "workspace" &&
-                    visibleKeys(sectionKeys).length > 0 && (
-                      <SettingsLocks
-                        keys={visibleKeys(sectionKeys)}
-                        locked={lockedSettings}
-                        onLock={(key, locked) =>
-                          setLockedSettings((current) =>
-                            locked
-                              ? [...new Set([...current, key])]
-                              : current.filter((item) => item !== key),
-                          )
-                        }
-                      />
+                  {personal && search && fields(commonKeys)}
+                  {search &&
+                    !visibleKeys(sectionKeys).length &&
+                    !matchingCapabilities &&
+                    !personal && (
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyTitle>
+                            No settings match these filters.
+                          </EmptyTitle>
+                          <EmptyDescription>
+                            Try another search or turn off Modified only.
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
                     )}
-                  {!personal &&
-                    (section === "permissions" || search) &&
-                    capabilities(search)}
-                  {!search &&
-                    !personal &&
-                    section === "overview" &&
-                    overviewAdvanced}
-                </>,
-              )}
-              {personal && (
-                <>
-                  {(section === "notifications" ||
-                    (!!search &&
-                      visibleKeys(["desktopNotifications"]).length > 0)) && (
-                    <section
-                      aria-label="Browser notification permission"
-                      className="flex flex-col gap-3"
-                    >
-                      <p className="text-muted-foreground text-sm">
-                        Quiet hours use{" "}
-                        {region?.timezone ??
-                          "your regional time zone (loading…)"}
-                        . Preferences belong to this organization; browser
-                        permission applies to this site. One open tab shows
-                        desktop alerts and plays sounds.
-                      </p>
-                      <p role="status" className="text-sm">
-                        {browserPermission.message}
-                      </p>
-                      {values.desktopNotifications &&
-                        browserPermission.permission === "default" && (
+                  {hasAdvancedContent &&
+                    (sectionHasCommon
+                      ? advanced(advancedContent)
+                      : advancedContent)}
+                  {personal && (
+                    <>
+                      {(section === "notifications" ||
+                        (!!search &&
+                          visibleKeys(["desktopNotifications"]).length >
+                            0)) && (
+                        <section
+                          aria-label="Browser notification permission"
+                          className="flex flex-col gap-2"
+                        >
+                          <p className="text-muted-foreground text-xs">
+                            Quiet hours use{" "}
+                            {region?.timezone ??
+                              "your regional time zone (loading…)"}
+                            . Preferences belong to this organization; browser
+                            permission applies to this site. One open tab shows
+                            desktop alerts and plays sounds.
+                          </p>
+                          <p role="status" className="text-xs">
+                            {browserPermission.message}
+                          </p>
+                          {values.desktopNotifications &&
+                            browserPermission.permission === "default" && (
+                              <Action
+                                type="button"
+                                className="self-start"
+                                disabled={browserPermission.pending}
+                                onClick={() => void browserPermission.request()}
+                              >
+                                Enable browser permission
+                              </Action>
+                            )}
+                        </section>
+                      )}
+                      {section === "appearance" && (
+                        <Link
+                          href="/platform?section=account"
+                          onClick={(event) => {
+                            if (dirty) {
+                              event.preventDefault();
+                              setError(
+                                "Save or cancel your changes before opening global settings.",
+                              );
+                            }
+                          }}
+                          className="text-sm underline underline-offset-4"
+                        >
+                          Global theme and presence settings
+                        </Link>
+                      )}
+                      {section === "notifications" && (
+                        <>
                           <Action
                             type="button"
                             className="self-start"
-                            disabled={browserPermission.pending}
-                            onClick={() => void browserPermission.request()}
+                            onClick={() =>
+                              setNotificationPreview(!notificationPreview)
+                            }
                           >
-                            Enable browser permission
+                            Preview notification
                           </Action>
-                        )}
-                    </section>
-                  )}
-                  {section === "appearance" && (
-                    <Link
-                      href="/platform?section=account"
-                      onClick={(event) => {
-                        if (dirty) {
-                          event.preventDefault();
-                          setError(
-                            "Save or cancel your changes before opening global settings.",
-                          );
-                        }
-                      }}
-                      className="text-sm underline underline-offset-4"
-                    >
-                      Global theme and presence settings
-                    </Link>
-                  )}
-                  {section === "notifications" && (
-                    <>
-                      <Action
-                        type="button"
-                        onClick={() =>
-                          setNotificationPreview(!notificationPreview)
-                        }
-                      >
-                        Preview notification
-                      </Action>
-                      {notificationPreview && (
-                        <NotificationPreview settings={values} />
+                          {notificationPreview && (
+                            <NotificationPreview settings={values} />
+                          )}
+                          <Link
+                            href="/platform?section=notifications"
+                            onClick={(event) => {
+                              if (dirty) {
+                                event.preventDefault();
+                                setError(
+                                  "Save or cancel your changes before opening the notification center.",
+                                );
+                              }
+                            }}
+                            className="text-sm underline underline-offset-4"
+                          >
+                            Open notification center
+                          </Link>
+                        </>
                       )}
-                      <Link
-                        href="/platform?section=notifications"
-                        onClick={(event) => {
-                          if (dirty) {
-                            event.preventDefault();
-                            setError(
-                              "Save or cancel your changes before opening the notification center.",
-                            );
-                          }
-                        }}
-                        className="text-sm underline underline-offset-4"
-                      >
-                        Open notification center
-                      </Link>
                     </>
                   )}
-                </>
-              )}
-            </FieldGroup>
-          </TabsContent>
-        </div>
-      </Tabs>
+                </FieldGroup>
+              </TabsContent>
+            </div>
+          </ScrollArea>
+        </Tabs>
+      )}
       <ConfirmActionDialog
         request={confirmReset}
         onClose={() => setConfirmReset(null)}

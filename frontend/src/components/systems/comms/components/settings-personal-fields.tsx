@@ -1,13 +1,14 @@
 "use client";
 
-import { NativeSelectOption } from "@/components/ui/native-select";
+import { useId } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
-  Field,
-  FieldGroup,
-  FieldSet,
-  FieldLegend,
-  FieldLabel,
-} from "@/components/ui/field";
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { FieldGroup } from "@/components/ui/field";
+import { SettingsRow } from "@/components/ui/settings-row";
 import {
   Message,
   MessageAvatar,
@@ -22,8 +23,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Slider } from "@/components/ui/slider";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Choice, Toggle } from "../../shared/components/ui";
-import { TextField } from "./ui";
+import { SettingsSwitchRow } from "./settings-fields";
 import type { Channel } from "../domain/view-model";
 import {
   DEFAULT_COMMS_PREFERENCES,
@@ -130,17 +130,18 @@ export function PersonalFields({
       section: "navigation",
     },
   ];
+  const idPrefix = useId();
   return (
-    <FieldGroup>
+    <FieldGroup className="gap-2">
       {section === "appearance" && tier === "advanced" && (
         <Card
           aria-label="Appearance preview"
           className="bg-popover w-full shadow-xs"
         >
-          <CardHeader className="p-4">
-            <CardTitle>Appearance preview</CardTitle>
+          <CardHeader className="px-3 py-2">
+            <CardTitle className="text-sm">Appearance preview</CardTitle>
           </CardHeader>
-          <CardContent className="p-4">
+          <CardContent className="px-3 pt-0 pb-3">
             <Message
               style={{
                 fontSize:
@@ -149,18 +150,18 @@ export function PersonalFields({
                     : preferences.textSize === "large"
                       ? 16
                       : 14,
-                paddingBlock: preferences.density === "compact" ? 0 : 8,
+                paddingBlock: preferences.density === "compact" ? 0 : 4,
               }}
             >
               {preferences.avatars && (
                 <MessageAvatar className="self-start">
-                  <Avatar aria-hidden="true">
+                  <Avatar aria-hidden="true" className="size-8">
                     <AvatarFallback>MS</AvatarFallback>
                   </Avatar>
                 </MessageAvatar>
               )}
               <MessageContent
-                style={{ gap: preferences.density === "compact" ? 0 : 8 }}
+                style={{ gap: preferences.density === "compact" ? 0 : 4 }}
               >
                 <MessageHeader className="gap-2 px-0">
                   <strong>Mara Santos</strong>
@@ -196,11 +197,11 @@ export function PersonalFields({
           aria-label="Panel layout preview"
           className="bg-popover w-full shadow-xs"
         >
-          <CardHeader className="p-4">
-            <CardTitle>Panel layout preview</CardTitle>
+          <CardHeader className="px-3 py-2">
+            <CardTitle className="text-sm">Panel layout preview</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 p-4">
-            <div className="flex h-12 gap-1" aria-hidden="true">
+          <CardContent className="flex flex-col gap-2 px-3 pt-0 pb-3">
+            <div className="flex h-8 gap-1" aria-hidden="true">
               <div
                 className="bg-muted shadow-well rounded-sm"
                 style={{ flex: preferences.channelWidth }}
@@ -219,9 +220,8 @@ export function PersonalFields({
               {preferences.memberWidth}px · Thread: {preferences.threadWidth}px
             </p>
             <p className="text-muted-foreground text-xs">
-              Saved widths are preferred desktop sizes. Panels shrink to keep
-              messages usable on narrower screens; mobile uses one panel at a
-              time.
+              Saved widths are preferred desktop sizes. Panels shrink on
+              narrower screens; mobile uses one panel at a time.
             </p>
           </CardContent>
         </Card>
@@ -243,11 +243,17 @@ export function PersonalFields({
         )
         .map((control) => {
           const value = preferences[control.key];
-          return (
-            <div key={control.key} className="flex flex-col gap-2">
-              {control.options ? (
-                <Choice
-                  label={control.label}
+          const controlId = `${idPrefix}-${control.key}`;
+          if (control.options)
+            return (
+              <SettingsRow
+                key={control.key}
+                label={control.label}
+                htmlFor={controlId}
+              >
+                <NativeSelect
+                  id={controlId}
+                  className="w-full"
                   value={String(value)}
                   onChange={(event) =>
                     setPreferences((current) => ({
@@ -261,117 +267,151 @@ export function PersonalFields({
                       {label}
                     </NativeSelectOption>
                   ))}
-                </Choice>
-              ) : typeof value === "boolean" ? (
-                <Toggle
-                  control="switch"
-                  label={control.label}
-                  checked={value}
-                  onCheckedChange={(checked) =>
-                    setPreferences((current) => ({
-                      ...current,
-                      [control.key]: checked,
-                    }))
-                  }
-                />
-              ) : (
-                <Field>
-                  <div className="flex items-center justify-between gap-3">
-                    <FieldLabel>{control.label}</FieldLabel>
-                    <span className="text-muted-foreground text-sm tabular-nums">
+                </NativeSelect>
+              </SettingsRow>
+            );
+          if (typeof value === "boolean")
+            return (
+              <SettingsSwitchRow
+                key={control.key}
+                label={control.label}
+                checked={value}
+                onCheckedChange={(checked) =>
+                  setPreferences((current) => ({
+                    ...current,
+                    [control.key]: checked,
+                  }))
+                }
+              />
+            );
+          const min = control.key === "threadWidth" ? 320 : 200;
+          const max = control.key === "threadWidth" ? 560 : 360;
+          return (
+            <SettingsRow key={control.key} label={control.label}>
+              {(labelId) => (
+                <>
+                  <div className="flex items-center gap-3">
+                    <Slider
+                      aria-labelledby={labelId}
+                      className="my-2 flex-1"
+                      min={min}
+                      max={max}
+                      step={10}
+                      value={[Number(value)]}
+                      onValueChange={(next) =>
+                        setPreferences((current) => ({
+                          ...current,
+                          [control.key]: Array.isArray(next) ? next[0] : next,
+                        }))
+                      }
+                    />
+                    <span className="text-muted-foreground w-14 shrink-0 text-right text-xs tabular-nums">
                       {String(value)} px
                     </span>
                   </div>
-                  <Slider
-                    className="my-3"
-                    min={control.key === "threadWidth" ? 320 : 200}
-                    max={control.key === "threadWidth" ? 560 : 360}
-                    step={10}
-                    value={[Number(value)]}
-                    onValueChange={(next) =>
-                      setPreferences((current) => ({
-                        ...current,
-                        [control.key]: Array.isArray(next) ? next[0] : next,
-                      }))
-                    }
-                  />
                   <div className="text-muted-foreground flex justify-between text-xs">
-                    <span>{control.key === "threadWidth" ? 320 : 200} px</span>
-                    <span>{control.key === "threadWidth" ? 560 : 360} px</span>
+                    <span>{min} px</span>
+                    <span>{max} px</span>
                   </div>
-                </Field>
+                </>
               )}
-            </div>
+            </SettingsRow>
           );
         })}
       {tier !== "advanced" &&
         (section === "navigation" ||
           (section === "all" && /favorite|hidden|channel/.test(search))) && (
-          <>
-            {["favorites", "hiddenChannels"].map((key) => (
-              <FieldSet
-                key={key}
-                className="bg-popover rounded-container border px-3 shadow-xs"
-              >
-                <FieldLegend className="px-1 text-sm font-medium">
-                  {key === "favorites"
-                    ? "Favorite channels"
-                    : "Hidden channels"}
-                </FieldLegend>
+          <div className="bg-popover rounded-container overflow-hidden border shadow-xs">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead>
+                <tr className="text-muted-foreground border-b text-xs font-medium">
+                  <th scope="col" className="h-8 px-3 text-left font-medium">
+                    Channel
+                  </th>
+                  <th
+                    scope="col"
+                    className="h-8 w-20 px-2 text-center font-medium"
+                  >
+                    Favorite
+                  </th>
+                  <th
+                    scope="col"
+                    className="h-8 w-20 px-2 text-center font-medium"
+                  >
+                    Hidden
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
                 {channels.map((channel) => (
-                  <Toggle
-                    key={channel.id}
-                    label={`#${channel.name}`}
-                    checked={preferences[
-                      key as "favorites" | "hiddenChannels"
-                    ].includes(channel.id)}
-                    onCheckedChange={(checked) =>
-                      setPreferences((current) => ({
-                        ...current,
-                        [key]: checked
-                          ? [
-                              ...current[key as "favorites" | "hiddenChannels"],
-                              channel.id,
-                            ]
-                          : current[
-                              key as "favorites" | "hiddenChannels"
-                            ].filter((id) => id !== channel.id),
-                      }))
-                    }
-                  />
+                  <tr key={channel.id}>
+                    <th
+                      scope="row"
+                      className="truncate px-3 text-left text-sm font-normal"
+                    >
+                      #{channel.name}
+                    </th>
+                    {(["favorites", "hiddenChannels"] as const).map((key) => {
+                      const label = key === "favorites" ? "Favorite" : "Hidden";
+                      return (
+                        <td key={key} className="p-0">
+                          <label className="flex min-h-11 w-full cursor-pointer items-center justify-center xl:min-h-8">
+                            <Checkbox
+                              aria-label={`${label}: #${channel.name}`}
+                              checked={preferences[key].includes(channel.id)}
+                              onCheckedChange={(checked) =>
+                                setPreferences((current) => ({
+                                  ...current,
+                                  [key]: checked
+                                    ? [...current[key], channel.id]
+                                    : current[key].filter(
+                                        (id) => id !== channel.id,
+                                      ),
+                                }))
+                              }
+                            />
+                          </label>
+                        </td>
+                      );
+                    })}
+                  </tr>
                 ))}
-              </FieldSet>
-            ))}
-          </>
+              </tbody>
+            </table>
+          </div>
         )}
       {tier !== "common" &&
         (section === "shortcuts" ||
           (section === "all" &&
             /shortcut|search|new message/.test(search))) && (
           <>
-            {Object.entries(preferences.shortcuts).map(([key, value]) => (
-              <TextField
-                key={key}
-                label={
-                  key === "search"
-                    ? "Search shortcut"
-                    : key === "newMessage"
-                      ? "New message shortcut"
-                      : key
-                }
-                value={value}
-                onChange={(event) =>
-                  setPreferences((current) => ({
-                    ...current,
-                    shortcuts: {
-                      ...current.shortcuts,
-                      [key]: event.target.value,
-                    },
-                  }))
-                }
-              />
-            ))}
-            <p className="text-muted-foreground text-xs">
+            {Object.entries(preferences.shortcuts).map(([key, value]) => {
+              const shortcutId = `${idPrefix}-shortcut-${key}`;
+              const label =
+                key === "search"
+                  ? "Search shortcut"
+                  : key === "newMessage"
+                    ? "New message shortcut"
+                    : key;
+              return (
+                <SettingsRow key={key} label={label} htmlFor={shortcutId}>
+                  <Input
+                    id={shortcutId}
+                    value={value}
+                    onChange={(event) =>
+                      setPreferences((current) => ({
+                        ...current,
+                        shortcuts: {
+                          ...current.shortcuts,
+                          [key]: event.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </SettingsRow>
+              );
+            })}
+            <p className="text-muted-foreground text-xs md:pl-[calc(var(--row-label,10rem)+1rem)]">
               Use combinations such as Ctrl+K, Alt+N, or Meta+K. Leave empty to
               disable a shortcut.
             </p>

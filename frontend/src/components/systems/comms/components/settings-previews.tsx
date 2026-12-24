@@ -1,7 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ReadError } from "@/components/ui/read-error";
-import { NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import {
   Card,
   CardHeader,
@@ -10,7 +13,7 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
-import { Choice } from "../../shared/components/ui";
+import { SettingsRow } from "@/components/ui/settings-row";
 import type { Channel } from "../domain/view-model";
 import { LevelBadge } from "./member-level";
 import { DepartmentList } from "./channel-scope";
@@ -52,6 +55,8 @@ export function MembershipPreview({
         : null,
   );
   const [personId, setPersonId] = useState("");
+  const personFieldId = useId();
+  const roleFieldId = useId();
   const chosen =
     members.data?.members.find((member) => member.user_id === personId) ??
     members.data?.members[0];
@@ -112,18 +117,18 @@ export function MembershipPreview({
           {members.data.members.map((member) => (
             <li
               key={member.user_id}
-              className="flex min-h-11 items-center justify-between gap-3 px-3 py-2"
+              className="flex min-h-11 items-center gap-3 px-3 py-2 xl:min-h-8 xl:py-1"
             >
-              <span className="flex min-w-0 flex-col">
-                <bdi className="truncate text-sm font-medium">
+              <div className="flex min-w-0 flex-1 flex-col xl:flex-row xl:items-center xl:gap-3">
+                <bdi className="min-w-0 truncate text-sm font-medium xl:w-[160px] xl:shrink-0">
                   {member.display_name}
                 </bdi>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-muted-foreground min-w-0 flex-1 text-xs">
                   <DepartmentList
                     names={member.departments.map((item) => item.name)}
                   />
                 </span>
-              </span>
+              </div>
               <LevelBadge level={member.level} />
             </li>
           ))}
@@ -135,28 +140,31 @@ export function MembershipPreview({
             aria-label="Channel managers"
             className="bg-popover w-full shadow-xs"
           >
-            <CardHeader className="p-4">
-              <CardTitle>Channel managers</CardTitle>
-              <CardDescription>
+            <CardHeader className="px-3 py-2">
+              <CardTitle className="text-sm">Channel managers</CardTitle>
+              <CardDescription className="text-xs">
                 A manager can change this channel and its settings. Role changes
                 save with this dialog.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-3 p-4">
-              <Choice
-                label="Person"
-                value={chosen?.user_id ?? ""}
-                onChange={(event) => setPersonId(event.target.value)}
-              >
-                {members.data.members.map((member) => (
-                  <NativeSelectOption
-                    key={member.user_id}
-                    value={member.user_id}
-                  >
-                    {member.display_name}
-                  </NativeSelectOption>
-                ))}
-              </Choice>
+            <CardContent className="flex flex-col gap-2 px-3 pt-0 pb-3">
+              <SettingsRow label="Person" htmlFor={personFieldId}>
+                <NativeSelect
+                  id={personFieldId}
+                  className="w-full"
+                  value={chosen?.user_id ?? ""}
+                  onChange={(event) => setPersonId(event.target.value)}
+                >
+                  {members.data.members.map((member) => (
+                    <NativeSelectOption
+                      key={member.user_id}
+                      value={member.user_id}
+                    >
+                      {member.display_name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </SettingsRow>
               {person.error && (
                 <ReadError
                   message="This person could not be checked."
@@ -165,29 +173,34 @@ export function MembershipPreview({
                 />
               )}
               {roleNote && (
-                <p className="text-muted-foreground text-sm">{roleNote}</p>
+                <p className="text-muted-foreground text-xs md:pl-[calc(var(--row-label,10rem)+1rem)]">
+                  {roleNote}
+                </p>
               )}
               {roleChangeable && chosen && (
-                <Choice
-                  label="Channel role"
-                  value={
-                    roles[chosen.user_id] ??
-                    (source === "membership_manager" ? "manager" : "member")
-                  }
-                  onChange={(event) =>
-                    onRoleChange(
-                      chosen.user_id,
-                      event.target.value === "manager" ? "manager" : "member",
-                    )
-                  }
-                >
-                  <NativeSelectOption value="member">
-                    Not a manager
-                  </NativeSelectOption>
-                  <NativeSelectOption value="manager">
-                    Manager
-                  </NativeSelectOption>
-                </Choice>
+                <SettingsRow label="Channel role" htmlFor={roleFieldId}>
+                  <NativeSelect
+                    id={roleFieldId}
+                    className="w-full"
+                    value={
+                      roles[chosen.user_id] ??
+                      (source === "membership_manager" ? "manager" : "member")
+                    }
+                    onChange={(event) =>
+                      onRoleChange(
+                        chosen.user_id,
+                        event.target.value === "manager" ? "manager" : "member",
+                      )
+                    }
+                  >
+                    <NativeSelectOption value="member">
+                      Not a manager
+                    </NativeSelectOption>
+                    <NativeSelectOption value="manager">
+                      Manager
+                    </NativeSelectOption>
+                  </NativeSelect>
+                </SettingsRow>
               )}
             </CardContent>
           </Card>
@@ -202,15 +215,15 @@ export function NotificationPreview({ settings }: { settings: CommsSettings }) {
       aria-label="Notification preview"
       className="bg-popover w-full shadow-xs"
     >
-      <CardHeader className="p-4">
-        <CardTitle>Notification preview</CardTitle>
-        <CardDescription>
+      <CardHeader className="px-3 py-2">
+        <CardTitle className="text-sm">Notification preview</CardTitle>
+        <CardDescription className="text-xs">
           Desktop alerts show the kind of activity and, for channels, the
           channel name. They never show message text.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3 p-4">
-        <Alert>
+      <CardContent className="flex flex-col gap-2 px-3 pt-0 pb-3">
+        <Alert className="py-2">
           {settings.notificationPreview
             ? "Mention in operations"
             : "New activity in OpenComms"}

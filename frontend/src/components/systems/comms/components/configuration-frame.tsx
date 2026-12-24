@@ -41,6 +41,7 @@ export interface ConfigurationFrameProps {
   /** Why Save waits while `disabled` holds, in one short sentence. */
   disabledReason?: string;
   className?: string;
+  scroll?: boolean;
   embedded?: {
     registerGuard: (guard: WorkspaceNavigationGuard | null) => void;
   };
@@ -60,6 +61,7 @@ export function ConfigurationFrame({
   disabled = false,
   disabledReason = "Finish the current change first.",
   className,
+  scroll = true,
   embedded,
 }: ConfigurationFrameProps) {
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -186,16 +188,27 @@ export function ConfigurationFrame({
         )}
       </header>
       <Separator className="shrink-0" />
-      <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-viewport]]:[scrollbar-gutter:stable] [&_[data-slot=scroll-area-viewport]]:overscroll-contain">
+      {scroll ? (
+        <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-viewport]]:[scrollbar-gutter:stable] [&_[data-slot=scroll-area-viewport]]:overscroll-contain">
+          <fieldset
+            ref={fields}
+            disabled={saving}
+            aria-busy={saving}
+            className="contents"
+          >
+            {children}
+          </fieldset>
+        </ScrollArea>
+      ) : (
         <fieldset
           ref={fields}
           disabled={saving}
           aria-busy={saving}
-          className="contents"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
           {children}
         </fieldset>
-      </ScrollArea>
+      )}
       <Separator className="shrink-0" />
       {(!embedded || onSave || footer || error) && (
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-4 sm:px-6">
@@ -274,7 +287,7 @@ export function ConfigurationFrame({
       <DialogContent
         finalFocus={() => opener ?? false}
         className={cn(
-          "slim-ui flex h-[90dvh] max-h-[90dvh] max-w-5xl flex-col overflow-hidden p-0 [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11",
+          "slim-ui flex h-[90dvh] max-h-[90dvh] max-w-5xl flex-col overflow-hidden p-0 [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button:not([role=checkbox],[role=switch],[role=radio])]:min-h-11 max-sm:[&_button:not([role=checkbox],[role=switch],[role=radio])]:min-w-11",
           className,
         )}
       >

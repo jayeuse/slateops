@@ -1104,6 +1104,11 @@ test("archived-parent admin retains current-access retry after an event-list fai
   await browser
     .getByRole("menuitemradio", { name: "Archived", exact: true })
     .click();
+  // The calendar behind the menu can show its own Try again, so wait for the
+  // archived list to fail first.
+  await expect(
+    browser.getByText("Could not load archived events. Try again."),
+  ).toBeVisible();
   const retry = browser.getByRole("button", {
     name: "Try again",
     exact: true,

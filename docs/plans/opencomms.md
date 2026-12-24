@@ -17,7 +17,7 @@ Code and tests cite these slice IDs. S00 Setup: base and Alembic head recorded; 
 | ID | Decision |
 |---|---|
 | D1 | Looks: tokens and skin hooks, so the page works with every look; `/comms` is in the theme parity test. |
-| D2 | The existing controls stay and become real, with common settings first and the rest under a collapsible "Advanced settings". Automation is the one exception (D29). |
+| D2 | The existing controls stay and become real, with common settings first and the rest under a collapsible "Advanced settings". A section with no common controls shows its fields directly, with no "Advanced settings" to open. The "0 changed" count is hidden. A create dialog starts with the basic fields. Automation is the one exception (D29). |
 | D3 | Guests are read only: no posting, reacting, or starting or joining direct messages. The read-only Realtime policy enforces the same on topics. |
 | D4 | Message and reply history are keyset-paged by `seq`; other lists stay offset-paged. |
 | D5 | Unaudited tables: read states, counters, member and personal preferences, thread follows, Realtime grants and presence. All carry `org_id` and RLS. Messages stay audited, with the body redacted. |
