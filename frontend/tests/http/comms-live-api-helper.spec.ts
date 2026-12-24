@@ -20,17 +20,26 @@ test("following a thread is stored by the world and survives a reload", async ({
     exact: true,
   });
   await thread
-    .getByRole("button", { name: "Follow thread", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Follow thread", exact: true })
+    .click();
+  await thread
+    .getByRole("button", { name: "Thread actions", exact: true })
     .click();
   await expect(
-    thread.getByRole("button", { name: "Unfollow thread", exact: true }),
+    page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
   ).toBeVisible();
   await expect
     .poll(() => snapshot().users[ids.owner].followed_thread_ids)
     .toEqual([ids.thread]);
   await page.reload();
+  await thread
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
   await expect(
-    thread.getByRole("button", { name: "Unfollow thread", exact: true }),
+    page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
   ).toBeVisible();
 });
 

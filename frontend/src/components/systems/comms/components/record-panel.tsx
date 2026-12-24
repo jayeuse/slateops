@@ -29,7 +29,7 @@ export function RecordPanel({
   const { module } = recordContext(record);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:h-12">
         <svg
           viewBox="0 0 16 16"
           aria-hidden="true"
@@ -53,44 +53,49 @@ export function RecordPanel({
           <X aria-hidden="true" />
         </Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 *:shrink-0">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 *:shrink-0">
         <div className="flex flex-col gap-1">
           <p className="text-muted-foreground text-xs">{module}</p>
-          <h3 className="font-heading text-xl leading-tight font-bold tracking-[-0.02em]">
-            {record.title}
-          </h3>
+          <h3 className="text-base leading-6 font-semibold">{record.title}</h3>
         </div>
-        <dl className="bg-muted shadow-well border-card-edge rounded-container overflow-hidden border text-sm">
-          {record.fields?.map((field) => (
-            <div
-              key={field.id}
-              className="flex justify-between gap-3 border-b px-3 py-2 last:border-b-0"
-            >
-              <dt className="text-muted-foreground">{field.label}</dt>
-              <dd
-                className="min-w-0 text-right text-sm break-words whitespace-pre-wrap"
-                dir="auto"
+        {record.fields?.length ? (
+          <dl className="bg-muted shadow-well border-card-edge rounded-container overflow-hidden border text-sm">
+            {record.fields.map((field) => (
+              <div
+                key={field.id}
+                className="grid grid-cols-[112px_minmax(0,1fr)] items-baseline gap-x-3 border-b px-3 py-1 last:border-b-0 xl:min-h-8"
               >
-                {field.displayValue}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <section className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold">Mentioned in</h4>
+                <dt className="text-muted-foreground text-xs">{field.label}</dt>
+                <dd
+                  className="min-w-0 text-left text-sm break-words whitespace-pre-wrap"
+                  dir="auto"
+                >
+                  {field.displayValue}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <section className="flex flex-col gap-1">
+          <h4 className="text-muted-foreground text-xs font-semibold">
+            Mentioned in
+          </h4>
           {mentions.length ? (
-            <ul aria-label="Mentioned in" className="flex flex-col gap-1">
+            <ul aria-label="Mentioned in" className="flex flex-col">
               {mentions.map((mention) => (
-                <li key={mention.messageId}>
+                <li
+                  key={mention.messageId}
+                  className="border-b last:border-b-0"
+                >
                   <button
                     type="button"
                     onClick={() => onJump(mention.messageId)}
-                    className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full flex-col gap-1 rounded-[var(--radius)] px-2 py-2 text-left outline-none focus-visible:outline-2"
+                    className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full flex-col justify-center gap-0 px-2 py-1 text-left outline-none focus-visible:outline-2 xl:min-h-10"
                   >
-                    <span className="text-xs font-semibold">
+                    <span className="truncate text-xs font-semibold">
                       {mention.conversationName} · {mention.author}
                     </span>
-                    <span className="text-muted-foreground line-clamp-2 text-xs">
+                    <span className="text-muted-foreground line-clamp-1 text-xs">
                       {mention.text}
                     </span>
                   </button>
@@ -103,7 +108,7 @@ export function RecordPanel({
             </p>
           )}
         </section>
-        <Button asChild>
+        <Button asChild className="self-start">
           <Link href={`/openview?record=${encodeURIComponent(record.id)}`}>
             Open in OpenView
           </Link>

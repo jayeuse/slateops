@@ -1,5 +1,5 @@
 "use client";
-import { useState, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import {
   ArrowLeft,
   Hash,
@@ -26,18 +26,17 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Action } from "../../shared/components/ui";
 import { CommsMenuSections } from "./comms-menu";
 import { FloatingList } from "./floating";
-import { CommsThreadList } from "./thread-list";
 import { ScopeLabel } from "./channel-scope";
 import {
-  messageAuthorId,
   threadMessages,
   type Channel,
   type Message,
+  type Thread,
 } from "../domain/view-model";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import { useCommsClient } from "../state/client-context";
@@ -106,45 +105,115 @@ function AccessChip({
   );
 }
 
-function PinnedList({
-  pinned,
-  people,
-  jumpToMessage,
-  close,
-}: {
-  pinned: Message[];
-  people: { id: string; name: string }[];
-  jumpToMessage: (id: string) => void;
-  close: () => void;
-}) {
+type HeaderPopoversModule = typeof import("./conversation-header-popovers");
+let loadedHeaderPopovers: HeaderPopoversModule | null = null;
+
+function HeaderPopoverLoading({ kind }: { kind: "threads" | "pinned" }) {
   return (
-    <div className="flex flex-col gap-1">
-      {pinned.map((message) => (
+    <div role="status" aria-busy="true" className="flex flex-col">
+      <span className="sr-only">
+        {kind === "threads" ? "Loading threads…" : "Loading pinned messages…"}
+      </span>
+      {[0, 1, 2].map((index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="flex min-h-11 items-center gap-3 border-b px-2 last:border-b-0 xl:min-h-10"
+        >
+          <Skeleton className="size-4 shrink-0" />
+          <Skeleton className="h-4 flex-1" />
+          <Skeleton className="h-3 w-16 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function HeaderPopoverBody(
+  props:
+    | {
+        kind: "threads";
+        threads: Thread[];
+        allMessages: Message[];
+        filter: "active" | "inactive";
+        onFilterChange: (filter: "active" | "inactive") => void;
+        onSelect: (threadId: string) => void;
+        close: (returnFocus?: boolean) => void;
+      }
+    | {
+        kind: "pinned";
+        pinned: Message[];
+        people: { id: string; name: string }[];
+        jumpToMessage: (id: string) => void;
+        close: (returnFocus?: boolean) => void;
+      },
+) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<
+    | { status: "loading" }
+    | { status: "error" }
+    | { status: "ready"; mod: HeaderPopoversModule }
+  >(() =>
+    loadedHeaderPopovers
+      ? { status: "ready", mod: loadedHeaderPopovers }
+      : { status: "loading" },
+  );
+  useEffect(() => {
+    if (loadedHeaderPopovers) return;
+    let cancelled = false;
+    import("./conversation-header-popovers")
+      .then((mod) => {
+        loadedHeaderPopovers = mod;
+        if (!cancelled) setState({ status: "ready", mod });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+  // The code can arrive for another popover before this one starts its own read.
+  const mod = loadedHeaderPopovers ?? (state.status === "ready" && state.mod);
+  if (!mod && state.status !== "error")
+    return <HeaderPopoverLoading kind={props.kind} />;
+  if (!mod)
+    return (
+      <div role="alert" className="flex flex-col items-start gap-2 text-sm">
+        <p className="text-destructive">
+          {props.kind === "threads"
+            ? "Could not load threads. Try again."
+            : "Could not load pinned messages. Try again."}
+        </p>
         <Button
           type="button"
           variant="outline"
-          key={message.id}
-          className="h-auto flex-col items-stretch gap-0 px-2 py-1 text-left whitespace-normal"
           onClick={() => {
-            close();
-            jumpToMessage(message.id);
+            setState({ status: "loading" });
+            setAttempt((value) => value + 1);
           }}
         >
-          <span className="mb-1 block text-xs font-medium">
-            {people.find((person) => person.id === messageAuthorId(message))
-              ?.name ?? message.author}
-          </span>
-          <span className="text-muted-foreground line-clamp-3 text-sm">
-            {message.text}
-          </span>
+          Try again
         </Button>
-      ))}
-      {!pinned.length && (
-        <Empty>
-          <EmptyDescription>No pinned messages yet.</EmptyDescription>
-        </Empty>
-      )}
-    </div>
+      </div>
+    );
+  const { ThreadsPopoverBody, PinnedMessagesBody } = mod;
+  return props.kind === "threads" ? (
+    <ThreadsPopoverBody
+      threads={props.threads}
+      allMessages={props.allMessages}
+      filter={props.filter}
+      onFilterChange={props.onFilterChange}
+      onSelect={props.onSelect}
+      close={props.close}
+    />
+  ) : (
+    <PinnedMessagesBody
+      pinned={props.pinned}
+      people={props.people}
+      jumpToMessage={props.jumpToMessage}
+      close={props.close}
+    />
   );
 }
 
@@ -183,6 +252,7 @@ export function ConversationHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const [threadsOpen, setThreadsOpen] = useState(false);
+  const [dialogReturning, setDialogReturning] = useState(true);
   const [threadFilter, setThreadFilter] = useState<"active" | "inactive">(
     "active",
   );
@@ -205,29 +275,32 @@ export function ConversationHeader({
   const openChannel = (opener: HTMLElement) => {
     if (channel) dialogs.setEditor({ kind: "channel", value: channel, opener });
   };
-  const renderThreads = (close: () => void) => (
-    <CommsThreadList
-      items={channelThreads.map((thread) => ({
-        id: thread.id,
-        title:
-          allMessages.find((message) => message.id === thread.messageId)
-            ?.text ?? "",
-        inactive: thread.resolved,
-        metadata: (
-          <>
-            {thread.replyCount ?? thread.replies.length} replies ·{" "}
-            {thread.resolved ? "Resolved" : "Active"}
-          </>
-        ),
-      }))}
+  const closePinnedDialog = (returnFocus = true) => {
+    setDialogReturning(returnFocus);
+    setPinnedOpen(false);
+  };
+  const closeThreadsDialog = (returnFocus = true) => {
+    setDialogReturning(returnFocus);
+    setThreadsOpen(false);
+  };
+  const renderThreads = (close: (returnFocus?: boolean) => void) => (
+    <HeaderPopoverBody
+      kind="threads"
+      threads={channelThreads}
+      allMessages={allMessages}
       filter={threadFilter}
       onFilterChange={setThreadFilter}
-      onSelect={(item) => {
-        close();
-        navigation.setThreadId(item.id);
-      }}
-      emptyDescription={`No ${threadFilter} threads in this conversation.`}
-      filterClassName="mb-3"
+      onSelect={(id) => navigation.setThreadId(id)}
+      close={close}
+    />
+  );
+  const renderPinned = (close: (returnFocus?: boolean) => void) => (
+    <HeaderPopoverBody
+      kind="pinned"
+      pinned={pinned}
+      people={people}
+      jumpToMessage={jumpToMessage}
+      close={close}
     />
   );
   return (
@@ -284,14 +357,7 @@ export function ConversationHeader({
             text="Pinned"
             icon={<Pin className="size-4" />}
           >
-            {(close) => (
-              <PinnedList
-                pinned={pinned}
-                people={people}
-                jumpToMessage={jumpToMessage}
-                close={close}
-              />
-            )}
+            {(close) => renderPinned(close)}
           </FloatingList>
           <Button
             type="button"
@@ -363,6 +429,7 @@ export function ConversationHeader({
             )}
             <DropdownMenuItem
               onClick={() => {
+                setDialogReturning(true);
                 setMenuOpen(false);
                 setThreadsOpen(true);
               }}
@@ -372,6 +439,7 @@ export function ConversationHeader({
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
+                setDialogReturning(true);
                 setMenuOpen(false);
                 setPinnedOpen(true);
               }}
@@ -429,35 +497,48 @@ export function ConversationHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      <Dialog open={pinnedOpen} onOpenChange={setPinnedOpen}>
+      <Dialog
+        open={pinnedOpen}
+        onOpenChange={(next) => {
+          if (next) setDialogReturning(true);
+          setPinnedOpen(next);
+        }}
+      >
         <DialogContent
-          finalFocus={() => conversationMenuRef.current ?? false}
+          finalFocus={() =>
+            dialogReturning ? (conversationMenuRef.current ?? false) : false
+          }
           className="slim-ui rounded-overlay max-w-md p-4"
         >
-          <DialogTitle className="text-sm font-semibold">
+          <DialogTitle className="mb-3 text-sm font-semibold">
             Pinned messages
           </DialogTitle>
           <DialogDescription className="sr-only">
             Messages pinned in this conversation.
           </DialogDescription>
-          <PinnedList
-            pinned={pinned}
-            people={people}
-            jumpToMessage={jumpToMessage}
-            close={() => setPinnedOpen(false)}
-          />
+          {renderPinned(closePinnedDialog)}
         </DialogContent>
       </Dialog>
-      <Dialog open={threadsOpen} onOpenChange={setThreadsOpen}>
+      <Dialog
+        open={threadsOpen}
+        onOpenChange={(next) => {
+          if (next) setDialogReturning(true);
+          setThreadsOpen(next);
+        }}
+      >
         <DialogContent
-          finalFocus={() => conversationMenuRef.current ?? false}
+          finalFocus={() =>
+            dialogReturning ? (conversationMenuRef.current ?? false) : false
+          }
           className="slim-ui rounded-overlay max-w-md p-4"
         >
-          <DialogTitle className="text-sm font-semibold">Threads</DialogTitle>
+          <DialogTitle className="mb-3 text-sm font-semibold">
+            Threads
+          </DialogTitle>
           <DialogDescription className="sr-only">
             Threads in this conversation.
           </DialogDescription>
-          {renderThreads(() => setThreadsOpen(false))}
+          {renderThreads(closeThreadsDialog)}
         </DialogContent>
       </Dialog>
     </>

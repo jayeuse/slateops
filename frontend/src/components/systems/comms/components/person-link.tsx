@@ -21,6 +21,7 @@ export function PersonLink({
   // Only live DTO identities may reach the authorized core profile boundary.
   return scope ? (
     <PersonCardPopover
+      variant="comms"
       personId={props.person.id}
       label={props.person.name}
       decoration="none"
