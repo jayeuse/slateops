@@ -316,6 +316,27 @@ test("Organization full null profile remains an editable full response", async (
   ]);
 });
 
+test("the Organization preview puts no block inside a paragraph or a heading while it loads", async ({
+  page,
+}) => {
+  const api = await installProfile(page);
+  const hold = heldResponse();
+  api.onGet = async (route) => {
+    hold.enter();
+    await hold.released;
+    await route.fulfill({ json: api.workspace });
+  };
+  await page.goto("/manage?view=organization");
+  await hold.entered;
+  const preview = page.getByRole("region", { name: "Preview", exact: true });
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("p div, h3 div")).toHaveCount(0);
+  hold.release();
+  await expect(
+    preview.getByRole("heading", { name: "Profile organization" }),
+  ).toBeVisible();
+});
+
 // The partial and wrong-typed contact replies are rows of
 // isolated/shell/organization-api.spec.ts.
 test("Organization malformed contact guest shape for admin is unavailable rather than a writable guest", async ({
