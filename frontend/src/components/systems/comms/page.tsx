@@ -213,7 +213,9 @@ function CommsScreen({
         document.querySelector('[role="dialog"], [role="alertdialog"]')
       )
         return;
-      if (isSearchWorkspaceKey(event)) {
+      // A shortcut that the person chose wins over Find.
+      const action = commsShortcutAction(event, preferences.shortcuts);
+      if (!action && isSearchWorkspaceKey(event)) {
         event.preventDefault();
         if (document.activeElement !== findInput.current) {
           const active = document.activeElement;
@@ -223,7 +225,6 @@ function CommsScreen({
         runFindFocus(() => findInput.current, true);
         return;
       }
-      const action = commsShortcutAction(event, preferences.shortcuts);
       if (action === "search") {
         event.preventDefault();
         const input = document.querySelector<HTMLInputElement>(
