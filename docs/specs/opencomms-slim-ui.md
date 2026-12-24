@@ -39,7 +39,7 @@ Gated on `keyboardShortcuts === true && !disabled` and inactive when any `[role=
 
 ### Hover actions: keyboard and screen readers
 
-- **List row `...` (`RowEditMenu`):** `opacity-0 pointer-events-none` on desktop at rest, `opacity-100 pointer-events-auto` on `:hover`, `:focus-within`, or open; always visible below 768px / `pointer: coarse`. Never `display: none` or `aria-hidden` (Tab reaches it; reads `"Channel/Conversation/Category actions: <name>"`). Hides unread badge/note underneath on desktop. `Shift+F10`/`ContextMenu` opens it and returns focus to trigger.
+- **List row `...` (`RowEditMenu`):** `opacity-0 pointer-events-none` on desktop at rest, `opacity-100 pointer-events-auto` on `:hover`, `:focus-within`, or open; always visible below 768px / `pointer: coarse`. Never `display: none` or `aria-hidden` (Tab reaches it; reads `"Channel/Conversation/Category actions: <name>"`). Hides unread badge/note underneath on desktop. `Shift+F10`/`ContextMenu` opens it and returns focus to the button.
 - **Message hover bar (`MessageMenu`):** desktop `role="group" aria-label="Message actions"` holds `Add reaction`, `Reply`, and `Message actions: <label>`. `opacity-0 pointer-events-none` at rest; shown on `:hover`, `:focus-within`, or open popup; Tab reaches allowed actions (`Add reaction`/`Reply` render only when `mutable` and permitted). Hidden below 640px where 44px `Message actions: <label>` stays visible. `Shift+F10`/`ContextMenu` restores focus to `<article>`.
 - **Grouped hover time:** left-gutter `<time>` shows on `:hover`/`:focus-within`, `aria-hidden="true"` (`<article>` `aria-label` carries author and time).
 
@@ -122,7 +122,7 @@ Measure cold gzip on `main` before PR 13 and on every PR 13–19. Never raise `c
   4. **N9-15.4:** One-line files download on click; one-line record cards open Record pane and `Open in OpenView`.
   5. **N9-15.5:** Composer grows 32px->140px with `"Enter to send"` tooltip; 32px Record/Schedule strips with `X`; Schedule sets `Schedule message`; threads/phones use `+`.
   6. **N9-15.6:** DM block strip, pinned bar, `Jump to latest`, message edit, link previews, slow mode, refusals, drafts, typing, mentions, uploads pass slim.
-- **Existing tests to update:** `Details` (5 places: `T/comms-accessibility.spec.ts` 193, `T/comms-phase-a-finish.spec.ts` 509, `T/comms-search.spec.ts` 497/499, `T/comms-settings.spec.ts` 463 -> `Conversation menu`); `Search messages` header trigger (`textbox`->`button`, 6 places: `T/comms-accessibility.spec.ts` 120/199, `T/comms-search.spec.ts` 9/351/432/501).
+- **Existing tests to update:** `Details` (5 places: `T/comms-accessibility.spec.ts` 193, `T/comms-phase-a-finish.spec.ts` 509, `T/comms-search.spec.ts` 497/499, `T/comms-settings.spec.ts` 463 -> `Conversation menu`); `Search messages` header button (`textbox`->`button`, 6 places: `T/comms-accessibility.spec.ts` 120/199, `T/comms-search.spec.ts` 9/351/432/501).
 - **New tests first:** `T/comms-timeline.spec.ts` (hover bar Tab access, 1-line file/record); `T/comms-composer.spec.ts` (1-line->140px, Send tooltip, 32px strips, thread `+`); `T/comms-accessibility.spec.ts` (`Alt+F` focus return 1440/390, header labels 1440 vs 1024).
 - **Docs:** `DESIGN.md` ("OpenComms conversation").
 
