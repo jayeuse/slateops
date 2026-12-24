@@ -75,6 +75,8 @@ class QueryFilter(FieldReference):
             allowed |= {"contains", "prefix", "suffix"}
         elif self.expected_type == FieldType.SELECT:
             allowed |= {"contains", "in"}
+        elif self.expected_type == FieldType.USER:
+            allowed.add("in")
         elif self.expected_type in {
             FieldType.NUMBER,
             FieldType.DECIMAL,

@@ -437,6 +437,21 @@ def test_filtered_empty_page_preserves_exact_total(query_db, value, total):
 @pytest.mark.parametrize(
     ("kind", "values", "operator", "value", "expected"),
     [
+        (
+            "user",
+            [
+                "0192f0c4-0000-7000-8000-000000000001",
+                "0192f0c4-0000-7000-8000-000000000002",
+                "0192f0c4-0000-7000-8000-000000000003",
+                None,
+            ],
+            "in",
+            [
+                "0192f0c4-0000-7000-8000-000000000001",
+                "0192f0c4-0000-7000-8000-000000000003",
+            ],
+            [0, 2],
+        ),
         ("text", ["Abc", "bcd", "abc"], "prefix", "a", [0, 2]),
         ("text", ["Abc", "bcd", "abc"], "eq", "abc", [2]),
         ("select", ["a", "b", None], "in", ["b"], [1]),
