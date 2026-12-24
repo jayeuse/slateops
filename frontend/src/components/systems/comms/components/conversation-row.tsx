@@ -29,7 +29,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
       <Badge
         variant="secondary"
         aria-label={`${countLabel(row.mention_count)} ${row.mention_count === 1 ? "mention" : "mentions"}`}
-        className="bg-accent ml-auto md:group-focus-within:invisible md:group-hover:invisible"
+        className="bg-accent ml-auto group-data-[menu-open=true]:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible"
       >
         {countLabel(row.mention_count)}
       </Badge>
@@ -39,7 +39,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
     <Badge
       variant="secondary"
       aria-label={`${countLabel(row.unread_count)} unread`}
-      className="bg-accent ml-auto md:group-focus-within:invisible md:group-hover:invisible"
+      className="bg-accent ml-auto group-data-[menu-open=true]:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible"
     >
       {countLabel(row.unread_count)}
     </Badge>
@@ -139,6 +139,7 @@ export function ConversationRow({
                 {
                   label: "Move to another category…",
                   disabled: categories.length < 2,
+                  opensDialog: true,
                   onSelect: (opener: HTMLElement) =>
                     dialogs.setEditor({
                       kind: "channel" as const,
@@ -164,6 +165,7 @@ export function ConversationRow({
           channel && manage
             ? {
                 label: channel.archived ? "Restore channel" : "Archive channel",
+                opensDialog: !channel.archived,
                 onSelect: (opener: HTMLElement) => {
                   if (channel.archived) void setChannelArchived(channel, false);
                   else
@@ -194,13 +196,13 @@ export function ConversationRow({
           <Icon className="text-muted-foreground size-4 shrink-0" />
           <span className="truncate">{row.name}</span>
           {row.muted && (
-            <span className="text-muted-foreground text-xs md:group-focus-within:invisible md:group-hover:invisible">
+            <span className="text-muted-foreground text-xs group-data-[menu-open=true]:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible">
               Muted
             </span>
           )}
           <ConversationCounts row={row} />
           {channel?.archived && (
-            <span className="text-muted-foreground ml-auto text-xs md:group-focus-within:invisible md:group-hover:invisible">
+            <span className="text-muted-foreground ml-auto text-xs group-data-[menu-open=true]:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible">
               Archived
             </span>
           )}

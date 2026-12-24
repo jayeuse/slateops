@@ -187,9 +187,7 @@ export function useCommsRead<T>(
         ? ("loading" as const)
         : ("ready" as const),
     refreshing: result.isFetching && !result.isPending,
-    reload: () => {
-      void result.refetch();
-    },
+    reload: () => result.refetch(),
   };
 }
 export function isCommsReadRefusal(error: unknown): boolean {

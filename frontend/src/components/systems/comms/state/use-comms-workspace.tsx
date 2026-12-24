@@ -272,14 +272,17 @@ export function useCommsWorkspace() {
       authors,
     ],
   );
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshing =
+    read.refreshing ||
+    threadRead.refreshing ||
+    recordRead.refreshing ||
+    details.refreshing;
   const resource = {
     ...read,
     data: projected,
-    refreshing:
-      read.refreshing ||
-      threadRead.refreshing ||
-      recordRead.refreshing ||
-      details.refreshing,
+    refreshing,
+    manualRefreshing,
     // A failed thread or record read keeps the frame and offers Try again.
     error: read.error || threadRead.error || recordRead.error,
     // The reference of the read whose words show (D1.6).
@@ -289,9 +292,9 @@ export function useCommsWorkspace() {
         ? threadRead.reference
         : recordRead.reference,
     reload: () => {
-      read.reload();
-      threadRead.reload();
-      recordRead.reload();
+      setManualRefreshing(true);
+      const pending = [read.reload(), threadRead.reload(), recordRead.reload()];
+      void Promise.allSettled(pending).then(() => setManualRefreshing(false));
     },
   };
   useLayoutEffect(() => {
