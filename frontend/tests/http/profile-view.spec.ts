@@ -699,6 +699,23 @@ test("without an organization your own profile comes from the account, with no r
   expect(api.forbiddenReads).toEqual([]);
 });
 
+test("without an organization the created date follows your own timezone and date format", async ({
+  page,
+}) => {
+  const api = await installProfileApi(page, { role: null });
+  Object.assign(api.appearance, {
+    timezone: "America/Los_Angeles",
+    date_format: "dmy",
+  });
+  await page.goto("/profile");
+  await expect(
+    page
+      .getByRole("region", { name: "Details", exact: true })
+      .getByRole("definition")
+      .last(),
+  ).toHaveText("30/09/2026");
+});
+
 test("a name saved in Account settings shows on your profile at once", async ({
   page,
 }) => {
