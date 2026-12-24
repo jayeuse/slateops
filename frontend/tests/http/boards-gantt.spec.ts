@@ -1086,3 +1086,39 @@ test("a board whose cards have no dates says so as text, and a writer adds dates
   });
   await expect(sheet.getByLabel("Start", { exact: true })).toBeFocused();
 });
+
+test("the Gantt dialog requires a date when Calendar sync is checked", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, { level: "write", cards: [] });
+  await page.goto(ganttHref());
+  await page
+    .getByRole("button", { name: "New item", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New item", exact: true });
+  await dialog.getByLabel("Title", { exact: true }).fill("Milestone review");
+  const sync = dialog.getByRole("group", { name: "Sync to other" });
+  await sync.getByText("Calendar", { exact: true }).click();
+  await expect(sync.getByRole("checkbox", { name: "Calendar" })).toBeChecked();
+  const add = dialog.getByRole("button", { name: "Add item", exact: true });
+  await expect(add).toHaveAccessibleDescription(
+    "Add a start or due date before syncing to Calendar.",
+  );
+  await dialog.getByLabel("Start", { exact: true }).fill("2026-09-14");
+  await add.click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "objective",
+      title: "Milestone review",
+      in_kanban: false,
+      in_gantt: true,
+      in_calendar: true,
+      start_on: "2026-09-14",
+    },
+  });
+});

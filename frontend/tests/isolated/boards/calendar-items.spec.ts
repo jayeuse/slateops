@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { BoardEventOccurrencePage } from "../../../src/components/systems/boards/adapters/board-events-api";
 import {
+  calendarCardItems,
   calendarEmptyStatus,
   calendarFilterEmpty,
   compactTime,
@@ -242,6 +243,154 @@ test("a due card shows its title, a locked record card shows no name", () => {
     ["Update the price list", "2026-11-02", "due"],
     ["No access to this record", "2026-11-03", "due"],
     ["Q-24118 Cebu", "2026-11-04", "due"],
+  ]);
+});
+
+test("synced calendar cards render once as all-day board items and hide locked record titles", () => {
+  const base = {
+    boardId,
+    stageId: null,
+    rank: null,
+    inKanban: false,
+    inGantt: false,
+    inCalendar: true,
+    assigneeId: null,
+    labelIds: [],
+    checklist: { done: 0, total: 0 },
+    archivedAt: null,
+    revision: 1,
+    createdAt: "2026-10-01T00:00:00Z",
+    updatedAt: "2026-10-01T00:00:00Z",
+  };
+  const items = calendarCardItems(
+    [
+      {
+        ...base,
+        id: "c-span",
+        kind: "objective",
+        title: "Booth build",
+        startOn: "2026-11-02",
+        dueOn: "2026-11-04",
+        record: null,
+      },
+      {
+        ...base,
+        id: "c-start",
+        kind: "objective",
+        title: "Kickoff",
+        startOn: "2026-11-05",
+        dueOn: null,
+        record: null,
+      },
+      {
+        ...base,
+        id: "c-due",
+        kind: "objective",
+        title: "Submit invoice",
+        startOn: null,
+        dueOn: "2026-11-06",
+        record: null,
+      },
+      {
+        ...base,
+        id: "c-locked",
+        kind: "record",
+        title: null,
+        startOn: null,
+        dueOn: "2026-11-07",
+        record: { locked: true },
+      },
+      {
+        ...base,
+        id: "c-record",
+        kind: "record",
+        title: null,
+        startOn: null,
+        dueOn: "2026-11-08",
+        record: {
+          locked: false,
+          recordId: "r",
+          moduleId,
+          moduleName: "Quotes",
+          title: "Q-24118 Cebu",
+          fields: [],
+          status: null,
+        },
+      },
+      {
+        ...base,
+        id: "c-undated",
+        kind: "objective",
+        title: "Undated",
+        startOn: null,
+        dueOn: null,
+        record: null,
+      },
+    ],
+    `board:${boardId}`,
+  );
+  expect(
+    items.map((item) => [
+      item.key,
+      item.kind,
+      item.allDay,
+      item.title,
+      item.startDate,
+      item.endDate,
+      item.authorId,
+      item.target,
+    ]),
+  ).toEqual([
+    [
+      "card:c-span",
+      "event",
+      true,
+      "Booth build",
+      "2026-11-02",
+      "2026-11-04",
+      null,
+      { kind: "card", cardId: "c-span" },
+    ],
+    [
+      "card:c-start",
+      "event",
+      true,
+      "Kickoff",
+      "2026-11-05",
+      "2026-11-05",
+      null,
+      { kind: "card", cardId: "c-start" },
+    ],
+    [
+      "card:c-due",
+      "event",
+      true,
+      "Submit invoice",
+      "2026-11-06",
+      "2026-11-06",
+      null,
+      { kind: "card", cardId: "c-due" },
+    ],
+    [
+      "card:c-locked",
+      "event",
+      true,
+      "No access to this record",
+      "2026-11-07",
+      "2026-11-07",
+      null,
+      { kind: "card", cardId: "c-locked" },
+    ],
+    [
+      "card:c-record",
+      "event",
+      true,
+      "Q-24118 Cebu",
+      "2026-11-08",
+      "2026-11-08",
+      null,
+      { kind: "card", cardId: "c-record" },
+    ],
   ]);
 });
 

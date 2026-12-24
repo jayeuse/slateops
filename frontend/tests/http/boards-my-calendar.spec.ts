@@ -1,14 +1,17 @@
 import { expect, test, type Page } from "./helpers/test";
 import { installOpenViewEventSource } from "./helpers/openview-event-source";
 import {
+  fleetBoard,
   fleetBoardId,
   forkliftEventId,
   installMyCalendarApi,
   inventoryBoardId,
   myCalendarHref,
+  myDueCard,
   ordersModuleId,
   ordersSourceId,
   reviewEventId,
+  salesBoard,
   salesBoardId,
   salesDepartmentId,
   townHallEventId,
@@ -375,4 +378,115 @@ test("the toolbar keeps one row at 1280 in Week while a board is not loaded", as
   await expect(toolbar).toContainText("Nov");
   // One row (BR16): the 32px controls with no second line.
   expect((await toolbar.boundingBox())?.height ?? 0).toBeLessThanOrEqual(40);
+});
+
+test("a synced card shows once on its board row, never under My cards · Due, and locked cards hide their title", async ({
+  page,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000f21";
+  const lockedSyncedId = "00000000-0000-4000-8000-000000000f22";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installMyCalendarApi(page, {
+    calendarCards: [
+      myDueCard(salesBoard, syncedId, {
+        title: "Quarter launch",
+        start_on: "2026-11-19",
+        due_on: "2026-11-19",
+        in_calendar: true,
+      }),
+      myDueCard(fleetBoard, lockedSyncedId, {
+        kind: "record",
+        title: null,
+        due_on: "2026-11-19",
+        in_calendar: true,
+        record: { locked: true },
+      }),
+    ],
+  });
+  await page.goto(myCalendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const launch = month.getByRole("button", {
+    name: "Quarter launch, Sales, Thu, Nov 19, all day",
+    exact: true,
+  });
+  await expect(launch).toBeVisible();
+  await expect(month.getByText("Quarter launch")).toHaveCount(1);
+  await expect(
+    month.getByRole("button", { name: /Due: Quarter launch/ }),
+  ).toHaveCount(0);
+  const locked = month.getByRole("button", {
+    name: "No access to this record, Fleet Reliability, Thu, Nov 19, all day",
+    exact: true,
+  });
+  await expect(locked).toBeVisible();
+  await locked.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(api.calendarCardReads).toEqual([
+    "?from=2026-11-01&to=2026-11-30&limit=100&offset=0",
+  ]);
+  // Hiding My cards · Due leaves the synced card visible under Sales.
+  const rail = page.getByRole("complementary", { name: "Calendars" });
+  await rail.getByRole("checkbox", { name: "My cards · Due" }).uncheck();
+  await expect(launch).toBeVisible();
+});
+
+test("editing a synced card on My calendar updates a second browser live", async ({
+  page,
+  browser,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000f23";
+  const sharedCards = [
+    myDueCard(salesBoard, syncedId, {
+      title: "Renew contract",
+      due_on: "2026-11-19",
+      in_calendar: true,
+    }),
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installMyCalendarApi(page, { cards: sharedCards });
+
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  try {
+    await otherPage.setViewportSize({ width: 390, height: 844 });
+    await installOpenViewEventSource(otherPage);
+    await installMyCalendarApi(otherPage, { cards: sharedCards });
+    await Promise.all([
+      page.goto(myCalendarHref()),
+      otherPage.goto(myCalendarHref()),
+    ]);
+    await page
+      .getByRole("button", {
+        name: "Renew contract, Sales, Thu, Nov 19, all day",
+        exact: true,
+      })
+      .click();
+    const sheet = page.getByRole("dialog", { name: "Renew contract" });
+    const due = sheet.getByLabel("Due", { exact: true });
+    await due.fill("2026-11-20");
+    await due.press("Enter");
+    await expect.poll(() => sharedCards[0].due_on).toBe("2026-11-20");
+
+    await otherPage.evaluate(
+      (boardId) =>
+        (
+          window as unknown as {
+            __sendOpenViewEvent: (type: string, data: string) => void;
+          }
+        ).__sendOpenViewEvent(
+          "invalidate",
+          JSON.stringify({ entity: "board_cards", board_id: boardId }),
+        ),
+      salesBoardId,
+    );
+    await otherPage.getByRole("button", { name: /^Fri, Nov 20,/ }).click();
+    await expect(
+      otherPage
+        .getByRole("region", { name: "Selected day" })
+        .getByRole("button", { name: /^Renew contract,/ }),
+    ).toBeVisible();
+  } finally {
+    await otherContext.close();
+  }
 });

@@ -74,6 +74,9 @@ def batch_card_dates(
         if item.revision != change.revision:
             results.append(CardDatesStale(card_id=change.card_id))
             continue
+        if item.in_calendar and change.start_on is None and change.due_on is None:
+            results.append(CardDatesForbidden(card_id=change.card_id))
+            continue
         if (item.start_on, item.due_on) != (change.start_on, change.due_on):
             item.start_on, item.due_on = change.start_on, change.due_on
             item.revision += 1

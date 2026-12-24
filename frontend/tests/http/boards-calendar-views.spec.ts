@@ -6,10 +6,12 @@ import {
   answeredHeaders,
   expectAnsweredReference,
 } from "./helpers/test";
+import { installOpenViewEventSource } from "./helpers/openview-event-source";
 import {
   calendarBoardId,
   calendarHref,
   calendarName,
+  dueCard,
   installCalendarApi,
   wireEvent,
   wireOccurrence,
@@ -483,4 +485,233 @@ test("at 1280 a one-day all-day block in Week wraps its title to two lines, as M
     ),
   ).toBe(true);
   expect((await block.boundingBox())!.height).toBeGreaterThan(30);
+});
+
+test("a synced card shows once on the board calendar as an all-day item, never under Cards · Due, at 1440 and 390", async ({
+  page,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000c11";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installCalendarApi(page, {
+    calendarCards: [
+      dueCard(syncedId, "2026-11-20", {
+        title: "Harbor launch",
+        start_on: "2026-11-19",
+        due_on: "2026-11-20",
+        in_calendar: true,
+      }),
+    ],
+  });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const chip = month.getByRole("button", {
+    name: `Harbor launch, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+  await expect(chip).toBeVisible();
+  await expect(month.getByText("Harbor launch")).toHaveCount(1);
+  await expect(
+    month.getByRole("button", { name: /Due: Harbor launch/ }),
+  ).toHaveCount(0);
+  expect(
+    api.cardReads.some((query) => query.includes("exclude_in_calendar=true")),
+  ).toBe(true);
+  expect(api.cardReads.some((query) => query.includes("tab=calendar"))).toBe(
+    true,
+  );
+  // Hiding Cards · Due keeps the synced card visible on the board calendar.
+  const rail = page.getByRole("complementary", { name: "Calendars" });
+  await rail.getByRole("checkbox", { name: "Cards · Due" }).uncheck();
+  await expect(chip).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: /^Thu, Nov 19,/ }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Selected day" })
+      .getByRole("button", { name: /^Harbor launch,/ }),
+  ).toHaveCount(1);
+  expect((await documentScrolls(page)).across).toBe(false);
+});
+
+test("a locked record card synced to Calendar shows locked and never opens a sheet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const lockedSyncedId = "00000000-0000-4000-8000-000000000c12";
+  await installCalendarApi(page, {
+    calendarCards: [
+      dueCard(lockedSyncedId, "2026-11-19", {
+        kind: "record",
+        title: null,
+        in_calendar: true,
+        record: { locked: true },
+      }),
+    ],
+  });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const lockedChip = month.getByRole("button", {
+    name: `No access to this record, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+  await expect(lockedChip).toBeVisible();
+  await lockedChip.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("editing a synced card's date on Calendar refuses clearing the last date and updates a second browser live", async ({
+  page,
+  browser,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000c13";
+  const sharedCards = [
+    dueCard(syncedId, "2026-11-19", {
+      title: "Ship crates",
+      start_on: null,
+      due_on: "2026-11-19",
+      in_kanban: true,
+      in_gantt: true,
+      in_calendar: true,
+    }),
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const api = await installCalendarApi(page, { cards: sharedCards });
+
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  try {
+    await otherPage.setViewportSize({ width: 1440, height: 900 });
+    await installOpenViewEventSource(otherPage);
+    await installCalendarApi(otherPage, { cards: sharedCards });
+    await Promise.all([
+      page.goto(calendarHref()),
+      otherPage.goto(calendarHref()),
+    ]);
+    const month = page.getByRole("region", { name: "November 2026 calendar" });
+    const otherMonth = otherPage.getByRole("region", {
+      name: "November 2026 calendar",
+    });
+    await expect(
+      otherMonth.getByRole("button", {
+        name: `Ship crates, ${calendarName}, Thu, Nov 19, all day`,
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    await month
+      .getByRole("button", {
+        name: `Ship crates, ${calendarName}, Thu, Nov 19, all day`,
+        exact: true,
+      })
+      .click();
+    const sheet = page.getByRole("dialog", { name: "Ship crates" });
+    await expect(sheet).toBeVisible();
+    // Clearing the only date is refused with the plain-word Calendar message.
+    const due = sheet.getByLabel("Due", { exact: true });
+    await due.fill("");
+    await due.press("Enter");
+    await expect(sheet.getByRole("alert")).toContainText(
+      "Remove this item from Calendar before clearing its dates.",
+    );
+
+    await due.fill("2026-11-24");
+    await due.press("Enter");
+    await expect.poll(() => sharedCards[0].due_on).toBe("2026-11-24");
+    await expect(sheet.getByRole("status").first()).toContainText("Due saved.");
+    await sheet.getByRole("button", { name: "Close card" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(
+      month.getByRole("button", {
+        name: `Ship crates, ${calendarName}, Tue, Nov 24, all day`,
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    // The second browser receives the board_cards invalidation and updates live.
+    await otherPage.evaluate(
+      (boardId) =>
+        (
+          window as unknown as {
+            __sendOpenViewEvent: (type: string, data: string) => void;
+          }
+        ).__sendOpenViewEvent(
+          "invalidate",
+          JSON.stringify({ entity: "board_cards", board_id: boardId }),
+        ),
+      calendarBoardId,
+    );
+    await expect(
+      otherMonth.getByRole("button", {
+        name: `Ship crates, ${calendarName}, Tue, Nov 24, all day`,
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(api.cardWrites.at(-1)).toMatchObject({
+      method: "PATCH",
+      body: { due_on: "2026-11-24" },
+    });
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test("removing a synced card from Calendar only keeps it in other tabs, and a refusal keeps the dialog open", async ({
+  page,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000c14";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const api = await installCalendarApi(page, {
+    calendarCards: [
+      dueCard(syncedId, "2026-11-19", {
+        title: "Board card",
+        in_kanban: true,
+        in_gantt: false,
+        in_calendar: true,
+      }),
+    ],
+  });
+  await page.goto(calendarHref(`&card=${syncedId}`));
+  const sheet = page.getByRole("dialog", { name: "Board card" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Calendar, or delete everywhere?",
+  });
+  await expect(dialog.getByText("Keeps this item in Kanban.")).toBeVisible();
+  // First attempt fails with a stale revision; the dialog stays open and shows the error.
+  const targetCard = api.cards.find((card) => card.id === syncedId)!;
+  targetCard.revision += 1;
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Someone changed this card first.",
+  );
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`card=${syncedId}`));
+  // After a live update refreshes the card's revision, Remove succeeds.
+  const readsBefore = api.cardReads.length;
+  await page.evaluate(
+    (boardId) =>
+      (
+        window as unknown as {
+          __sendOpenViewEvent: (type: string, data: string) => void;
+        }
+      ).__sendOpenViewEvent(
+        "invalidate",
+        JSON.stringify({ entity: "board_cards", board_id: boardId }),
+      ),
+    calendarBoardId,
+  );
+  await expect.poll(() => api.cardReads.length).toBeGreaterThan(readsBefore);
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  expect([
+    targetCard.in_calendar,
+    targetCard.in_kanban,
+    targetCard.archived_at,
+  ]).toEqual([false, true, null]);
 });

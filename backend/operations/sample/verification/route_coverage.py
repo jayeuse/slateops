@@ -329,6 +329,7 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         # Kanban, card sheet and calendar routes (controls/board_kanban.py).
         ("GET", "/api/boards/occurrences"),
         ("GET", "/api/boards/{board_id}/people"),
+        ("GET", "/api/boards/cards/calendar"),
         ("GET", "/api/boards/cards/due"),
         ("GET", "/api/boards/{board_id}/stages"),
         ("POST", "/api/boards/{board_id}/stages"),

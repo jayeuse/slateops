@@ -198,7 +198,10 @@ export const ordersSourceWire = {
   position: 0,
 };
 
-function dueCard(
+export const salesBoard = boardShapes[1];
+export const fleetBoard = boardShapes[2];
+
+export function myDueCard(
   board: BoardShape,
   id: string,
   patch: Record<string, unknown> = {},
@@ -206,26 +209,34 @@ function dueCard(
   return {
     id,
     board_id: board.id,
-    stage_id: salesStageId,
-    kind: "objective",
-    title: "Update the Q4 price list",
-    rank: 1,
+    stage_id: salesStageId as string | null,
+    kind: "objective" as "objective" | "record",
+    title: "Update the Q4 price list" as string | null,
+    rank: 1 as number | null,
     in_kanban: true,
     in_gantt: true,
     in_calendar: false,
-    assignee_id: viewerId,
-    start_on: null,
-    due_on: "2026-11-20",
-    label_ids: [],
+    assignee_id: viewerId as string | null,
+    start_on: null as string | null,
+    due_on: "2026-11-20" as string | null,
+    label_ids: [] as string[],
     checklist: { done: 0, total: 0 },
-    archived_at: null,
+    archived_at: null as string | null,
     revision: 1,
     created_at: stamp,
     updated_at: stamp,
-    record: null,
+    record: null as unknown,
     board: mark(board),
     ...patch,
   };
+}
+
+export type MyWireCard = ReturnType<typeof myDueCard>;
+
+function overlapsWindow(card: MyWireCard, from: string, to: string) {
+  const start = card.start_on ?? card.due_on;
+  const end = card.due_on ?? card.start_on;
+  return start !== null && end !== null && start <= to && end >= from;
 }
 
 export type MyCalendarApiOptions = {
@@ -240,6 +251,10 @@ export type MyCalendarApiOptions = {
   statusReads?: number;
   /** Adds a due card in Gantt only, with no stage. */
   ganttOnlyDue?: boolean;
+  /** Optional shared card list for multi-browser tests. */
+  cards?: MyWireCard[];
+  /** Synced cards (`in_calendar: true`) added when `cards` is not provided. */
+  calendarCards?: MyWireCard[];
 };
 
 export async function installMyCalendarApi(
@@ -253,9 +268,30 @@ export async function installMyCalendarApi(
         ? { ...board, level: options.levels.fleet }
         : board,
   );
+  const defaultCards: MyWireCard[] = [
+    myDueCard(sales, priceCardId),
+    myDueCard(fleet, lockedCardId, {
+      kind: "record",
+      title: null,
+      record: { locked: true },
+    }),
+    ...(options.ganttOnlyDue
+      ? [
+          myDueCard(sales, ganttOnlyCardId, {
+            title: "Plan the quarter",
+            stage_id: null,
+            in_kanban: false,
+            in_gantt: true,
+          }),
+        ]
+      : []),
+    ...(options.calendarCards ?? []),
+  ];
   const state = {
     occurrenceReads: [] as string[],
     dueReads: [] as string[],
+    calendarCardReads: [] as string[],
+    cardWrites: [] as { method: string; path: string; body: unknown }[],
     sourceReads: 0,
     recordReads: [] as Record<string, unknown>[],
     sourceDeletes: [] as string[],
@@ -263,6 +299,7 @@ export async function installMyCalendarApi(
     created: null as ReturnType<typeof wireEvent> | null,
     sources: [ordersSourceWire],
     stageReads: 0,
+    cards: options.cards ?? defaultCards,
   };
   await page.route("**/api/**", (route) =>
     isEventStream(route) || isSystemStatusRead(route)
@@ -431,28 +468,46 @@ export async function installMyCalendarApi(
         },
       });
     }
+    if (path === "/api/boards/cards/calendar") {
+      state.calendarCardReads.push(url.search);
+      const from = url.searchParams.get("from") ?? "";
+      const to = url.searchParams.get("to") ?? "";
+      const search = (url.searchParams.get("search") ?? "").toLowerCase();
+      const cards = state.cards.filter((card) => {
+        if (card.archived_at !== null || !card.in_calendar) return false;
+        if (!overlapsWindow(card, from, to)) return false;
+        if (!search) return true;
+        const record = card.record as {
+          locked?: boolean;
+          title?: string;
+        } | null;
+        if (record?.locked) return false;
+        const title = (record?.title ?? card.title ?? "").toLowerCase();
+        return title.includes(search);
+      });
+      return route.fulfill({
+        json: {
+          items: cards,
+          pagination: wirePagination({
+            limit: 100,
+            count: cards.length,
+            total: cards.length,
+          }),
+        },
+      });
+    }
     if (path === "/api/boards/cards/due") {
       state.dueReads.push(url.search);
       const from = url.searchParams.get("from") ?? "";
       const to = url.searchParams.get("to") ?? "";
-      const cards = [
-        dueCard(sales, priceCardId),
-        dueCard(fleet, lockedCardId, {
-          kind: "record",
-          title: null,
-          record: { locked: true },
-        }),
-        ...(options.ganttOnlyDue
-          ? [
-              dueCard(sales, ganttOnlyCardId, {
-                title: "Plan the quarter",
-                stage_id: null,
-                in_kanban: false,
-                in_gantt: true,
-              }),
-            ]
-          : []),
-      ].filter((card) => card.due_on >= from && card.due_on <= to);
+      const cards = state.cards.filter(
+        (card) =>
+          card.archived_at === null &&
+          !card.in_calendar &&
+          card.due_on !== null &&
+          card.due_on >= from &&
+          card.due_on <= to,
+      );
       return route.fulfill({
         json: {
           items: cards,
@@ -512,6 +567,68 @@ export async function installMyCalendarApi(
     if (path.endsWith("/attachments") || path.endsWith("/record-links"))
       return route.fulfill({
         json: { items: [], limit: 20, offset: 0, has_more: false },
+      });
+    const cardMatch = /^\/cards\/([0-9a-f-]{36})(\/archive|\/restore)?$/.exec(
+      path.replace(prefix, ""),
+    );
+    if (cardMatch) {
+      const card = state.cards.find(
+        (entry) => entry.board_id === board.id && entry.id === cardMatch[1],
+      );
+      if (!card)
+        return route.fulfill({
+          status: 404,
+          json: { detail: "Card not found" },
+        });
+      const detail = () => ({
+        ...card,
+        board: undefined,
+        description: null,
+        checklist_items: [],
+      });
+      if (request.method() === "GET") return route.fulfill({ json: detail() });
+      const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.cardWrites.push({ method: request.method(), path, body });
+      if (board.level === "read")
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      if (body.revision !== card.revision)
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: {
+              code: "stale_card_revision",
+              message: "Changed",
+              current_revision: card.revision,
+            },
+          },
+        });
+      if (cardMatch[2] === "/archive") card.archived_at = stamp;
+      else if (cardMatch[2] === "/restore") card.archived_at = null;
+      else {
+        if ("start_on" in body) card.start_on = body.start_on as string | null;
+        if ("due_on" in body) card.due_on = body.due_on as string | null;
+        if (body.in_kanban !== undefined)
+          card.in_kanban = Boolean(body.in_kanban);
+        if (body.in_gantt !== undefined) card.in_gantt = Boolean(body.in_gantt);
+        if (body.in_calendar !== undefined)
+          card.in_calendar = Boolean(body.in_calendar);
+      }
+      card.revision += 1;
+      return route.fulfill({ json: detail() });
+    }
+    if (path === `${prefix}/labels`)
+      return route.fulfill({
+        json: {
+          items: [],
+          pagination: wirePagination({ limit: 100, count: 0, total: 0 }),
+        },
+      });
+    if (path === `${prefix}/people`)
+      return route.fulfill({
+        json: {
+          items: [],
+          pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
+        },
       });
     if (path === `${prefix}/stages`) {
       state.stageReads += 1;

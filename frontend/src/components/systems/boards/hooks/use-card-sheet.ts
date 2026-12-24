@@ -130,6 +130,13 @@ export function useCardSheet({
       const others = cards.filter((card) => card.id !== next.card.id);
       return next.card.archivedAt === null ? [...others, next.card] : others;
     });
+    for (const queryKey of [
+      ["boards", "calendar", "calendar-cards", boardId],
+      ["boards", "calendar", "due-cards", boardId],
+      ["boards", "calendar", "my-calendar-cards"],
+      ["boards", "calendar", "my-due"],
+    ])
+      void client.invalidateQueries({ queryKey });
   };
   const reread = async () => {
     const next = await client.fetchQuery({

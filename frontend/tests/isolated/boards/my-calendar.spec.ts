@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { listCrossBoardOccurrences } from "../../../src/components/systems/boards/adapters/board-my-calendar-api";
-import { listMyDueCards } from "../../../src/components/systems/boards/adapters/board-due-cards-api";
+import {
+  listMyCalendarCards,
+  listMyDueCards,
+} from "../../../src/components/systems/boards/adapters/board-due-cards-api";
 import {
   listMyCalendarSources,
   removeMyCalendarSource,
@@ -241,6 +244,56 @@ test("My cards · Due reads the person's cards in the window, page by page, with
     expect(mock.requests.map(({ input }) => String(input))).toEqual([
       "/api/boards/cards/due?from=2026-10-26&to=2026-12-06&limit=100&offset=0",
       "/api/boards/cards/due?from=2026-10-26&to=2026-12-06&limit=100&offset=100",
+    ]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("My calendar cards reads synced cards in the window, including start-only and locked cards", async () => {
+  const startOnly = dueCard(1, {
+    stage_id: null,
+    rank: null,
+    in_kanban: false,
+    in_gantt: false,
+    in_calendar: true,
+    start_on: "2026-11-05",
+    due_on: null,
+  });
+  const locked = dueCard(2, {
+    kind: "record",
+    title: null,
+    in_calendar: true,
+    record: { locked: true },
+  });
+  const mock = installFetch(() =>
+    Response.json({
+      items: [startOnly, locked],
+      pagination: {
+        limit: 100,
+        offset: 0,
+        count: 2,
+        total: 2,
+        has_more: false,
+        total_is_capped: false,
+      },
+    }),
+  );
+  try {
+    const result = await listMyCalendarCards({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      search: "Launch",
+    });
+    expect(result).toHaveLength(2);
+    expect([result[0].startOn, result[0].dueOn, result[0].inCalendar]).toEqual([
+      "2026-11-05",
+      null,
+      true,
+    ]);
+    expect(result[1].record).toEqual({ locked: true });
+    expect(mock.requests.map(({ input }) => String(input))).toEqual([
+      "/api/boards/cards/calendar?from=2026-11-01&to=2026-11-30&search=Launch&limit=100&offset=0",
     ]);
   } finally {
     mock.restore();

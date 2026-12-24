@@ -37,7 +37,7 @@ export function shownItems(
   const query = options.search.trim().toLocaleLowerCase();
   return filterCalendarItems(items, { ...options, search: "" }).filter(
     (item) =>
-      item.kind === "event" ||
+      item.target.kind === "event" ||
       !query ||
       item.title.toLocaleLowerCase().includes(query),
   );

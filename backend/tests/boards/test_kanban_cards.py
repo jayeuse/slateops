@@ -434,14 +434,126 @@ def test_calendar_sync_needs_a_date_and_leaving_the_last_date_is_refused(
     api = kanban(db, writer)
     refused = api.patch(path, json={"revision": 1, "in_calendar": True})
     assert refused.status_code == 409
-    assert refused.json()["detail"]["code"] == "calendar_date_required"
+    assert refused.json()["detail"] == {
+        "code": "calendar_date_required",
+        "message": "Add a start or due date before syncing to Calendar.",
+    }
     dated = api.patch(path, json={"revision": 1, "due_on": "2026-11-10"})
     assert dated.status_code == 200 and dated.json()["revision"] == 2
     synced = api.patch(path, json={"revision": 2, "in_calendar": True})
     assert synced.status_code == 200 and synced.json()["in_calendar"] is True
     cleared = api.patch(path, json={"revision": 3, "due_on": None})
     assert cleared.status_code == 409
-    assert cleared.json()["detail"]["code"] == "calendar_date_required"
+    assert cleared.json()["detail"] == {
+        "code": "calendar_date_required",
+        "message": "Remove this item from Calendar before clearing its dates.",
+    }
     removed = api.patch(path, json={"revision": 3, "in_calendar": False, "due_on": None})
     assert removed.status_code == 200, removed.text
     assert (removed.json()["in_calendar"], removed.json()["due_on"]) == (False, None)
+
+
+def test_calendar_cards_window_filter_exclude_and_calendar_only_lifecycle(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, todo, _doing, writer, reader, *_ = _world(db)
+    add_objective(
+        db, board, todo, "Start only in window", 1024,
+        start_on=date(2026, 11, 5), in_calendar=True,
+    )
+    add_objective(
+        db, board, todo, "Due only in window", 2048,
+        due_on=date(2026, 11, 20), in_calendar=True,
+    )
+    add_objective(
+        db, board, todo, "Spanning across window", 3072,
+        start_on=date(2026, 10, 20), due_on=date(2026, 12, 5), in_calendar=True,
+    )
+    add_objective(
+        db, board, todo, "Outside window", 4096,
+        start_on=date(2026, 10, 1), due_on=date(2026, 10, 31), in_calendar=True,
+    )
+    add_objective(
+        db, board, todo, "Due only not in calendar", 5120,
+        due_on=date(2026, 11, 15), in_calendar=False,
+    )
+    db.commit()
+    root = f"/api/boards/{board.id}/cards"
+    api = kanban(db, writer)
+    created = api.post(root, json={
+        "kind": "objective", "title": "Created for calendar",
+        "stage_id": str(todo.id), "due_on": "2026-11-12",
+        "in_kanban": True, "in_gantt": False, "in_calendar": True,
+    })
+    assert created.status_code == 201, created.text
+    card_id = created.json()["id"]
+    left = api.patch(f"{root}/{card_id}", json={"revision": 1, "in_kanban": False})
+    assert left.status_code == 200, left.text
+    assert (left.json()["in_kanban"], left.json()["in_gantt"], left.json()["in_calendar"],
+            left.json()["stage_id"], left.json()["rank"]) == (False, False, True, None, None)
+
+    cal = kanban(db, reader).get(root, params={
+        "tab": "calendar", "window_start": "2026-11-01", "window_end": "2026-11-30",
+    })
+    assert cal.status_code == 200, cal.text
+    assert sorted(row["title"] for row in cal.json()["items"]) == [
+        "Created for calendar", "Due only in window",
+        "Spanning across window", "Start only in window",
+    ]
+    due = kanban(db, reader).get(root, params={
+        "due_from": "2026-11-01", "due_to": "2026-11-30", "exclude_in_calendar": "true",
+    })
+    assert due.status_code == 200, due.text
+    assert [row["title"] for row in due.json()["items"]] == ["Due only not in calendar"]
+
+
+def test_batch_dates_refuses_clearing_both_dates_on_a_calendar_card_only(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, todo, _doing, writer, *_ = _world(db)
+    on_calendar = add_objective(
+        db, board, todo, "On calendar", 1024,
+        start_on=date(2026, 11, 2), due_on=date(2026, 11, 4), in_calendar=True,
+    )
+    movable = add_objective(db, board, todo, "Movable", 2048)
+    db.commit()
+    path = f"/api/boards/{board.id}/cards/batch-dates"
+    response = kanban(db, writer).post(path, json={"items": [
+        {"card_id": str(on_calendar.id), "revision": 1, "start_on": None, "due_on": None},
+        {"card_id": str(movable.id), "revision": 1,
+         "start_on": "2026-11-05", "due_on": "2026-11-06"},
+    ]})
+    assert response.status_code == 200, response.text
+    assert response.json() == {"results": [
+        {"status": "forbidden", "card_id": str(on_calendar.id)},
+        {"status": "updated", "card_id": str(movable.id), "revision": 2,
+         "start_on": "2026-11-05", "due_on": "2026-11-06"},
+    ]}
+    db.expire_all()
+    kept = db.get(BoardCard, on_calendar.id)
+    assert kept is not None
+    assert (kept.start_on, kept.due_on, kept.revision) == (
+        date(2026, 11, 2), date(2026, 11, 4), 1,
+    )
+
+
+def test_locked_record_card_refuses_adding_calendar_tab(
+    integration_owner_db: Session,
+) -> None:
+    from tests.boards.kanban_support import add_record_card, record_source
+
+    db = integration_owner_db
+    board, todo, _doing, writer, *_ = _world(db)
+    source = record_source(db)  # writer cannot read this module.
+    locked = add_record_card(
+        db, board, todo, source.record, 1024, due_on=date(2026, 11, 10),
+    )
+    db.commit()
+    refused = kanban(db, writer).patch(
+        f"/api/boards/{board.id}/cards/{locked.id}",
+        json={"revision": 1, "in_calendar": True},
+    )
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["code"] == "record_locked"

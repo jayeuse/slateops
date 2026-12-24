@@ -17,11 +17,16 @@ from tests.boards.kanban_support import add_objective, add_record_card, add_stag
 from tests.boards.support import client, grant, member, project_board
 
 ROOT = "/api/boards/cards/due"
+CALENDAR_ROOT = "/api/boards/cards/calendar"
 NOVEMBER = {"from": "2026-11-01", "to": "2026-11-30"}
 
 
 def _due(db: Session, actor: User, **params: str | int):
     return client(db, actor, due_router).get(ROOT, params={**NOVEMBER, **params})
+
+
+def _calendar(db: Session, actor: User, **params: str | int):
+    return client(db, actor, due_router).get(CALENDAR_ROOT, params={**NOVEMBER, **params})
 
 
 @contextmanager
@@ -190,3 +195,145 @@ def test_the_statement_count_does_not_grow_with_the_number_of_boards(
     assert twenty_four_cards_twelve_boards == two_cards_one_board
     # The membership, the total, the page, the labels and the checklist progress.
     assert twenty_four_cards_twelve_boards == 5
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        {"from": "2026-11-01", "to": "2026-12-13"},  # 43 days
+        {"from": "2026-11-02", "to": "2026-11-01"},  # reversed
+        {"from": "2026-11-01"},  # no end
+    ],
+)
+@pytest.mark.integration
+def test_calendar_cards_window_is_inclusive_and_at_most_42_days(
+    integration_owner_db: Session, window: dict[str, str]
+) -> None:
+    db = integration_owner_db
+    actor = member(db)
+    db.commit()
+    response = client(db, actor, due_router).get(CALENDAR_ROOT, params=window)
+    assert response.status_code == 422
+
+
+@pytest.mark.integration
+def test_calendar_cards_lists_synced_active_cards_across_readable_boards_and_hides_locked_titles(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    me, other = member(db), member(db)
+    first, second = sorted((project_board(db), project_board(db)), key=lambda b: str(b.id))
+    hidden, archived_board = project_board(db), project_board(db)
+    for board in (first, second, archived_board):
+        grant(db, board, [me, other], AccessLevel.READ)
+    grant(db, hidden, [other], AccessLevel.READ)
+    stage_first = add_stage(db, first)
+    add_stage(db, hidden)
+    add_stage(db, archived_board)
+    secret_source = record_source(db)  # me cannot read its module.
+    secret_source.record.data = {
+        **secret_source.record.data,
+        str(secret_source.fields["Title"].id): "Secret dock quote",
+    }
+    readable_source = record_source(db, me)
+
+    # Calendar-only (stage_id=None), assigned to someone else, start-only.
+    db.add(BoardCard(
+        org_id=first.org_id, board_id=first.id, kind="objective", title="Launch prep",
+        assignee_id=other.id, start_on=date(2026, 11, 5),
+        in_kanban=False, in_gantt=False, in_calendar=True,
+    ))
+    add_objective(
+        db, second, add_stage(db, second), "Spanning milestone", 1024,
+        start_on=date(2026, 10, 25), due_on=date(2026, 11, 2), in_calendar=True,
+    )
+    add_objective(
+        db, first, stage_first, "Not synced", 1024,
+        due_on=date(2026, 11, 10), in_calendar=False,
+    )
+    add_objective(
+        db, first, stage_first, "Outside window", 2048,
+        due_on=date(2026, 12, 5), in_calendar=True,
+    )
+    add_objective(
+        db, first, stage_first, "Archived synced", 3072,
+        due_on=date(2026, 11, 12), in_calendar=True, archived_at=datetime.now(UTC),
+    )
+    add_objective(
+        db, first, stage_first, "Percent 100% ready", 4096,
+        due_on=date(2026, 11, 14), in_calendar=True,
+    )
+    locked = add_record_card(
+        db, first, stage_first, secret_source.record, 5120,
+        due_on=date(2026, 11, 15), in_calendar=True,
+    )
+    readable = add_record_card(
+        db, second, add_stage(db, second, "Doing", 1), readable_source.record, 1024,
+        due_on=date(2026, 11, 16), in_calendar=True,
+    )
+    add_objective(
+        db, hidden, add_stage(db, hidden, "Hidden", 1), "Secret board card", 1024,
+        due_on=date(2026, 11, 11), in_calendar=True,
+    )
+    archived_board.status = BoardStatus.ARCHIVED.value
+    add_objective(
+        db, archived_board, add_stage(db, archived_board, "Old", 1), "Archived board card", 1024,
+        due_on=date(2026, 11, 11), in_calendar=True,
+    )
+    db.commit()
+
+    response = _calendar(db, me)
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "private, no-store"
+    items = response.json()["items"]
+    assert [(item["title"], item["start_on"], item["due_on"]) for item in items] == [
+        ("Spanning milestone", "2026-10-25", "2026-11-02"),
+        ("Launch prep", "2026-11-05", None),
+        ("Percent 100% ready", None, "2026-11-14"),
+        (None, None, "2026-11-15"),
+        (None, None, "2026-11-16"),
+    ]
+    locked_row = next(item for item in items if item["id"] == str(locked.id))
+    assert locked_row["record"] == {"locked": True}
+    assert "Secret dock quote" not in response.text
+    readable_row = next(item for item in items if item["id"] == str(readable.id))
+    assert readable_row["record"]["title"] == "Harbor crane quote"
+
+    # Searching a locked record's title does not match the locked card.
+    assert _calendar(db, me, search="Secret dock").json()["items"] == []
+    searched = _calendar(db, me, search="Harbor crane")
+    assert [item["id"] for item in searched.json()["items"]] == [str(readable.id)]
+    # Escapes LIKE wildcards.
+    wild = _calendar(db, me, search="100%")
+    assert [item["title"] for item in wild.json()["items"]] == ["Percent 100% ready"]
+
+    # None of the in_calendar cards appear in /cards/due.
+    due_ids = {item["id"] for item in _due(db, me).json()["items"]}
+    assert due_ids.isdisjoint({item["id"] for item in items})
+
+
+@pytest.mark.integration
+def test_calendar_cards_statement_count_does_not_grow_with_the_number_of_boards(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    me = member(db)
+    for index in range(12):
+        board = project_board(db)
+        grant(db, board, [me], AccessLevel.READ)
+        stage = add_stage(db, board)
+        for day in (3, 17):
+            add_objective(
+                db, board, stage, f"Cal {index}-{day}", day * 1024,
+                due_on=date(2026, 11, day), in_calendar=True,
+            )
+    db.commit()
+
+    def count(limit: int) -> int:
+        with _statements(db) as executed:
+            response = _calendar(db, me, limit=limit)
+        assert response.status_code == 200, response.text
+        return len(executed)
+
+    count(2)
+    assert count(24) == count(2) == 5

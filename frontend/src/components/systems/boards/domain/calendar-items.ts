@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { BoardEventOccurrencePage } from "../adapters/board-events-api";
 import type { DueCard } from "../adapters/board-due-cards-api";
+import type { KanbanCard } from "../adapters/board-kanban-schemas";
 import { openViewRecordTitle } from "../../openview/domain/record-display";
 import { formatWorkspaceClockTime } from "@/lib/date-time-display";
 import type { WorkspaceRegion } from "@/lib/date-time-display";
@@ -206,6 +207,40 @@ export function dueCardItems(
     authorId: null,
     target: { kind: "card", cardId: card.id },
   }));
+}
+
+export function calendarCardTitle(card: KanbanCard): string {
+  if (card.record?.locked) return LOCKED_CARD_TITLE;
+  if (card.record) return card.record.title;
+  return card.title ?? "Untitled card";
+}
+
+export function calendarCardItems(
+  cards: readonly KanbanCard[],
+  calendarId: string,
+): CalendarItem[] {
+  return cards.flatMap((card) => {
+    const startDate = card.startOn ?? card.dueOn;
+    const endDate = card.dueOn ?? card.startOn;
+    if (!startDate || !endDate) return [];
+    return [
+      {
+        key: `card:${card.id}`,
+        calendarId,
+        kind: "event",
+        title: calendarCardTitle(card),
+        startDate,
+        endDate,
+        allDay: true,
+        startMinute: null,
+        endMinute: null,
+        location: "",
+        repeat: "none",
+        authorId: null,
+        target: { kind: "card", cardId: card.id },
+      },
+    ];
+  });
 }
 
 /** Hidden calendars, Created by me, and the search apply in the browser. */

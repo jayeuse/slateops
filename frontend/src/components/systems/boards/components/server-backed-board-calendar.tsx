@@ -10,6 +10,7 @@ import {
   authMeOptions,
   invalidatesRecords,
 } from "../../openview/adapters/openview-queries";
+import { personCardOptions } from "@/components/profile/adapters/profile-queries";
 import { encodeTemporaryDefinition } from "../../openview/domain/temporary-view";
 import { moduleHref } from "@/components/department-navigation-model";
 import { departmentTone } from "@/lib/sandbox/department-tone";
@@ -39,6 +40,12 @@ import {
   type CalendarSource,
 } from "../adapters/board-calendar-sources-api";
 import type { DueCard } from "../adapters/board-due-cards-api";
+import {
+  kanbanKeys,
+  kanbanLabelsOptions,
+  kanbanStagesOptions,
+} from "../adapters/board-kanban-queries";
+import type { CardSheet, KanbanCard } from "../adapters/board-kanban-schemas";
 import type { WorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import {
   getMyBoardAccess,
@@ -55,6 +62,7 @@ import {
   type CalendarItem,
   type CalendarTone,
 } from "../domain/calendar-items";
+import { cardName, cardTabs } from "../domain/kanban";
 import {
   browserStorage,
   hiddenCalendarsKey,
@@ -72,6 +80,7 @@ import {
 import { useBoardEventEditor } from "../hooks/use-board-event-editor";
 import { useCalendarPeriod } from "../hooks/use-calendar-period";
 import { useBoardEventLifecycle } from "../hooks/use-board-event-lifecycle";
+import { useKanbanCommands } from "../hooks/use-kanban-commands";
 import { BoardEmpty } from "./ui";
 import {
   prepareBoardEventLifecycleAction,
@@ -98,6 +107,9 @@ import {
 } from "./board-calendar-rail";
 import { BoardCalendarSourceDialog } from "./board-calendar-source-dialog";
 import { BoardCardDuePopover } from "./board-card-due-popover";
+import { KanbanCardSheet } from "./board-card-sheet";
+import type { KanbanPerson } from "./board-kanban-card";
+import { BoardRemoveItemDialog } from "./board-remove-item-dialog";
 import { BoardEventSheet, type EventSheetState } from "./board-event-sheet";
 import { BoardEventEditorDialog } from "./board-event-editor-dialog";
 import {
@@ -127,6 +139,7 @@ export type BoardCalendarParams = {
   view?: CalendarView | null;
   show?: CalendarShow | null;
   event?: string | null;
+  card?: string | null;
 };
 
 /**
@@ -149,6 +162,8 @@ export function ServerBackedBoardCalendar({
   boardActive = false,
   onDraftStateChange,
   selectedEventId = null,
+  selectedCardId = null,
+  kanbanHref,
   view: requestedView = null,
   show: requestedShow = null,
   onParams,
@@ -172,6 +187,8 @@ export function ServerBackedBoardCalendar({
   onRetryWorkspaceDate: () => void;
   boardActive?: boolean;
   selectedEventId?: string | null;
+  selectedCardId?: string | null;
+  kanbanHref?: Route;
   view?: string | null;
   show?: string | null;
   /** Calendar address changes: they keep drafts, so they skip the guard. */
@@ -227,6 +244,8 @@ export function ServerBackedBoardCalendar({
     card: DueCard;
     anchor: HTMLElement;
   } | null>(null);
+  const [removingCardId, setRemovingCardId] = useState<string | null>(null);
+  const cardCommands = useKanbanCommands(boardId);
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false);
   const [sourceToRemove, setSourceToRemove] = useState<CalendarSource | null>(
     null,
@@ -520,11 +539,60 @@ export function ServerBackedBoardCalendar({
     search: "",
   }).filter(
     (item) =>
-      item.kind === "event" ||
+      item.target.kind === "event" ||
       !query ||
       item.title.toLocaleLowerCase().includes(query),
   );
   const canManageSources = boardActive && currentAccess?.manage === true;
+  const cardSheetOpen = selectedCardId !== null || removingCardId !== null;
+  const stagesRead = useQuery({
+    ...kanbanStagesOptions(boardId),
+    enabled: cardSheetOpen,
+  });
+  const labelsRead = useQuery({
+    ...kanbanLabelsOptions(boardId),
+    enabled: cardSheetOpen,
+  });
+  const selectedCard = selectedCardId
+    ? (data.calendarCards.find((card) => card.id === selectedCardId) ?? null)
+    : null;
+  const assigneeId = selectedCard?.assigneeId ?? null;
+  const viewer =
+    identityQuery.data && identityQuery.data.role
+      ? { id: identityQuery.data.id, role: identityQuery.data.role }
+      : null;
+  const assigneeRead = useQuery({
+    ...personCardOptions(
+      viewer ?? { id: "", role: "member" },
+      assigneeId ?? "",
+    ),
+    enabled: viewer !== null && assigneeId !== null,
+  });
+  const cardPeople = new Map<string, KanbanPerson>();
+  if (
+    assigneeId &&
+    assigneeRead.data &&
+    assigneeRead.data.targetId === assigneeId
+  )
+    cardPeople.set(assigneeId, {
+      name: assigneeRead.data.data.display_name,
+      avatarUrl: assigneeRead.data.data.avatar_url,
+    });
+  const cardStages = stagesRead.data ?? [];
+  const cardLabels = labelsRead.data ?? [];
+  const cardLabelMap = new Map(cardLabels.map((label) => [label.id, label]));
+  const removingCard =
+    removingCardId !== null
+      ? (data.calendarCards.find((card) => card.id === removingCardId) ??
+        queryClient.getQueryData<CardSheet>(
+          kanbanKeys.card(boardId, removingCardId),
+        )?.card ??
+        null)
+      : null;
+  const requestCardArchive = (card: KanbanCard) => {
+    if (cardTabs(card).length > 1) setRemovingCardId(card.id);
+    else void cardCommands.archive(card, cardName(card));
+  };
 
   useEffect(
     () =>
@@ -532,6 +600,9 @@ export function ServerBackedBoardCalendar({
         if (event.type === "resync") {
           void queryClient.invalidateQueries({
             queryKey: boardCalendarKeys.all,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: kanbanKeys.board(boardId),
           });
           return;
         }
@@ -542,20 +613,30 @@ export function ServerBackedBoardCalendar({
           void queryClient.invalidateQueries({
             queryKey: boardCalendarKeys.sources(boardId),
           });
-        // "Cards · Due" follows the board's cards, and their stage names.
+        // Synced cards, "Cards · Due", and any open card sheet follow card and stage changes.
         else if (
           (event.entity === "board_cards" || event.entity === "board_stages") &&
           event.boardId === boardId
-        )
-          void queryClient.invalidateQueries({
-            queryKey: [
-              "boards",
-              "calendar",
-              event.entity === "board_cards" ? "due-cards" : "stage-names",
-              boardId,
-            ],
-          });
-        else if (invalidatesRecords(event.entity))
+        ) {
+          if (event.entity === "board_cards") {
+            void queryClient.invalidateQueries({
+              queryKey: ["boards", "calendar", "due-cards", boardId],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ["boards", "calendar", "calendar-cards", boardId],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: kanbanKeys.board(boardId),
+            });
+          } else {
+            void queryClient.invalidateQueries({
+              queryKey: ["boards", "calendar", "stage-names", boardId],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: kanbanKeys.stages(boardId),
+            });
+          }
+        } else if (invalidatesRecords(event.entity))
           void queryClient.invalidateQueries({
             queryKey: boardCalendarKeys.sourceRecords,
           });
@@ -632,7 +713,7 @@ export function ServerBackedBoardCalendar({
       sheetOpener.current = anchorElement;
       sheetReturn.current = anchorElement;
       setSelectedOccurrence(item.key);
-      onParams({ event: target.eventId });
+      onParams({ card: null, event: target.eventId });
       return;
     }
     if (target.kind === "record") {
@@ -641,6 +722,14 @@ export function ServerBackedBoardCalendar({
         `/openview?section=views&module=${encodeURIComponent(target.moduleId)}&record=${encodeURIComponent(target.recordId)}` as Route;
       const go = () => router.push(href);
       if (requestNavigation(href, go)) go();
+      return;
+    }
+    if (item.kind === "event") {
+      const card = data.calendarCards.find(
+        (entry) => entry.id === target.cardId,
+      );
+      if (card && !card.record?.locked)
+        onParams({ event: null, card: card.id });
       return;
     }
     const card = data.dueCards.find((entry) => entry.id === target.cardId);
@@ -1046,6 +1135,54 @@ export function ServerBackedBoardCalendar({
           onClose={() => setDueCard(null)}
         />
       ) : null}
+      {region ? (
+        <KanbanCardSheet
+          boardId={boardId}
+          cardId={selectedCardId}
+          listed={selectedCard}
+          canWrite={canEdit}
+          stages={cardStages}
+          labels={cardLabels}
+          labelMap={cardLabelMap}
+          people={cardPeople}
+          region={region}
+          today={workspaceToday ?? ""}
+          tab="calendar"
+          kanbanHref={
+            kanbanHref ?? (`/boards?board=${boardId}&section=kanban` as Route)
+          }
+          onMove={(card, target) =>
+            cardCommands.move(card, target, null, { quiet: true })
+          }
+          onSync={cardCommands.setTabs}
+          onArchive={requestCardArchive}
+          onClose={() => onParams({ card: null })}
+        />
+      ) : null}
+      <BoardRemoveItemDialog
+        open={removingCard !== null}
+        tab="calendar"
+        otherTabs={
+          removingCard
+            ? cardTabs(removingCard).filter((item) => item !== "calendar")
+            : []
+        }
+        onCancel={() => setRemovingCardId(null)}
+        onConfirm={async (choice) => {
+          const card = removingCard;
+          if (!card) return;
+          if (choice === "remove")
+            await cardCommands.removeFromTab(card, "calendar", {
+              throwOnError: true,
+            });
+          else
+            await cardCommands.archive(card, cardName(card), {
+              throwOnError: true,
+            });
+          setRemovingCardId(null);
+          if (selectedCardId === card.id) onParams({ card: null });
+        }}
+      />
       <BoardEventPurgeDialog
         open={
           lifecycle.purge.event !== null &&
@@ -1134,7 +1271,7 @@ function LaterWindow({
     search: "",
   }).filter(
     (item) =>
-      item.kind === "event" ||
+      item.target.kind === "event" ||
       !query ||
       item.title.toLocaleLowerCase().includes(query),
   );
