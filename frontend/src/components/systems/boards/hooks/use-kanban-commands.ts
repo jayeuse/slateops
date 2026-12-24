@@ -182,6 +182,7 @@ export function useKanbanCommands(boardId: string) {
   async function setTabs(
     card: KanbanCard,
     changes: Partial<CardTabs>,
+    options: { throwOnError?: boolean } = {},
   ): Promise<KanbanCard | null> {
     if (pendingRef.current.has(card.id)) return null;
     lock(card.id, true);
@@ -194,6 +195,7 @@ export function useKanbanCommands(boardId: string) {
       });
       return saved;
     } catch (error) {
+      if (options.throwOnError) throw error;
       fail(error);
       return null;
     } finally {
@@ -201,7 +203,11 @@ export function useKanbanCommands(boardId: string) {
     }
   }
 
-  async function removeFromTab(card: KanbanCard, tab: CardTab) {
+  async function removeFromTab(
+    card: KanbanCard,
+    tab: CardTab,
+    options: { throwOnError?: boolean } = {},
+  ) {
     return setTabs(
       card,
       tab === "kanban"
@@ -209,6 +215,7 @@ export function useKanbanCommands(boardId: string) {
         : tab === "gantt"
           ? { inGantt: false }
           : { inCalendar: false },
+      options,
     );
   }
 
@@ -224,7 +231,11 @@ export function useKanbanCommands(boardId: string) {
     }
   }
 
-  async function archive(card: KanbanCard, name: string): Promise<boolean> {
+  async function archive(
+    card: KanbanCard,
+    name: string,
+    options: { throwOnError?: boolean } = {},
+  ): Promise<boolean> {
     if (pendingRef.current.has(card.id)) return false;
     lock(card.id, true);
     try {
@@ -242,6 +253,7 @@ export function useKanbanCommands(boardId: string) {
       });
       return true;
     } catch (error) {
+      if (options.throwOnError) throw error;
       fail(error);
       return false;
     } finally {

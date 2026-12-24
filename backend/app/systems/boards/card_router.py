@@ -270,28 +270,29 @@ def update_board_card(
                 active_stage(db, board.id, destination)
             if destination is None:
                 raise kanban_error("stage_unavailable", "The stage is not on this Board")
-    # Every check has passed: change the card.
-    if "assignee_id" in changes:
-        item.assignee_id = payload.assignee_id
-    for key in ("title", "description"):
-        if key in changes:
-            setattr(item, key, getattr(payload, key))
-    item.start_on, item.due_on = start_on, due_on
+    # Every check has passed: change the card. Labels are read before any card
+    # field changes, then the fields, tabs, stage and rank change together
+    # without an autoflush until all of them hold their final values.
     changed = bool(changes - {"label_ids"})
     if payload.label_ids is not None:
         changed = set_labels(db, board, item, payload.label_ids) or changed
-    item.in_kanban = new_in_kanban
-    item.in_gantt = new_in_gantt
-    item.in_calendar = new_in_calendar
-    if new_in_kanban:
-        if not was_in_kanban or moving:
-            assert destination is not None
-            # The tab flag and the stage/rank reach the database in one flush.
-            with db.no_autoflush:
+    with db.no_autoflush:
+        if "assignee_id" in changes:
+            item.assignee_id = payload.assignee_id
+        for key in ("title", "description"):
+            if key in changes:
+                setattr(item, key, getattr(payload, key))
+        item.start_on, item.due_on = start_on, due_on
+        item.in_kanban = new_in_kanban
+        item.in_gantt = new_in_gantt
+        item.in_calendar = new_in_calendar
+        if new_in_kanban:
+            if not was_in_kanban or moving:
+                assert destination is not None
                 place(db, item, destination, payload.position)
-    else:
-        item.stage_id = None
-        item.rank = None
+        else:
+            item.stage_id = None
+            item.rank = None
     if changed:
         item.revision += 1
     commit(db, "card_conflict", "Unable to save the card; reload the Board")

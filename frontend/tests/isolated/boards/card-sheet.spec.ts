@@ -21,6 +21,7 @@ import {
   movedChecklist,
   otherTabsLabel,
 } from "../../../src/components/systems/boards/domain/card-sheet";
+import { missingCardTabs } from "../../../src/components/systems/boards/domain/kanban";
 import { installFetch } from "../helpers/fake-fetch";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
@@ -164,9 +165,22 @@ test("the checklist counts done items, holds at most 50, and moves one place at 
   expect(movedChecklist(list, item(3).id, 1)).toBeNull();
 });
 
+test("missing tabs come from the card's flags only", () => {
+  expect(missingCardTabs(card({ inKanban: true, inGantt: true }))).toEqual([]);
+  expect(missingCardTabs(card({ inKanban: true, inGantt: false }))).toEqual([
+    "gantt",
+  ]);
+  expect(missingCardTabs(card({ inKanban: false, inGantt: true }))).toEqual([
+    "kanban",
+  ]);
+});
+
 test("a card's link is its board address with the Kanban and the card only", () => {
   expect(cardLink("https://slate.test", boardId, cardId)).toBe(
     `https://slate.test/boards?board=${boardId}&section=kanban&card=${cardId}`,
+  );
+  expect(cardLink("https://slate.test", boardId, cardId, false)).toBe(
+    `https://slate.test/boards?board=${boardId}&section=gantt&card=${cardId}`,
   );
 });
 

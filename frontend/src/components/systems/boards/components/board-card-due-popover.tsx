@@ -40,11 +40,15 @@ export function BoardCardDuePopover({
   const stages = useQuery({
     queryKey: ["boards", "calendar", "stage-names", boardId],
     queryFn: () => listBoardStageNames(boardId),
-    enabled: card !== null,
+    enabled: card !== null && card.stageId !== null,
   });
-  const stage = card
+  const stage = card?.stageId
     ? stages.data?.find((entry) => entry.id === card.stageId)?.name
     : undefined;
+  const stageText =
+    card?.stageId === null
+      ? "No stage"
+      : (stage ?? (stages.isError ? "Unavailable" : "Loading…"));
   return (
     <Popover
       open={card !== null}
@@ -74,7 +78,7 @@ export function BoardCardDuePopover({
                 </>
               ) : null}
               <dt className="text-muted-foreground">Stage</dt>
-              <dd>{stage ?? (stages.isError ? "Unavailable" : "Loading…")}</dd>
+              <dd>{stageText}</dd>
               <dt className="text-muted-foreground">Due</dt>
               <dd>
                 {formatWorkspaceDate(card.dueOn, region, {

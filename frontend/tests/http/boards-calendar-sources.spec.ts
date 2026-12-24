@@ -213,6 +213,24 @@ test("a manager adds a record source, reads the limit as a sentence, opens undat
   ]);
 });
 
+test("a Gantt-only due card on the board calendar says No stage without a stages read", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installCalendarApi(page, { ganttOnlyDue: true });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const due = month.getByRole("button", {
+    name: /^Due: Plan the quarter, Cards · Due, Sat, Nov 21, due/,
+  });
+  await expect(due).toBeVisible();
+  await due.click();
+  const summary = page.getByRole("dialog", { name: "Plan the quarter" });
+  await expect(summary.getByText("No stage", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Loading…")).toHaveCount(0);
+  expect(api.stageReads).toBe(0);
+});
+
 test("a failed source read shows in its row as not loaded, and Retry recovers it", async ({
   page,
 }) => {

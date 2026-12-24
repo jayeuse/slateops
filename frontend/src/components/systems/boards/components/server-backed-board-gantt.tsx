@@ -131,10 +131,22 @@ export function ServerBackedBoardGantt({
   const [announcement, setAnnouncement] = useState("");
   const [datesFor, setDatesFor] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [removing, setRemoving] = useState<KanbanCard | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const removing =
+    removingId !== null
+      ? (allCards.find((card) => card.id === removingId) ?? null)
+      : null;
+  useEffect(() => {
+    if (removingId === null || removing !== null) return;
+    setRemovingId(null);
+    if (selectedCardId === removingId) {
+      setDatesFor(null);
+      onParams({ card: null });
+    }
+  }, [removingId, removing, selectedCardId, onParams]);
   const describedBy = useId();
   const requestArchive = (card: KanbanCard) => {
-    if (cardTabs(card).length > 1) setRemoving(card);
+    if (cardTabs(card).length > 1) setRemovingId(card.id);
     else void commands.archive(card, cardName(card));
   };
 
@@ -461,23 +473,29 @@ export function ServerBackedBoardGantt({
           });
         }}
       />
-      {removing ? (
-        <BoardRemoveItemDialog
-          open
-          tab="gantt"
-          otherTabs={cardTabs(removing).filter((tab) => tab !== "gantt")}
-          onCancel={() => setRemoving(null)}
-          onConfirm={async (choice) => {
-            const card = removing;
-            if (choice === "remove")
-              await commands.removeFromTab(card, "gantt");
-            else await commands.archive(card, cardName(card));
+      <BoardRemoveItemDialog
+        open={removing !== null}
+        tab="gantt"
+        otherTabs={
+          removing ? cardTabs(removing).filter((tab) => tab !== "gantt") : []
+        }
+        onCancel={() => setRemovingId(null)}
+        onConfirm={async (choice) => {
+          const card = removing;
+          if (!card) return;
+          if (choice === "remove")
+            await commands.removeFromTab(card, "gantt", { throwOnError: true });
+          else
+            await commands.archive(card, cardName(card), {
+              throwOnError: true,
+            });
+          setRemovingId(null);
+          if (selectedCardId === card.id) {
             setDatesFor(null);
             onParams({ card: null });
-            setRemoving(null);
-          }}
-        />
-      ) : null}
+          }
+        }}
+      />
     </div>
   );
 }

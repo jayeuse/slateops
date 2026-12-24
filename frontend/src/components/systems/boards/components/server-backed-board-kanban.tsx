@@ -282,10 +282,19 @@ export function ServerBackedBoardKanban({
   // ---- Stages, composer, labels, card summary ----
   const [composing, setComposing] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<KanbanStage | null>(null);
-  const [removing, setRemoving] = useState<KanbanCard | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const removing =
+    removingId !== null
+      ? (allCards.find((card) => card.id === removingId) ?? null)
+      : null;
+  useEffect(() => {
+    if (removingId === null || removing !== null) return;
+    setRemovingId(null);
+    if (selectedCardId === removingId) onParams({ card: null });
+  }, [removingId, removing, selectedCardId, onParams]);
   const [editingLabels, setEditingLabels] = useState(false);
   const requestArchive = (card: KanbanCard) => {
-    if (cardTabs(card).length > 1) setRemoving(card);
+    if (cardTabs(card).length > 1) setRemovingId(card.id);
     else void commands.archive(card, cardName(card));
   };
   const describedBy = useId();
@@ -529,22 +538,28 @@ export function ServerBackedBoardKanban({
         onClose={() => onParams({ card: null })}
         onCreateLabels={manage ? () => setEditingLabels(true) : undefined}
       />
-      {removing ? (
-        <BoardRemoveItemDialog
-          open
-          tab="kanban"
-          otherTabs={cardTabs(removing).filter((tab) => tab !== "kanban")}
-          onCancel={() => setRemoving(null)}
-          onConfirm={async (choice) => {
-            const card = removing;
-            if (choice === "remove")
-              await commands.removeFromTab(card, "kanban");
-            else await commands.archive(card, cardName(card));
-            onParams({ card: null });
-            setRemoving(null);
-          }}
-        />
-      ) : null}
+      <BoardRemoveItemDialog
+        open={removing !== null}
+        tab="kanban"
+        otherTabs={
+          removing ? cardTabs(removing).filter((tab) => tab !== "kanban") : []
+        }
+        onCancel={() => setRemovingId(null)}
+        onConfirm={async (choice) => {
+          const card = removing;
+          if (!card) return;
+          if (choice === "remove")
+            await commands.removeFromTab(card, "kanban", {
+              throwOnError: true,
+            });
+          else
+            await commands.archive(card, cardName(card), {
+              throwOnError: true,
+            });
+          setRemovingId(null);
+          if (selectedCardId === card.id) onParams({ card: null });
+        }}
+      />
     </div>
   );
 }

@@ -377,6 +377,52 @@ def test_a_non_kanban_card_restores_without_a_stage_and_refuses_one(
     assert refused.status_code == 422
 
 
+def test_patch_changes_tabs_dates_stage_and_labels_in_one_save(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, todo, doing, writer, reader, *_ = _world(db)
+    label = BoardLabel(org_id=board.org_id, board_id=board.id, name="Urgent",
+                       color="chart-1", position=0)
+    dated = add_objective(db, board, todo, "Dated", 1024, in_calendar=True,
+                          due_on=date(2026, 11, 10))
+    other = add_objective(db, board, doing, "Move off Kanban", 1024, in_gantt=True)
+    assigned = add_objective(db, board, todo, "Reassign", 2048)
+    db.add(label)
+    db.commit()
+    root = f"/api/boards/{board.id}/cards"
+    api = kanban(db, writer)
+
+    cleared = api.patch(f"{root}/{dated.id}", json={
+        "revision": 1, "in_calendar": False, "due_on": None,
+        "label_ids": [str(label.id)],
+    })
+    assert cleared.status_code == 200, cleared.text
+    body = cleared.json()
+    assert (body["in_calendar"], body["due_on"], body["label_ids"], body["revision"]) == (
+        False, None, [str(label.id)], 2,
+    )
+
+    left = api.patch(f"{root}/{other.id}", json={
+        "revision": 1, "in_kanban": False, "stage_id": None,
+        "label_ids": [str(label.id)],
+    })
+    assert left.status_code == 200, left.text
+    left_body = left.json()
+    assert (left_body["in_kanban"], left_body["stage_id"], left_body["rank"],
+            left_body["in_gantt"], left_body["label_ids"], left_body["revision"]) == (
+        False, None, None, True, [str(label.id)], 2,
+    )
+
+    reassigned = api.patch(f"{root}/{assigned.id}", json={
+        "revision": 1, "assignee_id": str(reader.id), "in_calendar": True,
+        "due_on": "2026-11-20", "label_ids": [str(label.id)],
+    })
+    assert reassigned.status_code == 200, reassigned.text
+    assert (reassigned.json()["assignee_id"], reassigned.json()["in_calendar"],
+            reassigned.json()["label_ids"]) == (str(reader.id), True, [str(label.id)])
+
+
 def test_calendar_sync_needs_a_date_and_leaving_the_last_date_is_refused(
     integration_owner_db: Session,
 ) -> None:

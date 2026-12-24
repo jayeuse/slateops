@@ -905,6 +905,87 @@ test("on a phone Delete everywhere archives a two-tab card from the Gantt sheet"
   expect(api.cards[0]?.archived_at).not.toBeNull();
 });
 
+test("a refused Gantt removal keeps the sheet and dialog open, shows the error, and Escape returns focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Shared item", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.route(`**/api/boards/${boardId}/cards/${card.id}`, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 403, json: { detail: "Forbidden" } })
+      : route.fallback(),
+  );
+  await page.goto(ganttHref("zoom=month"));
+  await bar(page, /^Shared item, Sep 14 to Sep 18$/).click();
+  const sheet = page.getByRole("dialog", { name: "Shared item", exact: true });
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Gantt, or delete everywhere?",
+  });
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "You no longer have access to change this board.",
+  );
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/card=/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: "More card actions" }),
+  ).toBeFocused();
+});
+
+test("a live update refreshes the Gantt removal dialog's revision and tabs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const card = wireCard("Shared item", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  await sendOpenViewEvent(page, "resync");
+  await bar(page, /^Shared item, Sep 14 to Sep 18$/).click();
+  const sheet = page.getByRole("dialog", { name: "Shared item", exact: true });
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Gantt, or delete everywhere?",
+  });
+  const stored = api.cards.find((item) => item.id === card.id);
+  if (!stored) throw new Error("No shared card");
+  stored.revision = 2;
+  stored.in_kanban = false;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_cards",
+    board_id: boardId,
+  });
+  await expect(
+    dialog.getByRole("radio", { name: /Remove from Gantt only/ }),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("radio", { name: /Delete everywhere/ }),
+  ).toBeChecked();
+  await dialog
+    .getByRole("button", { name: "Delete everywhere", exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: `/cards/${card.id}/archive`,
+    body: { revision: 2 },
+  });
+});
+
 test("at Quarter the Today chip covers no week label", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installKanbanApi(page, {

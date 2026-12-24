@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,13 +12,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
+import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import { CARD_TAB_NAMES, type CardTab } from "../domain/kanban";
 
 /**
  * Remove one tab or delete everywhere (BR81): a card in two or more tabs
  * asks which one the person means. Removing keeps it in the other tabs;
- * deleting everywhere archives it in every tab and can be restored.
+ * deleting everywhere archives it in every tab and can be restored. The
+ * dialog stays mounted so Cancel and Escape return focus to their opener.
  */
 export function BoardRemoveItemDialog({
   open,
@@ -30,16 +34,26 @@ export function BoardRemoveItemDialog({
   tab: CardTab;
   otherTabs: readonly CardTab[];
   onCancel: () => void;
-  onConfirm: (choice: "remove" | "delete") => Promise<void> | void;
+  onConfirm: (choice: "remove" | "delete") => Promise<void>;
 }) {
   const id = useId();
   const [choice, setChoice] = useState<"remove" | "delete">("remove");
   const [pending, setPending] = useState(false);
+  const [errorFailure, setError] = useErrorText();
+  const error = errorFailure?.message ?? null;
   const name = CARD_TAB_NAMES[tab];
+  const canRemove = otherTabs.length > 0;
+  const effectiveChoice = canRemove ? choice : "delete";
   const others = otherTabs.map((item) => CARD_TAB_NAMES[item]).join(", ");
+  useEffect(() => {
+    if (!open) return;
+    setChoice("remove");
+    setError(null);
+  }, [open, setError]);
   const close = () => {
     if (pending) return;
     setChoice("remove");
+    setError(null);
     onCancel();
   };
   const option =
@@ -55,54 +69,66 @@ export function BoardRemoveItemDialog({
       <DialogContent
         role="alertdialog"
         className="slim-ui"
-        initialFocus={() => document.getElementById(`${id}-remove`)}
+        initialFocus={() =>
+          document.getElementById(`${id}-${canRemove ? "remove" : "delete"}`)
+        }
       >
         <DialogHeader>
           <DialogTitle className="pr-10">
             Remove from {name}, or delete everywhere?
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Choose whether to remove this item from {name} only or delete it
-            everywhere.
+            {canRemove
+              ? `Choose whether to remove this item from ${name} only or delete it everywhere.`
+              : "Choose whether to delete this item everywhere."}
           </DialogDescription>
         </DialogHeader>
         <div className="mt-4 flex flex-col gap-1">
-          <label className={option}>
-            <input
-              id={`${id}-remove`}
-              type="radio"
-              name={`${id}-choice`}
-              className="peer sr-only"
-              checked={choice === "remove"}
-              disabled={pending}
-              onChange={() => setChoice("remove")}
-            />
-            <span
-              aria-hidden="true"
-              className="peer-focus-visible:outline-ring mt-1 grid size-4 shrink-0 place-items-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
-            >
-              <span
-                className={cn(
-                  "size-2 rounded-full bg-[var(--action)]",
-                  choice !== "remove" && "invisible",
-                )}
+          {canRemove ? (
+            <label className={option}>
+              <input
+                id={`${id}-remove`}
+                type="radio"
+                name={`${id}-choice`}
+                className="peer sr-only"
+                checked={effectiveChoice === "remove"}
+                disabled={pending}
+                onChange={() => {
+                  setChoice("remove");
+                  setError(null);
+                }}
               />
-            </span>
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="font-medium">Remove from {name} only</span>
-              <span className="text-muted-foreground text-xs">
-                Keeps this item in {others}.
+              <span
+                aria-hidden="true"
+                className="peer-focus-visible:outline-ring mt-1 grid size-4 shrink-0 place-items-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
+              >
+                <span
+                  className={cn(
+                    "size-2 rounded-full bg-[var(--action)]",
+                    effectiveChoice !== "remove" && "invisible",
+                  )}
+                />
               </span>
-            </span>
-          </label>
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium">Remove from {name} only</span>
+                <span className="text-muted-foreground text-xs">
+                  Keeps this item in {others}.
+                </span>
+              </span>
+            </label>
+          ) : null}
           <label className={option}>
             <input
+              id={`${id}-delete`}
               type="radio"
               name={`${id}-choice`}
               className="peer sr-only"
-              checked={choice === "delete"}
+              checked={effectiveChoice === "delete"}
               disabled={pending}
-              onChange={() => setChoice("delete")}
+              onChange={() => {
+                setChoice("delete");
+                setError(null);
+              }}
             />
             <span
               aria-hidden="true"
@@ -111,7 +137,7 @@ export function BoardRemoveItemDialog({
               <span
                 className={cn(
                   "size-2 rounded-full bg-[var(--action)]",
-                  choice !== "delete" && "invisible",
+                  effectiveChoice !== "delete" && "invisible",
                 )}
               />
             </span>
@@ -123,6 +149,14 @@ export function BoardRemoveItemDialog({
             </span>
           </label>
         </div>
+        {error ? (
+          <div>
+            <p role="alert" className="text-danger-text mt-4 text-sm">
+              {error}
+            </p>
+            <ErrorReference id={errorFailure?.reference} />
+          </div>
+        ) : null}
         <DialogFooter className="max-sm:flex-col-reverse max-sm:items-stretch">
           <Button
             type="button"
@@ -135,21 +169,27 @@ export function BoardRemoveItemDialog({
           </Button>
           <Button
             type="button"
-            variant={choice === "delete" ? "destructive" : "default"}
+            variant={effectiveChoice === "delete" ? "destructive" : "default"}
             className="max-sm:w-full"
             pending={pending}
-            pendingLabel={choice === "delete" ? "Deleting…" : "Removing…"}
+            pendingLabel={
+              effectiveChoice === "delete" ? "Deleting…" : "Removing…"
+            }
             onClick={async () => {
               setPending(true);
+              setError(null);
               try {
-                await onConfirm(choice);
+                await onConfirm(effectiveChoice);
                 setChoice("remove");
+                setError(null);
+              } catch (failure) {
+                setError(kanbanErrorMessage(failure), failure);
               } finally {
                 setPending(false);
               }
             }}
           >
-            {choice === "delete" ? "Delete everywhere" : "Remove"}
+            {effectiveChoice === "delete" ? "Delete everywhere" : "Remove"}
           </Button>
         </DialogFooter>
         <DialogCloseButton label="Close dialog" disabled={pending} />

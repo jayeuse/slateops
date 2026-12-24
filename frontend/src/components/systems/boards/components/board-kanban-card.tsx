@@ -27,11 +27,11 @@ import type { CardTabs } from "../adapters/board-kanban-api";
 import type { KanbanCard, KanbanLabel } from "../adapters/board-kanban-schemas";
 import {
   CARD_TAB_NAMES,
-  SYNC_CARD_TABS,
   cardLabel,
   cardName,
   cardTabs,
   dueWords,
+  missingCardTabs,
   recordFieldTexts,
 } from "../domain/kanban";
 
@@ -335,10 +335,7 @@ function CardMenu({
 }: KanbanCardProps & { name: string }) {
   const locked = card.record?.locked === true;
   const onSync = useContext(KanbanCardSyncContext);
-  const missing = SYNC_CARD_TABS.filter((target) => {
-    if (target === "kanban") return !card.inKanban;
-    return target === "gantt" ? !card.inGantt : !card.inCalendar;
-  });
+  const missing = missingCardTabs(card);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

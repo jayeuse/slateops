@@ -48,14 +48,21 @@ export const CARD_TAB_NAMES: Record<CardTab, string> = {
   calendar: "Calendar",
 };
 
+export function cardHasTab(card: KanbanCard, tab: CardTab): boolean {
+  return tab === "kanban"
+    ? card.inKanban
+    : tab === "gantt"
+      ? card.inGantt
+      : card.inCalendar;
+}
+
 export function cardTabs(card: KanbanCard): CardTab[] {
-  return CARD_TABS.filter((tab) =>
-    tab === "kanban"
-      ? card.inKanban
-      : tab === "gantt"
-        ? card.inGantt
-        : card.inCalendar,
-  );
+  return CARD_TABS.filter((tab) => cardHasTab(card, tab));
+}
+
+/** Tabs the card can still join, from its flags only. */
+export function missingCardTabs(card: KanbanCard): CardTab[] {
+  return SYNC_CARD_TABS.filter((tab) => !cardHasTab(card, tab));
 }
 
 /** The cards of each stage in rank order (the server's manual order). */

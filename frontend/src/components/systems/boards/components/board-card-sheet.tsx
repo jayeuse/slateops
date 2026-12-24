@@ -41,9 +41,9 @@ import type {
 import { cardLink, cardMetaLine, otherTabsLabel } from "../domain/card-sheet";
 import {
   CARD_TAB_NAMES,
-  SYNC_CARD_TABS,
   cardName,
   cardTabs,
+  missingCardTabs,
   type CardTab,
 } from "../domain/kanban";
 import { useCardSheet, type CardSheetModel } from "../hooks/use-card-sheet";
@@ -264,7 +264,9 @@ function ReadySheet({
     <DropdownMenuItem
       onClick={() => {
         void navigator.clipboard
-          .writeText(cardLink(window.location.origin, boardId, card.id))
+          .writeText(
+            cardLink(window.location.origin, boardId, card.id, card.inKanban),
+          )
           .then(
             () => reportDone("Link copied"),
             () => reportError("Could not copy the link"),
@@ -303,7 +305,6 @@ function ReadySheet({
         labelMap={props.labelMap}
         people={props.people}
         region={region}
-        tab={currentTab}
         kanbanHref={props.kanbanHref}
         syncing={syncing}
         otherTabs={otherTabs}
@@ -483,7 +484,6 @@ function ReadySheet({
             {canWrite ? (
               <CardSyncGroup
                 card={card}
-                tab={currentTab}
                 stages={stages}
                 kanbanHref={props.kanbanHref}
                 syncing={syncing}
@@ -560,30 +560,20 @@ function ReadySheet({
   );
 }
 
-/** The tabs the card can still join, in Kanban, Gantt order. */
-export function missingSyncTabs(card: KanbanCard, currentTab: CardTab) {
-  return SYNC_CARD_TABS.filter((target) => {
-    if (target === currentTab) return false;
-    return target === "kanban" ? !card.inKanban : !card.inGantt;
-  });
-}
-
 function CardSyncGroup({
   card,
-  tab,
   stages,
   kanbanHref,
   syncing,
   onSync,
 }: {
   card: KanbanCard;
-  tab: CardTab;
   stages: readonly KanbanStage[];
   kanbanHref: Route;
   syncing: CardTab | null;
   onSync: (target: CardTab) => void;
 }) {
-  const missing = missingSyncTabs(card, tab);
+  const missing = missingCardTabs(card);
   if (missing.length === 0) return null;
   return (
     <section aria-label="Sync" className="flex flex-col gap-2">

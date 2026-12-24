@@ -35,8 +35,8 @@ import type {
 } from "../adapters/board-kanban-schemas";
 import {
   CARD_TAB_NAMES,
-  SYNC_CARD_TABS,
   cardTabs,
+  missingCardTabs,
   type CardTab,
 } from "../domain/kanban";
 import {
@@ -65,7 +65,6 @@ export function RecordCardSheetBody({
   labelMap,
   people,
   region,
-  tab,
   kanbanHref,
   syncing,
   otherTabs,
@@ -86,7 +85,6 @@ export function RecordCardSheetBody({
   labelMap: ReadonlyMap<string, KanbanLabel>;
   people: ReadonlyMap<string, KanbanPerson>;
   region: WorkspaceRegion;
-  tab: CardTab;
   kanbanHref: Route;
   syncing: CardTab | null;
   otherTabs: string | null;
@@ -139,10 +137,7 @@ export function RecordCardSheetBody({
   const moduleHref =
     `/openview?module=${record.moduleId}&record=${record.recordId}` as Route;
 
-  const missing = SYNC_CARD_TABS.filter((target) => {
-    if (target === tab) return false;
-    return target === "kanban" ? !card.inKanban : !card.inGantt;
-  });
+  const missing = missingCardTabs(card);
   const onThisBoard = (
     <div className="flex flex-col gap-4">
       {feedback}
