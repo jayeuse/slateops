@@ -257,7 +257,13 @@ def test_upgrade_backfills_old_cards_and_downgrade_restores_the_old_shape(
 
 @pytest.mark.parametrize(
     "case",
-    ["event_card", "stage_and_rank_null", "card_in_calendar", "event_out_of_calendar"],
+    [
+        "event_card",
+        "stage_and_rank_null",
+        "card_in_calendar",
+        "card_out_of_gantt",
+        "event_out_of_calendar",
+    ],
 )
 def test_downgrade_refuses_any_n1_tab_data(
     migration: tuple[dict[str, str], Engine], case: str
@@ -298,6 +304,11 @@ def test_downgrade_refuses_any_n1_tab_data(
                         "'2026-11-10', true, false, true)"
                     ),
                     {**ids, "extra": uuid7()},
+                )
+            elif case == "card_out_of_gantt":
+                connection.execute(
+                    text("UPDATE public.board_cards SET in_gantt = false WHERE id = :card"),
+                    ids,
                 )
             else:
                 connection.execute(

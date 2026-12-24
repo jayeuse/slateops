@@ -126,7 +126,7 @@ def downgrade() -> None:
             SELECT EXISTS (
                 SELECT 1 FROM public.board_cards
                  WHERE kind = 'event' OR stage_id IS NULL OR rank IS NULL
-                    OR in_calendar IS TRUE
+                    OR in_gantt IS FALSE OR in_calendar IS TRUE
             ) OR EXISTS (
                 SELECT 1 FROM public.board_events WHERE in_calendar IS FALSE
             )
