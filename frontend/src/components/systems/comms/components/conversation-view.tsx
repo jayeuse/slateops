@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Hash, MessageSquare } from "lucide-react";
+import { Hash, MessageSquare, Pin } from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import {
   Empty,
@@ -218,7 +218,7 @@ export function ConversationView({
     >
       {header}
       {direct && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3">
+        <div className="flex shrink-0 items-center gap-1 border-b px-2">
           <Action
             size="sm"
             variant="ghost"
@@ -248,12 +248,18 @@ export function ConversationView({
       )}
       {canView && settings.pinnedRecordId && (
         <a
-          className="hover:bg-tint-hover flex min-h-6 shrink-0 items-center border-b px-4 py-2 text-xs underline max-sm:min-h-11"
+          className="hover:bg-tint-hover flex min-h-11 shrink-0 items-center gap-2 border-b px-3 text-xs xl:min-h-8"
           href={`/openview?record=${encodeURIComponent(settings.pinnedRecordId)}`}
         >
-          Pinned record ·{" "}
-          {records.find((record) => record.id === settings.pinnedRecordId)
-            ?.title ?? "View record"}
+          <Pin
+            aria-hidden="true"
+            className="text-muted-foreground size-3 shrink-0"
+          />
+          <span className="truncate">
+            Pinned record ·{" "}
+            {records.find((record) => record.id === settings.pinnedRecordId)
+              ?.title ?? "View record"}
+          </span>
         </a>
       )}
       <div className="min-h-0 flex-1">
@@ -411,7 +417,7 @@ export function ConversationView({
       </div>
       {entry?.first != null && canView && !firstUnreadVisible && (
         <Action
-          className="mx-auto mb-2"
+          className="mx-auto my-1 shrink-0"
           size="sm"
           onClick={() => {
             if (!client || entry.first === null) return;
@@ -441,7 +447,7 @@ export function ConversationView({
         history.page?.pagination.has_newer ||
         !!messageId) && (
         <Action
-          className="mx-auto mb-2"
+          className="mx-auto my-1 shrink-0"
           size="sm"
           onClick={() => {
             navigation.update({ message: null });

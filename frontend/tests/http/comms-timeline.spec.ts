@@ -1,4 +1,10 @@
-import { expect, heldResponse, test } from "./helpers/test";
+import {
+  expect,
+  heldResponse,
+  test,
+  expectNoHorizontalScroll,
+} from "./helpers/test";
+import { installCommsWorld } from "./helpers/comms-world";
 import { profilePreferences } from "./helpers/profile-api";
 import {
   readTimelineSnapshot,
@@ -103,6 +109,7 @@ test("Comms edit Save and Cancel restore focus to the message action", async ({
     .filter({ hasText: "An owned message for editing" });
   const action = message.getByRole("button", { name: /^Message actions:/ });
   for (const submit of ["Save message", "Cancel edit"]) {
+    await message.hover();
     await action.click();
     await page
       .getByRole("menuitem", { name: "Edit message", exact: true })
@@ -323,10 +330,9 @@ test("Comms renders edits tombstones and reaction people while preserving old qu
   await page.getByRole("button", { name: "Close record", exact: true }).click();
   await latest.getByRole("button", { name: /Timeline message 1\./ }).click();
   await expect(page.locator(`[id="${timelineId(1)}"]`)).toBeFocused();
-  await page
-    .locator(`[id="${timelineId(2)}"]`)
-    .getByRole("button", { name: /Message actions:/ })
-    .click();
+  const second = page.locator(`[id="${timelineId(2)}"]`);
+  await second.hover();
+  await second.getByRole("button", { name: /Message actions:/ }).click();
   await page.getByRole("menuitem", { name: "Reply", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Cancel reply", exact: true }),
@@ -422,7 +428,7 @@ test("Find on a phone keeps a reply and its text when the conversation stays mou
   await page.goto(`/comms?conversation=${data.conversationId}`);
   const input = page.getByRole("textbox", { name: "Message", exact: true });
   await expect(input).toBeEnabled();
-  const target = page.locator(`[id="${timelineId(1)}"]`);
+  const target = page.locator(`[id="${timelineId(12)}"]`);
   await target.getByRole("button", { name: /^Message actions:/ }).click();
   await page.getByRole("menuitem", { name: "Reply", exact: true }).click();
   const cancelReply = page.getByRole("button", {
@@ -452,7 +458,7 @@ test("Find on a phone keeps a reply and its text when the conversation stays mou
           (row) => row.body === "Reply text kept through Find",
         )?.reply_to_id,
     )
-    .toBe(timelineId(1));
+    .toBe(timelineId(12));
 });
 
 test("Find on a phone keeps an open edit and its text when the conversation stays mounted", async ({
@@ -487,4 +493,359 @@ test("Find on a phone keeps an open edit and its text when the conversation stay
   await expect(edit).toBeVisible();
   await expect(edit).toHaveValue("Draft text kept through Find");
   await expect(edit).toBeFocused();
+});
+
+test("message hover bar exposes reaction, reply, and actions on hover and keyboard focus", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6, 6);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const article = page.locator(`[id="${timelineId(6)}"]`);
+  await expect(article).toBeVisible();
+  const bar = article.getByRole("group", {
+    name: "Message actions",
+    exact: true,
+  });
+  await expect(bar).toHaveCSS("opacity", "0");
+  await expect(bar).toHaveCSS("pointer-events", "none");
+  const actions = bar.getByRole("button", { name: /^Message actions:/ });
+  await expect(actions).toHaveCSS("pointer-events", "none");
+  await article.hover();
+  await expect(bar).toHaveCSS("opacity", "1");
+  await expect(
+    bar.getByRole("button", { name: "Add reaction", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Reply", exact: true }),
+  ).toBeVisible();
+  await expect(actions).toBeVisible();
+  await expect(actions).toHaveCSS("pointer-events", "auto");
+  await page.mouse.move(0, 0);
+  await expect(bar).toHaveCSS("opacity", "0");
+  const addReaction = bar.getByRole("button", {
+    name: "Add reaction",
+    exact: true,
+  });
+  await expect(addReaction).toBeEnabled();
+  await addReaction.focus();
+  await expect(bar).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Tab");
+  await expect(
+    bar.getByRole("button", { name: "Reply", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(actions).toBeFocused();
+  await bar.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Cancel reply", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel reply", exact: true }).click();
+  await article.hover();
+  await bar.getByRole("button", { name: "Add reaction", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "React with 👍", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menuitem", { name: "React with 👍", exact: true }),
+  ).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menu", { name: /^Message actions:/ }),
+  ).toBeHidden();
+  await article.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(
+    page.getByRole("menu", { name: /^Message actions:/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(article).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const phoneArticle = page.locator(`[id="${timelineId(6)}"]`);
+  await expect(phoneArticle).toBeVisible();
+  await expect(
+    phoneArticle.getByRole("button", { name: /^Message actions:/ }),
+  ).toBeVisible();
+  await expect(
+    phoneArticle.getByRole("button", { name: "Add reaction" }),
+  ).toHaveCount(0);
+  const phoneActions = await phoneArticle
+    .getByRole("button", { name: /^Message actions:/ })
+    .boundingBox();
+  expect(Math.round(phoneActions!.height)).toBe(44);
+});
+
+test("grouped messages align their body under the name and show gutter time on hover and focus", async ({
+  page,
+}) => {
+  await seedTimeline(page, 6, 6);
+  await page.goto("/comms");
+  const first = page.locator(`[id="${timelineId(1)}"]`);
+  const grouped = page.locator(`[id="${timelineId(3)}"]`);
+  await expect(first).toBeVisible();
+  await expect(grouped).toBeVisible();
+  const nameBox = (await first.locator("strong bdi").boundingBox())!;
+  const bodyBox = (await grouped
+    .getByText(/^Timeline message 3\./)
+    .boundingBox())!;
+  expect(
+    Math.abs(Math.round(nameBox.x) - Math.round(bodyBox.x)),
+  ).toBeLessThanOrEqual(2);
+  await expect(grouped).toHaveAttribute("aria-label", /^Message 3: Noah Tan, /);
+  const gutter = grouped.locator('time[aria-hidden="true"]');
+  await expect(gutter).toHaveCount(1);
+  await expect(gutter).toHaveCSS("opacity", "0");
+  await grouped.hover();
+  await expect(gutter).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await expect(gutter).toHaveCSS("opacity", "0");
+  await grouped.focus();
+  await expect(gutter).toHaveCSS("opacity", "1");
+});
+
+test("one-line file buttons download and one-line record cards open the record pane", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const world = await installCommsWorld(page);
+  await page.goto("/comms");
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("Here is the route note");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles({
+    name: "route-note.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 owned synthetic route note"),
+  });
+  await expect
+    .poll(() => Object.values(world.snapshot().files).map((file) => file.state))
+    .toEqual(["ready"]);
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const download = page.getByRole("button", {
+    name: "Download route-note.pdf",
+    exact: true,
+  });
+  await expect(download).toBeVisible();
+  expect(Math.round((await download.boundingBox())!.height)).toBe(32);
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    download.click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("route-note.pdf");
+
+  const record = page.getByRole("button", {
+    name: /Open record:.*Riverside service visit/,
+  });
+  await expect(record).toBeVisible();
+  expect(Math.round((await record.boundingBox())!.height)).toBe(32);
+  await expect(
+    page.getByRole("link", {
+      name: "Open in OpenView: Riverside service visit",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", `/openview?record=${world.ids.record}`);
+  await record.click();
+  await expect(
+    page.getByRole("complementary", { name: "Record", exact: true }),
+  ).toBeVisible();
+});
+
+const png =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6+SYAAAAASUVORK5CYII=";
+
+test("link previews stay 44px tall below 1280 and shorten a long site name without hiding the title", async ({
+  page,
+}) => {
+  const site =
+    "A very long site name that must shorten instead of hiding the title";
+  const world = await installCommsWorld(page, {
+    mutate(state, ids) {
+      state.messages[ids.root].link_previews = [
+        {
+          url: "https://example.org/handover",
+          title: "Shift handover guide",
+          description: "Steps for the next team.",
+          site_name: site,
+        },
+      ];
+      state.configuration.workspace = {
+        settings: { link_previews: true },
+        capabilities: {
+          scope: { kind: "workspace" },
+          everyone: {},
+          group_grants: [],
+        },
+      };
+    },
+  });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(`/comms?conversation=${world.ids.room}`);
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+  const link = page.getByRole("link", { name: /Shift handover guide/ });
+  await expect(link).toBeVisible();
+  const linkBox = (await link.boundingBox())!;
+  expect(Math.round(linkBox.height)).toBeGreaterThanOrEqual(44);
+  const title = link.getByText("Shift handover guide", { exact: true });
+  const siteName = link.getByText(site, { exact: true });
+  await expect(title).toBeVisible();
+  await expect(siteName).toBeVisible();
+  const titleBox = (await title.boundingBox())!;
+  const siteBox = (await siteName.boundingBox())!;
+  expect(titleBox.width).toBeGreaterThan(50);
+  expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(
+    linkBox.x + linkBox.width + 1,
+  );
+  expect(siteBox.x + siteBox.width).toBeLessThanOrEqual(
+    linkBox.x + linkBox.width + 1,
+  );
+  expect(
+    await siteName.evaluate((node) => node.scrollWidth > node.clientWidth),
+  ).toBe(true);
+  await expectNoHorizontalScroll(page);
+});
+
+test("blocked file downloads keep the name readable and wrap the reason below on a phone", async ({
+  page,
+}) => {
+  const filename =
+    "handover-schedule-for-the-field-team-and-depot-coordination.pdf";
+  const world = await installCommsWorld(page, {
+    mutate(state) {
+      state.configuration.workspace = {
+        settings: { file_downloads: false },
+        capabilities: {
+          scope: { kind: "workspace" },
+          everyone: {},
+          group_grants: [],
+        },
+      };
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/comms?conversation=${world.ids.room}`);
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("Blocked file note");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles({
+    name: filename,
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 owned synthetic route note"),
+  });
+  await expect
+    .poll(() => Object.values(world.snapshot().files).map((file) => file.state))
+    .toEqual(["ready"]);
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const article = page
+    .getByRole("article")
+    .filter({ hasText: "Blocked file note" });
+  await expect(article).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = article.getByText(filename, { exact: true });
+  const reason = article.getByText("Downloads disabled by channel policy.", {
+    exact: true,
+  });
+  await expect(name).toBeVisible();
+  await expect(reason).toBeVisible();
+  const nameBox = (await name.boundingBox())!;
+  const reasonBox = (await reason.boundingBox())!;
+  expect(nameBox.x).toBeGreaterThanOrEqual(0);
+  expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(390);
+  expect(reasonBox.x).toBeGreaterThanOrEqual(0);
+  expect(reasonBox.x + reasonBox.width).toBeLessThanOrEqual(390);
+  expect(reasonBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 2);
+  expect(
+    await name.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+  ).toBe(true);
+  await expectNoHorizontalScroll(page);
+});
+
+test("file previews show a 24px rounded image in place of the paperclip", async ({
+  page,
+}) => {
+  const world = await installCommsWorld(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("Photo attached");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles({
+    name: "depot-photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect
+    .poll(() => Object.values(world.snapshot().files).map((file) => file.state))
+    .toEqual(["ready"]);
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const article = page
+    .getByRole("article")
+    .filter({ hasText: "Photo attached" });
+  await expect(article).toBeVisible();
+  const download = article.getByRole("button", {
+    name: "Download depot-photo.png",
+    exact: true,
+  });
+  await expect(download).toBeVisible();
+  const preview = download.getByRole("img", {
+    name: "Preview of depot-photo.png",
+    exact: true,
+  });
+  await expect(preview).toBeVisible();
+  const box = (await preview.boundingBox())!;
+  expect(Math.round(box.width)).toBe(24);
+  expect(Math.round(box.height)).toBe(24);
+  expect(
+    await preview.evaluate(
+      (node) => parseFloat(getComputedStyle(node).borderTopLeftRadius) > 0,
+    ),
+  ).toBe(true);
+  await expect(download.locator("svg")).toHaveCount(0);
+});
+
+test("grouped messages hide the margin time when timestamps are off", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 6, 6);
+  const saved = await data.runtime.client.getPersonalPreferences();
+  await data.runtime.client.setPersonalPreferences(
+    { ...saved.data, timestamps: "none" },
+    { if_match: saved.etag },
+  );
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const grouped = page.locator(`[id="${timelineId(3)}"]`);
+  await expect(grouped).toBeVisible();
+  await expect(grouped.locator('time[aria-hidden="true"]')).toHaveCount(0);
+  await grouped.hover();
+  await expect(grouped.locator("time")).toHaveCount(0);
+});
+
+test.describe("on a touch laptop", () => {
+  test.use({ hasTouch: true, viewport: { width: 1440, height: 900 } });
+
+  test("message actions bar stays visible and usable at a coarse pointer", async ({
+    page,
+  }) => {
+    const data = await seedTimeline(page, 4);
+    await page.goto(`/comms?conversation=${data.conversationId}`);
+    const article = page.locator(`[id="${timelineId(4)}"]`);
+    await expect(article).toBeVisible();
+    const bar = article.getByRole("group", {
+      name: "Message actions",
+      exact: true,
+    });
+    await expect(bar).toHaveCSS("opacity", "1");
+    await expect(bar).toHaveCSS("pointer-events", "auto");
+    const actions = bar.getByRole("button", {
+      name: /^Message actions:/,
+    });
+    await expect(actions).toHaveCSS("pointer-events", "auto");
+    await actions.tap();
+    await expect(
+      page.getByRole("menu", { name: /^Message actions:/ }),
+    ).toBeVisible();
+  });
 });

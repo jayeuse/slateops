@@ -40,6 +40,7 @@ test("a reaction and a pin reach the world through their own routes", async ({
   const { ids, snapshot, server } = await installCommsWorld(page);
   await page.goto("/comms");
   // Pin first: a reopened menu under the pointer expands the reaction submenu.
+  await rootArticle(page).hover();
   await rootArticle(page)
     .getByRole("button", { name: /^Message actions:/ })
     .click();
@@ -49,6 +50,7 @@ test("a reaction and a pin reach the world through their own routes", async ({
   await expect
     .poll(() => snapshot().messages[ids.root].pinned_by)
     .toBe(ids.owner);
+  await rootArticle(page).hover();
   await rootArticle(page)
     .getByRole("button", { name: /^Message actions:/ })
     .click();
@@ -158,6 +160,7 @@ test("a mid-test role change rechecks capabilities through the grants event", as
 }) => {
   const world = await installCommsWorld(page, { role: "member" });
   await page.goto("/comms");
+  await rootArticle(page).hover();
   await rootArticle(page)
     .getByRole("button", { name: /^Message actions:/ })
     .click();
@@ -176,6 +179,7 @@ test("a mid-test role change rechecks capabilities through the grants event", as
         .some(({ path }) => path.endsWith("/capabilities")),
     )
     .toBe(true);
+  await rootArticle(page).hover();
   await rootArticle(page)
     .getByRole("button", { name: /^Message actions:/ })
     .click();

@@ -1,13 +1,6 @@
 "use client";
 import { Activity, type CSSProperties, type ReactNode } from "react";
-import {
-  ArrowLeft,
-  ChevronDown,
-  MessageSquare,
-  Pin,
-  Users,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ChevronDown, X } from "lucide-react";
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -105,7 +98,7 @@ export function CommsSkeleton({
           conversationFirst ? "flex" : "hidden md:flex",
         )}
       >
-        <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:h-12 sm:px-3">
           <Action
             type="button"
             className="md:hidden"
@@ -116,57 +109,45 @@ export function CommsSkeleton({
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
           </Action>
-          <Skeleton className="size-5 shrink-0" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Skeleton className="hidden size-5 shrink-0 sm:block" />
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <Skeleton className="h-4 w-40 max-w-full" />
-            <Skeleton className="hidden h-3 w-56 max-w-full lg:block" />
+            <SkeletonBadge width={64} className="hidden md:inline-flex" />
+            <Skeleton className="hidden h-3 w-48 max-w-full lg:block" />
           </div>
-          <Action
+          <Button
             type="button"
             variant="ghost"
-            className="sm:hidden"
-            aria-label="Details"
+            size="icon"
             disabled
+            aria-label="Search messages"
           >
-            Details
-          </Action>
-          <span className="hidden shrink-0 sm:inline-flex">
-            <SkeletonBadge width={96} />
+            <Skeleton className="size-4" />
+          </Button>
+          <span className="hidden md:contents">
+            {["Threads", "Pinned messages", "Members"].map((name) => (
+              <Button
+                key={name}
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled
+                aria-label={name}
+              >
+                <Skeleton className="size-4" />
+              </Button>
+            ))}
           </span>
           <Button
             type="button"
             variant="ghost"
             size="icon"
             disabled
-            aria-label="Threads"
+            aria-label="Conversation menu"
+            className="md:hidden"
           >
-            <MessageSquare aria-hidden="true" className="size-4" />
+            <Skeleton className="size-4" />
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled
-            aria-label="Pinned messages"
-          >
-            <Pin aria-hidden="true" className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled
-            aria-label="Members"
-          >
-            <Users aria-hidden="true" className="size-4" />
-          </Button>
-          <div className="order-last w-full sm:w-40 lg:w-48">
-            <Input
-              disabled
-              aria-label="Search messages"
-              placeholder="Search messages"
-            />
-          </div>
         </div>
         <div className="min-h-0 flex-1 overflow-hidden px-2 py-4 sm:px-4">
           <CommsTimelineSkeleton rows={6} seed={7} />

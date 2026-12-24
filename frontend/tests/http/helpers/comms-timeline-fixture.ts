@@ -132,6 +132,7 @@ export async function seedTimeline(
   );
   return {
     owner,
+    runtime: server,
     conversationId: room.id,
     pinnedRecordId,
     newest: timelineId(count),

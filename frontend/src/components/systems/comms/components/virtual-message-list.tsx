@@ -82,6 +82,7 @@ export function VirtualMessageList({
   const lastId = messages.at(-1)?.id;
   const positionRef = useRef({ targetId, lastId, followLatest });
   const alignedTarget = useRef("");
+  const openedEnd = useRef(false);
   // While a target is being aligned, its row and its neighbours are measured
   // for the first time above the viewport. Size-change scroll adjustments would
   // keep the old position, and virtual-core retries a clamped one after
@@ -149,11 +150,15 @@ export function VirtualMessageList({
       // so target the last row, which scrollToIndex keeps aligned as it measures.
       if (
         followLatest &&
-        (previous.targetId ||
+        count > 0 &&
+        (!openedEnd.current ||
+          previous.targetId ||
           !previous.followLatest ||
           previous.lastId !== lastId)
-      )
+      ) {
+        openedEnd.current = true;
         virtual.scrollToIndex(count - 1, { align: "end" });
+      }
       return;
     }
     if (targetIndex < 0 || alignedTarget.current === targetId) return;

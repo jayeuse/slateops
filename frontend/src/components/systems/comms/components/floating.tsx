@@ -107,19 +107,43 @@ export function Avatar({
 export function FloatingList({
   label,
   icon,
+  text,
+  count,
+  className,
   children,
 }: {
   label: string;
   icon: ReactNode;
+  text?: string;
+  count?: number;
+  className?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" size="icon" aria-label={label} />}
+        render={
+          <Button
+            variant="ghost"
+            aria-label={label}
+            className={cn(
+              "gap-2 px-2 font-medium max-[1099px]:w-11 max-[1099px]:px-0",
+              className,
+            )}
+          />
+        }
       >
         {icon}
+        {text && <span className="hidden min-[1100px]:inline">{text}</span>}
+        {count !== undefined && count > 0 && (
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground hidden text-xs font-normal min-[1100px]:inline"
+          >
+            {count}
+          </span>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -150,9 +174,11 @@ export function FloatingList({
 export function EmojiPicker({
   onSelect,
   disabled = false,
+  triggerClassName,
 }: {
   onSelect: (emoji: string) => void;
   disabled?: boolean;
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -165,7 +191,10 @@ export function EmojiPicker({
             variant="ghost"
             aria-label="Use emotes"
             disabled={disabled}
-            className="rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]"
+            className={cn(
+              "rounded-concentric [--r-inset:8px] [--r-parent:var(--radius-container)]",
+              triggerClassName,
+            )}
           />
         }
       >
@@ -372,6 +401,7 @@ export function MessageMenu({
   onDelete,
 }: MessageMenuProps) {
   const [open, setOpen] = useState(false);
+  const [reactionOpen, setReactionOpen] = useState(false);
   const [buttonAnchor, setButtonAnchor] = useState<HTMLElement | null>(null);
   const article = useRef<HTMLDivElement | null>(null);
   return (
@@ -379,6 +409,7 @@ export function MessageMenu({
       open={open}
       onOpenChange={(next) => {
         if (next) onOpen?.();
+        else setReactionOpen(false);
         setOpen(next);
       }}
     >
@@ -397,7 +428,7 @@ export function MessageMenu({
         }
         ref={article}
         className={cn(
-          "group focus-visible:ring-ring relative rounded-md outline-none select-text focus-visible:ring-2 forced-colors:border forced-colors:border-[CanvasText]",
+          "group focus-visible:ring-ring relative rounded-md outline-none select-text focus-visible:ring-2 max-sm:min-h-11 forced-colors:border forced-colors:border-[CanvasText]",
           highlighted && "bg-accent ring-border ring-1",
           className,
         )}
@@ -418,6 +449,63 @@ export function MessageMenu({
         }}
       >
         {children}
+        <div
+          role="group"
+          aria-label="Message actions"
+          className={cn(
+            "bg-popover absolute top-0 right-2 z-10 hidden items-center rounded-[var(--radius)] border shadow-md sm:flex",
+            "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
+            open && "pointer-events-auto opacity-100",
+          )}
+        >
+          {mutable && canReact && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Add reaction"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen?.();
+                setButtonAnchor(event.currentTarget);
+                setReactionOpen(true);
+                setOpen(true);
+              }}
+            >
+              <Smile aria-hidden="true" className="size-4" />
+            </Button>
+          )}
+          {mutable && canReply && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Reply"
+              onClick={(event) => {
+                event.stopPropagation();
+                onReply();
+              }}
+            >
+              <Reply aria-hidden="true" className="size-4" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={`Message actions: ${label}`}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen?.();
+              setButtonAnchor(event.currentTarget);
+              setOpen(true);
+            }}
+          >
+            <MoreHorizontal aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
         <Button
           type="button"
           size="icon"
@@ -425,8 +513,7 @@ export function MessageMenu({
           aria-label={`Message actions: ${label}`}
           aria-haspopup="menu"
           aria-expanded={open}
-          // eslint-disable-next-line slateops/control-height -- It covers a message, so it stays small; its tap area is 44px.
-          className="bg-popover absolute top-1 right-1 size-8 border opacity-100 shadow-xs sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+          className="text-muted-foreground absolute top-0 right-0 sm:hidden"
           onClick={(event) => {
             event.stopPropagation();
             onOpen?.();
@@ -447,7 +534,7 @@ export function MessageMenu({
           className="slim-ui w-56"
         >
           <ContextMenuGroup>
-            <ContextMenuSub>
+            <ContextMenuSub open={reactionOpen} onOpenChange={setReactionOpen}>
               <ContextMenuSubTrigger disabled={!mutable || !canReact}>
                 <Smile />
                 Add reaction

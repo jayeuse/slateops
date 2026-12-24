@@ -70,21 +70,19 @@ function RecoverableBadge({
     </Badge>
   );
 }
-export function CommsMenu({
-  compact = false,
+export function CommsMenuSections({
   hasChannel,
   canManageChannel,
   canCreate,
   canCreateCategory,
   canAdminister,
   onSelect,
+  getOpener,
 }: CommsMenuAccess & {
-  compact?: boolean;
   hasChannel: boolean;
   onSelect: OpenWorkspaceSetting;
+  getOpener: () => HTMLElement | null;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
   const { bootstrap } = useCommsWorkspaceView();
   // Conversations the viewer manages (channels and groups, never another
   // person's direct messages), where removed messages can be reviewed.
@@ -110,7 +108,7 @@ export function CommsMenu({
       }
       return { total, capped };
     },
-    open && canAdminister,
+    canAdminister,
   );
   const recoverableCount = counts.data?.total;
   const recoverableCapped = counts.data?.capped ?? false;
@@ -156,8 +154,104 @@ export function CommsMenu({
     },
   ] as const;
   const select = (id: WorkspaceSetting) => {
-    if (trigger.current) onSelect(id, trigger.current);
+    const opener = getOpener();
+    if (opener) onSelect(id, opener);
   };
+  return (
+    <>
+      {groups.map((group, index) => (
+        <DropdownMenuGroup key={group[0].id}>
+          {index > 0 && <DropdownMenuSeparator />}
+          {group.map(({ id, label, icon: Icon }) => (
+            <DropdownMenuItem
+              key={id}
+              disabled={id.startsWith("edit-") && !hasChannel}
+              onClick={() => select(id)}
+            >
+              <Icon aria-hidden="true" /> {label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      ))}
+      {canAdminister && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <ShieldCheck aria-hidden="true" className="shrink-0" />
+              <span className="shrink-0">Admin tools</span>
+              {recoverableCount !== undefined && recoverableCount > 0 && (
+                <RecoverableBadge
+                  count={recoverableCount}
+                  capped={recoverableCapped}
+                />
+              )}
+              {counts.status === "loading" && (
+                <span
+                  role="status"
+                  aria-label="Loading moderation count"
+                  className="ml-auto"
+                >
+                  …
+                </span>
+              )}
+              {counts.error && (
+                <span
+                  role="status"
+                  className="text-muted-foreground ml-auto min-w-0 truncate text-xs"
+                >
+                  Count unavailable
+                </span>
+              )}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuContent
+              side="right"
+              sideOffset={6}
+              className="slim-ui w-56 max-w-[calc(100vw-32px)] p-2"
+            >
+              {adminGroups.map((group, index) => (
+                <DropdownMenuGroup key={group.label}>
+                  {index > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">
+                    {group.label}
+                  </DropdownMenuLabel>
+                  {group.tools.map(({ id, label }) => (
+                    <DropdownMenuItem key={id} onClick={() => select(id)}>
+                      {label}
+                      {id === "moderation" &&
+                        recoverableCount !== undefined &&
+                        recoverableCount > 0 && (
+                          <RecoverableBadge
+                            count={recoverableCount}
+                            capped={recoverableCapped}
+                          />
+                        )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenuSub>
+        </>
+      )}
+    </>
+  );
+}
+export function CommsMenu({
+  compact = false,
+  hasChannel,
+  canManageChannel,
+  canCreate,
+  canCreateCategory,
+  canAdminister,
+  onSelect,
+}: CommsMenuAccess & {
+  compact?: boolean;
+  hasChannel: boolean;
+  onSelect: OpenWorkspaceSetting;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   return (
     <div
       className={cn("flex min-w-0 items-center gap-1", compact && "md:hidden")}
@@ -182,81 +276,15 @@ export function CommsMenu({
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="slim-ui w-60 max-w-[calc(100vw-32px)] p-2 whitespace-nowrap">
-          {groups.map((group, index) => (
-            <DropdownMenuGroup key={group[0].id}>
-              {index > 0 && <DropdownMenuSeparator />}
-              {group.map(({ id, label, icon: Icon }) => (
-                <DropdownMenuItem
-                  key={id}
-                  disabled={id.startsWith("edit-") && !hasChannel}
-                  onClick={() => select(id)}
-                >
-                  <Icon aria-hidden="true" /> {label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          ))}
-          {canAdminister && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <ShieldCheck aria-hidden="true" className="shrink-0" />
-                  <span className="shrink-0">Admin tools</span>
-                  {recoverableCount !== undefined && recoverableCount > 0 && (
-                    <RecoverableBadge
-                      count={recoverableCount}
-                      capped={recoverableCapped}
-                    />
-                  )}
-                  {counts.status === "loading" && (
-                    <span
-                      role="status"
-                      aria-label="Loading moderation count"
-                      className="ml-auto"
-                    >
-                      …
-                    </span>
-                  )}
-                  {counts.error && (
-                    <span
-                      role="status"
-                      className="text-muted-foreground ml-auto min-w-0 truncate text-xs"
-                    >
-                      Count unavailable
-                    </span>
-                  )}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuContent
-                  side="right"
-                  sideOffset={6}
-                  className="slim-ui w-56 max-w-[calc(100vw-32px)] p-2"
-                >
-                  {adminGroups.map((group, index) => (
-                    <DropdownMenuGroup key={group.label}>
-                      {index > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold">
-                        {group.label}
-                      </DropdownMenuLabel>
-                      {group.tools.map(({ id, label }) => (
-                        <DropdownMenuItem key={id} onClick={() => select(id)}>
-                          {label}
-                          {id === "moderation" &&
-                            recoverableCount !== undefined &&
-                            recoverableCount > 0 && (
-                              <RecoverableBadge
-                                count={recoverableCount}
-                                capped={recoverableCapped}
-                              />
-                            )}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuGroup>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenuSub>
-            </>
-          )}
+          <CommsMenuSections
+            hasChannel={hasChannel}
+            canManageChannel={canManageChannel}
+            canCreate={canCreate}
+            canCreateCategory={canCreateCategory}
+            canAdminister={canAdminister}
+            onSelect={onSelect}
+            getOpener={() => trigger.current}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

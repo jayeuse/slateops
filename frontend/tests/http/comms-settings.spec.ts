@@ -76,6 +76,16 @@ async function seedSettings(
 const settings = (page: Page) =>
   page.getByRole("dialog", { name: "Channel settings", exact: true });
 async function openChannel(page: Page) {
+  // Phones keep it in the conversation menu.
+  if (page.viewportSize()!.width < 640) {
+    await page
+      .getByRole("button", { name: "Conversation menu", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Channel settings", exact: true })
+      .click();
+    return;
+  }
   await page
     .getByRole("button", { name: "Channel settings", exact: true })
     .click();
@@ -458,10 +468,6 @@ test("settings content comes first with one phone footer in light and dark", asy
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto(`/comms?conversation=${data.conversation}`);
-      if (width === 390)
-        await page
-          .getByRole("button", { name: "Details", exact: true })
-          .click();
       await openChannel(page);
       const dialog = settings(page);
       await expect(
@@ -510,10 +516,18 @@ test("settings content comes first with one phone footer in light and dark", asy
         animations: "disabled",
       });
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      await page
-        .getByRole("button", { name: "OpenComms menu", exact: true })
-        .first()
-        .click();
+      if (width === 390) {
+        await page
+          .getByRole("button", { name: "Conversation menu", exact: true })
+          .click();
+        await page
+          .getByRole("menuitem", { name: "OpenComms menu", exact: true })
+          .click();
+      } else
+        await page
+          .getByRole("button", { name: "OpenComms menu", exact: true })
+          .first()
+          .click();
       await page
         .getByRole("menuitem", { name: "My preferences", exact: true })
         .click();
@@ -1042,8 +1056,6 @@ for (const { width, minHeight, maxHeight } of [
       }
     }
 
-    if (width === 390)
-      await page.getByRole("button", { name: "Details", exact: true }).click();
     await openChannel(page);
     const dialog = settings(page);
     await dialog.getByLabel("Channel name", { exact: true }).fill("renamed");
@@ -1280,10 +1292,8 @@ for (const viewport of [
     });
     await page.goto("/comms");
 
-    if (viewport.width === 390) {
+    if (viewport.width === 390)
       await page.getByRole("button", { name: /^operations(,|$)/ }).click();
-      await page.getByRole("button", { name: "Details", exact: true }).click();
-    }
     await openChannel(page);
     const dialog = settings(page);
     if (viewport.width === 390)

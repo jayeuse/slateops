@@ -1599,7 +1599,15 @@ test("collapsed categories keep unread and active channels visible and empty sec
     .first()
     .click();
   await expect(deliveries).toBeVisible();
-  await rowAction(page, "deliveries", "Mark unread");
+  // The reload below must not cut off the save.
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        /\/conversations\/[^/]+\/preferences$/.test(response.url()),
+    ),
+    rowAction(page, "deliveries", "Mark unread"),
+  ]);
   await page.goto(`/comms?conversation=${ids.channel}`);
   await expect(deliveries).toBeVisible();
 });

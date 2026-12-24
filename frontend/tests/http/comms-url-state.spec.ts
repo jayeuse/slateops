@@ -114,6 +114,7 @@ test("Comms replaces panel toggles and restores thread and tool destinations fro
   const root = page
     .getByRole("article")
     .filter({ hasText: "Thread route root" });
+  await root.hover();
   await root.getByRole("button", { name: /^Message actions:/ }).click();
   await page
     .getByRole("menuitem", { name: "Create thread", exact: true })

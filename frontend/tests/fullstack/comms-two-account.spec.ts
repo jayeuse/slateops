@@ -145,6 +145,7 @@ test("real invited accounts complete the Comms journey without crossing organiza
       await reset(admin);
       await reset(member);
       const article = rootArticle(member, root.seq);
+      await article.hover();
       await article
         .getByRole("button", { name: /^Message actions: /u })
         .click();
