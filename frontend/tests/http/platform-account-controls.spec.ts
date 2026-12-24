@@ -495,9 +495,7 @@ test("associates missing and short password errors with only their input", async
   });
   await openAccount(page);
   await expect(
-    page.getByText("Your name, sign-in, and personal preferences.", {
-      exact: true,
-    }),
+    page.getByRole("heading", { level: 1, name: "Account settings" }),
   ).toBeVisible();
   const dialog = await openPasswordDialog(page);
 
