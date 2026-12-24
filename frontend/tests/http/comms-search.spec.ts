@@ -455,6 +455,7 @@ test("search keeps shortcut focus, phone Details and readable light/dark results
       name: "Search messages",
       exact: true,
     });
+    await expect(entry).toBeEnabled();
     await entry.focus();
     await expect(entry).toBeFocused();
     await entry.press("Enter");
