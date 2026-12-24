@@ -1,52 +1,57 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { useUserPreferences } from "@/components/theme-provider";
-import { useWorkspaceNavigationGuard } from "@/components/workspace-navigation-guard";
+import type { Route } from "next";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { User } from "lucide-react";
+import {
+  GuardedWorkspaceLink,
+  useWorkspaceNavigationGuard,
+  useWorkspaceNavigationRequest,
+} from "@/components/workspace-navigation-guard";
 import { useBeforeUnload } from "@/components/use-before-unload";
-import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { SaveFooter } from "@/components/ui/save-footer";
 import { SettingsRow } from "@/components/ui/settings-row";
-import { cn } from "@/lib/utils";
 import EmailChange from "./components/email-change";
-import { AppearanceSection } from "./components/appearance";
 import { IdentitySection } from "./components/identity";
 import { PasswordDialog } from "./components/password-dialog";
-import { PreferenceStatus } from "./components/preference-status";
-import { SettingsPreview } from "./components/preview";
-import { RegionalSection } from "./components/regional";
-import { FactValue, focusReturn, SettingsSection } from "./components/rows";
+import { FactValue, focusReturn, SettingsFrame } from "./components/rows";
 import { Sessions } from "./components/sessions";
 import { TwoStep } from "./components/two-step";
 import { useAccountSecurity } from "./hooks/use-account-security";
 import { useIdentityEditor } from "./hooks/use-identity-editor";
 import { useSettingsRegion } from "./hooks/use-settings-region";
 
+/** Old Appearance and Regional hashes on /settings now open Preferences. */
+const PREFERENCE_ANCHORS = new Set(["#look", "#regional"]);
+
 /**
- * Account settings (PD9-PD15): everything the person edits about their own
- * account. From 1280px the page is still, with the settings panel and the
- * Preview side by side, and only the panels scroll; below it one column
- * scrolls with the frame. Identity saves through the pinned footer;
- * Appearance and Regional save at once.
+ * Account settings: Identity on the left (saving through its pinned footer)
+ * and Sign-in on the right (password, two-step, active sessions and sign-in
+ * history). From 1280px both panes fill the viewport and scroll alone.
  */
 export default function AccountSettings() {
+  const router = useRouter();
+  const requestNavigation = useWorkspaceNavigationRequest();
   const editor = useIdentityEditor();
   const security = useAccountSecurity();
   const region = useSettingsRegion();
-  const preference = useUserPreferences();
-  // The one preference status shows in the group changed last (PD43).
-  const [statusGroup, setStatusGroup] = useState<"look" | "regional">("look");
-  const [preferenceChanged, setPreferenceChanged] = useState(false);
+  const identityTitleId = useId();
+  const securityTitleId = useId();
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const passwordOpener = useRef<HTMLButtonElement | null>(null);
   const dirty = editor.dirty;
-  const pending = editor.pending || preference.saving;
+  const pending = editor.pending;
   useWorkspaceNavigationGuard(
     useCallback(
       (href, resume) => {
-        if (href.startsWith("/settings#") || (!dirty && !pending)) return true;
+        const isLocalAnchor =
+          href.startsWith("/settings#") &&
+          !href.startsWith("/settings#look") &&
+          !href.startsWith("/settings#regional");
+        if (isLocalAnchor || (!dirty && !pending)) return true;
         if (pending) return false;
         setLeaving(() => resume);
         return false;
@@ -55,32 +60,109 @@ export default function AccountSettings() {
     ),
   );
   useBeforeUnload(dirty || pending);
-  const status = <PreferenceStatus changed={preferenceChanged} />;
+  useEffect(() => {
+    const open = () => {
+      const hash = window.location.hash;
+      if (!PREFERENCE_ANCHORS.has(hash)) return;
+      const target = `/preferences${hash}`;
+      const replace = () => router.replace(target as Route);
+      if (requestNavigation(target, replace)) replace();
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, [router, requestNavigation]);
   return (
     <SettingsFrame>
-      <header className="shrink-0">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <h1
           data-slot="page-title"
           className="text-2xl font-semibold tracking-tight sm:text-3xl"
         >
           Account settings
         </h1>
-        <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
-          Your name, sign-in, and personal preferences.
-        </p>
+        <Button asChild variant="outline">
+          <GuardedWorkspaceLink href={"/profile" as Route}>
+            <User aria-hidden="true" />
+            View your profile
+          </GuardedWorkspaceLink>
+        </Button>
       </header>
-      <div className="grid min-w-0 gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_21.25rem] xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-rows-[minmax(0,1fr)]">
+      <div
+        role="region"
+        aria-label="Settings"
+        className="grid min-w-0 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(21.25rem,2fr)_minmax(0,3fr)] xl:grid-rows-[minmax(0,1fr)]"
+      >
         <section
-          aria-label="Settings"
+          id="identity"
+          aria-labelledby={identityTitleId}
           data-slot="card"
-          className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 flex-col border [--row-label:8rem] min-[1440px]:[--row-label:10rem] xl:min-h-0"
+          className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 scroll-mt-2 flex-col border [--row-label:6.5rem] xl:min-h-0 xl:overflow-hidden"
         >
+          <div className="flex min-h-11 shrink-0 items-center px-4">
+            <h2
+              id={identityTitleId}
+              tabIndex={-1}
+              data-slot="section-title"
+              className="text-base font-semibold outline-none"
+            >
+              Identity
+            </h2>
+          </div>
           <div
             data-settings-scroll
-            className="relative min-w-0 px-4 pb-2 text-sm sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain"
+            className="relative min-w-0 px-4 pb-3 text-sm xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain"
           >
             <IdentitySection editor={editor} email={<EmailChange />} />
-            <SettingsSection id="security" title="Sign-in">
+          </div>
+          {editor.loading ? (
+            // No state chip or Save before the profile is known: the footer
+            // keeps its frame and height only.
+            <div
+              aria-hidden="true"
+              className="bg-popover border-border sticky bottom-0 z-10 rounded-b-[max(0px,calc(var(--radius-container)-1px))] border-t px-4 py-3 shadow-xs xl:static"
+            >
+              <span className="block min-h-11 xl:min-h-8" />
+            </div>
+          ) : (
+            <SaveFooter
+              ariaLabel="Profile actions"
+              unsavedCount={editor.changed.length}
+              specialStateLabel={editor.pending ? "Saving profile…" : undefined}
+              savedLabel={editor.saved ? "Profile saved." : "Saved"}
+              saveLabel="Save profile"
+              error={editor.saveError}
+              errorReference={editor.saveReference}
+              saving={editor.pending}
+              disabled={editor.blocked}
+              discardDisabled={editor.pending}
+              waitReason={
+                editor.blocked ? "Wait for your profile to load." : undefined
+              }
+              onDiscard={editor.discard}
+              form="identity-form"
+              className="bg-popover rounded-b-[max(0px,calc(var(--radius-container)-1px))] px-4 shadow-xs sm:px-4 xl:static"
+            />
+          )}
+        </section>
+        <section
+          id="security"
+          aria-labelledby={securityTitleId}
+          data-slot="card"
+          className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 scroll-mt-2 flex-col border [--row-label:6.5rem] xl:min-h-0 xl:overflow-hidden"
+        >
+          <div className="flex min-h-11 shrink-0 items-center px-4">
+            <h2
+              id={securityTitleId}
+              tabIndex={-1}
+              data-slot="section-title"
+              className="text-base font-semibold outline-none"
+            >
+              Sign-in
+            </h2>
+          </div>
+          <div className="relative flex min-w-0 flex-col px-4 pb-2 text-sm xl:min-h-0 xl:flex-1">
+            <div className="grid min-w-0 shrink-0 gap-1">
               <SettingsRow label="Password">
                 <FactValue
                   action={
@@ -105,63 +187,16 @@ export default function AccountSettings() {
               <SettingsRow label="Two-step">
                 <TwoStep region={region} />
               </SettingsRow>
-              <SettingsRow label="Sessions">
-                <Sessions security={security} region={region} />
-              </SettingsRow>
-              <PasswordDialog
-                security={security}
-                finalFocus={() =>
-                  focusReturn(passwordOpener.current, "security")()
-                }
-              />
-            </SettingsSection>
-            <AppearanceSection
-              status={statusGroup === "look" ? status : null}
-              onChange={() => {
-                setStatusGroup("look");
-                setPreferenceChanged(true);
-              }}
-            />
-            <RegionalSection
-              status={statusGroup === "regional" ? status : null}
-              organizationZone={region.organizationZone}
-              onChange={() => {
-                setStatusGroup("regional");
-                setPreferenceChanged(true);
-              }}
+            </div>
+            <Sessions security={security} region={region} />
+            <PasswordDialog
+              security={security}
+              finalFocus={() =>
+                focusReturn(passwordOpener.current, "security")()
+              }
             />
           </div>
-          {editor.loading ? (
-            // No state chip or Save before the profile is known: the footer
-            // keeps its frame and height only.
-            <div
-              aria-hidden="true"
-              className="bg-popover border-border sticky bottom-0 z-10 rounded-b-[max(0px,calc(var(--radius-container)-1px))] border-t px-4 py-3 shadow-xs sm:px-6 xl:static"
-            >
-              <span className="block min-h-11" />
-            </div>
-          ) : (
-            <SaveFooter
-              ariaLabel="Profile actions"
-              unsavedCount={editor.changed.length}
-              specialStateLabel={editor.pending ? "Saving profile…" : undefined}
-              savedLabel={editor.saved ? "Profile saved." : "Saved"}
-              saveLabel="Save profile"
-              error={editor.saveError}
-              errorReference={editor.saveReference}
-              saving={editor.pending}
-              disabled={editor.blocked}
-              discardDisabled={editor.pending}
-              waitReason={
-                editor.blocked ? "Wait for your profile to load." : undefined
-              }
-              onDiscard={editor.discard}
-              form="identity-form"
-              className="bg-popover rounded-b-[max(0px,calc(var(--radius-container)-1px))] shadow-xs xl:static"
-            />
-          )}
         </section>
-        <SettingsPreview editor={editor} region={region} />
       </div>
       <DiscardChangesDialog
         open={leaving !== null}
@@ -175,26 +210,5 @@ export default function AccountSettings() {
         }}
       />
     </SettingsFrame>
-  );
-}
-
-/**
- * The page declares its own layout (PD27, PD47): in the shell it cancels the
- * vertical padding of #main-content from 1280px and fills the viewport below
- * the header, as Manage does with its own padding; without an organization
- * it fills the viewport below "Your organizations". The shell gets no
- * pathname branch.
- */
-function SettingsFrame({ children }: { children: ReactNode }) {
-  const inShell = useAdmittedWorkspaceScope() !== null;
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-col gap-4 sm:gap-5 xl:min-h-0 xl:overflow-hidden",
-        inShell ? "xl:-my-7 xl:flex-1 xl:py-3" : "xl:h-[calc(100dvh-7.25rem)]",
-      )}
-    >
-      {children}
-    </div>
   );
 }

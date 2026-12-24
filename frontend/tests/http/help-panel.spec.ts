@@ -283,7 +283,7 @@ test("Help fits a phone and lists Search workspace and the Sandbox Build keys, n
   await contact(page).scrollIntoViewIfNeeded();
   await expect(contact(page)).toBeInViewport();
   const profile = shortcuts(page).getByRole("link", {
-    name: "Open Account settings",
+    name: "Open Preferences",
     exact: true,
   });
   await profile.scrollIntoViewIfNeeded();
@@ -322,7 +322,7 @@ for (const [role, sandbox] of [
     ).toBeVisible();
   });
 
-test("Help off text links to Profile and updates its guide after client navigation", async ({
+test("Help off text links to Preferences and updates its guide after client navigation", async ({
   page,
 }) => {
   const api = await installHelpApi(page);
@@ -330,20 +330,20 @@ test("Help off text links to Profile and updates its guide after client navigati
   await visitPlatform(page);
   await openHelp(page);
   await expect(shortcuts(page)).toContainText(
-    "Shortcuts are off. Turn on Use shortcuts in Account settings › Appearance.",
+    "Shortcuts are off. Turn on Use shortcuts in Preferences › Appearance.",
   );
   const profile = shortcuts(page).getByRole("link", {
-    name: "Open Account settings",
+    name: "Open Preferences",
     exact: true,
   });
-  await expect(profile).toHaveAttribute("href", /^\/settings#look$/);
+  await expect(profile).toHaveAttribute("href", /^\/preferences#look$/);
   await profile.click();
-  await expect(page).toHaveURL(/\/settings#look$/);
+  await expect(page).toHaveURL(/\/preferences#look$/);
   await expect(sheet(page)).toBeHidden();
   await openHelp(page);
   await expect(
     sheet(page).getByRole("region", { name: "This page", exact: true }),
-  ).toContainText(/identity|profile/i);
+  ).toContainText("Regional holds your timezone");
   expect(api.writes).toEqual([]);
 });
 
@@ -371,7 +371,7 @@ test("Help pending preferences never claim shortcuts are on or off before confir
     await expect(shortcuts(page)).not.toContainText("Shortcuts are off.");
     hold.release();
     await expect(shortcuts(page)).toContainText(
-      "Shortcuts are off. Turn on Use shortcuts in Account settings › Appearance.",
+      "Shortcuts are off. Turn on Use shortcuts in Preferences › Appearance.",
     );
   } finally {
     hold.release();
@@ -400,7 +400,7 @@ test("Help failed preferences explain recovery without claiming enabled keys or 
   await expect(shortcuts(page)).toContainText("Undo");
   await expect(
     shortcuts(page).getByRole("link", {
-      name: "Open Account settings",
+      name: "Open Preferences",
       exact: true,
     }),
   ).toBeVisible();
@@ -663,7 +663,7 @@ test("Help Profile link asks before discarding a Manage draft and resumes only o
     .fill("Retained Help navigation draft");
   await openHelp(page);
   await shortcuts(page)
-    .getByRole("link", { name: "Open Account settings", exact: true })
+    .getByRole("link", { name: "Open Preferences", exact: true })
     .click();
   const guard = page.getByRole("alertdialog", {
     name: "Discard unsaved Manage changes?",
@@ -678,10 +678,10 @@ test("Help Profile link asks before discarding a Manage draft and resumes only o
   );
   await openHelp(page);
   await shortcuts(page)
-    .getByRole("link", { name: "Open Account settings", exact: true })
+    .getByRole("link", { name: "Open Preferences", exact: true })
     .click();
   await guard.getByRole("button", { name: /discard/i }).click();
-  await expect(page).toHaveURL(/\/settings#look$/);
+  await expect(page).toHaveURL(/\/preferences#look$/);
   await expect(sheet(page)).toBeHidden();
   expect(api.writes).toEqual([]);
 });
@@ -823,7 +823,7 @@ for (const viewport of [
       await contact(page).scrollIntoViewIfNeeded();
       await expect(contact(page)).toBeInViewport();
       const profile = shortcuts(page).getByRole("link", {
-        name: "Open Account settings",
+        name: "Open Preferences",
         exact: true,
       });
       await profile.scrollIntoViewIfNeeded();

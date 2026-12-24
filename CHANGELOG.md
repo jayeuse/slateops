@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Preferences is a new page in the account menu. It holds your color mode, text size, shortcuts, start page, and date and time formats, with a preview. (#198)
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
@@ -30,6 +31,8 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Your profile shows your details, the departments you can open and your groups. Another person's profile shows the departments you share and a Message button. (#198)
+- Sign-in history is a table of fixed height with Newer and Older buttons, so Account settings no longer grows. (#198)
 - Records are shown as Table or Grid. The Gallery layout is gone, because it looked almost the same as Grid; saved Gallery views open as Grid. (#197)
 - Internal: a frontend test names the exact button it looks for, so it no longer passes only on a second try. (#194)
 - Internal: a finished frontend plan is shorter, and a test keeps the words of hand-built tabs and filters still. (#193)

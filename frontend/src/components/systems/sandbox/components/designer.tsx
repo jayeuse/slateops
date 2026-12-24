@@ -2545,7 +2545,7 @@ export function Designer({
                       {keyboardShortcuts === true
                         ? `Designer shortcuts: press ${SANDBOX_SHORTCUTS.fit.key} to fit the canvas and ${SANDBOX_SHORTCUTS.help.key} for this help. `
                         : keyboardShortcuts === false
-                          ? "Shortcuts are off. Turn on Use shortcuts in Account settings › Appearance, or use the Fit and View buttons. "
+                          ? "Shortcuts are off. Turn on Use shortcuts in Preferences › Appearance, or use the Fit and View buttons. "
                           : "Shortcuts are available once your preferences load. "}
                       {SANDBOX_SHORTCUTS.remove.key} reviews removal of the
                       selected item. Shortcuts ignore text editing and open

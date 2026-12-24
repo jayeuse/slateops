@@ -19,6 +19,7 @@ const routes = [
   "/platform",
   "/settings",
   "/settings/appearance",
+  "/preferences",
   "/profile",
   "/auth/email-change",
   "/",

@@ -80,9 +80,6 @@ test("no Account settings state shows an internal or retired word", async ({
   await expect(page.getByLabel("Phone", { exact: true })).toHaveValue(
     "+1 555 0101",
   );
-  await expect(
-    page.getByRole("switch", { name: "Reduce motion" }),
-  ).toBeEnabled();
   await expect(page.getByTestId("two-step-status")).toHaveText("Off");
   await expectCustomerWords(page, "Account settings");
 
@@ -151,7 +148,7 @@ test("Account settings shows no retired word when preferences fail, or without a
   await page.setViewportSize({ width: 1440, height: 900 });
   const api = await installProfileApi(page);
   api.preferencesStatus = 503;
-  await page.goto("/settings");
+  await page.goto("/preferences");
   await expect(
     page.getByRole("button", { name: "Retry preferences" }),
   ).toBeVisible();

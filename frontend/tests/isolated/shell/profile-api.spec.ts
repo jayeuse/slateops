@@ -14,14 +14,15 @@ import {
   validAvatarSelection,
 } from "../../../src/components/profile/adapters/profile-api";
 import {
-  profileFacts,
-  type ProfileAboutRow,
-} from "../../../src/components/profile/domain/profile-rows";
-import {
   getPersonProfile,
   personProfileFromSelf,
   type PersonProfile,
 } from "../../../src/components/profile/adapters/profile-api";
+import {
+  profileFacts,
+  type ProfileDetailRow,
+  type ProfileExtra,
+} from "../../../src/components/profile/domain/profile-rows";
 import { installFetch } from "../platform/fixtures";
 
 // The private profile, its photo and the shared person card trust a reply
@@ -684,6 +685,10 @@ const fullProfile = {
     { id: "00000000-0000-4000-8000-000000000a01", name: "Field Ops" },
     { id: "00000000-0000-4000-8000-000000000a02", name: "Quality Review" },
   ],
+  departments: [
+    { id: "00000000-0000-4000-8000-000000000d01", name: "Field Operations" },
+  ],
+  can_message: true,
 };
 const guestProfile = {
   display_name: "Rosa Reyes",
@@ -706,6 +711,14 @@ test("a full profile maps to the Profile view without a cache or an auth refresh
         { id: "00000000-0000-4000-8000-000000000a01", name: "Field Ops" },
         { id: "00000000-0000-4000-8000-000000000a02", name: "Quality Review" },
       ],
+      departments: [
+        {
+          id: "00000000-0000-4000-8000-000000000d01",
+          name: "Field Operations",
+        },
+      ],
+      canMessage: true,
+      full: true,
     });
     expect(String(mock.requests[0]?.input)).toBe(
       `/api/users/${target}/profile`,
@@ -728,6 +741,9 @@ test("a guest's profile has no phone, bio, role or groups", async () => {
       bio: null,
       role: null,
       groups: [],
+      departments: [],
+      canMessage: false,
+      full: false,
     });
   } finally {
     mock.restore();
@@ -736,12 +752,45 @@ test("a guest's profile has no phone, bio, role or groups", async () => {
 
 const profileWithoutGroups: Record<string, unknown> = { ...fullProfile };
 delete profileWithoutGroups.groups;
+const profileWithoutDepartments: Record<string, unknown> = { ...fullProfile };
+delete profileWithoutDepartments.departments;
+const profileWithoutCanMessage: Record<string, unknown> = { ...fullProfile };
+delete profileWithoutCanMessage.can_message;
 for (const row of [
   { name: "a full profile without its groups", body: profileWithoutGroups },
+  {
+    name: "a full profile without its departments",
+    body: profileWithoutDepartments,
+  },
+  {
+    name: "a full profile without can_message",
+    body: profileWithoutCanMessage,
+  },
+  {
+    name: "a full profile with a department level",
+    body: {
+      ...fullProfile,
+      departments: [
+        {
+          id: "00000000-0000-4000-8000-000000000d01",
+          name: "Field Operations",
+          level: "manage",
+        },
+      ],
+    },
+  },
   { name: "a profile with an id", body: { ...fullProfile, id: target } },
   {
     name: "a public profile with a private key",
     body: { ...guestProfile, phone: "+1 555 0000" },
+  },
+  {
+    name: "a public profile with departments",
+    body: { ...guestProfile, departments: [] },
+  },
+  {
+    name: "a public profile with can_message",
+    body: { ...guestProfile, can_message: false },
   },
   { name: "an unknown role", body: { ...fullProfile, role: "owner" } },
   {
@@ -781,6 +830,8 @@ test("an unavailable profile keeps its 404 so the view can say so", async () => 
   }
 });
 
+const deptSalesId = "00000000-0000-4000-8000-000000000d01";
+const deptFieldId = "00000000-0000-4000-8000-000000000d02";
 const mapped: PersonProfile = {
   personId: target,
   displayName: "Rosa Reyes",
@@ -790,45 +841,271 @@ const mapped: PersonProfile = {
   bio: "Coordinates the morning dispatch.",
   role: "member",
   groups: [{ id: "00000000-0000-4000-8000-000000000a01", name: "Field Ops" }],
+  departments: [{ id: deptFieldId, name: "Field Operations" }],
+  canMessage: true,
+  full: true,
 };
+const deptMeta = new Map([
+  [deptSalesId, { name: "Sales (sidebar)", index: 0 }],
+  [deptFieldId, { name: "Field Ops (sidebar)", index: 1 }],
+]);
 const factRows: {
   name: string;
   profile: PersonProfile;
   own?: boolean;
-  about: ProfileAboutRow[];
-  bio: string | null;
-  fillHint?: boolean;
+  extra?: ProfileExtra;
+  expected: ReturnType<typeof profileFacts>;
 }[] = [
   {
-    name: "every filled field",
+    name: "every filled field for another person, with departments without levels",
     profile: mapped,
-    about: [
-      { label: "Phone", value: "+63 917 555 0118", href: "tel:+639175550118" },
-      { label: "Role", value: "Member" },
-      { label: "Groups", groups: mapped.groups },
-    ],
-    bio: "Coordinates the morning dispatch.",
+    extra: {
+      email: "rosa@example.test",
+      organization: "Harbor",
+      accountCreated: "Oct 14, 2026",
+      departmentMeta: deptMeta,
+      ownAccess: [
+        { department_id: deptFieldId, module_id: null, level: "manage" },
+      ],
+    },
+    expected: {
+      addJobTitle: false,
+      bio: "Coordinates the morning dispatch.",
+      addBio: false,
+      details: [
+        {
+          label: "Email",
+          value: "rosa@example.test",
+          href: "mailto:rosa@example.test",
+        },
+        {
+          label: "Phone",
+          value: "+63 917 555 0118",
+          href: "tel:+639175550118",
+        },
+        { label: "Role", value: "Member" },
+        { label: "Organization", value: "Harbor" },
+      ],
+      departments: [
+        {
+          id: deptFieldId,
+          name: "Field Operations",
+          index: 1,
+          levelLabel: null,
+          inSidebar: true,
+        },
+      ],
+      groups: mapped.groups,
+      orgTitle: "Departments you share",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: true,
+    },
   },
   {
-    name: "no row for a blank phone, no groups and no Bio panel for a blank bio",
-    profile: { ...mapped, phone: "  ", bio: " ", role: "admin", groups: [] },
-    about: [{ label: "Role", value: "Administrator" }],
-    bio: null,
+    name: "own profile with sidebar names, strongest department levels, and account created",
+    profile: {
+      ...mapped,
+      departments: [
+        { id: deptSalesId, name: "Sales" },
+        { id: deptFieldId, name: "Field Operations" },
+        { id: "00000000-0000-4000-8000-000000000d03", name: "Inventory" },
+      ],
+      groups: [],
+    },
+    own: true,
+    extra: {
+      email: "mara@example.test",
+      organization: "Harbor",
+      accountCreated: "Oct 14, 2026",
+      departmentMeta: deptMeta,
+      ownAccess: [
+        { department_id: deptSalesId, module_id: null, level: "read" },
+        {
+          department_id: deptSalesId,
+          module_id: "00000000-0000-4000-8000-000000000e01",
+          level: "write",
+        },
+        { department_id: deptFieldId, module_id: null, level: "manage" },
+      ],
+    },
+    expected: {
+      addJobTitle: false,
+      bio: "Coordinates the morning dispatch.",
+      addBio: false,
+      details: [
+        {
+          label: "Email",
+          value: "mara@example.test",
+          href: "mailto:mara@example.test",
+        },
+        {
+          label: "Phone",
+          value: "+63 917 555 0118",
+          href: "tel:+639175550118",
+        },
+        { label: "Role", value: "Member" },
+        { label: "Organization", value: "Harbor" },
+        { label: "Account created", value: "Oct 14, 2026" },
+      ],
+      departments: [
+        {
+          id: deptSalesId,
+          name: "Sales (sidebar)",
+          index: 0,
+          levelLabel: "Write",
+          inSidebar: true,
+        },
+        {
+          id: deptFieldId,
+          name: "Field Ops (sidebar)",
+          index: 1,
+          levelLabel: "Manage",
+          inSidebar: true,
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000d03",
+          name: "Inventory",
+          index: null,
+          levelLabel: null,
+          inSidebar: false,
+        },
+      ],
+      groups: [],
+      orgTitle: "Departments you can open",
+      showGroupsEmpty: true,
+      hasDetailsPane: true,
+      hasOrgPane: true,
+    },
+  },
+  {
+    name: "administrator own profile gets Manage on every department",
+    profile: { ...mapped, role: "admin", groups: [] },
+    own: true,
+    expected: {
+      addJobTitle: false,
+      bio: "Coordinates the morning dispatch.",
+      addBio: false,
+      details: [
+        {
+          label: "Phone",
+          value: "+63 917 555 0118",
+          href: "tel:+639175550118",
+        },
+        { label: "Role", value: "Administrator" },
+      ],
+      departments: [
+        {
+          id: deptFieldId,
+          name: "Field Operations",
+          index: null,
+          levelLabel: "Manage",
+          inSidebar: false,
+        },
+      ],
+      groups: [],
+      orgTitle: "Departments you can open",
+      showGroupsEmpty: true,
+      hasDetailsPane: true,
+      hasOrgPane: true,
+    },
+  },
+  {
+    name: "no empty pane when departments and groups are both empty",
+    profile: {
+      ...mapped,
+      phone: "  ",
+      bio: " ",
+      role: "admin",
+      groups: [],
+      departments: [],
+    },
+    expected: {
+      addJobTitle: false,
+      bio: null,
+      addBio: false,
+      details: [{ label: "Role", value: "Administrator" }],
+      departments: [],
+      groups: [],
+      orgTitle: "Groups",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: false,
+    },
+  },
+  {
+    name: "Groups as the pane heading when only groups exist",
+    profile: { ...mapped, departments: [] },
+    expected: {
+      addJobTitle: false,
+      bio: "Coordinates the morning dispatch.",
+      addBio: false,
+      details: [
+        {
+          label: "Phone",
+          value: "+63 917 555 0118",
+          href: "tel:+639175550118",
+        },
+        { label: "Role", value: "Member" },
+      ],
+      departments: [],
+      groups: mapped.groups,
+      orgTitle: "Groups",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: true,
+    },
   },
   {
     name: "the guest role label",
-    profile: { ...mapped, phone: null, bio: null, role: "guest", groups: [] },
-    about: [{ label: "Role", value: "Guest" }],
-    bio: null,
+    profile: {
+      ...mapped,
+      phone: null,
+      bio: null,
+      role: "guest",
+      groups: [],
+      departments: [],
+    },
+    expected: {
+      addJobTitle: false,
+      bio: null,
+      addBio: false,
+      details: [{ label: "Role", value: "Guest" }],
+      departments: [],
+      groups: [],
+      orgTitle: "Groups",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: false,
+    },
   },
   {
     name: "nothing beside the name for a guest's view",
-    profile: { ...mapped, phone: null, bio: null, role: null, groups: [] },
-    about: [],
-    bio: null,
+    profile: {
+      ...mapped,
+      phone: null,
+      bio: null,
+      role: null,
+      groups: [],
+      departments: [],
+      canMessage: false,
+      full: false,
+    },
+    expected: {
+      addJobTitle: false,
+      bio: null,
+      addBio: false,
+      details: [],
+      departments: [],
+      groups: [],
+      orgTitle: "Departments you share",
+      showGroupsEmpty: false,
+      hasDetailsPane: false,
+      hasOrgPane: false,
+    },
   },
   {
-    name: "the fill hint on your own profile with no job title, phone or bio",
+    name: "Add links on your own bare profile with no job title, phone or bio",
     profile: {
       ...mapped,
       jobTitle: " ",
@@ -836,14 +1113,31 @@ const factRows: {
       bio: "",
       role: "admin",
       groups: [],
+      departments: [],
     },
     own: true,
-    about: [{ label: "Role", value: "Administrator" }],
-    bio: null,
-    fillHint: true,
+    expected: {
+      addJobTitle: true,
+      bio: null,
+      addBio: true,
+      details: [
+        {
+          label: "Phone",
+          addLabel: "Add your phone",
+          href: "/settings#identity",
+        },
+        { label: "Role", value: "Administrator" },
+      ] satisfies ProfileDetailRow[],
+      departments: [],
+      groups: [],
+      orgTitle: "Groups",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: false,
+    },
   },
   {
-    name: "no fill hint on a guest's own profile, whose view has no phone or bio",
+    name: "no Add links on a guest's own profile, whose view has no phone or bio",
     profile: {
       ...mapped,
       jobTitle: null,
@@ -851,20 +1145,56 @@ const factRows: {
       bio: null,
       role: null,
       groups: [],
+      departments: [],
+      canMessage: false,
+      full: false,
     },
     own: true,
-    about: [],
-    bio: null,
+    expected: {
+      addJobTitle: false,
+      bio: null,
+      addBio: false,
+      details: [],
+      departments: [],
+      groups: [],
+      orgTitle: "Departments you can open",
+      showGroupsEmpty: false,
+      hasDetailsPane: false,
+      hasOrgPane: false,
+    },
   },
   {
-    name: "no fill hint on your own profile once one of them is filled",
-    profile: { ...mapped, phone: null, bio: null, role: "admin", groups: [] },
+    name: "Add your phone only when job title and bio are filled",
+    profile: {
+      ...mapped,
+      phone: null,
+      role: "admin",
+      groups: [],
+      departments: [],
+    },
     own: true,
-    about: [{ label: "Role", value: "Administrator" }],
-    bio: null,
+    expected: {
+      addJobTitle: false,
+      bio: "Coordinates the morning dispatch.",
+      addBio: false,
+      details: [
+        {
+          label: "Phone",
+          addLabel: "Add your phone",
+          href: "/settings#identity",
+        },
+        { label: "Role", value: "Administrator" },
+      ],
+      departments: [],
+      groups: [],
+      orgTitle: "Groups",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: false,
+    },
   },
   {
-    name: "no fill hint on another person's bare profile",
+    name: "no Add links on another person's bare profile",
     profile: {
       ...mapped,
       jobTitle: null,
@@ -872,18 +1202,27 @@ const factRows: {
       bio: null,
       role: "member",
       groups: [],
+      departments: [],
     },
-    about: [{ label: "Role", value: "Member" }],
-    bio: null,
+    expected: {
+      addJobTitle: false,
+      bio: null,
+      addBio: false,
+      details: [{ label: "Role", value: "Member" }],
+      departments: [],
+      groups: [],
+      orgTitle: "Groups",
+      showGroupsEmpty: false,
+      hasDetailsPane: true,
+      hasOrgPane: false,
+    },
   },
 ];
 for (const row of factRows)
   test(`the Profile view shows ${row.name}`, () => {
-    expect(profileFacts(row.profile, row.own ?? false)).toEqual({
-      about: row.about,
-      bio: row.bio,
-      fillHint: row.fillHint ?? false,
-    });
+    expect(profileFacts(row.profile, row.own ?? false, row.extra)).toEqual(
+      row.expected,
+    );
   });
 
 test("without an organization the own profile comes from the account, with no role or groups", () => {
@@ -897,6 +1236,9 @@ test("without an organization the own profile comes from the account, with no ro
     bio: "Coordinates shared equipment.",
     role: null,
     groups: [],
+    departments: [],
+    canMessage: false,
+    full: true,
   });
 });
 

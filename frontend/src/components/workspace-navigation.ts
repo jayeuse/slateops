@@ -547,10 +547,11 @@ export function isWorkspaceNavigationGroupActive(
   return group.href.split("?")[0] === pathname;
 }
 
-/** OpenComms, Profile and Account settings sit outside the sidebar groups. */
+/** OpenComms, Profile, Account settings and Preferences sit outside the sidebar groups. */
 const COMMS_NAVIGATION_KEY = "comms";
 const PROFILE_NAVIGATION_KEY = "profile";
 const SETTINGS_NAVIGATION_KEY = "account-settings";
+const PREFERENCES_NAVIGATION_KEY = "preferences";
 /** My sheets sits in the sidebar foot for every account (docs/specs/sheets.md P4). */
 const MY_SHEETS_NAVIGATION_KEY = "my-sheets";
 
@@ -582,8 +583,9 @@ export function currentNavigationKey(
   if (isMySheetsPage(pathname, searchParams)) return MY_SHEETS_NAVIGATION_KEY;
   // A sheet's own page (docs/specs/sheets.md P3); "openview" keeps its guide.
   if (isSheetPage(pathname, searchParams)) return "openview:sheet";
-  if (pathname === "/settings" || pathname === "/settings/appearance")
-    return SETTINGS_NAVIGATION_KEY;
+  if (pathname === "/preferences" || pathname === "/settings/appearance")
+    return PREFERENCES_NAVIGATION_KEY;
+  if (pathname === "/settings") return SETTINGS_NAVIGATION_KEY;
   const definition = workspaceNavigationDefinitions.find(
     (candidate) => candidate.pathname === pathname,
   );

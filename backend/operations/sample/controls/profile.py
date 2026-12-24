@@ -266,7 +266,10 @@ def execute_profile_control(
             PersonProfileResponse.model_validate_json(profile_response.content, strict=True)
             _require(
                 set(profile_response.json())
-                == {"display_name", "job_title", "avatar_url", "phone", "bio", "role", "groups"},
+                == {
+                    "display_name", "job_title", "avatar_url", "phone", "bio", "role", "groups",
+                    "departments", "can_message",
+                },
                 "visible_other_profile",
             )
     except (ValidationError, ValueError):

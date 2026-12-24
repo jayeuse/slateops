@@ -14,7 +14,6 @@ import {
   type IdentityEditor,
 } from "../hooks/use-identity-editor";
 import { RowError, RowNote, SettingsRow } from "@/components/ui/settings-row";
-import { SettingsSection } from "./rows";
 import { IdentityFieldsSkeleton } from "./loading-skeletons";
 
 /**
@@ -34,7 +33,7 @@ export function IdentitySection({
   const input = useRef<HTMLInputElement>(null);
   const { self, values, invalid } = editor;
   return (
-    <SettingsSection id="identity" title="Identity">
+    <div className="grid min-w-0 gap-2">
       {editor.loadError || (editor.retryable && editor.photoError) ? (
         <ReadError
           key="identity-error"
@@ -179,6 +178,6 @@ export function IdentitySection({
       {/* Outside the region, so the email control stays mounted while the
           profile reads: it holds its own session and read state. */}
       <SettingsRow label="Email">{email}</SettingsRow>
-    </SettingsSection>
+    </div>
   );
 }

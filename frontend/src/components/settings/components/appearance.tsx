@@ -70,7 +70,10 @@ export function AppearanceSection({
             }
           }}
           data-pill-rail=""
-          className={cn("isolate flex w-fit max-w-full gap-1", pillRailClass)}
+          className={cn(
+            "isolate flex w-fit max-w-full gap-1 max-sm:w-full",
+            pillRailClass,
+          )}
         >
           {modes.map(([id, label, Icon]) => (
             <RadioGroupItem
@@ -78,7 +81,7 @@ export function AppearanceSection({
               value={id}
               data-pill-option=""
               className={cn(
-                "text-muted-foreground hover:text-foreground relative size-auto gap-2 rounded-sm border-0 px-3 text-sm font-medium whitespace-nowrap",
+                "text-muted-foreground hover:text-foreground relative size-auto gap-2 rounded-sm border-0 px-3 text-sm font-medium whitespace-nowrap max-sm:flex-1 max-sm:justify-center max-sm:px-2",
                 pillOptionHeightClass,
                 "data-checked:text-action-text data-checked:font-semibold",
               )}
@@ -130,7 +133,8 @@ export function AppearanceSection({
           </Select>
         </div>
         <RowNote id="profile-density-note">
-          Compact applies on wide screens with a mouse.
+          Text size and spacing apply to this device only. Compact applies on
+          wide screens with a mouse.
         </RowNote>
         {!preference.deviceStorageAvailable && (
           <p role="status" className="text-muted-foreground text-xs">

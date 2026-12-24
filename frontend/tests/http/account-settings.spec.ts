@@ -61,6 +61,13 @@ const settingsPanel = (page: Page) =>
 const footer = (page: Page) =>
   page.getByRole("group", { name: "Profile actions", exact: true });
 
+const identityPanel = (page: Page) =>
+  page.getByRole("region", { name: "Identity", exact: true });
+const signInPanel = (page: Page) =>
+  page.getByRole("region", { name: "Sign-in", exact: true });
+const preferencesPanel = (page: Page) =>
+  page.getByRole("region", { name: "Preferences", exact: true });
+
 test("from 1280px the page is still, rows are label-left, and Save profile is the one primary action", async ({
   page,
 }) => {
@@ -74,10 +81,8 @@ test("from 1280px the page is still, rows are label-left, and Save profile is th
     page.getByRole("heading", { name: "Account settings", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Your name, sign-in, and personal preferences.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+    page.getByRole("link", { name: "View your profile", exact: true }),
+  ).toHaveAttribute("href", "/profile");
   await expect(
     page.getByRole("navigation", { name: "Profile sections" }),
   ).toHaveCount(0);
@@ -88,15 +93,14 @@ test("from 1280px the page is still, rows are label-left, and Save profile is th
       innerHeight,
     ]),
   ).toEqual([720, 720]);
-  expect(
-    await settingsPanel(page)
-      .locator("[data-settings-scroll]")
-      .evaluate((element) => element.scrollHeight > element.clientHeight),
-  ).toBe(true);
-  for (const name of ["Identity", "Sign-in", "Appearance", "Regional"])
+  for (const name of ["Identity", "Sign-in"])
     await expect(
       settingsPanel(page).getByRole("region", { name, exact: true }),
     ).toBeVisible();
+  for (const name of ["Appearance", "Regional"])
+    await expect(
+      settingsPanel(page).getByRole("region", { name, exact: true }),
+    ).toHaveCount(0);
   // The label sits left of its field, on the same 32px line.
   const label = settingsPanel(page).locator("label", { hasText: /^Phone$/ });
   const [labelBox, fieldBox] = await Promise.all([
@@ -153,10 +157,6 @@ test("the footer says why Save waits, counts unsaved changes, discards, and save
   await expect(footer(page).getByRole("status")).toHaveText(
     "2 unsaved changes",
   );
-  // The preview card follows the draft.
-  await expect(
-    page.getByRole("complementary", { name: "Preview", exact: true }),
-  ).toContainText("Operations lead");
   await footer(page)
     .getByRole("button", { name: "Discard changes", exact: true })
     .click();
@@ -238,7 +238,7 @@ test("the timezone select lists the organization timezone first and saves each c
 }) => {
   const api = await installProfileApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/settings#regional");
+  await page.goto("/preferences#regional");
   const timezone = page.getByRole("combobox", {
     name: "Timezone",
     exact: true,
@@ -442,7 +442,7 @@ test("Color is one segmented row of Light, Dark and System", async ({
 }) => {
   await installProfileApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/settings#look");
+  await page.goto("/preferences#look");
   const group = page.getByRole("radiogroup", {
     name: "Color mode",
     exact: true,
@@ -479,7 +479,7 @@ test("on a phone each switch row is a 44px target that toggles its switch", asyn
 }) => {
   await installProfileApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/settings#look");
+  await page.goto("/preferences#look");
   for (const name of ["Reduce motion", "Use shortcuts"]) {
     const toggle = page.getByRole("switch", { name, exact: true });
     await expect(toggle).toBeEnabled();
@@ -493,26 +493,93 @@ test("on a phone each switch row is a 44px target that toggles its switch", asyn
   }
 });
 
-test("the preview shows how others see you with a link to your profile", async ({
+test("Preferences preview shows formats and sample record, and updates when time format changes", async ({
   page,
 }) => {
-  await installProfileApi(page);
-  await page.goto("/settings");
+  const api = await installProfileApi(page);
+  await page.clock.setFixedTime(new Date("2026-10-24T13:05:00Z"));
+  await page.goto("/preferences");
   const preview = page.getByRole("complementary", {
     name: "Preview",
     exact: true,
   });
-  await expect(preview).toContainText("Maya Chen");
-  await expect(
-    preview.getByRole("link", { name: "View your profile", exact: true }),
-  ).toHaveAttribute("href", "/profile");
   await expect(preview.getByText("Amount", { exact: true })).toBeVisible();
+  await expect(preview).toContainText(/9:05\sPM/);
   await expect(
     preview.getByRole("region", { name: "Appearance preview", exact: true }),
   ).toContainText("Equipment request");
+  await page.getByLabel("Time format", { exact: true }).selectOption("24h");
+  await expect
+    .poll(() => api.writes.at(-1)?.body)
+    .toEqual({
+      appearance: { time_format: "24h" },
+    });
+  await expect(preview).toContainText("21:05");
 });
 
-test("without an organization Account settings keeps both panes beside each other from 1280px", async ({
+test("old preference links open Preferences at the matching group", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  for (const [entry, target] of [
+    ["/settings#look", /\/preferences#look$/],
+    ["/settings#regional", /\/preferences#regional$/],
+    ["/settings/appearance", /\/preferences#look$/],
+    ["/profile#look", /\/preferences#look$/],
+    ["/profile#regional", /\/preferences#regional$/],
+  ] as const) {
+    await page.goto(entry);
+    await expect(page, entry).toHaveURL(target);
+    await expect(
+      page.getByRole("heading", { name: "Preferences", exact: true }),
+    ).toBeVisible();
+  }
+  await page.goto("/settings#identity");
+  await expect(page).toHaveURL(/\/settings#identity$/);
+  await expect(identityPanel(page)).toBeVisible();
+  await page.goto("/settings#security");
+  await expect(page).toHaveURL(/\/settings#security$/);
+  await expect(signInPanel(page)).toBeVisible();
+  await page.goto("/settings#sessions");
+  await expect(page).toHaveURL(/\/settings#sessions$/);
+  await expect(
+    page.getByRole("heading", { name: "Active sessions", exact: true }),
+  ).toBeVisible();
+});
+
+test("leaving Account settings with an unsaved job title asks before opening Preferences", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  await page.goto("/settings");
+  const title = page.getByLabel("Job title", { exact: true });
+  await expect(title).toHaveValue("Equipment coordinator");
+  await title.fill("Operations lead");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Preferences", exact: true })
+    .click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Discard unsaved profile changes?",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Keep editing", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(title).toHaveValue("Operations lead");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Preferences", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/preferences$/);
+});
+
+test("without an organization Account settings and Preferences keep both panes beside each other from 1280px", async ({
   page,
 }) => {
   await installProfileApi(page, { role: null });
@@ -524,21 +591,64 @@ test("without an organization Account settings keeps both panes beside each othe
   await expect(
     page.getByRole("navigation", { name: "Main navigation" }),
   ).toHaveCount(0);
-  const [panel, preview] = await Promise.all([
-    settingsPanel(page).boundingBox(),
-    page.getByRole("complementary", { name: "Preview" }).boundingBox(),
+  const [identity, signIn] = await Promise.all([
+    identityPanel(page).boundingBox(),
+    signInPanel(page).boundingBox(),
   ]);
-  if (!panel || !preview) throw new Error("Pane geometry missing");
-  expect(preview.x).toBeGreaterThanOrEqual(panel.x + panel.width);
-  expect(Math.abs(preview.y - panel.y)).toBeLessThan(2);
-  expect(panel.width).toBeGreaterThanOrEqual(800);
+  if (!identity || !signIn) throw new Error("Pane geometry missing");
+  expect(signIn.x).toBeGreaterThanOrEqual(identity.x + identity.width);
+  expect(Math.abs(signIn.y - identity.y)).toBeLessThan(2);
   // The frame widens to 75rem (1200px at 100% text) to hold both panes.
   await expect(
     page.getByRole("link", { name: "Your organizations" }).locator(".."),
   ).toHaveCSS("max-width", "1200px");
+
+  await page.goto("/preferences");
   await expect(
     page.getByRole("combobox", { name: "Timezone", exact: true }),
   ).toHaveText("Organization timezone");
+  const [prefs, preview] = await Promise.all([
+    preferencesPanel(page).boundingBox(),
+    page.getByRole("complementary", { name: "Preview" }).boundingBox(),
+  ]);
+  if (!prefs || !preview) throw new Error("Preferences pane geometry missing");
+  expect(preview.x).toBeGreaterThanOrEqual(prefs.x + prefs.width);
+  expect(Math.abs(preview.y - prefs.y)).toBeLessThan(2);
+  expect(prefs.width).toBeGreaterThanOrEqual(800);
+});
+
+test("Account settings and Preferences keep control sizes and no sideways scroll at 1440, 1024 and 390", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  await installSessions(page);
+  for (const [width, height, expectedHeight] of [
+    [1440, 900, 32],
+    [1024, 768, 44],
+    [390, 844, 44],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const path of ["/settings", "/preferences"]) {
+      await page.goto(path);
+      if (path === "/settings")
+        await expect(page.getByLabel("Phone", { exact: true })).toBeVisible();
+      else
+        await expect(
+          page.getByRole("switch", { name: "Reduce motion" }),
+        ).toBeEnabled();
+      expect(await documentSize(page), `${path} ${width}`).toEqual([
+        width,
+        width === 1440 ? height : expect.any(Number),
+      ]);
+      const control =
+        path === "/settings"
+          ? page.getByLabel("Phone", { exact: true })
+          : page.getByLabel("Text size", { exact: true });
+      expect((await control.boundingBox())?.height, `${path} ${width}`).toBe(
+        expectedHeight,
+      );
+    }
+  }
 });
 
 test("the settings panel has at most 60 helper words", async ({ page }) => {
@@ -548,9 +658,6 @@ test("the settings panel has at most 60 helper words", async ({ page }) => {
   await expect(page.getByLabel("Phone", { exact: true })).toHaveValue(
     "+1 555 0101",
   );
-  await expect(
-    page.getByRole("switch", { name: "Reduce motion" }),
-  ).toBeEnabled();
   // EXIT-3 method: the visible text of every <p> in the settings panel, plus
   // each description that a control in it names with aria-describedby.
   const words = await settingsPanel(page).evaluate((panel) => {
@@ -598,7 +705,7 @@ test("Account settings does not scroll the document at 1440×900 and 1920×1080 
   }
 });
 
-test("on a phone every target in the settings panel, its footer, the preview and the session menu is at least 44px", async ({
+test("on a phone every target in the settings panel, its footer, Preferences and the session menu is at least 44px", async ({
   page,
 }) => {
   await installProfileApi(page);
@@ -607,9 +714,6 @@ test("on a phone every target in the settings panel, its footer, the preview and
   await page.goto("/settings");
   const phone = page.getByLabel("Phone", { exact: true });
   await expect(phone).toHaveValue("+1 555 0101");
-  await expect(
-    page.getByRole("switch", { name: "Reduce motion" }),
-  ).toBeEnabled();
   await expect(
     settingsPanel(page).getByRole("button", {
       name: "Session actions, Chrome on Windows",
@@ -635,9 +739,20 @@ test("on a phone every target in the settings panel, its footer, the preview and
     menu.getByRole("menuitem", { name: "End session, Chrome on Windows" }),
   ).toBeVisible();
   expect(await smallTargets(menu, '[role="menuitem"]')).toEqual([]);
+
+  await footer(page)
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await page.goto("/preferences");
+  await expect(
+    page.getByRole("switch", { name: "Reduce motion" }),
+  ).toBeEnabled();
+  expect(
+    await smallTargets(page.locator("#main-content"), '[role="radio"]'),
+  ).toEqual([]);
 });
 
-test("on a phone Account settings is one column, and the pinned footer never covers a focused row", async ({
+test("on a phone Account settings and Preferences are one column, and the pinned footer never covers a focused row", async ({
   page,
 }) => {
   await installProfileApi(page);
@@ -647,13 +762,36 @@ test("on a phone Account settings is one column, and the pinned footer never cov
     "+1 555 0101",
   );
   const bar = footer(page);
-  // Pinned to the bottom of the viewport while the panel scrolls past.
-  const pinned = (await bar.boundingBox())!;
-  expect(Math.round(pinned.y + pinned.height)).toBe(844);
-  // Measure both in one frame. Two boundingBox() calls are two round trips; a
-  // layout shift between them put the Preview above the panel's bottom in the
-  // nightly stress job (run 41357027340).
-  const [panel, preview] = await settingsPanel(page)
+  const [identity, signIn] = await identityPanel(page)
+    .or(signInPanel(page))
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, height } = element.getBoundingClientRect();
+        return { x, y, height };
+      }),
+    );
+  expect(signIn!.x).toBe(identity!.x);
+  expect(signIn!.y).toBeGreaterThanOrEqual(identity!.y + identity!.height);
+  const bio = identityPanel(page).getByLabel("Bio", { exact: true });
+  await bio.focus();
+  const [row, cover] = await Promise.all([
+    bio.boundingBox(),
+    bar.boundingBox(),
+  ]);
+  expect(row!.y + row!.height).toBeLessThanOrEqual(cover!.y);
+  expect((await documentSize(page))[0]).toBe(390);
+  // 16px text, so iOS Safari does not zoom the page when a field takes focus.
+  for (const name of ["Display name", "Job title", "Phone", "Bio"])
+    await expect(page.getByLabel(name, { exact: true }), name).toHaveCSS(
+      "font-size",
+      "16px",
+    );
+
+  await page.goto("/preferences");
+  await expect(
+    page.getByRole("switch", { name: "Reduce motion" }),
+  ).toBeEnabled();
+  const [prefs, preview] = await preferencesPanel(page)
     .or(page.getByRole("complementary", { name: "Preview" }))
     .evaluateAll((elements) =>
       elements.map((element) => {
@@ -661,25 +799,10 @@ test("on a phone Account settings is one column, and the pinned footer never cov
         return { x, y, height };
       }),
     );
-  expect(preview!.x).toBe(panel!.x);
-  expect(preview!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height);
-  // Focus moves to the last row of the panel; the footer leaves it in view.
-  const weekStarts = settingsPanel(page).getByRole("combobox", {
-    name: "Week starts",
-  });
-  await weekStarts.focus();
-  const [row, cover] = await Promise.all([
-    weekStarts.boundingBox(),
-    bar.boundingBox(),
-  ]);
-  expect(row!.y + row!.height).toBeLessThanOrEqual(cover!.y);
+  expect(preview!.x).toBe(prefs!.x);
+  expect(preview!.y).toBeGreaterThanOrEqual(prefs!.y + prefs!.height);
   expect((await documentSize(page))[0]).toBe(390);
-  // 16px text, so iOS Safari does not zoom the page when a field takes focus.
   for (const name of [
-    "Display name",
-    "Job title",
-    "Phone",
-    "Bio",
     "Text size",
     "Page spacing",
     "Start page after sign-in",
@@ -812,11 +935,11 @@ test("without an organization Account settings is still at 1280×720 and one col
     page.getByRole("heading", { level: 1, name: "Account settings" }),
   ).toBeVisible();
   expect((await documentSize(page))[0]).toBe(390);
-  const [panel, preview] = await Promise.all([
-    settingsPanel(page).boundingBox(),
-    page.getByRole("complementary", { name: "Preview" }).boundingBox(),
+  const [identity, signIn] = await Promise.all([
+    identityPanel(page).boundingBox(),
+    signInPanel(page).boundingBox(),
   ]);
-  expect(preview!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height);
+  expect(signIn!.y).toBeGreaterThanOrEqual(identity!.y + identity!.height);
   expect(await smallTargets(page.locator("main"), '[role="radio"]')).toEqual(
     [],
   );
@@ -888,14 +1011,20 @@ test("ending a session names the device and reads Ending… while it runs", asyn
   await expect(confirm).toBeHidden();
 });
 
-/** Sign-in events for Your sign-in history, newest first (S4-C2). */
-function signInEvent(index: number, kind = "signed_in") {
+/** Sign-in events for Sign-in history, newest first (N11, D9). */
+function signInEvent(
+  index: number,
+  kind = "signed_in",
+  ipAddress = `10.0.5.${index}`,
+) {
   return {
     id: `00000000-0000-4000-8000-${String(900 + index).padStart(12, "0")}`,
     kind,
-    occurred_at: `2026-10-24T${String(23 - index).padStart(2, "0")}:00:00Z`,
+    occurred_at: new Date(
+      Date.UTC(2026, 9, 24, 23, 0) - index * 60 * 60 * 1000,
+    ).toISOString(),
     user_agent: chromeWindows,
-    ip_address: `10.0.5.${index}`,
+    ip_address: ipAddress,
   };
 }
 
@@ -917,13 +1046,14 @@ function signInEventPage(
   };
 }
 
-test("S4-C2: Your sign-in history shows ten events, Show older adds the rest and moves focus to them", async ({
+test("N11: Sign-in history shows 10 of 48 events, and Older shows 11–20 in the same height", async ({
   page,
 }) => {
   await installProfileApi(page);
   await installSessions(page);
-  const events = Array.from({ length: 15 }, (_, index) =>
-    signInEvent(index + 1, index === 1 ? "sign_in_failed" : "signed_in"),
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const events = Array.from({ length: 48 }, (_, index) =>
+    signInEvent(index + 1),
   );
   const offsets: string[] = [];
   await page.route("**/api/auth/sign-in-events?**", (route) => {
@@ -931,35 +1061,184 @@ test("S4-C2: Your sign-in history shows ten events, Show older adds the rest and
     const offset = Number(url.searchParams.get("offset"));
     offsets.push(`${url.searchParams.get("limit")}:${offset}`);
     return route.fulfill({
-      json: signInEventPage(events.slice(offset, offset + 10), offset, 15),
+      json: signInEventPage(events.slice(offset, offset + 10), offset, 48),
     });
   });
   await page.goto("/settings#security");
-  const history = settingsPanel(page).getByRole("list", {
-    name: "Your sign-in history",
+  const history = signInPanel(page).getByRole("table", {
+    name: "Sign-in history",
     exact: true,
   });
-  await expect(history.getByRole("listitem")).toHaveCount(10);
-  await expect(history.getByRole("listitem").nth(1)).toContainText(
-    "Sign-in failed",
-  );
-  await expect(history.getByRole("listitem").first()).toContainText(
-    "Chrome on Windows",
-  );
-  await settingsPanel(page)
-    .getByRole("button", { name: "Show older", exact: true })
-    .click();
-  await expect(history.getByRole("listitem")).toHaveCount(15);
-  // Focus moves to the first new row; no older event is left, so the
-  // button is gone.
-  await expect(history.getByRole("listitem").nth(10)).toBeFocused();
-  await expect(history.getByRole("listitem").nth(10)).toContainText(
-    "10.0.5.11",
-  );
+  await expect(history.locator("tbody tr")).toHaveCount(10);
   await expect(
-    settingsPanel(page).getByRole("button", { name: "Show older" }),
-  ).toHaveCount(0);
+    signInPanel(page).getByText("1–10 of 48", { exact: true }),
+  ).toBeVisible();
+  const container = signInPanel(page).getByRole("region", {
+    name: "Sign-in history",
+    exact: true,
+  });
+  const firstHeight = (await container.boundingBox())!.height;
+  await signInPanel(page)
+    .getByRole("button", { name: "Older events", exact: true })
+    .click();
+  await expect(
+    signInPanel(page).getByText("11–20 of 48", { exact: true }),
+  ).toBeVisible();
+  await expect(history.locator("tbody tr")).toHaveCount(10);
+  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.11");
+  expect((await container.boundingBox())!.height).toBe(firstHeight);
   expect(offsets).toEqual(["10:0", "10:10"]);
+});
+
+test("N11: a new sign-in while page 2 is open keeps page 2 rows until switching pages", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  await installSessions(page);
+  const events = Array.from({ length: 48 }, (_, index) =>
+    signInEvent(index + 1),
+  );
+  await page.route("**/api/auth/sign-in-events?**", (route) => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset"));
+    return route.fulfill({
+      json: signInEventPage(
+        events.slice(offset, offset + 10),
+        offset,
+        events.length,
+      ),
+    });
+  });
+  await page.goto("/settings#security");
+  const history = signInPanel(page).getByRole("table", {
+    name: "Sign-in history",
+    exact: true,
+  });
+  await expect(
+    signInPanel(page).getByText("1–10 of 48", { exact: true }),
+  ).toBeVisible();
+  await signInPanel(page)
+    .getByRole("button", { name: "Older events", exact: true })
+    .click();
+  await expect(
+    signInPanel(page).getByText("11–20 of 48", { exact: true }),
+  ).toBeVisible();
+  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.11");
+
+  // A new sign-in arrives on the server and a session ends (invalidating the
+  // cached page-1 query); page 2 must keep the exact rows it loaded.
+  events.unshift(signInEvent(0, "session_ended", "10.0.9.99"));
+  await signInPanel(page)
+    .getByRole("button", {
+      name: "Session actions, Chrome on Windows",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("menuitem", {
+      name: "End session, Chrome on Windows",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "End session?" })
+    .getByRole("button", { name: "End session", exact: true })
+    .click();
+  await expect(
+    signInPanel(page).getByText("Session ended. That device signs out."),
+  ).toBeVisible();
+  await expect(
+    signInPanel(page).getByText("11–20 of 48", { exact: true }),
+  ).toBeVisible();
+  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.11");
+
+  // Moving back to page 1 picks up the new row and updated total.
+  await signInPanel(page)
+    .getByRole("button", { name: "Newer events", exact: true })
+    .click();
+  await expect(
+    signInPanel(page).getByText("1–10 of 49", { exact: true }),
+  ).toBeVisible();
+  await expect(history.locator("tbody tr").first()).toContainText("10.0.9.99");
+});
+
+test("N11: failed and paused sign-ins use distinct colors, full sentence tooltip/SR, and truncated address tooltip", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  await installSessions(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const ipv6 = "2001:4450:81a2:6f00:9c1d:44ff:fe21:7b3e";
+  const events = [
+    signInEvent(1, "signed_in", "192.168.1.20"),
+    signInEvent(2, "sign_in_failed", ipv6),
+    signInEvent(3, "locked_out", ipv6),
+  ];
+  await page.route("**/api/auth/sign-in-events?**", (route) =>
+    route.fulfill({ json: signInEventPage(events, 0, events.length) }),
+  );
+  await page.goto("/settings#security");
+  const rows = signInPanel(page)
+    .getByRole("table", { name: "Sign-in history", exact: true })
+    .locator("tbody tr");
+  await expect(rows).toHaveCount(3);
+  const normalColor = await rows
+    .nth(0)
+    .locator("td")
+    .first()
+    .evaluate((el) => getComputedStyle(el).color);
+  const failedCell = rows.nth(1).locator("td").first();
+  const pausedCell = rows.nth(2).locator("td").first();
+  expect(
+    await failedCell.evaluate((el) => getComputedStyle(el).color),
+  ).not.toBe(normalColor);
+  expect(
+    await pausedCell.evaluate((el) => getComputedStyle(el).color),
+  ).not.toBe(normalColor);
+  expect(
+    await pausedCell.evaluate((el) => getComputedStyle(el).color),
+  ).not.toBe(await failedCell.evaluate((el) => getComputedStyle(el).color));
+  await expect(pausedCell).toHaveAttribute(
+    "title",
+    "Sign-in paused after too many failed attempts",
+  );
+  await expect(pausedCell).toContainText("Sign-in paused");
+  await expect(pausedCell.locator(".sr-only")).toHaveText(
+    "Sign-in paused after too many failed attempts",
+  );
+  const addressCell = rows.nth(2).locator("td").nth(2);
+  await expect(addressCell).toHaveAttribute("title", ipv6);
+  expect(
+    await addressCell.evaluate((el) => el.scrollWidth > el.clientWidth),
+  ).toBe(true);
+});
+
+test("N11: on a phone each sign-in history event has two lines and the page does not scroll sideways", async ({
+  page,
+}) => {
+  await installProfileApi(page);
+  await installSessions(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const events = Array.from({ length: 12 }, (_, index) =>
+    signInEvent(index + 1, index === 1 ? "locked_out" : "signed_in"),
+  );
+  await page.route("**/api/auth/sign-in-events?**", (route) => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset"));
+    return route.fulfill({
+      json: signInEventPage(events.slice(offset, offset + 10), offset, 12),
+    });
+  });
+  await page.goto("/settings#security");
+  const table = signInPanel(page).getByRole("table", {
+    name: "Sign-in history",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(table.locator("thead")).toBeHidden();
+  const rowBox = await table.locator("tbody tr").first().boundingBox();
+  expect(rowBox!.height).toBeGreaterThanOrEqual(48);
+  expect((await documentSize(page))[0]).toBe(390);
 });
 
 test("S4-C2: an empty sign-in history says so, and ending a session reads it again", async ({
@@ -1000,9 +1279,9 @@ test("S4-C2: an empty sign-in history says so, and ending a session reads it aga
     .getByRole("button", { name: "End session", exact: true })
     .click();
   await expect(
-    settingsPanel(page)
-      .getByRole("list", { name: "Your sign-in history", exact: true })
-      .getByRole("listitem"),
+    signInPanel(page)
+      .getByRole("table", { name: "Sign-in history", exact: true })
+      .locator("tbody tr"),
   ).toHaveText([/^Session ended/]);
   expect(reads).toBe(2);
 });
@@ -1030,16 +1309,19 @@ test("the photo saves at once, with its own status words beside it", async ({
   await expect(
     identity.getByRole("button", { name: "Uploading…", exact: true }),
   ).toBeDisabled();
-  await expect(identity.getByRole("status")).toHaveText("Uploading…");
+  const photoStatus = identity
+    .locator("[data-settings-scroll]")
+    .getByRole("status");
+  await expect(photoStatus).toHaveText("Uploading…");
   hold.release();
-  await expect(identity.getByRole("status")).toHaveText("Photo saved");
+  await expect(photoStatus).toHaveText("Photo saved");
   // The photo is not a draft field, so the Save profile chip stays at rest.
   await expect(footer(page).getByRole("status")).toHaveText("Saved");
   expect(api.writes.at(-1)?.body).toEqual({ avatar_file_id: avatarFileId });
   await identity
     .getByRole("button", { name: "Remove photo", exact: true })
     .click();
-  await expect(identity.getByRole("status")).toHaveText("Photo removed");
+  await expect(photoStatus).toHaveText("Photo removed");
   await expect(footer(page).getByRole("status")).toHaveText("Saved");
 });
 
@@ -1047,8 +1329,8 @@ test("the Appearance status says nothing at rest and Saved after a change", asyn
   page,
 }) => {
   await installProfileApi(page);
-  await page.goto("/settings#look");
-  const appearance = settingsPanel(page).getByRole("region", {
+  await page.goto("/preferences#look");
+  const appearance = preferencesPanel(page).getByRole("region", {
     name: "Appearance",
     exact: true,
   });
@@ -1064,7 +1346,7 @@ test("Start page lists only the sections this account can open, and keeps a hidd
 }) => {
   const api = await installProfileApi(page, { role: "member" });
   api.appearance.start_page = "sandbox";
-  await page.goto("/settings#look");
+  await page.goto("/preferences#look");
   const start = page.getByRole("combobox", {
     name: "Start page after sign-in",
     exact: true,
@@ -1092,7 +1374,7 @@ test("UF-C7.5 a saved Start page Platform stays chosen, marked not available, an
 }) => {
   const api = await installProfileApi(page, { role: "member" });
   api.appearance.start_page = "platform";
-  await page.goto("/settings#look");
+  await page.goto("/preferences#look");
   const start = page.getByRole("combobox", {
     name: "Start page after sign-in",
     exact: true,

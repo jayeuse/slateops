@@ -39,7 +39,7 @@ For help with Slate Operations, contact [support contact].
 3. Type your password in **Password**.
 4. Select **Sign in**.
 
-Slate Operations opens your start page. You can change the start page in **Account settings** (see 1.5).
+Slate Operations opens your start page. You can change the start page in **Preferences** (see 1.5).
 
 If you see "Finish setup using the link in your invitation email.", your account is not ready. Open the invitation email and follow its link.
 
@@ -83,7 +83,7 @@ The foot of the sidebar has three rows:
 
 - **My sheets** lists the sheets that you own and the sheets that people share with you (see 3.10).
 - **OpenComms** opens your messages and channels (see chapter 5). A number shows how many messages you did not read.
-- Your name and photo open your profile.
+- Your name and photo open your profile, which shows your details, the departments you can open with your access level, your groups, and **Edit profile**. Another person's profile shows only the departments you share (without access levels) and **Message** when you can start a direct message.
 
 To make the sidebar narrow or wide, select the sidebar button at the top. (unverified: the button name changes with the state.)
 
@@ -96,20 +96,20 @@ The top bar is on every page. From left to right, it shows the page name, then t
 | **Search** | Opens a search panel. It finds records, people, posts, events, messages, and files that you can read. |
 | **Notifications** (bell) | Shows changes that are important to you, for example a mention or a reminder. **Mark all as read** clears the count. |
 | **Help** (question mark) | Opens the Help panel for the page (see 1.6). |
-| **Account** (your photo) | Opens **Your profile**, **Account settings**, and **Sign out**. |
+| **Account** (your photo) | Opens **Your profile**, **Account settings**, **Preferences**, and **Sign out**. |
 
 To search fast, press Ctrl+K (Windows) or Command+K (Mac). This works when **Use shortcuts** is on. In OpenComms, the same keys switch conversations.
 
-### 1.5 Account settings
+### 1.5 Account settings and Preferences
 
-Account settings holds your own details. Open it from the **Account** menu.
+Account settings holds your identity and sign-in details. Preferences holds your personal display and regional choices. Open either from the **Account** menu.
 
-| Part | What you change |
-|---|---|
-| **Identity** | Your photo, display name, job title, phone, bio, and sign-in email. |
-| **Sign-in** | Your password, two-step verification, and your sessions. |
-| **Appearance** | Your color mode, motion, keyboard shortcuts (**Use shortcuts**), and **Start page**. |
-| **Regional** | Your timezone and your date, time, and week formats. |
+| Page | Part | What you change |
+|---|---|---|
+| **Account settings** | **Identity** | Your photo, display name, job title, phone, bio, and sign-in email. |
+| **Account settings** | **Sign-in** | Your password, two-step verification, active sessions, and sign-in history. |
+| **Preferences** | **Appearance** | Your color mode, motion, keyboard shortcuts (**Use shortcuts**), and **Start page**. |
+| **Preferences** | **Regional** | Your timezone and your date, time, and week formats. |
 
 To change your password:
 

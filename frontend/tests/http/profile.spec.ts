@@ -27,7 +27,7 @@ for (const role of ["member", "guest"] as const) {
     await expect(
       page.getByRole("heading", { name: "Account settings", exact: true }),
     ).toBeVisible();
-    for (const name of ["Identity", "Sign-in", "Appearance", "Regional"]) {
+    for (const name of ["Identity", "Sign-in"]) {
       await expect(
         page.getByRole("heading", { name, exact: true, level: 2 }),
       ).toBeVisible();
@@ -313,9 +313,9 @@ test("Profile section anchors keep an unsaved identity draft and guarded navigat
     .getByLabel("Display name", { exact: true })
     .fill("Unsaved owned name");
   await page.evaluate(() => {
-    window.location.hash = "regional";
+    window.location.hash = "security";
   });
-  await expect(page).toHaveURL(/\/settings#regional$/);
+  await expect(page).toHaveURL(/\/settings#security$/);
   await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(
     "Unsaved owned name",
   );
@@ -326,7 +326,7 @@ test("Profile section anchors keep an unsaved identity draft and guarded navigat
   const dialog = page.getByRole("alertdialog").filter({ hasText: /unsaved/i });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /cancel|keep editing/i }).click();
-  await expect(page).toHaveURL(/\/settings#regional$/);
+  await expect(page).toHaveURL(/\/settings#security$/);
   await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(
     "Unsaved owned name",
   );
@@ -777,11 +777,11 @@ test("Profile optional MFA unavailable status retries honestly and cancel remove
   }
 });
 
-for (const [entry, destination] of [
-  ["/settings/appearance", "/settings#look"],
-  ["/platform?section=account", "/settings#security"],
-  ["/platform#account", "/settings#security"],
-  ["/profile#look", "/settings#look"],
+for (const [entry, destination, heading] of [
+  ["/settings/appearance", "/preferences#look", "Preferences"],
+  ["/platform?section=account", "/settings#security", "Account settings"],
+  ["/platform#account", "/settings#security", "Account settings"],
+  ["/profile#look", "/preferences#look", "Preferences"],
 ] as const) {
   test(`Profile legacy entry ${entry} replaces to the correct section`, async ({
     page,
@@ -791,7 +791,7 @@ for (const [entry, destination] of [
     const escaped = destination.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     await expect(page).toHaveURL(new RegExp(`${escaped}$`));
     await expect(
-      page.getByRole("heading", { name: "Account settings", exact: true }),
+      page.getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
   });
 }
@@ -833,7 +833,7 @@ for (const viewport of [
   { width: 390, height: 844 },
 ]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`Profile failed save keeps preview, draft and current session at ${viewport.width}x${viewport.height} in ${theme}`, async ({
+    test(`Profile failed save keeps the draft and current session at ${viewport.width}x${viewport.height} in ${theme}`, async ({
       page,
     }) => {
       const api = await installProfileApi(page);
@@ -844,9 +844,6 @@ for (const viewport of [
       await expect(
         page.getByLabel("Display name", { exact: true }),
       ).toHaveValue("Maya Chen");
-      await expect(
-        page.getByLabel("Start page after sign-in", { exact: true }),
-      ).toBeEnabled();
       await expect(
         page.getByRole("list", { name: "Active sessions", exact: true }),
       ).toContainText("Firefox on Android");
@@ -867,9 +864,6 @@ for (const viewport of [
       await expect(page.locator("html")).toHaveClass(
         theme === "dark" ? /dark/ : /^(?!.*\bdark\b).*$/,
       );
-      await expect(
-        page.getByRole("region", { name: "Appearance preview", exact: true }),
-      ).toContainText("Equipment request");
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

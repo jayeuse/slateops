@@ -28,7 +28,7 @@ test("Profile Regional saves a timezone at once, so leaving after it needs no gu
   page,
 }) => {
   const api = await installProfileApi(page);
-  await page.goto("/settings#regional");
+  await page.goto("/preferences#regional");
   const timezone = page.getByRole("combobox", {
     name: "Timezone",
     exact: true,
@@ -53,7 +53,7 @@ test("Profile Regional confirms personal choices with partial writes", async ({
   page,
 }) => {
   const api = await installProfileApi(page);
-  await page.goto("/settings#regional");
+  await page.goto("/preferences#regional");
   await expect(page.getByLabel("Date format", { exact: true })).toHaveValue(
     "organization",
   );
@@ -144,21 +144,12 @@ for (const [dateFormat, timeFormat] of [
       if (new URL(request.url()).pathname === "/api/workspace")
         workspaceRequests.push(request.method());
     });
-    await page.goto("/settings#regional");
+    await page.goto("/preferences#regional");
     const timezone = page.getByRole("combobox", {
       name: "Timezone",
       exact: true,
     });
     await expect(timezone).toContainText("America/Los Angeles");
-    const sessions = page.getByRole("list", {
-      name: "Active sessions",
-      exact: true,
-    });
-    if (dateFormat === "ymd") {
-      // Personal date and time choices format the session list.
-      await expect(sessions).toContainText("2026-09-30");
-      await expect(sessions).toContainText("17:30");
-    }
     // The options come from the zone catalog, so an offset such as "+08:00"
     // cannot be chosen (isolated/shell/account-settings.spec.ts).
     await timezone.click();
@@ -197,7 +188,40 @@ for (const [dateFormat, timeFormat] of [
     await expect(
       page.getByRole("switch", { name: "Reduce motion" }),
     ).not.toBeChecked();
+    await page.goto("/settings#security");
+    const sessions = page.getByRole("list", {
+      name: "Active sessions",
+      exact: true,
+    });
     await expect(sessions).toContainText(/Oct 1, 2026.*8:30\sAM/);
+    if (dateFormat === "ymd") {
+      // Personal date and time choices also format the session list.
+      await page.goto("/preferences#regional");
+      await page.getByLabel("Date format", { exact: true }).selectOption("ymd");
+      await page.getByLabel("Time format", { exact: true }).selectOption("24h");
+      await page
+        .getByRole("combobox", { name: "Timezone", exact: true })
+        .click();
+      await page
+        .getByRole("combobox", { name: "Search timezone", exact: true })
+        .fill("Los Angeles");
+      await page
+        .getByRole("listbox")
+        .getByRole("option", { name: /America\/Los Angeles$/ })
+        .click();
+      await expect(page.getByLabel("Date format", { exact: true })).toHaveValue(
+        "ymd",
+      );
+      await expect(page.getByLabel("Time format", { exact: true })).toHaveValue(
+        "24h",
+      );
+      await expect(
+        page.getByRole("combobox", { name: "Timezone", exact: true }),
+      ).toContainText("America/Los Angeles");
+      await page.goto("/settings#security");
+      await expect(sessions).toContainText("2026-09-30");
+      await expect(sessions).toContainText("17:30");
+    }
     // Personal choices never write the organization's settings.
     expect(workspaceRequests.every((method) => method === "GET")).toBe(true);
   });
@@ -208,7 +232,7 @@ test("Profile Regional failed save keeps confirmed values and Retry does not rep
 }) => {
   const api = await installProfileApi(page);
   api.preferencesWriteStatus = 503;
-  await page.goto("/settings#regional");
+  await page.goto("/preferences#regional");
   await expect(page.getByLabel("Date format", { exact: true })).toHaveValue(
     "organization",
   );
@@ -285,7 +309,7 @@ test("confirmed Profile Regional choices reach Access people and sessions withou
     }
     return route.fulfill({ json: preferences });
   });
-  await page.goto("/settings#regional");
+  await page.goto("/preferences#regional");
   const regional = page.getByRole("region", { name: "Regional", exact: true });
   await expect(
     regional.getByLabel("Date format", { exact: true }),

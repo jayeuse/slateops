@@ -175,6 +175,11 @@ class PersonProfileGroup(BaseModel):
     name: str
 
 
+class PersonProfileDepartment(BaseModel):
+    id: UUID
+    name: str
+
+
 class PersonProfilePublicResponse(BaseModel):
     """A guest's view of a profile: the same three fields as the guest person card."""
 
@@ -188,6 +193,10 @@ class PersonProfileResponse(PersonProfilePublicResponse):
     bio: str | None
     role: UserRole
     groups: list[PersonProfileGroup]
+    # Only the departments that the viewer can open too, and never a level.
+    departments: list[PersonProfileDepartment]
+    # Whether the viewer may start a direct message with this person.
+    can_message: bool
 
 
 class AppearancePreferences(BaseModel):

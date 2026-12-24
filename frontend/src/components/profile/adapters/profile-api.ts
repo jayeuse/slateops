@@ -396,12 +396,14 @@ const memberProfileSchema = publicCardSchema
     bio: nullableText,
     role: z.enum(["admin", "member", "guest"]),
     groups: z.array(z.object({ id: uuid, name: z.string() }).strict()),
+    departments: z.array(z.object({ id: uuid, name: z.string() }).strict()),
+    can_message: z.boolean(),
   })
   .strict();
 /** A guest gets only the public fields; administrators and members get the rest (PD17). */
 const profileWireSchema = z.union([memberProfileSchema, publicCardSchema]);
 
-/** A profile as the Profile view shows it. A guest's view has no phone, bio, role or groups. */
+/** A profile as the Profile view shows it. A guest's view has no phone, bio, role, groups or departments. */
 export type PersonProfile = {
   personId: string;
   displayName: string;
@@ -411,6 +413,10 @@ export type PersonProfile = {
   bio: string | null;
   role: AccountRole | null;
   groups: { id: string; name: string }[];
+  departments: { id: string; name: string }[];
+  canMessage: boolean;
+  /** False for a guest's public-only view; true when phone, bio and empty-field links apply. */
+  full: boolean;
 };
 
 export function personProfileFromWire(
@@ -430,6 +436,11 @@ export function personProfileFromWire(
     bio: full?.bio ?? null,
     role: full?.role ?? null,
     groups: full ? full.groups.map(({ id, name }) => ({ id, name })) : [],
+    departments: full
+      ? full.departments.map(({ id, name }) => ({ id, name }))
+      : [],
+    canMessage: full?.can_message ?? false,
+    full: full !== null,
   };
 }
 
@@ -444,6 +455,9 @@ export function personProfileFromSelf(self: ProfileSelf): PersonProfile {
     bio: self.bio,
     role: null,
     groups: [],
+    departments: [],
+    canMessage: false,
+    full: true,
   };
 }
 

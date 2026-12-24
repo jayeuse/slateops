@@ -118,3 +118,16 @@ def profile_person(db: Session, actor: User, target_id: UUID) -> tuple[User, Mem
     if row is None:
         raise error("person_not_found", "Person not found", 404)
     return row[0], row[1], actor_membership.role
+
+
+def shared_departments(db: Session, actor: User, target: User) -> list[tuple[UUID, str]]:
+    """The departments that both people can open, by name. None means every department."""
+    statement = select(Department.id, Department.department_name).where(
+        Department.org_id == bound_organization_column(), Department.is_deleted.is_(False),
+    )
+    for person in (actor, target):
+        readable = effective_levels(db, person).department_ids()
+        if readable is not None:
+            statement = statement.where(Department.id.in_(readable))
+    rows = db.execute(statement.order_by(Department.department_name, Department.id))
+    return [(department_id, name) for department_id, name in rows]

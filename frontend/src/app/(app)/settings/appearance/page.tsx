@@ -8,12 +8,12 @@ export default function AppearancePage() {
   const router = useRouter();
   const requestNavigation = useWorkspaceNavigationRequest();
   useEffect(() => {
-    const replace = () => router.replace("/settings#look");
-    if (requestNavigation("/settings#look", replace)) replace();
+    const replace = () => router.replace("/preferences#look");
+    if (requestNavigation("/preferences#look", replace)) replace();
   }, [router, requestNavigation]);
   return (
     <p role="status" className="text-muted-foreground">
-      Opening Account settings…
+      Opening Preferences…
     </p>
   );
 }

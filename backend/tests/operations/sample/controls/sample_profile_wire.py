@@ -181,7 +181,10 @@ class ProfileWire:
         if path == f"/api/users/{self.admin_id}/profile" and method == "GET":
             public = {"display_name": "Administrator", "job_title": None, "avatar_url": None}
             if identity == self.admin_id or self.role != "guest":
-                public.update(phone=None, bio=None, role="admin", groups=[])
+                public.update(
+                    phone=None, bio=None, role="admin", groups=[], departments=[],
+                    can_message=False,
+                )
             return self.response(request, body=public)
         if path.endswith("/avatar"):
             assert path == f"/api/users/{self.actor_id}/avatar"

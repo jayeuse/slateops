@@ -41,7 +41,46 @@ export function Sessions({
   const { sessions } = security;
   const othersTrigger = useRef<HTMLButtonElement | null>(null);
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="flex min-w-0 flex-col gap-2 xl:min-h-0 xl:flex-1">
+      <div className="mt-2 flex min-h-8 flex-wrap items-center gap-2">
+        <h3
+          id="sessions"
+          className="text-foreground scroll-mt-2 text-sm font-semibold"
+        >
+          Active sessions
+        </h3>
+        <div className="ml-auto">
+          {/* With the list loaded and no other device, the button says why it
+              waits (PD60); while anything loads or runs it waits in silence. */}
+          <DisabledReason
+            reason={
+              security.accountId &&
+              !sessions.loading &&
+              !sessions.error &&
+              !security.busy &&
+              sessions.othersCount === 0
+                ? "No other sessions."
+                : null
+            }
+          >
+            <Button
+              ref={othersTrigger}
+              type="button"
+              variant="ghost"
+              disabled={
+                !security.accountId ||
+                sessions.loading ||
+                Boolean(sessions.error) ||
+                sessions.othersCount === 0 ||
+                security.busy
+              }
+              onClick={() => security.askEndOthers(othersTrigger.current)}
+            >
+              Sign out other sessions
+            </Button>
+          </DisabledReason>
+        </div>
+      </div>
       <LoadingRegion
         loading={sessions.loading}
         label="Loading active sessions…"
@@ -60,7 +99,7 @@ export function Sessions({
         ) : (
           <ul
             aria-label="Active sessions"
-            className="border-border bg-popover rounded-concentric @container min-w-0 border shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
+            className="border-border @container min-w-0 border-t xl:max-h-[7.5rem] xl:shrink-0 xl:overflow-y-auto xl:overscroll-contain"
           >
             {sessions.list.map((session) => (
               <SessionRow
@@ -99,37 +138,6 @@ export function Sessions({
           {sessions.actionFeedback}
         </p>
       )}
-      <div>
-        {/* With the list loaded and no other device, the button says why it
-            waits (PD60); while anything loads or runs it waits in silence. */}
-        <DisabledReason
-          reason={
-            security.accountId &&
-            !sessions.loading &&
-            !sessions.error &&
-            !security.busy &&
-            sessions.othersCount === 0
-              ? "No other sessions."
-              : null
-          }
-        >
-          <Button
-            ref={othersTrigger}
-            type="button"
-            variant="outline"
-            disabled={
-              !security.accountId ||
-              sessions.loading ||
-              Boolean(sessions.error) ||
-              sessions.othersCount === 0 ||
-              security.busy
-            }
-            onClick={() => security.askEndOthers(othersTrigger.current)}
-          >
-            Sign out other sessions
-          </Button>
-        </DisabledReason>
-      </div>
       <SessionConfirmation security={security} />
       <SignInHistory
         accountId={security.accountId}

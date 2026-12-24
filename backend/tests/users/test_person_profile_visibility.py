@@ -8,9 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.systems.access.identity.models import IdentitySession
-from app.systems.access.policy.models import Group, GroupMember
+from app.systems.access.policy.models import Group, GroupAccess, GroupMember
 from app.systems.access.users.models import Membership, User
+from app.systems.comms.conversations.models import CommsDirectBlock
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.sandbox.departments.models import Department
+from app.systems.sandbox.modules.models import Module
 from tests.conftest import create_member, create_organization
 from tests.files.user_avatar_support import actor_role, native_avatar
 from tests.files.user_avatar_support import avatar_world as avatar_world
@@ -74,6 +77,8 @@ def test_member_sees_full_profile_and_photo_of_a_member_without_shared_work(pers
         "avatar_url": f"/api/users/{world.target_id}/avatar",
         "role": "member",
         "groups": groups,
+        "departments": [],
+        "can_message": False,
     }
     assert response.headers["cache-control"] == "private, no-store"
     avatar = world.client.get(response.json()["avatar_url"], headers=world.headers())
@@ -124,7 +129,13 @@ def test_guest_without_shared_work_gets_the_same_answer_as_an_unknown_person(per
 @pytest.mark.parametrize(
     ("role", "expected_keys"),
     [
-        ("member", {"display_name", "job_title", "phone", "bio", "avatar_url", "role", "groups"}),
+        (
+            "member",
+            {
+                "display_name", "job_title", "phone", "bio", "avatar_url", "role", "groups",
+                "departments", "can_message",
+            },
+        ),
         ("guest", {"display_name", "job_title", "avatar_url"}),
     ],
 )
@@ -136,6 +147,104 @@ def test_a_viewer_always_reads_their_own_profile(person_world, role, expected_ke
     assert set(response.json()) == expected_keys
     if role == "member":
         assert response.json()["role"] == "member"
+        assert response.json()["can_message"] is False
+
+
+def departments(world):
+    """Sales and Legal are open to both people, Finance only to the target, Support only to
+    the actor, and Closed was open to both before it was deleted. Sales is open to the
+    target through one module, and Legal through the whole department."""
+    with Session(world.owner) as db:
+
+        def add(row):
+            db.add(row)
+            db.flush()
+            world.person_owned.append((type(row), row.id))
+            return row
+
+        org_id = world.person_org_id
+        actor_group = add(Group(org_id=org_id, name=f"actor-{uuid4()}"))
+        target_group = add(Group(org_id=org_id, name=f"target-{uuid4()}"))
+        add(GroupMember(org_id=org_id, group_id=actor_group.id, user_id=world.actor_id))
+        add(GroupMember(org_id=org_id, group_id=target_group.id, user_id=world.target_id))
+        found = {}
+        for name, groups in {
+            "Sales": (actor_group, target_group), "Legal": (actor_group, target_group),
+            "Finance": (target_group,), "Support": (actor_group,),
+            "Closed": (actor_group, target_group),
+        }.items():
+            department = add(Department(org_id=org_id, department_name=f"{name}-{uuid4()}"))
+            found[name] = department
+            for group in groups:
+                module = None
+                if name == "Sales" and group is target_group:
+                    module = add(Module(org_id=org_id, department_id=department.id,
+                                        module_name="Orders"))
+                add(GroupAccess(org_id=org_id, group_id=group.id, department_id=department.id,
+                                module_id=module.id if module else None, level="read"))
+        closed = found["Closed"]
+        closed.is_deleted, closed.deleted_at = True, utc_now()
+        db.commit()
+        return {
+            name: {"id": str(row.id), "name": row.department_name} for name, row in found.items()
+        }
+
+
+def test_a_member_sees_only_the_departments_that_both_people_can_open(person_world):
+    world = person_world
+    found = departments(world)
+    answer = profile(world)
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["departments"] == [found["Legal"], found["Sales"]]
+    assert found["Finance"]["name"] not in answer.text
+    assert found["Closed"]["name"] not in answer.text
+
+
+def test_an_administrator_sees_every_department_of_the_person(person_world):
+    world = person_world
+    found = departments(world)
+    shared(world, "admin")
+    assert profile(world).json()["departments"] == [
+        found["Finance"], found["Legal"], found["Sales"],
+    ]
+
+
+def test_an_administrators_profile_shows_the_departments_of_the_viewer(person_world):
+    world = person_world
+    found = departments(world)
+    with Session(world.owner) as db:
+        membership = db.scalars(
+            select(Membership).where(Membership.user_id == world.target_id)
+        ).one()
+        saved = membership.role
+        membership.role = "admin"
+        db.commit()
+    try:
+        shown = profile(world).json()["departments"]
+        assert shown == [found["Legal"], found["Sales"], found["Support"]]
+    finally:
+        with Session(world.owner) as db:
+            db.scalars(
+                select(Membership).where(Membership.user_id == world.target_id)
+            ).one().role = saved
+            db.commit()
+
+
+def test_can_message_follows_the_rule_for_a_new_direct_message(person_world):
+    world = person_world
+    # They share nothing, so OpenComms refuses a direct message (D36).
+    assert profile(world).json()["can_message"] is False
+    shared(world, "group")
+    assert profile(world).json()["can_message"] is True
+    with Session(world.owner) as db:
+        block = CommsDirectBlock(
+            org_id=world.person_org_id, user_id=world.target_id, blocked_user_id=world.actor_id
+        )
+        db.add(block)
+        db.flush()
+        world.person_owned.append((CommsDirectBlock, block.id))
+        db.commit()
+    assert profile(world).json()["can_message"] is False
 
 
 @pytest.mark.parametrize("state", ["removed_membership", "disabled_account", "deleted_account"])

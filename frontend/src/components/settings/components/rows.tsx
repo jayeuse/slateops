@@ -1,15 +1,37 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
+import { cn } from "@/lib/utils";
 
-/** One named group (Identity, Sign-in, Appearance, Regional) with its anchor. */
+/**
+ * The page frame for Account settings and Preferences: in the shell it
+ * cancels the vertical padding of #main-content from 1280px and fills the
+ * viewport below the header; without an organization it fills the viewport
+ * below "Your organizations". The shell gets no pathname branch.
+ */
+export function SettingsFrame({ children }: { children: ReactNode }) {
+  const inShell = useAdmittedWorkspaceScope() !== null;
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-hidden",
+        inShell ? "xl:-my-7 xl:flex-1 xl:py-3" : "xl:h-[calc(100dvh-7.25rem)]",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** One named group (Appearance, Regional) with its anchor. */
 export function SettingsSection({
   id,
   title,
   end,
   children,
 }: {
-  /** The anchor (`/settings#look`). */
+  /** The anchor (`/preferences#look`). */
   id: string;
   title: string;
   /** Beside the title: the shared preference status. */
@@ -21,9 +43,9 @@ export function SettingsSection({
     <section
       id={id}
       aria-labelledby={titleId}
-      className="border-border min-w-0 scroll-mt-2 border-b py-5 last:border-b-0"
+      className="border-border min-w-0 scroll-mt-2 border-b py-4 last:border-b-0"
     >
-      <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         {/* Focusable by script: a closed dialog returns focus here when its
             opener cannot take it (focusReturn). */}
         <h2

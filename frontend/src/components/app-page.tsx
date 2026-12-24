@@ -90,9 +90,13 @@ type OrganizationChoice = {
 // is initiated by trusted input, never by a timer or background request.
 const activityRenewalInterval = 5 * 60_000;
 
-/** Account routes stay reachable without an organization: the profile and Account settings. */
+/** Account routes stay reachable without an organization: the profile, Account settings, and Preferences. */
 function isAccountRoute(pathname: string) {
-  return pathname === "/profile" || pathname === "/settings";
+  return (
+    pathname === "/profile" ||
+    pathname === "/settings" ||
+    pathname === "/preferences"
+  );
 }
 
 type CheckQueue = {
@@ -1114,10 +1118,12 @@ export function AppPage({ children }: AppPageProps) {
                 >
                   <main className="bg-background text-foreground min-h-screen px-4 py-6 sm:px-8">
                     <div
-                      // Account settings keeps its two panes from 1280px.
+                      // Account settings and Preferences keep two panes from 1280px.
                       className={cn(
                         "mx-auto max-w-5xl space-y-6",
-                        pathname === "/settings" && "xl:max-w-[75rem]",
+                        (pathname === "/settings" ||
+                          pathname === "/preferences") &&
+                          "xl:max-w-[75rem]",
                       )}
                     >
                       <Button asChild variant="outline">

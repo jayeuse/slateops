@@ -20,16 +20,16 @@ Preserved: every capability of the old Profile page stays reachable in Account s
 | PD6 | Search is a quiet 32px button that says "Search". |
 | PD7 | Drawer rows carry their own size and active classes through one navigation hook shared with the sidebar. |
 | PD8 | The resize separator keeps keyboard control, with a visible 4px handle and a focus ring. |
-| PD9 | Account settings (`/settings`) is a still two-pane page from 1280px; the route declares its layout mode. `/settings/appearance` opens `/settings#look`. |
-| PD10 | Identity saves through one pinned footer ("Save profile"). Appearance and Regional save at once with one status line. Timezone uses the searchable select. |
+| PD9 | Account settings (`/settings`) is a still two-pane page from 1280px (Identity on the left, Sign-in on the right, with a "View your profile" link in the header). Personal preferences moved to `/preferences` (N12); `/settings/appearance` and `/settings#look` open `/preferences#look`, and `/settings#regional` opens `/preferences#regional`. |
+| PD10 | Identity saves through one pinned footer ("Save profile"). On `/preferences`, Appearance and Regional save at once with one status line. Timezone uses the searchable select. |
 | PD11 | Sign-in is label-left rows with status words. Sessions are 40px rows with a named "End session". |
 | PD12 | Email, password and two-step use the shared dialog frame. The password dialog states the sign-out before the action. |
-| PD13 | Preview shows how others see you, your formats and an appearance sample, and repeats no fact. |
+| PD13 | Preferences Preview shows your formats and an appearance sample, and repeats no fact. The person preview card is replaced by "View your profile" in the Account settings header (N12). |
 | PD14 | Color is a three-option segmented control; Motion and Keyboard are switch rows with 44px phone targets. |
 | PD15 | The Account settings header uses the Manage sizes: the title and one meta line. |
-| PD16 | Profile is read-only: photo, name, job title, phone, bio, role, groups. Only the own profile has an "Account settings" button. The URL uses a query value because the app is a static export. |
+| PD16 | Profile is read-only: header card (photo, name, job title, bio, action), Details (email, phone, role, organization, account created on own profile), and Departments (own with level, another person's shared departments without a level) with Groups. Own profile has "Edit profile"; another person has "Message" when allowed (`can_message`). The URL uses a query value because the app is a static export. |
 | PD17 | Who can view a profile (owner decision): administrators and members see every active member of the bound organization; guests keep `visible_person` and see photo, name and job title only; no cross-organization view. The avatar read follows the same rule. |
-| PD18 | Profile layout: a quiet band, photo and name on the left, About and Bio label-left panels on the right, empty fields hidden. |
+| PD18 | Profile layout (N13): one header card with no empty dark band, over two panes (Details, and Departments with Groups). Empty fields on another person's profile are hidden, and an empty pane does not show. |
 | PD19 | Entry points: sidebar account row and header account menu open your profile; the menu also opens Account settings; the person card gets "View profile". |
 | PD20 | An unavailable profile shows "This profile is not available." with "Go to your profile" and no Retry. |
 | PD21 | Search kept its link role with the name "Search workspace". Later changed by `docs/specs/ux-friction-pass.md` item 4 (APR-0003): Search opens a search panel over the page. |
@@ -39,16 +39,16 @@ Preserved: every capability of the old Profile page stays reachable in Account s
 | PD25 | The account row is named "Your profile, <name>", with the role as a muted second line. |
 | PD26 | In the rail the organization mark is the organization menu trigger ("Organization: <name>"); the menu's first item is "Workspace home". |
 | PD27 | The Profile view cancels the page padding so the band spans the content area; no shell pathname branch. |
-| PD28 | `/settings/appearance` and `/profile#look` open `/settings#look`; the old `/profile` anchors open the same anchor on `/settings`. |
+| PD28 | `/settings/appearance`, `/settings#look`, and `/profile#look` open `/preferences#look`; `/settings#regional` and `/profile#regional` open `/preferences#regional`; `/profile#identity` and `/profile#security` open the same anchor on `/settings` (N12). |
 | PD29 | Gate links read "Account settings" and open `/settings`; the no-organization frame renders `/profile` and `/settings`. |
 | PD30 | Help has an "Account settings" guide and a three-entry Profile guide. |
 | PD31 | Role labels live in `src/lib/auth-api.ts` beside `AccountRole`. |
 | PD32 | The 96px photo uses the 256px avatar thumbnail; initials show with no photo. |
 | PD33 | The profile read joins the sample profile control and the seeder route list. |
 | PD34 | "View profile" shows in every loaded person card, guests included. |
-| PD35 | On the own profile only, with job title, phone and bio empty, one muted line links to `/settings#identity`. |
+| PD35 | On the own full profile, each empty job title, phone or bio is its own link ("Add your job title", "Add your phone", "Add a short bio") to `/settings#identity`. |
 | PD36 | A control's accessible name starts with its visible word and may be longer ("Display name", "Change email", "Manage two-step verification", "Start page after sign-in"). |
-| PD37 | Four groups, named by their headings: Identity, Sign-in, Appearance, Regional, with anchors `#identity`, `#security`, `#look`, `#regional`. |
+| PD37 | Account settings holds Identity (`#identity`) and Sign-in (`#security`, with `#sessions` on Active sessions). Preferences (`/preferences`) holds Appearance (`#look`) and Regional (`#regional`) (N12). |
 | PD38 | Read failures show one Identity alert with Retry, which reads and never writes. A failed text save keeps the draft. |
 | PD39 | Session rows show "Last active", the address or "Unknown address", "This device", and named actions ("End session, <device>"). |
 | PD40 | The two-step dialog gets the framed header; its steps stay in the shared `MfaPresentation` body. |
@@ -68,7 +68,7 @@ Preserved: every capability of the old Profile page stays reachable in Account s
 | PD54 | The photo saves at once, with its own row status. |
 | PD55 | From 1280px searchable-select options are 32px rows with a check mark; the popup is at most 20rem and flips above only when it does not fit. |
 | PD56 | `Input`, `Select` and the search box are 16px below 768px so iOS does not zoom. |
-| PD57 | The bare-profile hint shows only when the profile has a role. |
+| PD57 | The empty-field links show only on a full own profile, never on a guest's public-only view. |
 | PD58 | Identity labels are "Display name" and "Bio" everywhere. |
 | PD59 | On Profile the phone is a `tel:` link; facts use 14px text. |
 | PD60 | The end-session confirmation names the device; "Sign out other sessions" says "No other sessions." when disabled. |
