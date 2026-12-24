@@ -1373,17 +1373,11 @@ test("a person-started Try again shows the 32px refresh line in flow without the
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { server } = await seedSidebar(page);
-  await page.goto("/comms");
-  const list = page.getByRole("complementary", {
-    name: "Conversations",
-    exact: true,
+  await seedSidebar(page);
+  let lastRead = Date.now();
+  page.on("request", (request) => {
+    if (request.url().includes("/api/comms/")) lastRead = Date.now();
   });
-  const frameTop = Math.round(
-    (await list
-      .locator("xpath=ancestor::div[contains(@class,'slim-ui')][1]")
-      .boundingBox())!.y,
-  );
   let fail = true;
   let hold: ReturnType<typeof heldResponse> | null = null;
   await page.route("**/api/comms/threads?**", async (route) => {
@@ -1399,12 +1393,26 @@ test("a person-started Try again shows the 32px refresh line in flow without the
     }
     await route.fallback();
   });
-  server.publishAuthorizationChange("structure");
+  await page.goto("/comms");
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  const frameTop = Math.round(
+    (await list
+      .locator("xpath=ancestor::div[contains(@class,'slim-ui')][1]")
+      .boundingBox())!.y,
+  );
   const band = page
     .getByRole("alert")
     .filter({ hasText: "Showing the last saved conversations." })
     .locator("..");
   await expect(band).toBeVisible();
+  // The live connection reads everything again when it opens. Wait for the end
+  // of that, or it replaces the read that the button starts.
+  await expect
+    .poll(() => Date.now() - lastRead, { timeout: 15_000 })
+    .toBeGreaterThan(1_000);
   fail = false;
   hold = heldResponse();
   await band
@@ -1947,6 +1955,15 @@ test("on a phone a pick or a view change ends Find and shows the conversation", 
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Conversations", exact: true }),
+  ).toBeFocused();
+  // The conversation that is already open: the address stays the same.
+  await page.keyboard.press("Control+k");
+  await list.getByRole("button", { name: /^deliveries(,|$)/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Conversations", exact: true }),
+  ).toBeFocused();
   await page.getByRole("textbox", { name: "Message", exact: true }).focus();
   await page.keyboard.press("Control+k");
   await expect(list).toBeVisible();
@@ -1958,6 +1975,9 @@ test("on a phone a pick or a view change ends Find and shows the conversation", 
     page.getByRole("region", { name: "Inbox", exact: true }),
   ).toBeVisible();
   await expect(list).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Back to conversation", exact: true }),
+  ).toBeFocused();
 });
 
 test("picking another conversation clears the Find return target and pending focus", async ({
