@@ -890,7 +890,7 @@ test("header Threads and Pinned messages popovers load lazily with w-fit rails, 
   await expect(threadsOpener).toBeFocused();
 });
 
-test("a reopened Comms person card shows the photo again after its details change", async ({
+test("a reopened Comms person card reads the person again before it shows their details", async ({
   page,
 }) => {
   const server = await installCommsLiveApi(page);
@@ -899,6 +899,8 @@ test("a reopened Comms person card shows the photo again after its details chang
   )!;
   const avatar = `/api/users/${noah.user_id}/avatar`;
   let title = "Dispatcher";
+  const denied = heldResponse();
+  let ended = false;
   await page.route(`**${avatar}`, (route) =>
     route.fulfill({
       headers: {
@@ -909,18 +911,23 @@ test("a reopened Comms person card shows the photo again after its details chang
       body: avatarPng,
     }),
   );
-  await page.route(`**/api/users/${noah.user_id}/card`, (route) =>
-    route.fulfill({
+  await page.route(`**/api/users/${noah.user_id}/card`, async (route) => {
+    if (ended) {
+      denied.enter();
+      await denied.released;
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    }
+    return route.fulfill({
       json: {
         display_name: "Noah Tan",
         job_title: title,
         avatar_url: avatar,
-        email: null,
+        email: "noah@example.test",
         phone: null,
         bio: null,
       },
-    }),
-  );
+    });
+  });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/comms?panel=members");
@@ -938,6 +945,14 @@ test("a reopened Comms person card shows the photo again after its details chang
       await page.keyboard.press("Escape");
       await expect(card).toBeHidden();
     }
+    // Access ended while the card was closed: nothing old shows meanwhile.
+    ended = true;
+    await opener.click();
+    await denied.entered;
+    await expect(card).toBeVisible();
+    await expect(card.getByText("noah@example.test")).toHaveCount(0);
+    denied.release();
+    await expect(card.getByRole("alert")).toContainText("Person unavailable");
   } finally {
     await page.close();
     server.close();
