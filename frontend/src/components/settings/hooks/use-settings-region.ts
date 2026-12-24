@@ -1,11 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useUserPreferences } from "@/components/theme-provider";
-import { useDisplayRegion } from "@/components/use-display-region";
+import {
+  useDisplayRegion,
+  usePersonalDisplayRegion,
+} from "@/components/use-display-region";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { manageWorkspaceOptions } from "@/components/systems/manage/adapters/manage-queries";
-import { isIanaTimezone, type WorkspaceRegion } from "@/lib/date-time-display";
+import type { WorkspaceRegion } from "@/lib/date-time-display";
 import { apiErrorReference } from "@/lib/api-errors";
 
 export type SettingsRegion = {
@@ -30,7 +32,7 @@ export type SettingsRegion = {
  */
 export function useSettingsRegion(): SettingsRegion {
   const identity = useQuery(authMeOptions());
-  const preference = useUserPreferences();
+  const personal = usePersonalDisplayRegion();
   const bound = Boolean(identity.data?.currentOrganization);
   const workspace = useQuery({
     ...manageWorkspaceOptions(),
@@ -50,20 +52,8 @@ export function useSettingsRegion(): SettingsRegion {
       organizationZone: workspace.data?.timezone ?? null,
       currency: workspace.data?.currency ?? null,
     };
-  const personal = preference.regional?.timezone;
   return {
-    display: identity.data
-      ? {
-          timezone:
-            personal && isIanaTimezone(personal)
-              ? personal
-              : Intl.DateTimeFormat().resolvedOptions().timeZone,
-          locale:
-            typeof navigator === "undefined" ? "en-US" : navigator.language,
-          dateFormat: preference.regional?.date_format,
-          timeFormat: preference.regional?.time_format,
-        }
-      : undefined,
+    display: identity.data ? personal : undefined,
     state: "ready",
     retry: () => undefined,
     organizationZone: null,
