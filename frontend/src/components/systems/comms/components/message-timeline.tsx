@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { SampleRecord } from "../../shared/data/sample-data";
 import {
   messageAuthorId,
+  messageSummary,
   presenceLabel,
   type Message,
   type Thread,
@@ -527,7 +528,7 @@ const TimelineRow = memo(function TimelineRow({
           <div
             className={cn(
               "col-start-1 row-start-1 flex min-w-0 justify-center",
-              !grouped && "-mt-3",
+              !grouped && "-mt-3 xl:-mt-1",
             )}
           >
             {!grouped ? (
@@ -561,6 +562,7 @@ const TimelineRow = memo(function TimelineRow({
                   </strong>
                 ) : scope ? (
                   <PersonCardPopover
+                    variant="comms"
                     personId={message.authorId}
                     unavailableLabel="Unavailable person"
                     decoration="none"
@@ -597,7 +599,7 @@ const TimelineRow = memo(function TimelineRow({
                   <Reply className="size-3 shrink-0" />
                   <span className="truncate">
                     {quote
-                      ? `${quoteAuthor}: ${quote.text}`
+                      ? `${quoteAuthor}: ${messageSummary(quote)}`
                       : "Original message unavailable"}
                   </span>
                 </Button>

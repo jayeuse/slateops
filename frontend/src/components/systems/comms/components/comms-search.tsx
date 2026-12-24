@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Plus, X } from "lucide-react";
 import { FieldErrorText } from "@/components/ui/field";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import {
@@ -34,7 +41,8 @@ type Filters = {
   has: string;
   is: string;
 };
-type Chip = "Who" | "What" | "When" | "Where" | "Has" | "Is";
+type FilterName = "Who" | "When" | "Has" | "Is";
+const filterNames: readonly FilterName[] = ["Who", "When", "Has", "Is"];
 
 export default function CommsSearch({
   open,
@@ -74,10 +82,13 @@ export default function CommsSearch({
           : (metadata.directs.find((row) => row.id === conversation.id)?.user ??
             "Private conversation"),
     })) ?? [];
-  const current = rooms.find((room) => room.id === navigation.selected);
+  // A list view, such as Inbox, shows no conversation to search in.
+  const current = navigation.view
+    ? undefined
+    : rooms.find((room) => room.id === navigation.selected);
   const defaults = (): Filters => ({
     who: "",
-    where: defaultWhere ?? (current ? "current" : "all"),
+    where: defaultWhere ?? "current",
     on: "",
     after: "",
     before: "",
@@ -85,20 +96,16 @@ export default function CommsSearch({
     is: "",
   });
   const [filters, setFilters] = useState<Filters>(defaults);
-  const [editor, setEditor] = useState<Chip | null>(null);
+  const where = filters.where === "current" && !current ? "all" : filters.where;
+  const [active, setActive] = useState<FilterName[]>([]);
   // The Who picker reads everyone in the viewer's conversations when it opens.
-  const visible = useVisiblePeople(open && editor === "Who");
+  const visible = useVisiblePeople(open && active.includes("Who"));
   const people = metadata ? visible : [];
   // The open conversation is the default scope; Find overrides it to all.
   const criteria = searchRequestSchema.safeParse({
     q: query,
     from: filters.who || undefined,
-    in:
-      filters.where === "current"
-        ? current?.id
-        : filters.where === "all"
-          ? undefined
-          : filters.where,
+    in: where === "current" ? current?.id : where === "all" ? undefined : where,
     on: filters.on || undefined,
     after: filters.after || undefined,
     before: filters.before || undefined,
@@ -141,6 +148,39 @@ export default function CommsSearch({
 
   function change(key: keyof Filters, value: string) {
     setFilters((previous) => ({ ...previous, [key]: value }));
+    setRequest(null);
+    setValidation("");
+  }
+  const addButton = useRef<HTMLButtonElement | null>(null);
+  const added = useRef<FilterName | null>(null);
+  function addFilter(name: FilterName) {
+    added.current = name;
+    setActive((current) =>
+      current.includes(name) ? current : [...current, name],
+    );
+  }
+  function removeFilter(name: FilterName) {
+    // This control goes away, so the focus moves to its neighbour first.
+    const shown = filterNames.filter((item) => active.includes(item));
+    const index = shown.indexOf(name);
+    const next = shown[index + 1] ?? shown[index - 1];
+    (next
+      ? document.getElementById(`${id}-remove-${next}`)
+      : addButton.current
+    )?.focus();
+    setActive((current) => current.filter((item) => item !== name));
+    setFilters((previous) => {
+      switch (name) {
+        case "Who":
+          return { ...previous, who: "" };
+        case "When":
+          return { ...previous, on: "", after: "", before: "" };
+        case "Has":
+          return { ...previous, has: "" };
+        case "Is":
+          return { ...previous, is: "" };
+      }
+    });
     setRequest(null);
     setValidation("");
   }
@@ -214,26 +254,149 @@ export default function CommsSearch({
     onOpenChange(false);
   }
 
-  const labels: Record<Chip, string> = {
-    Who: filters.who
-      ? (people.find((person) => person.id === filters.who)?.name ??
-        "Selected person")
-      : "Anyone",
-    What: query ? Array.from(query).slice(0, 32).join("") : "Any words",
-    When:
-      filters.on ||
-      (filters.after || filters.before ? "Date range" : "Any date"),
-    Where:
-      filters.where === "all"
-        ? "All readable conversations"
-        : filters.where === "current"
-          ? "Current conversation"
-          : (rooms.find((room) => room.id === filters.where)?.name ??
-            "Selected conversation"),
-    Has: filters.has || "Anything",
-    Is: filters.is || "Any message",
-  };
-  const chips: Chip[] = ["Who", "What", "When", "Where", "Has", "Is"];
+  function renderFilter(name: FilterName) {
+    switch (name) {
+      case "Who":
+        return (
+          <div key={name} className="flex min-w-0 items-center gap-1">
+            <label
+              htmlFor={`${id}-who`}
+              className="text-muted-foreground shrink-0 text-xs max-sm:w-12"
+            >
+              Who
+            </label>
+            <div className="w-44 min-w-0">
+              <Select
+                id={`${id}-who`}
+                value={filters.who}
+                onValueChange={(value) => change("who", value)}
+              >
+                <SelectItem value="">Anyone</SelectItem>
+                {people.map((person) => (
+                  <SelectItem key={person.id} value={person.id}>
+                    {person.name}
+                  </SelectItem>
+                ))}
+                {filters.who &&
+                  !people.some((person) => person.id === filters.who) && (
+                    <SelectItem value={filters.who}>Selected person</SelectItem>
+                  )}
+              </Select>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              id={`${id}-remove-Who`}
+              aria-label="Remove Who"
+              onClick={() => removeFilter("Who")}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        );
+      case "When":
+        return (
+          <div key={name} className="flex min-w-0 flex-wrap items-center gap-1">
+            <span className="text-muted-foreground mr-1 text-xs font-medium max-sm:sr-only">
+              When
+            </span>
+            {(["on", "after", "before"] as const).map((field) => (
+              <label
+                key={field}
+                className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs"
+              >
+                <span className="shrink-0 max-sm:w-12">
+                  {field[0].toUpperCase() + field.slice(1)}
+                </span>
+                <Input
+                  id={field === "on" ? `${id}-when` : undefined}
+                  type="date"
+                  value={filters[field]}
+                  onChange={(event) => change(field, event.target.value)}
+                  className="w-36 min-w-0 max-sm:w-44"
+                />
+              </label>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              id={`${id}-remove-When`}
+              aria-label="Remove When"
+              onClick={() => removeFilter("When")}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        );
+      case "Has":
+        return (
+          <div key={name} className="flex min-w-0 items-center gap-1">
+            <label
+              htmlFor={`${id}-has`}
+              className="text-muted-foreground shrink-0 text-xs max-sm:w-12"
+            >
+              Has
+            </label>
+            <div className="w-36 min-w-0 max-sm:w-44">
+              <Select
+                id={`${id}-has`}
+                value={filters.has}
+                onValueChange={(value) => change("has", value)}
+              >
+                <SelectItem value="">Anything</SelectItem>
+                <SelectItem value="file">File</SelectItem>
+                <SelectItem value="link">Link</SelectItem>
+                <SelectItem value="record">Record</SelectItem>
+              </Select>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              id={`${id}-remove-Has`}
+              aria-label="Remove Has"
+              onClick={() => removeFilter("Has")}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        );
+      case "Is":
+        return (
+          <div key={name} className="flex min-w-0 items-center gap-1">
+            <label
+              htmlFor={`${id}-is`}
+              className="text-muted-foreground shrink-0 text-xs max-sm:w-12"
+            >
+              Is
+            </label>
+            <div className="w-36 min-w-0 max-sm:w-44">
+              <Select
+                id={`${id}-is`}
+                value={filters.is}
+                onValueChange={(value) => change("is", value)}
+              >
+                <SelectItem value="">Any message</SelectItem>
+                <SelectItem value="pinned">Pinned</SelectItem>
+                <SelectItem value="thread">Thread</SelectItem>
+              </Select>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              id={`${id}-remove-Is`}
+              aria-label="Remove Is"
+              onClick={() => removeFilter("Is")}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        );
+    }
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -276,150 +439,87 @@ export default function CommsSearch({
           <div
             role="group"
             aria-label="Search filters"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-center gap-2"
           >
-            {chips.map((chip) => (
-              <Button
-                key={chip}
-                type="button"
-                variant={editor === chip ? "secondary" : "outline"}
-                aria-expanded={chip === "What" ? undefined : editor === chip}
-                aria-controls={chip === "What" ? `${id}-what` : `${id}-filter`}
-                onClick={() =>
-                  chip === "What"
-                    ? document.getElementById(`${id}-what`)?.focus()
-                    : setEditor(editor === chip ? null : chip)
-                }
-                className="max-w-full px-3 text-xs"
+            <div className="w-56 max-w-full min-w-0 max-sm:w-full">
+              <Select
+                aria-label="Where"
+                value={where}
+                onValueChange={(value) => change("where", value)}
               >
-                <span className="truncate">
-                  <span className="font-semibold">{chip}:</span> {labels[chip]}
-                </span>
-              </Button>
-            ))}
-          </div>
-          {editor && editor !== "What" && (
-            <div
-              id={`${id}-filter`}
-              className="bg-muted shadow-well rounded-container flex flex-col gap-2 border p-3"
-            >
-              {editor === "Who" && (
-                <>
-                  <label htmlFor={`${id}-who`} className="text-sm font-medium">
-                    Who
-                  </label>
-                  <Select
-                    id={`${id}-who`}
-                    value={filters.who}
-                    onValueChange={(value) => change("who", value)}
-                  >
-                    <SelectItem value="">Anyone</SelectItem>
-                    {people.map((person) => (
-                      <SelectItem key={person.id} value={person.id}>
-                        {person.name}
-                      </SelectItem>
-                    ))}
-                    {filters.who &&
-                      !people.some((person) => person.id === filters.who) && (
-                        <SelectItem value={filters.who}>
-                          Selected person
-                        </SelectItem>
-                      )}
-                  </Select>
-                </>
-              )}
-              {editor === "Where" && (
-                <>
-                  <label
-                    htmlFor={`${id}-where`}
-                    className="text-sm font-medium"
-                  >
-                    Where
-                  </label>
-                  <Select
-                    id={`${id}-where`}
-                    value={filters.where}
-                    onValueChange={(value) => change("where", value)}
-                  >
-                    <SelectItem value="current" disabled={!current}>
-                      Current conversation
+                <SelectItem value="current" disabled={!current}>
+                  Current conversation
+                </SelectItem>
+                <SelectItem value="all">All readable conversations</SelectItem>
+                {rooms.map((room) => (
+                  <SelectItem key={room.id} value={room.id}>
+                    {room.name}
+                  </SelectItem>
+                ))}
+                {!["current", "all"].includes(where) &&
+                  !rooms.some((room) => room.id === where) && (
+                    <SelectItem value={where}>
+                      Conversation not available
                     </SelectItem>
-                    <SelectItem value="all">
-                      All readable conversations
-                    </SelectItem>
-                    {rooms.map((room) => (
-                      <SelectItem key={room.id} value={room.id}>
-                        {room.name}
-                      </SelectItem>
-                    ))}
-                  </Select>
-                </>
-              )}
-              {editor === "When" && (
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {(["on", "after", "before"] as const).map((field) => (
-                    <label
-                      key={field}
-                      className="flex min-w-0 flex-col gap-2 text-sm font-medium"
-                    >
-                      {field[0].toUpperCase() + field.slice(1)}
-                      <Input
-                        type="date"
-                        value={filters[field]}
-                        onChange={(event) => change(field, event.target.value)}
-                        className="min-w-0"
-                      />
-                    </label>
-                  ))}
-                </div>
-              )}
-              {editor === "Has" && (
-                <>
-                  <label htmlFor={`${id}-has`} className="text-sm font-medium">
-                    Has
-                  </label>
-                  <Select
-                    id={`${id}-has`}
-                    value={filters.has}
-                    onValueChange={(value) => change("has", value)}
-                  >
-                    <SelectItem value="">Anything</SelectItem>
-                    <SelectItem value="file">File</SelectItem>
-                    <SelectItem value="link">Link</SelectItem>
-                    <SelectItem value="record">Record</SelectItem>
-                  </Select>
-                </>
-              )}
-              {editor === "Is" && (
-                <>
-                  <label htmlFor={`${id}-is`} className="text-sm font-medium">
-                    Is
-                  </label>
-                  <Select
-                    id={`${id}-is`}
-                    value={filters.is}
-                    onValueChange={(value) => change("is", value)}
-                  >
-                    <SelectItem value="">Any message</SelectItem>
-                    <SelectItem value="pinned">Pinned</SelectItem>
-                    <SelectItem value="thread">Thread</SelectItem>
-                  </Select>
-                </>
-              )}
+                  )}
+              </Select>
             </div>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-muted-foreground text-xs">{labels.Where}</p>
+            {filterNames
+              .filter((name) => active.includes(name))
+              .map(renderFilter)}
+            <DropdownMenu
+              onOpenChange={(next) => {
+                if (next) added.current = null;
+              }}
+            >
+              <DropdownMenuTrigger
+                ref={addButton}
+                disabled={active.length === filterNames.length}
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="gap-1 px-2 text-xs"
+                  />
+                }
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Add filter
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                aria-label="Add filter"
+                finalFocus={() =>
+                  (added.current &&
+                    document.getElementById(
+                      `${id}-${added.current.toLowerCase()}`,
+                    )) ??
+                  true
+                }
+                className="slim-ui min-w-40"
+              >
+                {filterNames
+                  .filter((name) => !active.includes(name))
+                  .map((name) => (
+                    <DropdownMenuItem
+                      key={name}
+                      onClick={() => addFilter(name)}
+                    >
+                      {name}
+                    </DropdownMenuItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               variant="ghost"
               className="px-2 text-xs"
               onClick={() => {
                 setFilters(defaults());
+                setActive([]);
                 onQueryChange("");
                 setRequest(null);
                 setValidation("");
-                setEditor(null);
               }}
             >
               Clear filters

@@ -10,7 +10,6 @@ import { PersonLink } from "./person-link";
 import { Action } from "../../shared/components/ui";
 import type { Member } from "../contract/types";
 import { LevelBadge } from "./member-level";
-import { DepartmentList } from "./channel-scope";
 
 export function MembersPanel({
   members,
@@ -39,12 +38,14 @@ export function MembersPanel({
     <section
       role="region"
       aria-label="Members with access"
-      className="flex flex-col gap-3 p-4"
+      className="flex flex-col"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b px-3 sm:h-12">
         <h3 data-slot="section-title" className="text-sm font-semibold">
           Members{" "}
-          <span className="text-muted-foreground">{members.length}</span>
+          <span className="text-muted-foreground font-normal">
+            {members.length}
+          </span>
         </h3>
         <Action
           size="icon"
@@ -55,73 +56,71 @@ export function MembersPanel({
           <X className="size-4" />
         </Action>
       </div>
-      <Input
-        aria-label="Search members"
-        placeholder="Find a member"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      {(["Online", "Away", "Offline"] as const).map((status) => {
-        const group = filtered.filter(
-          (person) => presenceLabel(presence, person.id) === status,
-        );
-        return (
-          <section
-            key={status}
-            aria-label={`${status} members`}
-            className="mt-2"
-          >
-            <h4 className="text-muted-foreground mb-2 text-xs font-semibold">
-              {status}
-              <span aria-hidden="true"> — {group.length}</span>
-            </h4>
-            <div className="flex flex-col gap-1">
-              {group.map((person) => (
-                <div key={person.id}>
-                  <PersonLink
-                    person={person}
-                    open={personCard === person.id}
-                    onOpenChange={(open) =>
-                      setPersonCard(open ? person.id : null)
-                    }
-                    roleName={
-                      roles.find((role) => role.id === person.role)?.name ??
-                      "Unassigned"
-                    }
-                    presence={presenceLabel(presence, person.id)}
-                    onMessage={onDirect}
-                    className={cn(
-                      "hover:bg-tint-hover min-h-12 w-full gap-3 px-2 py-1",
-                      status === "Offline" && "text-muted-foreground",
-                    )}
+      <div className="flex flex-col gap-3 p-3">
+        <Input
+          aria-label="Search members"
+          placeholder="Find a member"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        {(["Online", "Away", "Offline"] as const).map((status) => {
+          const group = filtered.filter(
+            (person) => presenceLabel(presence, person.id) === status,
+          );
+          if (!group.length) return null;
+          return (
+            <section key={status} aria-label={`${status} members`}>
+              <h4 className="text-muted-foreground mb-1 text-xs font-semibold">
+                {status}
+                <span aria-hidden="true"> — {group.length}</span>
+              </h4>
+              <div className="flex flex-col">
+                {group.map((person) => (
+                  <div
+                    key={person.id}
+                    className="hover:bg-tint-hover flex min-h-11 items-center gap-2 rounded-[var(--radius)] px-2 xl:min-h-8"
                   >
-                    <Avatar
-                      name={person.name}
+                    <PersonLink
+                      person={person}
+                      open={personCard === person.id}
+                      onOpenChange={(open) =>
+                        setPersonCard(open ? person.id : null)
+                      }
+                      roleName={
+                        roles.find((role) => role.id === person.role)?.name ??
+                        "Unassigned"
+                      }
                       presence={presenceLabel(presence, person.id)}
-                    />
-                    <span className="min-w-0">
-                      <bdi className="block truncate text-sm font-medium">
-                        {person.name}
-                      </bdi>
-                    </span>
-                  </PersonLink>
-                  <p className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-12 text-xs">
-                    <DepartmentList names={person.departments} />
+                      onMessage={onDirect}
+                      className={cn(
+                        "text-foreground min-h-11 min-w-0 flex-1 gap-2 px-0 text-sm font-medium xl:min-h-8 [&>span:last-child]:truncate",
+                        status === "Offline" && "text-muted-foreground",
+                      )}
+                    >
+                      <Avatar
+                        size="sm"
+                        name={person.name}
+                        presence={presenceLabel(presence, person.id)}
+                      />
+                      <span className="min-w-0 truncate">
+                        <bdi>{person.name}</bdi>
+                      </span>
+                    </PersonLink>
                     {levels?.[person.id] && (
                       <LevelBadge level={levels[person.id]} />
                     )}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        );
-      })}
-      {!filtered.length && (
-        <Empty className="p-3">
-          <EmptyDescription>No members match.</EmptyDescription>
-        </Empty>
-      )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+        {!filtered.length && (
+          <Empty className="p-3">
+            <EmptyDescription>No members match.</EmptyDescription>
+          </Empty>
+        )}
+      </div>
     </section>
   );
 }

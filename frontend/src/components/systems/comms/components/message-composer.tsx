@@ -345,10 +345,19 @@ export function MessageComposer({
   }, [until]);
   useEffect(() => {
     const input = textarea.current;
-    if (input) {
+    if (!input) return;
+    let width = -1;
+    const fit = () => {
+      if (input.clientWidth === width) return;
+      width = input.clientWidth;
       input.style.height = "auto";
       input.style.height = `${Math.min(140, input.scrollHeight)}px`;
-    }
+    };
+    fit();
+    // A side pane opens narrow, so the first measure can wrap one line into many.
+    const observer = new ResizeObserver(fit);
+    observer.observe(input);
+    return () => observer.disconnect();
   }, [text]);
   function insert(
     value: string,

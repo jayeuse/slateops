@@ -115,7 +115,7 @@ export function RightPane({
         label="Loading thread…"
         skeleton={
           <div className="flex h-full min-h-0 flex-col">
-            <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">
+            <div className="flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:h-12 sm:px-3">
               <Skeleton className="size-4 shrink-0" />
               <Skeleton className="h-4 min-w-0 flex-1" />
               <Button
@@ -127,10 +127,6 @@ export function RightPane({
               >
                 <X aria-hidden="true" className="size-4" />
               </Button>
-            </div>
-            <div className="bg-muted shadow-well shrink-0 border-b px-4 py-3">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="mt-2 h-4 w-full" />
             </div>
             <div className="min-h-0 flex-1 px-2">
               <CommsTimelineSkeleton rows={4} seed={51} />

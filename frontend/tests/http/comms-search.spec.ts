@@ -16,7 +16,19 @@ async function openSearch(page: import("@playwright/test").Page) {
   return dialog;
 }
 
-test("search sends current/all scopes and filter chips to HTTP and safely highlights code points", async ({
+async function addFilter(
+  page: import("@playwright/test").Page,
+  dialog: import("@playwright/test").Locator,
+  name: string,
+) {
+  await dialog.getByRole("button", { name: "Add filter", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Add filter", exact: true });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name, exact: true }).click();
+  await expect(menu).toBeHidden();
+}
+
+test("search sends current/all scopes and added filters to HTTP and safely highlights code points", async ({
   page,
 }) => {
   const server = await installCommsSearchApi(page);
@@ -42,17 +54,32 @@ test("search sends current/all scopes and filter chips to HTTP and safely highli
     await expect(result).toContainText("😀 İ comet <b>plain</b>");
     await expect(result.locator("mark")).toHaveText("comet");
     await expect(result.locator("b")).toHaveCount(0);
-    for (const chip of ["Who", "What", "When", "Where", "Has", "Is"])
+    await expect(dialog.getByLabel("Where", { exact: true })).toHaveValue(
+      "current",
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Clear filters", exact: true }),
+    ).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Add filter", exact: true })
+      .click();
+    const filterMenu = page.getByRole("menu", {
+      name: "Add filter",
+      exact: true,
+    });
+    for (const name of ["Who", "When", "Has", "Is"])
       await expect(
-        dialog.getByRole("button", { name: new RegExp(`^${chip}( filter|:)`) }),
+        filterMenu.getByRole("menuitem", { name, exact: true }),
       ).toBeVisible();
-    await dialog.getByRole("button", { name: /^Where( filter|:)/ }).click();
+    await filterMenu
+      .getByRole("menuitem", { name: "Who", exact: true })
+      .click();
+    await expect(filterMenu).toBeHidden();
     await dialog.getByLabel("Where", { exact: true }).selectOption("all");
-    await dialog.getByRole("button", { name: /^Who( filter|:)/ }).click();
     await dialog
       .getByLabel("Who", { exact: true })
       .selectOption(server.owner.user_id);
-    await dialog.getByRole("button", { name: /^When( filter|:)/ }).click();
+    await addFilter(page, dialog, "When");
     await dialog.getByLabel("After", { exact: true }).fill("2026-10-20");
     await dialog.getByLabel("Before", { exact: true }).fill("2026-10-18");
     await dialog
@@ -65,10 +92,24 @@ test("search sends current/all scopes and filter chips to HTTP and safely highli
     await dialog.getByLabel("After", { exact: true }).fill("2026-10-18");
     await dialog.getByLabel("Before", { exact: true }).fill("2026-10-20");
     await dialog.getByLabel("On", { exact: true }).fill("2026-10-19");
-    await dialog.getByRole("button", { name: /^Has( filter|:)/ }).click();
+    await addFilter(page, dialog, "Has");
     await dialog.getByLabel("Has", { exact: true }).selectOption("file");
-    await dialog.getByRole("button", { name: /^Is( filter|:)/ }).click();
+    await addFilter(page, dialog, "Is");
     await dialog.getByLabel("Is", { exact: true }).selectOption("thread");
+    await expect(
+      dialog.getByRole("button", { name: /Open message from/ }),
+    ).toHaveCount(0);
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({
+        width,
+        height: width < 768 ? 844 : 900,
+      });
+      await expectNoHorizontalScroll(page);
+      for (const control of await dialog.getByRole("button").all())
+        await expect(control).toHaveAccessibleName(/\S/);
+      for (const control of await dialog.locator("input, select").all())
+        await expect(control).toHaveAccessibleName(/\S/);
+    }
     await dialog
       .getByRole("button", { name: "Search messages", exact: true })
       .click();
@@ -86,6 +127,175 @@ test("search sends current/all scopes and filter chips to HTTP and safely highli
     });
     expect(server.searchRequests[1].searchParams.has("in")).toBe(false);
     expect(directories).toEqual([]);
+  } finally {
+    server.close();
+  }
+});
+
+test("search adds and removes inline filters and resets removed values", async ({
+  page,
+}) => {
+  const server = await installCommsSearchApi(page);
+  try {
+    await page.goto(`/comms?conversation=${server.room}`);
+    const dialog = await openSearch(page);
+    await expect(dialog.getByLabel("Who", { exact: true })).toHaveCount(0);
+    await addFilter(page, dialog, "Who");
+    // The focus follows the filter that was added.
+    await expect(dialog.getByLabel("Who", { exact: true })).toBeFocused();
+    await dialog
+      .getByLabel("Who", { exact: true })
+      .selectOption(server.owner.user_id);
+    await addFilter(page, dialog, "Has");
+    await dialog.getByLabel("Has", { exact: true }).selectOption("file");
+    await addFilter(page, dialog, "When");
+    await expect(dialog.getByLabel("On", { exact: true })).toBeFocused();
+    await addFilter(page, dialog, "Is");
+    await expect(dialog.getByLabel("Is", { exact: true })).toBeFocused();
+    await dialog
+      .getByRole("button", { name: "Remove Is", exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("button", { name: "Remove Has", exact: true }),
+    ).toBeFocused();
+    await dialog.getByLabel("After", { exact: true }).fill("2026-10-18");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect.poll(() => server.searchRequests.length).toBe(1);
+    expect(
+      Object.fromEntries(server.searchRequests[0].searchParams),
+    ).toMatchObject({
+      from: server.owner.user_id,
+      has: "file",
+      after: "2026-10-18",
+    });
+    await dialog
+      .getByRole("button", { name: "Remove Who", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Remove Has", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Remove When", exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("button", { name: "Add filter", exact: true }),
+    ).toBeFocused();
+    await expect(dialog.getByLabel("Who", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByLabel("Has", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByLabel("After", { exact: true })).toHaveCount(0);
+    await addFilter(page, dialog, "When");
+    await expect(dialog.getByLabel("After", { exact: true })).toHaveValue("");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect.poll(() => server.searchRequests.length).toBe(2);
+    const next = server.searchRequests[1].searchParams;
+    expect(next.get("from")).toBeNull();
+    expect(next.get("has")).toBeNull();
+    expect(next.get("after")).toBeNull();
+    expect(next.get("in")).toBe(server.room);
+  } finally {
+    server.close();
+  }
+});
+
+test("a search from a list view covers all conversations, not one that is out of sight", async ({
+  page,
+}) => {
+  const server = await installCommsSearchApi(page);
+  try {
+    await page.goto(`/comms?conversation=${server.room}&view=inbox`);
+    await expect(
+      page.getByRole("region", { name: "Inbox", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Alt+f");
+    const dialog = page.getByRole("dialog", {
+      name: "Search messages",
+      exact: true,
+    });
+    await expect(dialog.getByLabel("Where", { exact: true })).toHaveValue(
+      "all",
+    );
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect.poll(() => server.searchRequests.length).toBe(1);
+    expect(server.searchRequests[0].searchParams.get("in")).toBeNull();
+  } finally {
+    server.close();
+  }
+});
+
+test("Clear filters resets scope, inline filters and search words", async ({
+  page,
+}) => {
+  const server = await installCommsSearchApi(page);
+  try {
+    await page.goto(`/comms?conversation=${server.room}`);
+    const dialog = await openSearch(page);
+    await dialog
+      .getByRole("textbox", { name: "What", exact: true })
+      .fill("comet");
+    await dialog.getByLabel("Where", { exact: true }).selectOption("all");
+    await addFilter(page, dialog, "Who");
+    await dialog
+      .getByLabel("Who", { exact: true })
+      .selectOption(server.owner.user_id);
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("button", { name: /Open message from/ }),
+    ).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Clear filters", exact: true })
+      .click();
+    await expect(dialog.getByLabel("Where", { exact: true })).toHaveValue(
+      "current",
+    );
+    await expect(dialog.getByLabel("Who", { exact: true })).toHaveCount(0);
+    await expect(
+      dialog.getByRole("textbox", { name: "What", exact: true }),
+    ).toHaveValue("");
+    await expect(
+      dialog.getByRole("button", { name: /Open message from/ }),
+    ).toHaveCount(0);
+    await expect(
+      dialog.getByText("Choose filters, then search messages you can read.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(server.searchRequests).toHaveLength(1);
+  } finally {
+    server.close();
+  }
+});
+
+test("search reads people only after the Who filter is added", async ({
+  page,
+}) => {
+  const server = await installCommsSearchApi(page);
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === `/api/comms/conversations/${server.otherRoom}/members`)
+      reads.push(path);
+  });
+  try {
+    await page.goto(`/comms?conversation=${server.room}`);
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEnabled();
+    const dialog = await openSearch(page);
+    await expect(
+      dialog.getByRole("button", { name: "Add filter", exact: true }),
+    ).toBeVisible();
+    expect(reads).toEqual([]);
+    await addFilter(page, dialog, "Who");
+    await expect(dialog.getByLabel("Who", { exact: true })).toBeVisible();
+    await expect.poll(() => reads.length).toBeGreaterThan(0);
   } finally {
     server.close();
   }
@@ -123,7 +333,6 @@ test("search opens another conversation in place, preserves the draft and clears
     await dialog
       .getByRole("textbox", { name: "What", exact: true })
       .fill("needle");
-    await dialog.getByRole("button", { name: /^Where( filter|:)/ }).click();
     await dialog.getByLabel("Where", { exact: true }).selectOption("all");
     await dialog
       .getByRole("button", { name: "Search messages", exact: true })
@@ -480,8 +689,11 @@ test("search keeps shortcut focus, phone Conversation menu and readable light/da
     await expect(
       dialog.getByRole("button", { name: /Open message from/ }),
     ).toBeVisible();
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({
+        width,
+        height: width < 768 ? 844 : 900,
+      });
       for (const dark of [false, true]) {
         await page.evaluate(
           (dark) => document.documentElement.classList.toggle("dark", dark),

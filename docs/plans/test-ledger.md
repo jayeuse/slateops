@@ -2332,3 +2332,7 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | backend/tests/boards/test_event_routes.py | 3 | backend/tests/boards/test_event_routes.py | PR 22 adds card_id to the event answers, so the exact JSON answers include it |
 | frontend/tests/isolated/boards/board-events-api.spec.ts | 5 | frontend/tests/isolated/boards/board-events-api.spec.ts | PR 22 adds card_id and the event's tabs to the strict answers |
 | frontend/tests/isolated/contracts/boards-content-contract.spec.ts | 1 | frontend/tests/isolated/contracts/boards-content-contract.spec.ts | PR 22 adds the event's tabs to the strict event answer |
+| frontend/tests/http/comms-search.spec.ts | 1 | frontend/tests/http/comms-search.spec.ts | PR 17 replaces the six filter chips with Where, Add filter and inline filters; the same renamed test checks their names |
+| frontend/tests/http/comms-sidebar.spec.ts | 2 | frontend/tests/http/comms-sidebar.spec.ts | PR 17 shows the search scope in the Where select; the same two tests check its value |
+| frontend/tests/http/comms-details.spec.ts | 7 | frontend/tests/http/comms-details.spec.ts | PR 16 moves Follow/Unfollow, Resolve/Reopen, Copy thread link, and Thread settings into the Thread actions menu, moves Locked/Archived to the 48px header, and removes per-row departments from MembersPanel |
+| frontend/tests/http/comms-live-api-helper.spec.ts | 2 | frontend/tests/http/comms-live-api-helper.spec.ts | PR 16 moves Follow/Unfollow thread into the Thread actions menu |
