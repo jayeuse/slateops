@@ -17270,6 +17270,25 @@
         "title": "PersonCardResponse",
         "type": "object"
       },
+      "PersonProfileDepartment": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonProfileDepartment",
+        "type": "object"
+      },
       "PersonProfileGroup": {
         "properties": {
           "id": {
@@ -17351,6 +17370,17 @@
             ],
             "title": "Bio"
           },
+          "can_message": {
+            "title": "Can Message",
+            "type": "boolean"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/PersonProfileDepartment"
+            },
+            "title": "Departments",
+            "type": "array"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -17395,7 +17425,9 @@
           "phone",
           "bio",
           "role",
-          "groups"
+          "groups",
+          "departments",
+          "can_message"
         ],
         "title": "PersonProfileResponse",
         "type": "object"

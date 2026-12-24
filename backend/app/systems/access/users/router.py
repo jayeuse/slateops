@@ -58,7 +58,11 @@ from app.systems.access.users.membership import (
     require_current_membership,
 )
 from app.systems.access.users.models import Membership, User
-from app.systems.access.users.person_visibility import profile_person, visible_person
+from app.systems.access.users.person_visibility import (
+    profile_person,
+    shared_departments,
+    visible_person,
+)
 from app.systems.access.users.schemas import (
     InvitationCreate,
     InvitationResponse,
@@ -87,6 +91,7 @@ from app.systems.access.users.service import (
     invite_user,
 )
 from app.systems.access.users.temporary_password import set_temporary_password
+from app.systems.comms.direct_admission import admitted_direct_ids
 from app.systems.platform.files.providers import StorageBackend
 from app.systems.platform.files.storage import get_storage
 
@@ -211,6 +216,11 @@ def get_person_profile(
             "bio": target.bio,
             "role": membership.role,
             "groups": [{"id": group_id, "name": name} for group_id, name in groups],
+            "departments": [
+                {"id": department_id, "name": name}
+                for department_id, name in shared_departments(db, actor, target)
+            ],
+            "can_message": user_id in admitted_direct_ids(db, actor, [user_id]),
         }
     )
 

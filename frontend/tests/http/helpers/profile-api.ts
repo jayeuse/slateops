@@ -445,6 +445,8 @@ export async function installProfileApi(
               bio: self.bio,
               role: self.role,
               groups: [],
+              departments: [],
+              can_message: false,
             },
     });
   });
