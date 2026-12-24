@@ -6,7 +6,7 @@
 
 Boards became the team space. Every board has the tabs Posts · Calendar · Kanban · Gantt in the slim grammar. My calendar combines the events of every board a person reads, plus record-date sources and card due dates. A department's board is its **Announcements**. Board widgets, the Overview and board portability were removed, and OpenView lost its Kanban, Calendar and Timeline layouts (their saved views were deleted by a migration). Code: `frontend/src/components/systems/boards/`, `frontend/src/components/boards-navigation-model.ts`, `backend/app/systems/boards/` (stages, cards, labels, occurrences, calendar sources). Migrations: `4e015d0fb2ab` (widgets removed), `b7e2c4a9d1f3` (Kanban), `c3f8d2e6a1b7` (calendar sources).
 
-Preserved: `backend/app/systems/boards/access.py` stays the source of truth; posts, events, lifecycle and the live stream behave as before; OpenView Table, Grid and Gallery keep their saved views. URLs: `/boards` opens the Company board's Posts; `?board=<id>&section=posts&post=<id>` and `?board=<id>&section=calendar&event=<id>` still open the item; `section=overview` opens Posts; an OpenView address with `layout=kanban|calendar|timeline` opens Table.
+Preserved: `backend/app/systems/boards/access.py` stays the source of truth; posts, events, lifecycle and the live stream behave as before; OpenView Table and Grid keep their saved views (Gallery is gone since N7: its saved views open as Grid). URLs: `/boards` opens the Company board's Posts; `?board=<id>&section=posts&post=<id>` and `?board=<id>&section=calendar&event=<id>` still open the item; `section=overview` opens Posts; an OpenView address with `layout=kanban|calendar|timeline` opens Table.
 
 Out of scope: comments on posts, new post or event features, card automations, and changing a record from Boards by drag (BR79).
 
@@ -25,7 +25,7 @@ Two migrations delete data; downgrades recreate the schema, never the rows. Caut
 
 Board Activity no longer lists past widget rows (BE5); Manage › Audit keeps them.
 
-**B. OpenView's Kanban, Calendar and Timeline (BE6).** `ViewPresentation.layout` keeps `table`, `grid`, `gallery`. The migration deleted every saved view of the three layouts (Harbor 18 of 36, School 21 of 42) and stripped seven presentation keys from the rest. `/records/window-query`, `/records/grouped-query` and `/records/batch-update` stay.
+**B. OpenView's Kanban, Calendar and Timeline (BE6).** `ViewPresentation.layout` keeps `table` and `grid`; it also kept `gallery` until N7 removed it (a stored `gallery` reads as `grid`). The migration deleted every saved view of the three layouts (Harbor 18 of 36, School 21 of 42) and stripped seven presentation keys from the rest. `/records/window-query`, `/records/grouped-query` and `/records/batch-update` stay.
 
 **C. Kanban purge and reset (BE7).** A board purge deletes its stages, cards, labels, checklist items and card files and links. A record or module purge lists and removes the record cards that point at it and never blocks. Reset lists the new tables.
 
