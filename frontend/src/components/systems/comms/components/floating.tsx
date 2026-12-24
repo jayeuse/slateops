@@ -125,7 +125,6 @@ export function FloatingList({
   children: (close: (returnFocus?: boolean) => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const openerRef = useRef<HTMLButtonElement | null>(null);
   const [returning, setReturning] = useState(true);
   const closeList = (returnFocus = true) => {
     setReturning(returnFocus);
@@ -140,7 +139,6 @@ export function FloatingList({
       }}
     >
       <PopoverTrigger
-        ref={openerRef}
         render={
           <Button
             variant="ghost"
@@ -168,7 +166,7 @@ export function FloatingList({
         sideOffset={8}
         collisionPadding={12}
         aria-label={label}
-        finalFocus={() => (returning ? (openerRef.current ?? false) : false)}
+        finalFocus={returning}
         className="slim-ui w-[min(360px,calc(100vw-24px))] p-4 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <div className="mb-3 flex items-center justify-between">

@@ -79,8 +79,10 @@ export function CommsThreadList({
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="min-w-0 truncate font-medium">{item.title}</span>
-              <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {item.title}
+              </span>
+              <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-xs">
                 {item.metadata}
               </span>
             </button>

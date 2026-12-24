@@ -333,20 +333,20 @@ function BoundPersonCard({
                   key={`${viewerId}:${viewer.role}:${personId}`}
                   card={current}
                   active={open && admitted}
+                  rechecking={comms && read.isFetching}
                   comms={comms}
                   onRefused={refuse}
                   onAccepted={accept}
                 />
-                {presence && (
-                  <p
-                    className={cn(
-                      "text-muted-foreground",
-                      comms ? "text-xs" : "text-sm",
-                    )}
-                  >
-                    {presence}
-                  </p>
-                )}
+                {presence &&
+                  (comms ? (
+                    <dl className="grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-2 text-sm">
+                      <dt className="text-muted-foreground text-xs">Status</dt>
+                      <dd>{presence}</dd>
+                    </dl>
+                  ) : (
+                    <p className="text-muted-foreground text-sm">{presence}</p>
+                  ))}
               </>
             ) : null}
           </LoadingRegion>
@@ -446,12 +446,15 @@ function PersonCardSkeleton({
 function PersonCardDetails({
   card,
   active,
+  rechecking = false,
   comms = false,
   onRefused,
   onAccepted,
 }: {
   card: PersonCard;
   active: boolean;
+  /** A reopened card is being read again; its photo waits for that answer. */
+  rechecking?: boolean;
   comms?: boolean;
   onRefused: (source: PersonCard, error: Error) => void;
   onAccepted: (source: PersonCard, card: PersonCard) => boolean;
@@ -459,6 +462,8 @@ function PersonCardDetails({
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [checked, setChecked] = useState(!rechecking);
+  if (!checked && !rechecking) setChecked(true);
   const avatar = card.data.avatar_url;
   const targetId = card.targetId;
   const viewerId = card.viewer.id;
@@ -468,7 +473,7 @@ function PersonCardDetails({
     source.current = card;
   }, [card]);
   useEffect(() => {
-    if (!active || !avatar) return;
+    if (!active || !avatar || !checked) return;
     const controller = new AbortController();
     const startedWith = source.current;
     let url: string | null = null;
@@ -506,6 +511,7 @@ function PersonCardDetails({
     // Text refetches do not replay a failed photo read. Retry is explicit.
   }, [
     active,
+    checked,
     avatar,
     targetId,
     viewerId,

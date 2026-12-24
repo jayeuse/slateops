@@ -7,7 +7,7 @@ import {
   heldResponse,
   type Page,
 } from "./helpers/test";
-import { profilePreferences } from "./helpers/profile-api";
+import { avatarPng, profilePreferences } from "./helpers/profile-api";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import { validateMemoryState } from "../support/comms-memory/memory/snapshot";
@@ -191,9 +191,12 @@ test("thread follow copy resolve reopen and also-send use the existing client", 
   await page
     .getByRole("menuitem", { name: "Follow thread", exact: true })
     .click();
-  await thread
-    .getByRole("button", { name: "Thread actions", exact: true })
-    .click();
+  const threadActions = thread.getByRole("button", {
+    name: "Thread actions",
+    exact: true,
+  });
+  await expect(threadActions).toBeFocused();
+  await threadActions.click();
   await expect(
     page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
   ).toBeVisible();
@@ -636,6 +639,43 @@ test("detail panes retain usable light and dark desktop and phone layouts", asyn
   expect(errors).toEqual([]);
 });
 
+test("a message with only a linked record keeps a name in lists, and its thread box opens at one line", async ({
+  page,
+}) => {
+  const data = await seedDetails(page);
+  data.initial.messages[data.root].body = "";
+  data.initial.messages[data.root].pinned_by = data.owner.user_id;
+  data.initial.messages[data.root].pinned_at = "2026-09-11T09:05:00.000Z";
+  await serveDetails(page, data);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/comms?conversation=${data.conversation}`);
+  await page
+    .getByRole("button", { name: "Pinned messages", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Pinned messages", exact: true })
+      .getByRole("button", { name: /Linked record/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "1 reply", exact: true }).click();
+  const thread = page.getByRole("region", {
+    name: "Thread conversation",
+    exact: true,
+  });
+  await expect(
+    thread.getByText("Linked record", { exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = await thread
+        .getByRole("textbox", { name: "Thread reply", exact: true })
+        .boundingBox();
+      return box && Math.round(box.height);
+    })
+    .toBe(32);
+});
+
 test("members panel starts closed, hides empty groups, and renders 32px one-line rows at 1440px", async ({
   page,
 }) => {
@@ -792,14 +832,30 @@ test("header Threads and Pinned messages popovers load lazily with w-fit rails, 
   expect(railBox.width).toBeLessThan(dialogBox.width - 80);
   const threadRow = threadsDialog
     .getByRole("button")
-    .filter({ hasText: "1 replies" })
+    .filter({ hasText: "1 reply ·" })
     .first();
   await expect(threadRow).toBeVisible();
   await expect
     .poll(async () => Math.round((await threadRow.boundingBox())!.height))
     .toBe(40);
+  // A long first message leaves room for the reply count.
+  expect(
+    (await threadRow
+      .getByText("1 reply · Active", { exact: true })
+      .boundingBox())!.width,
+  ).toBeGreaterThan(60);
   await page.keyboard.press("Escape");
   await expect(threadsOpener).toBeFocused();
+  // A click on another control keeps the focus there.
+  await threadsOpener.click();
+  await expect(threadRow).toBeVisible();
+  const messageBox = page.getByRole("textbox", {
+    name: "Message",
+    exact: true,
+  });
+  await messageBox.click();
+  await expect(threadsDialog).toBeHidden();
+  await expect(messageBox).toBeFocused();
 
   const pinnedOpener = header.getByRole("button", {
     name: "Pinned messages",
@@ -832,6 +888,60 @@ test("header Threads and Pinned messages popovers load lazily with w-fit rails, 
   await expectNoHorizontalScroll(page);
   await page.keyboard.press("Escape");
   await expect(threadsOpener).toBeFocused();
+});
+
+test("a reopened Comms person card shows the photo again after its details change", async ({
+  page,
+}) => {
+  const server = await installCommsLiveApi(page);
+  const noah = server.members.find(
+    (member) => member.display_name === "Noah Tan",
+  )!;
+  const avatar = `/api/users/${noah.user_id}/avatar`;
+  let title = "Dispatcher";
+  await page.route(`**${avatar}`, (route) =>
+    route.fulfill({
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Type": "image/png",
+        "X-Content-Type-Options": "nosniff",
+      },
+      body: avatarPng,
+    }),
+  );
+  await page.route(`**/api/users/${noah.user_id}/card`, (route) =>
+    route.fulfill({
+      json: {
+        display_name: "Noah Tan",
+        job_title: title,
+        avatar_url: avatar,
+        email: null,
+        phone: null,
+        bio: null,
+      },
+    }),
+  );
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/comms?panel=members");
+    const opener = page
+      .getByRole("region", { name: "Members with access", exact: true })
+      .getByRole("button", { name: "Person card: Noah Tan", exact: true });
+    const card = page.getByRole("dialog", { name: "Person card", exact: true });
+    for (const next of ["Dispatcher", "Lead dispatcher"]) {
+      title = next;
+      await opener.click();
+      await expect(card.getByText(next, { exact: true })).toBeVisible();
+      await expect(
+        card.getByRole("img", { name: "Noah Tan photo", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(card).toBeHidden();
+    }
+  } finally {
+    await page.close();
+    server.close();
+  }
 });
 
 test("Comms person card hides empty facts and Reload at rest, keeps Try again on error, and uses label-left rows", async ({

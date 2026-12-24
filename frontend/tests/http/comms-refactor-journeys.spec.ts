@@ -593,9 +593,12 @@ test("a deleted message can be put back from the visible Undo notice", async ({
   await expect(notice).toBeHidden();
   // A used or dismissed notice clears, so the next delete reports again.
   for (const close of ["Undo", "Dismiss notification"]) {
-    await sent.hover();
-    await sent.getByRole("button", { name: /^Message actions: / }).click();
-    // The reactions list can open under the pointer and cover the lower rows.
+    // From the keyboard: a pointer over the new menu opens its reactions list,
+    // which can cover the lower rows.
+    await page.mouse.move(0, 0);
+    await sent
+      .getByRole("button", { name: /^Message actions: / })
+      .press("Enter");
     await page
       .getByRole("menuitem", { name: "Delete message", exact: true })
       .press("Enter");

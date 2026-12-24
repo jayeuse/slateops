@@ -173,9 +173,11 @@ function HeaderPopoverBody(
       cancelled = true;
     };
   }, [attempt]);
-  if (state.status === "loading")
+  // The code can arrive for another popover before this one starts its own read.
+  const mod = loadedHeaderPopovers ?? (state.status === "ready" && state.mod);
+  if (!mod && state.status !== "error")
     return <HeaderPopoverLoading kind={props.kind} />;
-  if (state.status === "error")
+  if (!mod)
     return (
       <div role="alert" className="flex flex-col items-start gap-2 text-sm">
         <p className="text-destructive">
@@ -195,7 +197,7 @@ function HeaderPopoverBody(
         </Button>
       </div>
     );
-  const { ThreadsPopoverBody, PinnedMessagesBody } = state.mod;
+  const { ThreadsPopoverBody, PinnedMessagesBody } = mod;
   return props.kind === "threads" ? (
     <ThreadsPopoverBody
       threads={props.threads}
@@ -508,7 +510,7 @@ export function ConversationHeader({
           }
           className="slim-ui rounded-overlay max-w-md p-4"
         >
-          <DialogTitle className="text-sm font-semibold">
+          <DialogTitle className="mb-3 text-sm font-semibold">
             Pinned messages
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -530,7 +532,9 @@ export function ConversationHeader({
           }
           className="slim-ui rounded-overlay max-w-md p-4"
         >
-          <DialogTitle className="text-sm font-semibold">Threads</DialogTitle>
+          <DialogTitle className="mb-3 text-sm font-semibold">
+            Threads
+          </DialogTitle>
           <DialogDescription className="sr-only">
             Threads in this conversation.
           </DialogDescription>

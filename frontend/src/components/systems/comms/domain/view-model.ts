@@ -63,6 +63,14 @@ export interface Direct {
   read: boolean;
   blocked: boolean;
 }
+/** One line for lists and quotes; a message can hold only files or a record. */
+export function messageSummary(message: Message) {
+  return (
+    message.text.trim() ||
+    message.files?.map((file) => file.name).join(", ") ||
+    (message.recordId ? "Linked record" : "")
+  );
+}
 export function messageAuthorId(message: Message) {
   return message.authorId;
 }

@@ -14,7 +14,11 @@ import {
   X,
 } from "lucide-react";
 import type { SampleRecord } from "../../shared/data/sample-data";
-import { type Message, type Thread } from "../domain/view-model";
+import {
+  messageSummary,
+  type Message,
+  type Thread,
+} from "../domain/view-model";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -252,7 +256,6 @@ export function ThreadPanel({
                 size="icon"
                 variant="ghost"
                 aria-label="Thread actions"
-                disabled={pending}
               />
             }
           >
@@ -355,7 +358,7 @@ export function ThreadPanel({
                       dir="auto"
                       className="text-foreground mt-1 line-clamp-3 text-sm leading-6 break-words whitespace-pre-wrap"
                     >
-                      {message.text}
+                      {messageSummary(message)}
                     </p>
                   </div>
                 </div>

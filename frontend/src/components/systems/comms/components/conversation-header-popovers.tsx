@@ -5,6 +5,7 @@ import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { CommsThreadList } from "./thread-list";
 import {
   messageAuthorId,
+  messageSummary,
   type Message,
   type Thread,
 } from "../domain/view-model";
@@ -40,8 +41,10 @@ export function PinnedMessagesBody({
               aria-hidden="true"
               className="text-muted-foreground size-4 shrink-0"
             />
-            <span className="min-w-0 flex-1 truncate">{message.text}</span>
-            <span className="text-muted-foreground shrink-0 text-xs">
+            <span className="min-w-0 flex-1 truncate">
+              {messageSummary(message)}
+            </span>
+            <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-xs">
               {author}
             </span>
           </button>
@@ -73,19 +76,18 @@ export function ThreadsPopoverBody({
 }) {
   return (
     <CommsThreadList
-      items={threads.map((thread) => ({
-        id: thread.id,
-        title:
-          allMessages.find((message) => message.id === thread.messageId)
-            ?.text ?? "",
-        inactive: thread.resolved,
-        metadata: (
-          <>
-            {thread.replyCount ?? thread.replies.length} replies ·{" "}
-            {thread.resolved ? "Resolved" : "Active"}
-          </>
-        ),
-      }))}
+      items={threads.map((thread) => {
+        const root = allMessages.find(
+          (message) => message.id === thread.messageId,
+        );
+        const count = thread.replyCount ?? thread.replies.length;
+        return {
+          id: thread.id,
+          title: (root && messageSummary(root)) || thread.name,
+          inactive: thread.resolved,
+          metadata: `${count} ${count === 1 ? "reply" : "replies"} · ${thread.resolved ? "Resolved" : "Active"}`,
+        };
+      })}
       filter={filter}
       onFilterChange={onFilterChange}
       onSelect={(item) => {
