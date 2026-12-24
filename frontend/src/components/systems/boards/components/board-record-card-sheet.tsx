@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, FileText, Lock, X } from "lucide-react";
+import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -33,6 +34,12 @@ import type {
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
 import {
+  CARD_TAB_NAMES,
+  SYNC_CARD_TABS,
+  cardTabs,
+  type CardTab,
+} from "../domain/kanban";
+import {
   AssigneeRow,
   DateRow,
   LabelsRow,
@@ -58,10 +65,15 @@ export function RecordCardSheetBody({
   labelMap,
   people,
   region,
+  tab,
+  kanbanHref,
+  syncing,
+  otherTabs,
   moving,
   copyLink,
   feedback,
   onMove,
+  onSync,
   onArchive,
   onClose,
   onEditingChange,
@@ -74,11 +86,16 @@ export function RecordCardSheetBody({
   labelMap: ReadonlyMap<string, KanbanLabel>;
   people: ReadonlyMap<string, KanbanPerson>;
   region: WorkspaceRegion;
+  tab: CardTab;
+  kanbanHref: Route;
+  syncing: CardTab | null;
+  otherTabs: string | null;
   moving: boolean;
   copyLink: ReactNode;
   /** The sheet's save announcements and refusals. */
   feedback: ReactNode;
   onMove: (stage: KanbanStage) => void;
+  onSync: (target: CardTab) => void;
   onArchive: () => void;
   onClose: () => void;
   onEditingChange: (editing: boolean) => void;
@@ -122,17 +139,23 @@ export function RecordCardSheetBody({
   const moduleHref =
     `/openview?module=${record.moduleId}&record=${record.recordId}` as Route;
 
+  const missing = SYNC_CARD_TABS.filter((target) => {
+    if (target === tab) return false;
+    return target === "kanban" ? !card.inKanban : !card.inGantt;
+  });
   const onThisBoard = (
     <div className="flex flex-col gap-4">
       {feedback}
       <div>
-        <StageRow
-          stageId={card.stageId}
-          stages={stages}
-          canWrite={context.canWrite}
-          pending={moving}
-          onMove={onMove}
-        />
+        {card.inKanban && card.stageId !== null ? (
+          <StageRow
+            stageId={card.stageId}
+            stages={stages}
+            canWrite={context.canWrite}
+            pending={moving}
+            onMove={onMove}
+          />
+        ) : null}
         <DateRow
           label="Card start"
           field="cardStart"
@@ -150,6 +173,40 @@ export function RecordCardSheetBody({
         <LabelsRow context={context} labels={labels} labelMap={labelMap} />
         <AssigneeRow context={context} people={people} />
       </div>
+      {context.canWrite && missing.length > 0 ? (
+        <section aria-label="Sync" className="flex flex-col gap-2">
+          <h3 data-slot="section-title" className="text-sm font-medium">
+            Sync
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {missing.map((target) => (
+              <Button
+                key={target}
+                type="button"
+                variant="outline"
+                disabled={
+                  (target === "kanban" && stages.length === 0) ||
+                  syncing !== null
+                }
+                onClick={() => onSync(target)}
+              >
+                Sync to {CARD_TAB_NAMES[target]}
+              </Button>
+            ))}
+          </div>
+          {missing.includes("kanban") && stages.length === 0 ? (
+            <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+              <GuardedWorkspaceLink
+                href={kanbanHref}
+                className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
+              >
+                Open Kanban
+              </GuardedWorkspaceLink>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
       <p className="bg-muted text-muted-foreground shadow-well border-border flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
         <Lock aria-hidden="true" className="mt-0 size-4 shrink-0" />
         Moving this card changes only the board, never the{" "}
@@ -163,7 +220,7 @@ export function RecordCardSheetBody({
           onClick={onArchive}
         >
           <Archive aria-hidden="true" data-icon="inline-start" />
-          Archive card
+          {cardTabs(card).length > 1 ? "Remove or delete…" : "Archive card"}
         </Button>
       ) : null}
     </div>
@@ -194,6 +251,7 @@ export function RecordCardSheetBody({
                   </time>
                 </>
               ) : null}
+              {otherTabs ? ` · ${otherTabs}` : null}
             </span>
           </SheetDescription>
         </div>

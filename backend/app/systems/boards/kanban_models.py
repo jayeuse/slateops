@@ -110,7 +110,11 @@ class BoardLabel(BaseModel):
 
 
 class BoardCard(BaseModel):
-    """An objective (title and description) or a record card (one Record by ID)."""
+    """An objective, a record card, or an event's Kanban/Gantt card.
+
+    A card holds at least one tab flag. Kanban needs a stage and rank; the
+    Gantt and Calendar work without one, and an event owns its Calendar state.
+    """
 
     __tablename__ = "board_cards"
     __audit_redacted_fields__: ClassVar[frozenset[str]] = frozenset({"title", "description"})
@@ -124,6 +128,11 @@ class BoardCard(BaseModel):
             name="fk_board_cards_stage_id_board_stages", ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
+            ["org_id", "board_id", "event_id"],
+            ["board_events.org_id", "board_events.board_id", "board_events.id"],
+            name="fk_board_cards_event_id_board_events", ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
             ["org_id", "module_id"], ["modules.org_id", "modules.id"],
             name="fk_board_cards_module_id_modules", ondelete="RESTRICT",
         ),
@@ -131,13 +140,30 @@ class BoardCard(BaseModel):
             ["org_id", "record_id"], ["records.org_id", "records.id"],
             name="fk_board_cards_record_id_records", ondelete="RESTRICT",
         ),
-        CheckConstraint("kind IN ('objective', 'record')", name="ck_board_cards_kind"),
+        CheckConstraint("kind IN ('objective', 'record', 'event')", name="ck_board_cards_kind"),
         CheckConstraint(
             "(kind = 'objective' AND title IS NOT NULL AND length(btrim(title)) > 0 "
-            "AND module_id IS NULL AND record_id IS NULL) OR "
+            "AND module_id IS NULL AND record_id IS NULL AND event_id IS NULL) OR "
             "(kind = 'record' AND title IS NULL AND description IS NULL "
-            "AND module_id IS NOT NULL AND record_id IS NOT NULL)",
+            "AND module_id IS NOT NULL AND record_id IS NOT NULL AND event_id IS NULL) OR "
+            "(kind = 'event' AND title IS NULL AND description IS NULL "
+            "AND module_id IS NULL AND record_id IS NULL AND event_id IS NOT NULL "
+            "AND start_on IS NULL AND due_on IS NULL AND in_calendar IS FALSE)",
             name="ck_board_cards_kind_columns",
+        ),
+        CheckConstraint(
+            "(in_kanban IS TRUE AND stage_id IS NOT NULL AND rank IS NOT NULL) OR "
+            "(in_kanban IS FALSE AND stage_id IS NULL AND rank IS NULL)",
+            name="ck_board_cards_kanban_placement",
+        ),
+        CheckConstraint(
+            "in_calendar IS FALSE OR start_on IS NOT NULL OR due_on IS NOT NULL",
+            name="ck_board_cards_calendar_date",
+        ),
+        CheckConstraint(
+            "archived_at IS NOT NULL OR is_deleted IS TRUE OR in_kanban IS TRUE "
+            "OR in_gantt IS TRUE OR in_calendar IS TRUE",
+            name="ck_board_cards_active_tab",
         ),
         CheckConstraint(
             "description IS NULL OR length(description) <= 5000",
@@ -154,10 +180,18 @@ class BoardCard(BaseModel):
         ),
         Index(
             "uq_board_cards_stage_rank_active", "stage_id", "rank",
-            unique=True, postgresql_where=text(ACTIVE),
+            unique=True,
+            postgresql_where=text(
+                "in_kanban IS TRUE AND archived_at IS NULL AND is_deleted IS FALSE"
+            ),
+        ),
+        Index(
+            "uq_board_cards_board_event_live", "board_id", "event_id", unique=True,
+            postgresql_where=text("event_id IS NOT NULL AND is_deleted IS FALSE"),
         ),
         Index("ix_board_cards_board_id", "board_id"),
         Index("ix_board_cards_record_id", "record_id"),
+        Index("ix_board_cards_event_id", "event_id"),
         Index("ix_board_cards_module_id", "module_id"),
         Index("ix_board_cards_assignee_id", "assignee_id"),
     )
@@ -166,18 +200,28 @@ class BoardCard(BaseModel):
         ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
     )
     board_id: Mapped[UUID] = mapped_column(nullable=False)
-    stage_id: Mapped[UUID] = mapped_column(nullable=False)
+    stage_id: Mapped[UUID | None] = mapped_column(nullable=True)
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     module_id: Mapped[UUID | None] = mapped_column(nullable=True)
     record_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    event_id: Mapped[UUID | None] = mapped_column(nullable=True)
     assignee_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     start_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
-    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    in_kanban: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    in_gantt: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    in_calendar: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revision: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default=text("1")

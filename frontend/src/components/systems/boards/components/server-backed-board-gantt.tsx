@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Route } from "next";
+import { Plus } from "lucide-react";
 import { useDisplayWeekStart } from "@/components/use-display-region";
-import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,16 +35,18 @@ import {
   type GanttGroup,
   type GanttZoom,
 } from "../domain/gantt";
-import { NO_FILTERS, cardName } from "../domain/kanban";
+import { NO_FILTERS, cardName, cardTabs } from "../domain/kanban";
 import { useCalendarPhone } from "../hooks/use-calendar-media";
 import { useGanttStaging } from "../hooks/use-gantt-staging";
 import { useKanbanBoardData } from "../hooks/use-kanban-board-data";
 import { useKanbanCommands } from "../hooks/use-kanban-commands";
 import { KanbanCardSheet } from "./board-card-sheet";
+import { BoardGanttCreateDialog } from "./board-gantt-create-dialog";
 import { GanttBoardSkeleton } from "./board-loading-skeletons";
 import { GANTT_KEYS_HINT, GanttChart } from "./board-gantt-chart";
 import { GanttToolbar } from "./board-gantt-toolbar";
 import { chartVar } from "./board-kanban-card";
+import { BoardRemoveItemDialog } from "./board-remove-item-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
 
 /** The Gantt's URL words: zoom, group, and the open card. */
@@ -65,6 +68,7 @@ export function ServerBackedBoardGantt({
   today,
   weekStart: workspaceWeekStart,
   kanbanHref,
+  primarySlot = null,
   onParams,
   onDraftStateChange,
 }: {
@@ -78,12 +82,12 @@ export function ServerBackedBoardGantt({
   today: string;
   weekStart: WeekStart;
   kanbanHref: Route;
+  primarySlot?: HTMLElement | null;
   onParams: (changes: BoardGanttParams) => void;
   onDraftStateChange: (dirty: boolean, pending: boolean) => void;
 }) {
   const boardId = board.id;
   const active = board.status === "active";
-  const manage = active && board.level === "manage";
   const canWrite = active && board.level !== "read";
   const phone = useCalendarPhone();
   const weekStart = useDisplayWeekStart(workspaceWeekStart);
@@ -107,6 +111,7 @@ export function ServerBackedBoardGantt({
     hold,
   } = useKanbanBoardData({
     boardId,
+    tab: "gantt",
     filters: NO_FILTERS,
     today,
     weekStart,
@@ -125,7 +130,13 @@ export function ServerBackedBoardGantt({
   const currentAnchor = anchor ?? today;
   const [announcement, setAnnouncement] = useState("");
   const [datesFor, setDatesFor] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [removing, setRemoving] = useState<KanbanCard | null>(null);
   const describedBy = useId();
+  const requestArchive = (card: KanbanCard) => {
+    if (cardTabs(card).length > 1) setRemoving(card);
+    else void commands.archive(card, cardName(card));
+  };
 
   const shown = withStaged(allCards, staging.staged);
   const { groups, unscheduled } = ganttGroups({
@@ -176,9 +187,17 @@ export function ServerBackedBoardGantt({
     : null;
   const count = staging.staged.size;
 
+  const newItem = canWrite ? (
+    <Button type="button" onClick={() => setCreating(true)}>
+      <Plus aria-hidden="true" />
+      New item
+    </Button>
+  ) : null;
+
   return (
     <div className="slim-ui flex min-w-0 flex-col gap-3 xl:min-h-0 xl:flex-1">
-      {window && stages.length > 0 ? (
+      {primarySlot && newItem ? createPortal(newItem, primarySlot) : null}
+      {window && allCards.length > 0 ? (
         <GanttToolbar
           title={ganttTitle(zoom, currentAnchor, weekStart, region, phone)}
           zoom={zoom}
@@ -227,30 +246,26 @@ export function ServerBackedBoardGantt({
         className="flex min-w-0 flex-col *:flex *:min-w-0 *:flex-col xl:min-h-0 xl:flex-1 xl:*:min-h-0 xl:*:flex-1"
       >
         {stagesRead.data && cardsRead.data && window ? (
-          stages.length === 0 || allCards.length === 0 ? (
+          allCards.length === 0 ? (
             <section
               aria-label="Gantt"
               className="bg-card shadow-card rounded-container grid min-h-60 min-w-0 place-content-center gap-1 border p-6 text-center xl:min-h-0 xl:flex-1"
             >
               <p data-slot="empty-title" className="font-semibold">
-                {stages.length === 0 ? "No stages yet" : "No cards yet"}
+                No items yet
               </p>
               <p className="text-muted-foreground text-sm">
-                {stages.length > 0
-                  ? "Cards are added on the Kanban; they show here by their dates."
-                  : manage
-                    ? "Set up the Kanban first; its cards show here by their dates."
-                    : "Board managers add stages."}
+                {canWrite
+                  ? "Add an item and it shows here by its dates."
+                  : "Board writers add items."}
               </p>
-              {stages.length > 0 || manage ? (
+              {canWrite ? (
                 <Button
-                  asChild
-                  variant="outline"
                   className="mt-2 justify-self-center"
+                  onClick={() => setCreating(true)}
                 >
-                  <GuardedWorkspaceLink href={kanbanHref}>
-                    Open the Kanban
-                  </GuardedWorkspaceLink>
+                  <Plus aria-hidden="true" />
+                  New item
                 </Button>
               ) : null}
             </section>
@@ -410,16 +425,59 @@ export function ServerBackedBoardGantt({
         people={people}
         region={region}
         today={today}
+        tab="gantt"
+        kanbanHref={kanbanHref}
         focusDates={datesFor !== null && datesFor === selectedCardId}
         onMove={(card, target) =>
           commands.move(card, target, null, { quiet: true })
         }
-        onArchive={(card) => void commands.archive(card, cardName(card))}
+        onSync={commands.setTabs}
+        onArchive={requestArchive}
         onClose={() => {
           setDatesFor(null);
           onParams({ card: null });
         }}
       />
+      <BoardGanttCreateDialog
+        open={creating}
+        stagesCount={stages.length}
+        kanbanHref={kanbanHref}
+        region={region}
+        onClose={() => setCreating(false)}
+        onAddObjective={async (input) => {
+          await commands.addObjective({
+            stageId: null,
+            ...input,
+            inGantt: true,
+            inCalendar: false,
+          });
+        }}
+        onAddRecord={async (input) => {
+          await commands.addRecordCard({
+            stageId: null,
+            ...input,
+            inGantt: true,
+            inCalendar: false,
+          });
+        }}
+      />
+      {removing ? (
+        <BoardRemoveItemDialog
+          open
+          tab="gantt"
+          otherTabs={cardTabs(removing).filter((tab) => tab !== "gantt")}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async (choice) => {
+            const card = removing;
+            if (choice === "remove")
+              await commands.removeFromTab(card, "gantt");
+            else await commands.archive(card, cardName(card));
+            setDatesFor(null);
+            onParams({ card: null });
+            setRemoving(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

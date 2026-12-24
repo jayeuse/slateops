@@ -721,6 +721,7 @@ function ServerBackedBoardsContent() {
                   today={workspaceCalendar.data?.today ?? ""}
                   weekStart={workspaceCalendar.data?.week_start ?? "monday"}
                   kanbanHref={canonicalBoardUrl(board, "kanban")}
+                  primarySlot={primarySlot}
                   onParams={updateKanbanParams}
                   onDraftStateChange={onGanttDraftStateChange}
                 />
@@ -733,6 +734,7 @@ function ServerBackedBoardsContent() {
                 region={displayRegion ?? { timezone: "UTC", locale: "en-US" }}
                 today={workspaceCalendar.data?.today ?? ""}
                 weekStart={workspaceCalendar.data?.week_start ?? "monday"}
+                kanbanHref={canonicalBoardUrl(board, "kanban")}
                 onParams={updateKanbanParams}
               />
             ) : section === "calendar" ? (

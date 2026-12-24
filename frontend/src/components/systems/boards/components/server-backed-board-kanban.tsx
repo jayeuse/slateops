@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import type { Route } from "next";
 import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import type { WorkspaceRegion } from "@/lib/date-time";
@@ -15,6 +16,7 @@ import type { WeekStart } from "../domain/calendar-dates";
 import type { KanbanCard, KanbanStage } from "../adapters/board-kanban-schemas";
 import {
   cardName,
+  cardTabs,
   dropPosition,
   hasCardFilters,
   kanbanFilterParams,
@@ -53,6 +55,8 @@ import {
   StageSwitcher,
 } from "./board-kanban-toolbar";
 import { KanbanBoardSkeleton } from "./board-loading-skeletons";
+import { KanbanCardSyncContext } from "./board-kanban-card";
+import { BoardRemoveItemDialog } from "./board-remove-item-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
 
 /** The Kanban's URL words (BR68, preserved behavior `card=<id>`). */
@@ -80,6 +84,7 @@ export function ServerBackedBoardKanban({
   region,
   today,
   weekStart,
+  kanbanHref,
   onParams,
 }: {
   board: {
@@ -92,6 +97,7 @@ export function ServerBackedBoardKanban({
   region: WorkspaceRegion;
   today: string;
   weekStart: WeekStart;
+  kanbanHref: Route;
   onParams: (changes: BoardKanbanParams) => void;
 }) {
   const boardId = board.id;
@@ -119,7 +125,14 @@ export function ServerBackedBoardKanban({
     cells,
     hold,
     holdRef,
-  } = useKanbanBoardData({ boardId, filters, today, weekStart, phone });
+  } = useKanbanBoardData({
+    boardId,
+    tab: "kanban",
+    filters,
+    today,
+    weekStart,
+    phone,
+  });
 
   // ---- Phones: one stage at a time ----
   const [phoneStage, setPhoneStage] = useState<string | null>(null);
@@ -269,7 +282,12 @@ export function ServerBackedBoardKanban({
   // ---- Stages, composer, labels, card summary ----
   const [composing, setComposing] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<KanbanStage | null>(null);
+  const [removing, setRemoving] = useState<KanbanCard | null>(null);
   const [editingLabels, setEditingLabels] = useState(false);
+  const requestArchive = (card: KanbanCard) => {
+    if (cardTabs(card).length > 1) setRemoving(card);
+    else void commands.archive(card, cardName(card));
+  };
   const describedBy = useId();
   const setFilters = (changes: Partial<KanbanFilters>) => {
     const next = kanbanFilterParams({ ...filters, ...changes });
@@ -386,68 +404,78 @@ export function ServerBackedBoardKanban({
                 </section>
               </div>
             ) : (
-              <KanbanBoard
-                stages={shownStages}
-                allStages={stages}
-                counts={counts}
-                lanes={lanes}
-                cells={cells}
-                labels={labels}
-                labelMap={labelMap}
-                people={people}
-                region={region}
-                today={today}
-                manage={manage}
-                canWrite={canWrite}
-                phone={phone}
-                filtered={hasCardFilters(filters)}
-                pending={commands.pending}
-                lifted={lifted}
-                describedBy={describedBy}
-                composing={composing}
-                composer={(stage) => (
-                  <KanbanComposer
-                    stageName={stage.name}
-                    region={region}
-                    onClose={() => setComposing(null)}
-                    onAddObjective={async (title) => {
-                      await commands.addObjective(stage.id, title);
-                    }}
-                    onAddRecord={async (input) => {
-                      await commands.addRecordCard({
-                        stageId: stage.id,
-                        ...input,
-                      });
-                    }}
-                  />
-                )}
-                addStage={addStage}
-                onCompose={setComposing}
-                onOpen={openCard}
-                onKey={onKey}
-                onLiftLost={onLiftLost}
-                onMoveTo={(card, stageId) => {
-                  const stage = stages.find((item) => item.id === stageId);
-                  if (stage) void commands.move(card, stage, null);
-                }}
-                onToggleLabel={(card, labelId) =>
-                  void commands.setLabels(
-                    card,
-                    card.labelIds.includes(labelId)
-                      ? card.labelIds.filter((id) => id !== labelId)
-                      : [...card.labelIds, labelId],
-                  )
-                }
-                onArchive={(card) =>
-                  void commands.archive(card, cardName(card))
-                }
-                onDrop={dropCard}
-                onDragging={hold}
-                onStageChange={commands.changeStage}
-                onStageMove={moveStage}
-                onStageOrder={(ids) => void commands.orderStages(ids)}
-                onStageArchive={setArchiving}
-              />
+              <KanbanCardSyncContext.Provider
+                value={(card, changes) => void commands.setTabs(card, changes)}
+              >
+                <KanbanBoard
+                  stages={shownStages}
+                  allStages={stages}
+                  counts={counts}
+                  lanes={lanes}
+                  cells={cells}
+                  labels={labels}
+                  labelMap={labelMap}
+                  people={people}
+                  region={region}
+                  today={today}
+                  manage={manage}
+                  canWrite={canWrite}
+                  phone={phone}
+                  filtered={hasCardFilters(filters)}
+                  pending={commands.pending}
+                  lifted={lifted}
+                  describedBy={describedBy}
+                  composing={composing}
+                  composer={(stage) => (
+                    <KanbanComposer
+                      stageName={stage.name}
+                      region={region}
+                      onClose={() => setComposing(null)}
+                      onAddObjective={async (title, tabs) => {
+                        await commands.addObjective({
+                          stageId: stage.id,
+                          title,
+                          inKanban: true,
+                          inGantt: tabs.inGantt,
+                          inCalendar: false,
+                        });
+                      }}
+                      onAddRecord={async (input) => {
+                        await commands.addRecordCard({
+                          stageId: stage.id,
+                          ...input,
+                          inKanban: true,
+                          inCalendar: false,
+                        });
+                      }}
+                    />
+                  )}
+                  addStage={addStage}
+                  onCompose={setComposing}
+                  onOpen={openCard}
+                  onKey={onKey}
+                  onLiftLost={onLiftLost}
+                  onMoveTo={(card, stageId) => {
+                    const stage = stages.find((item) => item.id === stageId);
+                    if (stage) void commands.move(card, stage, null);
+                  }}
+                  onToggleLabel={(card, labelId) =>
+                    void commands.setLabels(
+                      card,
+                      card.labelIds.includes(labelId)
+                        ? card.labelIds.filter((id) => id !== labelId)
+                        : [...card.labelIds, labelId],
+                    )
+                  }
+                  onArchive={requestArchive}
+                  onDrop={dropCard}
+                  onDragging={hold}
+                  onStageChange={commands.changeStage}
+                  onStageMove={moveStage}
+                  onStageOrder={(ids) => void commands.orderStages(ids)}
+                  onStageArchive={setArchiving}
+                />
+              </KanbanCardSyncContext.Provider>
             )}
           </div>
         ) : null}
@@ -457,6 +485,14 @@ export function ServerBackedBoardKanban({
         stage={archiving}
         count={archiving ? (counts.get(archiving.id) ?? 0) : 0}
         others={stages.filter((stage) => stage.id !== archiving?.id)}
+        alsoInOtherTabs={
+          archiving !== null &&
+          allCards.some(
+            (card) =>
+              card.stageId === archiving.id &&
+              (card.inGantt || card.inCalendar),
+          )
+        }
         onCancel={() => setArchiving(null)}
         onConfirm={async (cards, target) => {
           if (!archiving) return;
@@ -483,13 +519,32 @@ export function ServerBackedBoardKanban({
         people={people}
         region={region}
         today={today}
+        tab="kanban"
+        kanbanHref={kanbanHref}
         onMove={(card, stage) =>
           commands.move(card, stage, null, { quiet: true })
         }
-        onArchive={(card) => void commands.archive(card, cardName(card))}
+        onSync={commands.setTabs}
+        onArchive={requestArchive}
         onClose={() => onParams({ card: null })}
         onCreateLabels={manage ? () => setEditingLabels(true) : undefined}
       />
+      {removing ? (
+        <BoardRemoveItemDialog
+          open
+          tab="kanban"
+          otherTabs={cardTabs(removing).filter((tab) => tab !== "kanban")}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async (choice) => {
+            const card = removing;
+            if (choice === "remove")
+              await commands.removeFromTab(card, "kanban");
+            else await commands.archive(card, cardName(card));
+            onParams({ card: null });
+            setRemoving(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

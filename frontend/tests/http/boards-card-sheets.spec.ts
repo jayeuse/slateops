@@ -38,12 +38,15 @@ test("a writer edits an objective's assignee, due date, labels and description, 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const renewal = wireCard("Renewal terms", stageIds.doing, 1024);
+  const renewal = wireCard("Renewal terms", stageIds.doing, 1024, {
+    in_gantt: false,
+  });
   const api = await installKanbanApi(page, {
     level: "write",
     cards: [
       renewal,
       wireCard("Price list", stageIds.todo, 1024, {
+        in_gantt: false,
         assignee_id: peopleIds.ana,
       }),
     ],
@@ -460,10 +463,15 @@ test("Archive card asks nothing, closes the sheet, and Undo puts the card back",
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const renewal = wireCard("Renewal terms", stageIds.doing, 1024);
+  const renewal = wireCard("Renewal terms", stageIds.doing, 1024, {
+    in_gantt: false,
+  });
   const api = await installKanbanApi(page, {
     level: "write",
-    cards: [renewal, wireCard("Price list", stageIds.doing, 2048)],
+    cards: [
+      renewal,
+      wireCard("Price list", stageIds.doing, 2048, { in_gantt: false }),
+    ],
   });
   await page.goto(kanbanHref(`card=${renewal.id}`));
   const sheet = await openedSheet(
@@ -485,6 +493,55 @@ test("Archive card asks nothing, closes the sheet, and Undo puts the card back",
     `/cards/${renewal.id}/archive`,
     `/cards/${renewal.id}/restore`,
   ]);
+});
+
+test("a card in two tabs asks remove or delete, and Delete everywhere archives both tabs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const renewal = wireCard("Renewal terms", stageIds.doing, 1024);
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [renewal],
+  });
+  await page.goto(kanbanHref(`card=${renewal.id}`));
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Renewal terms", exact: true }),
+  );
+  await expect(sheet.getByText(/Also in Gantt/)).toBeVisible();
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Kanban, or delete everywhere?",
+  });
+  await expect(
+    dialog.getByRole("radio", { name: /Remove from Kanban only/ }),
+  ).toBeChecked();
+  await expect(dialog.getByText("Keeps this item in Gantt.")).toBeVisible();
+  await dialog.getByText("Delete everywhere", { exact: true }).click();
+  await expect(
+    dialog.getByText(
+      "Archives this item in every tab. It can be restored later.",
+    ),
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Delete everywhere", exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    stage(page, "Doing").getByRole("button", { name: /^Renewal terms/ }),
+  ).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: `/cards/${renewal.id}/archive`,
+    body: { revision: 1 },
+  });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    stage(page, "Doing").getByRole("button", { name: /^Renewal terms/ }),
+  ).toBeVisible();
+  expect(api.cards[0]?.archived_at).toBeNull();
 });
 
 test("a save another person beat says so and shows the latest card", async ({
@@ -519,7 +576,9 @@ test("on a phone the card sheet fills the screen, with Move to stage and 44px ta
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const renewal = wireCard("Renewal terms", stageIds.doing, 1024);
+  const renewal = wireCard("Renewal terms", stageIds.doing, 1024, {
+    in_gantt: false,
+  });
   const api = await installKanbanApi(page, {
     level: "write",
     cards: [renewal],

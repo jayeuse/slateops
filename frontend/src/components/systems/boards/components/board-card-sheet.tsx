@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Route } from "next";
 import {
   Check,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   MoreHorizontal,
   X,
 } from "lucide-react";
+import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,14 +31,21 @@ import { CardSheetSkeleton } from "./board-loading-skeletons";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { reportDone, reportError } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
+import type { CardTabs } from "../adapters/board-kanban-api";
 import type {
   CardSheet,
   KanbanCard,
   KanbanLabel,
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
-import { cardLink, cardMetaLine } from "../domain/card-sheet";
-import { cardName } from "../domain/kanban";
+import { cardLink, cardMetaLine, otherTabsLabel } from "../domain/card-sheet";
+import {
+  CARD_TAB_NAMES,
+  SYNC_CARD_TABS,
+  cardName,
+  cardTabs,
+  type CardTab,
+} from "../domain/kanban";
 import { useCardSheet, type CardSheetModel } from "../hooks/use-card-sheet";
 import {
   AssigneeRow,
@@ -66,9 +75,17 @@ export type KanbanCardSheetProps = {
   people: ReadonlyMap<string, KanbanPerson>;
   region: WorkspaceRegion;
   today: string;
+  /** The tab the sheet opened from. */
+  tab: CardTab;
+  /** The Kanban address for the zero-stage sync refusal. */
+  kanbanHref: Route;
   /** A move from the sheet; it saves at once, with no toast. */
   onMove: (card: KanbanCard, stage: KanbanStage) => Promise<KanbanCard | null>;
-  /** Archive card: no question; the board's Undo toast (Four Moments Rule). */
+  onSync: (
+    card: KanbanCard,
+    changes: Partial<CardTabs>,
+  ) => Promise<KanbanCard | null>;
+  /** Archive or remove: a single tab archives; two or more ask first. */
   onArchive: (card: KanbanCard) => void;
   onClose: () => void;
   /** The Gantt's "Add dates": the sheet opens on the card's first date field. */
@@ -193,6 +210,7 @@ function ReadySheet({
   onEditingChange: (editing: boolean) => void;
 }) {
   const { boardId, canWrite, stages, region, today, onClose } = props;
+  const currentTab = props.tab;
   const card = sheet.card;
   const context: CardFieldContext = {
     model,
@@ -203,6 +221,24 @@ function ReadySheet({
   };
   const stage = stages.find((item) => item.id === card.stageId) ?? null;
   const [moving, setMoving] = useState(false);
+  const [syncing, setSyncing] = useState<CardTab | null>(null);
+  const otherTabs = otherTabsLabel(card, currentTab);
+  const syncTo = async (target: CardTab) => {
+    if (syncing !== null) return;
+    setSyncing(target);
+    try {
+      await props.onSync(
+        card,
+        target === "kanban"
+          ? { inKanban: true }
+          : target === "gantt"
+            ? { inGantt: true }
+            : { inCalendar: true },
+      );
+    } finally {
+      setSyncing(null);
+    }
+  };
   // A sheet that opened loading has no date field yet: focus it once ready.
   const focusedFor = useRef<string | null>(null);
   useEffect(() => {
@@ -220,8 +256,9 @@ function ReadySheet({
     }
   };
   const archive = () => {
+    const asks = cardTabs(card).length > 1;
     props.onArchive(card);
-    onClose();
+    if (!asks) onClose();
   };
   const copyLink = (
     <DropdownMenuItem
@@ -266,10 +303,15 @@ function ReadySheet({
         labelMap={props.labelMap}
         people={props.people}
         region={region}
+        tab={currentTab}
+        kanbanHref={props.kanbanHref}
+        syncing={syncing}
+        otherTabs={otherTabs}
         moving={moving}
         copyLink={copyLink}
         feedback={feedback}
         onMove={(target) => void move(target)}
+        onSync={(target) => void syncTo(target)}
         onArchive={archive}
         onClose={onClose}
         onEditingChange={onEditingChange}
@@ -305,20 +347,22 @@ function ReadySheet({
                 style={{ background: chartVar(stage.color) }}
               />
             ) : null}
-            {/* One line of text: "Doing · Due Oct 30"; late is in warn. */}
+            {/* One line of text: "Doing · Due Oct 30 · Also in Gantt". */}
             <span className="tabular-nums">
               {meta.stage}
-              {meta.stage && meta.due ? " · " : ""}
+              {meta.stage && (meta.due || otherTabs) ? " · " : ""}
               {meta.late ? (
                 <span className="text-warn-text">{meta.due}</span>
               ) : (
                 meta.due
               )}
+              {meta.due && otherTabs ? " · " : ""}
+              {otherTabs}
             </span>
           </SheetDescription>
         </div>
         <div className="order-1 ml-auto flex shrink-0 items-center gap-1 sm:order-none sm:ml-0">
-          {canWrite ? (
+          {canWrite && card.inKanban ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -370,7 +414,9 @@ function ReadySheet({
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={archive}>
-                    Archive card
+                    {cardTabs(card).length > 1
+                      ? "Remove or delete…"
+                      : "Archive card"}
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -434,6 +480,16 @@ function ReadySheet({
                 labelMap={props.labelMap}
               />
             </div>
+            {canWrite ? (
+              <CardSyncGroup
+                card={card}
+                tab={currentTab}
+                stages={stages}
+                kanbanHref={props.kanbanHref}
+                syncing={syncing}
+                onSync={(target) => void syncTo(target)}
+              />
+            ) : null}
             <DescriptionField context={context} />
             <CardChecklist context={context} />
           </div>
@@ -501,6 +557,67 @@ function ReadySheet({
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** The tabs the card can still join, in Kanban, Gantt order. */
+export function missingSyncTabs(card: KanbanCard, currentTab: CardTab) {
+  return SYNC_CARD_TABS.filter((target) => {
+    if (target === currentTab) return false;
+    return target === "kanban" ? !card.inKanban : !card.inGantt;
+  });
+}
+
+function CardSyncGroup({
+  card,
+  tab,
+  stages,
+  kanbanHref,
+  syncing,
+  onSync,
+}: {
+  card: KanbanCard;
+  tab: CardTab;
+  stages: readonly KanbanStage[];
+  kanbanHref: Route;
+  syncing: CardTab | null;
+  onSync: (target: CardTab) => void;
+}) {
+  const missing = missingSyncTabs(card, tab);
+  if (missing.length === 0) return null;
+  return (
+    <section aria-label="Sync" className="flex flex-col gap-2">
+      <h3 data-slot="section-title" className="text-sm font-medium">
+        Sync
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        {missing.map((target) => {
+          const blocked = target === "kanban" && stages.length === 0;
+          return (
+            <Button
+              key={target}
+              type="button"
+              variant="outline"
+              disabled={blocked || syncing !== null}
+              onClick={() => onSync(target)}
+            >
+              Sync to {CARD_TAB_NAMES[target]}
+            </Button>
+          );
+        })}
+      </div>
+      {missing.includes("kanban") && stages.length === 0 ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+          <GuardedWorkspaceLink
+            href={kanbanHref}
+            className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
+          >
+            Open Kanban
+          </GuardedWorkspaceLink>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

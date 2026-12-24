@@ -44,6 +44,11 @@ const MESSAGES: Record<string, string> = {
   stale_label_revision: "Someone changed this label first.",
   card_conflict: "The board changed. Reload it and try again.",
   stage_unavailable: "That stage was archived. Reload the board.",
+  no_active_stage: "No stages on Kanban yet. Add a stage on Kanban first.",
+  last_tab: "This item stays in at least one tab. Archive it instead.",
+  card_not_in_kanban: "This item is not on Kanban.",
+  calendar_date_required: "Add a start or due date before syncing to Calendar.",
+  stage_without_kanban: "Only a card in Kanban takes a stage.",
   record_card_exists: "This record already has a card on this board.",
   record_locked: "You can only move or archive this card.",
   card_archived: "This card is archived.",
@@ -239,17 +244,47 @@ export async function archiveKanbanStage(
   );
 }
 
+export type CardTabs = {
+  inKanban: boolean;
+  inGantt: boolean;
+  inCalendar: boolean;
+};
+
+function tabsBody(input: {
+  stageId: string | null;
+  inKanban: boolean;
+  inGantt: boolean;
+  inCalendar: boolean;
+}): Record<string, unknown> {
+  return {
+    ...(input.stageId === null ? {} : { stage_id: uuid.parse(input.stageId) }),
+    in_kanban: input.inKanban,
+    in_gantt: input.inGantt,
+    in_calendar: input.inCalendar,
+  };
+}
+
 export async function createObjectiveCard(
   boardId: string,
-  input: { stageId: string; title: string },
+  input: {
+    stageId: string | null;
+    title: string;
+    inKanban: boolean;
+    inGantt: boolean;
+    inCalendar: boolean;
+    startOn?: string | null;
+    dueOn?: string | null;
+  },
 ): Promise<KanbanCard> {
   const card = await apiFetch(boardPath(boardId, "/cards"), cardDetailWire, {
     method: "POST",
     cache: "no-store",
     body: JSON.stringify({
       kind: "objective",
-      stage_id: uuid.parse(input.stageId),
       title: input.title,
+      ...tabsBody(input),
+      ...(input.startOn ? { start_on: input.startOn } : {}),
+      ...(input.dueOn ? { due_on: input.dueOn } : {}),
     }),
   });
   return checkCard(boardId, card);
@@ -259,10 +294,13 @@ export async function createObjectiveCard(
 export async function createRecordCard(
   boardId: string,
   input: {
-    stageId: string;
+    stageId: string | null;
     recordId: string;
     startOn: string | null;
     dueOn: string | null;
+    inKanban: boolean;
+    inGantt: boolean;
+    inCalendar: boolean;
   },
 ): Promise<KanbanCard> {
   const card = await apiFetch(boardPath(boardId, "/cards"), cardDetailWire, {
@@ -270,13 +308,31 @@ export async function createRecordCard(
     cache: "no-store",
     body: JSON.stringify({
       kind: "record",
-      stage_id: uuid.parse(input.stageId),
       record_id: uuid.parse(input.recordId),
+      ...tabsBody(input),
       ...(input.startOn ? { start_on: input.startOn } : {}),
       ...(input.dueOn ? { due_on: input.dueOn } : {}),
     }),
   });
   return checkCard(boardId, card);
+}
+
+/** Add or remove a card's tabs; the server clears or picks its stage. */
+export async function setKanbanCardTabs(
+  boardId: string,
+  card: { id: string; revision: number },
+  changes: Partial<CardTabs>,
+): Promise<KanbanCard> {
+  const body: Record<string, unknown> = { revision: card.revision };
+  if (changes.inKanban !== undefined) body.in_kanban = changes.inKanban;
+  if (changes.inGantt !== undefined) body.in_gantt = changes.inGantt;
+  if (changes.inCalendar !== undefined) body.in_calendar = changes.inCalendar;
+  const saved = await apiFetch(
+    boardPath(boardId, `/cards/${uuid.parse(card.id)}`),
+    cardDetailWire,
+    { method: "PATCH", cache: "no-store", body: JSON.stringify(body) },
+  );
+  return checkCard(boardId, saved);
 }
 
 /**
@@ -384,7 +440,7 @@ export async function archiveKanbanCard(
 /** Restore an archived card into its stage (the Undo of Archive card). */
 export async function restoreKanbanCard(
   boardId: string,
-  card: { id: string; revision: number },
+  card: { id: string; revision: number; stageId?: string | null },
 ): Promise<KanbanCard> {
   const saved = await apiFetch(
     boardPath(boardId, `/cards/${uuid.parse(card.id)}/restore`),
@@ -392,7 +448,10 @@ export async function restoreKanbanCard(
     {
       method: "POST",
       cache: "no-store",
-      body: JSON.stringify({ revision: card.revision }),
+      body: JSON.stringify({
+        revision: card.revision,
+        ...(card.stageId ? { stage_id: uuid.parse(card.stageId) } : {}),
+      }),
     },
   );
   return checkCard(boardId, saved);

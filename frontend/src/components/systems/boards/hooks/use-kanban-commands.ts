@@ -18,8 +18,10 @@ import {
   orderKanbanStages,
   restoreKanbanCard,
   setKanbanCardLabels,
+  setKanbanCardTabs,
   updateKanbanLabel,
   updateKanbanStage,
+  type CardTabs,
   type StageChanges,
 } from "../adapters/board-kanban-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
@@ -29,7 +31,7 @@ import type {
   KanbanLabel,
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
-import { applyMove, STARTER_STAGES } from "../domain/kanban";
+import { applyMove, STARTER_STAGES, type CardTab } from "../domain/kanban";
 
 /**
  * Every Kanban change for one board: card moves that save at once with
@@ -79,11 +81,11 @@ export function useKanbanCommands(boardId: string) {
           item.id !== card.id &&
           item.archivedAt === null,
       )
-      .filter(
-        (item) =>
-          item.rank < card.rank ||
-          (item.rank === card.rank && item.id < card.id),
-      ).length;
+      .filter((item) => {
+        const rank = item.rank ?? 0;
+        const target = card.rank ?? 0;
+        return rank < target || (rank === target && item.id < card.id);
+      }).length;
 
   async function move(
     card: KanbanCard,
@@ -147,23 +149,67 @@ export function useKanbanCommands(boardId: string) {
     }
   }
 
-  async function addObjective(stageId: string, title: string) {
-    const card = await createObjectiveCard(boardId, { stageId, title });
+  async function addObjective(input: {
+    stageId: string | null;
+    title: string;
+    inKanban: boolean;
+    inGantt: boolean;
+    inCalendar: boolean;
+    startOn?: string | null;
+    dueOn?: string | null;
+  }) {
+    const card = await createObjectiveCard(boardId, input);
     replaceCard(card);
     void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
     return card;
   }
 
   async function addRecordCard(input: {
-    stageId: string;
+    stageId: string | null;
     recordId: string;
     startOn: string | null;
     dueOn: string | null;
+    inKanban: boolean;
+    inGantt: boolean;
+    inCalendar: boolean;
   }) {
     const card = await createRecordCard(boardId, input);
     replaceCard(card);
     void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
     return card;
+  }
+
+  async function setTabs(
+    card: KanbanCard,
+    changes: Partial<CardTabs>,
+  ): Promise<KanbanCard | null> {
+    if (pendingRef.current.has(card.id)) return null;
+    lock(card.id, true);
+    try {
+      const saved = await setKanbanCardTabs(boardId, card, changes);
+      replaceCard(saved);
+      void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
+      void client.invalidateQueries({
+        queryKey: kanbanKeys.card(boardId, card.id),
+      });
+      return saved;
+    } catch (error) {
+      fail(error);
+      return null;
+    } finally {
+      lock(card.id, false);
+    }
+  }
+
+  async function removeFromTab(card: KanbanCard, tab: CardTab) {
+    return setTabs(
+      card,
+      tab === "kanban"
+        ? { inKanban: false }
+        : tab === "gantt"
+          ? { inGantt: false }
+          : { inCalendar: false },
+    );
   }
 
   async function setLabels(card: KanbanCard, labelIds: string[]) {
@@ -178,8 +224,8 @@ export function useKanbanCommands(boardId: string) {
     }
   }
 
-  async function archive(card: KanbanCard, name: string) {
-    if (pendingRef.current.has(card.id)) return;
+  async function archive(card: KanbanCard, name: string): Promise<boolean> {
+    if (pendingRef.current.has(card.id)) return false;
     lock(card.id, true);
     try {
       const saved = await archiveKanbanCard(boardId, card);
@@ -194,8 +240,10 @@ export function useKanbanCommands(boardId: string) {
             void restoreKanbanCard(boardId, saved).then(replaceCard, fail),
         },
       });
+      return true;
     } catch (error) {
       fail(error);
+      return false;
     } finally {
       lock(card.id, false);
     }
@@ -299,6 +347,8 @@ export function useKanbanCommands(boardId: string) {
     move,
     addObjective,
     addRecordCard,
+    setTabs,
+    removeFromTab,
     setLabels,
     archive,
     addStage,

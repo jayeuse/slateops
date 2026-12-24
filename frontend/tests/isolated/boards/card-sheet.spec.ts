@@ -19,6 +19,7 @@ import {
   cardMetaLine,
   checklistCount,
   movedChecklist,
+  otherTabsLabel,
 } from "../../../src/components/systems/boards/domain/card-sheet";
 import { installFetch } from "../helpers/fake-fetch";
 
@@ -37,6 +38,9 @@ function card(extra: Partial<KanbanCard> = {}): KanbanCard {
     kind: "objective",
     title: "Renewal terms for Bayview",
     rank: 1024,
+    inKanban: true,
+    inGantt: false,
+    inCalendar: false,
     assigneeId: null,
     startOn: null,
     dueOn: null,
@@ -70,6 +74,9 @@ function wireSheet(extra: Record<string, unknown> = {}) {
     kind: "objective",
     title: "Renewal terms for Bayview",
     rank: 1024,
+    in_kanban: true,
+    in_gantt: false,
+    in_calendar: false,
     assignee_id: null,
     start_on: null,
     due_on: null,
@@ -109,6 +116,19 @@ test("the meta line names the stage, then the due date, in warn when it is late"
   });
   expect(cardMetaLine(card(), "Doing", region, "2026-10-27").text).toBe(
     "Doing",
+  );
+});
+
+test("a sheet meta line names the other tabs an item is in", () => {
+  expect(otherTabsLabel(card({ inGantt: true }), "kanban")).toBe(
+    "Also in Gantt",
+  );
+  expect(
+    otherTabsLabel(card({ inGantt: true, inCalendar: true }), "kanban"),
+  ).toBe("Also in Gantt, Calendar");
+  expect(otherTabsLabel(card({ inGantt: false }), "kanban")).toBeNull();
+  expect(otherTabsLabel(card({ inGantt: true, inKanban: true }), "gantt")).toBe(
+    "Also in Kanban",
   );
 });
 

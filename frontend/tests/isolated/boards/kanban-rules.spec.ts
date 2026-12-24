@@ -39,6 +39,9 @@ function card(
     kind: "objective",
     title: id,
     rank: 1024,
+    inKanban: true,
+    inGantt: true,
+    inCalendar: false,
     assigneeId: null,
     startOn: null,
     dueOn: null,
@@ -346,12 +349,12 @@ test("a local move places the card between its new neighbours at once", () => {
   const moved = applyMove(cards, "x", todo, 1);
   const inTodo = moved
     .filter((item) => item.stageId === todo)
-    .sort((left, right) => left.rank - right.rank)
+    .sort((left, right) => (left.rank ?? 0) - (right.rank ?? 0))
     .map((item) => item.id);
   expect(inTodo).toEqual(["a", "x", "b"]);
   const appended = applyMove(cards, "a", doing, null)
     .filter((item) => item.stageId === doing)
-    .sort((left, right) => left.rank - right.rank)
+    .sort((left, right) => (left.rank ?? 0) - (right.rank ?? 0))
     .map((item) => item.id);
   expect(appended).toEqual(["x", "a"]);
 });

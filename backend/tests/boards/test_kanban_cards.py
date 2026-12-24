@@ -60,6 +60,8 @@ def test_writers_add_objectives_at_the_end_or_a_position_and_readers_only_read(
         "due_on": "2026-11-06", "label_ids": [], "checklist": {"done": 0, "total": 0},
         "checklist_items": [], "record": None, "revision": 1, "archived_at": None,
     }
+    assert (created["stage_id"], created["in_kanban"], created["in_gantt"],
+            created["in_calendar"]) == (str(todo.id), True, True, False)
     api.post(root, json={**body, "title": "Second"})
     api.post(root, json={**body, "title": "Top", "position": 0})
     assert _ranks(db, todo.id) == [("Top", 512), ("Call the harbor", 1024), ("Second", 2048)]
@@ -171,6 +173,9 @@ def test_card_lists_filter_by_stage_assignee_label_due_window_search_and_archive
     ]
     assert titles(search="fuel") == ["Order fuel"]
     assert titles(archived="true") == ["Old task"]
+    assert titles(sort_by="title") == ["Fix the gate", "Order fuel", "Paint the shed"]
+    assert sorted(titles(tab="kanban")) == ["Fix the gate", "Order fuel", "Paint the shed"]
+    assert titles(tab="gantt") == []
     page = kanban(db, reader).get(root, params={"stage_id": str(todo.id), "limit": 1}).json()
     assert page["pagination"] == {"limit": 1, "offset": 0, "count": 1, "total": 2,
                                   "total_is_capped": False,
@@ -276,3 +281,121 @@ def test_gantt_batch_dates_report_updated_stale_and_forbidden_per_card(
     assert (db.get(BoardCard, old.id).due_on, db.get(BoardCard, elsewhere.id).revision) == (
         None, 1,
     )
+
+
+def test_a_gantt_only_item_syncs_to_the_first_active_stage_and_needs_a_tab(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    writer = member(db)
+    board = project_board(db)
+    grant(db, board, [writer], AccessLevel.WRITE)
+    first = add_stage(db, board, "To do", 0)
+    add_stage(db, board, "Doing", 1)
+    db.commit()
+    api = kanban(db, writer)
+    root = f"/api/boards/{board.id}/cards"
+    created = api.post(root, json={
+        "kind": "objective", "title": "Ship the order",
+        "in_kanban": False, "in_gantt": True,
+    })
+    assert created.status_code == 201, created.text
+    card = created.json()
+    assert (card["stage_id"], card["rank"], card["in_kanban"], card["in_gantt"],
+            card["in_calendar"]) == (None, None, False, True, False)
+    path = f"{root}/{card['id']}"
+    assert [row["id"] for row in api.get(root, params={"tab": "gantt"}).json()["items"]] == [
+        card["id"]
+    ]
+    assert api.get(root, params={"tab": "kanban"}).json()["items"] == []
+    synced = api.patch(path, json={"revision": 1, "in_kanban": True})
+    assert synced.status_code == 200, synced.text
+    assert (synced.json()["stage_id"], synced.json()["rank"], synced.json()["in_kanban"],
+            synced.json()["in_gantt"], synced.json()["revision"]) == (
+        str(first.id), 1024, True, True, 2,
+    )
+    left = api.patch(path, json={"revision": 2, "in_kanban": False})
+    assert left.status_code == 200, left.text
+    assert (left.json()["stage_id"], left.json()["rank"], left.json()["in_kanban"],
+            left.json()["in_gantt"]) == (None, None, False, True)
+    last = api.patch(path, json={"revision": 3, "in_gantt": False})
+    assert last.status_code == 409
+    assert last.json()["detail"]["code"] == "last_tab"
+
+
+def test_a_board_with_no_stages_creates_a_gantt_item_and_refuses_kanban_sync(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    writer = member(db)
+    board = project_board(db)
+    grant(db, board, [writer], AccessLevel.WRITE)
+    db.commit()
+    api = kanban(db, writer)
+    root = f"/api/boards/{board.id}/cards"
+    created = api.post(root, json={
+        "kind": "objective", "title": "Plan the quarter",
+        "in_kanban": False, "in_gantt": True,
+    })
+    assert created.status_code == 201, created.text
+    path = f"{root}/{created.json()['id']}"
+    refused = api.patch(path, json={"revision": 1, "in_kanban": True})
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "no_active_stage"
+    add_stage(db, board, "To do", 0)
+    db.commit()
+    synced = api.patch(path, json={"revision": 1, "in_kanban": True})
+    assert synced.status_code == 200, synced.text
+    assert synced.json()["stage_id"] is not None and synced.json()["rank"] == 1024
+
+
+def test_a_non_kanban_card_restores_without_a_stage_and_refuses_one(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    writer = member(db)
+    board = project_board(db)
+    grant(db, board, [writer], AccessLevel.WRITE)
+    todo = add_stage(db, board, "To do", 0)
+    db.commit()
+    api = kanban(db, writer)
+    root = f"/api/boards/{board.id}/cards"
+    created = api.post(root, json={
+        "kind": "objective", "title": "Plan the quarter",
+        "in_kanban": False, "in_gantt": True,
+    }).json()
+    path = f"{root}/{created['id']}"
+    archived = api.post(f"{path}/archive", json={"revision": 1})
+    assert archived.status_code == 200 and archived.json()["archived_at"] is not None
+    restored = api.post(f"{path}/restore", json={"revision": 2})
+    assert restored.status_code == 200, restored.text
+    assert (restored.json()["archived_at"], restored.json()["stage_id"],
+            restored.json()["in_gantt"], restored.json()["revision"]) == (None, None, True, 3)
+    again = api.post(f"{path}/archive", json={"revision": 3})
+    assert again.status_code == 200
+    refused = api.post(f"{path}/restore", json={"revision": 4, "stage_id": str(todo.id)})
+    assert refused.status_code == 422
+
+
+def test_calendar_sync_needs_a_date_and_leaving_the_last_date_is_refused(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, todo, _doing, writer, *_ = _world(db)
+    card = add_objective(db, board, todo, "Dated", 1024)
+    db.commit()
+    path = f"/api/boards/{board.id}/cards/{card.id}"
+    api = kanban(db, writer)
+    refused = api.patch(path, json={"revision": 1, "in_calendar": True})
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "calendar_date_required"
+    dated = api.patch(path, json={"revision": 1, "due_on": "2026-11-10"})
+    assert dated.status_code == 200 and dated.json()["revision"] == 2
+    synced = api.patch(path, json={"revision": 2, "in_calendar": True})
+    assert synced.status_code == 200 and synced.json()["in_calendar"] is True
+    cleared = api.patch(path, json={"revision": 3, "due_on": None})
+    assert cleared.status_code == 409
+    assert cleared.json()["detail"]["code"] == "calendar_date_required"
+    removed = api.patch(path, json={"revision": 3, "in_calendar": False, "due_on": None})
+    assert removed.status_code == 200, removed.text
+    assert (removed.json()["in_calendar"], removed.json()["due_on"]) == (False, None)

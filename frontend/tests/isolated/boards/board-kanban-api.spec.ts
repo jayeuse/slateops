@@ -2,11 +2,13 @@ import { expect, test } from "@playwright/test";
 import { ApiError } from "../../../src/lib/api";
 import {
   archiveKanbanStage,
+  createObjectiveCard,
   createRecordCard,
   kanbanErrorMessage,
   listBoardCards,
   moveKanbanCard,
   saveCardDates,
+  setKanbanCardTabs,
 } from "../../../src/components/systems/boards/adapters/board-kanban-api";
 import { installFetch } from "../helpers/fake-fetch";
 
@@ -26,6 +28,9 @@ function wireCard(id: string, extra: Record<string, unknown> = {}) {
     kind: "objective",
     title: "Book the expo booth crew",
     rank: 1024,
+    in_kanban: true,
+    in_gantt: true,
+    in_calendar: false,
     assignee_id: null,
     start_on: null,
     due_on: null,
@@ -243,6 +248,9 @@ test("a stage archive names where its cards go; a record card names its record a
       recordId,
       startOn: "2026-10-20",
       dueOn: "2026-11-13",
+      inKanban: true,
+      inGantt: false,
+      inCalendar: false,
     });
     expect(bodies).toEqual([
       { revision: 2, cards: "move", target_stage_id: otherStageId },
@@ -251,8 +259,88 @@ test("a stage archive names where its cards go; a record card names its record a
         kind: "record",
         stage_id: stageId,
         record_id: recordId,
+        in_kanban: true,
+        in_gantt: false,
+        in_calendar: false,
         start_on: "2026-10-20",
         due_on: "2026-11-13",
+      },
+    ]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("a Gantt item names its tabs and can sync to Kanban later", async () => {
+  const requests: { url: string; method?: string; body: unknown }[] = [];
+  const mock = installFetch((input, init) => {
+    requests.push({
+      url: String(input),
+      method: init?.method,
+      body: JSON.parse(String(init?.body)),
+    });
+    return String(input).endsWith("/cards")
+      ? Response.json(
+          {
+            ...wireCard("00000000-0000-4000-8000-300000000010", {
+              stage_id: null,
+              rank: null,
+              in_kanban: false,
+              in_gantt: true,
+            }),
+            description: null,
+            checklist_items: [],
+          },
+          { status: 201 },
+        )
+      : Response.json({
+          ...wireCard("00000000-0000-4000-8000-300000000010", {
+            in_gantt: true,
+            revision: 2,
+          }),
+          description: null,
+          checklist_items: [],
+        });
+  });
+  try {
+    const created = await createObjectiveCard(boardId, {
+      stageId: null,
+      title: "Ship the order",
+      inKanban: false,
+      inGantt: true,
+      inCalendar: false,
+      startOn: "2026-10-20",
+      dueOn: "2026-10-24",
+    });
+    expect([
+      created.stageId,
+      created.rank,
+      created.inKanban,
+      created.inGantt,
+    ]).toEqual([null, null, false, true]);
+    await setKanbanCardTabs(
+      boardId,
+      { id: "00000000-0000-4000-8000-300000000010", revision: 1 },
+      { inKanban: true },
+    );
+    expect(requests).toEqual([
+      {
+        url: `/api/boards/${boardId}/cards`,
+        method: "POST",
+        body: {
+          kind: "objective",
+          title: "Ship the order",
+          in_kanban: false,
+          in_gantt: true,
+          in_calendar: false,
+          start_on: "2026-10-20",
+          due_on: "2026-10-24",
+        },
+      },
+      {
+        url: `/api/boards/${boardId}/cards/00000000-0000-4000-8000-300000000010`,
+        method: "PATCH",
+        body: { revision: 1, in_kanban: true },
       },
     ]);
   } finally {

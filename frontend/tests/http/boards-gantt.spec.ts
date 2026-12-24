@@ -7,9 +7,11 @@ import { boardId } from "./helpers/boards-api";
 import {
   ganttHref,
   installKanbanApi,
+  kanbanHref,
   labelIds,
   lockedCard,
   quoteRecordSummary,
+  recordIds,
   stageIds,
   wireCard,
   type WireCard,
@@ -610,43 +612,298 @@ test("on a phone the panel fits under the header, keeps its date axis while it s
   ).toBeVisible();
 });
 
-test("a board with stages but no cards says where cards are added", async ({
+test("a Gantt with no items says so and lets a writer add one", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await installKanbanApi(page, { level: "write", cards: [] });
+  const api = await installKanbanApi(page, { level: "write", cards: [] });
   await page.goto(ganttHref());
-  await expect(gantt(page).getByText("No cards yet")).toBeVisible();
-  await gantt(page).getByRole("link", { name: "Open the Kanban" }).click();
-  await expect(page).toHaveURL(/section=kanban/);
+  await expect(gantt(page).getByText("No items yet")).toBeVisible();
+  await gantt(page)
+    .getByRole("button", { name: "New item", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New item", exact: true });
+  await dialog.getByLabel("Title", { exact: true }).fill("Plan the quarter");
+  await dialog.getByLabel("Start", { exact: true }).fill("2026-09-10");
+  await dialog.getByLabel("Due", { exact: true }).fill("2026-09-14");
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(bar(page, /^Plan the quarter, Sep 10 to Sep 14$/)).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "objective",
+      title: "Plan the quarter",
+      in_kanban: false,
+      in_gantt: true,
+      in_calendar: false,
+      start_on: "2026-09-10",
+      due_on: "2026-09-14",
+    },
+  });
 });
 
-for (const { level, line, links } of [
-  {
-    level: "manage",
-    line: "Set up the Kanban first; its cards show here by their dates.",
-    links: 1,
-  },
-  { level: "write", line: "Board managers add stages.", links: 0 },
-] as const)
-  test(`with no stages the Gantt draws none itself, for a person who can ${level}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await installKanbanApi(page, { level, stages: [] });
-    await page.goto(ganttHref());
-    await expect(gantt(page).getByText("No stages yet")).toBeVisible();
-    await expect(gantt(page).getByText(line)).toBeVisible();
-    // The setup, with its three sample stages, belongs to the Kanban alone.
-    await expect(gantt(page).getByRole("button")).toHaveCount(0);
-    const kanban = gantt(page).getByRole("link", { name: "Open the Kanban" });
-    await expect(kanban).toHaveCount(links);
-    if (!links) return;
-    await kanban.click();
-    await expect(
-      page.getByRole("button", { name: "Start with To do · Doing · Done" }),
-    ).toBeVisible();
+test("a board with no stages creates a Gantt-only item and refuses Kanban sync", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    stages: [],
+    cards: [],
   });
+  await page.goto(ganttHref());
+  await expect(gantt(page).getByText("No items yet")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "New item", exact: true }),
+  ).toHaveCount(2);
+  await page
+    .getByRole("button", { name: "New item", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New item", exact: true });
+  const kanban = dialog.getByRole("checkbox", { name: "Kanban" });
+  await expect(kanban).toBeDisabled();
+  await expect(
+    dialog.getByText("No stages on Kanban yet. Add a stage on Kanban first."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Open Kanban" }),
+  ).toHaveAttribute("href", new RegExp(`board=.*section=kanban`));
+  await dialog.getByLabel("Title", { exact: true }).fill("Plan the quarter");
+  await dialog.getByLabel("Start", { exact: true }).fill("2026-09-10");
+  await dialog.getByLabel("Due", { exact: true }).fill("2026-09-14");
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(bar(page, /^Plan the quarter, Sep 10 to Sep 14$/)).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "objective",
+      title: "Plan the quarter",
+      in_kanban: false,
+      in_gantt: true,
+      in_calendar: false,
+      start_on: "2026-09-10",
+      due_on: "2026-09-14",
+    },
+  });
+  await expect(gantt(page).getByRole("heading", { level: 3 })).toHaveText([
+    "No stage 1",
+  ]);
+  await bar(page, /^Plan the quarter, Sep 10 to Sep 14$/).click();
+  const sheet = page.getByRole("dialog", {
+    name: "Plan the quarter",
+    exact: true,
+  });
+  await expect(
+    sheet.getByRole("button", { name: "Move to stage" }),
+  ).toHaveCount(0);
+  await expect(
+    sheet.getByRole("button", { name: "Sync to Kanban" }),
+  ).toBeDisabled();
+  await expect(
+    sheet.getByText("No stages on Kanban yet. Add a stage on Kanban first."),
+  ).toBeVisible();
+  await expect(
+    sheet.getByRole("link", { name: "Open Kanban" }),
+  ).toHaveAttribute("href", /section=kanban/);
+});
+
+test("the Gantt dialog checks Kanban to put a new item in the first stage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, { level: "write", cards: [] });
+  await page.goto(ganttHref());
+  await page
+    .getByRole("button", { name: "New item", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New item", exact: true });
+  await dialog.getByLabel("Title", { exact: true }).fill("Synced item");
+  const sync = dialog.getByRole("group", { name: "Sync to other" });
+  await sync.getByText("Kanban", { exact: true }).click();
+  await expect(sync.getByRole("checkbox", { name: "Kanban" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "objective",
+      title: "Synced item",
+      in_kanban: true,
+      in_gantt: true,
+      in_calendar: false,
+    },
+  });
+  expect([api.cards[0]?.stage_id, api.cards[0]?.rank]).toEqual([
+    stageIds.todo,
+    1024,
+  ]);
+});
+
+test("the Gantt dialog finds a record and adds its record card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, { level: "write", cards: [] });
+  await page.goto(ganttHref());
+  await page
+    .getByRole("button", { name: "New item", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New item", exact: true });
+  await dialog.getByRole("button", { name: "Find a record" }).click();
+  await dialog.getByRole("searchbox", { name: "Find a record" }).fill("Q-241");
+  await dialog.getByRole("button", { name: "Q-24112, Quotes" }).click();
+  await expect(dialog.getByRole("combobox", { name: "Start" })).toHaveValue(
+    recordIds.validFrom,
+  );
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "record",
+      record_id: recordIds.quote,
+      in_kanban: false,
+      in_gantt: true,
+      in_calendar: false,
+      start_on: "2026-09-20",
+      due_on: "2026-10-13",
+    },
+  });
+});
+
+test("a Gantt item syncs to Kanban in the first stage from its sheet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const item = wireCard("Gantt item", null, null, {
+    in_kanban: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [item] });
+  await page.goto(ganttHref("zoom=month"));
+  await bar(page, /^Gantt item, Sep 14 to Sep 18$/).click();
+  const sheet = page.getByRole("dialog", { name: "Gantt item", exact: true });
+  await sheet.getByRole("button", { name: "Sync to Kanban" }).click();
+  await expect.poll(() => api.cards[0]?.in_kanban).toBe(true);
+  expect(api.writes.at(-1)).toEqual({
+    method: "PATCH",
+    path: `/cards/${item.id}`,
+    body: { revision: 1, in_kanban: true },
+  });
+  expect([api.cards[0].stage_id, api.cards[0].rank]).toEqual([
+    stageIds.todo,
+    1024,
+  ]);
+  await expect(sheet.getByText(/Also in Kanban/)).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: "Sync to Kanban" }),
+  ).toHaveCount(0);
+});
+
+test("a card in both tabs removes from Gantt only and stays on Kanban", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Shared item", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  await bar(page, /^Shared item, Sep 14 to Sep 18$/).click();
+  const sheet = page.getByRole("dialog", { name: "Shared item", exact: true });
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Gantt, or delete everywhere?",
+  });
+  await expect(
+    dialog.getByRole("radio", { name: /Remove from Gantt only/ }),
+  ).toBeChecked();
+  await expect(dialog.getByText("Keeps this item in Kanban.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "PATCH",
+    path: `/cards/${card.id}`,
+    body: { revision: 1, in_gantt: false },
+  });
+  expect([
+    api.cards[0].in_kanban,
+    api.cards[0].in_gantt,
+    api.cards[0].archived_at,
+  ]).toEqual([true, false, null]);
+  await expect(bar(page, /^Shared item, Sep 14 to Sep 18$/)).toHaveCount(0);
+  await page.goto(kanbanHref());
+  await expect(
+    page.getByRole("button", { name: /^Shared item, objective/ }),
+  ).toBeVisible();
+});
+
+test("on a phone Delete everywhere archives a two-tab card from the Gantt sheet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = wireCard("Shared item", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref(`zoom=month&card=${card.id}`));
+  const sheet = page.getByRole("dialog", { name: "Shared item", exact: true });
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Gantt, or delete everywhere?",
+  });
+  const rows = dialog.locator("label:has(input[type=radio])");
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) {
+    const box = await row.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(280);
+  }
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const remove = dialog.getByRole("button", { name: "Remove", exact: true });
+  const cancelBox = await cancel.boundingBox();
+  const removeBox = await remove.boundingBox();
+  expect(cancelBox!.y).not.toBeCloseTo(removeBox!.y, 0);
+  expect(cancelBox!.width).toBeGreaterThanOrEqual(280);
+  expect(removeBox!.width).toBeGreaterThanOrEqual(280);
+  await dialog.getByText("Delete everywhere", { exact: true }).click();
+  await expect(
+    dialog.getByText(
+      "Archives this item in every tab. It can be restored later.",
+    ),
+  ).toBeVisible();
+  const deleteEverywhere = dialog.getByRole("button", {
+    name: "Delete everywhere",
+    exact: true,
+  });
+  const deleteBox = await deleteEverywhere.boundingBox();
+  expect(deleteBox!.y).not.toBeCloseTo(cancelBox!.y, 0);
+  await deleteEverywhere.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: `/cards/${card.id}/archive`,
+    body: { revision: 1 },
+  });
+  expect(api.cards[0]?.archived_at).not.toBeNull();
+});
 
 test("at Quarter the Today chip covers no week label", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

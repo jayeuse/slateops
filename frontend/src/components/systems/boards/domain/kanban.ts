@@ -37,12 +37,34 @@ export function cardName(card: KanbanCard): string {
   return card.title ?? "";
 }
 
+export const CARD_TABS = ["kanban", "gantt", "calendar"] as const;
+export type CardTab = (typeof CARD_TABS)[number];
+/** The tabs a card can sync to in this build; Calendar joins in the next. */
+export const SYNC_CARD_TABS: readonly CardTab[] = ["kanban", "gantt"];
+
+export const CARD_TAB_NAMES: Record<CardTab, string> = {
+  kanban: "Kanban",
+  gantt: "Gantt",
+  calendar: "Calendar",
+};
+
+export function cardTabs(card: KanbanCard): CardTab[] {
+  return CARD_TABS.filter((tab) =>
+    tab === "kanban"
+      ? card.inKanban
+      : tab === "gantt"
+        ? card.inGantt
+        : card.inCalendar,
+  );
+}
+
 /** The cards of each stage in rank order (the server's manual order). */
 export function cardsByStage(
   cards: readonly KanbanCard[],
 ): Map<string, KanbanCard[]> {
   const stages = new Map<string, KanbanCard[]>();
   for (const card of [...cards].sort(byRank)) {
+    if (card.stageId === null) continue;
     const list = stages.get(card.stageId);
     if (list) list.push(card);
     else stages.set(card.stageId, [card]);
@@ -51,7 +73,9 @@ export function cardsByStage(
 }
 
 function byRank(left: KanbanCard, right: KanbanCard): number {
-  return left.rank - right.rank || left.id.localeCompare(right.id);
+  return (
+    (left.rank ?? 0) - (right.rank ?? 0) || left.id.localeCompare(right.id)
+  );
 }
 
 const collator = new Intl.Collator("en", { sensitivity: "base" });
@@ -178,7 +202,7 @@ export function applyMove(
     before === null && after === null
       ? 1024
       : before === null
-        ? (after as number) - 1024
+        ? (after ?? 1024) - 1024
         : after === null
           ? before + 1024
           : (before + after) / 2;

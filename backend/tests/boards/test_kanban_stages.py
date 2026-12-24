@@ -147,6 +147,44 @@ def test_archiving_a_stage_moves_its_cards_in_order_or_archives_them(
     assert again.json()["detail"]["code"] == "stage_archived"
 
 
+def test_archiving_a_stage_keeps_multi_tab_cards_active_in_their_other_tabs(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, manager, *_ = _people(db)
+    source, target = add_stage(db, board, "Sent", 0), add_stage(db, board, "Won", 1)
+    single = add_objective(db, board, source, "Kanban only", 10)
+    shared = add_objective(db, board, source, "Also in Gantt", 20, in_gantt=True)
+    db.commit()
+    root = f"/api/boards/{board.id}/stages"
+    archived = kanban(db, manager).post(
+        f"{root}/{source.id}/archive", json={"revision": 1, "cards": "archive"}
+    )
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["archived_at"] is not None and archived.json()["card_count"] == 0
+    db.expire_all()
+    stored_single = db.get(BoardCard, single.id)
+    stored_shared = db.get(BoardCard, shared.id)
+    assert stored_single is not None and stored_single.archived_at is not None
+    assert stored_single.in_kanban is True and stored_single.revision == 2
+    assert stored_shared is not None and stored_shared.archived_at is None
+    assert (stored_shared.in_kanban, stored_shared.in_gantt, stored_shared.stage_id,
+            stored_shared.rank, stored_shared.revision) == (False, True, None, None, 2)
+
+    moved = add_objective(db, board, target, "Moving", 10, in_gantt=True)
+    db.commit()
+    into_other = add_stage(db, board, "Other", 2)
+    moved_archive = kanban(db, manager).post(
+        f"{root}/{target.id}/archive",
+        json={"revision": 1, "cards": "move", "target_stage_id": str(into_other.id)},
+    )
+    assert moved_archive.status_code == 200, moved_archive.text
+    db.refresh(moved)
+    assert (moved.stage_id, moved.in_kanban, moved.in_gantt, moved.archived_at) == (
+        into_other.id, True, True, None,
+    )
+
+
 def test_an_archived_board_refuses_kanban_changes(integration_owner_db: Session) -> None:
     db = integration_owner_db
     board, manager, *_ = _people(db)

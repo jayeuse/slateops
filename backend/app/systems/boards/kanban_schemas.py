@@ -160,11 +160,15 @@ class LabelListResponse(StandardListResponse[LabelResponse]):
 
 
 class _CardValues(_Input):
+    stage_id: UUID | None = None
     assignee_id: UUID | None = None
     start_on: date | None = None
     due_on: date | None = None
     label_ids: list[UUID] = Field(default_factory=list, max_length=20)
     position: int | None = Field(default=None, ge=0)
+    in_kanban: bool = True
+    in_gantt: bool = True
+    in_calendar: bool = False
 
     @field_validator("label_ids")
     @classmethod
@@ -176,17 +180,25 @@ class _CardValues(_Input):
         _ordered(self.start_on, self.due_on)
         return self
 
+    @model_validator(mode="after")
+    def tabs_are_valid(self) -> Self:
+        if not (self.in_kanban or self.in_gantt or self.in_calendar):
+            raise ValueError("A card must be in at least one tab")
+        if not self.in_kanban and (self.stage_id is not None or self.position is not None):
+            raise ValueError("stage_id and position require in_kanban")
+        if self.in_calendar and self.start_on is None and self.due_on is None:
+            raise ValueError("A card in Calendar needs a start or due date")
+        return self
+
 
 class ObjectiveCreate(_CardValues):
     kind: Literal["objective"]
-    stage_id: UUID
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
 
 
 class RecordCardCreate(_CardValues):
     kind: Literal["record"]
-    stage_id: UUID
     record_id: UUID
 
 
@@ -194,7 +206,7 @@ CardCreate = Annotated[ObjectiveCreate | RecordCardCreate, Field(discriminator="
 
 
 class CardPatch(_Input):
-    """Fields, a move (stage and position) and dates in one revisioned change."""
+    """Fields, a move (stage and position), tabs and dates in one revisioned change."""
 
     revision: Revision
     stage_id: UUID | None = None
@@ -205,6 +217,9 @@ class CardPatch(_Input):
     start_on: date | None = None
     due_on: date | None = None
     label_ids: list[UUID] | None = Field(default=None, max_length=20)
+    in_kanban: bool | None = None
+    in_gantt: bool | None = None
+    in_calendar: bool | None = None
 
     @field_validator("label_ids")
     @classmethod
@@ -213,7 +228,11 @@ class CardPatch(_Input):
 
     @model_validator(mode="after")
     def required_values(self) -> Self:
-        _no_null(self, "stage_id", "position", "title", "label_ids")
+        _no_null(self, "position", "title", "label_ids", "in_kanban", "in_gantt", "in_calendar")
+        if "stage_id" in self.model_fields_set and self.stage_id is None and (
+            self.in_kanban is not False
+        ):
+            raise ValueError("stage_id cannot be null")
         return self
 
 
@@ -274,6 +293,7 @@ class CardSort(StrEnum):
     RANK = "rank"
     DUE_ON = "due_on"
     START_ON = "start_on"
+    TITLE = "title"
     CREATED_AT = "created_at"
 
 
@@ -284,6 +304,7 @@ class CardListRequest(StandardListRequest[CardSort]):
     due_from: date | None = None
     due_to: date | None = None
     archived: bool = False
+    tab: Literal["kanban", "gantt", "calendar"] | None = None
 
     @model_validator(mode="after")
     def due_range(self) -> Self:
@@ -324,10 +345,13 @@ class ChecklistProgress(BaseModel):
 class CardResponse(BaseModel):
     id: UUID
     board_id: UUID
-    stage_id: UUID
+    stage_id: UUID | None
     kind: Literal["objective", "record"]
     title: str | None
-    rank: int
+    rank: int | None
+    in_kanban: bool
+    in_gantt: bool
+    in_calendar: bool
     assignee_id: UUID | None
     start_on: date | None
     due_on: date | None

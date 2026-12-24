@@ -3,7 +3,7 @@ import type {
   ChecklistItem,
   KanbanCard,
 } from "../adapters/board-kanban-schemas";
-import { dueWords } from "./kanban";
+import { CARD_TAB_NAMES, cardTabs, dueWords, type CardTab } from "./kanban";
 
 /**
  * A card sheet's rules (BR64): its one meta line, the checklist's count,
@@ -27,6 +27,16 @@ export function cardMetaLine(
     late: due?.late ?? false,
     text: [stageName, due?.text].filter(Boolean).join(" · "),
   };
+}
+
+/** "Also in Gantt, Calendar", for the sheet's meta line. */
+export function otherTabsLabel(
+  card: KanbanCard,
+  currentTab: CardTab,
+): string | null {
+  const others = cardTabs(card).filter((tab) => tab !== currentTab);
+  if (others.length === 0) return null;
+  return `Also in ${others.map((tab) => CARD_TAB_NAMES[tab]).join(", ")}`;
 }
 
 /** "3/5", or null when the card has no checklist. */
