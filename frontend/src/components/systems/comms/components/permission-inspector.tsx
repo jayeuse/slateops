@@ -179,11 +179,19 @@ export function PermissionFields({
                 )}
               </div>
             ) : (
-              <SettingsRow label={PERMISSION_LABELS[capability]}>
+              <SettingsRow
+                label={PERMISSION_LABELS[capability]}
+                className={cn(disabled && "opacity-60")}
+              >
                 <p className="text-muted-foreground flex min-h-11 items-center text-xs xl:min-h-8">
                   Default: {capabilityDefaults[capability].replaceAll("_", " ")}
                   . Not grantable here.
                 </p>
+                {disabled && (
+                  <p className="text-muted-foreground text-xs">
+                    Locked by workspace
+                  </p>
+                )}
               </SettingsRow>
             )}
             {scope.kind === "workspace" &&
@@ -290,6 +298,14 @@ export function PermissionInspector({
               {capabilitySchema.options.map((capability) => {
                 const decision = resource.data!.capabilities[capability];
                 const source = decision.source;
+                const scopePlace =
+                  source.kind === "group_grant" || source.kind === "everyone"
+                    ? source.scope.kind === "workspace"
+                      ? "the workspace"
+                      : source.scope.kind === "category"
+                        ? "the category"
+                        : "this channel"
+                    : "";
                 const reason =
                   source.kind === "guest_cap"
                     ? "Guests are read-only; group grants cannot enable writing."
@@ -300,34 +316,34 @@ export function PermissionInspector({
                         : source.kind === "default"
                           ? `Default for ${source.basis.replaceAll("_", " ")}.`
                           : source.kind === "group_grant"
-                            ? `${source.group_name} · This group's grant turns this on here.`
+                            ? `${source.group_name} · Turned on by a group grant in ${scopePlace}.`
                             : source.kind === "workspace_lock"
                               ? "The workspace lock fixes the inherited capability value."
                               : source.kind === "everyone"
-                                ? "The most specific Everyone setting determines this default."
+                                ? `Everyone setting in ${scopePlace} sets this to ${source.enabled ? "allowed" : "denied"}.`
                                 : source.kind === "department_manager"
                                   ? "Department management grants this for that department's channels."
                                   : source.reason.replaceAll("_", " ");
                 return (
                   <li
                     key={capability}
-                    className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 xl:min-h-8 xl:flex-nowrap"
+                    className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 xl:flex xl:min-h-8 xl:flex-nowrap xl:py-1"
                   >
-                    <span className="shrink-0 text-sm font-medium xl:w-[212px]">
+                    <span className="min-w-0 text-sm font-medium xl:w-[212px] xl:shrink-0">
                       {PERMISSION_LABELS[capability]}
-                    </span>
-                    <span className="text-muted-foreground min-w-0 flex-1 text-xs">
-                      {reason}
                     </span>
                     <Badge
                       variant={decision.allowed ? "secondary" : "outline"}
                       className={cn(
-                        "shrink-0",
+                        "shrink-0 justify-self-end xl:order-last",
                         decision.allowed && "bg-accent",
                       )}
                     >
                       {decision.allowed ? "Allowed" : "Denied"}
                     </Badge>
+                    <span className="text-muted-foreground col-span-2 min-w-0 text-xs xl:flex-1">
+                      {reason}
+                    </span>
                   </li>
                 );
               })}

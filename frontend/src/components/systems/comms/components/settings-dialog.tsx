@@ -31,7 +31,10 @@ import { useVerifiedWorkspaceUserId } from "../../shared/runtime/workspace-ident
 import { Action } from "../../shared/components/ui";
 import type { Category, Channel } from "../domain/view-model";
 import type * as C from "../contract/types";
-import { lockableCapabilitySchema } from "../contract/schemas";
+import {
+  capabilitySchema,
+  lockableCapabilitySchema,
+} from "../contract/schemas";
 import { ConfigurationFrame } from "./configuration-frame";
 import { useCommsConfiguration } from "../state/configuration-state";
 import { useConversationDetail } from "../state/use-conversation-detail";
@@ -64,7 +67,11 @@ import {
   SETTINGS_LABELS,
   SETTINGS_SECTIONS,
 } from "./settings-fields";
-import { PermissionFields, PermissionInspector } from "./permission-inspector";
+import {
+  PERMISSION_LABELS,
+  PermissionFields,
+  PermissionInspector,
+} from "./permission-inspector";
 import { AccessSummary } from "./channel-scope";
 import { AccessGrantsEditor } from "./access-grants";
 import {
@@ -459,10 +466,14 @@ function LoadedCommsSettingsDialog({
   const [showMore, setShowMore] = useState(false);
   const searchInputId = useId();
   const sectionSelectId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+  useEffect(() => {
+    if (showMore) searchInputRef.current?.focus();
+  }, [showMore]);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
     const update = () => setVerticalTabs(media.matches);
@@ -973,11 +984,17 @@ function LoadedCommsSettingsDialog({
     !personal &&
     target.kind === "workspace" &&
     visibleKeys(sectionKeys).some((key) => key !== "dmRule");
+  const matchingCapabilities =
+    !personal &&
+    capabilitySchema.options.some((key) =>
+      PERMISSION_LABELS[key].toLowerCase().includes(search),
+    );
   const hasAdvancedContent = search
     ? personal ||
       section === "permissions" ||
       visibleKeys(advancedKeys).length > 0 ||
-      hasWorkspaceLocks
+      hasWorkspaceLocks ||
+      matchingCapabilities
     : personal
       ? true
       : section === "overview"
@@ -1002,21 +1019,19 @@ function LoadedCommsSettingsDialog({
         fields(advancedKeys)
       )}
       {personal && search && fields(advancedKeys)}
-      {!personal &&
-        target.kind === "workspace" &&
-        visibleKeys(sectionKeys).length > 0 && (
-          <SettingsLocks
-            keys={visibleKeys(sectionKeys)}
-            locked={lockedSettings}
-            onLock={(key, locked) =>
-              setLockedSettings((current) =>
-                locked
-                  ? [...new Set([...current, key])]
-                  : current.filter((item) => item !== key),
-              )
-            }
-          />
-        )}
+      {hasWorkspaceLocks && (
+        <SettingsLocks
+          keys={visibleKeys(sectionKeys)}
+          locked={lockedSettings}
+          onLock={(key, locked) =>
+            setLockedSettings((current) =>
+              locked
+                ? [...new Set([...current, key])]
+                : current.filter((item) => item !== key),
+            )
+          }
+        />
+      )}
       {!personal &&
         (section === "permissions" || search) &&
         capabilities(search)}
@@ -1047,6 +1062,7 @@ function LoadedCommsSettingsDialog({
       footer={
         basic ? (
           <Action
+            key="more-settings"
             type="button"
             className="mr-auto"
             onClick={() => setShowMore(true)}
@@ -1055,6 +1071,7 @@ function LoadedCommsSettingsDialog({
           </Action>
         ) : (
           <Action
+            key="reset-to-default"
             type="button"
             className="mr-auto"
             onClick={(event) =>
@@ -1100,6 +1117,7 @@ function LoadedCommsSettingsDialog({
                 Search settings
               </label>
               <Input
+                ref={searchInputRef}
                 id={searchInputId}
                 type="search"
                 value={query}
@@ -1265,18 +1283,21 @@ function LoadedCommsSettingsDialog({
                     fields(commonKeys)
                   )}
                   {personal && search && fields(commonKeys)}
-                  {search && !visibleKeys(sectionKeys).length && !personal && (
-                    <Empty>
-                      <EmptyHeader>
-                        <EmptyTitle>
-                          No settings match these filters.
-                        </EmptyTitle>
-                        <EmptyDescription>
-                          Try another search or turn off Modified only.
-                        </EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  )}
+                  {search &&
+                    !visibleKeys(sectionKeys).length &&
+                    !matchingCapabilities &&
+                    !personal && (
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyTitle>
+                            No settings match these filters.
+                          </EmptyTitle>
+                          <EmptyDescription>
+                            Try another search or turn off Modified only.
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    )}
                   {hasAdvancedContent &&
                     (sectionHasCommon
                       ? advanced(advancedContent)
