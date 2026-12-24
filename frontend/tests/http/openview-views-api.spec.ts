@@ -1720,14 +1720,64 @@ async function installViewsApi(
   };
 }
 
-async function openFilters(page: Page) {
-  // The toolbar's Filters popover (OD3).
-  const button = page.getByRole("button", { name: "Filters", exact: true });
-  const region = page.getByRole("dialog", { name: "Filters" });
-  if ((await button.getAttribute("aria-expanded")) !== "true")
-    await button.click();
-  await expect(region).toBeVisible();
-  return region;
+const filterBar = (page: Page) =>
+  page.getByRole("region", { name: "Search Equipment controls" });
+
+const filterFieldNames: Record<string, string> = {
+  [nameFieldId]: "Equipment name",
+  [statusFieldId]: "Status",
+  [serialFieldId]: "Serial number",
+  [unselectedQueryFieldId]: "Unselected query field",
+  [timelineStartFieldId]: "Start date",
+  [timelineEndFieldId]: "End date",
+  [calendarDateFieldId]: "Scheduled at",
+  [timelineDeadlineFieldId]: "Deadline",
+  [timelineProgressFieldId]: "Progress",
+  [timelineTimestampDeadlineFieldId]: "Timestamp deadline",
+  [numberFieldId]: "Measurement",
+  [integerFieldId]: "Item count",
+};
+
+async function openFilterChip(page: Page, label: string) {
+  const bar = filterBar(page);
+  const dialog = page.getByRole("dialog", { name: `${label} filter` });
+  if (!(await dialog.isVisible())) {
+    await bar
+      .getByRole("button", {
+        name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`),
+      })
+      .first()
+      .click();
+  }
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function addFilterForField(page: Page, fieldId: string) {
+  const label = filterFieldNames[fieldId];
+  if (!label) throw new Error(`Unknown filter field ${fieldId}`);
+  const bar = filterBar(page);
+  const dialog = page.getByRole("dialog", { name: `${label} filter` });
+  if (fieldId === statusFieldId) {
+    if (!(await dialog.isVisible()))
+      await bar
+        .getByRole("button", { name: /^Status:/ })
+        .first()
+        .click();
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function chooseStatusChoice(page: Page, label: string) {
+  const dialog = await openFilterChip(page, "Status");
+  await dialog.getByRole("checkbox", { name: new RegExp(`^${label}`) }).check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 }
 
 async function openLayoutSettings(page: Page) {
@@ -1796,30 +1846,21 @@ async function openViewAction(page: Page, action: string) {
   await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
-async function addFilterForField(page: Page, fieldId: string) {
-  const filtersRegion = await openFilters(page);
-  await filtersRegion.getByRole("button", { name: "Add filter" }).click();
-  await filtersRegion
-    .getByRole("combobox", { name: "Field", exact: true })
-    .selectOption(fieldId);
-}
-
 test("membership View filters select choices by label and submit stable IDs", async ({
   page,
 }) => {
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await addFilterForField(page, statusFieldId);
-
-  const filtersRegion = await openFilters(page);
+  const filtersRegion = await addFilterForField(page, statusFieldId);
   const operator = filtersRegion.getByRole("combobox", {
     name: "Condition",
   });
   await operator.selectOption("in");
 
-  const value = filtersRegion.getByRole("group", { name: "Value" });
-  await value.getByRole("checkbox", { name: "In service" }).check();
-  await value.getByRole("checkbox", { name: "Inspection due" }).check();
+  await filtersRegion.getByRole("checkbox", { name: /^In service/ }).check();
+  await filtersRegion
+    .getByRole("checkbox", { name: /^Inspection due/ })
+    .check();
   const expectedMembershipFilter = {
     field_id: statusFieldId,
     expected_type: "select",
@@ -1877,33 +1918,37 @@ test("UF-C3.3: switching scalar and membership View filters clears incompatible 
 }) => {
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await addFilterForField(page, statusFieldId);
-
-  const filtersRegion = await openFilters(page);
+  const filtersRegion = await addFilterForField(page, statusFieldId);
   const operator = filtersRegion.getByRole("combobox", {
     name: "Condition",
   });
-  const value = filtersRegion.getByLabel("Value");
-  await value.selectOption(inServiceChoiceId);
+  await filtersRegion.getByRole("checkbox", { name: /^In service/ }).check();
   await operator.selectOption("in");
-  const membership = filtersRegion.getByRole("group", { name: "Value" });
   await expect(
-    membership.getByRole("checkbox", { name: "In service" }),
+    filtersRegion.getByRole("checkbox", { name: /^In service/ }),
   ).not.toBeChecked();
   await expect(
-    page.getByText("Not applied yet: choose a value."),
+    filtersRegion.getByText("Not applied yet: choose a value."),
   ).toBeVisible();
-  await membership.getByRole("checkbox", { name: "In service" }).check();
-  await membership.getByRole("checkbox", { name: "Inspection due" }).check();
+  await filtersRegion.getByRole("checkbox", { name: /^In service/ }).check();
+  await filtersRegion
+    .getByRole("checkbox", { name: /^Inspection due/ })
+    .check();
   await operator.selectOption("eq");
-  await expect(value).toHaveValue("");
-  // UF-C3.3: Save view refuses the unfinished row without a view write.
   await expect(
-    page.getByRole("button", { name: "Save as new view" }),
-  ).toBeEnabled();
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+    filtersRegion.getByRole("checkbox", { name: /^In service/ }),
+  ).not.toBeChecked();
   await expect(
-    page.getByText("Choose a value or remove this condition."),
+    filtersRegion.getByRole("checkbox", { name: /^Inspection due/ }),
+  ).not.toBeChecked();
+  await expect(
+    filtersRegion.getByText("Not applied yet: choose a value."),
+  ).toBeVisible();
+  // N6-6: closing an empty filter removes it without sending a view write.
+  await page.keyboard.press("Escape");
+  await expect(filtersRegion).toBeHidden();
+  await expect(
+    filterBar(page).getByRole("button", { name: "Status: any" }),
   ).toBeVisible();
   expect(api.requests.filter((request) => !request.startsWith("GET "))).toEqual(
     [],
@@ -1959,21 +2004,23 @@ test("Save view in the save dialog says why it waits, then shows its busy label 
   expect(creates).toBe(1);
 });
 
-test("changing a Views filter field with the keyboard retains focus", async ({
+test("choosing a Views filter field from the Filter menu with the keyboard opens its popover", async ({
   page,
 }) => {
   await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const filtersRegion = await openFilters(page);
-  await filtersRegion.getByRole("button", { name: "Add filter" }).click();
-
-  const field = filtersRegion.getByRole("combobox", { name: "Field" });
-  await expect(field).toHaveValue(nameFieldId);
-  await field.focus();
+  const addFilter = filterBar(page).getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  await addFilter.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Add filter" })).toBeVisible();
   await page.keyboard.press("s");
-
-  await expect(field).toHaveValue(statusFieldId);
-  await expect(field).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "Serial number filter" }),
+  ).toBeVisible();
 });
 
 test("UF-C3.1 UF-C3.3: clearing a number View filter stays blank instead of querying zero", async ({
@@ -1981,8 +2028,7 @@ test("UF-C3.1 UF-C3.3: clearing a number View filter stays blank instead of quer
 }) => {
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await addFilterForField(page, numberFieldId);
-  const filtersRegion = await openFilters(page);
+  const filtersRegion = await addFilterForField(page, numberFieldId);
 
   const value = filtersRegion.getByLabel("Value");
   await value.fill("12.5");
@@ -2003,14 +2049,6 @@ test("UF-C3.1 UF-C3.3: clearing a number View filter stays blank instead of quer
   await expect(
     filtersRegion.getByText("Not applied yet: choose a value."),
   ).toBeVisible();
-  // UF-C3.3: Save as new view refuses the unfinished row without a write.
-  await expect(
-    page.getByRole("button", { name: "Save view", exact: true }),
-  ).toBeEnabled();
-  await page.getByRole("button", { name: "Save as new view" }).click();
-  await expect(
-    filtersRegion.getByText("Choose a value or remove this condition."),
-  ).toBeVisible();
   expect(api.requests.filter((request) => !request.startsWith("GET "))).toEqual(
     [],
   );
@@ -2030,8 +2068,7 @@ test("unsafe integer View filters fail locally without sending a rounded value",
 }) => {
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await addFilterForField(page, integerFieldId);
-  const filtersRegion = await openFilters(page);
+  const filtersRegion = await addFilterForField(page, integerFieldId);
 
   const valueInput = filtersRegion.getByLabel("Value");
   for (const value of ["9007199254740993", "1.0000000000000001"]) {
@@ -2103,32 +2140,32 @@ test("UF-C3.1 UF-C3.2: an added filter row applies only when complete; the list,
     });
   });
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const strip = page.getByRole("group", { name: "Status" });
-  await expect(strip.getByRole("button", { name: /^All\s*29$/ })).toBeVisible();
+  const bar = filterBar(page);
+  const statusDialog = await openFilterChip(page, "Status");
+  await expect(
+    statusDialog.getByRole("checkbox", { name: /^In service/ }),
+  ).toBeVisible();
+  await expect(statusDialog.getByText("29", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
   const recordReadsBefore = api.recordQueryRequests.length;
   const countReadsBefore = countRequests.length;
 
-  const filtersRegion = await openFilters(page);
-  await filtersRegion.getByRole("button", { name: "Add filter" }).click();
-  await expect(
-    filtersRegion.getByRole("combobox", { name: "Field", exact: true }),
-  ).toBeFocused();
+  const filtersRegion = await addFilterForField(page, nameFieldId);
   await expect(
     filtersRegion.getByText("Not applied yet: choose a value.", {
       exact: true,
     }),
   ).toBeVisible();
-  // No early error, no banner, no chip: the list keeps its last result.
+  // No early error, no banner, no active chip: the list keeps its last result.
   // (The page's route announcer is an empty alert.)
   await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(
     0,
   );
-  await expect(page.getByRole("group", { name: "Active filters" })).toHaveCount(
-    0,
-  );
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(0);
   await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
-  await expect(strip.getByRole("button", { name: /^All\s*29$/ })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Export", exact: true }),
   ).toBeEnabled();
@@ -2139,8 +2176,8 @@ test("UF-C3.1 UF-C3.2: an added filter row applies only when complete; the list,
     .getByRole("textbox", { name: "Value", exact: true })
     .fill("pump");
   await expect(
-    page.getByRole("group", { name: "Active filters" }),
-  ).toContainText("Equipment name: is pump");
+    bar.getByRole("button", { name: "Equipment name: is pump" }),
+  ).toBeVisible();
   await expect(
     filtersRegion.getByText("Not applied yet: choose a value."),
   ).toHaveCount(0);
@@ -2163,10 +2200,10 @@ test("UF-C3.1 UF-C3.2: an added filter row applies only when complete; the list,
 });
 
 for (const viewport of [
-  { name: "popover", width: 1440, height: 900 },
-  { name: "bottom sheet", width: 390, height: 844 },
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
 ] as const) {
-  test(`UF-C3.3: Save view with an unfinished row sends nothing and names the row in the Filters ${viewport.name}`, async ({
+  test(`closing an empty new filter removes it with no write on ${viewport.name}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -2174,25 +2211,15 @@ for (const viewport of [
     await page.goto(
       `/openview?section=views&module=${moduleId}&view=${viewId}`,
     );
-    await addFilterForField(page, statusFieldId);
+    const filtersRegion = await addFilterForField(page, statusFieldId);
     await page.keyboard.press("Escape");
-    const filtersRegion = page.getByRole("dialog", { name: "Filters" });
     await expect(filtersRegion).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Save view", exact: true }).click();
-
-    await expect(filtersRegion).toBeVisible();
     await expect(
-      filtersRegion.getByText("Choose a value or remove this condition.", {
-        exact: true,
-      }),
+      filterBar(page).getByRole("button", { name: "Status: any" }),
     ).toBeVisible();
     await expect(
-      filtersRegion.getByText("Not applied yet: choose a value."),
+      filterBar(page).getByRole("button", { name: /^Remove filter: / }),
     ).toHaveCount(0);
-    await expect(
-      filtersRegion.getByRole("combobox", { name: "Value", exact: true }),
-    ).toBeFocused();
     expect(
       api.requests.filter((request) => !request.startsWith("GET ")),
     ).toEqual([]);
@@ -2205,8 +2232,7 @@ test("UF-C3.4: an unsafe number keeps its error under the field and the list kee
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
-  await addFilterForField(page, integerFieldId);
-  const filtersRegion = await openFilters(page);
+  const filtersRegion = await addFilterForField(page, integerFieldId);
   const recordReadsBefore = api.recordQueryRequests.length;
 
   await filtersRegion.getByLabel("Value").fill("9007199254740993");
@@ -2739,13 +2765,12 @@ async function chooseQuickChipAs(page: Page, viewer?: keyof typeof viewers) {
   if (viewer) await viewAs(page, viewer);
   await routeQuickFilterCounts(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const strip = page.getByRole("group", { name: "Status" });
-  await strip.getByRole("button", { name: /^In service\s*29$/ }).click();
+  await chooseStatusChoice(page, "In service");
   await expect(
-    strip.getByRole("button", { name: /^In service/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+    filterBar(page).getByRole("button", { name: "Status: In service" }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/[?&]changes=/);
-  return { api, strip };
+  return { api };
 }
 
 const viewWrites = (requests: readonly string[]) =>
@@ -2792,10 +2817,8 @@ test("UF-C1.2: after leaving, browser Back brings a writer's quick chip back wit
 
   await expect(page).toHaveURL(new RegExp(`module=${moduleId}.*[?&]changes=`));
   await expect(
-    page
-      .getByRole("group", { name: "Status" })
-      .getByRole("button", { name: /^In service/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+    filterBar(page).getByRole("button", { name: "Status: In service" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "More view actions" }).click();
   await expect(
     page.getByRole("menuitem", { name: "Copy link", exact: true }),
@@ -2860,10 +2883,7 @@ test("UF-C1.5: on a changed view, a sidebar click keeps a writer's record edit a
   await installRecordCommands(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   // A writer's changed view: the guard leaves at once for a non-manager.
-  await page
-    .getByRole("group", { name: "Status" })
-    .getByRole("button", { name: /^In service\s*29$/ })
-    .click();
+  await chooseStatusChoice(page, "In service");
   await expect(page).toHaveURL(/[?&]changes=/);
   await page.getByRole("button", { name: "Centrifugal pump 04" }).click();
   const details = await openedSheet(
@@ -3685,11 +3705,12 @@ test("the quick filter narrows the view by the first choice field with counts th
   await page.goto(
     "/openview?section=views&module=" + moduleId + "&view=" + viewId,
   );
-  const strip = page.getByRole("group", { name: "Status" });
-  await expect(
-    strip.getByRole("button", { name: /^All\s*30$/ }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await strip.getByRole("button", { name: /^Inspection due\s*10$/ }).click();
+  const bar = filterBar(page);
+  const statusDialog = await openFilterChip(page, "Status");
+  await expect(statusDialog.getByText("20", { exact: true })).toBeVisible();
+  await expect(statusDialog.getByText("10", { exact: true })).toBeVisible();
+  await statusDialog.getByRole("checkbox", { name: /^Inspection due/ }).check();
+  await page.keyboard.press("Escape");
   await expect
     .poll(() =>
       api.recordQueryRequests.some(({ definition }) =>
@@ -3702,13 +3723,13 @@ test("the quick filter narrows the view by the first choice field with counts th
       ),
     )
     .toBe(true);
-  // The choice is the strip's, not a chip, and its counts stay put.
-  await expect(page.getByRole("group", { name: "Active filters" })).toHaveCount(
-    0,
-  );
+  // The choice shows on its pinned blue chip, and counts ignore its own choice.
+  await expect(
+    bar.getByRole("button", { name: "Status: Inspection due" }),
+  ).toBeVisible();
   expect(countRequests.at(-1)?.definition.filters).toEqual([]);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
-  await strip.getByRole("button", { name: /^All\s*30$/ }).click();
+  await bar.getByRole("button", { name: "Remove filter: Status" }).click();
   await expect(page.getByText("Unsaved changes")).toHaveCount(0);
 });
 
@@ -3772,16 +3793,10 @@ test("Views exposes its filter, column, and layout editors on demand", async ({
   );
   expect(api.saved().revision).toBe(initialRevision);
 
-  const filtersRegion = await openFilters(page);
-
-  await filtersRegion.getByRole("button", { name: "Add filter" }).click();
+  const filtersRegion = await openFilterChip(page, "Status");
   await filtersRegion
-    .getByRole("combobox", { name: "Field", exact: true })
-    .selectOption(statusFieldId);
-  await filtersRegion
-    .getByRole("combobox", { name: "Condition" })
-    .selectOption("eq");
-  await filtersRegion.getByLabel("Value").selectOption(inspectionDueChoiceId);
+    .getByRole("checkbox", { name: /^Inspection due/ })
+    .check();
   await expect
     .poll(() =>
       api.recordQueryRequests.some(({ definition }) =>
@@ -3794,13 +3809,10 @@ test("Views exposes its filter, column, and layout editors on demand", async ({
       ),
     )
     .toBe(true);
-  await expect(
-    page.getByRole("group", { name: "Active filters" }),
-  ).toContainText("Status: is Inspection due");
-  await expect(
-    page.getByRole("button", { name: "Filters", exact: true }),
-  ).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
+  await expect(
+    filterBar(page).getByRole("button", { name: "Status: Inspection due" }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Columns", exact: true }).click();
   await expect(columnsDialog).toBeVisible();
@@ -4985,6 +4997,7 @@ test("Views show authorized labels while filters keep stable choice and eligible
 }) => {
   const choiceId = "00000000-0000-4000-8000-000000000031";
   const eligibleUserId = "00000000-0000-4000-8000-000000000032";
+  const secondEligibleUserId = "00000000-0000-4000-8000-000000000035";
   const unavailableUserId = "00000000-0000-4000-8000-000000000033";
   const userFieldId = "00000000-0000-4000-8000-000000000034";
   const label = "Awaiting review";
@@ -5067,6 +5080,7 @@ test("Views show authorized labels while filters keep stable choice and eligible
   let assignableUsersPath: string | null = null;
   let assignableUsersRequests = 0;
   let eligibleUserAvailable = true;
+  let assignableUsersHasMore = false;
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (
@@ -5078,23 +5092,37 @@ test("Views show authorized labels while filters keep stable choice and eligible
   await page.route(
     "**/api/modules/" + moduleId + "/assignable-users**",
     async (route) => {
-      assignableUsersPath = new URL(route.request().url()).pathname;
+      const requestUrl = new URL(route.request().url());
+      assignableUsersPath = requestUrl.pathname;
+      const search = (requestUrl.searchParams.get("search") ?? "")
+        .trim()
+        .toLowerCase();
+      const people = eligibleUserAvailable
+        ? [
+            {
+              id: eligibleUserId,
+              display_name: "Alex Reader",
+              username: "alex.reader",
+            },
+            {
+              id: secondEligibleUserId,
+              display_name: "Sam Writer",
+              username: "sam.writer",
+            },
+          ]
+        : [];
+      const matched = search
+        ? people.filter(
+            (person) =>
+              person.display_name.toLowerCase().includes(search) ||
+              person.username.toLowerCase().includes(search),
+          )
+        : people;
       return route.fulfill({
         headers: { "cache-control": "private, no-store" },
         contentType: "application/json",
         body: JSON.stringify(
-          pageOf(
-            eligibleUserAvailable
-              ? [
-                  {
-                    id: eligibleUserId,
-                    display_name: "Alex Reader",
-                    username: "alex.reader",
-                  },
-                ]
-              : [],
-            { limit: 100 },
-          ),
+          pageOf(matched, { limit: 100, hasMore: assignableUsersHasMore }),
         ),
       });
     },
@@ -5175,15 +5203,11 @@ test("Views show authorized labels while filters keep stable choice and eligible
     0,
   );
 
-  const filters = await openFilters(page);
-  await filters.getByRole("button", { name: "Add filter" }).click();
-  const filterFields = filters.getByRole("combobox", {
-    name: "Field",
-    exact: true,
+  const statusDialog = await openFilterChip(page, "Status");
+  const choiceCheckbox = statusDialog.getByRole("checkbox", {
+    name: new RegExp(`^${label}`),
   });
-  await filterFields.nth(0).selectOption(statusFieldId);
-  const choiceValue = filters.getByLabel("Value", { exact: true }).nth(0);
-  await expect(choiceValue.getByRole("option", { name: label })).toBeAttached();
+  await expect(choiceCheckbox).toBeVisible();
   const choiceRequest = page.waitForRequest((request) => {
     const url = new URL(request.url());
     if (url.pathname !== "/api/records/query" || request.method() !== "POST")
@@ -5194,7 +5218,7 @@ test("Views show authorized labels while filters keep stable choice and eligible
         filter.field_id === statusFieldId && filter.value === choiceId,
     );
   });
-  await choiceValue.selectOption(choiceId);
+  await choiceCheckbox.check();
   const choiceQuery = await choiceRequest;
   expect(
     (choiceQuery.postDataJSON() as { definition: QueryDefinition }).definition
@@ -5205,25 +5229,31 @@ test("Views show authorized labels while filters keep stable choice and eligible
     operator: "eq",
     value: choiceId,
   });
+  await page.keyboard.press("Escape");
 
-  await filters.getByRole("button", { name: "Add filter" }).click();
-  await filterFields.nth(1).selectOption(userFieldId);
+  const bar = filterBar(page);
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Assignee", exact: true }).click();
+  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  // N6-a: user fields now offer membership ("is one of" / in).
   await expect(
-    filters
+    userDialog
       .getByLabel("Condition", { exact: true })
-      .nth(1)
       .getByRole("option", { name: "is one of", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect.poll(() => assignableUsersRequests).toBeGreaterThan(0);
   expect(assignableUsersPath).toBe(
     "/api/modules/" + moduleId + "/assignable-users",
   );
-  const userValue = filters.getByLabel("Value", { exact: true }).nth(1);
+  const alexCheckbox = userDialog.getByRole("checkbox", {
+    name: "Alex Reader",
+  });
+  const samCheckbox = userDialog.getByRole("checkbox", {
+    name: "Sam Writer",
+  });
+  await expect(alexCheckbox).toBeVisible();
   await expect(
-    userValue.getByRole("option", { name: "Alex Reader" }),
-  ).toBeAttached();
-  await expect(
-    userValue.getByRole("option", { name: unavailableUserId }),
+    userDialog.getByRole("checkbox", { name: unavailableUserId }),
   ).toHaveCount(0);
   const userRequest = page.waitForRequest((request) => {
     const url = new URL(request.url());
@@ -5235,7 +5265,7 @@ test("Views show authorized labels while filters keep stable choice and eligible
         filter.field_id === userFieldId && filter.value === eligibleUserId,
     );
   });
-  await userValue.selectOption(eligibleUserId);
+  await alexCheckbox.check();
   const userQuery = await userRequest;
   expect(
     (userQuery.postDataJSON() as { definition: QueryDefinition }).definition
@@ -5246,12 +5276,77 @@ test("Views show authorized labels while filters keep stable choice and eligible
     operator: "eq",
     value: eligibleUserId,
   });
+  // Searching people must keep already-chosen Alex Reader visible and checked,
+  // and must never mark Alex unavailable while a search is active.
+  const searchPeople = userDialog.getByRole("searchbox", {
+    name: "Search people",
+  });
+  const searchSam = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+      url.searchParams.get("search") === "Sam"
+    );
+  });
+  await searchPeople.fill("Sam");
+  await searchSam;
+  await expect(samCheckbox).toBeVisible();
+  await expect(alexCheckbox).toBeVisible();
+  await expect(alexCheckbox).toBeChecked();
+  await expect(userDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  // Selecting a second person upgrades the user filter to membership (in).
+  const multiUserRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    if (url.pathname !== "/api/records/query" || request.method() !== "POST")
+      return false;
+    const body = request.postDataJSON() as { definition: QueryDefinition };
+    return body.definition.filters.some(
+      (filter) =>
+        filter.field_id === userFieldId &&
+        filter.operator === "in" &&
+        Array.isArray(filter.value) &&
+        filter.value.length === 2,
+    );
+  });
+  await samCheckbox.check();
+  const multiUserQuery = await multiUserRequest;
+  expect(
+    (multiUserQuery.postDataJSON() as { definition: QueryDefinition })
+      .definition.filters,
+  ).toContainEqual({
+    field_id: userFieldId,
+    expected_type: "user",
+    operator: "in",
+    value: [eligibleUserId, secondEligibleUserId],
+  });
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Alex Reader, Sam Writer" }),
+  ).toBeVisible();
+  await searchPeople.fill("");
+  await expect(samCheckbox).toBeVisible();
+  await samCheckbox.uncheck();
   await expect(page.getByText(eligibleUserId, { exact: true })).toHaveCount(0);
   await expect(page.getByText(unavailableUserId, { exact: true })).toHaveCount(
     0,
   );
-  const readsBeforeEligibilityChange = recordQueryCount;
+  // Incomplete paginated list must not mark the chosen person unavailable.
+  assignableUsersHasMore = true;
   eligibleUserAvailable = false;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "group_access",
+    module_id: moduleId,
+  });
+  await expect(
+    userDialog.getByText(
+      "Showing the first 100 people. Search to narrow the list.",
+    ),
+  ).toBeVisible();
+  await expect(userDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  // Complete empty list after revocation reports the unavailable person plainly.
+  const readsBeforeEligibilityChange = recordQueryCount;
+  assignableUsersHasMore = false;
   await sendOpenViewEvent(page, "invalidate", {
     entity: "group_access",
     module_id: moduleId,
@@ -5266,10 +5361,8 @@ test("Views show authorized labels while filters keep stable choice and eligible
     eligibleRecord.getByText("Alex Reader", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    userValue.getByRole("option", {
-      name: "Selected person is not in the current results",
-    }),
-  ).toBeAttached();
+    userDialog.getByText("One selected person is unavailable."),
+  ).toBeVisible();
 });
 
 async function installRecordCommands(page: Page) {
@@ -5929,10 +6022,7 @@ test("UF-C6.2: a created record that the filters hide is not listed; the status 
   await routeQuickFilterCounts(page);
   const { matchReads } = await installCreatedRecord(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await page
-    .getByRole("group", { name: "Status" })
-    .getByRole("button", { name: /^In service\s*29$/ })
-    .click();
+  await chooseStatusChoice(page, "In service");
   await expect(page).toHaveURL(/[?&]changes=/);
 
   await createRecord(page);
@@ -6100,22 +6190,22 @@ for (const viewport of [
       });
       await expect(metaText).toBeVisible();
       if (scene.name === "filters hide it") {
-        await page
-          .getByRole("group", { name: "Status" })
-          .getByRole("button", { name: /^In service\s*29$/ })
-          .click();
+        await chooseStatusChoice(page, "In service");
         await expect(page).toHaveURL(/[?&]changes=/);
       }
-      const filters = page.getByRole("button", {
-        name: "Filters",
+      const filters = filterBar(page).getByRole("button", {
+        name: "Filter",
         exact: true,
       });
+      const title = page.getByRole("heading", { level: 1 });
+      const belowTitle = async () =>
+        (await box(filters)).y - (await box(title)).y;
       // Measure at rest: a page status ("Refreshing records…") sits beside
       // the meta text for a moment after a filter.
       await expect(metaLine(page).getByRole("status").last()).toHaveText("", {
         useInnerText: true,
       });
-      const before = (await box(filters)).y;
+      const before = await belowTitle();
 
       await createRecord(page);
       await page.keyboard.press("Escape");
@@ -6152,7 +6242,7 @@ for (const viewport of [
       expect(size.textHeight, "status text height").toBeLessThanOrEqual(
         size.boxHeight,
       );
-      expect((await box(filters)).y).toBe(before);
+      expect(await belowTitle()).toBe(before);
       // The count stays in the Records tab; the grouped view has none.
       if (scene.name !== "grouped view")
         await expect(page.getByLabel("Equipment page")).toContainText("30");
@@ -6229,24 +6319,24 @@ for (const viewport of [
       await page.goto(
         `/openview?section=views&module=${moduleId}&view=${viewId}`,
       );
-      await page
-        .getByRole("group", { name: "Status" })
-        .getByRole("button", { name: /^In service\s*29$/ })
-        .click();
+      await chooseStatusChoice(page, "In service");
       const badge = metaLine(page).getByText("Unsaved changes", {
         exact: true,
       });
       await expect(badge).toBeVisible();
-      const filters = page.getByRole("button", {
-        name: "Filters",
+      const filters = filterBar(page).getByRole("button", {
+        name: "Filter",
         exact: true,
       });
+      const title = page.getByRole("heading", { level: 1 });
+      const belowTitle = async () =>
+        (await box(filters)).y - (await box(title)).y;
       // Measure at rest: a page status ("Refreshing records…") sits beside
       // the meta text for a moment after a filter.
       await expect(metaLine(page).getByRole("status").last()).toHaveText("", {
         useInnerText: true,
       });
-      const before = (await box(filters)).y;
+      const before = await belowTitle();
 
       await createRecord(page);
       await page.keyboard.press("Escape");
@@ -6270,7 +6360,7 @@ for (const viewport of [
           exact: true,
         }),
       ).toBeVisible();
-      expect((await box(filters)).y).toBe(before);
+      expect(await belowTitle()).toBe(before);
 
       // The next action ends the status; the badge returns with the meta.
       await page
@@ -6311,10 +6401,9 @@ test("UF-C6.1 UF-C6.2: one status region on the meta line announces Refreshing r
   await expect(regions).toHaveCount(1);
 
   hold = true;
-  await page
-    .getByRole("group", { name: "Status" })
-    .getByRole("button", { name: /^In service\s*29$/ })
-    .click();
+  const statusDialog = await openFilterChip(page, "Status");
+  await statusDialog.getByRole("checkbox", { name: /^In service/ }).check();
+  await page.keyboard.press("Escape");
   await expect(regions).toHaveText("Refreshing records…");
   // Mark this element: the next status must come from the same node.
   await regions.evaluate((element) =>
@@ -6415,20 +6504,31 @@ test("UF-C9.3: a saved view that holds empty keeps its operator, reads it apart 
   ];
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
 
-  const chips = page.getByRole("group", { name: "Active filters" });
-  await expect(chips).toContainText("Equipment name: is empty (exact)");
-  await expect(chips).toContainText("Measurement: is not empty");
-  await expect(chips).not.toContainText("Measurement: is not empty (exact)");
-  const filtersRegion = await openFilters(page);
-  const conditions = filtersRegion.getByRole("combobox", {
+  const bar = filterBar(page);
+  await expect(
+    bar.getByRole("button", { name: "Equipment name: is empty (exact)" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Measurement: is not empty" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Measurement: is not empty (exact)" }),
+  ).toHaveCount(0);
+  const nameFilter = await openFilterChip(page, "Equipment name");
+  const nameCondition = nameFilter.getByRole("combobox", {
     name: "Condition",
   });
-  await expect(conditions.nth(0)).toHaveValue("empty");
-  await expect(conditions.nth(0).locator("option:checked")).toHaveText(
+  await expect(nameCondition).toHaveValue("empty");
+  await expect(nameCondition.locator("option:checked")).toHaveText(
     "is empty (exact)",
   );
-  await expect(conditions.nth(1)).toHaveValue("not_empty");
-  await expect(conditions.nth(1).locator("option:checked")).toHaveText(
+  await page.keyboard.press("Escape");
+  const numberFilter = await openFilterChip(page, "Measurement");
+  const numberCondition = numberFilter.getByRole("combobox", {
+    name: "Condition",
+  });
+  await expect(numberCondition).toHaveValue("not_empty");
+  await expect(numberCondition.locator("option:checked")).toHaveText(
     "is not empty",
   );
   // The same records as before: the read still sends the stored operators.
@@ -7351,6 +7451,8 @@ test.describe("export journeys", () => {
     ).toHaveValue(viewId);
     const register = page.getByText("Equipment register", { exact: true });
     await expect(register).toHaveCount(1);
+    // N6: choice counts read while the choice filter menu is open under `and`.
+    await openFilterChip(page, "Status");
     api.views.denyRecordQueries();
     const counted = page.waitForResponse(
       (response) =>
@@ -7686,3 +7788,982 @@ for (const viewport of [
     }
   });
 }
+
+test("filter row keeps Status visible under or, toggles and/or in one click, shows counts only under and, and drops empty new filters on close", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  await routeQuickFilterCounts(page);
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = page.getByRole("region", { name: "Search Equipment controls" });
+  const statusChip = bar.getByRole("button", { name: /^Status:/ });
+
+  // Zero active filters: no joiner, no Status pills, no Filters panel button.
+  await expect(statusChip).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Filters", exact: true }),
+  ).toHaveCount(0);
+  await expect(bar.getByRole("group", { name: "Status" })).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+
+  // Opening + Filter and closing an empty new filter removes it cleanly.
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Equipment name", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Equipment name filter" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", { name: /^Equipment name:/ }),
+  ).toHaveCount(0);
+
+  // Choose one Status value: blue active chip with its own remove button, still no joiner.
+  await statusChip.click();
+  const statusDialog = page.getByRole("dialog", { name: "Status filter" });
+  await expect(statusDialog.getByText("29", { exact: true })).toBeVisible();
+  await statusDialog.getByRole("checkbox", { name: /^In service/ }).check();
+  await page.keyboard.press("Escape");
+  const activeStatus = bar.getByRole("button", { name: "Status: In service" });
+  await expect(activeStatus).toBeVisible();
+  await expect(activeStatus).toHaveClass(/bg-action-tint/);
+  await expect(
+    bar.getByRole("button", { name: "Remove filter: Status" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+
+  // Add a second active filter: "and" appears between them; one click switches to "or".
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Equipment name", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Equipment name filter" })
+    .getByRole("textbox", { name: "Value" })
+    .fill("pump");
+  await page.keyboard.press("Escape");
+  const joiner = bar.getByRole("button", {
+    name: "Filters are joined by and. Change to or",
+  });
+  await expect(joiner).toHaveText("and");
+  await joiner.click();
+  await expect(
+    bar.getByRole("button", {
+      name: "Filters are joined by or. Change to and",
+    }),
+  ).toHaveText("or");
+  // Status stays visible under "or" and hides choice counts because they would be wrong.
+  await expect(activeStatus).toBeVisible();
+  await activeStatus.click();
+  await expect(statusDialog.getByText("29", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => api.recordQueryRequests.at(-1)?.definition.logic)
+    .toBe("or");
+});
+
+test("module without a choice field shows no pinned choice filter", async ({
+  page,
+}) => {
+  await installViewsApi(page, { disableInitialSearch: true });
+  await page.route(`**/api/views/data-sources/${moduleId}/fields*`, (route) =>
+    route.fulfill({
+      json: pageOf(
+        [
+          wireField({
+            id: nameFieldId,
+            module_id: moduleId,
+            name: "Equipment name",
+            type: "text",
+            required: true,
+            position: 0,
+          }),
+          wireField({
+            id: numberFieldId,
+            module_id: moduleId,
+            name: "Measurement",
+            type: "number",
+            position: 1,
+          }),
+        ],
+        { limit: 100 },
+      ),
+    }),
+  );
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = page.getByRole("region", { name: "Search Equipment controls" });
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^Status:/ })).toHaveCount(0);
+});
+
+test("every field type condition can be chosen, saved, and reopened from its filter chip menu", async ({
+  page,
+}) => {
+  const booleanFieldId = "00000000-0000-4000-8000-000000000097";
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  await page.route(`**/api/views/data-sources/${moduleId}/fields*`, (route) =>
+    route.fulfill({
+      json: pageOf(
+        [
+          wireField({
+            id: nameFieldId,
+            module_id: moduleId,
+            name: "Equipment name",
+            type: "text",
+            required: true,
+            position: 0,
+          }),
+          wireField({
+            id: statusFieldId,
+            module_id: moduleId,
+            name: "Status",
+            type: "select",
+            position: 1,
+            config: {
+              options: [
+                { id: inServiceChoiceId, label: "In service" },
+                { id: inspectionDueChoiceId, label: "Inspection due" },
+              ],
+            },
+          }),
+          wireField({
+            id: numberFieldId,
+            module_id: moduleId,
+            name: "Measurement",
+            type: "number",
+            position: 2,
+          }),
+          wireField({
+            id: timelineStartFieldId,
+            module_id: moduleId,
+            name: "Start date",
+            type: "date",
+            position: 3,
+          }),
+          wireField({
+            id: booleanFieldId,
+            module_id: moduleId,
+            name: "Calibrated",
+            type: "boolean",
+            position: 4,
+          }),
+        ],
+        { limit: 100 },
+      ),
+    }),
+  );
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = page.getByRole("region", { name: "Search Equipment controls" });
+
+  // Text: suffix condition.
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Equipment name", exact: true })
+    .click();
+  const textDialog = page.getByRole("dialog", {
+    name: "Equipment name filter",
+  });
+  await expect(
+    textDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
+  ).toHaveText([
+    "is",
+    "is not",
+    "is empty",
+    "is not empty",
+    "contains",
+    "starts with",
+    "ends with",
+  ]);
+  await textDialog
+    .getByRole("combobox", { name: "Condition" })
+    .selectOption("suffix");
+  await textDialog.getByRole("textbox", { name: "Value" }).fill("04");
+  await page.keyboard.press("Escape");
+
+  // Select: is not condition.
+  await bar.getByRole("button", { name: /^Status:/ }).click();
+  const statusDialog = page.getByRole("dialog", { name: "Status filter" });
+  await expect(
+    statusDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
+  ).toHaveText([
+    "is",
+    "is not",
+    "is empty",
+    "is not empty",
+    "contains",
+    "is one of",
+  ]);
+  await statusDialog
+    .getByRole("combobox", { name: "Condition" })
+    .selectOption("neq");
+  await statusDialog
+    .getByRole("combobox", { name: "Value" })
+    .selectOption(inspectionDueChoiceId);
+  await page.keyboard.press("Escape");
+
+  // Number: greater than or equal condition.
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Measurement", exact: true })
+    .click();
+  const numberDialog = page.getByRole("dialog", { name: "Measurement filter" });
+  await expect(
+    numberDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
+  ).toHaveText([
+    "is",
+    "is not",
+    "is empty",
+    "is not empty",
+    "is before / less than",
+    "is on or before / at most",
+    "is after / greater than",
+    "is on or after / at least",
+  ]);
+  await numberDialog
+    .getByRole("combobox", { name: "Condition" })
+    .selectOption("gte");
+  await numberDialog.getByRole("spinbutton", { name: "Value" }).fill("10");
+  await page.keyboard.press("Escape");
+
+  // Date: on or before condition.
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Start date", exact: true }).click();
+  const dateDialog = page.getByRole("dialog", { name: "Start date filter" });
+  await dateDialog
+    .getByRole("combobox", { name: "Condition" })
+    .selectOption("lte");
+  await dateDialog.getByLabel("Value").fill("2026-10-01");
+  await page.keyboard.press("Escape");
+
+  // Boolean: is True condition.
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Calibrated", exact: true }).click();
+  const boolDialog = page.getByRole("dialog", { name: "Calibrated filter" });
+  await boolDialog
+    .getByRole("combobox", { name: "Value" })
+    .selectOption("true");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect.poll(() => api.saved().definition.filters.length).toBe(5);
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Status: is not Inspection due" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Equipment name: ends with 04" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", {
+      name: "Measurement: is on or after / at least 10",
+    }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", {
+      name: "Start date: is on or before / at most 2026-10-01",
+    }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Calibrated: is True" }),
+  ).toBeVisible();
+});
+
+test("deleted records filter is added from the Filter menu and never joins and/or", async ({
+  page,
+}) => {
+  await installViewsApi(page, { disableInitialSearch: true });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = page.getByRole("region", { name: "Search Equipment controls" });
+
+  await bar.getByRole("button", { name: /^Status:/ }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter" })
+    .getByRole("checkbox", { name: /^In service/ })
+    .check();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Show deleted records", exact: true })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: "Deleted records: Shown" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("menuitemradio", { name: "Show only deleted records" })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: "Deleted records: Only" }),
+  ).toBeVisible();
+  await bar
+    .getByRole("button", { name: "Remove filter: Deleted records" })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: /^Deleted records:/ }),
+  ).toHaveCount(0);
+});
+
+test("saved view with ten filters including two on Status shows and operates all ten", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "neq",
+      value: inspectionDueChoiceId,
+    },
+    {
+      field_id: nameFieldId,
+      expected_type: "text",
+      operator: "contains",
+      value: "pump",
+    },
+    {
+      field_id: serialFieldId,
+      expected_type: "text",
+      operator: "prefix",
+      value: "SN",
+    },
+    {
+      field_id: unselectedQueryFieldId,
+      expected_type: "text",
+      operator: "blank",
+      value: null,
+    },
+    {
+      field_id: timelineStartFieldId,
+      expected_type: "date",
+      operator: "gte",
+      value: "2026-01-01",
+    },
+    {
+      field_id: timelineEndFieldId,
+      expected_type: "date",
+      operator: "lte",
+      value: "2026-12-31",
+    },
+    {
+      field_id: numberFieldId,
+      expected_type: "number",
+      operator: "gt",
+      value: 1,
+    },
+    {
+      field_id: integerFieldId,
+      expected_type: "int",
+      operator: "lt",
+      value: 99,
+    },
+    {
+      field_id: timelineProgressFieldId,
+      expected_type: "decimal",
+      operator: "not_blank",
+      value: null,
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = page.getByRole("region", { name: "Search Equipment controls" });
+
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(10);
+  await expect(
+    bar.getByRole("button", { name: "Status: In service" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Status: is not Inspection due" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(9);
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Equipment name" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("menuitem", { name: "Show deleted records" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await bar
+    .getByRole("button", { name: "Remove filter: Status" })
+    .nth(1)
+    .click();
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(9);
+});
+
+test("filter row wraps cleanly at 390px with 44px targets and no horizontal overflow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+    {
+      field_id: nameFieldId,
+      expected_type: "text",
+      operator: "contains",
+      value: "pump",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = page.getByRole("region", { name: "Search Equipment controls" });
+
+  for (const control of [
+    bar.getByRole("searchbox", { name: "Search Equipment" }),
+    bar.getByRole("button", { name: "Status: In service" }),
+    bar.getByRole("button", { name: "Remove filter: Status" }),
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+    bar.getByRole("button", { name: "Filter", exact: true }),
+    bar.getByRole("combobox", { name: "Sort" }),
+  ]) {
+    await expect(control).toBeVisible();
+    const rect = await control.boundingBox();
+    expect(rect?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("choice field contains condition uses the choice list, saves, and reopens", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+
+  const statusDialog = await openFilterChip(page, "Status");
+  await statusDialog
+    .getByRole("combobox", { name: "Condition" })
+    .selectOption("contains");
+  const value = statusDialog.getByRole("combobox", { name: "Value" });
+  await expect(value).toBeVisible();
+  await value.selectOption(inspectionDueChoiceId);
+  await page.keyboard.press("Escape");
+  await expect(statusDialog).toBeHidden();
+
+  await expect(
+    bar.getByRole("button", { name: "Status: contains Inspection due" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect
+    .poll(() => api.saved().definition.filters)
+    .toEqual([
+      {
+        field_id: statusFieldId,
+        expected_type: "select",
+        operator: "contains",
+        value: inspectionDueChoiceId,
+      },
+    ]);
+
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Status: contains Inspection due" }),
+  ).toBeVisible();
+  const reopened = await openFilterChip(page, "Status");
+  await expect(
+    reopened.getByRole("combobox", { name: "Condition" }),
+  ).toHaveValue("contains");
+  await expect(reopened.getByRole("combobox", { name: "Value" })).toHaveValue(
+    inspectionDueChoiceId,
+  );
+  await expect(
+    reopened.getByRole("combobox", { name: "Value" }).locator("option:checked"),
+  ).toHaveText("Inspection due");
+});
+
+test("ten filters on other fields disable the pinned choice filter with a plain reason", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: nameFieldId,
+      expected_type: "text",
+      operator: "contains",
+      value: "pump",
+    },
+    {
+      field_id: serialFieldId,
+      expected_type: "text",
+      operator: "prefix",
+      value: "SN",
+    },
+    {
+      field_id: unselectedQueryFieldId,
+      expected_type: "text",
+      operator: "blank",
+      value: null,
+    },
+    {
+      field_id: timelineStartFieldId,
+      expected_type: "date",
+      operator: "gte",
+      value: "2026-01-01",
+    },
+    {
+      field_id: timelineEndFieldId,
+      expected_type: "date",
+      operator: "lte",
+      value: "2026-12-31",
+    },
+    {
+      field_id: numberFieldId,
+      expected_type: "number",
+      operator: "gt",
+      value: 1,
+    },
+    {
+      field_id: integerFieldId,
+      expected_type: "int",
+      operator: "lt",
+      value: 99,
+    },
+    {
+      field_id: timelineProgressFieldId,
+      expected_type: "decimal",
+      operator: "not_blank",
+      value: null,
+    },
+    {
+      field_id: calendarDateFieldId,
+      expected_type: "datetime",
+      operator: "eq",
+      value: "2026-06-01T18:30:00.000Z",
+    },
+    {
+      field_id: timelineDeadlineFieldId,
+      expected_type: "date",
+      operator: "neq",
+      value: "2026-07-01",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const statusChip = bar.getByRole("button", { name: "Status: any" });
+  const reason = "A view can hold 10 filters. Remove one first.";
+
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(10);
+  await expect(statusChip).toBeDisabled();
+  await expect(bar.getByText(reason, { exact: true })).toBeVisible();
+  await expect(statusChip).toHaveAccessibleDescription(reason);
+
+  await bar
+    .getByRole("button", { name: "Remove filter: Equipment name" })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter: / }),
+  ).toHaveCount(9);
+  await expect(statusChip).toBeEnabled();
+  await expect(bar.getByText(reason, { exact: true })).toHaveCount(0);
+});
+
+test("user filter keeps searched names across searches, clear, and reload when more than 100 people exist", async ({
+  page,
+}) => {
+  const userFieldId = "00000000-0000-4000-8000-000000000084";
+  const zaraId = "00000000-0000-4000-8000-000000000101";
+  const benId = "00000000-0000-4000-8000-000000000102";
+  const firstPage = Array.from({ length: 100 }, (_, index) => {
+    const number = String(index + 1).padStart(3, "0");
+    return {
+      id: `00000000-0000-4000-8000-000000001${number}`,
+      display_name: `Member ${number}`,
+      username: `member.${number}`,
+    };
+  });
+  const allPeople = [
+    ...firstPage,
+    { id: zaraId, display_name: "Zara Field", username: "zara.field" },
+    { id: benId, display_name: "Ben Local", username: "ben.local" },
+  ];
+  await installViewsApi(page, { disableInitialSearch: true });
+  const view = baseView();
+  view.definition = {
+    ...view.definition,
+    columns: [
+      { field_id: nameFieldId, expected_type: "text" },
+      { field_id: userFieldId, expected_type: "user" },
+    ],
+    filters: [],
+    search: null,
+    search_fields: [],
+  };
+  view.presentation = {
+    ...view.presentation,
+    column_field_ids: [nameFieldId, userFieldId],
+    primary_field_id: nameFieldId,
+    secondary_field_id: userFieldId,
+  };
+  await page.route("**/api/views**", async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (
+      request.method() === "GET" &&
+      pathname === "/api/views/data-sources/" + moduleId + "/fields"
+    ) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(
+          pageOf(
+            [
+              wireField({
+                id: nameFieldId,
+                module_id: moduleId,
+                name: "Equipment name",
+                type: "text",
+                required: true,
+                position: 0,
+              }),
+              wireField({
+                id: userFieldId,
+                module_id: moduleId,
+                name: "Assignee",
+                type: "user",
+                position: 1,
+              }),
+            ],
+            { limit: 100 },
+          ),
+        ),
+      });
+    }
+    if (request.method() === "GET" && pathname === "/api/views")
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([view], { limit: 100 })),
+      });
+    if (request.method() === "GET" && pathname === "/api/views/" + viewId)
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(view),
+      });
+    if (request.method() === "PATCH" && pathname === "/api/views/" + viewId) {
+      const patch = request.postDataJSON() as { definition?: QueryDefinition };
+      if (patch.definition) view.definition = patch.definition;
+      view.revision += 1;
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(view),
+      });
+    }
+    return route.fallback();
+  });
+
+  let failPeople = false;
+  await page.route(
+    "**/api/modules/" + moduleId + "/assignable-users**",
+    async (route) => {
+      if (failPeople) {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "internal_error" } }),
+        });
+      }
+      const search = (
+        new URL(route.request().url()).searchParams.get("search") ?? ""
+      )
+        .trim()
+        .toLowerCase();
+      const matched = search
+        ? allPeople.filter(
+            (person) =>
+              person.display_name.toLowerCase().includes(search) ||
+              person.username.toLowerCase().includes(search),
+          )
+        : allPeople.slice(0, 100);
+      return route.fulfill({
+        headers: { "cache-control": "private, no-store" },
+        contentType: "application/json",
+        body: JSON.stringify(
+          pageOf(matched, {
+            limit: 100,
+            hasMore: search ? matched.length > 100 : true,
+          }),
+        ),
+      });
+    },
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Assignee", exact: true }).click();
+  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  const searchPeople = userDialog.getByRole("searchbox", {
+    name: "Search people",
+  });
+
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+        url.searchParams.get("search") === "Zara"
+      );
+    }),
+    searchPeople.fill("Zara"),
+  ]);
+  const zaraCheckbox = userDialog.getByRole("checkbox", { name: "Zara Field" });
+  await zaraCheckbox.check();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Zara Field" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+        url.searchParams.get("search") === "Ben"
+      );
+    }),
+    searchPeople.fill("Ben"),
+  ]);
+  await expect(
+    userDialog.getByRole("checkbox", { name: "Ben Local" }),
+  ).toBeVisible();
+  await expect(zaraCheckbox).toBeVisible();
+  await expect(zaraCheckbox).toBeChecked();
+  await expect(userDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/modules/" + moduleId + "/assignable-users" &&
+        (url.searchParams.get("search") ?? "") === ""
+      );
+    }),
+    searchPeople.fill(""),
+  ]);
+  await expect(zaraCheckbox).toBeVisible();
+  await expect(zaraCheckbox).toBeChecked();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Zara Field" }),
+  ).toBeVisible();
+  await expect(userDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect
+    .poll(() => view.definition.filters)
+    .toEqual([
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "eq",
+        value: zaraId,
+      },
+    ]);
+
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: Person" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+
+  // "is not" also says Person (never Unavailable person) while incomplete or on error.
+  view.definition = {
+    ...view.definition,
+    filters: [
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "neq",
+        value: zaraId,
+      },
+    ],
+  };
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: is not Person" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+  const neqDialog = await openFilterChip(page, "Assignee");
+  await expect(
+    neqDialog
+      .getByRole("combobox", { name: "Value" })
+      .locator("option:checked"),
+  ).toHaveText("Person");
+  await expect(neqDialog.getByText(/unavailable/i)).toHaveCount(0);
+
+  failPeople = true;
+  await page.reload();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: is not Person" }),
+  ).toBeVisible();
+  const errorDialog = await openFilterChip(page, "Assignee");
+  await expect(
+    errorDialog.getByText("People could not be loaded."),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: is not Person" }),
+  ).toBeVisible();
+  await expect(bar.getByText(/Unavailable person/)).toHaveCount(0);
+});
+
+test("removing the last unavailable choice with the keyboard closes the menu and returns focus", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: "00000000-0000-4000-8000-000000000099",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const statusChip = bar.getByRole("button", {
+    name: "Status: Unavailable option",
+  });
+  await statusChip.focus();
+  await page.keyboard.press("Enter");
+  const statusDialog = page.getByRole("dialog", { name: "Status filter" });
+  await expect(statusDialog).toBeVisible();
+
+  const removeButton = statusDialog.getByRole("button", {
+    name: "Remove unavailable options",
+  });
+  await removeButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(statusDialog).toBeHidden();
+  const clearedStatusChip = bar.getByRole("button", { name: "Status: any" });
+  await expect(clearedStatusChip).toBeVisible();
+  await expect(clearedStatusChip).toBeFocused();
+});
+
+test("removing the last unavailable person with the keyboard closes the menu and returns focus", async ({
+  page,
+}) => {
+  const userFieldId = "00000000-0000-4000-8000-000000000094";
+  const missingUserId = "00000000-0000-4000-8000-000000000099";
+  await installViewsApi(page, { disableInitialSearch: true });
+  const view = baseView();
+  view.definition = {
+    ...view.definition,
+    columns: [
+      { field_id: nameFieldId, expected_type: "text" },
+      { field_id: userFieldId, expected_type: "user" },
+    ],
+    filters: [
+      {
+        field_id: userFieldId,
+        expected_type: "user",
+        operator: "eq",
+        value: missingUserId,
+      },
+    ],
+    search: null,
+    search_fields: [],
+  };
+  await page.route("**/api/views**", async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (
+      request.method() === "GET" &&
+      pathname === "/api/views/data-sources/" + moduleId + "/fields"
+    ) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(
+          pageOf(
+            [
+              wireField({
+                id: nameFieldId,
+                module_id: moduleId,
+                name: "Equipment name",
+                type: "text",
+                required: true,
+                position: 0,
+              }),
+              wireField({
+                id: userFieldId,
+                module_id: moduleId,
+                name: "Assignee",
+                type: "user",
+                position: 1,
+              }),
+            ],
+            { limit: 100 },
+          ),
+        ),
+      });
+    }
+    if (request.method() === "GET" && pathname === "/api/views")
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([view], { limit: 100 })),
+      });
+    if (request.method() === "GET" && pathname === "/api/views/" + viewId)
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(view),
+      });
+    return route.fallback();
+  });
+  await page.route(
+    "**/api/modules/" + moduleId + "/assignable-users**",
+    async (route) =>
+      route.fulfill({
+        headers: { "cache-control": "private, no-store" },
+        contentType: "application/json",
+        body: JSON.stringify(pageOf([], { limit: 100, hasMore: false })),
+      }),
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const userChip = bar.getByRole("button", {
+    name: "Assignee: Unavailable person",
+  });
+  await userChip.focus();
+  await page.keyboard.press("Enter");
+  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  await expect(userDialog).toBeVisible();
+
+  const removeButton = userDialog.getByRole("button", {
+    name: "Remove unavailable people",
+  });
+  await removeButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(userDialog).toBeHidden();
+  await expect(bar.getByRole("button", { name: /^Assignee:/ })).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeFocused();
+});

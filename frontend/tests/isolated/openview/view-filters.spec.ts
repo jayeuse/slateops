@@ -180,3 +180,7 @@ test("UF-C9.3: a stored empty reads (exact) on text, long text, email and web li
   for (const type of ["select", "user", "boolean", "number", "date"] as const)
     expect(read(type), type).toEqual(["is empty", "is not empty"]);
 });
+
+test("user fields offer the membership (in) operator", () => {
+  expect(operatorChoices("user")).toContain("in");
+});

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "./helpers/test";
 import { mockAccessApi } from "./helpers/access-api";
-import { installListApi, listIds } from "./helpers/openview-list-api";
 
 // A strip that scrolls sideways (filters, tabs, toolbars) never scrolls up
 // and down (Human Owner, 2026-11-14). `overflow-x: auto` alone turns on
@@ -27,20 +26,6 @@ const sidewaysStrips = (page: Page) =>
         overflowY: getComputedStyle(node).overflowY,
       })),
   );
-
-test("the OpenView status filter strip scrolls sideways only", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installListApi(page, { viewer: "writer" });
-  await page.goto(
-    `/openview?section=views&module=${listIds.module}&view=${listIds.view}`,
-  );
-  await expect(page.getByRole("group", { name: "Status" })).toBeVisible();
-  const strips = await sidewaysStrips(page);
-  expect(strips.length).toBeGreaterThan(0);
-  expect(strips.filter((strip) => strip.overflowY !== "hidden")).toEqual([]);
-});
 
 test("the Access people status strip scrolls sideways only, also on a phone", async ({
   page,

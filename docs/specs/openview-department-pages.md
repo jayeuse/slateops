@@ -25,8 +25,8 @@ Each department is a sidebar group, and each module is a page (Sales › Contact
 | DA13 | The view menu: Copy link, Reset changes, Archived views; for managers Save as new view…, Rename, Duplicate, Make or Clear default, Archive. |
 | DA14 | Refreshes show in the header meta line, not as banners. |
 | DA15 | A refused catalog read hides the Departments section and breadcrumb names until the next authorized read. |
-| DA16 | The Filters popover holds filter rows label-left; chips read "Status: is Active". |
-| DA17 | The quick filter (OD14) is an "is" filter on the first choice field, in the view URL, with counts from `aggregate-query`. |
+| DA16 | **Replaced (2026-12-24) by N6:** no Filters popover. Each filter opens its own menu directly from the filter row; active filters are blue, show their field and value, and have their own remove button. |
+| DA17 | **Replaced (2026-12-24) by N6:** the first choice field stays visible as a pinned filter in the filter row (even under `or`), using `eq` for one choice and `in` for several, with counts from `aggregate-query` only while its menu is open under `and`. |
 | DA18 | The record sheet: name, meta line, Previous and Next, quiet Edit, "More record actions", named Close; accessible name "Record details". |
 | DA19 | Edit stays in the sheet's Details tab; other dialogs use the shared dialog frame. |
 | DA20 | **Superseded by `docs/specs/boards-relayout.md` BR77:** Kanban, Calendar and Timeline leave OpenView, so their empty states (OD8) go. |
