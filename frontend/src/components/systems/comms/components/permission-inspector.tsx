@@ -93,6 +93,12 @@ export function PermissionFields({
           ))}
         </NativeSelect>
       </SettingsRow>
+      {!capabilities.length && (
+        <p className="text-muted-foreground text-sm">
+          No matching capabilities for{" "}
+          {groups.find((group) => group.id === subject)?.name ?? "Everyone"}.
+        </p>
+      )}
       {capabilities.map((capability) => {
         const everyone = everyoneCapabilitySchema.safeParse(capability);
         const grantable = capabilityGroupScopes[capability].includes(

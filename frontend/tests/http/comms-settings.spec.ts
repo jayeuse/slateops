@@ -1109,6 +1109,26 @@ test("searching capabilities finds them from other sections without showing empt
       workspace.getByText("No settings match these filters.", { exact: true }),
     ).toHaveCount(0);
   }
+  // "Modified only" also filters the capabilities, so a search can end with nothing.
+  await workspace
+    .getByRole("checkbox", { name: "Modified only", exact: true })
+    .click();
+  await expect(
+    workspace.getByText("No settings match these filters.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByLabel("Capabilities for", { exact: true }),
+  ).toHaveCount(0);
+  // A group holds this one: the list says that Everyone does not.
+  await search.fill("pin");
+  await expect(
+    workspace.getByText("No matching capabilities for Everyone.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByText("No settings match these filters.", { exact: true }),
+  ).toHaveCount(0);
   await workspace.getByRole("button", { name: "Cancel", exact: true }).click();
 
   await page
