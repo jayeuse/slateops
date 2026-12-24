@@ -52,7 +52,7 @@ test("renders Automations after Sheets with its count and active page state when
   );
 });
 
-test("shows a zero count on Automations and omits the count when null", () => {
+test("shows a zero count on Automations, omits tabular-nums when null, and keeps the count slot reserved", () => {
   const automationsHref = "/openview?section=views&module=m1&tab=automations";
   const zeroHtml = renderToStaticMarkup(
     createElement(ModulePageSwitch, {
@@ -63,6 +63,7 @@ test("shows a zero count on Automations and omits the count when null", () => {
     }),
   );
   expect(zeroHtml).toMatch(/Automations[\s\S]*?>0</);
+  expect(zeroHtml).toContain("min-w-[2ch]");
 
   const nullHtml = renderToStaticMarkup(
     createElement(ModulePageSwitch, {
@@ -74,4 +75,5 @@ test("shows a zero count on Automations and omits the count when null", () => {
   );
   const automationsTail = nullHtml.slice(nullHtml.indexOf("Automations"));
   expect(automationsTail).not.toMatch(/tabular-nums/);
+  expect(automationsTail).toContain("w-[2ch]");
 });

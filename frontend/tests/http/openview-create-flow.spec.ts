@@ -175,7 +175,7 @@ const ownerSelect = (dialog: Locator) =>
   dialog.getByRole("combobox", { name: /^Owner/ });
 const metaLine = (page: Page) =>
   page
-    .getByRole("heading", { level: 1 })
+    .getByRole("navigation", { name: / page$/ })
     .locator("xpath=following-sibling::p[1]");
 const pageStatus = (page: Page) => metaLine(page).getByRole("status").first();
 const bodyRows = (page: Page) =>

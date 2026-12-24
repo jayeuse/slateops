@@ -266,6 +266,7 @@ import { SavedViewColumnControls } from "./saved-view-column-controls";
 import { SavedViewFilterControls } from "./saved-view-filter-controls";
 import { SavedViewAdvancedControls } from "./saved-view-advanced-controls";
 import {
+  ModulePageSwitchSkeleton,
   RecordCardsSkeleton,
   RecordTableSkeleton,
   ViewsWorkspaceSkeleton,
@@ -3927,12 +3928,10 @@ export default function ServerBackedViewsWorkspace({
   // G7 (PR4 screen review): a list change's status takes the meta text's
   // place too, on one line; its words shrink first.
   const listStatusActive = Boolean(listNotice) && !otherViewActive;
-  // FX-SR-2b: the one line lies over the meta text only where it has room:
-  // below 640px (the header stacks) and from 1280px. Between them the
-  // header actions sit beside the title and would cover it, so the status
-  // stays in the line's flow and may wrap; its buttons stay reachable.
+  // At every width the status lies over the meta text in the right side of the
+  // tab row, so the tabs and toolbar stay still and actions stay reachable.
   const statusOverMeta = createdStatusActive || listStatusActive;
-  const overMetaClassName = "max-sm:invisible xl:invisible";
+  const overMetaClassName = "invisible";
   // Its "Open record" shows with its words, not over a page status.
   const createdOpenShown =
     createdRecord.openable && !otherViewActive && !status;
@@ -3940,122 +3939,118 @@ export default function ServerBackedViewsWorkspace({
     identity.data?.role === "admin" && identity.data.id === verifiedUserId;
   return (
     <div className="openview-ui slim-ui flex min-h-0 min-w-0 flex-col xl:flex-1">
-      <div className="shrink-0">
-        <PageHeader
-          title={moduleName ?? "Records"}
-          titleLoading={!moduleName && headerPends}
-          // The actions sit on the title's line, never over the meta line,
-          // where a status lies over the meta text from 1280px (DR-6.1).
-          className="sm:items-start"
-          description={
-            <span className="relative flex flex-wrap items-center gap-x-2 gap-y-1">
-              {/* DR-6.1: an item 6 or list status takes the meta text's
-                place below 640px and from 1280px (FX-SR-2b; between, it
-                follows the meta text). The meta and the badge keep their boxes,
-                invisible and out of the accessibility tree, so the line and
-                the toolbar never move. The Records tab keeps the count and
-                the breadcrumb the department. */}
-              {meta ? (
-                <span className={cn(statusOverMeta && overMetaClassName)}>
-                  {meta}
-                </span>
-              ) : headerPends ? (
-                <span aria-hidden="true" className="flex items-center">
-                  <Skeleton className="h-5 w-56 max-w-full" />
-                </span>
-              ) : null}
-              {/* DR-1.2: only a view manager can save, so only they see it.
-                It yields with the meta text while an item 6 status shows;
-                Save view still shows the change. */}
-              {dirty && canManageViews && !otherViewActive ? (
-                <Badge
-                  variant="outline"
-                  className={cn(statusOverMeta && overMetaClassName)}
-                >
-                  Unsaved changes
-                </Badge>
-              ) : null}
-              {/* One status region for every page status (DA14 and item 6),
-                never remounted: at rest it sits in the line as before; while
-                an item 6 status shows, its wrapper lies over the meta text's
-                place. */}
+      <div className="mb-3 grid min-w-0 shrink-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+        <div className="order-1 min-w-0 sm:col-start-1 sm:row-start-1">
+          <PageHeader
+            title={moduleName ?? "Records"}
+            titleLoading={!moduleName && headerPends}
+            // Keeps the title row at button height from 640px to 1279px so
+            // the tabs under it never shift when Records actions appear.
+            className="mb-0 sm:min-h-11 xl:min-h-0"
+          />
+        </div>
+        {otherViewActive || !headerActions ? null : (
+          <div className="order-3 flex shrink-0 flex-wrap items-center gap-2 sm:order-2 sm:col-start-2 sm:row-start-1 sm:justify-end">
+            {headerActions}
+          </div>
+        )}
+        <div className="order-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:order-3 sm:col-span-2 sm:row-start-2 xl:flex-nowrap">
+          {pageSwitch ??
+            (headerPends ? (
+              <ModulePageSwitchSkeleton
+                showAutomations={Boolean(canManageCalculated)}
+              />
+            ) : null)}
+          <p className="text-muted-foreground relative ml-auto flex min-h-6 min-w-0 flex-1 items-center justify-end gap-x-2 text-sm leading-6 max-sm:ml-0 max-sm:w-full max-sm:basis-full max-sm:justify-start">
+            {/* DR-6.1: an item 6 or list status takes the meta text's place
+              within its own space on the tab row (under the tabs on phones).
+              The meta and badge keep their boxes, invisible and out of the
+              accessibility tree, so the line, tabs, and toolbar never move. */}
+            {meta ? (
               <span
-                className={
-                  listStatusActive
-                    ? // The buttons keep their size; the words take an
-                      // ellipsis within the line (a phone) or 42rem.
-                      "flex min-w-0 items-center gap-x-2 max-sm:absolute max-sm:inset-x-0 max-sm:top-0 max-sm:whitespace-nowrap sm:contents xl:absolute xl:top-0 xl:left-0 xl:flex xl:max-w-2xl xl:whitespace-nowrap"
-                    : createdStatusActive
-                      ? "flex items-center gap-x-2 max-sm:absolute max-sm:top-0 max-sm:left-0 max-sm:whitespace-nowrap sm:contents xl:absolute xl:top-0 xl:left-0 xl:flex xl:whitespace-nowrap"
-                      : "contents"
-                }
+                className={cn(
+                  "min-w-0 truncate",
+                  statusOverMeta && overMetaClassName,
+                )}
               >
-                <span
-                  role="status"
-                  className={cn(
-                    listStatusActive && "min-w-0 max-sm:truncate xl:truncate",
-                  )}
-                >
-                  {otherViewActive ? (
-                    ""
-                  ) : status ? (
-                    status
-                  ) : listNotice ? (
-                    <ListChangeWords notice={listNotice} />
-                  ) : (
-                    createdRecord.status
-                  )}
-                </span>
-                {listNotice && !otherViewActive && !status ? (
-                  // R4-5: with a record sheet open, its header holds the
-                  // only Undo; opening a record from the list ends this one
-                  // (G8), and an address-opened sheet hides it.
-                  sheetRecordId ? null : (
-                    <ListChangeActions
-                      notice={listNotice}
-                      undoDisabled={Boolean(listBusy)}
-                      onUndo={undoListChange}
-                      onOpenRecord={(recordId) =>
-                        openRecordFromResults(recordId, undefined, false)
-                      }
-                    />
-                  )
-                ) : createdOpenShown ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    // Sized to the line (h-auto leaves the slim 32px rule;
-                    // min-h-0! the phone 44px floor); the hit area still
-                    // reaches 44px, and 32px from 1280px.
-                    className="text-action-text relative h-auto min-h-0! shrink-0 px-2 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1"
-                    // Opens the record without clearing the status
-                    // (fromList false): DR-6.1 clears it only when a record is
-                    // opened from the list.
-                    onClick={() =>
-                      createdRecord.id &&
-                      openRecordFromResults(createdRecord.id, undefined, false)
-                    }
-                  >
-                    Open record
-                  </Button>
-                ) : null}
+                {meta}
               </span>
-              {/* Holds the status's empty place in the line while its wrapper
-                is lifted, so the line keeps its rest height. */}
-              {statusOverMeta ? <span aria-hidden="true" /> : null}
+            ) : headerPends ? (
+              <span aria-hidden="true" className="flex items-center">
+                <Skeleton className="h-5 w-56 max-w-full" />
+              </span>
+            ) : null}
+            {/* DR-1.2: only a view manager can save, so only they see it.
+              It yields with the meta text while an item 6 status shows;
+              Save view still shows the change. */}
+            {dirty && canManageViews && !otherViewActive ? (
+              <Badge
+                variant="outline"
+                className={cn("shrink-0", statusOverMeta && overMetaClassName)}
+              >
+                Unsaved changes
+              </Badge>
+            ) : null}
+            {/* One status region for every page status (DA14 and item 6),
+              never remounted: at rest it sits in the line; while an item 6
+              or list status shows, its wrapper lies over the meta text. */}
+            <span
+              className={
+                statusOverMeta
+                  ? "absolute inset-y-0 right-0 z-10 flex max-w-full min-w-0 items-center justify-end gap-x-2 whitespace-nowrap max-sm:right-auto max-sm:left-0 max-sm:justify-start"
+                  : "contents"
+              }
+            >
+              <span role="status" className="min-w-0 truncate">
+                {otherViewActive ? (
+                  ""
+                ) : status ? (
+                  status
+                ) : listNotice ? (
+                  <ListChangeWords notice={listNotice} />
+                ) : (
+                  createdRecord.status
+                )}
+              </span>
+              {listNotice && !otherViewActive && !status ? (
+                // R4-5: with a record sheet open, its header holds the
+                // only Undo; opening a record from the list ends this one
+                // (G8), and an address-opened sheet hides it.
+                sheetRecordId ? null : (
+                  <ListChangeActions
+                    notice={listNotice}
+                    undoDisabled={Boolean(listBusy)}
+                    onUndo={undoListChange}
+                    onOpenRecord={(recordId) =>
+                      openRecordFromResults(recordId, undefined, false)
+                    }
+                  />
+                )
+              ) : createdOpenShown ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  // Sized to the line (h-auto leaves the slim 32px rule;
+                  // min-h-0! the phone 44px floor); the hit area still
+                  // reaches 44px, and 32px from 1280px.
+                  className="text-action-text relative h-auto min-h-0! shrink-0 px-2 py-0 leading-6 whitespace-nowrap underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-transparent hover:underline xl:after:-inset-y-1"
+                  // Opens the record without clearing the status
+                  // (fromList false): DR-6.1 clears it only when a record is
+                  // opened from the list.
+                  onClick={() =>
+                    createdRecord.id &&
+                    openRecordFromResults(createdRecord.id, undefined, false)
+                  }
+                >
+                  Open record
+                </Button>
+              ) : null}
             </span>
-          }
-          actions={
-            otherViewActive ? (
-              pageSwitch
-            ) : (
-              <>
-                {pageSwitch}
-                {headerActions}
-              </>
-            )
-          }
-        />
+            {/* Holds the status's empty place in the line while its wrapper
+              is lifted, so the line keeps its rest height. */}
+            {statusOverMeta ? <span aria-hidden="true" /> : null}
+          </p>
+        </div>
       </div>
       {reportsActive && moduleId && moduleName && !hasReports ? (
         <EditionPreview feature="reports" />

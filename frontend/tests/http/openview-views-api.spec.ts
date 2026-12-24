@@ -21,6 +21,8 @@ import { gate } from "./helpers/gate";
 import { wireField, wireRecord, wireView } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
 import { rowContentOverHeads } from "./helpers/table-heads";
+import { wireSheetSummary } from "./helpers/openview-sheets-api";
+import { makeSeededRule } from "./helpers/openview-rules-api";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -5850,7 +5852,7 @@ const pageStatus = (page: Page) =>
 /** The page meta line under the title (DA14). */
 const metaLine = (page: Page) =>
   page
-    .getByRole("heading", { level: 1 })
+    .getByRole("navigation", { name: / page$/ })
     .locator("xpath=following-sibling::p[1]");
 /** The item 6 status, the first status of the meta line, in the meta's place. */
 const metaStatus = (page: Page) => metaLine(page).getByRole("status").first();
@@ -7519,3 +7521,168 @@ test.describe("export journeys", () => {
     });
   });
 });
+
+// N5: the Records / Reports / Sheets / Automations tabs stay at the left edge
+// under the title across every tab, while loading, and after the Automations
+// count loads (at 1440, 1024, and 390).
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 800 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`module page tabs stay in one spot across tabs, skeleton, and Automations count load at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const fieldsGate = gate();
+    const rulesGate = gate();
+    await installViewsApi(page, { disableInitialSearch: true });
+    // Hold the module fields read once on load so the loading skeleton shows.
+    let heldFieldsOnce = false;
+    await page.route(
+      `**/api/views/data-sources/${moduleId}/fields*`,
+      async (route) => {
+        if (!heldFieldsOnce) {
+          heldFieldsOnce = true;
+          fieldsGate.signalStarted();
+          await fieldsGate.wait;
+        }
+        return route.fallback();
+      },
+    );
+    await page.route(`**/api/modules/${moduleId}/guards*`, (route) =>
+      route.fulfill({ json: pageOf([], { limit: 100 }) }),
+    );
+    await page.route("**/api/fields/relationships*", (route) =>
+      route.fulfill({ json: pageOf([], { limit: 100 }) }),
+    );
+    await page.route(
+      `**/api/modules/${moduleId}/automations*`,
+      async (route) => {
+        rulesGate.signalStarted();
+        await rulesGate.wait;
+        return route.fulfill({
+          json: pageOf(
+            Array.from({ length: 12 }, (_, index) =>
+              makeSeededRule({
+                id: `00000000-0000-4000-8000-000000000e${String(index + 1).padStart(2, "0")}`,
+                module_id: moduleId,
+                module_name: "Equipment",
+                name: `Rule ${index + 1}`,
+                position: index,
+              }),
+            ),
+            { limit: 100 },
+          ),
+        });
+      },
+    );
+    await page.route(`**/api/reports*`, (route) =>
+      route.fulfill({ json: pageOf([], { limit: 25 }) }),
+    );
+    await page.route(`**/api/modules/${moduleId}/worksheets*`, (route) =>
+      route.fulfill({
+        json: pageOf(
+          [
+            wireSheetSummary(
+              "00000000-0000-4000-8000-0000000008c1",
+              "Inspection list",
+              { moduleId, moduleName: "Equipment", rows: 5 },
+            ),
+          ],
+          { limit: 50 },
+        ),
+      }),
+    );
+
+    const navigation = page.goto(
+      `/openview?section=views&module=${moduleId}&view=${viewId}`,
+    );
+    await fieldsGate.started;
+    const skeletonTabs = page.locator('[data-slot="tabs-list"]').first();
+    await expect(skeletonTabs).toBeVisible();
+    const skeletonBox = await skeletonTabs.boundingBox();
+    if (!skeletonBox) throw new Error("Skeleton tab list has no box");
+    fieldsGate.release();
+    await navigation;
+
+    const nav = page.getByRole("navigation", { name: "Equipment page" });
+    await expect(nav).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Equipment" }),
+    ).toBeVisible();
+    await rulesGate.started;
+
+    const tabNames = [
+      /^Records\b/,
+      /^Reports\b/,
+      /^Sheets\b/,
+      /^Automations\b/,
+    ];
+    const measureTabs = async () =>
+      Promise.all(
+        tabNames.map(async (pattern) => {
+          const rect = await nav
+            .getByRole("link", { name: pattern })
+            .boundingBox();
+          if (!rect) throw new Error(`Missing tab ${pattern}`);
+          return rect;
+        }),
+      );
+
+    // Wait for Records, Reports, and Sheets counts before measuring the
+    // Automations count transition so only Automations changes.
+    await expect(nav.getByRole("link", { name: "Records 30" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Reports 0" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Sheets 1" })).toBeVisible();
+    const loadedRail = await nav.boundingBox();
+    if (!loadedRail) throw new Error("Loaded tab rail has no box");
+    expect(Math.abs(skeletonBox.x - loadedRail.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(skeletonBox.y - loadedRail.y)).toBeLessThanOrEqual(1);
+
+    const beforeCount = await measureTabs();
+    rulesGate.release();
+    await expect(
+      nav.getByRole("link", { name: "Automations 12" }),
+    ).toBeVisible();
+    const afterCount = await measureTabs();
+    for (let i = 0; i < tabNames.length; i += 1) {
+      expect(
+        Math.abs(afterCount[i].width - beforeCount[i].width),
+        `tab ${i} width after Automations count loads`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(afterCount[i].x - beforeCount[i].x),
+        `tab ${i} x after Automations count loads`,
+      ).toBeLessThanOrEqual(0.5);
+    }
+
+    if (viewport.width >= 640) {
+      const titleBox = await page
+        .getByRole("heading", { level: 1, name: "Equipment" })
+        .boundingBox();
+      if (!titleBox) throw new Error("Title has no box");
+      expect(Math.abs(loadedRail.x - titleBox.x)).toBeLessThanOrEqual(1);
+    }
+
+    // Visit every tab and verify every tab keeps its exact position.
+    for (const pattern of tabNames.slice(1)) {
+      await nav.getByRole("link", { name: pattern }).click();
+      await expect(nav.getByRole("link", { name: pattern })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      const current = await measureTabs();
+      for (let i = 0; i < tabNames.length; i += 1) {
+        expect(
+          Math.abs(current[i].x - afterCount[i].x),
+          `tab ${i} x on ${pattern}`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(current[i].y - afterCount[i].y),
+          `tab ${i} y on ${pattern}`,
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+}
