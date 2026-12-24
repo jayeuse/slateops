@@ -55,12 +55,13 @@ export function boardsPlace(
   params: URLSearchParams,
 ): BoardsPlace | null {
   if (pathname !== "/boards") return null;
+  // My calendar's card link carries its board; My calendar still wins.
+  if (params.get("section") === "my-calendar") return { kind: "my-calendar" };
   const department = params.get("department");
   const board = params.get("board");
   if (department) return { kind: "department", departmentId: department };
   if (board) return { kind: "board", boardId: board };
   if (params.get("section") === "all") return { kind: "all" };
-  if (params.get("section") === "my-calendar") return { kind: "my-calendar" };
   return { kind: "company" };
 }
 

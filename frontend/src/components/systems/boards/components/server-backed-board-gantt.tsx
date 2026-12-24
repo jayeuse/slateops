@@ -461,7 +461,6 @@ export function ServerBackedBoardGantt({
             stageId: null,
             ...input,
             inGantt: true,
-            inCalendar: false,
           });
         }}
         onAddRecord={async (input) => {
@@ -469,7 +468,6 @@ export function ServerBackedBoardGantt({
             stageId: null,
             ...input,
             inGantt: true,
-            inCalendar: false,
           });
         }}
       />

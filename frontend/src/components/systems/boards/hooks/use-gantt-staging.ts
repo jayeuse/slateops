@@ -116,6 +116,14 @@ export function useGanttStaging(boardId: string, cards: readonly KanbanCard[]) {
           text: `${names.get(problem.cardId) ?? "A card"}: ${problem.message}`,
         })),
       );
+      if (settled.updated.length > 0)
+        for (const queryKey of [
+          ["boards", "calendar", "calendar-cards", boardId],
+          ["boards", "calendar", "due-cards", boardId],
+          ["boards", "calendar", "my-calendar-cards"],
+          ["boards", "calendar", "my-due"],
+        ])
+          void client.invalidateQueries({ queryKey });
       if (settled.problems.length > 0)
         // The refused cards show as the server has them now.
         void client.invalidateQueries({ queryKey: kanbanKeys.cards(boardId) });

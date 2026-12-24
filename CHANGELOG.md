@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Items with a date can sync to the board Calendar and My calendar. (#205)
 - A post can be marked Important, and the Posts search also finds an author's name. (#201)
 - Preferences is a new page in the account menu. It holds your color mode, text size, shortcuts, start page, and date and time formats, with a preview. (#198)
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)

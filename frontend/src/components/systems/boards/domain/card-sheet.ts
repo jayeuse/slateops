@@ -68,17 +68,18 @@ export function movedChecklist(
 
 /**
  * The card's own board address (J4): Kanban when the card is there, else
- * Gantt, and never the viewer's filters.
+ * Gantt, else Calendar, and never the viewer's filters.
  */
 export function cardLink(
   origin: string,
   boardId: string,
   cardId: string,
   inKanban = true,
+  inGantt = true,
 ): string {
   const query = new URLSearchParams({
     board: boardId,
-    section: inKanban ? "kanban" : "gantt",
+    section: inKanban ? "kanban" : inGantt ? "gantt" : "calendar",
     card: cardId,
   });
   return `${origin}/boards?${query.toString()}`;

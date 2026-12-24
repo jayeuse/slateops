@@ -5,7 +5,9 @@ import { apiErrorReference } from "@/lib/api-errors";
 import { listMyCalendarSources } from "../adapters/board-calendar-sources-api";
 import type { CalendarSource } from "../adapters/board-calendar-sources-api";
 import {
+  listMyCalendarCards,
   listMyDueCards,
+  type MyCalendarCard,
   type MyDueCard,
 } from "../adapters/board-due-cards-api";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
@@ -15,6 +17,7 @@ import {
 } from "../adapters/board-my-calendar-api";
 import type { DateWindow } from "../domain/calendar-dates";
 import {
+  calendarCardItems,
   dueCardItems,
   occurrenceItems,
   recordItems,
@@ -49,6 +52,16 @@ export const myCalendarKeys = {
   due: ["boards", "calendar", "my-due"] as const,
   dueWindow: (window: DateWindow) =>
     ["boards", "calendar", "my-due", window.start, window.end] as const,
+  calendarCards: ["boards", "calendar", "my-calendar-cards"] as const,
+  calendarCardsWindow: (window: DateWindow, search: string) =>
+    [
+      "boards",
+      "calendar",
+      "my-calendar-cards",
+      window.start,
+      window.end,
+      search,
+    ] as const,
 };
 
 /** The list row of "My cards · Due"; each card's chip takes its board's color. */
@@ -89,6 +102,7 @@ export type MyCalendarWindowData = {
   /** Each failed read's request ID, by calendar (D1.4). */
   references: Map<string, string>;
   dueCards: readonly MyDueCard[];
+  calendarCards: readonly MyCalendarCard[];
   retry: (calendarId: string) => void;
 };
 
@@ -128,6 +142,19 @@ export function useMyCalendarWindow({
       listMyDueCards({ from: window?.start ?? "", to: window?.end ?? "" }),
     enabled: window !== null && dueShown,
   });
+  const calendarCardsRead = useQuery({
+    queryKey: myCalendarKeys.calendarCardsWindow(
+      window ?? empty,
+      search.trim(),
+    ),
+    queryFn: () =>
+      listMyCalendarCards({
+        from: window?.start ?? "",
+        to: window?.end ?? "",
+        search: search.trim() || undefined,
+      }),
+    enabled: window !== null,
+  });
 
   const data = occurrences.data;
   const boards = data
@@ -165,6 +192,9 @@ export function useMyCalendarWindow({
       ),
     );
   });
+  const calendarCards = calendarCardsRead.data ?? [];
+  for (const card of calendarCards)
+    items.push(...calendarCardItems([card], `board:${card.board.id}`));
   const dueCards = dueShown ? (dueRead.data ?? []) : [];
   for (const card of dueCards)
     items.push(...dueCardItems([card], myDueCalendarId(card.board.id)));
@@ -218,13 +248,18 @@ export function useMyCalendarWindow({
     eventsReady: occurrences.isSuccess,
     eventsError: occurrences.isError
       ? "Events could not be loaded. Try again."
-      : null,
+      : calendarCardsRead.isError
+        ? "Synced cards could not be loaded. Try again."
+        : null,
     eventsReference: occurrences.isError
       ? apiErrorReference(occurrences.error)
-      : undefined,
+      : calendarCardsRead.isError
+        ? apiErrorReference(calendarCardsRead.error)
+        : undefined,
     statuses,
     references,
     dueCards,
+    calendarCards,
     retry: (calendarId) => {
       if (calendarId === MY_DUE_CALENDAR) {
         void dueRead.refetch();
@@ -237,8 +272,9 @@ export function useMyCalendarWindow({
         void sourceReads[index]?.refetch();
         return;
       }
-      // A board's events come from the one window read.
+      // A board's events and synced cards refresh together.
       void occurrences.refetch();
+      void calendarCardsRead.refetch();
     },
   };
 }

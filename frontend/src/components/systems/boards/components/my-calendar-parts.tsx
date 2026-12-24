@@ -9,7 +9,7 @@ import type { BoardManagementBoard } from "../adapters/board-management-api";
 import type { CalendarShow } from "../domain/calendar-dates";
 import {
   filterCalendarItems,
-  upcomingGroups,
+  laterUpcomingGroups,
   type CalendarItem,
 } from "../domain/calendar-items";
 import { boardConsequence, type MyCalendarBoard } from "../domain/my-calendar";
@@ -37,7 +37,7 @@ export function shownItems(
   const query = options.search.trim().toLocaleLowerCase();
   return filterCalendarItems(items, { ...options, search: "" }).filter(
     (item) =>
-      item.kind === "event" ||
+      item.target.kind === "event" ||
       !query ||
       item.title.toLocaleLowerCase().includes(query),
   );
@@ -118,7 +118,7 @@ export function MyLaterWindow({
     departmentOrder,
   });
   const items = shownItems(data.items, { hidden, show, viewerId, search });
-  if (data.eventsError)
+  if (!data.eventsReady && data.eventsError)
     return (
       <ReadError
         message="Later events could not be loaded."
@@ -134,12 +134,22 @@ export function MyLaterWindow({
       </div>
     );
   return (
-    <UpcomingGroupList
-      groups={upcomingGroups(items, window.start)}
-      today={today}
-      calendars={calendars}
-      region={region}
-      onOpen={onOpen}
-    />
+    <>
+      {data.eventsError ? (
+        <ReadError
+          message={data.eventsError}
+          reference={data.eventsReference}
+          className="m-3"
+          onRetry={() => data.retry("events")}
+        />
+      ) : null}
+      <UpcomingGroupList
+        groups={laterUpcomingGroups(items, window.start)}
+        today={today}
+        calendars={calendars}
+        region={region}
+        onOpen={onOpen}
+      />
+    </>
   );
 }

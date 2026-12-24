@@ -45,12 +45,14 @@ export function BoardGanttCreateDialog({
     startOn: string | null;
     dueOn: string | null;
     inKanban: boolean;
+    inCalendar: boolean;
   }) => Promise<void>;
   onAddRecord: (input: {
     recordId: string;
     startOn: string | null;
     dueOn: string | null;
     inKanban: boolean;
+    inCalendar: boolean;
   }) => Promise<void>;
 }) {
   const id = useId();
@@ -59,6 +61,7 @@ export function BoardGanttCreateDialog({
   const [start, setStart] = useState("");
   const [due, setDue] = useState("");
   const [syncKanban, setSyncKanban] = useState(false);
+  const [syncCalendar, setSyncCalendar] = useState(false);
   const [pending, setPending] = useState(false);
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? null;
@@ -70,6 +73,7 @@ export function BoardGanttCreateDialog({
     setStart("");
     setDue("");
     setSyncKanban(false);
+    setSyncCalendar(false);
     setError(null);
   }
   function close() {
@@ -98,45 +102,73 @@ export function BoardGanttCreateDialog({
   const startOn = start || null;
   const dueOn = due || null;
   const datesInvalid = startOn !== null && dueOn !== null && startOn > dueOn;
+  const calendarNeedsDate = syncCalendar && startOn === null && dueOn === null;
   const dateNote = `${id}-dates-note`;
   const kanbanBlocked = stagesCount === 0;
 
   const syncField = (
     <fieldset className="flex min-w-0 flex-col gap-1">
       <legend className="text-muted-foreground text-xs">Sync to other</legend>
-      <label
-        htmlFor={`${id}-kanban`}
-        className={cn(
-          "flex min-h-11 w-fit items-center gap-3 text-sm xl:min-h-8",
-          kanbanBlocked ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-        )}
-      >
-        <input
-          id={`${id}-kanban`}
-          type="checkbox"
-          className="peer sr-only"
-          checked={syncKanban && !kanbanBlocked}
-          disabled={kanbanBlocked || pending}
-          onChange={(event) => setSyncKanban(event.currentTarget.checked)}
-        />
-        <span
-          aria-hidden="true"
+      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-4">
+        <label
+          htmlFor={`${id}-kanban`}
           className={cn(
-            "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
-            syncKanban && !kanbanBlocked
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-input",
+            "flex min-h-11 w-fit items-center gap-3 text-sm xl:min-h-8",
+            kanbanBlocked ? "cursor-not-allowed opacity-50" : "cursor-pointer",
           )}
         >
-          <Check
-            className={cn(
-              "size-3.5",
-              (!syncKanban || kanbanBlocked) && "invisible",
-            )}
+          <input
+            id={`${id}-kanban`}
+            type="checkbox"
+            className="peer sr-only"
+            checked={syncKanban && !kanbanBlocked}
+            disabled={kanbanBlocked || pending}
+            onChange={(event) => setSyncKanban(event.currentTarget.checked)}
           />
-        </span>
-        Kanban
-      </label>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
+              syncKanban && !kanbanBlocked
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input",
+            )}
+          >
+            <Check
+              className={cn(
+                "size-3.5",
+                (!syncKanban || kanbanBlocked) && "invisible",
+              )}
+            />
+          </span>
+          Kanban
+        </label>
+        <label
+          htmlFor={`${id}-calendar`}
+          className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm xl:min-h-8"
+        >
+          <input
+            id={`${id}-calendar`}
+            type="checkbox"
+            className="peer sr-only"
+            checked={syncCalendar}
+            disabled={pending}
+            onChange={(event) => setSyncCalendar(event.currentTarget.checked)}
+          />
+          <span
+            aria-hidden="true"
+            className={cn(
+              "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
+              syncCalendar
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input",
+            )}
+          >
+            <Check className={cn("size-3.5", !syncCalendar && "invisible")} />
+          </span>
+          Calendar
+        </label>
+      </div>
       {kanbanBlocked ? (
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
@@ -191,6 +223,7 @@ export function BoardGanttCreateDialog({
             pending={pending}
             error={errorLine}
             sync={syncField}
+            calendarRequired={syncCalendar}
             submitLabel="Add item"
             onBack={() => {
               setError(null);
@@ -201,6 +234,7 @@ export function BoardGanttCreateDialog({
                 onAddRecord({
                   ...input,
                   inKanban: syncKanban && !kanbanBlocked,
+                  inCalendar: syncCalendar,
                 }),
               ).then(() => undefined)
             }
@@ -211,13 +245,14 @@ export function BoardGanttCreateDialog({
             onSubmit={(event) => {
               event.preventDefault();
               const next = title.trim();
-              if (!next || pending || datesInvalid) return;
+              if (!next || pending || datesInvalid || calendarNeedsDate) return;
               void run(() =>
                 onAddObjective({
                   title: next,
                   startOn,
                   dueOn,
                   inKanban: syncKanban && !kanbanBlocked,
+                  inCalendar: syncCalendar,
                 }),
               );
             }}
@@ -249,6 +284,8 @@ export function BoardGanttCreateDialog({
                 type="date"
                 value={start}
                 disabled={pending}
+                aria-describedby={datesInvalid ? dateNote : undefined}
+                aria-invalid={datesInvalid || undefined}
                 onChange={(event) => setStart(event.currentTarget.value)}
               />
             </div>
@@ -274,6 +311,10 @@ export function BoardGanttCreateDialog({
               <FieldErrorText id={dateNote}>
                 The start must not be after the due date.
               </FieldErrorText>
+            ) : calendarNeedsDate ? (
+              <p id={dateNote} className="text-muted-foreground text-sm">
+                Add a start or due date before syncing to Calendar.
+              </p>
             ) : null}
             {errorLine}
             <Button
@@ -303,17 +344,21 @@ export function BoardGanttCreateDialog({
                   reason={
                     pending
                       ? null
-                      : title.trim()
-                        ? datesInvalid
+                      : !title.trim()
+                        ? "Type a title first."
+                        : datesInvalid
                           ? "The start must not be after the due date."
-                          : null
-                        : "Type a title first."
+                          : calendarNeedsDate
+                            ? "Add a start or due date before syncing to Calendar."
+                            : null
                   }
-                  reasonId={datesInvalid ? dateNote : undefined}
+                  reasonId={
+                    datesInvalid || calendarNeedsDate ? dateNote : undefined
+                  }
                 >
                   <Button
                     type="submit"
-                    disabled={datesInvalid}
+                    disabled={datesInvalid || calendarNeedsDate}
                     pending={pending}
                     pendingLabel={
                       <>

@@ -446,7 +446,9 @@ export function ServerBackedBoardKanban({
                           title,
                           inKanban: true,
                           inGantt: tabs.inGantt,
-                          inCalendar: false,
+                          inCalendar: tabs.inCalendar,
+                          startOn: tabs.startOn,
+                          dueOn: tabs.dueOn,
                         });
                       }}
                       onAddRecord={async (input) => {
@@ -454,7 +456,6 @@ export function ServerBackedBoardKanban({
                           stageId: stage.id,
                           ...input,
                           inKanban: true,
-                          inCalendar: false,
                         });
                       }}
                     />

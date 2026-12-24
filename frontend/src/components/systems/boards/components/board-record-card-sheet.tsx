@@ -138,6 +138,7 @@ export function RecordCardSheetBody({
     `/openview?module=${record.moduleId}&record=${record.recordId}` as Route;
 
   const missing = missingCardTabs(card);
+  const undated = !card.startOn && !card.dueOn;
   const onThisBoard = (
     <div className="flex flex-col gap-4">
       {feedback}
@@ -181,6 +182,7 @@ export function RecordCardSheetBody({
                 variant="outline"
                 disabled={
                   (target === "kanban" && stages.length === 0) ||
+                  (target === "calendar" && undated) ||
                   syncing !== null
                 }
                 onClick={() => onSync(target)}
@@ -199,6 +201,11 @@ export function RecordCardSheetBody({
                 Open Kanban
               </GuardedWorkspaceLink>
             </div>
+          ) : null}
+          {missing.includes("calendar") && undated ? (
+            <p className="text-muted-foreground text-sm">
+              Add a start or due date before syncing to Calendar.
+            </p>
           ) : null}
         </section>
       ) : null}
@@ -307,6 +314,16 @@ export function RecordCardSheetBody({
                   void client.invalidateQueries({
                     queryKey: kanbanKeys.cards(boardId),
                   });
+                  void client.invalidateQueries({
+                    queryKey: kanbanKeys.card(boardId, card.id),
+                  });
+                  for (const queryKey of [
+                    ["boards", "calendar", "calendar-cards", boardId],
+                    ["boards", "calendar", "due-cards", boardId],
+                    ["boards", "calendar", "my-calendar-cards"],
+                    ["boards", "calendar", "my-due"],
+                  ])
+                    void client.invalidateQueries({ queryKey });
                 },
                 onEditingChange: (next) => {
                   setEditing(next);

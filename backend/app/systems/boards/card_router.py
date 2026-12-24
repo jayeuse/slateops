@@ -70,7 +70,7 @@ _MOVE_FIELDS = frozenset({"stage_id", "position"})
 _OBJECTIVE_FIELDS = frozenset({"title", "description"})
 
 
-def _searchable(db: Session, viewer: User) -> ColumnElement[str]:
+def searchable_card_title(db: Session, viewer: User) -> ColumnElement[str]:
     """An objective's title, or the Record title only where the viewer reads it live."""
 
     title = (
@@ -94,12 +94,12 @@ def _spec(db: Session, viewer: User) -> ListQuerySpec[CardSort]:
             CardSort.RANK: cast(ColumnElement[Any], BoardCard.rank),
             CardSort.DUE_ON: cast(ColumnElement[Any], BoardCard.due_on),
             CardSort.START_ON: cast(ColumnElement[Any], BoardCard.start_on),
-            CardSort.TITLE: cast(ColumnElement[Any], _searchable(db, viewer)),
+            CardSort.TITLE: cast(ColumnElement[Any], searchable_card_title(db, viewer)),
             CardSort.CREATED_AT: cast(ColumnElement[Any], BoardCard.created_at),
         },
         default_sort=CardSort.RANK,
         tie_breaker=cast(ColumnElement[Any], BoardCard.id),
-        search_fields=(_searchable(db, viewer),),
+        search_fields=(searchable_card_title(db, viewer),),
     )
 
 
@@ -133,6 +133,16 @@ def list_board_cards(
         statement = statement.where(BoardCard.due_on >= params.due_from)
     if params.due_to is not None:
         statement = statement.where(BoardCard.due_on <= params.due_to)
+    if params.exclude_in_calendar:
+        statement = statement.where(BoardCard.in_calendar.is_(False))
+    if params.window_start is not None and params.window_end is not None:
+        eff_start = func.coalesce(BoardCard.start_on, BoardCard.due_on)
+        eff_end = func.coalesce(BoardCard.due_on, BoardCard.start_on)
+        statement = statement.where(
+            eff_start.is_not(None),
+            eff_start <= params.window_end,
+            eff_end >= params.window_start,
+        )
     if params.tab == "kanban":
         statement = statement.where(BoardCard.in_kanban.is_(True))
     elif params.tab == "gantt":
@@ -244,9 +254,12 @@ def update_board_card(
             "last_tab", "A card stays in at least one tab. Remove it or delete it instead."
         )
     if new_in_calendar and start_on is None and due_on is None:
-        raise kanban_error(
-            "calendar_date_required", "Add a start or due date before syncing to Calendar."
+        message = (
+            "Remove this item from Calendar before clearing its dates."
+            if item.in_calendar
+            else "Add a start or due date before syncing to Calendar."
         )
+        raise kanban_error("calendar_date_required", message)
     moving = "stage_id" in changes or "position" in changes
     if not new_in_kanban and moving:
         wants_stage = "stage_id" in changes and payload.stage_id is not None

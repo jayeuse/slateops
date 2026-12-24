@@ -174,33 +174,41 @@ function quoteRecord(id: string, date: string, title: string) {
   };
 }
 
-function dueCard(
+export function dueCard(
   id: string,
-  dueOn: string,
+  dueOn: string | null,
   patch: Record<string, unknown> = {},
 ) {
   return {
     id,
     board_id: calendarBoardId,
-    stage_id: stageId,
-    kind: "objective",
-    title: "Update the price list",
-    rank: 1,
+    stage_id: stageId as string | null,
+    kind: "objective" as "objective" | "record",
+    title: "Update the price list" as string | null,
+    rank: 1 as number | null,
     in_kanban: true,
     in_gantt: true,
     in_calendar: false,
-    assignee_id: null,
-    start_on: null,
+    assignee_id: null as string | null,
+    start_on: null as string | null,
     due_on: dueOn,
-    label_ids: [],
+    label_ids: [] as string[],
     checklist: { done: 0, total: 0 },
-    archived_at: null,
+    archived_at: null as string | null,
     revision: 1,
     created_at: stamp,
     updated_at: stamp,
-    record: null,
+    record: null as unknown,
     ...patch,
   };
+}
+
+export type CalendarWireCard = ReturnType<typeof dueCard>;
+
+function overlapsWindow(card: CalendarWireCard, start: string, end: string) {
+  const from = card.start_on ?? card.due_on;
+  const to = card.due_on ?? card.start_on;
+  return from !== null && to !== null && from <= end && to >= start;
 }
 
 export type CalendarApiOptions = {
@@ -215,6 +223,12 @@ export type CalendarApiOptions = {
   sourceFailures?: number;
   /** Adds a due card in Gantt only, with no stage. */
   ganttOnlyDue?: boolean;
+  /** Optional shared card list so two browser pages observe the same cards. */
+  cards?: CalendarWireCard[];
+  /** Synced cards (`in_calendar: true`) added when `cards` is not provided. */
+  calendarCards?: CalendarWireCard[];
+  /** Fails this many synced-card reads before succeeding (a Retry). */
+  calendarCardFailures?: number;
 };
 
 export async function installCalendarApi(
@@ -223,16 +237,39 @@ export async function installCalendarApi(
 ) {
   const level = options.level ?? "manage";
   const today = options.today ?? "2026-11-18";
+  const defaultCards: CalendarWireCard[] = [
+    dueCard(objectiveCardId, "2026-11-20"),
+    dueCard(lockedCardId, "2026-11-20", {
+      kind: "record",
+      title: null,
+      record: { locked: true },
+    }),
+    ...(options.ganttOnlyDue
+      ? [
+          dueCard(ganttOnlyCardId, "2026-11-21", {
+            title: "Plan the quarter",
+            stage_id: null,
+            in_kanban: false,
+            in_gantt: true,
+          }),
+        ]
+      : []),
+    ...(options.calendarCards ?? []),
+  ];
   const state = {
     sources: options.sources ?? [quotesSourceWire],
     sourceFailures: options.sourceFailures ?? 0,
     windowReads: [] as { start: string; end: string }[],
+    cardReads: [] as string[],
+    cardWrites: [] as { method: string; path: string; body: unknown }[],
     recordReads: [] as unknown[],
     sourceWrites: [] as { method: string; path: string; body: unknown }[],
     myCalendarWrites: [] as unknown[],
     eventListReads: [] as string[],
     limitRefusal: false,
     stageReads: 0,
+    calendarCardFailures: options.calendarCardFailures ?? 0,
+    cards: options.cards ?? defaultCards,
   };
   const board = wireBoard({
     id: calendarBoardId,
@@ -458,26 +495,35 @@ export async function installCalendarApi(
       return route.fulfill({ status: 204, body: "" });
     }
     if (path === `${prefix}/cards`) {
-      const from = url.searchParams.get("due_from") ?? "";
-      const to = url.searchParams.get("due_to") ?? "";
-      const cards = [
-        dueCard(objectiveCardId, "2026-11-20"),
-        dueCard(lockedCardId, "2026-11-20", {
-          kind: "record",
-          title: null,
-          record: { locked: true },
-        }),
-        ...(options.ganttOnlyDue
-          ? [
-              dueCard(ganttOnlyCardId, "2026-11-21", {
-                title: "Plan the quarter",
-                stage_id: null,
-                in_kanban: false,
-                in_gantt: true,
-              }),
-            ]
-          : []),
-      ].filter((card) => card.due_on >= from && card.due_on <= to);
+      state.cardReads.push(url.search);
+      const tab = url.searchParams.get("tab");
+      if (tab === "calendar" && state.calendarCardFailures > 0) {
+        state.calendarCardFailures -= 1;
+        return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+      }
+      const excludeInCalendar =
+        url.searchParams.get("exclude_in_calendar") === "true";
+      const from =
+        url.searchParams.get("window_start") ??
+        url.searchParams.get("due_from") ??
+        "";
+      const to =
+        url.searchParams.get("window_end") ??
+        url.searchParams.get("due_to") ??
+        "";
+      const cards = state.cards.filter((card) => {
+        if (card.archived_at !== null) return false;
+        if (tab === "calendar")
+          return (
+            card.in_calendar && (!from || !to || overlapsWindow(card, from, to))
+          );
+        if (excludeInCalendar && card.in_calendar) return false;
+        if (from && to)
+          return (
+            card.due_on !== null && card.due_on >= from && card.due_on <= to
+          );
+        return true;
+      });
       return route.fulfill({
         json: {
           items: cards,
@@ -489,6 +535,99 @@ export async function installCalendarApi(
         },
       });
     }
+    const cardMatch = /^\/cards\/([0-9a-f-]{36})(\/archive|\/restore)?$/.exec(
+      path.replace(prefix, ""),
+    );
+    if (cardMatch) {
+      const card = state.cards.find((entry) => entry.id === cardMatch[1]);
+      if (!card)
+        return route.fulfill({
+          status: 404,
+          json: { detail: "Card not found" },
+        });
+      const detail = () => ({
+        ...card,
+        description: null,
+        checklist_items: [],
+      });
+      if (request.method() === "GET") return route.fulfill({ json: detail() });
+      const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.cardWrites.push({ method: request.method(), path, body });
+      if (level === "read")
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      if (body.revision !== card.revision)
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: {
+              code: "stale_card_revision",
+              message: "Changed by someone else; reload before saving",
+              current_revision: card.revision,
+            },
+          },
+        });
+      if (cardMatch[2] === "/archive") card.archived_at = stamp;
+      else if (cardMatch[2] === "/restore") card.archived_at = null;
+      else {
+        const nextStart =
+          "start_on" in body ? (body.start_on as string | null) : card.start_on;
+        const nextDue =
+          "due_on" in body ? (body.due_on as string | null) : card.due_on;
+        const nextCalendar =
+          body.in_calendar === undefined
+            ? card.in_calendar
+            : Boolean(body.in_calendar);
+        const nextKanban =
+          body.in_kanban === undefined
+            ? card.in_kanban
+            : Boolean(body.in_kanban);
+        const nextGantt =
+          body.in_gantt === undefined ? card.in_gantt : Boolean(body.in_gantt);
+        if (!nextKanban && !nextGantt && !nextCalendar)
+          return route.fulfill({
+            status: 409,
+            json: { detail: { code: "last_tab", message: "Last tab" } },
+          });
+        if (nextCalendar && nextStart === null && nextDue === null)
+          return route.fulfill({
+            status: 409,
+            json: {
+              detail: {
+                code: "calendar_date_required",
+                message: card.in_calendar
+                  ? "Remove this item from Calendar before clearing its dates."
+                  : "Add a start or due date before syncing to Calendar.",
+              },
+            },
+          });
+        card.start_on = nextStart;
+        card.due_on = nextDue;
+        card.in_kanban = nextKanban;
+        card.in_gantt = nextGantt;
+        card.in_calendar = nextCalendar;
+        if (!nextKanban) {
+          card.stage_id = null;
+          card.rank = null;
+        }
+        if (body.title !== undefined) card.title = String(body.title);
+      }
+      card.revision += 1;
+      return route.fulfill({ json: detail() });
+    }
+    if (path === `${prefix}/labels`)
+      return route.fulfill({
+        json: {
+          items: [],
+          pagination: wirePagination({ limit: 100, count: 0, total: 0 }),
+        },
+      });
+    if (path === `${prefix}/people`)
+      return route.fulfill({
+        json: {
+          items: [],
+          pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
+        },
+      });
     if (path === `${prefix}/stages`) {
       state.stageReads += 1;
       return route.fulfill({
