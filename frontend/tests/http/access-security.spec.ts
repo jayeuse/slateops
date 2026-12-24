@@ -18,6 +18,7 @@ import {
 import type { Locator, Page } from "./helpers/test";
 import { accessDraftStorageKey } from "../../src/components/systems/access/state/draft-journal-storage";
 import { openedPanel } from "./helpers/settled";
+import { rowContentOverHeads } from "./helpers/table-heads";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 test.afterEach(async ({ page }) => {
@@ -626,6 +627,14 @@ test("Session search, filters and sorting use the full server collection", async
   expect(state.sessionReads.at(-1)?.get("sort_by")).toBe("person_name");
   expect(state.sessionReads.at(-1)?.get("sort_order")).toBe("desc");
   expect(state.sessionReads.at(-1)?.get("limit")).toBe("25");
+});
+
+test("rows scroll under the head of the Sessions table", async ({ page }) => {
+  await mockManageSecurity(page);
+  await page.goto("/access?view=security");
+  const table = page.getByRole("table", { name: "Sessions", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(7);
+  expect(await rowContentOverHeads(table)).toEqual([]);
 });
 
 test("Policy conflicts and rejected IP restrictions retain drafts and organization edits", async ({
@@ -1266,6 +1275,8 @@ test("a refused all-role MFA save retains the future draft and offers the viewer
 test("Security reads show recovery and denial without sample sessions", async ({
   page,
 }) => {
+  // At 720px and with a notice above it, the table shows less than one row.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.install();
   const state = await mockManageSecurity(page);
   state.sessionReadStatus = 503;
