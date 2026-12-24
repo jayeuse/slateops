@@ -782,8 +782,10 @@ test("create channel and category open with basics only and More settings keeps 
   await expect(
     createChannel.getByLabel("Channel name", { exact: true }),
   ).toBeEnabled();
-  const chBox = (await createChannel.boundingBox())!;
-  expect(chBox.width).toBeLessThanOrEqual(560);
+  // The loading window gives way to the real one; measure when it stands.
+  await expect
+    .poll(async () => (await createChannel.boundingBox())?.width ?? Infinity)
+    .toBeLessThanOrEqual(560);
   await expect(createChannel.getByRole("tablist")).toHaveCount(0);
   await expect(
     createChannel.getByRole("button", {
@@ -877,8 +879,9 @@ test("create channel and category open with basics only and More settings keeps 
   await expect(
     createCategory.getByLabel("Category name", { exact: true }),
   ).toBeEnabled();
-  const catBox = (await createCategory.boundingBox())!;
-  expect(catBox.width).toBeLessThanOrEqual(560);
+  await expect
+    .poll(async () => (await createCategory.boundingBox())?.width ?? Infinity)
+    .toBeLessThanOrEqual(560);
   await expect(createCategory.getByRole("tablist")).toHaveCount(0);
   await expect(
     createCategory.getByRole("button", {

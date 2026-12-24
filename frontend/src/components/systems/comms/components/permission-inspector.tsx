@@ -329,7 +329,7 @@ export function PermissionInspector({
                     key={capability}
                     className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 xl:flex xl:min-h-8 xl:flex-nowrap xl:py-1"
                   >
-                    <span className="min-w-0 text-sm font-medium xl:w-[212px] xl:shrink-0">
+                    <span className="min-w-0 text-sm font-medium xl:w-60 xl:shrink-0">
                       {PERMISSION_LABELS[capability]}
                     </span>
                     <Badge
