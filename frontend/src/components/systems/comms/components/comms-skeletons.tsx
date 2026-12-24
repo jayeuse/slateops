@@ -302,7 +302,7 @@ export function CommsComposerFrame({ className }: { className?: string }) {
         placeholder="Message…"
         rows={1}
         value=""
-        className="max-h-[140px] min-h-11 resize-none py-1 leading-6 xl:min-h-8"
+        className="max-h-[140px] min-h-11 resize-none py-2 leading-7 xl:min-h-8 xl:py-1 xl:leading-6"
         onChange={() => undefined}
       />
       <InputGroupAddon align="inline-end" className="shrink-0 gap-1 px-1 py-0">

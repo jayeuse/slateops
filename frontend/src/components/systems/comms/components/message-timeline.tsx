@@ -524,7 +524,12 @@ const TimelineRow = memo(function TimelineRow({
           data-slot="message"
           className="grid w-full min-w-0 grid-cols-[32px_minmax(0,1fr)] items-start gap-x-3 gap-y-0 text-sm"
         >
-          <div className="col-start-1 row-start-1 flex min-w-0 justify-center pt-1">
+          <div
+            className={cn(
+              "col-start-1 row-start-1 flex min-w-0 justify-center",
+              !grouped && "-mt-3",
+            )}
+          >
             {!grouped ? (
               preferences.avatars &&
               (person ? (

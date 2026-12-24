@@ -667,29 +667,31 @@ export function MessageComposer({
           >
             Send at (local time)
           </label>
-          <Input
-            id={`schedule-${fileInputId}`}
-            type="datetime-local"
-            value={scheduleAt}
-            onChange={(event) => setScheduleAt(event.target.value)}
-            disabled={!canPost || isPending}
-            className="max-w-64 min-w-48 flex-1"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Remove schedule"
-            disabled={isPending}
-            onClick={() => {
-              setScheduleOpen(false);
-              setScheduleAt("");
-              requestAnimationFrame(() => textarea.current?.focus());
-            }}
-            className="ml-auto shrink-0"
-          >
-            <X className="size-4" />
-          </Button>
+          <div className="flex min-w-60 flex-1 items-center gap-1">
+            <Input
+              id={`schedule-${fileInputId}`}
+              type="datetime-local"
+              value={scheduleAt}
+              onChange={(event) => setScheduleAt(event.target.value)}
+              disabled={!canPost || isPending}
+              className="max-w-64 min-w-0 flex-1"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Remove schedule"
+              disabled={isPending}
+              onClick={() => {
+                setScheduleOpen(false);
+                setScheduleAt("");
+                requestAnimationFrame(() => textarea.current?.focus());
+              }}
+              className="shrink-0"
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
         </div>
       )}
       {uploads.items.map((item) => (
@@ -898,7 +900,7 @@ export function MessageComposer({
           aria-label={label}
           rows={1}
           dir="auto"
-          className="max-h-[140px] min-h-11 resize-none py-1 leading-6 xl:min-h-8"
+          className="max-h-[140px] min-h-11 resize-none py-2 leading-7 xl:min-h-8 xl:py-1 xl:leading-6"
           aria-describedby={seconds ? `cooldown-${fileInputId}` : undefined}
           aria-controls={picking ? `mentions-${fileInputId}` : undefined}
           aria-autocomplete="list"

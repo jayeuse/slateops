@@ -428,7 +428,7 @@ export function MessageMenu({
         }
         ref={article}
         className={cn(
-          "group focus-visible:ring-ring relative rounded-md outline-none select-text focus-visible:ring-2 forced-colors:border forced-colors:border-[CanvasText]",
+          "group focus-visible:ring-ring relative rounded-md outline-none select-text focus-visible:ring-2 max-sm:min-h-11 forced-colors:border forced-colors:border-[CanvasText]",
           highlighted && "bg-accent ring-border ring-1",
           className,
         )}
@@ -513,7 +513,7 @@ export function MessageMenu({
           aria-label={`Message actions: ${label}`}
           aria-haspopup="menu"
           aria-expanded={open}
-          className="bg-popover absolute top-1 right-1 border shadow-xs sm:hidden"
+          className="text-muted-foreground absolute top-0 right-0 sm:hidden"
           onClick={(event) => {
             event.stopPropagation();
             onOpen?.();
