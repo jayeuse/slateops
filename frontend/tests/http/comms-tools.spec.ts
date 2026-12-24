@@ -931,17 +931,22 @@ test("a non-admin manager has no Admin tools menu entry", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("common admin tasks stay reachable on desktop and phone in light and dark", async ({
-  page,
-}, testInfo) => {
-  const data = await seedTools(page);
-  await page.route(`**/api/users/${data.owner.user_id}/preferences`, (route) =>
-    route.fulfill({
-      json: { ...profilePreferences(data.owner.user_id), theme: "system" },
-    }),
-  );
-  for (const width of [1440, 390])
-    for (const theme of ["light", "dark"] as const) {
+for (const width of [1440, 390])
+  for (const theme of ["light", "dark"] as const)
+    test(`common admin tasks stay reachable at ${width}px in ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      const data = await seedTools(page);
+      await page.route(
+        `**/api/users/${data.owner.user_id}/preferences`,
+        (route) =>
+          route.fulfill({
+            json: {
+              ...profilePreferences(data.owner.user_id),
+              theme: "system",
+            },
+          }),
+      );
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });
       for (const name of [
@@ -988,8 +993,7 @@ test("common admin tasks stay reachable on desktop and phone in light and dark",
           animations: "disabled",
         });
       }
-    }
-});
+    });
 
 test("export and template target checkboxes align vertically with their labels on desktop", async ({
   page,
