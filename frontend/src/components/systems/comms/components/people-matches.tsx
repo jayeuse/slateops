@@ -47,7 +47,14 @@ export function focusComposerWhenReady(
       if (document.activeElement === composer) return;
     }
     const active = document.activeElement;
-    if (active && active !== document.body && active !== start) return;
+    // On a phone the page first moves focus to the back button of the header.
+    if (
+      active &&
+      active !== document.body &&
+      active !== start &&
+      active.ariaLabel !== "Conversations"
+    )
+      return;
     if (performance.now() < deadline) handle = frame(step);
   };
   handle = frame(step);

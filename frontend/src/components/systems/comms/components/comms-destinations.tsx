@@ -178,6 +178,7 @@ export function CommsDestinations({
     >
       <header className="flex min-h-14 items-center gap-3 border-b px-4">
         <Button
+          data-comms-back=""
           variant="ghost"
           onClick={() => navigation.navigate(navigation.selected)}
         >

@@ -21,6 +21,7 @@ import {
 } from "./state/use-comms-workspace";
 import { useCommsCommands } from "./state/runtime";
 import { useCommsConversation } from "./state/use-comms-conversation";
+import { useCommsClient } from "./state/client-context";
 import { useCommsPanelLayout } from "./state/use-comms-panel-layout";
 import { useCommsPreferences } from "./state/use-comms-preferences";
 import {
@@ -108,9 +109,58 @@ function CommsScreen({
   const findReturn = useRef<HTMLElement | null>(null);
   const findFocusCancel = useRef<(() => void) | null>(null);
   const [findOpen, setFindOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchReturn = useRef<HTMLElement | null>(null);
+  const searchButton = useRef<HTMLButtonElement | null>(null);
+  const conversationMenu = useRef<HTMLButtonElement | null>(null);
+  const { client: searchClient } = useCommsClient();
+  const previousSearchClient = useRef(searchClient);
+  useEffect(() => {
+    if (previousSearchClient.current === searchClient) return;
+    previousSearchClient.current = searchClient;
+    setSearchOpen(false);
+    searchReturn.current = null;
+  }, [searchClient]);
+  const openSearch = (returnTo: HTMLElement | null) => {
+    searchReturn.current = returnTo;
+    setSearchOpen(true);
+  };
+  const searchReturnFocus = () => {
+    const previous = searchReturn.current;
+    searchReturn.current = null;
+    if (
+      previous &&
+      previous !== document.body &&
+      previous.isConnected &&
+      previous.getClientRects().length
+    )
+      return previous;
+    if (window.matchMedia("(min-width: 640px)").matches) {
+      if (searchButton.current?.getClientRects().length)
+        return searchButton.current;
+    } else if (conversationMenu.current?.getClientRects().length) {
+      return conversationMenu.current;
+    }
+    if (searchButton.current?.getClientRects().length)
+      return searchButton.current;
+    return false;
+  };
   const runFindFocus = (resolve: () => HTMLElement | null, select = false) => {
     findFocusCancel.current?.();
     findFocusCancel.current = focusWhenReady(resolve, select);
+  };
+  // On a phone the list closes on a pick, so focus moves to the back button.
+  const focusOpened = () => {
+    const active = document.activeElement;
+    if (
+      window.innerWidth < 768 &&
+      (!active || active === document.body || active.closest("aside"))
+    )
+      runFindFocus(() =>
+        document.querySelector<HTMLElement>(
+          '[data-comms-back], button[aria-label="Conversations"]',
+        ),
+      );
   };
   useEffect(
     () => () => {
@@ -128,7 +178,8 @@ function CommsScreen({
     findReturn.current = null;
     findFocusCancel.current?.();
     findFocusCancel.current = null;
-  }, [queryString]);
+    if (navigation.mobileConversation) focusOpened();
+  }, [queryString, navigation.mobileConversation]);
   const registerGuard = useCallback(
     (guard: WorkspaceNavigationGuard | null) => {
       toolGuard.current = guard;
@@ -212,14 +263,12 @@ function CommsScreen({
       const action = commsShortcutAction(event, preferences.shortcuts);
       if (action === "search") {
         event.preventDefault();
-        const input = document.querySelector<HTMLInputElement>(
-          '[aria-label="Search messages"]',
+        const active = document.activeElement;
+        openSearch(
+          active instanceof HTMLElement && active !== document.body
+            ? active
+            : null,
         );
-        if (input && !input.getClientRects().length)
-          document
-            .querySelector<HTMLButtonElement>('[aria-controls="comms-details"]')
-            ?.click();
-        requestAnimationFrame(() => input?.focus());
       }
       if (action === "newMessage") {
         event.preventDefault();
@@ -266,6 +315,7 @@ function CommsScreen({
     findReturn.current = null;
     findFocusCancel.current?.();
     findFocusCancel.current = null;
+    focusOpened();
     actions.select(id);
   };
   return (
@@ -340,6 +390,14 @@ function CommsScreen({
                 dialogs={dialogs}
                 wide={layout.wide}
                 jumpToMessage={actions.jumpToMessage}
+                searchOpen={searchOpen}
+                onSearchOpenChange={(open) => {
+                  if (open) openSearch(null);
+                  else setSearchOpen(false);
+                }}
+                searchReturnFocus={searchReturnFocus}
+                searchButtonRef={searchButton}
+                conversationMenuRef={conversationMenu}
               />
             }
             startThread={operations.startThread}
