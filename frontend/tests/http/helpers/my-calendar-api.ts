@@ -30,6 +30,7 @@ export const salesStageId = "00000000-0000-4000-8000-000000000f09";
 export const priceCardId = "00000000-0000-4000-8000-000000000f0a";
 export const lockedCardId = "00000000-0000-4000-8000-000000000f0b";
 export const createdEventId = "00000000-0000-4000-8000-000000000f0c";
+export const ganttOnlyCardId = "00000000-0000-4000-8000-000000000f0d";
 
 const stamp = "2026-10-01T00:00:00Z";
 
@@ -209,6 +210,9 @@ function dueCard(
     kind: "objective",
     title: "Update the Q4 price list",
     rank: 1,
+    in_kanban: true,
+    in_gantt: true,
+    in_calendar: false,
     assignee_id: viewerId,
     start_on: null,
     due_on: "2026-11-20",
@@ -234,6 +238,8 @@ export type MyCalendarApiOptions = {
   >;
   /** Clears the statuses after this many occurrence reads (a Retry). */
   statusReads?: number;
+  /** Adds a due card in Gantt only, with no stage. */
+  ganttOnlyDue?: boolean;
 };
 
 export async function installMyCalendarApi(
@@ -256,6 +262,7 @@ export async function installMyCalendarApi(
     eventWrites: [] as { path: string; body: unknown }[],
     created: null as ReturnType<typeof wireEvent> | null,
     sources: [ordersSourceWire],
+    stageReads: 0,
   };
   await page.route("**/api/**", (route) =>
     isEventStream(route) || isSystemStatusRead(route)
@@ -435,6 +442,16 @@ export async function installMyCalendarApi(
           title: null,
           record: { locked: true },
         }),
+        ...(options.ganttOnlyDue
+          ? [
+              dueCard(sales, ganttOnlyCardId, {
+                title: "Plan the quarter",
+                stage_id: null,
+                in_kanban: false,
+                in_gantt: true,
+              }),
+            ]
+          : []),
       ].filter((card) => card.due_on >= from && card.due_on <= to);
       return route.fulfill({
         json: {
@@ -496,7 +513,8 @@ export async function installMyCalendarApi(
       return route.fulfill({
         json: { items: [], limit: 20, offset: 0, has_more: false },
       });
-    if (path === `${prefix}/stages`)
+    if (path === `${prefix}/stages`) {
+      state.stageReads += 1;
       return route.fulfill({
         json: {
           items: [
@@ -516,6 +534,7 @@ export async function installMyCalendarApi(
           pagination: wirePagination({ limit: 100, count: 1, total: 1 }),
         },
       });
+    }
     if (path === prefix)
       return route.fulfill({
         json: wireBoard({

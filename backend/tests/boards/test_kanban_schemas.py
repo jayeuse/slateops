@@ -58,8 +58,33 @@ def _validate(model: Any, payload: dict[str, Any]) -> Any:
              "start_on": "2026-11-02", "due_on": "2026-11-01"},
             id="start-after-due",
         ),
+        pytest.param(
+            CardCreate,
+            {"kind": "objective", "stage_id": ID, "title": "x",
+             "in_kanban": False, "in_gantt": False, "in_calendar": False},
+            id="create-without-tab",
+        ),
+        pytest.param(
+            CardCreate,
+            {"kind": "objective", "stage_id": ID, "title": "x",
+             "in_kanban": False, "in_gantt": True},
+            id="create-stage-without-kanban",
+        ),
+        pytest.param(
+            CardCreate,
+            {"kind": "objective", "title": "x", "in_kanban": False,
+             "in_gantt": True, "position": 0},
+            id="create-position-without-kanban",
+        ),
+        pytest.param(
+            CardCreate,
+            {"kind": "objective", "title": "x", "in_kanban": False,
+             "in_calendar": True},
+            id="create-calendar-without-date",
+        ),
         pytest.param(CardPatch, {"revision": 1, "title": None}, id="patch-null-title"),
         pytest.param(CardPatch, {"revision": 1, "stage_id": None}, id="patch-null-stage"),
+        pytest.param(CardPatch, {"revision": 1, "in_kanban": None}, id="patch-null-tab"),
         pytest.param(CardPatch, {"title": "x"}, id="patch-without-revision"),
         pytest.param(
             CardBatchDates,
@@ -87,9 +112,21 @@ def test_kanban_input_refuses_invalid_payloads(model: Any, payload: dict[str, An
 def test_kanban_input_accepts_each_card_kind_and_clearing_values() -> None:
     objective = _validate(CardCreate, {"kind": "objective", "stage_id": ID, "title": " Plan "})
     assert (objective.title, objective.position, objective.label_ids) == ("Plan", None, [])
+    assert (objective.in_kanban, objective.in_gantt, objective.in_calendar) == (
+        True, True, False,
+    )
     record = _validate(CardCreate, {"kind": "record", "stage_id": ID, "record_id": OTHER})
     assert str(record.record_id) == OTHER
+    gantt_only = _validate(CardCreate, {
+        "kind": "objective", "title": "Plan", "in_kanban": False, "in_gantt": True,
+    })
+    assert (gantt_only.stage_id, gantt_only.in_kanban, gantt_only.in_gantt) == (
+        None, False, True,
+    )
     cleared = CardPatch.model_validate({"revision": 2, "assignee_id": None, "due_on": None})
     assert cleared.model_fields_set == {"revision", "assignee_id", "due_on"}
+    left_kanban = CardPatch.model_validate({"revision": 2, "in_kanban": False})
+    assert (left_kanban.in_kanban, left_kanban.stage_id) == (False, None)
     assert CardListRequest.model_validate({"assignee": "me"}).assignee == "me"
+    assert CardListRequest.model_validate({"assignee": "me", "tab": "gantt"}).tab == "gantt"
     assert StagePatch.model_validate({"revision": 1, "wip_limit": None}).wip_limit is None

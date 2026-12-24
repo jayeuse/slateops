@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.boards.due_card_router import router as due_router
+from app.systems.boards.kanban_models import BoardCard
 from app.systems.boards.models import BoardStatus
 from tests.boards.kanban_support import add_objective, add_record_card, add_stage, record_source
 from tests.boards.support import client, grant, member, project_board
@@ -130,6 +131,35 @@ def test_lists_only_my_active_due_cards_on_boards_i_read(
     db.commit()
     summary = next(item for item in _due(db, me).json()["items"] if item["id"] == str(readable.id))
     assert summary["record"]["title"] == "Harbor crane quote"
+
+
+@pytest.mark.integration
+def test_a_gantt_only_card_is_due_and_an_in_calendar_card_is_not(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    me = member(db)
+    board = project_board(db)
+    grant(db, board, [me], AccessLevel.READ)
+    stage = add_stage(db, board)
+    db.add(BoardCard(
+        org_id=board.org_id, board_id=board.id, kind="objective", title="Plan the quarter",
+        assignee_id=me.id, due_on=date(2026, 11, 10), in_kanban=False, in_gantt=True,
+    ))
+    db.flush()
+    add_objective(
+        db, board, stage, "On the calendar", 2048,
+        assignee_id=me.id, due_on=date(2026, 11, 11), in_calendar=True,
+    )
+    db.commit()
+
+    response = _due(db, me)
+
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [item["title"] for item in items] == ["Plan the quarter"]
+    assert (items[0]["stage_id"], items[0]["rank"], items[0]["in_kanban"],
+            items[0]["in_gantt"], items[0]["in_calendar"]) == (None, None, False, True, False)
 
 
 @pytest.mark.integration

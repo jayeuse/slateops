@@ -235,6 +235,9 @@ test("a writer adds a card and moves it by drag with Undo; nothing else changes"
       kind: "objective",
       stage_id: stageIds.todo,
       title: "Order giveaways",
+      in_kanban: true,
+      in_gantt: false,
+      in_calendar: false,
     },
   });
   // The composer stays open with focus in the title while a card is added,
@@ -339,9 +342,180 @@ test("Find a record adds a record card whose dates come from the record", async 
     kind: "record",
     stage_id: stageIds.doing,
     record_id: recordIds.quote,
+    in_kanban: true,
+    in_gantt: false,
+    in_calendar: false,
     start_on: "2026-09-20",
     due_on: "2026-10-13",
   });
+});
+
+test("the Kanban composer syncs a new card to Gantt when checked", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, { level: "write" });
+  await page.goto(kanbanHref());
+  await stage(page, "To do")
+    .getByRole("button", { name: "Add a card" })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Card title" })
+    .fill("Book the venue");
+  const sync = page.getByRole("group", { name: "Sync to other" });
+  await sync.getByText("Gantt", { exact: true }).click();
+  await expect(sync.getByRole("checkbox", { name: "Gantt" })).toBeChecked();
+  await page.getByRole("button", { name: "Add card", exact: true }).click();
+  await expect(
+    stage(page, "To do").getByRole("button", {
+      name: /^Book the venue, objective/,
+    }),
+  ).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: "/cards",
+    body: {
+      kind: "objective",
+      stage_id: stageIds.todo,
+      title: "Book the venue",
+      in_kanban: true,
+      in_gantt: true,
+      in_calendar: false,
+    },
+  });
+});
+
+test("on a phone the composer's Sync to other checkbox is a 44px row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installKanbanApi(page, { level: "write" });
+  await page.goto(kanbanHref());
+  await stage(page, "To do")
+    .getByRole("button", { name: "Add a card" })
+    .click();
+  const sync = page.getByRole("group", { name: "Sync to other" });
+  const row = sync.locator("label");
+  const box = await row.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  await expect(sync.getByRole("checkbox", { name: "Gantt" })).toBeAttached();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("a Kanban-only card syncs to Gantt from its menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [
+      wireCard("Book the expo booth crew", stageIds.todo, 1024, {
+        in_gantt: false,
+      }),
+    ],
+  });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: "Card actions for Book the expo booth crew" })
+    .click();
+  await page.getByRole("menuitem", { name: "Sync to Gantt" }).click();
+  await expect.poll(() => api.cards[0]?.in_gantt).toBe(true);
+  expect(api.writes.at(-1)).toEqual({
+    method: "PATCH",
+    path: `/cards/${api.cards[0].id}`,
+    body: { revision: 1, in_gantt: true },
+  });
+  await expect(
+    stage(page, "To do").getByRole("button", {
+      name: /^Book the expo booth crew/,
+    }),
+  ).toBeVisible();
+});
+
+test("a two-tab card removes from Kanban only without archiving it in Gantt", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [wireCard("Shared card", stageIds.todo, 1024)],
+  });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: "Card actions for Shared card" })
+    .click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Kanban, or delete everywhere?",
+  });
+  await expect(
+    dialog.getByRole("radio", { name: /Remove from Kanban only/ }),
+  ).toBeChecked();
+  await expect(dialog.getByText("Keeps this item in Gantt.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    stage(page, "To do").getByRole("button", { name: /^Shared card/ }),
+  ).toHaveCount(0);
+  expect(api.writes.at(-1)).toEqual({
+    method: "PATCH",
+    path: `/cards/${api.cards[0].id}`,
+    body: { revision: 1, in_kanban: false },
+  });
+  expect([
+    api.cards[0].in_kanban,
+    api.cards[0].in_gantt,
+    api.cards[0].stage_id,
+    api.cards[0].archived_at,
+  ]).toEqual([false, true, null, null]);
+});
+
+test("archiving a stage keeps its shared cards active in Gantt", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installKanbanApi(page, {
+    level: "manage",
+    cards: [
+      wireCard("Kanban only", stageIds.todo, 1024, { in_gantt: false }),
+      wireCard("Shared card", stageIds.todo, 2048),
+    ],
+  });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: /^To do, 2 cards\. Stage settings$/ })
+    .click();
+  await page.getByRole("button", { name: "Archive stage…" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Archive stage?" });
+  await expect(
+    dialog.getByText(
+      "Cards only in Kanban are archived. Cards also in Gantt or Calendar stay in those tabs.",
+    ),
+  ).toBeVisible();
+  await dialog.getByText("Archive them too", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Archive stage" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(board(page).getByRole("button", { name: /^To do/ })).toHaveCount(
+    0,
+  );
+  expect(api.writes.at(-1)).toMatchObject({
+    method: "POST",
+    path: `/stages/${stageIds.todo}/archive`,
+    body: { cards: "archive" },
+  });
+  const single = api.cards.find((card) => card.title === "Kanban only");
+  const shared = api.cards.find((card) => card.title === "Shared card");
+  expect(single?.archived_at).not.toBeNull();
+  expect([
+    shared?.in_kanban,
+    shared?.in_gantt,
+    shared?.stage_id,
+    shared?.rank,
+    shared?.archived_at,
+  ]).toEqual([false, true, null, null, null]);
 });
 
 test("a reader sees the board read-only; opening a card opens its sheet", async ({

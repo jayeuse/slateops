@@ -418,6 +418,8 @@ function summary(
  * assignee and label lanes; groups without a dated card are left out. Cards
  * with no date are Unscheduled, at the end, in the same order.
  */
+export const NO_STAGE_GROUP = "no-stage";
+
 export function ganttGroups({
   cards,
   stages,
@@ -431,23 +433,42 @@ export function ganttGroups({
   group: GanttGroup;
   personName: (id: string) => string | null;
 }): { groups: GanttGroupRows[]; unscheduled: KanbanCard[] } {
-  const ordered = [...stages]
-    .sort((left, right) => left.position - right.position)
-    .flatMap((stage) =>
-      sortStageCards(
-        cards.filter((card) => card.stageId === stage.id),
-        stage.cardSort,
+  const stageIds = new Set(stages.map((stage) => stage.id));
+  const withoutStage = cards.filter(
+    (card) => card.stageId === null || !stageIds.has(card.stageId),
+  );
+  const ordered = [
+    ...[...stages]
+      .sort((left, right) => left.position - right.position)
+      .flatMap((stage) =>
+        sortStageCards(
+          cards.filter((card) => card.stageId === stage.id),
+          stage.cardSort,
+        ),
       ),
-    );
+    ...sortStageCards(withoutStage, "manual"),
+  ];
   const dated = ordered.filter((card) => cardSpan(card) !== null);
   const unscheduled = ordered.filter((card) => cardSpan(card) === null);
+  const stageLanes = [...stages]
+    .sort((left, right) => left.position - right.position)
+    .map((stage) => ({
+      id: stage.id as string,
+      name: stage.name,
+      cards: dated.filter((card) => card.stageId === stage.id),
+    }));
+  const noStage = dated.filter(
+    (card) => card.stageId === null || !stageIds.has(card.stageId),
+  );
+  if (noStage.length > 0 || stageLanes.length === 0)
+    stageLanes.push({
+      id: NO_STAGE_GROUP,
+      name: "No stage",
+      cards: noStage,
+    });
   const lanes =
     group === "stage"
-      ? stages.map((stage) => ({
-          id: stage.id,
-          name: stage.name,
-          cards: dated.filter((card) => card.stageId === stage.id),
-        }))
+      ? stageLanes
       : swimlanes(dated, group, labels, personName);
   return {
     groups: lanes.flatMap((lane) => {

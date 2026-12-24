@@ -240,6 +240,24 @@ test("My cards · Due shows the person's cards in their boards' names and opens 
   ]);
 });
 
+test("a Gantt-only due card says No stage and reads no stages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installMyCalendarApi(page, { ganttOnlyDue: true });
+  await page.goto(myCalendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const due = month.getByRole("button", {
+    name: /^Due: Plan the quarter, Sales, Fri, Nov 20, due/,
+  });
+  await expect(due).toBeVisible();
+  await due.click();
+  const summary = page.getByRole("dialog", { name: "Plan the quarter" });
+  await expect(summary.getByText("No stage", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Loading…")).toHaveCount(0);
+  expect(api.stageReads).toBe(0);
+});
+
 test("New event from My calendar starts with the Board field and names who sees the event", async ({
   page,
 }) => {

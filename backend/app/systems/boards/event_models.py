@@ -33,6 +33,7 @@ class BoardEvent(BaseModel):
     )
     __table_args__ = (
         UniqueConstraint("org_id", "id", name="uq_board_events_org_id_id"),
+        UniqueConstraint("org_id", "board_id", "id", name="uq_board_events_board_key"),
         ForeignKeyConstraint(
             ["org_id", "board_id"], ["boards.org_id", "boards.id"],
             name="fk_board_events_board_id_boards", ondelete="RESTRICT",
@@ -63,6 +64,10 @@ class BoardEvent(BaseModel):
         CheckConstraint(
             "repeat_until IS NULL OR NOT all_day OR repeat_until >= start_date",
             name="ck_board_events_all_day_repeat_until",
+        ),
+        CheckConstraint(
+            "recurrence = 'none' OR in_calendar IS TRUE",
+            name="ck_board_events_recurring_in_calendar",
         ),
         Index("ix_board_events_board_id", "board_id"),
         Index("ix_board_events_author_id", "author_id"),
@@ -95,6 +100,9 @@ class BoardEvent(BaseModel):
         String(10), nullable=False, default="none", server_default=text("'none'")
     )
     repeat_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    in_calendar: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
     archived: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
