@@ -3519,6 +3519,7 @@ test("a saved Gallery view opens as Grid with its fields and filters and can be 
 }) => {
   const api = await installViewsApi(page, {
     disableInitialSearch: true,
+    cardFieldsNotInColumns: true,
     initialPresentation: {
       layout: "gallery" as SavedViewLayout,
       column_field_ids: [nameFieldId, statusFieldId, serialFieldId],
@@ -3592,7 +3593,10 @@ test("a saved Gallery view opens as Grid with its fields and filters and can be 
 test("an old link with gallery layout opens as Grid with its fields and filters", async ({
   page,
 }) => {
-  const api = await installViewsApi(page, { disableInitialSearch: true });
+  const api = await installViewsApi(page, {
+    disableInitialSearch: true,
+    cardFieldsNotInColumns: true,
+  });
   const changes = Buffer.from(
     JSON.stringify({
       d: {
