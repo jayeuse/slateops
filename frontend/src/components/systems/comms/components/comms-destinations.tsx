@@ -101,7 +101,7 @@ function ActivityView({ navigation }: { navigation: NavigationState }) {
         );
       })}
       {!visible.length && (
-        <p className="text-muted-foreground py-4">No activity yet.</p>
+        <p className="text-muted-foreground py-4 text-sm">No activity yet.</p>
       )}
     </div>
   );
@@ -173,17 +173,24 @@ function BrowseView({ select }: { select: (id: string) => void }) {
                 <button
                   type="button"
                   aria-label={room.name}
+                  aria-describedby={`browse-scope-${room.id} browse-topic-${room.id}`}
                   className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11! min-w-0 flex-1 items-center gap-3 rounded-[var(--radius)] text-left text-sm outline-offset-[-2px] focus-visible:outline-2 xl:min-h-10!"
                   onClick={() => select(room.id)}
                 >
                   <span className="min-w-0 truncate font-medium">
                     {room.name}
                   </span>
-                  <span className="text-muted-foreground min-w-0 truncate text-xs">
+                  <span
+                    id={`browse-scope-${room.id}`}
+                    className="text-muted-foreground flex min-w-0 items-center text-xs"
+                  >
                     <ScopeLabel channel={channel} />
                   </span>
                   {room.topic && (
-                    <span className="text-muted-foreground min-w-0 flex-1 truncate">
+                    <span
+                      id={`browse-topic-${room.id}`}
+                      className="text-muted-foreground min-w-0 flex-1 truncate"
+                    >
                       {room.topic}
                     </span>
                   )}
@@ -202,7 +209,9 @@ function BrowseView({ select }: { select: (id: string) => void }) {
             );
           })}
           {!channels.length && (
-            <p className="text-muted-foreground py-4">No channels match.</p>
+            <p className="text-muted-foreground py-4 text-sm">
+              No channels match.
+            </p>
           )}
         </div>
       )}
@@ -274,7 +283,7 @@ export function CommsDestinations({
             }}
             emptyDescription={`No ${filter} threads in your conversations.`}
             loading={threadsLoading}
-            filterClassName="mb-4"
+            filterClassName="mb-4 w-fit"
           />
         ) : (
           <div className="flex flex-col">
@@ -305,7 +314,7 @@ export function CommsDestinations({
               );
             })}
             {!unread.length && (
-              <p className="text-muted-foreground py-4">
+              <p className="text-muted-foreground py-4 text-sm">
                 You’re caught up. No unread conversations.
               </p>
             )}

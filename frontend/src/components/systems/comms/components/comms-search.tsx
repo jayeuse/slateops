@@ -82,10 +82,13 @@ export default function CommsSearch({
           : (metadata.directs.find((row) => row.id === conversation.id)?.user ??
             "Private conversation"),
     })) ?? [];
-  const current = rooms.find((room) => room.id === navigation.selected);
+  // A list view, such as Inbox, shows no conversation to search in.
+  const current = navigation.view
+    ? undefined
+    : rooms.find((room) => room.id === navigation.selected);
   const defaults = (): Filters => ({
     who: "",
-    where: defaultWhere ?? (current ? "current" : "all"),
+    where: defaultWhere ?? "current",
     on: "",
     after: "",
     before: "",
@@ -93,6 +96,7 @@ export default function CommsSearch({
     is: "",
   });
   const [filters, setFilters] = useState<Filters>(defaults);
+  const where = filters.where === "current" && !current ? "all" : filters.where;
   const [active, setActive] = useState<FilterName[]>([]);
   // The Who picker reads everyone in the viewer's conversations when it opens.
   const visible = useVisiblePeople(open && active.includes("Who"));
@@ -101,12 +105,7 @@ export default function CommsSearch({
   const criteria = searchRequestSchema.safeParse({
     q: query,
     from: filters.who || undefined,
-    in:
-      filters.where === "current"
-        ? current?.id
-        : filters.where === "all"
-          ? undefined
-          : filters.where,
+    in: where === "current" ? current?.id : where === "all" ? undefined : where,
     on: filters.on || undefined,
     after: filters.after || undefined,
     before: filters.before || undefined,
@@ -152,12 +151,23 @@ export default function CommsSearch({
     setRequest(null);
     setValidation("");
   }
+  const addButton = useRef<HTMLButtonElement | null>(null);
+  const added = useRef<FilterName | null>(null);
   function addFilter(name: FilterName) {
+    added.current = name;
     setActive((current) =>
       current.includes(name) ? current : [...current, name],
     );
   }
   function removeFilter(name: FilterName) {
+    // This control goes away, so the focus moves to its neighbour first.
+    const shown = filterNames.filter((item) => active.includes(item));
+    const index = shown.indexOf(name);
+    const next = shown[index + 1] ?? shown[index - 1];
+    (next
+      ? document.getElementById(`${id}-remove-${next}`)
+      : addButton.current
+    )?.focus();
     setActive((current) => current.filter((item) => item !== name));
     setFilters((previous) => {
       switch (name) {
@@ -251,7 +261,7 @@ export default function CommsSearch({
           <div key={name} className="flex min-w-0 items-center gap-1">
             <label
               htmlFor={`${id}-who`}
-              className="text-muted-foreground text-xs"
+              className="text-muted-foreground shrink-0 text-xs max-sm:w-12"
             >
               Who
             </label>
@@ -277,6 +287,7 @@ export default function CommsSearch({
               type="button"
               variant="ghost"
               size="icon"
+              id={`${id}-remove-Who`}
               aria-label="Remove Who"
               onClick={() => removeFilter("Who")}
             >
@@ -287,18 +298,23 @@ export default function CommsSearch({
       case "When":
         return (
           <div key={name} className="flex min-w-0 flex-wrap items-center gap-1">
-            <span className="text-muted-foreground text-xs">When</span>
+            <span className="text-muted-foreground mr-1 text-xs font-medium max-sm:sr-only">
+              When
+            </span>
             {(["on", "after", "before"] as const).map((field) => (
               <label
                 key={field}
                 className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs"
               >
-                {field[0].toUpperCase() + field.slice(1)}
+                <span className="shrink-0 max-sm:w-12">
+                  {field[0].toUpperCase() + field.slice(1)}
+                </span>
                 <Input
+                  id={field === "on" ? `${id}-when` : undefined}
                   type="date"
                   value={filters[field]}
                   onChange={(event) => change(field, event.target.value)}
-                  className="w-36 min-w-0"
+                  className="w-36 min-w-0 max-sm:w-44"
                 />
               </label>
             ))}
@@ -306,6 +322,7 @@ export default function CommsSearch({
               type="button"
               variant="ghost"
               size="icon"
+              id={`${id}-remove-When`}
               aria-label="Remove When"
               onClick={() => removeFilter("When")}
             >
@@ -318,11 +335,11 @@ export default function CommsSearch({
           <div key={name} className="flex min-w-0 items-center gap-1">
             <label
               htmlFor={`${id}-has`}
-              className="text-muted-foreground text-xs"
+              className="text-muted-foreground shrink-0 text-xs max-sm:w-12"
             >
               Has
             </label>
-            <div className="w-36 min-w-0">
+            <div className="w-36 min-w-0 max-sm:w-44">
               <Select
                 id={`${id}-has`}
                 value={filters.has}
@@ -338,6 +355,7 @@ export default function CommsSearch({
               type="button"
               variant="ghost"
               size="icon"
+              id={`${id}-remove-Has`}
               aria-label="Remove Has"
               onClick={() => removeFilter("Has")}
             >
@@ -350,11 +368,11 @@ export default function CommsSearch({
           <div key={name} className="flex min-w-0 items-center gap-1">
             <label
               htmlFor={`${id}-is`}
-              className="text-muted-foreground text-xs"
+              className="text-muted-foreground shrink-0 text-xs max-sm:w-12"
             >
               Is
             </label>
-            <div className="w-36 min-w-0">
+            <div className="w-36 min-w-0 max-sm:w-44">
               <Select
                 id={`${id}-is`}
                 value={filters.is}
@@ -369,6 +387,7 @@ export default function CommsSearch({
               type="button"
               variant="ghost"
               size="icon"
+              id={`${id}-remove-Is`}
               aria-label="Remove Is"
               onClick={() => removeFilter("Is")}
             >
@@ -422,10 +441,10 @@ export default function CommsSearch({
             aria-label="Search filters"
             className="flex flex-wrap items-center gap-2"
           >
-            <div className="w-56 max-w-full min-w-0">
+            <div className="w-56 max-w-full min-w-0 max-sm:w-full">
               <Select
                 aria-label="Where"
-                value={filters.where}
+                value={where}
                 onValueChange={(value) => change("where", value)}
               >
                 <SelectItem value="current" disabled={!current}>
@@ -437,13 +456,24 @@ export default function CommsSearch({
                     {room.name}
                   </SelectItem>
                 ))}
+                {!["current", "all"].includes(where) &&
+                  !rooms.some((room) => room.id === where) && (
+                    <SelectItem value={where}>
+                      Conversation not available
+                    </SelectItem>
+                  )}
               </Select>
             </div>
             {filterNames
               .filter((name) => active.includes(name))
               .map(renderFilter)}
-            <DropdownMenu>
+            <DropdownMenu
+              onOpenChange={(next) => {
+                if (next) added.current = null;
+              }}
+            >
               <DropdownMenuTrigger
+                ref={addButton}
                 disabled={active.length === filterNames.length}
                 render={
                   <Button
@@ -459,6 +489,13 @@ export default function CommsSearch({
               <DropdownMenuContent
                 align="start"
                 aria-label="Add filter"
+                finalFocus={() =>
+                  (added.current &&
+                    document.getElementById(
+                      `${id}-${added.current.toLowerCase()}`,
+                    )) ??
+                  true
+                }
                 className="slim-ui min-w-40"
               >
                 {filterNames

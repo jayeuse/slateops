@@ -1711,6 +1711,9 @@ test("Browse channels shows scope and topic and restores a hidden channel to the
   await expect(operations).toContainText(
     "Daily coordination, handovers, and field updates.",
   );
+  await expect(operations).toHaveAccessibleDescription(
+    "Department · Operations Daily coordination, handovers, and field updates.",
+  );
   const list = page.getByRole("complementary", {
     name: "Conversations",
     exact: true,

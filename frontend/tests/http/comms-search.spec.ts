@@ -141,12 +141,23 @@ test("search adds and removes inline filters and resets removed values", async (
     const dialog = await openSearch(page);
     await expect(dialog.getByLabel("Who", { exact: true })).toHaveCount(0);
     await addFilter(page, dialog, "Who");
+    // The focus follows the filter that was added.
+    await expect(dialog.getByLabel("Who", { exact: true })).toBeFocused();
     await dialog
       .getByLabel("Who", { exact: true })
       .selectOption(server.owner.user_id);
     await addFilter(page, dialog, "Has");
     await dialog.getByLabel("Has", { exact: true }).selectOption("file");
     await addFilter(page, dialog, "When");
+    await expect(dialog.getByLabel("On", { exact: true })).toBeFocused();
+    await addFilter(page, dialog, "Is");
+    await expect(dialog.getByLabel("Is", { exact: true })).toBeFocused();
+    await dialog
+      .getByRole("button", { name: "Remove Is", exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("button", { name: "Remove Has", exact: true }),
+    ).toBeFocused();
     await dialog.getByLabel("After", { exact: true }).fill("2026-10-18");
     await dialog
       .getByRole("button", { name: "Search messages", exact: true })
@@ -168,6 +179,9 @@ test("search adds and removes inline filters and resets removed values", async (
     await dialog
       .getByRole("button", { name: "Remove When", exact: true })
       .click();
+    await expect(
+      dialog.getByRole("button", { name: "Add filter", exact: true }),
+    ).toBeFocused();
     await expect(dialog.getByLabel("Who", { exact: true })).toHaveCount(0);
     await expect(dialog.getByLabel("Has", { exact: true })).toHaveCount(0);
     await expect(dialog.getByLabel("After", { exact: true })).toHaveCount(0);
@@ -182,6 +196,33 @@ test("search adds and removes inline filters and resets removed values", async (
     expect(next.get("has")).toBeNull();
     expect(next.get("after")).toBeNull();
     expect(next.get("in")).toBe(server.room);
+  } finally {
+    server.close();
+  }
+});
+
+test("a search from a list view covers all conversations, not one that is out of sight", async ({
+  page,
+}) => {
+  const server = await installCommsSearchApi(page);
+  try {
+    await page.goto(`/comms?conversation=${server.room}&view=inbox`);
+    await expect(
+      page.getByRole("region", { name: "Inbox", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Alt+f");
+    const dialog = page.getByRole("dialog", {
+      name: "Search messages",
+      exact: true,
+    });
+    await expect(dialog.getByLabel("Where", { exact: true })).toHaveValue(
+      "all",
+    );
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect.poll(() => server.searchRequests.length).toBe(1);
+    expect(server.searchRequests[0].searchParams.get("in")).toBeNull();
   } finally {
     server.close();
   }
