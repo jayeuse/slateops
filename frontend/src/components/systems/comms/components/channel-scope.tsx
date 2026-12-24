@@ -553,7 +553,7 @@ export function DepartmentsLoadError({
 /** A saved channel's scope: read-only text, visibly different from a disabled control. */
 export function ChannelScopeSummary({ channel }: { channel: Channel }) {
   return (
-    <div className="bg-muted shadow-well rounded-container max-w-prose border px-3 py-3">
+    <div className="bg-muted shadow-well rounded-container max-w-prose border px-3 py-2">
       <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
         <span className="font-medium">Who can use this channel:</span>
         <ScopeLabel channel={channel} />
@@ -587,12 +587,16 @@ function AccessRows({
   return (
     <dl
       aria-label={label}
-      className="bg-muted shadow-well rounded-container grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 border px-3 py-3 text-sm"
+      className="bg-muted shadow-well rounded-container grid max-w-prose grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 border px-3 py-1 text-sm"
     >
       {rows.map(([subject, outcome]) => (
         <div key={subject} className="contents">
-          <dt className="font-medium">{subject}</dt>
-          <dd className="text-muted-foreground">{outcome}</dd>
+          <dt className="flex min-h-11 items-center font-medium xl:min-h-8">
+            {subject}
+          </dt>
+          <dd className="text-muted-foreground flex min-h-11 items-center xl:min-h-8">
+            {outcome}
+          </dd>
         </div>
       ))}
     </dl>

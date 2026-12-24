@@ -1,14 +1,14 @@
 "use client";
-import { NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldErrorText,
-} from "@/components/ui/field";
+import { FieldGroup, FieldErrorText } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { SettingsRow } from "@/components/ui/settings-row";
 import { Textarea } from "@/components/ui/textarea";
 import type { Person, Role } from "../../shared/data/sample-people";
 import { CommsSettingsDialog } from "./settings-dialog";
@@ -23,8 +23,7 @@ import {
   useChannelDepartments,
   withDefaultDepartment,
 } from "./channel-scope";
-import { Action, Choice } from "../../shared/components/ui";
-import { TextField } from "./ui";
+import { Action } from "../../shared/components/ui";
 import type { Category, Channel } from "../domain/view-model";
 import { useCommsClient } from "../state/client-context";
 import type {
@@ -93,6 +92,8 @@ export function ChannelDialog(props: EditorProps) {
   const [categoryNote, setCategoryNote] = useState("");
   const [categoryError, setCategoryError] = useState("");
   const categoryErrorId = useId();
+  const categoryFieldId = useId();
+  const orderFieldId = useId();
   const nameId = useId();
   const nameErrorId = useId();
   const departmentErrorId = useId();
@@ -411,74 +412,83 @@ export function ChannelDialog(props: EditorProps) {
       }
       overviewAdvanced={
         <>
-          <Choice
+          <SettingsRow
             label={channel ? "Channel order" : "Category order"}
-            value={beforeId}
-            onChange={(event) => setBeforeId(event.target.value)}
+            htmlFor={orderFieldId}
           >
-            <NativeSelectOption value="unchanged">
-              Keep current position
-            </NativeSelectOption>
-            {(channel
-              ? props.channels.filter(
-                  (item) => item.categoryId === channel.categoryId,
-                )
-              : props.categories
-            )
-              .filter((item) => item.id !== draft.id)
-              .map((item) => (
-                <NativeSelectOption key={item.id} value={item.id}>
-                  Before {channel ? "#" : ""}
-                  {item.name}
-                </NativeSelectOption>
-              ))}
-            <NativeSelectOption value="">At the end</NativeSelectOption>
-          </Choice>
+            <NativeSelect
+              id={orderFieldId}
+              className="w-full"
+              value={beforeId}
+              onChange={(event) => setBeforeId(event.target.value)}
+            >
+              <NativeSelectOption value="unchanged">
+                Keep current position
+              </NativeSelectOption>
+              {(channel
+                ? props.channels.filter(
+                    (item) => item.categoryId === channel.categoryId,
+                  )
+                : props.categories
+              )
+                .filter((item) => item.id !== draft.id)
+                .map((item) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    Before {channel ? "#" : ""}
+                    {item.name}
+                  </NativeSelectOption>
+                ))}
+              <NativeSelectOption value="">At the end</NativeSelectOption>
+            </NativeSelect>
+          </SettingsRow>
           {channel && !creating ? (
-            <div className="flex flex-col items-start gap-2 border-t pt-4">
-              <Action
-                type="button"
-                onClick={() =>
-                  setDraft({ ...channel, archived: !channel.archived })
-                }
-              >
-                {channel.archived ? "Restore channel" : "Archive channel"}
-              </Action>
-              <p className="text-muted-foreground text-xs">
-                {channel.archived ===
-                ("archived" in props.value && props.value.archived)
-                  ? channel.archived
-                    ? "This channel is archived. Restoring it lets people post again."
-                    : "Archiving keeps messages and pauses posting."
-                  : channel.archived
-                    ? "This channel will be archived when you save. Messages stay available."
-                    : "This channel will be restored when you save."}
-              </p>
-            </div>
+            <SettingsRow label="Channel status" className="border-t pt-3">
+              <div className="flex flex-col items-start gap-1">
+                <Action
+                  type="button"
+                  onClick={() =>
+                    setDraft({ ...channel, archived: !channel.archived })
+                  }
+                >
+                  {channel.archived ? "Restore channel" : "Archive channel"}
+                </Action>
+                <p className="text-muted-foreground text-xs">
+                  {channel.archived ===
+                  ("archived" in props.value && props.value.archived)
+                    ? channel.archived
+                      ? "This channel is archived. Restoring it lets people post again."
+                      : "Archiving keeps messages and pauses posting."
+                    : channel.archived
+                      ? "This channel will be archived when you save. Messages stay available."
+                      : "This channel will be restored when you save."}
+                </p>
+              </div>
+            </SettingsRow>
           ) : undefined}
         </>
       }
       overview={
-        <FieldGroup>
-          <TextField
-            id={nameId}
-            aria-invalid={!!error}
-            aria-describedby={error ? nameErrorId : undefined}
+        <FieldGroup className="gap-3">
+          <SettingsRow
             label={channel ? "Channel name" : "Category name"}
-            autoFocus
-            value={draft.name}
-            required
-            onChange={(event) => {
-              setError("");
-              setDraft({ ...draft, name: event.target.value });
-            }}
-          />
-          {error ? (
-            // Under the name it names, not a whole field gap away.
-            <FieldErrorText id={nameErrorId} className="-mt-3">
-              {error}
-            </FieldErrorText>
-          ) : null}
+            htmlFor={nameId}
+          >
+            <Input
+              id={nameId}
+              aria-invalid={!!error}
+              aria-describedby={error ? nameErrorId : undefined}
+              autoFocus
+              value={draft.name}
+              required
+              onChange={(event) => {
+                setError("");
+                setDraft({ ...draft, name: event.target.value });
+              }}
+            />
+            {error ? (
+              <FieldErrorText id={nameErrorId}>{error}</FieldErrorText>
+            ) : null}
+          </SettingsRow>
           {!channel && creating && (
             <CategoryDepartmentChoice
               category={category}
@@ -510,68 +520,72 @@ export function ChannelDialog(props: EditorProps) {
               ) : (
                 <ChannelScopeSummary channel={channel} />
               )}
-              <Choice
-                label="Category"
-                value={channel.categoryId}
-                aria-invalid={!!categoryError}
-                aria-describedby={
-                  [
-                    shownCategoryNote ? categoryNoteId : "",
-                    categoryError ? categoryErrorId : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ") || undefined
-                }
-                onChange={(event) => {
-                  setCategoryNote("");
-                  setCategoryError("");
-                  setDraft({ ...channel, categoryId: event.target.value });
-                  setBeforeId("unchanged");
-                }}
-              >
-                {choices.noCategory ? (
-                  <NativeSelectOption value="">No category</NativeSelectOption>
-                ) : (
-                  !channel.categoryId && (
+              <SettingsRow label="Category" htmlFor={categoryFieldId}>
+                <NativeSelect
+                  id={categoryFieldId}
+                  className="w-full"
+                  value={channel.categoryId}
+                  aria-invalid={!!categoryError}
+                  aria-describedby={
+                    [
+                      shownCategoryNote ? categoryNoteId : "",
+                      categoryError ? categoryErrorId : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
+                  onChange={(event) => {
+                    setCategoryNote("");
+                    setCategoryError("");
+                    setDraft({ ...channel, categoryId: event.target.value });
+                    setBeforeId("unchanged");
+                  }}
+                >
+                  {choices.noCategory ? (
                     <NativeSelectOption value="">
-                      Choose a category
+                      No category
                     </NativeSelectOption>
-                  )
+                  ) : (
+                    !channel.categoryId && (
+                      <NativeSelectOption value="">
+                        Choose a category
+                      </NativeSelectOption>
+                    )
+                  )}
+                  {choices.categories.map((item) => (
+                    <NativeSelectOption key={item.id} value={item.id}>
+                      {item.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                {categoryError && (
+                  <FieldErrorText id={categoryErrorId}>
+                    {categoryError}
+                  </FieldErrorText>
                 )}
-                {choices.categories.map((item) => (
-                  <NativeSelectOption key={item.id} value={item.id}>
-                    {item.name}
-                  </NativeSelectOption>
-                ))}
-              </Choice>
-              {categoryError && (
-                <FieldErrorText id={categoryErrorId} className="-mt-3">
-                  {categoryError}
-                </FieldErrorText>
-              )}
-              {/* Always present, so a later note is announced politely. */}
-              <p
-                id={categoryNoteId}
-                role="status"
-                className={cn(
-                  "text-muted-foreground -mt-3 text-sm",
-                  !shownCategoryNote && "sr-only",
-                )}
-              >
-                {shownCategoryNote}
-              </p>
-              <Field>
-                <FieldLabel htmlFor="channel-topic">Channel topic</FieldLabel>
+                {/* Always present, so a later note is announced politely. */}
+                <p
+                  id={categoryNoteId}
+                  role="status"
+                  className={cn(
+                    "text-muted-foreground text-xs",
+                    !shownCategoryNote && "sr-only",
+                  )}
+                >
+                  {shownCategoryNote}
+                </p>
+              </SettingsRow>
+              <SettingsRow label="Channel topic" htmlFor="channel-topic">
                 <Textarea
                   id="channel-topic"
                   value={channel.description}
                   onChange={(event) =>
                     setDraft({ ...channel, description: event.target.value })
                   }
-                  rows={3}
-                  className="max-h-48 min-h-24 resize-y"
+                  rows={2}
+                  className="max-h-48 resize-y"
                 />
-              </Field>
+              </SettingsRow>
             </>
           )}
         </FieldGroup>

@@ -1,14 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ReadError } from "@/components/ui/read-error";
-import { NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Alert } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { FieldGroup } from "@/components/ui/field";
+import { SettingsRow } from "@/components/ui/settings-row";
+import { cn } from "@/lib/utils";
 import type { Person } from "../../shared/data/sample-people";
-import { Action, Choice, Toggle } from "../../shared/components/ui";
+import { Action } from "../../shared/components/ui";
 import { ConfigurationFrame } from "./configuration-frame";
+import { SettingsSwitchRow } from "./settings-fields";
 import type { Channel } from "../domain/view-model";
 import type * as C from "../contract/types";
 import {
@@ -55,6 +61,8 @@ export function PermissionFields({
 }) {
   const { groups } = useCommsClient();
   const [subject, setSubject] = useState("everyone");
+  const idPrefix = useId();
+  const subjectId = `${idPrefix}-subject`;
   const capabilities = capabilitySchema.options.filter(
     (key) =>
       PERMISSION_LABELS[key].toLowerCase().includes(search.toLowerCase()) &&
@@ -65,103 +73,127 @@ export function PermissionFields({
           )),
   );
   return (
-    <FieldGroup>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground max-w-md text-xs">
-          Groups add capabilities. There are no person grants or deny rules.
-          Guests remain read-only.
-        </p>
-      </div>
-      <Choice
-        label="Capabilities for"
-        value={subject}
-        onChange={(event) => setSubject(event.target.value)}
-      >
-        <NativeSelectOption value="everyone">Everyone</NativeSelectOption>
-        {groups.map((group) => (
-          <NativeSelectOption key={group.id} value={group.id}>
-            {group.name}
-          </NativeSelectOption>
-        ))}
-      </Choice>
-      {capabilities.map((capability, index) => {
+    <FieldGroup className="gap-2">
+      <p className="text-muted-foreground max-w-md text-xs">
+        Groups add capabilities. There are no person grants or deny rules.
+        Guests remain read-only.
+      </p>
+      <SettingsRow label="Capabilities for" htmlFor={subjectId}>
+        <NativeSelect
+          id={subjectId}
+          className="w-full"
+          value={subject}
+          onChange={(event) => setSubject(event.target.value)}
+        >
+          <NativeSelectOption value="everyone">Everyone</NativeSelectOption>
+          {groups.map((group) => (
+            <NativeSelectOption key={group.id} value={group.id}>
+              {group.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </SettingsRow>
+      {capabilities.map((capability) => {
         const everyone = everyoneCapabilitySchema.safeParse(capability);
         const grantable = capabilityGroupScopes[capability].includes(
           scope.kind,
         );
         const disabled =
           scope.kind !== "workspace" && locked.includes(capability);
+        const controlId = `${idPrefix}-${capability}`;
         return (
-          <div key={capability} className="flex flex-col gap-2 pb-3">
+          <div key={capability} className="flex flex-col gap-1">
             {subject === "everyone" && everyone.success ? (
-              <Choice
+              <SettingsRow
                 label={PERMISSION_LABELS[capability]}
-                disabled={disabled}
-                value={
-                  value.everyone[everyone.data] === undefined
-                    ? "inherit"
-                    : value.everyone[everyone.data]
-                      ? "enabled"
-                      : "disabled"
-                }
-                onChange={(event) => {
-                  const next = { ...value.everyone };
-                  if (event.target.value === "inherit")
-                    delete next[everyone.data];
-                  else next[everyone.data] = event.target.value === "enabled";
-                  onChange({ ...value, everyone: next });
-                }}
+                htmlFor={controlId}
+                className={cn(disabled && "opacity-60")}
               >
-                <NativeSelectOption value="inherit">Inherit</NativeSelectOption>
-                <NativeSelectOption value="enabled">Enabled</NativeSelectOption>
-                <NativeSelectOption value="disabled">
-                  Disabled
-                </NativeSelectOption>
-              </Choice>
-            ) : subject !== "everyone" && grantable ? (
-              <Toggle
-                label={PERMISSION_LABELS[capability]}
-                checked={value.group_grants.some(
-                  (row) =>
-                    row.group_id === subject && row.capability === capability,
+                <NativeSelect
+                  id={controlId}
+                  className="w-full"
+                  disabled={disabled}
+                  value={
+                    value.everyone[everyone.data] === undefined
+                      ? "inherit"
+                      : value.everyone[everyone.data]
+                        ? "enabled"
+                        : "disabled"
+                  }
+                  onChange={(event) => {
+                    const next = { ...value.everyone };
+                    if (event.target.value === "inherit")
+                      delete next[everyone.data];
+                    else next[everyone.data] = event.target.value === "enabled";
+                    onChange({ ...value, everyone: next });
+                  }}
+                >
+                  <NativeSelectOption value="inherit">
+                    Inherit
+                  </NativeSelectOption>
+                  <NativeSelectOption value="enabled">
+                    Enabled
+                  </NativeSelectOption>
+                  <NativeSelectOption value="disabled">
+                    Disabled
+                  </NativeSelectOption>
+                </NativeSelect>
+                {disabled && (
+                  <p className="text-muted-foreground text-xs">
+                    Locked by workspace
+                  </p>
                 )}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  onChange({
-                    ...value,
-                    group_grants: [
-                      ...value.group_grants.filter(
-                        (row) =>
-                          row.group_id !== subject ||
-                          row.capability !== capability,
-                      ),
-                      ...(checked ? [{ group_id: subject, capability }] : []),
-                    ],
-                  })
-                }
-              />
+              </SettingsRow>
+            ) : subject !== "everyone" && grantable ? (
+              <div className="flex flex-col">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm xl:min-h-8">
+                  <Checkbox
+                    checked={value.group_grants.some(
+                      (row) =>
+                        row.group_id === subject &&
+                        row.capability === capability,
+                    )}
+                    disabled={disabled}
+                    onCheckedChange={(checked) =>
+                      onChange({
+                        ...value,
+                        group_grants: [
+                          ...value.group_grants.filter(
+                            (row) =>
+                              row.group_id !== subject ||
+                              row.capability !== capability,
+                          ),
+                          ...(checked
+                            ? [{ group_id: subject, capability }]
+                            : []),
+                        ],
+                      })
+                    }
+                  />
+                  <span>{PERMISSION_LABELS[capability]}</span>
+                </label>
+                {disabled && (
+                  <p className="text-muted-foreground text-xs">
+                    Locked by workspace
+                  </p>
+                )}
+              </div>
             ) : (
-              <p className="text-sm">
-                <strong>{PERMISSION_LABELS[capability]}</strong> · Default:{" "}
-                {capabilityDefaults[capability].replaceAll("_", " ")}. Not
-                grantable here.
-              </p>
-            )}
-            {disabled && (
-              <p className="text-muted-foreground text-xs">
-                Locked by workspace
-              </p>
+              <SettingsRow label={PERMISSION_LABELS[capability]}>
+                <p className="text-muted-foreground flex min-h-11 items-center text-xs xl:min-h-8">
+                  Default: {capabilityDefaults[capability].replaceAll("_", " ")}
+                  . Not grantable here.
+                </p>
+              </SettingsRow>
             )}
             {scope.kind === "workspace" &&
               lockableCapabilitySchema.safeParse(capability).success && (
-                <Toggle
-                  control="switch"
+                <SettingsSwitchRow
                   label={`Lock ${PERMISSION_LABELS[capability]} for categories and channels`}
                   checked={locked.includes(capability)}
                   onCheckedChange={(checked) => onLock(capability, checked)}
                 />
               )}
-            {index < capabilities.length - 1 && <Separator />}
           </div>
         );
       })}
@@ -187,6 +219,8 @@ export function PermissionInspector({
   const [channelId, setChannelId] = useState(
     channel?.id ?? channels[0]?.id ?? "",
   );
+  const personFieldId = useId();
+  const channelFieldId = useId();
   const resource = useCommsRead(
     `inspect:${channelId}:${personId}`,
     (client, signal) => client.checkPerson(channelId, personId, { signal }),
@@ -198,36 +232,43 @@ export function PermissionInspector({
       closeLabel="Back to settings"
       opener={opener}
       onClose={onBack}
+      className="h-[min(640px,90dvh)] max-w-[860px] [--row-label:176px]"
       footer={
         <Action type="button" onClick={onBack}>
           Back to settings
         </Action>
       }
     >
-      <FieldGroup className="p-5 sm:p-6">
-        <Choice
-          label="Check access for"
-          value={personId}
-          onChange={(event) => setPersonId(event.target.value)}
-        >
-          {people.map((person) => (
-            <NativeSelectOption key={person.id} value={person.id}>
-              {person.name}
-            </NativeSelectOption>
-          ))}
-        </Choice>
-        {!channel && (
-          <Choice
-            label="Inspect channel"
-            value={channelId}
-            onChange={(event) => setChannelId(event.target.value)}
+      <FieldGroup className="gap-3 p-5 sm:p-6">
+        <SettingsRow label="Check access for" htmlFor={personFieldId}>
+          <NativeSelect
+            id={personFieldId}
+            className="w-full"
+            value={personId}
+            onChange={(event) => setPersonId(event.target.value)}
           >
-            {channels.map((item) => (
-              <NativeSelectOption key={item.id} value={item.id}>
-                #{item.name}
+            {people.map((person) => (
+              <NativeSelectOption key={person.id} value={person.id}>
+                {person.name}
               </NativeSelectOption>
             ))}
-          </Choice>
+          </NativeSelect>
+        </SettingsRow>
+        {!channel && (
+          <SettingsRow label="Inspect channel" htmlFor={channelFieldId}>
+            <NativeSelect
+              id={channelFieldId}
+              className="w-full"
+              value={channelId}
+              onChange={(event) => setChannelId(event.target.value)}
+            >
+              {channels.map((item) => (
+                <NativeSelectOption key={item.id} value={item.id}>
+                  #{item.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </SettingsRow>
         )}
         {resource.error && (
           <ReadError
@@ -238,58 +279,59 @@ export function PermissionInspector({
         )}
         {resource.data && (
           <>
-            <Alert>
+            <Alert className="py-2">
               Conversation access: {resource.data.conversation_level}.
               Membership: {resource.data.membership_role}.
             </Alert>
-            <div className="flex flex-col">
-              {capabilitySchema.options.map((capability, index) => {
+            <ul
+              aria-label="Effective permissions"
+              className="bg-popover rounded-container divide-y overflow-hidden border shadow-xs"
+            >
+              {capabilitySchema.options.map((capability) => {
                 const decision = resource.data!.capabilities[capability];
                 const source = decision.source;
+                const reason =
+                  source.kind === "guest_cap"
+                    ? "Guests are read-only; group grants cannot enable writing."
+                    : source.kind === "admin"
+                      ? "Organization administrators manage settings in this organization."
+                      : source.kind === "manager"
+                        ? `Conversation manager: ${source.reason.replaceAll("_", " ")}.`
+                        : source.kind === "default"
+                          ? `Default for ${source.basis.replaceAll("_", " ")}.`
+                          : source.kind === "group_grant"
+                            ? `${source.group_name} · This group's grant turns this on here.`
+                            : source.kind === "workspace_lock"
+                              ? "The workspace lock fixes the inherited capability value."
+                              : source.kind === "everyone"
+                                ? "The most specific Everyone setting determines this default."
+                                : source.kind === "department_manager"
+                                  ? "Department management grants this for that department's channels."
+                                  : source.reason.replaceAll("_", " ");
                 return (
-                  <div key={capability} className="grid gap-2 py-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-sm font-medium">
-                        {PERMISSION_LABELS[capability]}
-                      </h3>
-                      <Badge
-                        variant={decision.allowed ? "secondary" : "outline"}
-                        className={decision.allowed ? "bg-accent" : undefined}
-                      >
-                        {decision.allowed ? "Allowed" : "Denied"}
-                      </Badge>
-                    </div>
-                    <p className="text-muted-foreground text-xs break-words">
-                      Source: {source.kind.replaceAll("_", " ")}
-                      {"group_name" in source ? ` · ${source.group_name}` : ""}
-                      {"scope" in source ? ` · ${source.scope.kind}` : ""}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {source.kind === "guest_cap"
-                        ? "Guests are read-only; group grants cannot enable writing."
-                        : source.kind === "admin"
-                          ? "Organization administrators manage settings in this organization."
-                          : source.kind === "manager"
-                            ? `Conversation manager: ${source.reason.replaceAll("_", " ")}.`
-                            : source.kind === "default"
-                              ? `Default for ${source.basis.replaceAll("_", " ")}.`
-                              : source.kind === "group_grant"
-                                ? "This group's grant turns this on here and everywhere inside it."
-                                : source.kind === "workspace_lock"
-                                  ? "The workspace lock fixes the inherited capability value."
-                                  : source.kind === "everyone"
-                                    ? "The most specific Everyone setting determines this default."
-                                    : source.kind === "department_manager"
-                                      ? "Department management grants this capability for that department's channels."
-                                      : source.reason.replaceAll("_", " ")}
-                    </p>
-                    {index < capabilitySchema.options.length - 1 && (
-                      <Separator />
-                    )}
-                  </div>
+                  <li
+                    key={capability}
+                    className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 xl:min-h-8 xl:flex-nowrap"
+                  >
+                    <span className="shrink-0 text-sm font-medium xl:w-[212px]">
+                      {PERMISSION_LABELS[capability]}
+                    </span>
+                    <span className="text-muted-foreground min-w-0 flex-1 text-xs">
+                      {reason}
+                    </span>
+                    <Badge
+                      variant={decision.allowed ? "secondary" : "outline"}
+                      className={cn(
+                        "shrink-0",
+                        decision.allowed && "bg-accent",
+                      )}
+                    >
+                      {decision.allowed ? "Allowed" : "Denied"}
+                    </Badge>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </>
         )}
       </FieldGroup>

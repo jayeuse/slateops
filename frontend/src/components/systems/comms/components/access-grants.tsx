@@ -196,14 +196,21 @@ export function AccessGrantsEditor({
       aria-labelledby={headingId}
       className="flex max-w-prose flex-col gap-3 text-sm"
     >
-      <div className="flex flex-col gap-1">
-        <h4 id={headingId} className="text-sm font-medium">
-          Also has access
-        </h4>
-        {target.kind === "category" && (
-          <p className="text-muted-foreground text-sm">
-            Applies to every channel in this category.
-          </p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h4 id={headingId} className="text-sm font-medium">
+            Also has access
+          </h4>
+          {target.kind === "category" && (
+            <p className="text-muted-foreground text-xs">
+              Applies to every channel in this category.
+            </p>
+          )}
+        </div>
+        {editable && !giving && (
+          <Action className="shrink-0" onClick={() => setGiving(true)}>
+            Give access
+          </Action>
         )}
       </div>
       {items.length === 0 ? (
@@ -295,11 +302,7 @@ export function AccessGrantsEditor({
           granted={granted}
           onClose={() => setGiving(false)}
         />
-      ) : (
-        <Action className="self-start" onClick={() => setGiving(true)}>
-          Give access
-        </Action>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -345,7 +348,7 @@ function GrantRow({
   return (
     <li
       aria-busy={pending || undefined}
-      className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center"
+      className="flex min-h-11 flex-col gap-2 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center xl:min-h-8"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <Icon

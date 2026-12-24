@@ -133,7 +133,7 @@ test("a new channel template saves through the live templates route", async ({
       exact: true,
     });
     await tools
-      .getByRole("button", { name: "Advanced settings 0 changed", exact: true })
+      .getByRole("button", { name: "Advanced settings", exact: true })
       .click();
     await tools
       .getByRole("textbox", { name: "Template name", exact: true })
