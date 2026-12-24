@@ -171,9 +171,12 @@ async function openChannelAccess(page: Page, channel: string) {
 }
 
 async function openCategoryAccess(page: Page, category: string) {
-  await page
-    .getByRole("button", { name: `Category actions: ${category}`, exact: true })
-    .click();
+  const menu = page.getByRole("button", {
+    name: `Category actions: ${category}`,
+    exact: true,
+  });
+  await menu.locator("xpath=..").hover();
+  await menu.click();
   await page
     .getByRole("menuitem", { name: "Category settings", exact: true })
     .click();

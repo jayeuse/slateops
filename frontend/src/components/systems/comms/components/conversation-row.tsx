@@ -29,7 +29,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
       <Badge
         variant="secondary"
         aria-label={`${countLabel(row.mention_count)} ${row.mention_count === 1 ? "mention" : "mentions"}`}
-        className="bg-accent ml-auto"
+        className="bg-accent ml-auto md:group-focus-within:invisible md:group-hover:invisible"
       >
         {countLabel(row.mention_count)}
       </Badge>
@@ -39,7 +39,7 @@ export function ConversationCounts({ row }: { row: SidebarRow }) {
     <Badge
       variant="secondary"
       aria-label={`${countLabel(row.unread_count)} unread`}
-      className="bg-accent ml-auto"
+      className="bg-accent ml-auto md:group-focus-within:invisible md:group-hover:invisible"
     >
       {countLabel(row.unread_count)}
     </Badge>
@@ -113,10 +113,6 @@ export function ConversationRow({
             onSelect: () =>
               void actions.change(id, { starred: !row.preferences.starred }),
           },
-          ...muteDurations.map((duration) => ({
-            label: `Mute ${label} ${duration}`,
-            onSelect: () => void actions.mute(id, duration, "conversation"),
-          })),
           ...(row.preferences.mute.kind !== "off" ||
           row.preferences.notify === "mute"
             ? [
@@ -154,25 +150,34 @@ export function ConversationRow({
                   label: "Duplicate channel",
                   onSelect: () => void duplicateChannel(channel),
                 },
-                {
-                  label: channel.archived
-                    ? "Restore channel"
-                    : "Archive channel",
-                  onSelect: (opener: HTMLElement) =>
-                    channel.archived
-                      ? void setChannelArchived(channel, false)
-                      : dialogs.setConfirm({
-                          title: "Archive channel?",
-                          description: `No one can post in #${channel.name} while it is archived. Its messages stay readable, and you can restore it at any time.`,
-                          confirmLabel: "Archive channel",
-                          opener,
-                          onConfirm: () =>
-                            void setChannelArchived(channel, true),
-                        }),
-                },
               ]
             : []),
         ]}
+        mute={{
+          label: `Mute ${label}`,
+          items: muteDurations.map((duration) => ({
+            label: `${duration.charAt(0).toUpperCase()}${duration.slice(1)}`,
+            onSelect: () => void actions.mute(id, duration, "conversation"),
+          })),
+        }}
+        archive={
+          channel && manage
+            ? {
+                label: channel.archived ? "Restore channel" : "Archive channel",
+                onSelect: (opener: HTMLElement) => {
+                  if (channel.archived) void setChannelArchived(channel, false);
+                  else
+                    dialogs.setConfirm({
+                      title: "Archive channel?",
+                      description: `No one can post in #${channel.name} while it is archived. Its messages stay readable, and you can restore it at any time.`,
+                      confirmLabel: "Archive channel",
+                      opener,
+                      onConfirm: () => void setChannelArchived(channel, true),
+                    });
+                },
+              }
+            : undefined
+        }
       >
         <Button
           type="button"
@@ -182,18 +187,20 @@ export function ConversationRow({
           disabled={actions.isPending(`sidebar:${id}`)}
           onClick={() => select(id)}
           className={cn(
-            "h-auto min-h-11 w-full justify-start gap-2 py-2 pr-12 pl-3 text-left xl:pr-10",
+            "w-full justify-start gap-2 py-0 pr-12 pl-3 text-left xl:pr-10",
             row.unread ? "font-semibold" : "text-muted-foreground font-medium",
           )}
         >
           <Icon className="text-muted-foreground size-4 shrink-0" />
           <span className="truncate">{row.name}</span>
           {row.muted && (
-            <span className="text-muted-foreground text-xs">Muted</span>
+            <span className="text-muted-foreground text-xs md:group-focus-within:invisible md:group-hover:invisible">
+              Muted
+            </span>
           )}
           <ConversationCounts row={row} />
           {channel?.archived && (
-            <span className="text-muted-foreground ml-auto text-xs">
+            <span className="text-muted-foreground ml-auto text-xs md:group-focus-within:invisible md:group-hover:invisible">
               Archived
             </span>
           )}

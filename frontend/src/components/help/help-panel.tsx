@@ -137,7 +137,7 @@ export function HelpPanel() {
   // loading or failed identity shows none.
   const identity = useQuery(authMeOptions());
   const sandbox = accessNavigationFor(identity.data) === "all";
-  const switchConversation = COMMS_SHORTCUTS.switchConversation;
+  const findConversation = COMMS_SHORTCUTS.findConversation;
   const searchWorkspace = WORKSPACE_SHORTCUTS.searchWorkspace;
   return (
     <Sheet open={open && !suspended} onOpenChange={setOpen}>
@@ -237,10 +237,10 @@ export function HelpPanel() {
                   </dd>
                 </div>
                 <div className="space-y-1">
-                  <dt className="font-medium">{switchConversation.label}</dt>
+                  <dt className="font-medium">{findConversation.label}</dt>
                   <dd className="text-muted-foreground flex flex-wrap items-center gap-2">
                     <kbd className="bg-popover rounded-sm border px-2 py-0 text-xs shadow-xs">
-                      {`${switchConversation.modifier} + ${switchConversation.key.toUpperCase()}`}
+                      {`${findConversation.modifier} + ${findConversation.key.toUpperCase()}`}
                     </kbd>
                     <span className="text-xs">in OpenComms</span>
                   </dd>

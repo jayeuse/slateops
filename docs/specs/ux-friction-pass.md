@@ -57,7 +57,7 @@ UF-C3.4 | UF-3.4 | An unsafe number keeps its error; the list keeps the last res
 UF-C4.1 | UF-4.1, UF-4.3, UF-4.6 | Search opens a panel with focus; the address stays; Escape keeps the page state. | met
 UF-C4.2 | UF-4.4 | File results list only readable departments. | met
 UF-C4.3 | UF-4.5 | An administrator gets no messages from others' direct messages (D43). | met
-UF-C4.4 | UF-4.2 | ⌘K: "Switch conversation" in OpenComms, the panel elsewhere. | met
+UF-C4.4 | UF-4.2 | ⌘K: Find ("Search conversations") in OpenComms, the panel elsewhere. | met
 UF-C4.5 | UF-4.6, UF-4.7 | A result opens its page; "all results" opens the Search page. | met
 UF-C5.1 | UF-5.1, UF-5.2 | A typed name lists the person in view (DR-5.7); a pick opens a direct message with composer focus. | met
 UF-C5.2 | UF-5.3 | A person with an existing direct message shows once. | met
@@ -128,7 +128,7 @@ UF-4.1 to UF-4.7. DR-4.1 Header Search is a button that opens the panel; Ctrl K 
 
 ### Item 5 [F5]: people in "Find a conversation…"
 
-UF-5.1 to UF-5.4. DR-5.1 Typed text adds a People section (at most 5) after the conversation matches. DR-5.2 The same in ⌘K "Switch conversation". DR-5.3 A person with a visible direct message shows once. DR-5.4 A pick calls `POST /api/comms/directs` and focuses the composer. DR-5.5 Guests get no People. DR-5.6 No match: "No conversations or people match."; a guest keeps "No conversations match." DR-5.7 (QA-P2-D1) While text is typed, only matches show.
+UF-5.1 to UF-5.4. DR-5.1 Typed text adds a People section (at most 5) after the conversation matches. DR-5.2 (replaced by N9, 2026-12-24) ⌘K focuses that same Find field; the "Switch conversation" dialog is gone. DR-5.3 A person with a visible direct message shows once. DR-5.4 A pick calls `POST /api/comms/directs` and focuses the composer. DR-5.5 Guests get no People. DR-5.6 No match: "No conversations or people match."; a guest keeps "No conversations match." DR-5.7 (QA-P2-D1) While text is typed, only matches show.
 
 ### Item 6 [F4]: the new record shows first, tagged "New"
 

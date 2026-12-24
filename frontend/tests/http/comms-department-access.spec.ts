@@ -352,12 +352,12 @@ test("a department manager creates a channel only in a department they manage, i
     });
   // From a category of a department they do not manage, the dialog resets the
   // category and says why.
-  await page
-    .getByRole("button", {
-      name: "Category actions: Finance desk",
-      exact: true,
-    })
-    .click();
+  const categoryMenu = page.getByRole("button", {
+    name: "Category actions: Finance desk",
+    exact: true,
+  });
+  await categoryMenu.locator("xpath=..").hover();
+  await categoryMenu.click();
   await page
     .getByRole("menuitem", { name: "Create channel in category", exact: true })
     .click();

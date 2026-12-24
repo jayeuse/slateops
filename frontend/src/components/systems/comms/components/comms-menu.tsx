@@ -5,8 +5,8 @@ import {
   FolderOpen,
   FolderPlus,
   Hash,
-  MessageSquare,
   Plus,
+  Search,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -28,11 +28,11 @@ import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import { listCountText, listTotalText } from "@/lib/list-pagination";
 
 export type WorkspaceSetting =
+  | "browse"
   | "create-channel"
   | "edit-channel"
   | "create-category"
   | "edit-category"
-  | "threads"
   | "personal"
   | "workspace"
   | "templates"
@@ -115,10 +115,7 @@ export function CommsMenu({
   const recoverableCount = counts.data?.total;
   const recoverableCapped = counts.data?.capped ?? false;
   const groups = [
-    [
-      { id: "personal", label: "My preferences", icon: UserRound },
-      { id: "threads", label: "Browse threads", icon: MessageSquare },
-    ],
+    [{ id: "personal", label: "My preferences", icon: UserRound }],
     canManageChannel
       ? [
           { id: "edit-channel", label: "Channel settings", icon: Hash },
@@ -126,6 +123,7 @@ export function CommsMenu({
         ]
       : [],
     [
+      { id: "browse", label: "Browse channels", icon: Search },
       ...(canCreate
         ? [{ id: "create-channel", label: "New channel", icon: Plus }]
         : []),
@@ -183,7 +181,7 @@ export function CommsMenu({
         >
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="slim-ui w-60 max-w-[calc(100vw-32px)] p-2">
+        <DropdownMenuContent className="slim-ui w-60 max-w-[calc(100vw-32px)] p-2 whitespace-nowrap">
           {groups.map((group, index) => (
             <DropdownMenuGroup key={group[0].id}>
               {index > 0 && <DropdownMenuSeparator />}

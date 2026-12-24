@@ -260,9 +260,12 @@ test("regional quiet hours and keyword preferences persist while conversation no
     ["Mute", "mute"],
     ["All", "all"],
   ]) {
-    await page
-      .getByRole("button", { name: "Channel actions: operations", exact: true })
-      .click();
+    const channelMenu = page.getByRole("button", {
+      name: "Channel actions: operations",
+      exact: true,
+    });
+    await channelMenu.locator("xpath=..").hover();
+    await channelMenu.click();
     await page.getByRole("menuitem", { name: /^Notify:/ }).click();
     await page.getByRole("menuitemradio", { name: label, exact: true }).click();
     await expect
@@ -339,12 +342,12 @@ test("notification preference feedback stays usable on phone and desktop in both
         animations: "disabled",
       });
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      await page
-        .getByRole("button", {
-          name: "Channel actions: operations",
-          exact: true,
-        })
-        .click();
+      const channelMenu = page.getByRole("button", {
+        name: "Channel actions: operations",
+        exact: true,
+      });
+      await channelMenu.locator("xpath=..").hover();
+      await channelMenu.click();
       await page.getByRole("menuitem", { name: /^Notify:/ }).click();
       await expect(
         page.getByRole("menuitemradio", { name: "Mentions", exact: true }),

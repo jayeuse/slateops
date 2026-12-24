@@ -1,7 +1,7 @@
 import { expect, test } from "./helpers/test";
 import { seedTimeline, timelineId } from "./helpers/comms-timeline-fixture";
 
-test("ordinary conversations show current organization in the collapsed-shell and phone view", async ({
+test("ordinary conversations keep the collapsed-shell and phone view usable", async ({
   page,
 }) => {
   const data = await seedTimeline(page, 12);
@@ -11,12 +11,6 @@ test("ordinary conversations show current organization in the collapsed-shell an
     await expect(
       page.getByRole("textbox", { name: "Message", exact: true }),
     ).toBeEnabled();
-    await expect(
-      page.getByLabel("Current organization", { exact: true }),
-    ).toHaveText("Slate Operations");
-    await expect(
-      page.getByLabel("Current organization", { exact: true }),
-    ).toBeInViewport();
   }
 });
 

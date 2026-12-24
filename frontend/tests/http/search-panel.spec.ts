@@ -330,30 +330,27 @@ test("UF-C4.1 Enter waits for the results of the words now typed and never opens
   expect(page.url()).toBe(address);
 });
 
-test("UF-C4.4 Control+K is Switch conversation in OpenComms and opens the search panel on other pages", async ({
+test("UF-C4.4 Control+K focuses Find in OpenComms and opens the search panel on other pages", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installCommsSearchApi(page);
   await page.goto("/comms");
-  const switcher = page.getByRole("dialog", {
-    name: "Switch conversation",
+  const find = page.getByRole("textbox", {
+    name: "Search conversations",
     exact: true,
   });
-  await expect(
-    page.getByRole("button", { name: /Switch conversation/ }),
-  ).toBeVisible();
+  await expect(find).toBeVisible();
   await page.keyboard.press("Control+K");
-  await expect(switcher).toBeVisible();
+  await expect(find).toBeFocused();
   await expect(panel(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(switcher).toBeHidden();
+  await expect(find).not.toBeFocused();
 
   await openStart(page);
   await page.keyboard.press("Control+K");
   await expect(panel(page)).toBeVisible();
   await expect(field(page)).toBeFocused();
-  await expect(switcher).toHaveCount(0);
 });
 
 test("UF-C4.4 Control+K does nothing while Use shortcuts is off", async ({

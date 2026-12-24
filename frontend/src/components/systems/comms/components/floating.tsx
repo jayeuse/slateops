@@ -554,7 +554,9 @@ export function RowEditMenu({
   children,
   onEdit,
   actions = [],
+  mute,
   notification,
+  archive,
 }: {
   label: "Channel settings" | "Category settings";
   actionsLabel: string;
@@ -572,6 +574,11 @@ export function RowEditMenu({
     onSelect: (opener: HTMLElement) => void;
     disabled?: boolean;
   }[];
+  mute?: {
+    label: string;
+    items: { label: string; onSelect: (opener: HTMLElement) => void }[];
+  };
+  archive?: { label: string; onSelect: (opener: HTMLElement) => void };
 }) {
   const [open, setOpen] = useState(false);
   const [buttonAnchor, setButtonAnchor] = useState<HTMLElement | null>(null);
@@ -620,7 +627,10 @@ export function RowEditMenu({
             aria-label={actionsLabel}
             aria-haspopup="menu"
             aria-expanded={open}
-            className="absolute top-1/2 right-1 -translate-y-1/2"
+            className={cn(
+              "pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 max-md:pointer-events-auto max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
+              open && "pointer-events-auto opacity-100",
+            )}
             onClick={(event) => {
               event.stopPropagation();
               openAt(event.currentTarget);
@@ -671,6 +681,29 @@ export function RowEditMenu({
               {action.label}
             </ContextMenuItem>
           ))}
+          {mute && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>{mute.label}</ContextMenuSubTrigger>
+              <ContextMenuSubContent className="slim-ui w-44">
+                <ContextMenuGroup>
+                  {mute.items.map((item) => (
+                    <ContextMenuItem
+                      key={item.label}
+                      onClick={() => {
+                        const opener = row.current?.querySelector("button");
+                        if (opener) {
+                          openingEditor.current = true;
+                          item.onSelect(opener);
+                        }
+                      }}
+                    >
+                      {item.label}
+                    </ContextMenuItem>
+                  ))}
+                </ContextMenuGroup>
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
           {notification && (
             <ContextMenuSub>
               <ContextMenuSubTrigger disabled={notification.disabled}>
@@ -708,6 +741,24 @@ export function RowEditMenu({
             </ContextMenuSub>
           )}
         </ContextMenuGroup>
+        {archive && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuGroup>
+              <ContextMenuItem
+                onClick={() => {
+                  const opener = row.current?.querySelector("button");
+                  if (opener) {
+                    openingEditor.current = true;
+                    archive.onSelect(opener);
+                  }
+                }}
+              >
+                {archive.label}
+              </ContextMenuItem>
+            </ContextMenuGroup>
+          </>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );

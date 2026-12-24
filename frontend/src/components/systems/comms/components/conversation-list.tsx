@@ -1,9 +1,31 @@
 "use client";
-import { lazy, Suspense, useId, useState } from "react";
-import { ChevronDown, Plus, Table } from "lucide-react";
+import {
+  lazy,
+  Suspense,
+  useId,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
+import {
+  Bell,
+  ChevronDown,
+  MessageSquare,
+  MessagesSquare,
+  Plus,
+  Search,
+  Table,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useUserPreferences } from "@/components/theme-provider";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Collapsible,
   CollapsibleContent,
@@ -30,7 +52,16 @@ import {
   type SidebarRow,
 } from "../state/use-comms-sidebar";
 import { ConversationRow } from "./conversation-row";
-import { QuickSwitcher } from "./quick-switcher";
+
+const noSubscription = () => () => {};
+/** Apple keyboards say Command; the static export renders Ctrl until hydrated. */
+function useAppleKeyboard() {
+  return useSyncExternalStore(
+    noSubscription,
+    () => /mac|iphone|ipad/i.test(navigator.platform),
+    () => false,
+  );
+}
 
 // Loaded on the first typed search, so a cold load carries none of it.
 const PeopleMatches = lazy(() =>
@@ -45,16 +76,24 @@ export function ConversationList({
   dialogs,
   select,
   openThread,
+  findInputRef,
+  onLeaveFind,
 }: {
   conversation: CommsConversation;
   navigation: NavigationState;
   dialogs: CommsDialogsState;
   select: (id: string) => void;
   openThread: (thread: Thread, conversation: string) => void;
+  findInputRef: RefObject<HTMLInputElement | null>;
+  onLeaveFind: () => void;
 }) {
   const { channels, categories, directs, records, messages, threads } =
     useCommsWorkspaceView();
   const { catalog } = useCommsClient();
+  const { keyboardShortcuts, disabled: shortcutsDisabled } =
+    useUserPreferences();
+  const apple = useAppleKeyboard();
+  const shortcut = keyboardShortcuts === true && !shortcutsDisabled;
   const { channel, menuAccess } = conversation;
   const [search, setSearch] = useState("");
   const { moveCategory } = useCommsListActions();
@@ -71,7 +110,8 @@ export function ConversationList({
   const startTitleId = useId();
   // DR-5.7: while the filter has text, only what matches shows.
   // Trimmed, as the People read trims it; only spaces count as no text.
-  const typed = search.trim().toLowerCase();
+  const trimmed = search.trim();
+  const typed = trimmed.toLowerCase();
   const visible = actions.rows.filter(
     (row) => !row.preferences.hidden && row.name.toLowerCase().includes(typed),
   );
@@ -170,40 +210,59 @@ export function ConversationList({
         )}
       </div>
       <div className="px-2 pt-2">
-        <QuickSwitcher
-          rows={actions.rows}
-          select={select}
-          startsDirect={startsDirect}
-        />
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
+          />
+          <Input
+            ref={findInputRef}
+            aria-label="Search conversations"
+            placeholder="Find"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (search !== "") {
+                setSearch("");
+                return;
+              }
+              onLeaveFind();
+            }}
+            className="pr-12 pl-8"
+          />
+          {shortcut && (
+            <kbd
+              aria-hidden="true"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 font-sans text-xs pointer-coarse:hidden"
+            >
+              {apple ? "⌘K" : "Ctrl K"}
+            </kbd>
+          )}
+        </div>
       </div>
-      <nav aria-label="OpenComms views" className="grid grid-cols-2 gap-1 px-2">
+      <nav aria-label="OpenComms views" className="flex flex-col px-2 pt-1">
         {(
           [
-            ["inbox", "Inbox"],
-            ["activity", "Activity"],
-            ["threads", "Threads"],
-            ["browse", "Browse channels"],
+            ["inbox", "Inbox", MessageSquare],
+            ["threads", "Threads", MessagesSquare],
+            ["activity", "Activity", Bell],
           ] as const
-        ).map(([view, label]) => (
+        ).map(([view, label, Icon]) => (
           <Button
             key={view}
             variant={navigation.view === view ? "secondary" : "ghost"}
-            className="justify-start px-2 text-left text-xs leading-tight"
+            className="w-full justify-start gap-2 px-2 text-left"
             onClick={() => navigation.showView(view)}
             aria-current={navigation.view === view ? "page" : undefined}
           >
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
             {label}
           </Button>
         ))}
       </nav>
-      <div className="p-3">
-        <Input
-          aria-label="Search conversations"
-          placeholder="Find a conversation…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="px-2 pb-4">
           {firstRun ? (
@@ -241,17 +300,12 @@ export function ConversationList({
               )}
             </section>
           ) : (
-            (!typed || !!starred.length) && (
+            starred.length > 0 && (
               <section aria-label="Starred" className="mb-3">
                 <h2 className="text-muted-foreground px-2 py-2 text-xs font-semibold">
                   Starred
                 </h2>
                 {starred.map(row)}
-                {!starred.length && (
-                  <p className="text-muted-foreground px-2 text-xs">
-                    Star conversations to find them here.
-                  </p>
-                )}
               </section>
             )
           )}
@@ -292,8 +346,16 @@ export function ConversationList({
                 !item.preferences.starred,
             );
             if (typed && !items.length) return null;
+            // An empty category belongs to someone who can manage it.
+            if (!items.length && !menuAccess.canManageChannel) return null;
             // A typed filter opens the category for this view only.
             const collapsed = preferences.collapsed && !typed;
+            const collapsedItems = collapsed
+              ? items.filter(
+                  (item) =>
+                    item.conversation.id === navigation.selected || item.unread,
+                )
+              : [];
             return (
               <Collapsible
                 key={category.id}
@@ -327,11 +389,6 @@ export function ConversationList({
                           collapsed: !preferences.collapsed,
                         }),
                     },
-                    ...muteDurations.map((duration) => ({
-                      label: `Mute category ${duration}`,
-                      onSelect: () =>
-                        void actions.mute(category.id, duration, "category"),
-                    })),
                     ...(preferences.mute.kind !== "off"
                       ? [
                           {
@@ -376,6 +433,14 @@ export function ConversationList({
                         ]
                       : []),
                   ]}
+                  mute={{
+                    label: "Mute category",
+                    items: muteDurations.map((duration) => ({
+                      label: `${duration.charAt(0).toUpperCase()}${duration.slice(1)}`,
+                      onSelect: () =>
+                        void actions.mute(category.id, duration, "category"),
+                    })),
+                  }}
                 >
                   <CollapsibleTrigger
                     render={
@@ -405,22 +470,62 @@ export function ConversationList({
                     </span>
                   </CollapsibleTrigger>
                 </RowEditMenu>
-                <CollapsibleContent>
-                  {items.map(row)}
-                  {!items.length && (
-                    <p className="text-muted-foreground px-3 py-2 text-xs">
-                      No channels here.
-                    </p>
-                  )}
-                </CollapsibleContent>
+                {collapsed ? (
+                  collapsedItems.map(row)
+                ) : (
+                  <CollapsibleContent>{items.map(row)}</CollapsibleContent>
+                )}
               </Collapsible>
             );
           })}
-          {uncategorized.length > 0 && (
+          {(!typed || uncategorized.length > 0) && (
             <section aria-label="Channels" className="mb-4">
-              <h2 className="text-muted-foreground px-2 py-2 text-xs font-semibold">
-                Channels
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-muted-foreground px-2 py-2 text-xs font-semibold">
+                  Channels
+                </h2>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Browse or create a channel"
+                      />
+                    }
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="slim-ui w-56">
+                    <DropdownMenuItem
+                      onClick={() => navigation.showView("browse")}
+                    >
+                      <Search aria-hidden="true" /> Browse channels
+                    </DropdownMenuItem>
+                    {menuAccess.canCreate && (
+                      <DropdownMenuItem
+                        onClick={(event) => createChannel(event.currentTarget)}
+                      >
+                        <Plus aria-hidden="true" /> New channel
+                      </DropdownMenuItem>
+                    )}
+                    {menuAccess.canCreateCategory && (
+                      <DropdownMenuItem
+                        onClick={(event) =>
+                          dialogs.setEditor({
+                            opener: event.currentTarget,
+                            kind: "category",
+                            value: { id: "", name: "", departmentId: "" },
+                          })
+                        }
+                      >
+                        <Plus aria-hidden="true" /> New category
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
               {uncategorized.map(row)}
             </section>
           )}
@@ -460,14 +565,14 @@ export function ConversationList({
                             ? "secondary"
                             : "ghost"
                         }
-                        className="h-auto min-h-11 w-full justify-start gap-2 px-2 py-2 text-left font-normal"
+                        className="w-full justify-start gap-2 px-2 py-0 text-left font-normal"
                         onClick={() => navigation.setRecordId(record.id)}
                       >
                         <Table
                           aria-hidden="true"
                           className="text-muted-foreground size-4 shrink-0"
                         />
-                        <span className="flex min-w-0 flex-col">
+                        <span className="flex min-w-0 items-center gap-2">
                           <span className="truncate text-sm font-semibold">
                             {record.title}
                           </span>
@@ -504,11 +609,6 @@ export function ConversationList({
                 )}
               </div>
               {directRows.map(row)}
-              {!hasDirect && !firstRun && startsDirect && (
-                <p className="text-muted-foreground px-2 text-xs">
-                  Start a direct or group conversation.
-                </p>
-              )}
             </>
           )}
           {findsPeople && (
@@ -521,6 +621,26 @@ export function ConversationList({
                 onOpen={select}
               />
             </Suspense>
+          )}
+          {trimmed && (
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full justify-start gap-2 px-2 text-left"
+                onClick={() =>
+                  dialogs.openSearch(trimmed, findInputRef.current)
+                }
+              >
+                <Search
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 shrink-0"
+                />
+                <span className="truncate">
+                  Search messages for “{trimmed}”
+                </span>
+              </Button>
+            </div>
           )}
         </div>
       </ScrollArea>

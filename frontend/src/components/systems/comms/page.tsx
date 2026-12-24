@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useUserPreferences } from "@/components/theme-provider";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
-import { commsShortcutAction } from "@/lib/shortcuts";
+import { commsShortcutAction, isSearchWorkspaceKey } from "@/lib/shortcuts";
 import {
   useWorkspaceNavigationGuard,
   type WorkspaceNavigationGuard,
@@ -44,6 +44,24 @@ const CommsDestinations = dynamic(() =>
   ),
 );
 
+/** Focus a target once it exists and is laid out, up to 10 seconds. */
+function focusWhenReady(
+  resolve: () => HTMLElement | null,
+  select = false,
+): void {
+  const deadline = performance.now() + 10_000;
+  const step = () => {
+    const target = resolve();
+    if (target && target.getClientRects().length) {
+      target.focus();
+      if (select && target instanceof HTMLInputElement) target.select();
+      if (document.activeElement === target) return;
+    }
+    if (performance.now() < deadline) requestAnimationFrame(step);
+  };
+  step();
+}
+
 function CommsScreen({
   resource,
 }: {
@@ -67,6 +85,14 @@ function CommsScreen({
   const patchPreferences = useCommsPreferences(preferences);
   const { run, isPending } = useCommsCommands();
   const toolGuard = useRef<WorkspaceNavigationGuard | null>(null);
+  const findInput = useRef<HTMLInputElement | null>(null);
+  const findReturn = useRef<{
+    element: HTMLElement | null;
+    phone: Record<
+      "conversation" | "view" | "thread" | "message" | "panel" | "tool",
+      string | null
+    > | null;
+  } | null>(null);
   const registerGuard = useCallback(
     (guard: WorkspaceNavigationGuard | null) => {
       toolGuard.current = guard;
@@ -119,7 +145,6 @@ function CommsScreen({
     threads,
     canParticipate,
     patchPreferences,
-    setThreadDirectory: dialogs.setThreadDirectory,
   });
   const operations = createCommsConversationOperations({
     run,
@@ -138,6 +163,29 @@ function CommsScreen({
         document.querySelector('[role="dialog"]')
       )
         return;
+      if (isSearchWorkspaceKey(event)) {
+        event.preventDefault();
+        if (document.activeElement !== findInput.current) {
+          const active = document.activeElement;
+          findReturn.current = {
+            element: active instanceof HTMLElement ? active : null,
+            phone: null,
+          };
+          if (window.innerWidth < 768 && navigation.mobileConversation) {
+            findReturn.current.phone = {
+              conversation: navigation.query.get("conversation"),
+              view: navigation.query.get("view"),
+              thread: navigation.query.get("thread"),
+              message: navigation.query.get("message"),
+              panel: navigation.query.get("panel"),
+              tool: navigation.query.get("tool"),
+            };
+            navigation.setMobileConversation(false);
+          }
+        }
+        focusWhenReady(() => findInput.current, true);
+        return;
+      }
       const action = commsShortcutAction(event, preferences.shortcuts);
       if (action === "search") {
         event.preventDefault();
@@ -164,10 +212,39 @@ function CommsScreen({
   }, [
     preferences.shortcuts,
     currentThread?.id,
-    navigation.selected,
+    navigation,
     keyboardShortcuts,
     shortcutsDisabled,
   ]);
+  const leaveFind = () => {
+    const saved = findReturn.current;
+    findReturn.current = null;
+    if (!saved) return;
+    const hasTarget = [
+      "conversation",
+      "view",
+      "thread",
+      "message",
+      "panel",
+      "tool",
+    ].some((key) => navigation.query.get(key));
+    if (saved.phone && !hasTarget) navigation.update(saved.phone);
+    const element = saved.element;
+    if (!element || element === document.body) {
+      if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur();
+      return;
+    }
+    focusWhenReady(() => {
+      if (element.isConnected && element.getClientRects().length)
+        return element;
+      if (element.id) {
+        const same = document.getElementById(element.id);
+        if (same && same.getClientRects().length) return same;
+      }
+      return null;
+    });
+  };
   return (
     <CommsLayout
       resource={resource}
@@ -203,6 +280,8 @@ function CommsScreen({
           dialogs={dialogs}
           select={actions.select}
           openThread={actions.openThread}
+          findInputRef={findInput}
+          onLeaveFind={leaveFind}
         />
       }
       conversation={
@@ -266,7 +345,6 @@ function CommsScreen({
           state={dialogs}
           navigation={navigation}
           select={actions.select}
-          openThread={actions.openThread}
           fallbackOpener={layout.container}
         />
       }

@@ -156,10 +156,13 @@ async function seedSidebar(
   });
   return { channel: channel.id, second, server };
 }
+async function openRowMenu(page: Page, label: string) {
+  const menu = page.getByRole("button", { name: label, exact: true });
+  await menu.locator("xpath=..").hover();
+  await menu.click();
+}
 async function rowAction(page: Page, name: string, action: string) {
-  await page
-    .getByRole("button", { name: `Channel actions: ${name}`, exact: true })
-    .click();
+  await openRowMenu(page, `Channel actions: ${name}`);
   await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
@@ -249,15 +252,19 @@ test("S06 correction tomorrow mute uses organization midnight rather than device
     }),
   );
   await page.goto("/comms");
-  await rowAction(page, "operations", "Mute channel until tomorrow");
+  await openRowMenu(page, "Channel actions: operations");
   await page
-    .getByRole("button", { name: "Category actions: Planning", exact: true })
+    .getByRole("menuitem", { name: "Mute channel", exact: true })
     .click();
   await page
-    .getByRole("menuitem", {
-      name: "Mute category until tomorrow",
-      exact: true,
-    })
+    .getByRole("menuitem", { name: "Until tomorrow", exact: true })
+    .click();
+  await openRowMenu(page, "Category actions: Planning");
+  await page
+    .getByRole("menuitem", { name: "Mute category", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Until tomorrow", exact: true })
     .click();
   // Both mutes are saved and shown before any reload cuts a write short.
   for (const name of ["operations", "deliveries"])
@@ -277,7 +284,7 @@ test("S06 correction tomorrow mute uses organization midnight rather than device
   }
 });
 
-for (const surface of ["direct", "switcher"] as const) {
+for (const surface of ["direct", "search"] as const) {
   test(`S06 correction mobile ${surface} portal controls meet 44px targets`, async ({
     page,
   }, testInfo) => {
@@ -290,15 +297,23 @@ for (const surface of ["direct", "switcher"] as const) {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/comms");
-    await page
-      .getByRole("button", {
-        name:
-          surface === "direct" ? "Start direct message" : /Switch conversation/,
-      })
-      .click();
+    if (surface === "direct") {
+      await page
+        .getByRole("button", { name: "Start direct message", exact: true })
+        .click();
+    } else {
+      await page
+        .getByRole("textbox", { name: "Search conversations", exact: true })
+        .fill("deliver");
+      await page
+        .getByRole("button", {
+          name: "Search messages for “deliver”",
+          exact: true,
+        })
+        .click();
+    }
     const dialog = page.getByRole("dialog", {
-      name:
-        surface === "direct" ? "Start direct message" : "Switch conversation",
+      name: surface === "direct" ? "Start direct message" : "Search messages",
       exact: true,
     });
     if (surface === "direct") {
@@ -312,6 +327,8 @@ for (const surface of ["direct", "switcher"] as const) {
         .getByRole("combobox", { name: "Search add person", exact: true })
         .fill("Noah Tan");
       await page.getByRole("option", { name: "Noah Tan", exact: true }).click();
+    } else {
+      await expect(dialog).toBeVisible();
     }
     const sizes = await dialog
       .getByRole("button")
@@ -417,7 +434,7 @@ test("Comms sidebar remains usable on desktop and phone in light and dark", asyn
   expect(errors).toEqual([]);
 });
 
-test("Comms switcher searches authorized conversations and Starred keeps a real saved preference (UF-C5.1 empty text)", async ({
+test("Comms Find searches authorized conversations and Starred keeps a real saved preference (UF-C5.1 empty text)", async ({
   page,
 }) => {
   const ids = await seedSidebar(page);
@@ -428,21 +445,19 @@ test("Comms switcher searches authorized conversations and Starred keeps a real 
     starred.getByRole("button", { name: /^deliveries(,|$)/ }),
   ).toBeVisible();
   await page.keyboard.press("Control+k");
-  const switcher = page.getByRole("dialog", {
-    name: "Switch conversation",
+  const find = page.getByRole("textbox", {
+    name: "Search conversations",
     exact: true,
   });
-  await switcher
-    .getByRole("textbox", { name: "Find a conversation", exact: true })
-    .fill("does-not-exist");
+  await expect(find).toBeFocused();
+  await find.fill("does-not-exist");
   await expect(
-    switcher.getByText("No conversations or people match.", { exact: true }),
+    page.getByText("No conversations or people match.", { exact: true }),
   ).toBeVisible();
-  await switcher
-    .getByRole("textbox", { name: "Find a conversation", exact: true })
-    .fill("deliver");
-  await switcher
-    .getByRole("button", { name: "deliveries", exact: true })
+  await find.fill("deliver");
+  await page
+    .getByRole("complementary", { name: "Conversations", exact: true })
+    .getByRole("button", { name: /^deliveries(,|$)/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`conversation=${ids.second}`));
   await page.reload();
@@ -450,9 +465,9 @@ test("Comms switcher searches authorized conversations and Starred keeps a real 
     starred.getByRole("button", { name: /^deliveries(,|$)/ }),
   ).toBeVisible();
   await page.keyboard.press("Meta+k");
-  await expect(switcher).toBeVisible();
+  await expect(find).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(switcher).toBeHidden();
+  await expect(find).not.toBeFocused();
 });
 
 test("UF-C5.1 UF-C5.2 Find a conversation lists a person and a pick opens one direct message with the composer focused", async ({
@@ -505,18 +520,16 @@ test("UF-C5.1 the switcher lists a person under People and a pick opens the dire
     page.getByRole("button", { name: /^operations,/ }),
   ).toBeVisible();
   await page.keyboard.press("Control+k");
-  const switcher = page.getByRole("dialog", {
-    name: "Switch conversation",
+  const find = page.getByRole("textbox", {
+    name: "Search conversations",
     exact: true,
   });
-  await switcher
-    .getByRole("textbox", { name: "Find a conversation", exact: true })
-    .fill("Sofia");
-  await switcher
+  await expect(find).toBeFocused();
+  await find.fill("Sofia");
+  await page
     .getByRole("region", { name: "People", exact: true })
     .getByRole("button", { name: "Sofia Garcia", exact: true })
     .click();
-  await expect(switcher).toBeHidden();
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeFocused();
@@ -641,10 +654,10 @@ for (const viewport of [
       exact: true,
     });
     const yards = [1, 2, 3, 4, 5, 6];
-    // The unfiltered list, by name: every section heading, hint, category
-    // menu, channel row and followed record (unread counts may change).
+    // The unfiltered list, by name: every shown heading, category menu,
+    // channel row and followed record (unread counts may change).
     const expectFullList = async () => {
-      for (const name of ["Starred", "Records you follow", "Direct messages"])
+      for (const name of ["Records you follow", "Direct messages"])
         await expect(
           list.getByRole("heading", { name, exact: true }),
         ).toBeVisible();
@@ -653,12 +666,11 @@ for (const viewport of [
         "No channels here.",
         "Start a direct or group conversation.",
       ])
-        await expect(list.getByText(hint, { exact: true })).toHaveCount(1);
+        await expect(list.getByText(hint, { exact: true })).toHaveCount(0);
       for (const name of [
         "Service delivery",
         "Planning",
         ...yards.map((index) => `Yard ${index}`),
-        "Yard empty",
       ])
         await expect(
           list.getByRole("button", {
@@ -724,6 +736,7 @@ test("FX-D1-2 FX-D1-3 a typed text opens a collapsed category's matches without 
   });
   const deliveries = list.getByRole("button", { name: /^deliveries(,|$)/ });
   await expect(deliveries).toBeVisible();
+  await rowAction(page, "deliveries", "Mark read");
   await list
     .getByRole("button", { name: /^Planning/ })
     .first()
@@ -866,7 +879,7 @@ test("FX-N2-1 a trailing space keeps a person with a direct message once, as tha
   await expect(list.getByRole("region", { name: "People" })).toHaveCount(0);
 });
 
-test("FX-N2-3 in the switcher a trailing space keeps a person with a direct message once, as that conversation, not under People", async ({
+test("FX-N2-3 in Find a trailing space keeps a person with a direct message once, as that conversation, not under People", async ({
   page,
 }) => {
   await seedSidebar(page, "member");
@@ -875,9 +888,11 @@ test("FX-N2-3 in the switcher a trailing space keeps a person with a direct mess
     name: "Conversations",
     exact: true,
   });
-  await list
-    .getByRole("textbox", { name: "Search conversations", exact: true })
-    .fill("Noah");
+  const find = list.getByRole("textbox", {
+    name: "Search conversations",
+    exact: true,
+  });
+  await find.fill("Noah");
   await list
     .getByRole("region", { name: "People", exact: true })
     .getByRole("button", { name: "Noah Tan", exact: true })
@@ -886,25 +901,17 @@ test("FX-N2-3 in the switcher a trailing space keeps a person with a direct mess
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Control+k");
-  const switcher = page.getByRole("dialog", {
-    name: "Switch conversation",
-    exact: true,
-  });
+  await expect(find).toBeFocused();
   const read = page.waitForResponse((response) =>
     response.url().includes("/comms/direct-candidates?q=Noah+Tan&"),
   );
-  await switcher
-    .getByRole("textbox", { name: "Find a conversation", exact: true })
-    .fill("Noah Tan ");
+  await find.fill("Noah Tan ");
   await read;
-  // The only "Noah Tan" button must be the conversation, never a People row.
   await expect(
-    switcher.getByRole("button", { name: "Noah Tan", exact: true }),
+    list.getByRole("heading", { name: "Direct messages", exact: true }),
   ).toBeVisible();
-  await expect(switcher.getByRole("region", { name: "People" })).toHaveCount(0);
-  await expect(
-    switcher.getByRole("button", { name: "Noah Tan", exact: true }),
-  ).toHaveCount(1);
+  await expect(list.getByRole("button", { name: /^Noah Tan/ })).toHaveCount(1);
+  await expect(list.getByRole("region", { name: "People" })).toHaveCount(0);
 });
 
 test("FX-N2-2 a filter of only spaces shows the full list with its hints", async ({
@@ -922,16 +929,19 @@ test("FX-N2-2 a filter of only spaces shows the full list with its hints", async
   await list
     .getByRole("textbox", { name: "Search conversations", exact: true })
     .fill("   ");
-  // Every section and hint of the unfiltered list stays.
+  // Empty sections and hints stay absent; the rest of the unfiltered list stays.
   for (const hint of [
     "Star conversations to find them here.",
     "Start a direct or group conversation.",
   ])
-    await expect(list.getByText(hint, { exact: true })).toBeVisible();
-  for (const name of ["Starred", "Records you follow", "Direct messages"])
+    await expect(list.getByText(hint, { exact: true })).toHaveCount(0);
+  for (const name of ["Records you follow", "Direct messages"])
     await expect(
       list.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
+  await expect(
+    list.getByRole("heading", { name: "Starred", exact: true }),
+  ).toHaveCount(0);
   for (const name of ["Service delivery", "Planning"])
     await expect(
       list.getByRole("button", { name: `Category actions: ${name}` }),
@@ -1000,11 +1010,12 @@ test("Comms Inbox groups authoritative unread counts and category mute preserves
   await expect(
     inbox.getByRole("button", { name: /^deliveries, 1 unread, 1 mention/ }),
   ).toHaveCount(1);
+  await openRowMenu(page, "Category actions: Planning");
   await page
-    .getByRole("button", { name: "Category actions: Planning", exact: true })
+    .getByRole("menuitem", { name: "Mute category", exact: true })
     .click();
   await page
-    .getByRole("menuitem", { name: "Mute category for 8 hours", exact: true })
+    .getByRole("menuitem", { name: "For 8 hours", exact: true })
     .click();
   const sidebar = page.getByRole("complementary", {
     name: "Conversations",
@@ -1014,17 +1025,12 @@ test("Comms Inbox groups authoritative unread counts and category mute preserves
     sidebar.getByRole("button", { name: /deliveries,.*muted/ }),
   ).toBeVisible();
   await expect(sidebar.getByLabel("1 mention", { exact: true })).toBeVisible();
+  await openRowMenu(page, "Category actions: Service delivery");
   await page
-    .getByRole("button", {
-      name: "Category actions: Service delivery",
-      exact: true,
-    })
+    .getByRole("menuitem", { name: "Mute category", exact: true })
     .click();
   await page
-    .getByRole("menuitem", {
-      name: "Mute category until turned back on",
-      exact: true,
-    })
+    .getByRole("menuitem", { name: "Until turned back on", exact: true })
     .click();
   await expect(
     sidebar.getByRole("button", { name: /operations,.*muted/ }),
@@ -1034,12 +1040,7 @@ test("Comms Inbox groups authoritative unread counts and category mute preserves
   await expect(
     sidebar.getByRole("button", { name: /operations,.*muted/ }),
   ).toBeVisible();
-  await page
-    .getByRole("button", {
-      name: "Category actions: Service delivery",
-      exact: true,
-    })
-    .click();
+  await openRowMenu(page, "Category actions: Service delivery");
   await page
     .getByRole("menuitem", { name: "Unmute category", exact: true })
     .click();
@@ -1126,9 +1127,7 @@ test("Comms starts a group from visible people, keeps the actor, and persists ca
   await expect(
     page.getByRole("heading", { name: "Members 3", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Category actions: Planning", exact: true })
-    .click();
+  await openRowMenu(page, "Category actions: Planning");
   await page
     .getByRole("menuitem", { name: "Move category up", exact: true })
     .click();
@@ -1267,7 +1266,10 @@ test("Comms guest cannot create a group and the channel browser has useful no-ma
     page.getByRole("button", { name: "Start direct message", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Browse channels", exact: true })
+    .getByRole("button", { name: "Browse or create a channel", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Browse channels", exact: true })
     .click();
   const browser = page.getByRole("region", {
     name: "Browse channels",
@@ -1279,4 +1281,334 @@ test("Comms guest cannot create a group and the channel browser has useful no-ma
   await expect(
     browser.getByText("No channels match.", { exact: true }),
   ).toBeVisible();
+});
+
+test("connection strip takes no height while live and shows a 32px bar for problems and refreshes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { server } = await seedSidebar(page);
+  await page.goto("/comms");
+  const status = page.getByRole("status", {
+    name: "Conversation connection",
+    exact: true,
+  });
+  await expect(status.getByText("Live", { exact: true })).toBeVisible();
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  const livePosition = await status.evaluate(
+    (node) => getComputedStyle(node).position,
+  );
+  expect(livePosition).toBe("absolute");
+  expect((await status.boundingBox())!.height).toBeLessThanOrEqual(1);
+  const frameTop = (await list
+    .locator("xpath=ancestor::div[contains(@class,'slim-ui')][1]")
+    .boundingBox())!.y;
+  expect(Math.round((await list.boundingBox())!.y)).toBe(Math.round(frameTop));
+
+  let holdRefresh: ReturnType<typeof heldResponse> | null = heldResponse();
+  await page.route("**/api/comms/bootstrap**", async (route) => {
+    if (holdRefresh) {
+      holdRefresh.enter();
+      await holdRefresh.released;
+    }
+    await route.fallback();
+  });
+  server.publishAuthorizationChange("structure");
+  await holdRefresh.entered;
+  const refreshing = page.getByText("Refreshing conversations…", {
+    exact: true,
+  });
+  await expect(refreshing).toBeVisible();
+  expect(
+    await refreshing.evaluate((node) => getComputedStyle(node).position),
+  ).not.toBe("absolute");
+  expect(Math.round((await refreshing.boundingBox())!.height)).toBe(32);
+  holdRefresh.release();
+  holdRefresh = null;
+  await expect(refreshing).toBeHidden();
+
+  await page.route("**/api/comms/bootstrap**", (route) =>
+    route.fulfill({
+      status: 500,
+      headers: answeredHeaders,
+      json: { detail: "Unavailable" },
+    }),
+  );
+  server.publishAuthorizationChange("structure");
+  await expect(status.getByText("Offline", { exact: true })).toBeVisible();
+  await expect(
+    status.getByRole("button", { name: "Try again", exact: true }),
+  ).toBeVisible();
+  expect(
+    await status.evaluate((node) => getComputedStyle(node).position),
+  ).not.toBe("absolute");
+  expect(Math.round((await status.boundingBox())!.height)).toBe(32);
+  expect(Math.round((await list.boundingBox())!.y)).toBeGreaterThanOrEqual(
+    Math.round(frameTop) + 32,
+  );
+});
+
+test("Control+K focuses Find, opens submitted message search, and restores prior focus on Escape", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const ids = await seedSidebar(page, "member");
+  const searches: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/comms/search?"))
+      searches.push(new URL(request.url()).search);
+  });
+  await page.goto(`/comms?conversation=${ids.channel}`);
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.focus();
+  await page.keyboard.press("Control+k");
+  const find = page.getByRole("textbox", {
+    name: "Search conversations",
+    exact: true,
+  });
+  await expect(find).toBeFocused();
+  await expect(find).toHaveAttribute("placeholder", "Find");
+  await find.fill("deliver");
+  await page.keyboard.press("Control+k");
+  expect(
+    await find.evaluate((node) =>
+      node instanceof HTMLInputElement
+        ? node.value.slice(node.selectionStart ?? 0, node.selectionEnd ?? 0)
+        : "",
+    ),
+  ).toBe("deliver");
+  const searchMessages = page.getByRole("button", {
+    name: "Search messages for “deliver”",
+    exact: true,
+  });
+  await expect(searchMessages).toBeVisible();
+  const [searchResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().includes("/api/comms/search?"),
+    ),
+    searchMessages.click(),
+  ]);
+  expect(searchResponse.ok()).toBe(true);
+  const dialog = page.getByRole("dialog", {
+    name: "Search messages",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("textbox", { name: "What", exact: true }),
+  ).toHaveValue("deliver");
+  expect(searches.some((search) => search.includes("q=deliver"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(find).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(find).toHaveValue("");
+  await expect(find).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(composer).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/comms?conversation=${ids.channel}`);
+  const phoneComposer = page.getByRole("textbox", {
+    name: "Message",
+    exact: true,
+  });
+  await phoneComposer.focus();
+  await page.keyboard.press("Control+k");
+  await expect(find).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(new RegExp(`conversation=${ids.channel}`));
+  await expect(phoneComposer).toBeFocused();
+});
+
+test("nav rows and Browse channels entry stay slim at 1440px and accessible across widths", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedSidebar(page, "admin", true, undefined, { emptyCategory: true });
+  await page.goto("/comms");
+  const nav = page.getByRole("navigation", {
+    name: "OpenComms views",
+    exact: true,
+  });
+  const navButtons = nav.getByRole("button");
+  await expect(navButtons).toHaveText(["Inbox", "Threads", "Activity"]);
+  for (const name of ["Inbox", "Threads", "Activity"]) {
+    const box = await nav
+      .getByRole("button", { name, exact: true })
+      .boundingBox();
+    expect(Math.round(box!.height), name).toBe(32);
+  }
+  await page
+    .getByRole("button", { name: "Browse or create a channel", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Browse channels", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Browse channels", exact: true }),
+  ).toBeVisible();
+
+  await page.goto("/comms");
+  await page
+    .getByRole("button", { name: "OpenComms menu", exact: true })
+    .first()
+    .click();
+  const menu = page.getByRole("menu", { name: "OpenComms menu" });
+  expect(
+    Math.round(
+      await menu.evaluate((node) => (node as HTMLElement).offsetWidth),
+    ),
+  ).toBe(240);
+  await expect(
+    menu.getByRole("menuitem", { name: "Browse threads", exact: true }),
+  ).toHaveCount(0);
+  await menu
+    .getByRole("menuitem", { name: "Browse channels", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Browse channels", exact: true }),
+  ).toBeVisible();
+});
+
+test("collapsed categories keep unread and active channels visible and empty sections hide by role", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const ids = await seedSidebar(page, "member", true, undefined, {
+    emptyCategory: true,
+  });
+  await page.goto(`/comms?conversation=${ids.channel}`);
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  await expect(list.getByRole("region", { name: "Starred" })).toHaveCount(0);
+  for (const hint of [
+    "Star conversations to find them here.",
+    "No channels here.",
+    "Start a direct or group conversation.",
+  ])
+    await expect(list.getByText(hint, { exact: true })).toHaveCount(0);
+  await expect(
+    list.getByRole("button", { name: "Category actions: Yard empty" }),
+  ).toHaveCount(0);
+
+  await rowAction(page, "operations", "Mark read");
+  const ops = list.getByRole("button", { name: /^operations(,|$)/ });
+  await expect(ops).toBeVisible();
+  await list
+    .getByRole("button", { name: /^Service delivery/ })
+    .first()
+    .click();
+  await expect(ops).toBeVisible();
+  await list.getByRole("button", { name: /^deliveries(,|$)/ }).click();
+  await expect(ops).toBeHidden();
+
+  const deliveries = list.getByRole("button", { name: /^deliveries(,|$)/ });
+  await list
+    .getByRole("button", { name: /^Planning/ })
+    .first()
+    .click();
+  await expect(deliveries).toBeVisible();
+  await rowAction(page, "deliveries", "Mark unread");
+  await page.goto(`/comms?conversation=${ids.channel}`);
+  await expect(deliveries).toBeVisible();
+});
+
+test("sidebar rows are 32px with hover/focus actions, 9-item menu, and no sideways scroll at 1440, 1024, and 390", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedSidebar(page, "admin", true, undefined, { emptyCategory: true });
+  await page.goto("/comms");
+  const list = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  await expect(
+    list.getByRole("button", { name: "Category actions: Yard empty" }),
+  ).toBeVisible();
+  await expect(
+    list.getByText("No channels here.", { exact: true }),
+  ).toHaveCount(0);
+
+  const ops = list.getByRole("button", { name: /^operations(,|$)/ });
+  const followed = list
+    .getByRole("list", { name: "Records you follow", exact: true })
+    .getByRole("button", { name: /^Riverside service visit/ });
+  expect(Math.round((await ops.boundingBox())!.height)).toBe(32);
+  expect(Math.round((await followed.boundingBox())!.height)).toBe(32);
+
+  const more = list.getByRole("button", {
+    name: "Channel actions: operations",
+    exact: true,
+  });
+  const badge = ops.locator('[aria-label$="unread"]');
+  await expect(badge).toHaveCount(1);
+  expect(await more.evaluate((node) => getComputedStyle(node).opacity)).toBe(
+    "0",
+  );
+  expect(
+    await more.evaluate((node) => getComputedStyle(node).pointerEvents),
+  ).toBe("none");
+  await ops.hover();
+  await expect(more).toHaveCSS("opacity", "1");
+  await expect(more).toHaveCSS("pointer-events", "auto");
+  await expect(badge).toHaveCSS("visibility", "hidden");
+  await page.mouse.move(0, 0);
+  await more.focus();
+  await expect(more).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu", {
+    name: "Channel actions: operations",
+    exact: true,
+  });
+  const items = menu.getByRole("menuitem");
+  await expect(items).toHaveCount(9);
+  await expect(items.last()).toHaveText("Archive channel");
+  await menu
+    .getByRole("menuitem", { name: "Mute channel", exact: true })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "For 1 hour", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "For 8 hours", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Until tomorrow", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Until turned back on", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await expectNoHorizontalScroll(page);
+    if (width === 390) {
+      await expect(more).toHaveCSS("opacity", "1");
+      await expect(more).toHaveCSS("pointer-events", "auto");
+    }
+    const unnamed = await list
+      .locator("button, input")
+      .evaluateAll(
+        (nodes) =>
+          nodes
+            .filter((node) => node.getClientRects().length > 0)
+            .filter(
+              (node) =>
+                !(node.getAttribute("aria-label") || node.textContent?.trim()),
+            ).length,
+      );
+    expect(unnamed, `unnamed controls at ${width}px`).toBe(0);
+  }
 });

@@ -41,9 +41,12 @@ test("Comms Mark unread on fully read history survives refresh until new engagem
   const fixture = await seedTimeline(page, 80);
   await page.goto("/comms");
   await expect(page.locator(`[id="${timelineId(80)}"]`)).toBeInViewport();
-  await page
-    .getByRole("button", { name: "Channel actions: operations", exact: true })
-    .click();
+  const channelMenu = page.getByRole("button", {
+    name: "Channel actions: operations",
+    exact: true,
+  });
+  await channelMenu.locator("xpath=..").hover();
+  await channelMenu.click();
   // The reminder is saved over HTTP; wait for that save, not for timers.
   await Promise.all([
     page.waitForResponse(

@@ -61,6 +61,8 @@ export type CommsClientState = {
   live: LiveCommsRuntime | null;
   scope: ReturnType<typeof createCommsQueryScope> | null;
   bootstrap: Bootstrap | undefined;
+  /** A refresh of the admitted bootstrap read is in flight. */
+  bootstrapRefreshing?: boolean;
   error: string;
   reload: () => void;
   requestCatalog?: () => void;
@@ -318,6 +320,9 @@ function OwnedClient({
         live: admitted,
         scope: admitted?.scope ?? null,
         bootstrap: admitted ? bootstrap.data : undefined,
+        bootstrapRefreshing: admitted
+          ? bootstrap.isFetching && bootstrap.data !== undefined
+          : false,
         error:
           error ||
           (admitted && bootstrap.isError

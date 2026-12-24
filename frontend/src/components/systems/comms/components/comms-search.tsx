@@ -43,6 +43,7 @@ export default function CommsSearch({
   onQueryChange,
   returnFocus,
   navigation,
+  autoSubmit = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -50,6 +51,8 @@ export default function CommsSearch({
   onQueryChange: (value: string) => void;
   returnFocus: () => HTMLElement | false;
   navigation: NavigationState;
+  /** Submit the provided query at once, as the Find action does. */
+  autoSubmit?: boolean;
 }) {
   const binding = useCommsClient();
   const workspace = useCommsWorkspaceView();
@@ -83,13 +86,7 @@ export default function CommsSearch({
   // The Who picker reads everyone in the viewer's conversations when it opens.
   const visible = useVisiblePeople(open && editor === "Who");
   const people = metadata ? visible : [];
-  const [request, setRequest] = useState<SearchRequest | null>(null);
-  const [validation, setValidation] = useState("");
-  const [target, setTarget] = useState<{
-    conversation: string;
-    message: string;
-  }>();
-  const id = useId();
+  // The open conversation decides the default search scope.
   const criteria = searchRequestSchema.safeParse({
     q: query,
     from: filters.who || undefined,
@@ -107,6 +104,15 @@ export default function CommsSearch({
     limit: 25,
     offset: 0,
   });
+  const [request, setRequest] = useState<SearchRequest | null>(() =>
+    autoSubmit && open && criteria.success ? criteria.data : null,
+  );
+  const [validation, setValidation] = useState("");
+  const [target, setTarget] = useState<{
+    conversation: string;
+    message: string;
+  }>();
+  const id = useId();
   // Both query entries share these normalized criteria; pagination is not a filter.
   const activeRequest =
     request &&

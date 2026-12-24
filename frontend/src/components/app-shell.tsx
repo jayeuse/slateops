@@ -1043,13 +1043,13 @@ function AppHeaderActions({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchUsed, setSearchUsed] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
-  // The same "Use shortcuts" check as Switch conversation in OpenComms.
+  // The same "Use shortcuts" check as Find in OpenComms.
   const { keyboardShortcuts, disabled } = useUserPreferences();
   const shortcut = keyboardShortcuts === true && !disabled;
   useEffect(() => {
     if (!shortcut || suspended) return;
     const handler = (event: KeyboardEvent) => {
-      // In OpenComms, Ctrl or Command K stays Switch conversation (DR-4.1).
+      // In OpenComms, Ctrl or Command K focuses Find (DR-4.1).
       if (
         !isSearchWorkspaceKey(event) ||
         window.location.pathname.startsWith("/comms") ||

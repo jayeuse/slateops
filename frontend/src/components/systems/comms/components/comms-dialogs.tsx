@@ -3,24 +3,16 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useRef,
   useState,
   type ComponentProps,
 } from "react";
-import { X } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Action } from "../../shared/components/ui";
+import dynamic from "next/dynamic";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
   ConfirmActionDialog,
   type ConfirmActionRequest,
 } from "./confirm-action-dialog";
-import { CommsThreadList } from "./thread-list";
 import { SkeletonInput } from "@/components/ui/skeleton-parts";
 import type { ChannelDialog as ChannelEditor } from "./channel-dialog";
 import type { CommsSettingsDialog as SettingsEditor } from "./settings-dialog";
@@ -34,6 +26,8 @@ import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import type { NavigationState } from "../state/use-comms-navigation";
 import { newChannel, type Channel, type Category } from "../domain/view-model";
 import type { OpenWorkspaceSetting } from "./comms-menu";
+
+const CommsSearch = dynamic(() => import("./comms-search"), { ssr: false });
 
 // Each lazy dialog has its own Suspense boundary below. Without one, the first
 // open suspends the whole Comms page into its skeleton until the code arrives.
@@ -158,11 +152,21 @@ export function useCommsDialogs(navigation: NavigationState) {
   const [confirm, setConfirm] = useState<ConfirmActionRequest | null>(null);
   const [dmOpen, setDmOpen] = useState(false);
   const [directError, setDirectError] = useState("");
-  const [threadDirectory, setThreadDirectory] = useState<HTMLElement | null>(
-    null,
-  );
   const [toolOpener, setToolOpener] = useState<HTMLElement | null>(null);
-  const directoryOpener = useRef<HTMLElement | null>(null);
+  const [search, setSearch] = useState<{
+    query: string;
+    opener: HTMLElement | null;
+    open: boolean;
+  } | null>(null);
+  const openSearch = (query: string, opener: HTMLElement | null) => {
+    setSearch({ query, opener, open: true });
+  };
+  const setSearchOpen = (open: boolean) =>
+    setSearch((current) => (current ? { ...current, open } : current));
+  const setSearchQuery = (query: string) =>
+    setSearch((current) =>
+      current ? { ...current, query, open: true } : current,
+    );
   const setTools = (tool: Tools) => {
     setToolOpener(tool.opener);
     navigation.update({
@@ -172,6 +176,10 @@ export function useCommsDialogs(navigation: NavigationState) {
     });
   };
   const openSetting: OpenWorkspaceSetting = (setting, opener) => {
+    if (setting === "browse") {
+      navigation.showView("browse");
+      return;
+    }
     if (setting === "personal" || setting === "workspace") {
       setSettings({
         scope:
@@ -182,9 +190,6 @@ export function useCommsDialogs(navigation: NavigationState) {
       });
     } else if (toolViews.includes(setting as ToolView)) {
       setTools({ view: setting as ToolView, opener, channelId: channel?.id });
-    } else if (setting === "threads") {
-      directoryOpener.current = opener;
-      setThreadDirectory(opener);
     } else {
       const category = categories.find(
         (item) => item.id === channel?.categoryId,
@@ -218,12 +223,13 @@ export function useCommsDialogs(navigation: NavigationState) {
     setDmOpen,
     directError,
     setDirectError,
-    threadDirectory,
-    setThreadDirectory,
     toolOpener,
-    directoryOpener,
     setTools,
     openSetting,
+    search,
+    openSearch,
+    setSearchOpen,
+    setSearchQuery,
   };
 }
 export type CommsDialogsState = ReturnType<typeof useCommsDialogs>;
@@ -232,23 +238,14 @@ export function CommsDialogs({
   state,
   navigation,
   select,
-  openThread,
   fallbackOpener,
 }: {
   state: CommsDialogsState;
   navigation: NavigationState;
   select: (id: string) => void;
-  openThread: (
-    thread: ReturnType<typeof useCommsWorkspaceView>["threads"][number],
-    id: string,
-  ) => void;
   fallbackOpener: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { channels, categories, roles, threads, messages } =
-    useCommsWorkspaceView();
-  const [threadFilter, setThreadFilter] = useState<"active" | "inactive">(
-    "active",
-  );
+  const { channels, categories, roles } = useCommsWorkspaceView();
   const [fallback, setFallback] = useState<HTMLElement | null>(null);
   useEffect(() => setFallback(fallbackOpener.current), [fallbackOpener]);
   const tool = navigation.query.get("tool") as ToolView;
@@ -272,27 +269,31 @@ export function CommsDialogs({
     if (legacySettings)
       navigation.update({ settings: null, channel: null, role: null });
   };
-  const workspaceThreads = threads.flatMap((thread) => {
-    const message = messages.find((item) => item.id === thread.messageId);
-    const channel = channels.find(
-      (item) => item.id === (thread.conversation ?? message?.conversation),
-    );
-    return channel
-      ? [
-          {
-            thread,
-            channel,
-            title: thread.name || message?.text || "Discussion",
-          },
-        ]
-      : [];
-  });
   return (
     <>
       <ConfirmActionDialog
         request={state.confirm}
         onClose={() => state.setConfirm(null)}
       />
+      {state.search && (
+        <CommsSearch
+          key={state.search.query}
+          open={state.search.open}
+          onOpenChange={state.setSearchOpen}
+          query={state.search.query}
+          onQueryChange={state.setSearchQuery}
+          autoSubmit
+          returnFocus={() => {
+            const opener = state.search?.opener;
+            return opener &&
+              opener.isConnected &&
+              opener.getClientRects().length
+              ? opener
+              : false;
+          }}
+          navigation={navigation}
+        />
+      )}
       {settings && (
         <Suspense
           fallback={
@@ -359,57 +360,6 @@ export function CommsDialogs({
           />
         </Suspense>
       )}
-      <Dialog
-        open={!!state.threadDirectory}
-        onOpenChange={(open) => {
-          if (!open) state.setThreadDirectory(null);
-        }}
-      >
-        <DialogContent
-          finalFocus={() => state.directoryOpener.current}
-          className="slim-ui max-w-lg max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <DialogTitle>Workspace threads</DialogTitle>
-              <DialogDescription>
-                Follow discussions across your channels.
-              </DialogDescription>
-            </div>
-            <Action
-              size="icon"
-              variant="ghost"
-              aria-label="Close workspace threads"
-              onClick={() => state.setThreadDirectory(null)}
-            >
-              <X className="size-4" />
-            </Action>
-          </div>
-          <CommsThreadList
-            items={workspaceThreads.map(({ thread, channel, title }) => ({
-              id: thread.id,
-              title,
-              inactive: thread.resolved,
-              metadata: (
-                <>
-                  #{channel.name} · {thread.replyCount ?? thread.replies.length}{" "}
-                  replies
-                </>
-              ),
-            }))}
-            filter={threadFilter}
-            onFilterChange={setThreadFilter}
-            onSelect={(item) => {
-              const entry = workspaceThreads.find(
-                (row) => row.thread.id === item.id,
-              );
-              if (entry) openThread(entry.thread, entry.channel.id);
-            }}
-            emptyDescription={`No ${threadFilter} threads in your channels.`}
-            filterClassName="my-4"
-          />
-        </DialogContent>
-      </Dialog>
       {state.dmOpen && (
         <Suspense
           fallback={
