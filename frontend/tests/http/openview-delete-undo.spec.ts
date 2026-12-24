@@ -206,12 +206,13 @@ test("SI-C9.3 a record deleted without Undo is listed by the Deleted filter and 
     .filter({ hasText: "Ana Cruz" });
   await expect(anaRow).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Filters" })
-    .getByRole("combobox", { name: "Deleted records" })
-    .selectOption("only");
-  await page.keyboard.press("Escape");
+    .getByRole("menuitem", { name: "Show deleted records", exact: true })
+    .click();
+  await page
+    .getByRole("menuitemradio", { name: "Show only deleted records" })
+    .click();
   await anaRow.getByText("Ana Cruz", { exact: true }).click();
   const reopened = await openedSheet(
     page.getByRole("dialog", { name: "Record details" }),

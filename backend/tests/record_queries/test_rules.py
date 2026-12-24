@@ -88,6 +88,21 @@ def test_removed_select_option_requires_explicit_repair():
     assert error.value.detail["code"] == "view_invalid"
 
 
+def test_one_filter_can_name_several_people() -> None:
+    owner = field(FieldType.USER)
+    people = [str(uuid7()), str(uuid7())]
+    predicate = QueryFilter(
+        field_id=owner.id, expected_type=FieldType.USER, operator="in", value=people
+    )
+    assert comparison_value(owner, predicate) == people
+    with pytest.raises(ValidationError):
+        QueryFilter(
+            field_id=owner.id, expected_type=FieldType.USER, operator="contains", value=people[0]
+        )
+    with pytest.raises(ValidationError):
+        QueryFilter(field_id=owner.id, expected_type=FieldType.USER, operator="in", value=[])
+
+
 def test_query_bounds_and_operator_allowlist():
     reference = {"field_id": uuid7(), "expected_type": "text"}
     predicate = {**reference, "operator": "eq", "value": "test"}

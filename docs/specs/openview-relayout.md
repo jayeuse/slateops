@@ -20,7 +20,7 @@ Preserved: every capability for every role; the URL parameters `?section=`, `?mo
 | --- | --- |
 | OD1 | One section header: title, one muted meta line ("Sales · 30 records"), pickers in the header row, quiet actions with at most one primary. No intro sentence or source card. |
 | OD2 | ~~Keep four sections.~~ Replaced by the department-pages direction. |
-| OD3 | The Views toolbar is one row: search, quick filter, Filters popover with chips, Sort, Columns, Layout. |
+| OD3 | **Replaced (2026-12-24) by N6:** the Views toolbar is one row: search, a pinned filter for the first choice field (when the module has one), active filters with field, value, and remove button, `and`/`or` between two or more filters, `+ Filter` (including Show deleted records), Sort, Columns, and Layout. No status pills and no Filters panel. |
 | OD4 | **Reversed (2026-10-27) by `docs/specs/boards-relayout.md` BR77, updated (2026-12-24) by N7:** the Layout menu lists Table and Grid only. The layout is a select, not tabs. |
 | OD5 | Save model: an "Unsaved changes" chip, then Save view (primary) and "Save as new view"; otherwise New record is the primary. Archived views, Copy link and Reset changes are in the menu. `docs/specs/ux-friction-pass.md` item 1 shows the chip and leave guard to view managers only. |
 | OD6 | 40px one-line rows; the whole row opens the record; people as avatar and name in ink; one date format. `docs/specs/subtle-interactions.md` candidate 1: a Choice list value opens its menu. |
@@ -31,7 +31,7 @@ Preserved: every capability for every role; the URL parameters `?section=`, `?mo
 | OD11 | *(Replaced by part C: Reports in module pages.)* Reports in list and detail panes. |
 | OD12 | All OpenView dialogs use the shared dialog frame (`ui/dialog-frame.tsx`). |
 | OD13 | One no-access state ("No records to show yet" with the reason); create actions only for those who can create. |
-| OD14 | The Views quick filter uses the first choice field, with counts from the grouped-count read, cached per view. No choice field, no quick filter. |
+| OD14 | **Replaced (2026-12-24) by N6:** no quick filter strip. The first choice field stays visible as a pinned filter in the filter row (even under `or`); counts load in its menu only while joined with `and`. |
 | OD15 | Extract only the header, toolbar and record sheet from `server-backed-views-workspace.tsx`; state owners stay where they are. |
 
 Part A adds DA1–DA22 (`openview-department-pages.md`, where DA11 and DA20 are superseded by BR77); part B adds BD1–BD25.
