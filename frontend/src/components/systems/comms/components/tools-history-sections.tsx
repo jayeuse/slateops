@@ -1,28 +1,12 @@
-import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
-import { Alert } from "@/components/ui/alert";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type {
   ConfigurationHistory,
   ConfigurationSnapshot,
   MessageRevision,
-  RetentionPreview,
 } from "../contract/types";
 import type { Message } from "../domain/view-model";
 
@@ -34,7 +18,7 @@ export function MessageHistoryFields({
   currentMessage?: Message;
 }) {
   return (
-    <>
+    <div className="flex flex-col">
       {!history.length && (
         <Empty>
           <EmptyHeader>
@@ -43,46 +27,50 @@ export function MessageHistoryFields({
         </Empty>
       )}
       {history.map((message, index) => (
-        <Card
+        <article
           key={message.id}
-          role="article"
-          className="bg-popover w-full shadow-xs"
+          className="border-border flex min-h-11 flex-col gap-1 border-b py-2 xl:min-h-10"
         >
-          <CardHeader>
-            <CardTitle>Version {index + 1}</CardTitle>
-            <CardDescription>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-sm font-semibold">Version {index + 1}</h3>
+            <span className="text-muted-foreground text-xs">
               {new Date(message.created_at).toLocaleString()}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="break-words whitespace-pre-wrap">{message.body}</p>
-          </CardContent>
-        </Card>
+            </span>
+          </div>
+          <p className="text-sm break-words whitespace-pre-wrap">
+            {message.body}
+          </p>
+        </article>
       ))}
       {currentMessage && (
-        <Card role="article" className="bg-popover w-full shadow-xs">
-          <CardHeader>
-            <CardTitle>Current message</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="break-words whitespace-pre-wrap">
-              {currentMessage.text}
-            </p>
-          </CardContent>
-        </Card>
+        <article className="border-border flex min-h-11 flex-col gap-1 border-b py-2 xl:min-h-10">
+          <h3 className="text-sm font-semibold">Current message</h3>
+          <p className="text-sm break-words whitespace-pre-wrap">
+            {currentMessage.text}
+          </p>
+        </article>
       )}
-    </>
+    </div>
   );
 }
 export function ConfigurationHistoryFields({
   history,
   names,
+  selectedId,
+  disabled = false,
+  onSelect,
 }: {
   history: ConfigurationHistory[];
   names: Record<string, string>;
+  selectedId: string;
+  disabled?: boolean;
+  onSelect: (entry: ConfigurationHistory) => void;
 }) {
   return (
     <>
+      <h3 data-slot="section-title" className="pb-2 text-sm font-semibold">
+        Saved changes
+      </h3>
       {!history.length && (
         <Empty>
           <EmptyHeader>
@@ -91,38 +79,27 @@ export function ConfigurationHistoryFields({
         </Empty>
       )}
       {history.map((entry) => (
-        <Card
-          key={entry.id}
-          role="article"
-          className="bg-popover w-full shadow-xs"
-        >
-          <CardHeader>
-            <CardTitle>Changed {entry.scope.kind} settings</CardTitle>
-            <CardDescription>
-              {new Date(entry.created_at).toLocaleString()} ·{" "}
-              {names[entry.actor_id] ?? "Unavailable person"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <Collapsible>
-              <CollapsibleTrigger
-                render={
-                  <Button variant="ghost" className="justify-between px-0" />
-                }
-              >
-                Before and after{" "}
-                <ChevronDown data-icon="inline-end" aria-hidden="true" />
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <ConfigurationChanges
-                  before={entry.before}
-                  after={entry.after}
-                  names={names}
-                />
-              </CollapsibleContent>
-            </Collapsible>
-          </CardContent>
-        </Card>
+        <article key={entry.id} className="border-border border-b">
+          <button
+            type="button"
+            aria-pressed={selectedId === entry.id}
+            disabled={disabled}
+            onClick={() => onSelect(entry)}
+            className="hover:bg-muted aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground focus-visible:ring-ring flex min-h-11 w-full flex-col gap-x-3 gap-y-1 px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 xl:min-h-10 xl:flex-row xl:items-center"
+          >
+            <span className="shrink-0 font-medium">
+              Changed {entry.scope.kind} settings
+            </span>
+            <span className="flex min-w-0 items-center gap-3 xl:flex-1">
+              <span className="text-muted-foreground min-w-0 truncate text-xs">
+                {names[entry.actor_id] ?? "Unavailable person"}
+              </span>
+              <span className="text-muted-foreground ml-auto shrink-0 text-xs">
+                {new Date(entry.created_at).toLocaleString()}
+              </span>
+            </span>
+          </button>
+        </article>
       ))}
     </>
   );
@@ -130,38 +107,21 @@ export function ConfigurationHistoryFields({
 export function RetentionPreviewFields({
   days,
   setDays,
-  preview,
   onPreview,
-  onApply,
   disabled,
   inherited,
-  proof,
   previewReason,
-  applying = false,
-  applyReason,
 }: {
   days: number;
   setDays: (days: number) => void;
-  preview?: RetentionPreview;
-  /** The step-up password field, shown once there is a change to preview. */
-  proof?: ReactNode;
   /** Why Preview impact cannot run yet, when the user can fix it. */
   previewReason?: string;
-  /** The retention save is running (TASK-0061 rule 4). */
-  applying?: boolean;
-  /** Why Apply retention policy waits (TASK-0061 rule 6). */
-  applyReason?: string;
   onPreview: () => void;
-  onApply: () => void;
   disabled: boolean;
   inherited?: boolean;
 }) {
   return (
     <>
-      <p className="text-sm">
-        Inspect the effect of a retention period before saving. Preview never
-        purges content.
-      </p>
       <Field>
         <FieldLabel htmlFor="tools-retention-days">
           Retention days (0 keeps everything)
@@ -170,38 +130,20 @@ export function RetentionPreviewFields({
           id="tools-retention-days"
           type="number"
           min={0}
+          className="max-w-[120px]"
           value={days}
           disabled={inherited}
           onChange={(event) => setDays(Number(event.target.value))}
         />
+        <FieldDescription>0 keeps everything.</FieldDescription>
       </Field>
-      {proof}
-      <DisabledReason reason={previewReason}>
-        <Button variant="outline" disabled={disabled} onClick={onPreview}>
-          Preview impact
-        </Button>
-      </DisabledReason>
-      {preview && (
-        <>
-          <Alert role="status">
-            {preview.message_count} messages and {preview.file_count} files
-            would be affected.
-          </Alert>
-          <DisabledReason
-            stable
-            reason={applying || !disabled ? null : applyReason}
-          >
-            <Button
-              pending={applying}
-              pendingLabel="Applying…"
-              disabled={disabled}
-              onClick={onApply}
-            >
-              Apply retention policy
-            </Button>
-          </DisabledReason>
-        </>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <DisabledReason reason={previewReason}>
+          <Button variant="outline" disabled={disabled} onClick={onPreview}>
+            Preview impact
+          </Button>
+        </DisabledReason>
+      </div>
     </>
   );
 }
@@ -250,11 +192,16 @@ export function ConfigurationChanges({
     return String(value);
   }
   return rows.length ? (
-    <dl className="mt-3 flex flex-col gap-3">
+    <dl className="flex flex-col">
       {rows.map((row) => (
-        <div key={row.key} className="text-sm">
-          <dt className="font-medium">{row.key.replaceAll("_", " ")}</dt>
-          <dd className="text-muted-foreground break-words">
+        <div
+          key={row.key}
+          className="border-border grid grid-cols-1 gap-1 border-b py-2 text-sm sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4"
+        >
+          <dt className="text-muted-foreground font-medium">
+            {row.key.replaceAll("_", " ")}
+          </dt>
+          <dd className="break-words">
             {readable(row.before)} → {readable(row.after)}
           </dd>
         </div>

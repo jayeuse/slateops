@@ -177,7 +177,10 @@ export function useCommsDialogs(navigation: NavigationState) {
     setToolOpener(tool.opener);
     navigation.update({
       tool: tool.view,
-      ...(tool.messageId ? { message: tool.messageId } : {}),
+      // A main tool opened from the menu must not pick up a linked message.
+      ...(tool.messageId || mainToolViews.includes(tool.view)
+        ? { message: tool.messageId ?? null }
+        : {}),
       ...(tool.threadId ? { thread: tool.threadId } : {}),
     });
   };
