@@ -65,6 +65,10 @@ function occurrence(index: number) {
       timezone_name: "UTC",
       recurrence: "none",
       repeat_until: null,
+      in_calendar: true,
+      in_kanban: false,
+      in_gantt: false,
+      card_id: null,
       reminders: [],
       archived: false,
       revision: 1,
@@ -189,6 +193,7 @@ function dueCard(index: number, patch: Record<string, unknown> = {}) {
     created_at: stamp,
     updated_at: stamp,
     record: null,
+    event: null,
     board: salesMark,
     ...patch,
   };

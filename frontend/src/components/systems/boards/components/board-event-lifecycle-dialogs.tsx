@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { LifecyclePurgePreview } from "@/lib/lifecycle";
 import { LifecyclePurgeReview } from "../../shared/lifecycle-purge-review";
@@ -29,6 +30,8 @@ export function BoardEventLifecycleDialog({
   reference,
   pending,
   canConfirm,
+  restoreStage = null,
+  onRestoreStage,
   onCancel,
   onConfirm,
 }: {
@@ -39,9 +42,16 @@ export function BoardEventLifecycleDialog({
   reference?: string;
   pending: boolean;
   canConfirm: boolean;
+  /** The archived card's stage was archived: choose a stage to restore into. */
+  restoreStage?: {
+    options: { id: string; name: string }[];
+    value: string;
+  } | null;
+  onRestoreStage?: (value: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const stagePrompt = target?.kind === "restore" ? restoreStage : null;
   return (
     <ConfirmDialog
       open={open}
@@ -58,17 +68,39 @@ export function BoardEventLifecycleDialog({
       pending={pending}
       pendingLabel={target?.kind === "archive" ? "Archiving…" : "Restoring…"}
       disabledReason={
-        pending || canConfirm
-          ? null
-          : target?.kind === "archive"
-            ? "This event changed, or you can no longer archive it."
-            : "This event changed, or you can no longer restore it."
+        pending || !canConfirm
+          ? pending
+            ? null
+            : target?.kind === "archive"
+              ? "This event changed, or you can no longer archive it."
+              : "This event changed, or you can no longer restore it."
+          : stagePrompt && !stagePrompt.value
+            ? "Choose a stage."
+            : null
       }
       error={error ?? undefined}
       errorReference={reference}
       onCancel={onCancel}
       onConfirm={onConfirm}
-    />
+    >
+      {stagePrompt ? (
+        <label className="mt-4 block space-y-2 text-sm">
+          Stage
+          <NativeSelect
+            className="w-full"
+            value={stagePrompt.value}
+            disabled={pending}
+            onChange={(event) => onRestoreStage?.(event.target.value)}
+          >
+            {stagePrompt.options.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      ) : null}
+    </ConfirmDialog>
   );
 }
 

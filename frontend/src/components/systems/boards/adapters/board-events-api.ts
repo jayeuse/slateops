@@ -86,6 +86,50 @@ const safeCodes = new Map<string, { status: number; message: string }>([
   ],
   ["event_conflict", { status: 409, message: "Unable to save the event" }],
   ["event_invalid", { status: 409, message: "The saved event is not valid" }],
+  [
+    "event_edit_forbidden",
+    {
+      status: 403,
+      message:
+        "Only the event author or a board manager can edit event details and dates.",
+    },
+  ],
+  [
+    "last_tab",
+    {
+      status: 409,
+      message: "This item stays in at least one tab. Archive it instead.",
+    },
+  ],
+  [
+    "no_active_stage",
+    {
+      status: 409,
+      message: "No stages on Kanban yet. Add a stage on Kanban first.",
+    },
+  ],
+  [
+    "stage_unavailable",
+    { status: 409, message: "That stage was archived. Reload the board." },
+  ],
+  [
+    "stage_without_kanban",
+    { status: 422, message: "Only a card in Kanban takes a stage." },
+  ],
+  [
+    "card_not_synced",
+    { status: 409, message: "This event is not in Kanban or Gantt." },
+  ],
+  [
+    "event_unavailable",
+    { status: 409, message: "This event is no longer available." },
+  ],
+]);
+
+/** The two plain refusals for a repeating event that someone syncs. */
+const RECURRING_EVENT_REFUSALS = new Set([
+  "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+  "Remove this event from Kanban and Gantt before making it repeat.",
 ]);
 
 function throwSafeEventError(
@@ -98,8 +142,26 @@ function throwSafeEventError(
     (detail === "Board not found" || detail === "Board event not found")
   )
     throw keepRequestId(new ApiError(status, detail), source);
-  const parsed = z.object({ code: z.string() }).passthrough().safeParse(detail);
+  const parsed = z
+    .object({ code: z.string(), message: z.string().optional() })
+    .passthrough()
+    .safeParse(detail);
   if (parsed.success) {
+    if (
+      status === 409 &&
+      parsed.data.code === "recurring_event_sync_unsupported" &&
+      parsed.data.message !== undefined &&
+      RECURRING_EVENT_REFUSALS.has(parsed.data.message)
+    )
+      throw keepRequestId(
+        new ApiError(
+          status,
+          parsed.data.message,
+          { code: parsed.data.code, message: parsed.data.message },
+          parsed.data.code,
+        ),
+        source,
+      );
     const safe = safeCodes.get(parsed.data.code);
     if (safe?.status === status)
       throw keepRequestId(
@@ -212,6 +274,9 @@ export async function createBoardEvent(
     recurrence: input.recurrence,
     ...(input.repeatUntil !== undefined && { repeat_until: input.repeatUntil }),
     ...(input.reminders !== undefined && { reminders: input.reminders }),
+    ...(input.inKanban !== undefined && { in_kanban: input.inKanban }),
+    ...(input.inGantt !== undefined && { in_gantt: input.inGantt }),
+    ...(input.stageId !== undefined && { stage_id: input.stageId }),
   };
   return eventJson(`/boards/${boardId}/events`, mutationWire, {
     method: "POST",
@@ -232,6 +297,10 @@ const patchWireNames = {
   timezoneName: "timezone_name",
   recurrence: "recurrence",
   repeatUntil: "repeat_until",
+  inCalendar: "in_calendar",
+  inKanban: "in_kanban",
+  inGantt: "in_gantt",
+  stageId: "stage_id",
 } as const;
 
 export async function updateBoardEvent(
@@ -269,11 +338,13 @@ async function lifecyclePost(
   rawBoardRevision: number,
   rawEventRevision: number,
   action: "archive" | "restore",
+  rawStageId?: string | null,
 ): Promise<BoardEventMutation> {
   const boardId = uuid.parse(rawBoardId);
   const eventId = uuid.parse(rawEventId);
   const boardRevision = revision.parse(rawBoardRevision);
   const eventRevision = revision.parse(rawEventRevision);
+  const stageId = rawStageId == null ? null : uuid.parse(rawStageId);
   const result = await eventJson(
     `/boards/${boardId}/events/${eventId}/${action}`,
     mutationWire,
@@ -282,6 +353,7 @@ async function lifecyclePost(
       body: JSON.stringify({
         board_revision: boardRevision,
         event_revision: eventRevision,
+        ...(stageId === null ? {} : { stage_id: stageId }),
       }),
     },
   );
@@ -309,6 +381,7 @@ export function restoreBoardEvent(
   eventId: string,
   boardRevision: number,
   eventRevision: number,
+  stageId?: string | null,
 ): Promise<BoardEventMutation> {
   return lifecyclePost(
     boardId,
@@ -316,6 +389,7 @@ export function restoreBoardEvent(
     boardRevision,
     eventRevision,
     "restore",
+    stageId,
   );
 }
 

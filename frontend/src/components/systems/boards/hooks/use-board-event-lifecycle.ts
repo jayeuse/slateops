@@ -24,6 +24,7 @@ import {
   type BoardEventOccurrencePage,
   type BoardEventPage,
 } from "../adapters/board-events-api";
+import { listKanbanStages } from "../adapters/board-kanban-api";
 import type { BoardMyAccess } from "../adapters/board-tools-api";
 import type { CalendarShow } from "../domain/calendar-dates";
 import {
@@ -96,6 +97,11 @@ export function useBoardEventLifecycle({
   const [lifecyclePending, setLifecyclePending] = useState(false);
   const [lifecycleTarget, setLifecycleTarget] =
     useState<BoardEventLifecycleAction | null>(null);
+  const [restoreStage, setRestoreStageState] = useState<{
+    eventId: string;
+    options: { id: string; name: string }[];
+    value: string;
+  } | null>(null);
   const [lifecycleFailure, setLifecycleError] = useErrorText();
   const lifecycleError = lifecycleFailure?.message ?? null;
   const invalidateRef = useRef(invalidate);
@@ -117,6 +123,7 @@ export function useBoardEventLifecycle({
     setArchivedOffset(0);
     setArchivedState(null);
     setLifecycleTarget(null);
+    setRestoreStageState(null);
     setLifecycleError(null);
     lifecycleRequest.current += 1;
     lifecyclePendingRef.current = false;
@@ -343,6 +350,7 @@ export function useBoardEventLifecycle({
       viewerId,
     );
     if (!action) return;
+    setRestoreStageState(null);
     setLifecycleError(null);
     setLifecycleTarget(action);
   }
@@ -390,6 +398,10 @@ export function useBoardEventLifecycle({
     lifecyclePendingRef.current = true;
     setLifecyclePending(true);
     const request = ++lifecycleRequest.current;
+    const restoreStageId =
+      action.kind === "restore" && restoreStage?.eventId === action.eventId
+        ? restoreStage.value || null
+        : null;
     try {
       if (action.kind === "archive")
         await archiveBoardEvent(
@@ -404,9 +416,11 @@ export function useBoardEventLifecycle({
           action.eventId,
           action.boardRevision,
           action.eventRevision,
+          restoreStageId,
         );
       if (request !== lifecycleRequest.current) return;
       setLifecycleTarget(null);
+      setRestoreStageState(null);
       setLifecycleError(null);
       reportDone(
         action.kind === "archive" ? "Event archived." : "Event restored.",
@@ -419,6 +433,40 @@ export function useBoardEventLifecycle({
       onAccessChanged();
     } catch (error) {
       if (request !== lifecycleRequest.current) return;
+      if (
+        action.kind === "restore" &&
+        error instanceof ApiError &&
+        error.code === "stage_unavailable"
+      ) {
+        try {
+          const stages = await listKanbanStages(action.boardId);
+          if (request !== lifecycleRequest.current) return;
+          if (stages.length === 0) {
+            setRestoreStageState(null);
+            setLifecycleError(
+              "No stages on Kanban yet. Add a stage on Kanban first.",
+              error,
+            );
+          } else {
+            const value =
+              stages.find((stage) => stage.id === restoreStageId)?.id ??
+              stages[0].id;
+            setRestoreStageState({
+              eventId: action.eventId,
+              options: stages.map(({ id, name }) => ({ id, name })),
+              value,
+            });
+            setLifecycleError(null);
+          }
+        } catch (stageError) {
+          if (request !== lifecycleRequest.current) return;
+          setLifecycleError(
+            "Could not load Kanban stages. Try again.",
+            stageError,
+          );
+        }
+        return;
+      }
       setArchivedState(null);
       invalidate();
       setArchivedVersion((value) => value + 1);
@@ -440,6 +488,62 @@ export function useBoardEventLifecycle({
           error,
         );
       }
+    } finally {
+      if (request === lifecycleRequest.current) {
+        lifecyclePendingRef.current = false;
+        setLifecyclePending(false);
+      }
+    }
+  }
+
+  /** "Delete everywhere" from the remove dialog: archive now, without its own dialog. */
+  async function deleteEvent(event: BoardEvent): Promise<void> {
+    if (lifecyclePendingRef.current || hasDraft)
+      throw new ApiError(
+        409,
+        "Event details changed. Refresh before trying again.",
+      );
+    if (!calendarPage)
+      throw new ApiError(
+        409,
+        "Event details changed. Refresh before trying again.",
+      );
+    const action = prepareBoardEventLifecycleAction(
+      event,
+      boardId,
+      calendarPage.boardRevision,
+      currentAccess,
+      boardActive,
+      "archive",
+      viewerId,
+    );
+    if (!action)
+      throw new ApiError(
+        409,
+        "Event details changed. Refresh before trying again.",
+      );
+    const request = ++lifecycleRequest.current;
+    lifecyclePendingRef.current = true;
+    setLifecyclePending(true);
+    try {
+      await archiveBoardEvent(
+        boardId,
+        action.eventId,
+        action.boardRevision,
+        action.eventRevision,
+      );
+      if (request !== lifecycleRequest.current) return;
+      reportDone("Event archived.");
+      if (selectedEventId === action.eventId) onArchivedSelected();
+      invalidate();
+      setArchivedState(null);
+      setArchivedVersion((value) => value + 1);
+      onAccessChanged();
+    } catch (error) {
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+        onAccessDenied();
+      }
+      throw error;
     } finally {
       if (request === lifecycleRequest.current) {
         lifecyclePendingRef.current = false;
@@ -499,9 +603,19 @@ export function useBoardEventLifecycle({
     target: lifecycleTarget,
     error: lifecycleError,
     reference: lifecycleFailure?.reference,
+    restoreStage:
+      restoreStage?.eventId === lifecycleTarget?.eventId ? restoreStage : null,
+    setRestoreStage: (value: string) =>
+      setRestoreStageState((current) =>
+        current ? { ...current, value } : current,
+      ),
     beginLifecycle,
     confirmLifecycle,
-    cancelLifecycle: () => setLifecycleTarget(null),
+    deleteEvent,
+    cancelLifecycle: () => {
+      setLifecycleTarget(null);
+      setRestoreStageState(null);
+    },
     canArchiveEvent,
     canConfirmLifecycle,
     closeOnDenial,

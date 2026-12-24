@@ -31,7 +31,7 @@ const MAX_PAGES = 50;
 
 export type DueCard = {
   id: string;
-  kind: "objective" | "record";
+  kind: "objective" | "record" | "event";
   title: string | null;
   dueOn: string;
   startOn: string | null;

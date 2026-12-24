@@ -353,11 +353,25 @@ class ChecklistProgress(BaseModel):
     total: int
 
 
+class EventCardSummary(BaseModel):
+    """The event behind an event card; date fields mirror its local calendar days."""
+
+    event_id: UUID
+    author_id: UUID
+    all_day: bool
+    start_at: datetime | None
+    end_at: datetime | None
+    timezone_name: str
+    location: str
+    revision: int
+    board_revision: int
+
+
 class CardResponse(BaseModel):
     id: UUID
     board_id: UUID
     stage_id: UUID | None
-    kind: Literal["objective", "record"]
+    kind: Literal["objective", "record", "event"]
     title: str | None
     rank: int | None
     in_kanban: bool
@@ -373,6 +387,7 @@ class CardResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     record: RecordSummary | LockedRecord | None
+    event: EventCardSummary | None
 
 
 class CardListResponse(StandardListResponse[CardResponse]):
@@ -433,6 +448,7 @@ class CardActivityKind(StrEnum):
     CARD = "card"
     LABEL = "label"
     CHECKLIST = "checklist"
+    EVENT = "event"
 
 
 class CardActivitySort(StrEnum):

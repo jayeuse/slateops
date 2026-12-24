@@ -42,24 +42,24 @@ export const boardCalendarKeys = {
   sources: (boardId: string) =>
     ["boards", "calendar", "sources", boardId] as const,
   sourceRecords: ["boards", "calendar", "source-records"] as const,
+  dueCardsPrefix: (boardId: string) =>
+    ["boards", "calendar", "due-cards", boardId] as const,
   dueCards: (boardId: string, window: DateWindow) =>
     [
-      "boards",
-      "calendar",
-      "due-cards",
-      boardId,
+      ...boardCalendarKeys.dueCardsPrefix(boardId),
       window.start,
       window.end,
     ] as const,
+  calendarCardsPrefix: (boardId: string) =>
+    ["boards", "calendar", "calendar-cards", boardId] as const,
   calendarCards: (boardId: string, window: DateWindow) =>
     [
-      "boards",
-      "calendar",
-      "calendar-cards",
-      boardId,
+      ...boardCalendarKeys.calendarCardsPrefix(boardId),
       window.start,
       window.end,
     ] as const,
+  stageNames: (boardId: string) =>
+    ["boards", "calendar", "stage-names", boardId] as const,
 };
 
 export const boardCalendarSourcesOptions = (boardId: string) =>

@@ -172,6 +172,7 @@ def materialize_event_reminders(
             BoardEvent.is_deleted.is_(False),
             BoardEvent.deleted_at.is_(None),
             BoardEvent.archived.is_(False),
+            BoardEvent.in_calendar.is_(True),
             Board.is_deleted.is_(False),
             Board.status == BoardStatus.ACTIVE,
             ~queued,

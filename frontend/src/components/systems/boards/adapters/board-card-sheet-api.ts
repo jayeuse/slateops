@@ -172,7 +172,7 @@ const activityWire = z
   .object({
     id: uuid,
     created_at: z.iso.datetime({ offset: true }),
-    kind: z.enum(["card", "label", "checklist"]),
+    kind: z.enum(["card", "label", "checklist", "event"]),
     action: z.enum(["create", "update", "delete"]),
     summary: z.string().min(1),
     actor_label: z.string().nullable(),

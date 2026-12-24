@@ -11,6 +11,7 @@ import {
   type DueCard,
 } from "../adapters/board-due-cards-api";
 import { dueCardTitle } from "../domain/calendar-items";
+import { boardCalendarKeys } from "../hooks/use-board-calendar-data";
 
 /**
  * A due card's summary until the card sheet lands (P4): its title, stage,
@@ -38,7 +39,7 @@ export function BoardCardDuePopover({
     if (anchor) focusRef.current = anchor;
   }, [anchor]);
   const stages = useQuery({
-    queryKey: ["boards", "calendar", "stage-names", boardId],
+    queryKey: boardCalendarKeys.stageNames(boardId),
     queryFn: () => listBoardStageNames(boardId),
     enabled: card !== null && card.stageId !== null,
   });

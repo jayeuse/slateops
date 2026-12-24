@@ -49,10 +49,12 @@ def list_my_board_events(
         BoardEvent.is_deleted.is_(False),
         BoardEvent.deleted_at.is_(None),
     )
-    if params.archived != EventArchiveFilter.ALL:
+    if params.archived == EventArchiveFilter.ACTIVE:
         statement = statement.where(
-            BoardEvent.archived.is_(params.archived == EventArchiveFilter.ARCHIVED)
+            BoardEvent.archived.is_(False), BoardEvent.in_calendar.is_(True)
         )
+    elif params.archived == EventArchiveFilter.ARCHIVED:
+        statement = statement.where(BoardEvent.archived.is_(True))
     result = execute_standard_list(db, statement, params, EVENT_LIST_SPEC)
     return EventListResponse(
         items=event_responses(db, list(result.items), board.revision),

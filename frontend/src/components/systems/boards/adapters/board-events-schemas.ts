@@ -63,6 +63,10 @@ const eventFields = {
   timezone_name: z.string().min(1).max(80),
   recurrence,
   repeat_until: date.nullable(),
+  in_calendar: z.boolean(),
+  in_kanban: z.boolean(),
+  in_gantt: z.boolean(),
+  card_id: uuid.nullable(),
   reminders: reminderTimings,
   archived: z.boolean(),
   revision,
@@ -101,7 +105,8 @@ export const eventWire = z
       (event.recurrence === "none"
         ? event.repeat_until === null
         : event.repeat_until !== null &&
-          (!event.all_day || event.repeat_until >= event.start_date)),
+          (!event.all_day || event.repeat_until >= event.start_date)) &&
+      (!(event.in_kanban || event.in_gantt) || event.card_id !== null),
   )
   .transform((event) => ({
     id: event.id,
@@ -119,6 +124,10 @@ export const eventWire = z
     timezoneName: event.timezone_name,
     recurrence: event.recurrence,
     repeatUntil: event.repeat_until,
+    inCalendar: event.in_calendar,
+    inKanban: event.in_kanban,
+    inGantt: event.in_gantt,
+    cardId: event.card_id,
     reminders: event.reminders,
     archived: event.archived,
     revision: event.revision,
@@ -131,12 +140,14 @@ export const mutationWire = z
     id: uuid,
     event_revision: revision,
     board_revision: revision,
+    card_id: uuid.nullable(),
   })
   .strict()
-  .transform(({ id, event_revision, board_revision }) => ({
+  .transform(({ id, event_revision, board_revision, card_id }) => ({
     id,
     eventRevision: event_revision,
     boardRevision: board_revision,
+    cardId: card_id,
   }));
 const pagination = z
   .object(wirePaginationShape)
@@ -302,6 +313,9 @@ const definitionFields = {
   recurrence: recurrence.default("none"),
   repeatUntil: date.nullable().optional(),
   reminders: reminderTimings.optional(),
+  inKanban: z.boolean().optional(),
+  inGantt: z.boolean().optional(),
+  stageId: uuid.nullable().optional(),
 };
 export const createInput = z
   .discriminatedUnion("allDay", [
@@ -333,6 +347,12 @@ export const createInput = z
         ? event.repeatUntil == null
         : event.repeatUntil != null &&
           (!event.allDay || event.repeatUntil >= event.startDate)),
+  )
+  .refine(
+    (event) =>
+      (event.stageId == null || event.inKanban === true) &&
+      (event.recurrence === "none" ||
+        (event.inKanban !== true && event.inGantt !== true)),
   );
 export const patchInput = z
   .object({
@@ -351,13 +371,18 @@ export const patchInput = z
     recurrence: recurrence.optional(),
     repeatUntil: date.nullable().optional(),
     reminders: reminderTimings.optional(),
+    inCalendar: z.boolean().optional(),
+    inKanban: z.boolean().optional(),
+    inGantt: z.boolean().optional(),
+    stageId: uuid.nullable().optional(),
   })
   .strict()
   .refine((value) =>
     Object.keys(value).some(
       (key) => key !== "boardRevision" && key !== "eventRevision",
     ),
-  );
+  )
+  .refine((value) => !(value.stageId === null && value.inKanban !== false));
 
 export type BoardEvent = z.output<typeof eventWire>;
 export type BoardEventReminderTiming = z.output<typeof reminderTiming>;

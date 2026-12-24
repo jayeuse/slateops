@@ -1,4 +1,5 @@
 import { expect, settleReact, test, type Page } from "./helpers/test";
+import { userId } from "./helpers/boards-api";
 import {
   installKanbanApi,
   kanbanHref,
@@ -943,6 +944,161 @@ test("stages keep a readable width, and Add a card follows the last card", async
   expect(add!.y - (last!.y + last!.height)).toBeLessThan(24);
 });
 
+test("a non-author writer edits an event card's labels, stage and checklist, but not its event details", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000a001";
+  const cardId = "00000000-0000-4000-8000-00000000a002";
+  const eventCard = wireCard("Synced review", stageIds.todo, 1024, {
+    id: cardId,
+    kind: "event",
+    in_calendar: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-16",
+    event: {
+      event_id: eventId,
+      author_id: peopleIds.ana,
+      all_day: true,
+      start_at: null,
+      end_at: null,
+      timezone_name: "Asia/Manila",
+      location: "Hall",
+      revision: 2,
+      board_revision: 1,
+    },
+  });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [eventCard],
+    extras: { [cardId]: { checklist: [] } },
+  });
+  await page.goto(kanbanHref());
+  await board(page)
+    .getByRole("button", { name: /^Synced review, event/ })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Synced review" });
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByText(
+      "Only the event author or a board manager can edit event details and dates.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(sheet.getByLabel("Card title")).toHaveCount(0);
+  await expect(sheet.getByPlaceholder("Add a description")).toHaveCount(0);
+  await expect(
+    sheet.getByRole("button", { name: "Sync to Calendar", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    sheet.getByRole("button", { name: "Move to stage" }),
+  ).toBeVisible();
+
+  await sheet.getByLabel("New checklist item").fill("Confirm room");
+  await sheet.getByRole("button", { name: "Add item" }).click();
+  await expect
+    .poll(() =>
+      api.writes.some(
+        (write) =>
+          write.path === `/cards/${cardId}/checklist` &&
+          (write.body as { text?: string }).text === "Confirm room",
+      ),
+    )
+    .toBe(true);
+
+  await sheet.getByRole("button", { name: "Add labels" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Expo" }).click();
+  await expect
+    .poll(() =>
+      api.writes.some(
+        (write) =>
+          write.method === "PATCH" &&
+          write.path === `/cards/${cardId}` &&
+          JSON.stringify((write.body as { label_ids?: string[] }).label_ids) ===
+            JSON.stringify([labelIds.expo]),
+      ),
+    )
+    .toBe(true);
+
+  await sheet.getByRole("button", { name: "Move to stage" }).click();
+  await page.getByRole("menuitemradio", { name: "Doing" }).click();
+  await expect
+    .poll(() =>
+      api.writes.some(
+        (write) =>
+          write.method === "PATCH" &&
+          write.path === `/cards/${cardId}` &&
+          (write.body as { stage_id?: string }).stage_id === stageIds.doing,
+      ),
+    )
+    .toBe(true);
+
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Kanban?",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText("Delete everywhere", { exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("an event card's author edits its title and keeps the card sheet open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000a011";
+  const cardId = "00000000-0000-4000-8000-00000000a012";
+  const eventCard = wireCard("Planning session", stageIds.todo, 1024, {
+    id: cardId,
+    kind: "event",
+    title: "Planning session",
+    in_calendar: true,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-16",
+    event: {
+      event_id: eventId,
+      author_id: userId,
+      all_day: true,
+      start_at: null,
+      end_at: null,
+      timezone_name: "Asia/Manila",
+      location: "Room 2",
+      revision: 2,
+      board_revision: 1,
+    },
+  });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [eventCard],
+  });
+  await page.goto(kanbanHref());
+  await board(page)
+    .getByRole("button", { name: /^Planning session, event/ })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Planning session" });
+  const title = sheet.getByLabel("Card title");
+  await expect(title).toBeVisible();
+  await title.fill("Updated planning session");
+  await title.press("Enter");
+  await expect
+    .poll(() =>
+      api.writes.some(
+        (write) =>
+          write.method === "PATCH" &&
+          write.path === `/cards/${cardId}` &&
+          (write.body as { title?: string }).title ===
+            "Updated planning session",
+      ),
+    )
+    .toBe(true);
+  await expect(sheet.getByLabel("Card title")).toBeVisible();
+});
+
 test("a record's date order error links to both date fields", async ({
   page,
 }) => {
@@ -969,4 +1125,63 @@ test("a record's date order error links to both date fields", async ({
     await expect(field).toHaveAttribute("aria-invalid", "true");
     await expect(field).toHaveAttribute("aria-describedby", describedBy!);
   }
+});
+
+test("a non-author writer's event card menu disables Calendar sync and hides Archive event", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000a021";
+  const cardId = "00000000-0000-4000-8000-00000000a022";
+  const eventCard = wireCard("Solo event", stageIds.todo, 1024, {
+    id: cardId,
+    kind: "event",
+    in_calendar: false,
+    in_gantt: false,
+    start_on: "2026-09-14",
+    due_on: "2026-09-16",
+    event: {
+      event_id: eventId,
+      author_id: peopleIds.ana,
+      all_day: true,
+      start_at: null,
+      end_at: null,
+      timezone_name: "Asia/Manila",
+      location: "Hall",
+      revision: 2,
+      board_revision: 1,
+    },
+  });
+  await installKanbanApi(page, { level: "write", cards: [eventCard] });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: "Card actions for Solo event" })
+    .click();
+  const syncCalendar = page.getByRole("menuitem", {
+    name: "Sync to Calendar",
+  });
+  await expect(syncCalendar).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    page.getByText(
+      "Only the event author or a board manager can edit event details and dates.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Archive event" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await board(page)
+    .getByRole("button", { name: /^Solo event, event/ })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Solo event" });
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: "Sync to Calendar", exact: true }),
+  ).toBeDisabled();
+  await sheet.getByRole("button", { name: "More card actions" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Archive event" }),
+  ).toHaveCount(0);
 });

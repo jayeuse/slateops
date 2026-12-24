@@ -186,6 +186,7 @@ def finalize_reminder_claim(
         or event.is_deleted
         or event.deleted_at is not None
         or event.archived
+        or not event.in_calendar
         or reminder is None
         or reminder.is_deleted
         or reminder.event_id != event.id

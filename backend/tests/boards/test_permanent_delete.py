@@ -15,6 +15,13 @@ from app.systems.access.policy.models import Group
 from app.systems.access.users.models import User
 from app.systems.boards import lifecycle_router
 from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.event_router import router as event_router
+from app.systems.boards.kanban_models import (
+    BoardCard,
+    BoardCardChecklistItem,
+    BoardCardLabel,
+    BoardLabel,
+)
 from app.systems.boards.models import Board, BoardGroup
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.manage.audit.context import set_audit_actor
@@ -29,8 +36,10 @@ from app.systems.sandbox.lifecycle.schemas import (
 )
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
+from tests.boards.kanban_support import add_event, add_event_card, add_stage
 from tests.boards.provider_accounts import create_password_account
 from tests.boards.support import client as board_client
+from tests.boards.support import project_board
 from tests.conftest import create_member, membership_of
 from tests.rbac.support import organization
 
@@ -442,3 +451,79 @@ def test_board_target_stays_out_of_generic_sandbox_lifecycle_planner_and_router(
             LifecycleOperation.PURGE,
             uuid7(),
         )
+
+
+@pytest.mark.integration
+def test_event_purge_lists_and_deletes_a_linked_event_card_and_its_children(
+    integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = integration_owner_db
+    password = token_urlsafe(18)
+    admin = _actor(db, admin=True, password=password)
+    monkeypatch.setattr(
+        "app.systems.boards.event_purge_router.get_settings",
+        lambda: SimpleNamespace(lifecycle_purge_enabled=True),
+    )
+    monkeypatch.setattr(
+        "app.systems.sandbox.lifecycle.password.ProviderPasswordGrantClient.verify_password",
+        lambda *args: admin.id,
+    )
+    board = project_board(db)
+    stage = add_stage(db, board)
+    event = add_event(db, board, admin, "Purge synced event")
+    card = add_event_card(db, board, event, stage, 1024, in_kanban=True, in_gantt=True)
+    label = BoardLabel(
+        org_id=board.org_id, board_id=board.id, name="Urgent", color="chart-1", position=0
+    )
+    db.add(label)
+    db.flush()
+    card_label = BoardCardLabel(
+        org_id=board.org_id, board_id=board.id, card_id=card.id, label_id=label.id
+    )
+    checklist = BoardCardChecklistItem(
+        org_id=board.org_id, board_id=board.id, card_id=card.id, text="Pack", position=0
+    )
+    db.add_all((card_label, checklist))
+    event.archived = True
+    db.commit()
+    api = board_client(db, admin, event_router)
+    root = f"/api/boards/{board.id}/events/{event.id}"
+    preview = api.post(f"{root}/purge/preview")
+    assert preview.status_code == 200, preview.text
+    rows = preview.json()["impact"]["rows"]
+    types = [row["entity_type"] for row in rows]
+    assert types.count("board_cards") == 1
+    assert types.count("board_card_labels") == 1
+    assert types.count("board_card_checklist_items") == 1
+    assert types.count("board_events") == 1
+
+    checklist.text = "Changed after preview"
+    db.commit()
+    stale = api.post(
+        f"{root}/purge",
+        json={
+            "token": preview.json()["token"],
+            "confirmation_name": event.title,
+            "password": password,
+        },
+    )
+    assert stale.status_code == 409
+    assert db.get(BoardCard, card.id) is not None
+    assert db.get(BoardCardChecklistItem, checklist.id) is not None
+
+    fresh = api.post(f"{root}/purge/preview")
+    assert fresh.status_code == 200, fresh.text
+    purged = api.post(
+        f"{root}/purge",
+        json={
+            "token": fresh.json()["token"],
+            "confirmation_name": event.title,
+            "password": password,
+        },
+    )
+    assert purged.status_code == 200, purged.text
+    db.expire_all()
+    assert db.get(BoardEvent, event.id) is None
+    assert db.get(BoardCard, card.id) is None
+    assert db.get(BoardCardLabel, card_label.id) is None
+    assert db.get(BoardCardChecklistItem, checklist.id) is None

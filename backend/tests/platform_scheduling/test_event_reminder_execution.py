@@ -21,6 +21,7 @@ from app.systems.platform.scheduling.reminder_execution import (
     fail_reminder_work,
     finalize_reminder_claim,
 )
+from tests.boards.kanban_support import add_stage
 from tests.boards.support import board_group, client, grant, member, project_board
 from tests.platform_scheduling.support import REMINDER_START as START
 from tests.platform_scheduling.support import reminder_work, timed_event
@@ -424,3 +425,70 @@ def test_readers_cannot_set_reminders_and_timings_are_distinct(
         f"/api/boards/{board.id}/events/{created.json()['id']}"
     )
     assert shown.json()["reminders"] == ["1d"]
+
+
+def test_reminders_pause_outside_calendar_cancel_a_claim_and_resume(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author = member(db)
+    board = project_board(db)
+    grant(db, board, [author], AccessLevel.WRITE)
+    add_stage(db, board)
+    event = timed_event(db, board, author, reminders=["start"], weekly=False)
+    materialize_event_reminders(db, now=START - timedelta(minutes=1))
+    [work] = reminder_work(db, event)
+    [claim] = claim_due_reminder_work(db, now=START)
+    db.flush()
+
+    api = client(db, author, event_router)
+    db.refresh(board)
+    removed = api.patch(
+        f"/api/boards/{board.id}/events/{event.id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": event.revision,
+            "in_kanban": True,
+            "in_calendar": False,
+        },
+    )
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["card_id"] is not None
+    assert finalize_reminder_claim(db, claim, now=START + timedelta(minutes=1)) == []
+    db.flush()
+    db.refresh(work)
+    assert work.state == WorkState.CANCELED
+    assert work.failure_code == "source_unavailable"
+    assert materialize_event_reminders(db, now=START) == []
+
+    db.refresh(board)
+    second = timed_event(db, board, author, reminders=["1d"], weekly=False)
+    db.refresh(board)
+    removed_second = api.patch(
+        f"/api/boards/{board.id}/events/{second.id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": second.revision,
+            "in_kanban": True,
+            "in_calendar": False,
+        },
+    )
+    assert removed_second.status_code == 200, removed_second.text
+    due_before = START - timedelta(days=1, hours=1)
+    assert materialize_event_reminders(db, now=due_before) == []
+    db.refresh(board)
+    db.refresh(second)
+    returned = api.patch(
+        f"/api/boards/{board.id}/events/{second.id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": second.revision,
+            "in_calendar": True,
+        },
+    )
+    assert returned.status_code == 200, returned.text
+    resumed = materialize_event_reminders(db, now=due_before)
+    assert len(resumed) == 1
+    [queued] = reminder_work(db, second)
+    assert queued.occurrence_start_at == START
+    assert queued.scheduled_for == START - timedelta(days=1)

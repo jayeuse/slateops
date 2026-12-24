@@ -83,6 +83,10 @@ const timedEvent = {
   end_at: "2026-01-02T04:00:00Z",
   recurrence: "none",
   repeat_until: null,
+  in_calendar: true,
+  in_kanban: false,
+  in_gantt: false,
+  card_id: null,
 };
 const occurrence = {
   id: `${eventId}:${startAt}`,
@@ -164,6 +168,22 @@ describeContracts("Boards: events, posts, files and record links", [
       }),
   },
   {
+    name: "createBoardEvent with sync",
+    run: () =>
+      createBoardEvent(boardId, {
+        boardRevision: 2,
+        title: "Synced check",
+        allDay: true,
+        startDate: "2026-01-02",
+        endDate: "2026-01-03",
+        timezoneName: "Asia/Manila",
+        recurrence: "none",
+        reminders: ["15m"],
+        inKanban: true,
+        inGantt: true,
+      }),
+  },
+  {
     name: "updateBoardEvent",
     run: () =>
       updateBoardEvent(boardId, eventId, {
@@ -182,6 +202,20 @@ describeContracts("Boards: events, posts, files and record links", [
         recurrence: "none",
         repeatUntil: null,
         reminders: ["1d"],
+      }),
+    responses: {
+      "PATCH /api/boards/{board_id}/events/{event_id}": { id: eventId },
+    },
+  },
+  {
+    name: "updateBoardEvent with sync",
+    run: () =>
+      updateBoardEvent(boardId, eventId, {
+        boardRevision: 2,
+        eventRevision: 3,
+        inCalendar: true,
+        inKanban: true,
+        inGantt: false,
       }),
     responses: {
       "PATCH /api/boards/{board_id}/events/{event_id}": { id: eventId },

@@ -32,6 +32,7 @@ import type {
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
 import { applyMove, STARTER_STAGES, type CardTab } from "../domain/kanban";
+import { invalidateCardCalendarReads } from "./use-my-calendar-data";
 
 /**
  * Every Kanban change for one board: card moves that save at once with
@@ -55,13 +56,7 @@ export function useKanbanCommands(boardId: string) {
       cards ? update(cards) : cards,
     );
   const invalidateCalendarCards = useCallback(() => {
-    for (const queryKey of [
-      ["boards", "calendar", "calendar-cards", boardId],
-      ["boards", "calendar", "due-cards", boardId],
-      ["boards", "calendar", "my-calendar-cards"],
-      ["boards", "calendar", "my-due"],
-    ])
-      void client.invalidateQueries({ queryKey });
+    invalidateCardCalendarReads(client, boardId);
   }, [boardId, client]);
   const replaceCard = (saved: KanbanCard) => {
     setCards((cards) => {

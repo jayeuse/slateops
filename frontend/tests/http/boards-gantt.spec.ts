@@ -3,7 +3,7 @@ import {
   installOpenViewEventSource,
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
-import { boardId } from "./helpers/boards-api";
+import { boardId, userId } from "./helpers/boards-api";
 import {
   ganttHref,
   installKanbanApi,
@@ -1085,6 +1085,143 @@ test("a board whose cards have no dates says so as text, and a writer adds dates
     exact: true,
   });
   await expect(sheet.getByLabel("Start", { exact: true })).toBeFocused();
+});
+
+test("a non-author writer's event bar is read-only and names its local clock time", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000b001";
+  const cardId = "00000000-0000-4000-8000-00000000b002";
+  const eventCard = wireCard("Shift handover", stageIds.todo, 1024, {
+    id: cardId,
+    kind: "event",
+    in_calendar: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-14",
+    event: {
+      event_id: eventId,
+      author_id: "00000000-0000-4000-8000-00000000b003",
+      all_day: false,
+      start_at: "2026-09-14T01:00:00Z",
+      end_at: "2026-09-14T02:30:00Z",
+      timezone_name: "Asia/Manila",
+      location: "Plant room",
+      revision: 2,
+      board_revision: 1,
+    },
+  });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [eventCard],
+  });
+  await page.goto(ganttHref("zoom=month"));
+  const eventBar = bar(
+    page,
+    /^Shift handover, Sep 14, 9:00 AM–10:30 AM · Asia\/Manila$/,
+  );
+  await expect(eventBar).toBeVisible();
+  await expect(eventBar.locator("[data-gantt-resize]")).toHaveCount(0);
+  await eventBar.hover();
+  await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
+    "Only the event author or a board manager can edit event details and dates.",
+  );
+  // The sheet shows the same clock time and the author rule.
+  await eventBar.click();
+  const sheet = page.getByRole("dialog", { name: "Shift handover" });
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByText("9:00 AM–10:30 AM · Asia/Manila", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByText(
+      "Only the event author or a board manager can edit event details and dates.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  // A drag and an arrow key leave the bar staged nowhere.
+  await eventBar.focus();
+  await page.keyboard.press("ArrowRight");
+  const box = await eventBar.boundingBox();
+  if (!box) throw new Error("The event bar has no box");
+  await dragBy(
+    page,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    box.width * 2,
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(/unsaved change/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(
+    0,
+  );
+  expect(batches(api)).toEqual([]);
+});
+
+test("an event bar's author drags it a day and Save changes sends the new days", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000b011";
+  const cardId = "00000000-0000-4000-8000-00000000b012";
+  const eventCard = wireCard("Shift handover", stageIds.todo, 1024, {
+    id: cardId,
+    kind: "event",
+    in_calendar: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-14",
+    event: {
+      event_id: eventId,
+      author_id: userId,
+      all_day: false,
+      start_at: "2026-09-14T01:00:00Z",
+      end_at: "2026-09-14T02:30:00Z",
+      timezone_name: "Asia/Manila",
+      location: "Plant room",
+      revision: 2,
+      board_revision: 1,
+    },
+  });
+  const api = await installKanbanApi(page, {
+    level: "write",
+    cards: [eventCard],
+  });
+  await page.goto(ganttHref("zoom=month"));
+  const eventBar = bar(
+    page,
+    /^Shift handover, Sep 14, 9:00 AM–10:30 AM · Asia\/Manila$/,
+  );
+  const box = await eventBar.boundingBox();
+  if (!box) throw new Error("The event bar has no box");
+  await dragBy(
+    page,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    box.width,
+  );
+  await expect(
+    bar(
+      page,
+      /^Shift handover, Sep 15, 9:00 AM–10:30 AM · Asia\/Manila, unsaved, was Sep 14$/,
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect
+    .poll(() => batches(api))
+    .toEqual([
+      {
+        items: [
+          {
+            card_id: cardId,
+            revision: 1,
+            start_on: "2026-09-15",
+            due_on: "2026-09-15",
+          },
+        ],
+      },
+    ]);
 });
 
 test("the Gantt dialog requires a date when Calendar sync is checked", async ({

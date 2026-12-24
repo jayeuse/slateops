@@ -45,6 +45,10 @@ const event: Occurrence["event"] = {
   timezoneName: "Asia/Manila",
   recurrence: "weekly",
   repeatUntil: "2026-12-28",
+  inCalendar: true,
+  inKanban: false,
+  inGantt: false,
+  cardId: null,
   reminders: [],
   archived: false,
   revision: 1,
@@ -262,6 +266,7 @@ test("synced calendar cards render once as all-day board items and hide locked r
     revision: 1,
     createdAt: "2026-10-01T00:00:00Z",
     updatedAt: "2026-10-01T00:00:00Z",
+    event: null,
   };
   const items = calendarCardItems(
     [

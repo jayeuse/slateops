@@ -23,6 +23,11 @@ import {
   wireEvent,
   wireOccurrence,
 } from "./helpers/board-calendar-api";
+import {
+  fleetBoardId,
+  installMyCalendarApi,
+  myCalendarHref,
+} from "./helpers/my-calendar-api";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -1186,4 +1191,715 @@ test("an off-window card opened by its link shows its loaded assignee", async ({
   const sheet = page.getByRole("dialog", { name: "Far card" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText("Mara Cruz", { exact: true })).toBeVisible();
+});
+
+test("a new event syncs to Kanban and Gantt, and a repeating event shows the plain refusal", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCalendarApi(page);
+  let created: Record<string, unknown> | null = null;
+  await page.route(`**/api/boards/${calendarBoardId}/events`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    created = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: "00000000-0000-4000-8000-00000000c901",
+        event_revision: 1,
+        board_revision: 2,
+        card_id: "00000000-0000-4000-8000-00000000c902",
+      },
+    });
+  });
+  await page.goto(calendarHref());
+  await page.getByRole("button", { name: "New event", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "New event" });
+  await editor.getByLabel("Event title").fill("Synced planning");
+  const sync = editor.getByRole("group", { name: "Sync to other" });
+  await sync.getByText("Kanban", { exact: true }).click();
+  await sync.getByText("Gantt", { exact: true }).click();
+  await expect(sync.getByRole("checkbox", { name: "Kanban" })).toBeChecked();
+  await expect(sync.getByRole("checkbox", { name: "Gantt" })).toBeChecked();
+  await editor.getByRole("button", { name: "Create event" }).click();
+  await expect.poll(() => created).not.toBeNull();
+  expect(created).toMatchObject({
+    title: "Synced planning",
+    in_kanban: true,
+    in_gantt: true,
+  });
+  expect(created).not.toHaveProperty("in_calendar");
+  await expect(editor).toHaveCount(0);
+  await page.goto(calendarHref());
+
+  let posts = 0;
+  await page.unroute(`**/api/boards/${calendarBoardId}/events`);
+  await page.route(`**/api/boards/${calendarBoardId}/events`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts += 1;
+    return route.fulfill({ status: 500, json: { detail: "Unexpected" } });
+  });
+  await page.getByRole("button", { name: "New event", exact: true }).click();
+  const repeatEditor = page.getByRole("dialog", { name: "New event" });
+  await repeatEditor.getByLabel("Event title").fill("Weekly planning");
+  const repeatSync = repeatEditor.getByRole("group", { name: "Sync to other" });
+  await repeatSync.getByText("Gantt", { exact: true }).click();
+  await repeatEditor.getByLabel("Repeats").selectOption("weekly");
+  await repeatEditor.getByLabel("Repeat until").fill("2026-12-28");
+  const refusal =
+    "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.";
+  await expect(repeatEditor.getByRole("note")).toContainText(refusal);
+  await repeatEditor.getByRole("button", { name: "Create event" }).click();
+  await expect(repeatEditor.getByRole("alert")).toContainText(refusal);
+  expect(posts).toBe(0);
+});
+
+test("an event sheet syncs to Gantt and names its synced tabs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000c911";
+  const cardId = "00000000-0000-4000-8000-00000000c912";
+  const synced: Record<string, unknown> = {
+    ...wireEvent({
+      id: eventId,
+      title: "Synced review",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: true,
+    in_kanban: true,
+    in_gantt: false,
+    card_id: cardId,
+    revision: 2,
+  };
+  const occurrence = wireOccurrence(
+    synced as unknown as ReturnType<typeof wireEvent>,
+    "2026-11-18",
+    "2026-11-18",
+    "2026-11-18",
+  );
+  await installCalendarApi(page, {
+    occurrences: (window) =>
+      window.start <= "2026-11-18" && window.end >= "2026-11-18"
+        ? [occurrence]
+        : [],
+  });
+  let patchBody: Record<string, unknown> | null = null;
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${eventId}`,
+    (route) => {
+      if (route.request().method() === "PATCH") {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+        synced.in_gantt = true;
+        synced.revision = 3;
+        synced.board_revision = 2;
+        return route.fulfill({
+          json: {
+            id: eventId,
+            event_revision: 3,
+            board_revision: 2,
+            card_id: cardId,
+          },
+        });
+      }
+      return route.fulfill({ json: synced });
+    },
+  );
+  await page.goto(calendarHref());
+  await page
+    .getByRole("button", {
+      name: `Synced review, ${calendarName}, Wed, Nov 18, all day`,
+      exact: true,
+    })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Synced review" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText(/Also in Kanban/)).toBeVisible();
+  const sync = sheet.getByRole("region", { name: "Sync" });
+  await expect(
+    sync.getByRole("button", { name: "Sync to Gantt", exact: true }),
+  ).toBeVisible();
+  await expect(
+    sync.getByRole("button", { name: "Sync to Kanban", exact: true }),
+  ).toHaveCount(0);
+  await sync
+    .getByRole("button", { name: "Sync to Gantt", exact: true })
+    .click();
+  await expect
+    .poll(() => patchBody)
+    .toEqual({
+      board_revision: 1,
+      event_revision: 2,
+      in_gantt: true,
+    });
+  await expect(sheet.getByText(/Also in Kanban, Gantt/)).toBeVisible();
+});
+
+test("removing an event from Calendar warns that reminders pause and hides it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000c921";
+  const cardId = "00000000-0000-4000-8000-00000000c922";
+  const synced: Record<string, unknown> = {
+    ...wireEvent({
+      id: eventId,
+      title: "Reminder review",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: true,
+    in_kanban: true,
+    in_gantt: false,
+    card_id: cardId,
+    revision: 2,
+    reminders: ["1d"],
+  };
+  const occurrence = wireOccurrence(
+    synced as unknown as ReturnType<typeof wireEvent>,
+    "2026-11-18",
+    "2026-11-18",
+    "2026-11-18",
+  );
+  await installCalendarApi(page, {
+    occurrences: (window) =>
+      synced.in_calendar === true &&
+      window.start <= "2026-11-18" &&
+      window.end >= "2026-11-18"
+        ? [occurrence]
+        : [],
+  });
+  let patchBody: Record<string, unknown> | null = null;
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${eventId}`,
+    (route) => {
+      if (route.request().method() === "PATCH") {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+        synced.in_calendar = false;
+        return route.fulfill({
+          json: {
+            id: eventId,
+            event_revision: 3,
+            board_revision: 2,
+            card_id: cardId,
+          },
+        });
+      }
+      return route.fulfill({ json: synced });
+    },
+  );
+  await page.goto(calendarHref());
+  const chip = page.getByRole("button", {
+    name: `Reminder review, ${calendarName}, Wed, Nov 18, all day`,
+    exact: true,
+  });
+  await chip.click();
+  const sheet = page.getByRole("dialog", { name: "Reminder review" });
+  await sheet.getByRole("button", { name: "More event actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Remove from Calendar, or delete everywhere?",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText("Reminders pause while it is not in Calendar.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Delete everywhere", { exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect
+    .poll(() => patchBody)
+    .toEqual({
+      board_revision: 1,
+      event_revision: 2,
+      in_calendar: false,
+    });
+  await expect(sheet).toHaveCount(0);
+  await expect(chip).toHaveCount(0);
+});
+
+test("an off-Calendar event link in the calendar address opens its active card tab", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000c931";
+  const cardId = "00000000-0000-4000-8000-00000000c932";
+  const moved = {
+    ...wireEvent({
+      id: eventId,
+      title: "Moved review",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: false,
+    in_kanban: true,
+    in_gantt: false,
+    card_id: cardId,
+    revision: 2,
+  };
+  await installCalendarApi(page, { occurrences: () => [] });
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${eventId}`,
+    (route) => route.fulfill({ json: moved }),
+  );
+  await page.goto(calendarHref(`&event=${eventId}`));
+  await expect
+    .poll(
+      () =>
+        new URL(page.url()).searchParams.get("section") +
+        "|" +
+        new URL(page.url()).searchParams.get("card") +
+        "|" +
+        new URL(page.url()).searchParams.has("event"),
+    )
+    .toBe(`kanban|${cardId}|false`);
+});
+
+test("restoring an archived event asks for a stage only when its Kanban stage is gone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000c941";
+  const cardId = "00000000-0000-4000-8000-00000000c942";
+  const todoId = "00000000-0000-4000-8000-00000000c943";
+  const doingId = "00000000-0000-4000-8000-00000000c944";
+  await installCalendarApi(page, { level: "manage" });
+  const archivedEvent = {
+    ...wireEvent({
+      id: eventId,
+      title: "Archived review",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: true,
+    in_kanban: true,
+    in_gantt: false,
+    card_id: cardId,
+    archived: true,
+    revision: 2,
+    board_revision: 2,
+  };
+  await page.route(`**/api/boards/${calendarBoardId}/events?**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [archivedEvent],
+        pagination: {
+          limit: 25,
+          offset: 0,
+          count: 1,
+          total: 1,
+          has_more: false,
+          total_is_capped: false,
+        },
+        board_revision: 2,
+      },
+    }),
+  );
+  const stages = [
+    {
+      id: todoId,
+      board_id: calendarBoardId,
+      name: "To do",
+      color: null,
+      wip_limit: null,
+      card_sort: "manual",
+      position: 0,
+      revision: 1,
+      archived_at: null,
+      card_count: 0,
+    },
+    {
+      id: doingId,
+      board_id: calendarBoardId,
+      name: "Doing",
+      color: null,
+      wip_limit: null,
+      card_sort: "manual",
+      position: 1,
+      revision: 1,
+      archived_at: null,
+      card_count: 0,
+    },
+  ];
+  await page.route(`**/api/boards/${calendarBoardId}/stages**`, (route) =>
+    route.fulfill({
+      json: {
+        items: stages,
+        pagination: {
+          limit: 100,
+          offset: 0,
+          count: 2,
+          total: 2,
+          has_more: false,
+          total_is_capped: false,
+        },
+      },
+    }),
+  );
+  const restoreBodies: Record<string, unknown>[] = [];
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${eventId}/restore`,
+    (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      restoreBodies.push(body);
+      if (!("stage_id" in body))
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: {
+              code: "stage_unavailable",
+              message: "The stage is archived or not on this Board",
+            },
+          },
+        });
+      return route.fulfill({
+        json: {
+          id: eventId,
+          event_revision: 3,
+          board_revision: 3,
+          card_id: cardId,
+        },
+      });
+    },
+  );
+  await page.goto(calendarHref("&show=archived"));
+  await page.getByRole("button", { name: "Restore Archived review" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Restore event?" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("combobox", { name: "Stage", exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Restore event" }).click();
+  const stage = dialog.getByRole("combobox", { name: "Stage", exact: true });
+  await expect(stage).toBeVisible();
+  await stage.selectOption(doingId);
+  await dialog.getByRole("button", { name: "Restore event" }).click();
+  await expect
+    .poll(() => restoreBodies)
+    .toEqual([
+      { board_revision: 2, event_revision: 2 },
+      { board_revision: 2, event_revision: 2, stage_id: doingId },
+    ]);
+  await expect(dialog).toHaveCount(0);
+});
+
+test("syncing an event refreshes the board calendar's due cards", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000c951";
+  const cardId = "00000000-0000-4000-8000-00000000c952";
+  const synced: Record<string, unknown> = {
+    ...wireEvent({
+      id: eventId,
+      title: "Due refresh review",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: true,
+    in_kanban: false,
+    in_gantt: false,
+    card_id: cardId,
+    revision: 2,
+  };
+  const occurrence = wireOccurrence(
+    synced as unknown as ReturnType<typeof wireEvent>,
+    "2026-11-18",
+    "2026-11-18",
+    "2026-11-18",
+  );
+  const api = await installCalendarApi(page, {
+    occurrences: (window) =>
+      window.start <= "2026-11-18" && window.end >= "2026-11-18"
+        ? [occurrence]
+        : [],
+  });
+  let patchBody: Record<string, unknown> | null = null;
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${eventId}`,
+    (route) => {
+      if (route.request().method() === "PATCH") {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({
+          json: {
+            id: eventId,
+            event_revision: 3,
+            board_revision: 2,
+            card_id: cardId,
+          },
+        });
+      }
+      return route.fulfill({ json: synced });
+    },
+  );
+  await page.goto(calendarHref());
+  const dueReads = () =>
+    api.cardReads.filter((query) => query.includes("exclude_in_calendar=true"))
+      .length;
+  await expect.poll(dueReads).toBeGreaterThan(0);
+  const before = dueReads();
+  await page
+    .getByRole("button", {
+      name: `Due refresh review, ${calendarName}, Wed, Nov 18, all day`,
+      exact: true,
+    })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Due refresh review" });
+  await expect(sheet).toBeVisible();
+  await sheet
+    .getByRole("region", { name: "Sync" })
+    .getByRole("button", { name: "Sync to Gantt", exact: true })
+    .click();
+  await expect.poll(() => patchBody).toMatchObject({ in_gantt: true });
+  await expect.poll(dueReads).toBeGreaterThan(before);
+});
+
+test("My calendar's new event Kanban sync follows the chosen board's stages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installMyCalendarApi(page, {
+    levels: { sales: "write", fleet: "manage" },
+  });
+  await page.route(`**/api/boards/${fleetBoardId}/stages**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        pagination: {
+          limit: 100,
+          offset: 0,
+          count: 0,
+          total: 0,
+          has_more: false,
+          total_is_capped: false,
+        },
+      },
+    }),
+  );
+  await page.goto(myCalendarHref());
+  await page.getByRole("button", { name: "New event" }).click();
+  const editor = page.getByRole("dialog", { name: "New event" });
+  const sync = editor.getByRole("group", { name: "Sync to other" });
+  const kanban = sync.getByRole("checkbox", { name: "Kanban" });
+  await expect(kanban).toBeEnabled();
+  await sync.getByText("Kanban", { exact: true }).click();
+  await expect(kanban).toBeChecked();
+  await editor
+    .getByLabel("Board", { exact: true })
+    .selectOption({ label: "Fleet Reliability" });
+  await expect(kanban).toBeDisabled();
+  await expect(kanban).not.toBeChecked();
+  await expect(
+    sync.getByText("No stages on Kanban yet. Add a stage on Kanban first.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(sync.getByRole("link", { name: "Open Kanban" })).toHaveAttribute(
+    "href",
+    `/boards?board=${fleetBoardId}&section=kanban`,
+  );
+});
+
+test("a board event change refreshes Cards · Due on the open Calendar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const api = await installCalendarApi(page);
+  await page.goto(calendarHref());
+  const dueReads = () =>
+    api.cardReads.filter((query) => query.includes("exclude_in_calendar=true"))
+      .length;
+  await expect.poll(dueReads).toBeGreaterThan(0);
+  const before = dueReads();
+  await page.evaluate(
+    (boardId) =>
+      (
+        window as unknown as {
+          __sendOpenViewEvent: (type: string, data: string) => void;
+        }
+      ).__sendOpenViewEvent(
+        "invalidate",
+        JSON.stringify({ entity: "board_events", board_id: boardId }),
+      ),
+    calendarBoardId,
+  );
+  await expect.poll(dueReads).toBeGreaterThan(before);
+});
+
+test("syncing an event to Calendar names Calendar in the done notice", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eventId = "00000000-0000-4000-8000-00000000c961";
+  const returning: Record<string, unknown> = {
+    ...wireEvent({
+      id: eventId,
+      title: "Return review",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: false,
+    in_kanban: false,
+    in_gantt: false,
+    card_id: null,
+    revision: 2,
+  };
+  await installCalendarApi(page, { occurrences: () => [] });
+  let patchBody: Record<string, unknown> | null = null;
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${eventId}`,
+    (route) => {
+      if (route.request().method() === "PATCH") {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({
+          json: {
+            id: eventId,
+            event_revision: 3,
+            board_revision: 2,
+            card_id: null,
+          },
+        });
+      }
+      return route.fulfill({ json: returning });
+    },
+  );
+  await page.goto(calendarHref(`&event=${eventId}`));
+  const sheet = page.getByRole("dialog", { name: "Return review" });
+  await expect(sheet).toBeVisible();
+  await sheet
+    .getByRole("region", { name: "Sync" })
+    .getByRole("button", { name: "Sync to Calendar", exact: true })
+    .click();
+  await expect
+    .poll(() => patchBody)
+    .toEqual({
+      board_revision: 1,
+      event_revision: 2,
+      in_calendar: true,
+    });
+  await expect(
+    page.getByText("Synced to Calendar.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("a sync error on one event does not show on the next event sheet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const firstId = "00000000-0000-4000-8000-00000000c971";
+  const secondId = "00000000-0000-4000-8000-00000000c972";
+  const firstEvent: Record<string, unknown> = {
+    ...wireEvent({
+      id: firstId,
+      title: "First sync error",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    in_calendar: true,
+    in_kanban: false,
+    in_gantt: false,
+    card_id: null,
+    revision: 2,
+  };
+  const secondEvent: Record<string, unknown> = {
+    ...wireEvent({
+      id: secondId,
+      title: "Second sync error",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-19",
+      end: "2026-11-19",
+    }),
+    in_calendar: true,
+    in_kanban: false,
+    in_gantt: false,
+    card_id: null,
+    revision: 2,
+  };
+  const firstOccurrence = wireOccurrence(
+    firstEvent as unknown as ReturnType<typeof wireEvent>,
+    "2026-11-18",
+    "2026-11-18",
+    "2026-11-18",
+  );
+  const secondOccurrence = wireOccurrence(
+    secondEvent as unknown as ReturnType<typeof wireEvent>,
+    "2026-11-19",
+    "2026-11-19",
+    "2026-11-19",
+  );
+  await installCalendarApi(page, {
+    occurrences: (window) => [
+      ...(window.start <= "2026-11-18" && window.end >= "2026-11-18"
+        ? [firstOccurrence]
+        : []),
+      ...(window.start <= "2026-11-19" && window.end >= "2026-11-19"
+        ? [secondOccurrence]
+        : []),
+    ],
+  });
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${firstId}`,
+    (route) => {
+      if (route.request().method() === "PATCH")
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: {
+              code: "stale_event_revision",
+              message: "Changed elsewhere",
+            },
+          },
+        });
+      return route.fulfill({ json: firstEvent });
+    },
+  );
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${secondId}`,
+    (route) => route.fulfill({ json: secondEvent }),
+  );
+  await page.goto(calendarHref());
+  await page
+    .getByRole("button", {
+      name: `First sync error, ${calendarName}, Wed, Nov 18, all day`,
+      exact: true,
+    })
+    .click();
+  const firstSheet = page.getByRole("dialog", { name: "First sync error" });
+  await firstSheet
+    .getByRole("region", { name: "Sync" })
+    .getByRole("button", { name: "Sync to Gantt", exact: true })
+    .click();
+  await expect(firstSheet.getByRole("alert")).toContainText(
+    "The change was not saved. Try again.",
+  );
+  await firstSheet.getByRole("button", { name: "Close event" }).click();
+  await page
+    .getByRole("button", {
+      name: `Second sync error, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    })
+    .click();
+  const secondSheet = page.getByRole("dialog", { name: "Second sync error" });
+  await expect(secondSheet).toBeVisible();
+  await expect(secondSheet.getByRole("alert")).toHaveCount(0);
 });

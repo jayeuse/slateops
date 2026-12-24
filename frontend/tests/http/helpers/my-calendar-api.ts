@@ -114,6 +114,10 @@ export function wireEvent(
     timezone_name: "UTC",
     recurrence: "none",
     repeat_until: null,
+    in_calendar: true,
+    in_kanban: false,
+    in_gantt: false,
+    card_id: null,
     reminders: [],
     archived: false,
     revision: 1,
@@ -226,6 +230,7 @@ export function myDueCard(
     created_at: stamp,
     updated_at: stamp,
     record: null as unknown,
+    event: null as unknown,
     board: mark(board),
     ...patch,
   };
@@ -553,6 +558,7 @@ export async function installMyCalendarApi(
           id: createdEventId,
           event_revision: 1,
           board_revision: board.revision,
+          card_id: null,
         },
       });
     }

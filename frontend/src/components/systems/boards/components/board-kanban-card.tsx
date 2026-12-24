@@ -23,8 +23,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import type { CardTabs } from "../adapters/board-kanban-api";
 import type { KanbanCard, KanbanLabel } from "../adapters/board-kanban-schemas";
+import { EVENT_EDIT_REFUSAL, eventCardEditable } from "../domain/card-sheet";
 import {
   CARD_TAB_NAMES,
   cardLabel,
@@ -197,6 +199,7 @@ export type KanbanCardProps = {
   today: string;
   stages: readonly { id: string; name: string }[];
   canWrite: boolean;
+  canManage: boolean;
   canDrag: boolean;
   pending: boolean;
   /** "lifted" by the keyboard; "source" while the pointer drags it. */
@@ -328,14 +331,20 @@ function CardMenu({
   name,
   labels,
   stages,
+  canManage,
   pending,
   onMoveTo,
   onToggleLabel,
   onArchive,
 }: KanbanCardProps & { name: string }) {
   const locked = card.record?.locked === true;
+  const viewerId = useVerifiedWorkspaceUserId();
   const onSync = useContext(KanbanCardSyncContext);
+  const eventCard = card.kind === "event";
+  const eventEditable = eventCardEditable(card, viewerId, canManage);
   const missing = missingCardTabs(card);
+  const hideSingleTabArchive =
+    eventCard && !eventEditable && cardTabs(card).length <= 1;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -391,10 +400,12 @@ function CardMenu({
               {missing.map((target) => {
                 const undated =
                   target === "calendar" && !card.startOn && !card.dueOn;
+                const eventCalendarBlocked =
+                  target === "calendar" && eventCard && !eventEditable;
                 return (
                   <DropdownMenuItem
                     key={target}
-                    disabled={locked || undated}
+                    disabled={locked || undated || eventCalendarBlocked}
                     onClick={() =>
                       onSync(
                         card,
@@ -416,6 +427,14 @@ function CardMenu({
               !card.dueOn ? (
                 <p className="text-muted-foreground max-w-60 px-2 py-1 text-xs">
                   Add a start or due date before syncing to Calendar.
+                </p>
+              ) : null}
+              {!locked &&
+              missing.includes("calendar") &&
+              eventCard &&
+              !eventEditable ? (
+                <p className="text-muted-foreground max-w-60 px-2 py-1 text-xs">
+                  {EVENT_EDIT_REFUSAL}
                 </p>
               ) : null}
             </DropdownMenuGroup>
@@ -448,10 +467,18 @@ function CardMenu({
             </DropdownMenuGroup>
           </>
         ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onArchive(card)}>
-          {cardTabs(card).length > 1 ? "Remove or delete…" : "Archive card"}
-        </DropdownMenuItem>
+        {hideSingleTabArchive ? null : (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => onArchive(card)}>
+              {cardTabs(card).length > 1
+                ? "Remove or delete…"
+                : card.kind === "event"
+                  ? "Archive event"
+                  : "Archive card"}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

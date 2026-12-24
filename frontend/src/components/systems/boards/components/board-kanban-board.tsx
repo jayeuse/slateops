@@ -293,6 +293,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
           today={props.today}
           stages={props.allStages}
           canWrite={props.canWrite}
+          canManage={props.manage}
           canDrag={props.canWrite && !phone}
           pending={props.pending.has(card.id)}
           drag={

@@ -18,6 +18,9 @@ import {
   cardLink,
   cardMetaLine,
   checklistCount,
+  EVENT_EDIT_REFUSAL,
+  eventCardEditable,
+  eventClockTime,
   movedChecklist,
   otherTabsLabel,
 } from "../../../src/components/systems/boards/domain/card-sheet";
@@ -52,6 +55,7 @@ function card(extra: Partial<KanbanCard> = {}): KanbanCard {
     createdAt: stamp,
     updatedAt: stamp,
     record: null,
+    event: null,
     ...extra,
   };
 }
@@ -88,6 +92,7 @@ function wireSheet(extra: Record<string, unknown> = {}) {
     created_at: stamp,
     updated_at: stamp,
     record: null,
+    event: null,
     description: "Agree the 2027 terms.",
     checklist_items: [
       { ...wireItem(2), done: false },
@@ -314,6 +319,72 @@ test("a stale card or checklist revision is the stale answer, with its own words
     );
   } finally {
     limit.restore();
+  }
+});
+
+test("an event card's details are editable only by its author or a manager", () => {
+  const eventCard = card({
+    kind: "event",
+    event: {
+      eventId: cardId,
+      authorId: personId,
+      allDay: false,
+      startAt: "2026-09-14T01:00:00Z",
+      endAt: "2026-09-14T02:30:00Z",
+      timezoneName: "Asia/Manila",
+      location: "Room 2",
+      revision: 2,
+      boardRevision: 5,
+    },
+  });
+  expect(EVENT_EDIT_REFUSAL).toBe(
+    "Only the event author or a board manager can edit event details and dates.",
+  );
+  expect(eventCardEditable(eventCard, personId, false)).toBe(true);
+  expect(eventCardEditable(eventCard, cardId, false)).toBe(false);
+  expect(eventCardEditable(eventCard, cardId, true)).toBe(true);
+  expect(eventCardEditable(card(), cardId, false)).toBe(true);
+  expect(eventClockTime(eventCard.event, region)).toBe(
+    "9:00 AM–10:30 AM · Asia/Manila",
+  );
+  expect(
+    eventClockTime(
+      { ...eventCard.event!, allDay: true, startAt: null, endAt: null },
+      region,
+    ),
+  ).toBeNull();
+});
+
+test("card activity accepts an event audit row", async () => {
+  const mock = installFetch(() =>
+    Response.json({
+      items: [
+        {
+          id: item(2).id,
+          created_at: stamp,
+          kind: "event",
+          action: "update",
+          summary: "Event edited",
+          actor_label: "ana",
+        },
+      ],
+      pagination: {
+        limit: 25,
+        offset: 0,
+        count: 1,
+        total: 1,
+        has_more: false,
+        total_is_capped: false,
+      },
+    }),
+  );
+  try {
+    const page = await listCardActivity(boardId, cardId, 0);
+    expect(page.items).toEqual([
+      { id: item(2).id, at: stamp, summary: "Event edited", actor: "ana" },
+    ]);
+  } finally {
+    mock.restore();
   }
 });
 

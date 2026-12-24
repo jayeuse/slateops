@@ -27,7 +27,14 @@ from app.systems.boards.record_link_router import router as record_link_router
 from app.systems.platform.files.models import File
 from app.systems.platform.files.providers import transfer_admission
 from app.systems.platform.files.storage import get_storage
-from tests.boards.kanban_support import add_objective, add_record_card, add_stage, record_source
+from tests.boards.kanban_support import (
+    add_event,
+    add_event_card,
+    add_objective,
+    add_record_card,
+    add_stage,
+    record_source,
+)
 from tests.boards.support import grant, guest, member, project_board
 from tests.files.test_integration import Store
 from tests.organization_scope_support import scoped_override
@@ -117,6 +124,79 @@ def test_objective_files_writers_attach_and_detach_readers_list_and_download(
     )
     assert detached.status_code == 204, detached.text
     assert _api(db, reader, store).get(root).json()["items"] == []
+
+
+def test_event_card_files_and_links_bind_to_the_event_for_author_or_manager(
+    integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = integration_owner_db
+    board, stage, _objective, author, reader, outsider, _capped = _world(db)
+    other_writer = member(db)
+    grant(db, board, [other_writer], AccessLevel.WRITE)
+    event = add_event(db, board, author, "Review")
+    card = add_event_card(db, board, event, stage, 2048, in_kanban=True)
+    db.commit()
+    store = Store(db)
+    file = _file(db, board, author, store)
+    source = record_source(db, author, reader)
+    db.commit()
+    monkeypatch.setattr(
+        "app.systems.boards.attachment_router.append_committed_security_event",
+        lambda *_args, **_kwargs: None,
+    )
+    versions = {"board_revision": board.revision, "content_revision": event.revision}
+    files_root = f"/api/boards/{board.id}/cards/{card.id}/attachments"
+    links_root = f"/api/boards/{board.id}/cards/{card.id}/record-links"
+    event_files = f"/api/boards/{board.id}/events/{event.id}/attachments"
+    event_links = f"/api/boards/{board.id}/events/{event.id}/record-links"
+
+    assert _api(db, other_writer, store).post(
+        files_root, json={"file_id": str(file.id), **versions}
+    ).status_code == 404
+    attached = _api(db, author, store).post(
+        files_root, json={"file_id": str(file.id), **versions}
+    )
+    assert attached.status_code == 200, attached.text
+    owner = db.scalar(select(BoardAttachment).where(BoardAttachment.file_id == file.id))
+    assert owner is not None and owner.event_id == event.id and owner.card_id is None
+    db.expire_all()
+    event_row = db.get(type(event), event.id)
+    card_row = db.get(BoardCard, card.id)
+    assert event_row is not None and card_row is not None
+    assert event_row.revision == 2 and card_row.revision == 1
+    with _api(db, reader, store) as api:
+        assert [item["id"] for item in api.get(files_root).json()["items"]] == [str(file.id)]
+        assert [item["id"] for item in api.get(event_files).json()["items"]] == [str(file.id)]
+
+    versions = {"board_revision": board.revision, "content_revision": event_row.revision}
+    assert _api(db, other_writer, store).post(
+        links_root,
+        json={"record_id": str(source.record.id), **versions},
+    ).status_code == 404
+    linked = _api(db, author, store).post(
+        links_root,
+        json={"record_id": str(source.record.id), **versions},
+    )
+    assert linked.status_code == 201, linked.text
+    link = db.scalar(
+        select(BoardRecordLink).where(BoardRecordLink.record_id == source.record.id)
+    )
+    assert link is not None and link.event_id == event.id and link.card_id is None
+    assert [
+        item["id"] for item in _api(db, reader, store).get(event_links).json()["items"]
+    ] == [linked.json()["id"]]
+    assert _api(db, outsider, store).get(files_root).status_code == 404
+
+    event_row.archived = True
+    db.commit()
+    db.refresh(board)
+    refused = _api(db, author, store).post(
+        links_root,
+        json={"record_id": str(source.record.id), "board_revision": board.revision,
+              "content_revision": event_row.revision},
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "event_archived"
 
 
 def test_objective_record_links_follow_record_access(

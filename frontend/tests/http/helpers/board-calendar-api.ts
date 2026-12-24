@@ -58,6 +58,10 @@ export function wireEvent(shape: EventShape) {
     timezone_name: "UTC",
     recurrence: shape.recurrence ?? "none",
     repeat_until: shape.repeatUntil ?? null,
+    in_calendar: true,
+    in_kanban: false,
+    in_gantt: false,
+    card_id: null,
     reminders: [],
     archived: false,
     revision: 1,
@@ -199,6 +203,7 @@ export function dueCard(
     created_at: stamp,
     updated_at: stamp,
     record: null as unknown,
+    event: null as unknown,
     ...patch,
   };
 }

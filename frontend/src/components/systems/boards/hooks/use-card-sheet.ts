@@ -27,6 +27,7 @@ import { uuid } from "../adapters/board-kanban-schemas";
 import { readBoard } from "../adapters/board-management-api";
 import { movedChecklist } from "../domain/card-sheet";
 import { useErrorText } from "@/lib/use-error-text";
+import { invalidateCardCalendarReads } from "./use-my-calendar-data";
 
 /** The words a save announces ("Due saved."), by the field it changed. */
 export const CARD_FIELD_WORDS = {
@@ -131,13 +132,7 @@ export function useCardSheet({
       const others = cards.filter((card) => card.id !== next.card.id);
       return next.card.archivedAt === null ? [...others, next.card] : others;
     });
-    for (const queryKey of [
-      ["boards", "calendar", "calendar-cards", boardId],
-      ["boards", "calendar", "due-cards", boardId],
-      ["boards", "calendar", "my-calendar-cards"],
-      ["boards", "calendar", "my-due"],
-    ])
-      void client.invalidateQueries({ queryKey });
+    invalidateCardCalendarReads(client, boardId);
   };
   const reread = async () => {
     const next = await client.fetchQuery({
@@ -266,7 +261,7 @@ export function useCardSheet({
     boardRevision.data !== undefined && sheet
       ? {
           boardRevision: boardRevision.data,
-          contentRevision: sheet.card.revision,
+          contentRevision: sheet.card.event?.revision ?? sheet.card.revision,
         }
       : null;
   /** Read both revisions now (the Files or Linked records tab opened). */
@@ -287,7 +282,7 @@ export function useCardSheet({
     client.setQueryData(kanbanKeys.boardRevision(boardId), board.revision);
     return {
       boardRevision: board.revision,
-      contentRevision: next.card.revision,
+      contentRevision: next.card.event?.revision ?? next.card.revision,
     };
   }
 

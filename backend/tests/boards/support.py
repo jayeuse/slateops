@@ -17,6 +17,7 @@ from app.systems.access.users.models import User, UserRole
 from app.systems.boards.department_boards import sync_department_board
 from app.systems.boards.models import Board, BoardGroup, BoardScope
 from app.systems.sandbox.departments.models import Department
+from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_user, make_group_access, organization
 
@@ -43,6 +44,19 @@ def member(db: Session, name: str = "board-member") -> User:
 
 def guest(db: Session, name: str = "board-guest") -> User:
     return add_user(db, name, role=UserRole.GUEST)
+
+
+def foreign_member(db: Session) -> User:
+    """A member of another organization; requests as them answer 404 for this org's rows."""
+
+    foreign = create_organization(db)
+    user, _membership = create_member(
+        db, foreign, "member",
+        email=f"foreign-{foreign.id.hex[:8]}@example.test",
+        username=f"foreign_{foreign.id.hex[:8]}",
+    )
+    db.commit()
+    return user
 
 
 def company_board(db: Session) -> Board:

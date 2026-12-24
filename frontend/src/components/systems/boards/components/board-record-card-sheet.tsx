@@ -47,6 +47,7 @@ import {
   type CardFieldContext,
 } from "./board-card-fields";
 import type { KanbanPerson } from "./board-kanban-card";
+import { invalidateCardCalendarReads } from "../hooks/use-my-calendar-data";
 
 type LiveRecord = Extract<KanbanRecord, { locked: false }>;
 
@@ -317,13 +318,7 @@ export function RecordCardSheetBody({
                   void client.invalidateQueries({
                     queryKey: kanbanKeys.card(boardId, card.id),
                   });
-                  for (const queryKey of [
-                    ["boards", "calendar", "calendar-cards", boardId],
-                    ["boards", "calendar", "due-cards", boardId],
-                    ["boards", "calendar", "my-calendar-cards"],
-                    ["boards", "calendar", "my-due"],
-                  ])
-                    void client.invalidateQueries({ queryKey });
+                  invalidateCardCalendarReads(client, boardId);
                 },
                 onEditingChange: (next) => {
                   setEditing(next);

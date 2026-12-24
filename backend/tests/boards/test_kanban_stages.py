@@ -3,12 +3,16 @@
 from uuid import UUID
 
 import pytest
+from sqlalchemy import event as sa_event
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
+from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.kanban_models import BoardCard, BoardCardLabel, BoardLabel, BoardStage
 from tests.boards.kanban_support import (
+    add_event,
+    add_event_card,
     add_objective,
     add_record_card,
     add_stage,
@@ -244,3 +248,166 @@ def test_a_board_holds_at_most_twenty_labels(integration_owner_db: Session) -> N
         f"/api/boards/{board.id}/labels", json={"name": "Extra", "color": "chart-1"}
     )
     assert over.status_code == 409 and over.json()["detail"]["code"] == "label_limit"
+
+
+def test_archiving_a_stage_keeps_a_kanban_only_event_restorable(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, manager, writer, *_ = _people(db)
+    source, target = add_stage(db, board, "Sent", 0), add_stage(db, board, "Won", 1)
+    first = add_event(db, board, writer, "First event", in_calendar=False)
+    second = add_event(db, board, writer, "Second event", in_calendar=False)
+    first_card = add_event_card(db, board, first, source, 10, in_kanban=True)
+    second_card = add_event_card(db, board, second, source, 20, in_kanban=True)
+    db.commit()
+    card_fields = [
+        (card.id, card.rank, card.revision) for card in (first_card, second_card)
+    ]
+
+    archived = kanban(db, manager).post(
+        f"/api/boards/{board.id}/stages/{source.id}/archive",
+        json={"revision": 1, "cards": "archive"},
+    )
+    assert archived.status_code == 200, archived.text
+    db.expire_all()
+    stored_first = db.get(BoardEvent, first.id)
+    stored_second = db.get(BoardEvent, second.id)
+    stored_cards = [db.get(BoardCard, card_id) for card_id, _, _ in card_fields]
+    assert stored_first is not None and stored_second is not None
+    assert stored_first.archived is True and stored_second.archived is True
+    for stored, (_, rank, revision) in zip(stored_cards, card_fields, strict=True):
+        assert stored is not None
+        assert stored.archived_at is not None
+        assert (stored.in_kanban, stored.stage_id, stored.rank) == (
+            True, source.id, rank,
+        )
+        assert stored.revision == revision + 1
+
+    api = kanban(db, writer)
+    db.refresh(board)
+    db.refresh(stored_first)
+    event_root = f"/api/boards/{board.id}/events/{first.id}/restore"
+    no_stage = api.post(
+        event_root,
+        json={
+            "board_revision": board.revision,
+            "event_revision": stored_first.revision,
+        },
+    )
+    assert no_stage.status_code == 409
+    assert no_stage.json()["detail"]["code"] == "stage_unavailable"
+    restored_event = api.post(
+        event_root,
+        json={
+            "board_revision": board.revision,
+            "event_revision": stored_first.revision,
+            "stage_id": str(target.id),
+        },
+    )
+    assert restored_event.status_code == 200, restored_event.text
+    assert restored_event.json()["card_id"] == str(first_card.id)
+    db.expire_all()
+    restored_first = db.get(BoardEvent, first.id)
+    restored_first_card = db.get(BoardCard, first_card.id)
+    assert restored_first is not None and restored_first.archived is False
+    assert restored_first_card is not None
+    assert restored_first_card.archived_at is None
+    assert (restored_first_card.in_kanban, restored_first_card.in_gantt) == (True, False)
+    assert restored_first_card.stage_id == target.id
+
+    stored_second_card = db.get(BoardCard, second_card.id)
+    assert stored_second_card is not None
+    card_root = f"/api/boards/{board.id}/cards/{second_card.id}/restore"
+    card_no_stage = api.post(
+        card_root, json={"revision": stored_second_card.revision}
+    )
+    assert card_no_stage.status_code == 409
+    assert card_no_stage.json()["detail"]["code"] == "stage_unavailable"
+    restored_card = api.post(
+        card_root,
+        json={"revision": stored_second_card.revision, "stage_id": str(target.id)},
+    )
+    assert restored_card.status_code == 200, restored_card.text
+    db.expire_all()
+    restored_second = db.get(BoardEvent, second.id)
+    restored_second_card = db.get(BoardCard, second_card.id)
+    assert restored_second is not None and restored_second.archived is False
+    assert restored_second_card is not None
+    assert restored_second_card.archived_at is None
+    assert (restored_second_card.in_kanban, restored_second_card.in_gantt) == (True, False)
+    assert restored_second_card.stage_id == target.id
+
+
+def test_archiving_a_stage_keeps_events_that_are_also_in_gantt_or_calendar(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, manager, writer, *_ = _people(db)
+    source = add_stage(db, board, "Sent", 0)
+    in_gantt = add_event(db, board, writer, "Also in Gantt", in_calendar=False)
+    in_calendar = add_event(db, board, writer, "Also in Calendar")
+    gantt_card = add_event_card(
+        db, board, in_gantt, source, 10, in_kanban=True, in_gantt=True
+    )
+    calendar_card = add_event_card(db, board, in_calendar, source, 20, in_kanban=True)
+    db.commit()
+    archived = kanban(db, manager).post(
+        f"/api/boards/{board.id}/stages/{source.id}/archive",
+        json={"revision": 1, "cards": "archive"},
+    )
+    assert archived.status_code == 200, archived.text
+    db.expire_all()
+    for event in (in_gantt, in_calendar):
+        stored = db.get(BoardEvent, event.id)
+        assert stored is not None and (stored.archived, stored.revision) == (False, 1)
+    kept, left = db.get(BoardCard, gantt_card.id), db.get(BoardCard, calendar_card.id)
+    assert kept is not None and left is not None
+    assert (kept.in_kanban, kept.in_gantt, kept.stage_id, kept.rank, kept.archived_at) == (
+        False, True, None, None, None,
+    )
+    assert (left.in_kanban, left.in_gantt, left.stage_id, left.rank) == (
+        False, False, None, None,
+    )
+    assert left.archived_at is not None
+
+
+def test_archiving_a_stage_locks_events_and_cards_before_stages(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    board, manager, writer, *_ = _people(db)
+    source = add_stage(db, board, "Sent", 0)
+    event = add_event(db, board, writer, "Locked event", in_calendar=False)
+    add_event_card(db, board, event, source, 10, in_kanban=True)
+    db.commit()
+    bind = db.get_bind()
+    engine = getattr(bind, "engine", bind)
+    locks: list[str] = []
+
+    def record_lock(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        *_args: object,
+    ) -> None:
+        sql = statement.lower()
+        if "for update" not in sql:
+            return
+        for table in ("boards", "board_events", "board_cards", "board_stages"):
+            if f"from {table}" in sql or f"update {table}" in sql:
+                locks.append(table)
+                return
+
+    sa_event.listen(engine, "before_cursor_execute", record_lock)
+    try:
+        archived = kanban(db, manager).post(
+            f"/api/boards/{board.id}/stages/{source.id}/archive",
+            json={"revision": 1, "cards": "archive"},
+        )
+        assert archived.status_code == 200, archived.text
+    finally:
+        sa_event.remove(engine, "before_cursor_execute", record_lock)
+    assert locks[0] == "boards"
+    assert locks.index("board_events") < locks.index("board_cards")
+    assert locks.index("board_cards") < locks.index("board_stages")

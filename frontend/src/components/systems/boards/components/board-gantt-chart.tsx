@@ -42,6 +42,7 @@ import {
   type StagedDates,
 } from "../domain/gantt";
 import { cardName } from "../domain/kanban";
+import { EVENT_EDIT_REFUSAL, eventCardEditable } from "../domain/card-sheet";
 import { chartVar } from "./board-kanban-card";
 
 /** The axis: a month row over a week row, and a day row at Week zoom. */
@@ -100,6 +101,8 @@ export function GanttChart({
   staged,
   region,
   phone,
+  viewerId,
+  canManage,
   canWrite,
   canMove,
   describedBy,
@@ -122,6 +125,8 @@ export function GanttChart({
   staged: StagedDates;
   region: WorkspaceRegion;
   phone: boolean;
+  viewerId: string;
+  canManage: boolean;
   canWrite: boolean;
   /** Drag and keys are on: a writer on a tablet or desktop, not mid-save. */
   canMove: boolean;
@@ -186,10 +191,10 @@ export function GanttChart({
       : resizeDue(card, drag.days);
   };
 
-  function barEvents(card: KanbanCard) {
+  function barEvents(card: KanbanCard, movable: boolean) {
     return {
       onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-        if (!canMove || event.button !== 0) return;
+        if (!movable || event.button !== 0) return;
         const mode = (event.target as HTMLElement).closest(
           "[data-gantt-resize]",
         )
@@ -252,7 +257,7 @@ export function GanttChart({
         onOpen(card);
       },
       onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-        if (!canMove) return;
+        if (!movable) return;
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         const step = event.key === "ArrowRight" ? 1 : -1;
@@ -277,6 +282,11 @@ export function GanttChart({
 
   function cardRow(card: KanbanCard) {
     const locked = card.record?.locked === true;
+    const eventCard = card.kind === "event";
+    const eventEditable = eventCardEditable(card, viewerId, canManage);
+    const movable = canMove && (!eventCard || eventEditable);
+    const eventRule =
+      canWrite && eventCard && !eventEditable ? EVENT_EDIT_REFUSAL : null;
     const dates = preview(card);
     const span = cardSpan(dates);
     const place = span ? barPlacement(span, window) : null;
@@ -326,7 +336,7 @@ export function GanttChart({
             }}
           />
         ) : null}
-        {canMove && place && x(place.length) >= 16 ? (
+        {movable && place && x(place.length) >= 16 ? (
           <span
             aria-hidden="true"
             data-gantt-resize=""
@@ -404,16 +414,16 @@ export function GanttChart({
                   <button
                     type="button"
                     aria-label={label}
-                    aria-describedby={canMove ? describedBy : undefined}
+                    aria-describedby={movable ? describedBy : undefined}
                     className={cn(
                       barClass,
                       "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]",
-                      canMove
+                      movable
                         ? "cursor-grab touch-none active:cursor-grabbing"
                         : "cursor-pointer",
                     )}
                     style={barStyle}
-                    {...barEvents(card)}
+                    {...barEvents(card, movable)}
                   />
                 }
               >
@@ -421,7 +431,9 @@ export function GanttChart({
               </TooltipTrigger>
               <TooltipContent className="flex-col items-start gap-1">
                 <span>{label}</span>
-                {canMove ? (
+                {eventRule ? (
+                  <span className="opacity-80">{eventRule}</span>
+                ) : movable ? (
                   <span className="opacity-80">{GANTT_KEYS_HINT}</span>
                 ) : null}
               </TooltipContent>
@@ -669,6 +681,12 @@ export function GanttChart({
               />
               {unscheduled.map((card) => {
                 const locked = card.record?.locked === true;
+                const eventCard = card.kind === "event";
+                const eventEditable = eventCardEditable(
+                  card,
+                  viewerId,
+                  canManage,
+                );
                 const name = cardName(card);
                 // Readers open the card by its name; on a phone writers
                 // do too, and a tap on the row opens it (BR76).
@@ -713,7 +731,9 @@ export function GanttChart({
                         style={{ left: names }}
                       >
                         <span>No dates</span>
-                        {canWrite && !locked ? (
+                        {canWrite &&
+                        !locked &&
+                        (!eventCard || eventEditable) ? (
                           <button
                             type="button"
                             aria-label={`Add dates to ${name}`}

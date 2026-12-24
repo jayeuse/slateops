@@ -148,6 +148,9 @@ class EventDefinition(BaseModel):
 class EventCreate(EventDefinition):
     board_revision: int = Field(ge=1)
     reminders: list[ReminderTiming] = Field(default_factory=list, max_length=3)
+    in_kanban: StrictBool = False
+    in_gantt: StrictBool = False
+    stage_id: UUID | None = None
 
     @field_validator("reminders")
     @classmethod
@@ -156,6 +159,12 @@ class EventCreate(EventDefinition):
 
     @model_validator(mode="after")
     def bounded_occurrences(self) -> Self:
+        if not self.in_kanban and self.stage_id is not None:
+            raise ValueError("stage_id requires in_kanban")
+        if self.recurrence != "none" and (self.in_kanban or self.in_gantt):
+            raise ValueError(
+                "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
+            )
         self.require_bounded_occurrences()
         return self
 
@@ -178,6 +187,10 @@ class EventPatch(BaseModel):
     recurrence: Literal["none", "daily", "weekly", "monthly"] | None = None
     repeat_until: date | None = None
     reminders: list[ReminderTiming] | None = Field(default=None, max_length=3)
+    in_calendar: StrictBool | None = None
+    in_kanban: StrictBool | None = None
+    in_gantt: StrictBool | None = None
+    stage_id: UUID | None = None
 
     @field_validator("reminders")
     @classmethod
@@ -188,6 +201,13 @@ class EventPatch(BaseModel):
     def changed(self) -> Self:
         if not self.model_fields_set - {"board_revision", "event_revision"}:
             raise ValueError("At least one event field is required")
+        for name in ("in_calendar", "in_kanban", "in_gantt"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be null")
+        if "stage_id" in self.model_fields_set and self.stage_id is None and (
+            self.in_kanban is not False
+        ):
+            raise ValueError("stage_id cannot be null")
         return self
 
 
@@ -196,6 +216,10 @@ class EventRevisionWrite(BaseModel):
 
     board_revision: int = Field(ge=1)
     event_revision: int = Field(ge=1)
+
+
+class EventRestoreWrite(EventRevisionWrite):
+    stage_id: UUID | None = None
 
 
 class EventSort(StrEnum):
@@ -230,6 +254,10 @@ class EventResponse(BaseModel):
     timezone_name: str
     recurrence: str
     repeat_until: date | None
+    in_calendar: bool
+    in_kanban: bool
+    in_gantt: bool
+    card_id: UUID | None
     reminders: list[ReminderTiming]
     archived: bool
     revision: int
@@ -246,6 +274,7 @@ class EventMutationResponse(BaseModel):
     id: UUID
     event_revision: int
     board_revision: int
+    card_id: UUID | None
 
 
 class _OccurrenceWindow(BaseModel):

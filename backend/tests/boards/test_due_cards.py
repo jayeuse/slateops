@@ -13,7 +13,14 @@ from app.systems.access.users.models import User
 from app.systems.boards.due_card_router import router as due_router
 from app.systems.boards.kanban_models import BoardCard
 from app.systems.boards.models import BoardStatus
-from tests.boards.kanban_support import add_objective, add_record_card, add_stage, record_source
+from tests.boards.kanban_support import (
+    add_event,
+    add_event_card,
+    add_objective,
+    add_record_card,
+    add_stage,
+    record_source,
+)
 from tests.boards.support import client, grant, member, project_board
 
 ROOT = "/api/boards/cards/due"
@@ -337,3 +344,74 @@ def test_calendar_cards_statement_count_does_not_grow_with_the_number_of_boards(
 
     count(2)
     assert count(24) == count(2) == 5
+
+
+@pytest.mark.integration
+def test_due_cards_read_off_calendar_event_dates_and_exclude_in_calendar_events(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    me, author = member(db), member(db)
+    board = project_board(db)
+    grant(db, board, [me, author], AccessLevel.READ)
+    stage = add_stage(db, board)
+    off_calendar = add_event(
+        db, board, author, "Off calendar event",
+        start_date=date(2026, 11, 10), end_date=date(2026, 11, 12),
+        in_calendar=False,
+    )
+    off_card = add_event_card(
+        db, board, off_calendar, stage, 1024, in_kanban=True, in_gantt=True,
+        assignee_id=me.id,
+    )
+    on_calendar = add_event(
+        db, board, author, "On calendar event",
+        start_date=date(2026, 11, 11), end_date=date(2026, 11, 11),
+        in_calendar=True,
+    )
+    add_event_card(
+        db, board, on_calendar, stage, 2048, in_kanban=True, in_gantt=True,
+        assignee_id=me.id,
+    )
+    midnight = add_event(
+        db, board, author, "Midnight event",
+        all_day=False,
+        start_at=datetime(2026, 12, 5, 14, tzinfo=UTC),
+        end_at=datetime(2026, 12, 5, 16, tzinfo=UTC),
+        timezone_name="Asia/Manila",
+        in_calendar=False,
+    )
+    add_event_card(
+        db, board, midnight, stage, 3072, in_kanban=False, in_gantt=True,
+        assignee_id=me.id,
+    )
+    db.commit()
+
+    response = _due(db, me)
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [(item["title"], item["start_on"], item["due_on"], item["kind"]) for item in items] == [
+        ("Off calendar event", "2026-11-10", "2026-11-12", "event"),
+    ]
+    event_card = items[0]
+    assert event_card["id"] == str(off_card.id)
+    assert event_card["in_calendar"] is False
+    assert event_card["event"] == {
+        "event_id": str(off_calendar.id),
+        "author_id": str(author.id),
+        "all_day": True,
+        "start_at": None,
+        "end_at": None,
+        "timezone_name": "UTC",
+        "location": "",
+        "revision": 1,
+        "board_revision": board.revision,
+    }
+
+    late = _calendar(db, me)
+    assert late.json()["items"] == []
+    midnight_due = _due(
+        db, me, **{"from": "2026-12-05", "to": "2026-12-05"}
+    )
+    assert [(item["title"], item["start_on"], item["due_on"]) for item in
+            midnight_due.json()["items"]] == [("Midnight event", "2026-12-05", "2026-12-05")]

@@ -22,6 +22,7 @@ from app.systems.boards.attachment_service import (
     _hidden,
     owners,
 )
+from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.post_models import BoardPost
 from app.systems.boards.record_link_models import (
     BoardPostRevisionRecordLink,
@@ -41,6 +42,12 @@ def _owner_filter(kind: str, content_id: UUID) -> ColumnElement[bool]:
         if kind == "event"
         else BoardRecordLink.post_id == content_id
     )
+
+
+def _content_owner(kind: str, content_id: UUID, item: object) -> tuple[str, UUID]:
+    if isinstance(item, BoardEvent):
+        return "event", item.id
+    return kind, content_id
 
 
 def _available_record(db: Session, actor: User, record_id: UUID) -> Record:
@@ -92,6 +99,7 @@ def listed_links(
         content_id,
         write=False,
     )
+    owner_kind, owner_id = _content_owner(kind, content_id, item)
     if kind == "post" and view == "published":
         assert isinstance(item, BoardPost)
         revision = _displayed(db, board, item, actor)
@@ -118,7 +126,7 @@ def listed_links(
                 select(BoardRecordLink)
                 .where(
                     BoardRecordLink.board_id == board_id,
-                    _owner_filter(kind, content_id),
+                    _owner_filter(owner_kind, owner_id),
                 )
                 .order_by(BoardRecordLink.created_at, BoardRecordLink.id)
                 .limit(limit)
@@ -160,18 +168,20 @@ def link_record(
     content_revision: int,
 ) -> tuple[BoardRecordLink, str]:
     board, item = _content(db, actor, board_id, kind, content_id, write=True, lock=True)
+    owner_kind, owner_id = _content_owner(kind, content_id, item)
     if board.revision != board_revision or item.revision != content_revision:
         raise error("stale_revision", "Board content changed; reload before linking")
     count = db.scalar(
         select(func.count(BoardRecordLink.id)).where(
-            BoardRecordLink.board_id == board_id, _owner_filter(kind, content_id)
+            BoardRecordLink.board_id == board_id,
+            _owner_filter(owner_kind, owner_id),
         )
     )
     if count is not None and count >= 20:
         raise error("record_link_limit", "Board content supports at most 20 Record links")
     existing = db.scalar(
         select(BoardRecordLink.id).where(
-            _owner_filter(kind, content_id), BoardRecordLink.record_id == record_id
+            _owner_filter(owner_kind, owner_id), BoardRecordLink.record_id == record_id
         )
     )
     if existing is not None:
@@ -183,7 +193,7 @@ def link_record(
     link = BoardRecordLink(
         org_id=board.org_id,
         board_id=board_id,
-        **owners(kind, content_id),
+        **owners(owner_kind, owner_id),
         record_id=record.id,
         module_id=record.module_id,
     )
@@ -209,6 +219,7 @@ def unlink_record(
     content_revision: int,
 ) -> None:
     board, item = _content(db, actor, board_id, kind, content_id, write=True, lock=True)
+    owner_kind, owner_id = _content_owner(kind, content_id, item)
     if board.revision != board_revision or item.revision != content_revision:
         raise error("stale_revision", "Board content changed; reload before unlinking")
     link = db.scalar(
@@ -216,7 +227,7 @@ def unlink_record(
         .where(
             BoardRecordLink.id == link_id,
             BoardRecordLink.board_id == board_id,
-            _owner_filter(kind, content_id),
+            _owner_filter(owner_kind, owner_id),
         )
         .with_for_update()
     )

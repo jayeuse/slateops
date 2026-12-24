@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Calendar events can now also show on Kanban and Gantt, and stay the same on all three. (#211)
 - Items with a date can sync to the board Calendar and My calendar. (#205)
 - A post can be marked Important, and the Posts search also finds an author's name. (#201)
 - Preferences is a new page in the account menu. It holds your color mode, text size, shortcuts, start page, and date and time formats, with a preview. (#198)

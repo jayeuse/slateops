@@ -27,12 +27,18 @@ export function BoardRemoveItemDialog({
   open,
   tab,
   otherTabs,
+  hideDelete = false,
+  remindersPause = false,
   onCancel,
   onConfirm,
 }: {
   open: boolean;
   tab: CardTab;
   otherTabs: readonly CardTab[];
+  /** Non-author writers on an event card cannot archive it everywhere. */
+  hideDelete?: boolean;
+  /** Removing an event from Calendar pauses its reminders. */
+  remindersPause?: boolean;
   onCancel: () => void;
   onConfirm: (choice: "remove" | "delete") => Promise<void>;
 }) {
@@ -43,7 +49,12 @@ export function BoardRemoveItemDialog({
   const error = errorFailure?.message ?? null;
   const name = CARD_TAB_NAMES[tab];
   const canRemove = otherTabs.length > 0;
-  const effectiveChoice = canRemove ? choice : "delete";
+  const showDelete = !hideDelete;
+  const effectiveChoice = showDelete
+    ? canRemove
+      ? choice
+      : "delete"
+    : "remove";
   const others = otherTabs.map((item) => CARD_TAB_NAMES[item]).join(", ");
   useEffect(() => {
     if (!open) return;
@@ -75,12 +86,16 @@ export function BoardRemoveItemDialog({
       >
         <DialogHeader>
           <DialogTitle className="pr-10">
-            Remove from {name}, or delete everywhere?
+            {hideDelete
+              ? `Remove from ${name}?`
+              : `Remove from ${name}, or delete everywhere?`}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {canRemove
+            {canRemove && showDelete
               ? `Choose whether to remove this item from ${name} only or delete it everywhere.`
-              : "Choose whether to delete this item everywhere."}
+              : showDelete
+                ? "Choose whether to delete this item everywhere."
+                : `Remove this item from ${name} only.`}
           </DialogDescription>
         </DialogHeader>
         <div className="mt-4 flex flex-col gap-1">
@@ -114,40 +129,47 @@ export function BoardRemoveItemDialog({
                 <span className="text-muted-foreground text-xs">
                   Keeps this item in {others}.
                 </span>
+                {tab === "calendar" && remindersPause ? (
+                  <span className="text-muted-foreground text-xs">
+                    Reminders pause while it is not in Calendar.
+                  </span>
+                ) : null}
               </span>
             </label>
           ) : null}
-          <label className={option}>
-            <input
-              id={`${id}-delete`}
-              type="radio"
-              name={`${id}-choice`}
-              className="peer sr-only"
-              checked={effectiveChoice === "delete"}
-              disabled={pending}
-              onChange={() => {
-                setChoice("delete");
-                setError(null);
-              }}
-            />
-            <span
-              aria-hidden="true"
-              className="peer-focus-visible:outline-ring mt-1 grid size-4 shrink-0 place-items-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
-            >
-              <span
-                className={cn(
-                  "size-2 rounded-full bg-[var(--action)]",
-                  effectiveChoice !== "delete" && "invisible",
-                )}
+          {showDelete ? (
+            <label className={option}>
+              <input
+                id={`${id}-delete`}
+                type="radio"
+                name={`${id}-choice`}
+                className="peer sr-only"
+                checked={effectiveChoice === "delete"}
+                disabled={pending}
+                onChange={() => {
+                  setChoice("delete");
+                  setError(null);
+                }}
               />
-            </span>
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="font-medium">Delete everywhere</span>
-              <span className="text-muted-foreground text-xs">
-                Archives this item in every tab. It can be restored later.
+              <span
+                aria-hidden="true"
+                className="peer-focus-visible:outline-ring mt-1 grid size-4 shrink-0 place-items-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
+              >
+                <span
+                  className={cn(
+                    "size-2 rounded-full bg-[var(--action)]",
+                    effectiveChoice !== "delete" && "invisible",
+                  )}
+                />
               </span>
-            </span>
-          </label>
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium">Delete everywhere</span>
+                <span className="text-muted-foreground text-xs">
+                  Archives this item in every tab. It can be restored later.
+                </span>
+              </span>
+            </label>
+          ) : null}
         </div>
         {error ? (
           <div>

@@ -1,8 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import type { Route } from "next";
+import { useQuery } from "@tanstack/react-query";
 import { Temporal } from "@js-temporal/polyfill";
 import { Check } from "lucide-react";
+import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -28,6 +31,7 @@ import type {
 } from "../adapters/board-events-api";
 import { ErrorReference } from "@/components/ui/error-reference";
 import type { BoardAttachmentVersions } from "../adapters/board-files-api";
+import { kanbanStagesOptions } from "../adapters/board-kanban-queries";
 import { ServerBoardAttachments } from "./server-backed-board-attachments";
 import { ServerBoardRecordLinks } from "./server-backed-board-record-links";
 
@@ -114,7 +118,10 @@ export type BoardEventDraft = {
   end: string;
   timezoneName: string;
   recurrence: Recurrence;
+  originalRecurrence: Recurrence;
   repeatUntil: string;
+  inKanban: boolean;
+  inGantt: boolean;
   reminders: BoardEventReminderTiming[];
   originalReminders: BoardEventReminderTiming[] | null;
   startOffset: string;
@@ -177,6 +184,9 @@ export function prepareBoardEventConflictRetry(
     ...draft,
     boardRevision: latest.boardRevision,
     eventRevision: latest.event.revision,
+    inKanban: latest.event.inKanban,
+    inGantt: latest.event.inGantt,
+    originalRecurrence: latest.event.recurrence,
     links: linksChanged ? draft.links : latestLinks,
     originalLinks: latestLinks.map((link) => ({ ...link })),
     originalReminders: [...latest.event.reminders],
@@ -245,7 +255,10 @@ export function newBoardEventDraft(
     end: date,
     timezoneName: defaultTimezone(),
     recurrence: "none",
+    originalRecurrence: "none",
     repeatUntil: "",
+    inKanban: false,
+    inGantt: false,
     reminders: [],
     originalReminders: null,
     startOffset: "",
@@ -278,7 +291,10 @@ export function boardEventDraftFromEvent(event: BoardEvent): BoardEventDraft {
     end,
     timezoneName: event.timezoneName,
     recurrence: event.recurrence,
+    originalRecurrence: event.recurrence,
     repeatUntil: event.repeatUntil ?? "",
+    inKanban: event.inKanban,
+    inGantt: event.inGantt,
     reminders: [...event.reminders],
     originalReminders: [...event.reminders],
     startOffset:
@@ -393,6 +409,12 @@ export function boardEventInputFromDraft(
     throw new BoardEventDraftError(
       "Choose a repeat-until date on or after the start date.",
     );
+  if (draft.recurrence !== "none" && (draft.inKanban || draft.inGantt))
+    throw new BoardEventDraftError(
+      draft.eventId !== null && draft.originalRecurrence === "none"
+        ? "Remove this event from Kanban and Gantt before making it repeat."
+        : "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+    );
   const fields = {
     title,
     details: draft.details.trim(),
@@ -422,10 +444,15 @@ export function boardEventInputFromDraft(
       endAt: draft.allDay ? null : endAt,
     };
   }
+  const sync = {
+    ...(draft.inKanban ? { inKanban: true } : {}),
+    ...(draft.inGantt ? { inGantt: true } : {}),
+  };
   if (draft.allDay)
     return {
       boardRevision: draft.boardRevision,
       ...fields,
+      ...sync,
       allDay: true,
       startDate: draft.start,
       endDate: draft.end,
@@ -435,6 +462,7 @@ export function boardEventInputFromDraft(
   return {
     boardRevision: draft.boardRevision,
     ...fields,
+    ...sync,
     allDay: false,
     startAt,
     endAt,
@@ -485,6 +513,21 @@ export function ServerBoardEventEditorForm({
     : datetimeOffsets(draft.end, draft.timezoneName);
   const offsetsNeeded = startOffsets.length > 1 || endOffsets.length > 1;
   const saved = draft.eventId !== null && draft.eventRevision !== null;
+  const stagesRead = useQuery({
+    ...kanbanStagesOptions(draft.boardId),
+    enabled: draft.eventId === null && draft.boardId !== "",
+  });
+  const noStages = stagesRead.isSuccess && (stagesRead.data?.length ?? 0) === 0;
+  useEffect(() => {
+    if (!busy && draft.eventId === null && noStages && draft.inKanban)
+      onChange({ inKanban: false });
+  }, [busy, draft.eventId, draft.inKanban, noStages, onChange]);
+  const syncRefusal =
+    draft.recurrence !== "none" && (draft.inKanban || draft.inGantt)
+      ? draft.eventId !== null && draft.originalRecurrence === "none"
+        ? "Remove this event from Kanban and Gantt before making it repeat."
+        : "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
+      : null;
   const zone = (
     <span className="text-muted-foreground shrink-0 text-xs">
       {draft.timezoneName.replaceAll("_", " ")}
@@ -614,6 +657,11 @@ export function ServerBoardEventEditorForm({
               </Field>
             )}
           </div>
+          {draft.eventId !== null && syncRefusal ? (
+            <p className="text-muted-foreground text-sm" role="note">
+              {syncRefusal}
+            </p>
+          ) : null}
         </FieldSet>
         <Field className="gap-2">
           <FieldLabel htmlFor="live-board-event-location">Location</FieldLabel>
@@ -635,6 +683,51 @@ export function ServerBoardEventEditorForm({
             onChange={(event) => onChange({ details: event.target.value })}
           />
         </Field>
+        {draft.eventId === null ? (
+          <FieldSet className="gap-2">
+            <FieldLegend className="text-sm font-medium">
+              Sync to other
+            </FieldLegend>
+            <div className="flex flex-wrap gap-x-4">
+              <CheckRow
+                id="live-board-event-sync-kanban"
+                checked={draft.inKanban}
+                disabled={busy || noStages}
+                onChange={(checked) => onChange({ inKanban: checked })}
+              >
+                Kanban
+              </CheckRow>
+              <CheckRow
+                id="live-board-event-sync-gantt"
+                checked={draft.inGantt}
+                disabled={busy}
+                onChange={(checked) => onChange({ inGantt: checked })}
+              >
+                Gantt
+              </CheckRow>
+            </div>
+            {syncRefusal ? (
+              <p className="text-muted-foreground text-sm" role="note">
+                {draft.eventId !== null && draft.originalRecurrence === "none"
+                  ? "Remove this event from Kanban and Gantt before making it repeat."
+                  : "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."}
+              </p>
+            ) : null}
+            {noStages ? (
+              <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+                <GuardedWorkspaceLink
+                  href={
+                    `/boards?board=${draft.boardId}&section=kanban` as Route
+                  }
+                  className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
+                >
+                  Open Kanban
+                </GuardedWorkspaceLink>
+              </div>
+            ) : null}
+          </FieldSet>
+        ) : null}
         <FieldSet className="gap-1">
           <FieldLegend className="text-sm font-medium">Reminders</FieldLegend>
           <div className="flex flex-wrap gap-x-4">

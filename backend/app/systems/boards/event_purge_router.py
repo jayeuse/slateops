@@ -15,6 +15,11 @@ from app.systems.access.users.models import User
 from app.systems.boards.attachment_models import BoardAttachment
 from app.systems.boards.attachment_service import delete_event_attachments
 from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.kanban_models import (
+    BoardCard,
+    BoardCardChecklistItem,
+    BoardCardLabel,
+)
 from app.systems.boards.models import Board
 from app.systems.boards.record_link_models import BoardRecordLink
 from app.systems.boards.record_link_service import delete_content_links
@@ -101,11 +106,38 @@ def _impact(
             else statement
         )
 
-    for model in (BoardAttachment, BoardRecordLink, BoardEventReminder):
+    cards = list(
+        db.scalars(
+            statement_locked(
+                select(BoardCard)
+                .where(BoardCard.event_id == event.id)
+                .order_by(BoardCard.id)
+            )
+        )
+    )
+    rows.extend(purge_row_state(item) for item in cards)
+    card_ids = [item.id for item in cards]
+    if card_ids:
+        for model in (BoardCardLabel, BoardCardChecklistItem):
+            rows.extend(
+                purge_row_state(item)
+                for item in db.scalars(
+                    statement_locked(
+                        select(model)
+                        .where(model.card_id.in_(card_ids))
+                        .order_by(model.id)
+                    )
+                )
+            )
+    for linked_model in (BoardAttachment, BoardRecordLink, BoardEventReminder):
         rows.extend(
             purge_row_state(item)
             for item in db.scalars(
-                statement_locked(select(model).where(model.event_id == event.id).order_by(model.id))
+                statement_locked(
+                    select(linked_model)
+                    .where(linked_model.event_id == event.id)
+                    .order_by(linked_model.id)
+                )
             )
         )
     reminder_ids = select(BoardEventReminder.id).where(BoardEventReminder.event_id == event.id)
@@ -213,6 +245,30 @@ def purge_event(
             raise LifecyclePlanDriftError("Event changed after preview; obtain a new preview")
         if payload.confirmation_name != event.title:
             raise LifecycleConfirmationNameMismatch("Confirmation must match the event name")
+        cards = list(
+            db.scalars(
+                select(BoardCard)
+                .where(BoardCard.event_id == event.id)
+                .order_by(BoardCard.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        card_ids = [item.id for item in cards]
+        if card_ids:
+            for model in (BoardCardLabel, BoardCardChecklistItem):
+                for row in db.scalars(
+                    select(model)
+                    .where(model.card_id.in_(card_ids))
+                    .order_by(model.id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                ):
+                    db.delete(row)
+        db.flush()
+        for card in cards:
+            db.delete(card)
+        db.flush()
         delete_event_attachments(db, event.id)
         delete_content_links(db, "event", event.id)
         delete_event_reminders(db, event.id)

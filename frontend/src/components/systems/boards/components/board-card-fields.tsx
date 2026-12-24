@@ -71,6 +71,8 @@ export type CardFieldContext = {
   model: CardSheetModel;
   sheet: CardSheet;
   canWrite: boolean;
+  /** Writers may change the card's own title, description and dates. */
+  canEditDetails: boolean;
   region: WorkspaceRegion;
   /** Managers: opens the board's Labels editor (BR70). */
   onCreateLabels?: () => void;
@@ -96,7 +98,7 @@ export function DateRow({
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  if (!context.canWrite)
+  if (!context.canWrite || !context.canEditDetails)
     return (
       <SheetRow label={label}>
         <span className="tabular-nums">
@@ -395,13 +397,13 @@ export function DescriptionField({ context }: { context: CardFieldContext }) {
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <h3 id={`${id}-title`} className="text-sm font-semibold">
-        {context.canWrite ? (
+        {context.canWrite && context.canEditDetails ? (
           <label htmlFor={id}>Description</label>
         ) : (
           "Description"
         )}
       </h3>
-      {context.canWrite ? (
+      {context.canWrite && context.canEditDetails ? (
         <>
           <Textarea
             id={id}

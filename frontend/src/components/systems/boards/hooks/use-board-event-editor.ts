@@ -48,6 +48,10 @@ function sameEventContent(left: BoardEvent, right: BoardEvent): boolean {
     left.timezoneName === right.timezoneName &&
     left.recurrence === right.recurrence &&
     left.repeatUntil === right.repeatUntil &&
+    left.inCalendar === right.inCalendar &&
+    left.inKanban === right.inKanban &&
+    left.inGantt === right.inGantt &&
+    left.cardId === right.cardId &&
     JSON.stringify(left.reminders) === JSON.stringify(right.reminders) &&
     left.archived === right.archived
   );

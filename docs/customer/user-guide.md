@@ -543,13 +543,16 @@ To add an event:
 2. Type a name in **Event title**.
 3. Set the date and time in **When**. Select **All day** for an event with no time.
 4. To repeat the event, choose an option in **Repeats**.
-5. Type the place in **Location** and more text in **Details**.
-6. In **Reminders**, choose **When it starts**, **15 minutes before**, or **1 day before**.
-7. Select **Create event**.
+5. To show the event on Kanban or Gantt too, tick **Kanban** or **Gantt** in **Sync to other**.
+6. Type the place in **Location** and more text in **Details**.
+7. In **Reminders**, choose **When it starts**, **15 minutes before**, or **1 day before**.
+8. Select **Create event**.
 
 You add files and linked records after you create the event.
 
-To change an event, open it and select **Edit**. Then select **Save event**.
+To change an event, open it and select **Edit**. Then select **Save event**. Only the event author or a board manager can change the event text and dates.
+
+To remove an event from Calendar only, or delete it everywhere, open its menu and select **Remove or delete…**.
 
 ### 4.5 My calendar
 
@@ -595,6 +598,8 @@ The Gantt shows the cards with dates on a time line.
 2. Choose **Week** or **Month**.
 3. Drag a bar to change its dates.
 4. Select **Save changes**.
+
+Only the event author or a board manager can drag an event bar.
 
 To cancel your changes before you save, select **Discard**. A card with no dates shows **Add dates**.
 

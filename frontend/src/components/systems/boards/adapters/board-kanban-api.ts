@@ -65,10 +65,20 @@ const MESSAGES: Record<string, string> = {
   checklist_limit: "A card has at most 50 checklist items.",
   checklist_objectives_only: "Only objectives have a checklist.",
   card_objectives_only: "Only objectives have files and linked records.",
+  event_edit_forbidden:
+    "Only the event author or a board manager can edit event details and dates.",
+  event_unavailable: "This event is no longer available.",
+  card_not_synced: "This event is not in Kanban or Gantt.",
+  recurring_event_sync_unsupported:
+    "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
 };
 
 const CALENDAR_CLEAR_REFUSAL =
   "Remove this item from Calendar before clearing its dates.";
+const RECURRING_EVENT_REFUSALS = new Set([
+  "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+  "Remove this event from Kanban and Gantt before making it repeat.",
+]);
 
 /** What a failed Kanban request tells the person; never the server's words. */
 export function kanbanErrorMessage(error: unknown): string {
@@ -83,6 +93,12 @@ export function kanbanErrorMessage(error: unknown): string {
       parsed?.message === CALENDAR_CLEAR_REFUSAL
     )
       return CALENDAR_CLEAR_REFUSAL;
+    if (
+      code === "recurring_event_sync_unsupported" &&
+      parsed?.message !== undefined &&
+      RECURRING_EVENT_REFUSALS.has(parsed.message)
+    )
+      return parsed.message;
     if (code && code in MESSAGES) return MESSAGES[code];
     if (error.status === 403 || error.status === 404)
       return "You no longer have access to change this board.";
