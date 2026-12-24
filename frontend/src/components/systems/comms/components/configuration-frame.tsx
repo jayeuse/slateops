@@ -38,7 +38,9 @@ export interface ConfigurationFrameProps {
   closeLabel?: string;
   footer?: ReactNode;
   disabled?: boolean;
-  /** Why Save waits while `disabled` holds, in one short sentence. */
+  /** Disables Save alone; Close, Back, and draft navigation stay available. */
+  saveDisabled?: boolean;
+  /** Why Save waits while `disabled` or `saveDisabled` holds, in one short sentence. */
   disabledReason?: string;
   className?: string;
   scroll?: boolean;
@@ -59,11 +61,13 @@ export function ConfigurationFrame({
   closeLabel = "Close settings",
   footer,
   disabled = false,
+  saveDisabled = false,
   disabledReason = "Finish the current change first.",
   className,
   scroll = true,
   embedded,
 }: ConfigurationFrameProps) {
+  const saveBlocked = disabled || saveDisabled;
   const previousFocus = useRef<HTMLElement | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorFailure, setError] = useErrorText();
@@ -112,7 +116,7 @@ export function ConfigurationFrame({
     guardRequestClose();
   }
   async function save() {
-    if (!onSave || saving || disabled) return;
+    if (!onSave || saving || saveBlocked) return;
     setSaving(true);
     setError("");
     let accepted = false;
@@ -240,14 +244,14 @@ export function ConfigurationFrame({
             // and says why it waits.
             <DisabledReason
               stable
-              reason={!saving && disabled ? disabledReason : null}
+              reason={!saving && saveBlocked ? disabledReason : null}
             >
               <Button
                 type="button"
                 onClick={() => void save()}
                 pending={saving}
                 pendingLabel="Saving…"
-                disabled={disabled}
+                disabled={saveBlocked}
               >
                 {saveLabel}
               </Button>

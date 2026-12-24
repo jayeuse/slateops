@@ -65,7 +65,8 @@ export function ModerationFields({
   const [slow, setSlow] = useState<number | null>(null);
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
-      <div
+      <section
+        aria-label="Reports and removed messages"
         data-slot="tool-pane"
         className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
       >
@@ -83,16 +84,16 @@ export function ModerationFields({
           {reports.map((report) => (
             <article
               key={report.id}
-              className="border-border flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 xl:min-h-10"
+              className="border-border flex min-h-11 flex-wrap items-start gap-x-3 gap-y-2 border-b py-2 xl:min-h-10"
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-60">
                 <p className="text-sm leading-5">
                   <span className="font-medium">{report.reason}</span>
                   <span className="text-muted-foreground ml-2 text-xs">
                     {report.status}
                   </span>
                 </p>
-                <p className="text-muted-foreground truncate text-xs">
+                <p className="text-muted-foreground text-xs break-words whitespace-pre-wrap">
                   {messages.find((message) => message.id === report.message_id)
                     ?.text ?? "Message unavailable"}
                 </p>
@@ -155,8 +156,9 @@ export function ModerationFields({
             </div>
           ))}
         </section>
-      </div>
-      <div
+      </section>
+      <section
+        aria-label="Posting and channel controls"
         data-slot="tool-pane"
         className="border-border flex min-w-0 flex-col gap-5 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
       >
@@ -279,7 +281,7 @@ export function ModerationFields({
             </div>
           </div>
         </FieldSet>
-      </div>
+      </section>
     </div>
   );
 }

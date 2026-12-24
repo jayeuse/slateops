@@ -485,7 +485,8 @@ export function ManagementTools({
           </div>
         )}
         <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
-          <div
+          <section
+            aria-label="Template and target channels"
             data-slot="tool-pane"
             className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
           >
@@ -579,8 +580,9 @@ export function ManagementTools({
               </DisabledReason>
             </div>
             {editor}
-          </div>
-          <div
+          </section>
+          <section
+            aria-label="Change preview"
             data-slot="tool-pane"
             className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
           >
@@ -655,7 +657,7 @@ export function ManagementTools({
                 </CardContent>
               </Card>
             )}
-          </div>
+          </section>
         </div>
       </div>
     </ConfigurationFrame>

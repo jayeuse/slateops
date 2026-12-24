@@ -1,4 +1,10 @@
-import type { Dispatch, SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { datetimeOffsets, formatWorkspaceDateTime } from "@/lib/date-time";
 import {
@@ -25,6 +31,21 @@ import type { ThreadPatch, Settings, Schedule } from "../contract/types";
 import type { Thread } from "../domain/view-model";
 
 export type ThreadDraft = ThreadPatch & { followed: boolean };
+
+/** Below xl the details sit under the list, so a chosen row brings them into view. */
+export function revealDetailsHeading(heading: HTMLElement | null) {
+  if (!heading) return;
+  if (window.matchMedia("(min-width: 1280px)").matches) return;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({
+    block: "start",
+    behavior:
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.motion === "reduced"
+        ? "auto"
+        : "smooth",
+  });
+}
 export function ThreadSettingsFields({
   thread,
   meta,
@@ -179,8 +200,16 @@ export function OutboxFields({
   onCancelSchedule: (id: string) => void;
 }) {
   const region = useWorkspaceDisplayRegion();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [revealToken, setRevealToken] = useState(0);
+  useEffect(() => {
+    if (!revealToken) return;
+    revealDetailsHeading(headingRef.current);
+  }, [revealToken]);
   const timestamp = (value: string) =>
     region ? formatWorkspaceDateTime(value, region) : value;
+  const statusText = (schedule: Schedule) =>
+    `${schedule.status}${schedule.failure_code ? ` · ${schedule.failure_code.replaceAll("_", " ")}` : ""}`;
   const offsets =
     timeUnchanged || !region ? [] : datetimeOffsets(sendAt, region.timezone);
   const selectedChannel = selectedSchedule
@@ -188,7 +217,8 @@ export function OutboxFields({
     : undefined;
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
-      <div
+      <section
+        aria-label="Waiting to send"
         data-slot="tool-pane"
         className="xl:border-border flex min-w-0 flex-col p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
       >
@@ -205,34 +235,42 @@ export function OutboxFields({
         {schedules.map((schedule) => {
           const isSelected = selectedSchedule?.id === schedule.id;
           const roomName = channelNames[schedule.request.conversation_id];
+          const sentAt = timestamp(schedule.request.send_at);
+          const status = statusText(schedule);
           return (
             <button
               key={schedule.id}
               type="button"
               aria-pressed={isSelected}
-              aria-label={`Edit scheduled message: ${schedule.request.body}`}
+              aria-label={[
+                `Edit scheduled message: ${schedule.request.body}`,
+                ...(roomName ? [`#${roomName}`] : []),
+                sentAt,
+                status,
+              ].join(", ")}
               disabled={dirty || !region}
-              onClick={() => onSelectSchedule(schedule)}
-              className="border-border hover:bg-muted aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground focus-visible:ring-ring flex min-h-11 w-full items-center gap-3 border-b px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 xl:min-h-10"
+              onClick={() => {
+                onSelectSchedule(schedule);
+                setRevealToken((value) => value + 1);
+              }}
+              className="border-border hover:bg-muted aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground focus-visible:ring-ring flex min-h-11 w-full flex-col gap-x-3 gap-y-1 border-b px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 xl:min-h-10 xl:flex-row xl:items-center"
             >
-              <span className="shrink-0 font-medium">
-                {timestamp(schedule.request.send_at)}
+              <span className="flex items-center justify-between gap-3 xl:contents">
+                <span className="shrink-0 font-medium">{sentAt}</span>
+                <span className="text-muted-foreground shrink-0 text-xs xl:order-last">
+                  {status}
+                </span>
               </span>
-              <span className="text-muted-foreground min-w-0 flex-1 truncate">
+              <span className="text-muted-foreground min-w-0 flex-1 truncate xl:order-2">
                 {roomName ? `#${roomName} · ` : ""}
                 {schedule.request.body}
-              </span>
-              <span className="text-muted-foreground shrink-0 text-xs">
-                {schedule.status}
-                {schedule.failure_code
-                  ? ` · ${schedule.failure_code.replaceAll("_", " ")}`
-                  : ""}
               </span>
             </button>
           );
         })}
-      </div>
-      <div
+      </section>
+      <section
+        aria-label="Scheduled message details"
         data-slot="tool-pane"
         className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
       >
@@ -243,13 +281,26 @@ export function OutboxFields({
           </p>
         ) : (
           <>
-            <h3 data-slot="section-title" className="text-sm font-semibold">
+            <h3
+              ref={headingRef}
+              tabIndex={-1}
+              data-slot="section-title"
+              className="text-sm font-semibold outline-none"
+            >
               {selectedSchedule
                 ? selectedChannel
                   ? `#${selectedChannel}`
                   : "Scheduled message"
                 : "New scheduled message"}
             </h3>
+            {selectedSchedule && (
+              <p className="text-muted-foreground text-sm">
+                Status: {selectedSchedule.status}
+                {selectedSchedule.failure_code
+                  ? ` · Reason: ${selectedSchedule.failure_code.replaceAll("_", " ")}`
+                  : ""}
+              </p>
+            )}
             <Field>
               <FieldLabel htmlFor="tools-scheduled-message">
                 Scheduled message
@@ -410,7 +461,7 @@ export function OutboxFields({
             )}
           </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

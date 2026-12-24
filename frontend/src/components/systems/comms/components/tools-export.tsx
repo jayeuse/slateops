@@ -183,7 +183,8 @@ export function ExportTools({
           </div>
         )}
         <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
-          <div
+          <section
+            aria-label="Export options"
             data-slot="tool-pane"
             className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
           >
@@ -300,8 +301,9 @@ export function ExportTools({
                 />
               )}
             </ToolAdvanced>
-          </div>
-          <div
+          </section>
+          <section
+            aria-label="Your export"
             data-slot="tool-pane"
             className="border-border flex min-w-0 flex-col gap-3 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
           >
@@ -317,11 +319,14 @@ export function ExportTools({
               label="Loading exports…"
               skeleton={<CommsExportJobsSkeleton seed={91} />}
             >
-              {!resource.data?.length && (
-                <p className="text-muted-foreground text-sm">
-                  The file shows here when it is ready.
-                </p>
-              )}
+              {allowed &&
+                !error &&
+                !resource.error &&
+                !resource.data?.length && (
+                  <p className="text-muted-foreground text-sm">
+                    The file shows here when it is ready.
+                  </p>
+                )}
               {resource.data?.map((job) => (
                 <section
                   key={job.id}
@@ -348,7 +353,7 @@ export function ExportTools({
                 </section>
               ))}
             </LoadingRegion>
-          </div>
+          </section>
         </div>
       </div>
     </ConfigurationFrame>

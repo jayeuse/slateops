@@ -28,6 +28,7 @@ import {
   MessageReportFields,
   OutboxFields,
   ThreadSettingsFields,
+  revealDetailsHeading,
   type ThreadDraft,
 } from "./tools-conversation-sections";
 import { ModerationFields } from "./tools-moderation-section";
@@ -257,7 +258,21 @@ function LifecycleTools({
     preview: C.Versioned<C.ConfigurationRestorePreview>;
   }>();
   const [historyId, setHistoryId] = useState("");
+  const [historyRevealToken, setHistoryRevealToken] = useState(0);
+  const historyDetailsHeading = useRef<HTMLHeadingElement>(null);
+  const historyRightPane = useRef<HTMLElement>(null);
+  const previewRestoreButton = useRef<HTMLButtonElement>(null);
+  const latestHistoryId = useRef(historyId);
+  const restoreFocus = useRef<"preview" | "previewButton" | "details" | null>(
+    null,
+  );
   const [scheduleId, setScheduleId] = useState("");
+  const observedSchedule = useRef<{
+    id: string;
+    body: string;
+    sendAt: string;
+    timezone: string;
+  } | null>(null);
   const createdSchedule = useRef<string | null>(null);
   const scheduleKey = useRef<string | null>(null);
   const selectedSchedule = resource.data?.schedules.find(
@@ -295,19 +310,42 @@ function LifecycleTools({
   useEffect(() => {
     if (view !== "history" || !resource.data?.history.length) return;
     if (resource.data.history.some((row) => row.id === historyId)) return;
+    latestHistoryId.current = resource.data.history[0].id;
     setHistoryId(resource.data.history[0].id);
     setRestore(undefined);
   }, [view, resource.data, historyId]);
   useEffect(() => {
-    if (
-      view !== "outbox" ||
-      !resource.data ||
-      !region ||
-      creatingSchedule ||
-      dirty
-    )
+    if (!historyRevealToken) return;
+    revealDetailsHeading(historyDetailsHeading.current);
+  }, [historyRevealToken]);
+  useEffect(() => {
+    if (view !== "outbox" || !resource.data || !region || creatingSchedule)
       return;
-    if (resource.data.schedules.some((row) => row.id === scheduleId)) return;
+    if (selectedSchedule) {
+      const seen = {
+        id: selectedSchedule.id,
+        body: selectedSchedule.request.body,
+        sendAt: selectedSchedule.request.send_at,
+        timezone,
+      };
+      const previous = observedSchedule.current;
+      const changed =
+        !previous ||
+        previous.id !== seen.id ||
+        previous.body !== seen.body ||
+        previous.sendAt !== seen.sendAt ||
+        previous.timezone !== seen.timezone;
+      if (!changed) return;
+      observedSchedule.current = seen;
+      if (dirty) return;
+      setText(seen.body);
+      setOriginalTime({ instant: seen.sendAt, timezone });
+      setSendAt(formatDateTimeLocal(seen.sendAt, timezone));
+      setUtcOffset("");
+      return;
+    }
+    observedSchedule.current = null;
+    if (dirty) return;
     const next =
       resource.data.schedules.find((row) => row.status === "pending") ??
       resource.data.schedules[0];
@@ -329,6 +367,7 @@ function LifecycleTools({
     dirty,
     scheduleId,
     timezone,
+    selectedSchedule,
   ]);
   async function action(
     key: string,
@@ -508,6 +547,24 @@ function LifecycleTools({
   const selectedHistory = resource.data?.history.find(
     (row) => row.id === historyId,
   );
+  const activeRestore =
+    restore && selectedHistory && restore.entry.id === selectedHistory.id
+      ? restore
+      : undefined;
+  const saveDisabled = view === "outbox" && !dirty;
+  useEffect(() => {
+    const target = restoreFocus.current;
+    if (!target) return;
+    restoreFocus.current = null;
+    if (target === "preview")
+      historyRightPane.current
+        ?.querySelector<HTMLElement>(
+          '[aria-label="Restoration preview"] [data-slot="card-title"]',
+        )
+        ?.focus();
+    else if (target === "previewButton") previewRestoreButton.current?.focus();
+    else historyDetailsHeading.current?.focus();
+  }, [activeRestore]);
   const alerts = (error || resource.error || status) && (
     <div
       className={
@@ -559,10 +616,13 @@ function LifecycleTools({
       onClose={onClose}
       dirty={dirty}
       disabled={isPending() || (view === "outbox" && !region)}
+      saveDisabled={saveDisabled}
       disabledReason={
         view === "outbox" && !region
           ? "Wait for your regional settings to load."
-          : undefined
+          : saveDisabled
+            ? "Change the message or time first."
+            : undefined
       }
       onSave={
         view === "report" ||
@@ -600,7 +660,8 @@ function LifecycleTools({
             )}
           {view === "history" && resource.data && (
             <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
-              <div
+              <section
+                aria-label="Saved changes"
                 data-slot="tool-pane"
                 className="xl:border-border flex min-w-0 flex-col p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
               >
@@ -608,13 +669,18 @@ function LifecycleTools({
                   history={resource.data.history}
                   names={names}
                   selectedId={historyId}
+                  disabled={isPending()}
                   onSelect={(entry) => {
+                    latestHistoryId.current = entry.id;
                     setHistoryId(entry.id);
                     setRestore(undefined);
+                    setHistoryRevealToken((value) => value + 1);
                   }}
                 />
-              </div>
-              <div
+              </section>
+              <section
+                ref={historyRightPane}
+                aria-label="Change details"
                 data-slot="tool-pane"
                 className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
               >
@@ -626,8 +692,10 @@ function LifecycleTools({
                   <>
                     <div>
                       <h3
+                        ref={historyDetailsHeading}
+                        tabIndex={-1}
                         data-slot="section-title"
-                        className="text-sm font-semibold"
+                        className="text-sm font-semibold outline-none"
                       >
                         Changed {selectedHistory.scope.kind} settings
                       </h3>
@@ -644,7 +712,7 @@ function LifecycleTools({
                       names={names}
                     />
                     {proofField}
-                    {!restore ? (
+                    {!activeRestore ? (
                       <div className="flex flex-wrap gap-2">
                         <DisabledReason
                           reason={
@@ -654,30 +722,32 @@ function LifecycleTools({
                           }
                         >
                           <Button
+                            ref={previewRestoreButton}
                             variant="outline"
                             disabled={!proofReady || isPending()}
                             onClick={() => {
+                              const entry = selectedHistory;
                               void action(
-                                `history-preview:${selectedHistory.id}`,
+                                `history-preview:${entry.id}`,
                                 async (client, signal) => {
                                   const current = await client.getSettings(
-                                    selectedHistory.scope,
+                                    entry.scope,
                                     { signal },
                                   );
                                   const preview =
                                     await client.previewConfigurationRestore(
-                                      selectedHistory.scope,
-                                      selectedHistory.id,
+                                      entry.scope,
+                                      entry.id,
                                       {
                                         signal,
                                         if_match: current.etag,
                                         password,
                                       },
                                     );
-                                  setRestore({
-                                    entry: selectedHistory,
-                                    preview,
-                                  });
+                                  if (latestHistoryId.current !== entry.id)
+                                    return;
+                                  restoreFocus.current = "preview";
+                                  setRestore({ entry, preview });
                                 },
                               );
                             }}
@@ -692,8 +762,8 @@ function LifecycleTools({
                         className="bg-popover w-full shadow-xs"
                       >
                         <CardHeader>
-                          <CardTitle>
-                            Restore {restore.entry.scope.kind} settings
+                          <CardTitle tabIndex={-1} className="outline-none">
+                            Restore {activeRestore.entry.scope.kind} settings
                           </CardTitle>
                           <CardDescription>
                             Replaces these settings with the previewed values.
@@ -702,8 +772,8 @@ function LifecycleTools({
                         </CardHeader>
                         <CardContent className="flex flex-col gap-3">
                           <ConfigurationChanges
-                            before={restore.preview.data.before}
-                            after={restore.preview.data.after}
+                            before={activeRestore.preview.data.before}
+                            after={activeRestore.preview.data.after}
                             names={names}
                           />
                           {/* TASK-0061 rules 4 and 6: this restore's own request
@@ -713,7 +783,7 @@ function LifecycleTools({
                             <DisabledReason
                               stable
                               reason={
-                                isPending(`restore:${restore.entry.id}`)
+                                isPending(`restore:${activeRestore.entry.id}`)
                                   ? null
                                   : isPending()
                                     ? "Finish the current change first."
@@ -724,27 +794,29 @@ function LifecycleTools({
                             >
                               <Button
                                 pending={isPending(
-                                  `restore:${restore.entry.id}`,
+                                  `restore:${activeRestore.entry.id}`,
                                 )}
                                 pendingLabel="Restoring…"
                                 disabled={!proofReady || isPending()}
                                 onClick={() => {
+                                  const active = activeRestore;
                                   void action(
-                                    `restore:${restore.entry.id}`,
+                                    `restore:${active.entry.id}`,
                                     async (client, signal) => {
                                       await client.restoreConfiguration(
-                                        restore.entry.scope,
+                                        active.entry.scope,
                                         {
-                                          history_id: restore.entry.id,
+                                          history_id: active.entry.id,
                                           preview_digest:
-                                            restore.preview.data.preview_digest,
+                                            active.preview.data.preview_digest,
                                         },
                                         {
                                           signal,
-                                          if_match: restore.preview.etag,
+                                          if_match: active.preview.etag,
                                           password,
                                         },
                                       );
+                                      restoreFocus.current = "details";
                                       setRestore(undefined);
                                     },
                                     "Configuration restored.",
@@ -757,7 +829,10 @@ function LifecycleTools({
                             </DisabledReason>
                             <Button
                               variant="outline"
-                              onClick={() => setRestore(undefined)}
+                              onClick={() => {
+                                restoreFocus.current = "previewButton";
+                                setRestore(undefined);
+                              }}
                             >
                               Cancel restoration
                             </Button>
@@ -767,20 +842,21 @@ function LifecycleTools({
                     )}
                   </>
                 )}
-              </div>
+              </section>
             </div>
           )}
           {view === "retention" && (
             <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-2 xl:overflow-hidden">
-              <div
+              <section
+                aria-label="Retention policy"
                 data-slot="tool-pane"
                 className="xl:border-border flex min-w-0 flex-col gap-4 p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-r"
               >
-                <p className="text-sm font-semibold">
+                <h3 data-slot="section-title" className="text-sm font-semibold">
                   {retentionTarget === "workspace"
                     ? "This organization's retention"
                     : `Channel override: #${channels.find((row) => row.id === retentionTarget)?.name}`}
-                </p>
+                </h3>
                 <RetentionPreviewFields
                   days={days}
                   setDays={(value) => {
@@ -894,8 +970,9 @@ function LifecycleTools({
                     }}
                   />
                 </ToolAdvanced>
-              </div>
-              <div
+              </section>
+              <section
+                aria-label="What this deletes"
                 data-slot="tool-pane"
                 className="border-border flex min-w-0 flex-col gap-4 border-t p-5 sm:p-6 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:border-t-0"
               >
@@ -968,7 +1045,7 @@ function LifecycleTools({
                     </DisabledReason>
                   </div>
                 )}
-              </div>
+              </section>
             </div>
           )}
           {view === "outbox" && resource.data && (

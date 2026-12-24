@@ -57,15 +57,20 @@ export function ConfigurationHistoryFields({
   history,
   names,
   selectedId,
+  disabled = false,
   onSelect,
 }: {
   history: ConfigurationHistory[];
   names: Record<string, string>;
   selectedId: string;
+  disabled?: boolean;
   onSelect: (entry: ConfigurationHistory) => void;
 }) {
   return (
     <>
+      <h3 data-slot="section-title" className="pb-2 text-sm font-semibold">
+        Saved changes
+      </h3>
       {!history.length && (
         <Empty>
           <EmptyHeader>
@@ -78,17 +83,20 @@ export function ConfigurationHistoryFields({
           <button
             type="button"
             aria-pressed={selectedId === entry.id}
+            disabled={disabled}
             onClick={() => onSelect(entry)}
-            className="hover:bg-muted aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground focus-visible:ring-ring flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none xl:min-h-10"
+            className="hover:bg-muted aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground focus-visible:ring-ring flex min-h-11 w-full flex-col gap-x-3 gap-y-1 px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 xl:min-h-10 xl:flex-row xl:items-center"
           >
             <span className="shrink-0 font-medium">
               Changed {entry.scope.kind} settings
             </span>
-            <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-              {names[entry.actor_id] ?? "Unavailable person"}
-            </span>
-            <span className="text-muted-foreground shrink-0 text-xs">
-              {new Date(entry.created_at).toLocaleString()}
+            <span className="flex min-w-0 items-center gap-3 xl:flex-1">
+              <span className="text-muted-foreground min-w-0 truncate text-xs">
+                {names[entry.actor_id] ?? "Unavailable person"}
+              </span>
+              <span className="text-muted-foreground ml-auto shrink-0 text-xs">
+                {new Date(entry.created_at).toLocaleString()}
+              </span>
             </span>
           </button>
         </article>
