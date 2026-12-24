@@ -704,25 +704,25 @@ test("Cancel and Escape return focus to the card menu button", async ({
   const card = wireCard("Shared card", stageIds.todo, 1024);
   await installKanbanApi(page, { level: "write", cards: [card] });
   await page.goto(kanbanHref());
-  const trigger = page.getByRole("button", {
+  const menuButton = page.getByRole("button", {
     name: "Card actions for Shared card",
   });
-  await trigger.click();
+  await menuButton.click();
   await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
   let dialog = page.getByRole("alertdialog", {
     name: "Remove from Kanban, or delete everywhere?",
   });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-  await trigger.click();
+  await expect(menuButton).toBeFocused();
+  await menuButton.click();
   await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
   dialog = page.getByRole("alertdialog", {
     name: "Remove from Kanban, or delete everywhere?",
   });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await expect(menuButton).toBeFocused();
 });
 
 test("a save another person beat says so and shows the latest card", async ({
