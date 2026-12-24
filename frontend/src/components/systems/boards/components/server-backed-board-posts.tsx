@@ -10,7 +10,11 @@ import { toast } from "@/components/ui/toast";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
-import { readBoardPost, type BoardPost } from "../adapters/board-posts-api";
+import {
+  readBoardPost,
+  type BoardPost,
+  type BoardPostPage,
+} from "../adapters/board-posts-api";
 import { getBoardPostManageState } from "../adapters/board-post-manage-state-api";
 import {
   parsePostShow,
@@ -37,6 +41,8 @@ import { BoardPostEditorDialog } from "./server-backed-board-post-editor";
 import { ServerBoardPostHistory } from "./server-board-post-history";
 
 const PAGE_SIZE = 25;
+/** The most rows one list request may ask for. */
+const MAX_PAGE_SIZE = 100;
 
 export type PostParams = {
   post?: string | null;
@@ -172,9 +178,19 @@ function ScopedServerBackedBoardPosts({
     return () => clearTimeout(timer);
   }, [query]);
   const listScope = `${state}:${appliedSearch}`;
-  const refreshScope = `${listScope}:${refreshKey}`;
-  const [paging, setPaging] = useState({ scope: refreshScope, offset: 0 });
-  const offset = paging.scope === refreshScope ? paging.offset : 0;
+  const [paging, setPaging] = useState({
+    list: listScope,
+    refresh: refreshKey,
+    offset: 0,
+  });
+  const sameList = paging.list === listScope;
+  const paged = sameList && paging.refresh === refreshKey;
+  const offset = paged ? paging.offset : 0;
+  // A live update reads again as many posts as the person has loaded.
+  const limit =
+    sameList && !paged
+      ? Math.min(paging.offset + PAGE_SIZE, MAX_PAGE_SIZE)
+      : PAGE_SIZE;
   const feed = useServerBoardPosts(
     boardId,
     offset,
@@ -182,26 +198,33 @@ function ScopedServerBackedBoardPosts({
     appliedSearch,
     null,
     true,
-    { ...defaultPostFeedQuery, limit: PAGE_SIZE },
+    { ...defaultPostFeedQuery, limit },
     state,
   );
 
-  // Append pages for "Load more posts" within the same scope and refresh.
-  const [accumulated, setAccumulated] = useState<{
-    scope: string;
+  // "Load more posts" appends to the loaded posts. They stay on screen while a
+  // page or a live update loads, and go at once when the server refuses the list.
+  const [loaded, setLoaded] = useState<{
+    list: string;
     items: BoardPost[];
-  }>({ scope: "", items: [] });
+    page: BoardPostPage;
+  } | null>(null);
+  const refused = feed.state.refused === true;
   useEffect(() => {
-    const pageData = feed.state.data;
-    if (!pageData || feed.state.status !== "ready") return;
-    setAccumulated((current) => {
-      if (offset === 0 || current.scope !== refreshScope)
-        return { scope: refreshScope, items: pageData.items };
+    if (refused) {
+      setLoaded(null);
+      return;
+    }
+    const page = feed.state.data;
+    if (!page || feed.state.status !== "ready") return;
+    setLoaded((current) => {
+      if (offset === 0 || current?.list !== listScope)
+        return { list: listScope, items: page.items, page };
       const byId = new Map(current.items.map((post) => [post.id, post]));
-      for (const post of pageData.items) byId.set(post.id, post);
-      return { scope: refreshScope, items: [...byId.values()] };
+      for (const post of page.items) byId.set(post.id, post);
+      return { list: listScope, items: [...byId.values()], page };
     });
-  }, [feed.state.data, feed.state.status, offset, refreshScope]);
+  }, [feed.state.data, feed.state.status, listScope, offset, refused]);
 
   // Deep-linked post (`?post=<id>`), read in the current state's view so old
   // posts not on the first page still open.
@@ -259,11 +282,9 @@ function ScopedServerBackedBoardPosts({
     });
   }
 
-  const rawItems =
-    accumulated.scope === refreshScope
-      ? accumulated.items
-      : (feed.state.data?.items ?? []);
-  const loadedPage = feed.state.data;
+  const kept = !refused && loaded?.list === listScope ? loaded : null;
+  const rawItems = kept?.items ?? feed.state.data?.items ?? [];
+  const loadedPage = feed.state.data ?? kept?.page ?? null;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => setNow(Date.now()), [loadedPage]);
 
@@ -409,12 +430,20 @@ function ScopedServerBackedBoardPosts({
           feed.state.error ? feed.state.reference : labels.state.reference
         }
         onRetry={() => {
-          if (feed.state.error) feed.retry();
+          // After a refusal the first page is read again, not the refused one.
+          if (refused && offset > 0)
+            setPaging({ list: listScope, refresh: refreshKey, offset: 0 });
+          else if (feed.state.error) feed.retry();
           if (labels.state.error) labels.retry();
         }}
         onLoadMore={() => {
-          if (page?.pagination.hasMore)
-            setPaging({ scope: refreshScope, offset: posts.length });
+          if (feed.state.error) feed.retry();
+          else if (page?.pagination.hasMore)
+            setPaging({
+              list: listScope,
+              refresh: refreshKey,
+              offset: posts.length,
+            });
         }}
         region={region}
         now={now}
@@ -450,7 +479,8 @@ function ScopedServerBackedBoardPosts({
           canEditPosts: editor.view.canEdit,
           publishedBeforeFor: (postId) =>
             manageState?.postId === postId ? manageState.publishedBefore : null,
-          busyPostId: editor.view.pending ? "" : actions.pendingPostId,
+          editorBusy: editor.view.pending,
+          busyPostId: actions.pendingPostId,
           onEdit: (post) => {
             void editor.edit(post.id).then((opened) => {
               if (!opened) return;

@@ -286,6 +286,8 @@ type PostActionsProps = {
   viewer: PostViewer;
   canEditPosts: boolean;
   publishedBeforeFor: (postId: string) => boolean | null;
+  /** The editor is opening or saving a post, so no other change may start. */
+  editorBusy: boolean;
   busyPostId: string | null;
   onEdit: (post: BoardPost) => void;
   onAction: (post: BoardPost, action: PostMenuAction) => void;
@@ -308,7 +310,7 @@ function PostActionButtons({
     actions.viewer,
     actions.publishedBeforeFor(post.id),
   );
-  const busy = actions.busyPostId === post.id;
+  const busy = actions.editorBusy || actions.busyPostId === post.id;
   if (!canEdit && menu.length === 0) return null;
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">

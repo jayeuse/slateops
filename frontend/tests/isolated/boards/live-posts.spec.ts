@@ -302,6 +302,7 @@ test("published post renders its validated external links and search marks safel
         },
         canEditPosts: false,
         publishedBeforeFor: () => null,
+        editorBusy: false,
         busyPostId: null,
         onEdit: () => undefined,
         onAction: () => undefined,
@@ -441,6 +442,7 @@ test("post feed retains same-board last-good only for transient failure", () => 
   });
   expect(transient.data).toEqual(page);
   expect(transient.error).toContain("refresh");
+  expect(transient.refused).toBeUndefined();
   const contractFailure = transitionPostFeed(refreshing, {
     type: "reject",
     key: `${boardId}:0`,
@@ -448,6 +450,7 @@ test("post feed retains same-board last-good only for transient failure", () => 
     ...postFeedFailure(new Error("Invalid response")),
   });
   expect(contractFailure.data).toBeNull();
+  expect(contractFailure.refused).toBe(true);
 });
 
 test("scheduled and draft lists split one complete draft read before paging", async () => {

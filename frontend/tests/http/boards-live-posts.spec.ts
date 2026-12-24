@@ -764,6 +764,130 @@ test("search shows a plain result list with marked words and count, and Load mor
   await expect(postList(page).getByRole("article")).toHaveCount(1);
 });
 
+/** A board of `count` posts whose list reads the test can hold or fail. */
+async function installLongPostList(page: Page, count: number) {
+  const api = await installPostBrowserApi(page);
+  api.setPublishedItems(
+    Array.from({ length: count }, (_, index) => ({
+      ...browserPost,
+      id: `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
+      title: `Daily update ${index + 1}`,
+      pinned: false,
+    })),
+  );
+  const reads: string[] = [];
+  const control = {
+    status: 200,
+    gate: Promise.resolve(),
+  };
+  await page.route(`**/api/boards/${boardId}/posts?**`, async (route) => {
+    const url = new URL(route.request().url());
+    reads.push(
+      `${url.searchParams.get("offset")}:${url.searchParams.get("limit")}`,
+    );
+    const { status, gate } = control;
+    await gate;
+    if (status !== 200)
+      return route.fulfill({ status, json: { detail: "Unavailable" } });
+    return route.fallback();
+  });
+  return {
+    api,
+    reads,
+    control,
+    hold() {
+      let release = () => {};
+      control.gate = new Promise<void>((resolve) => {
+        release = () => {
+          control.gate = Promise.resolve();
+          resolve();
+        };
+      });
+      return () => release();
+    },
+  };
+}
+
+test("Load more keeps the loaded posts and its button on screen while the next page loads or fails", async ({
+  page,
+}) => {
+  const list = await installLongPostList(page, 60);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  const more = wall.getByRole("button", { name: "Load more posts" });
+  await expect(articles).toHaveCount(25);
+
+  const release = list.hold();
+  list.control.status = 503;
+  await more.click();
+  await expect(wall.getByRole("button", { name: "Loading…" })).toBeVisible();
+  await expect(articles).toHaveCount(25);
+  await expect(wall.locator('[data-slot="skeleton"]')).toHaveCount(0);
+  release();
+  await expect(
+    wall.getByText("Could not refresh posts. Try again.", { exact: true }),
+  ).toBeVisible();
+  await expect(articles).toHaveCount(25);
+
+  list.control.status = 200;
+  await more.click();
+  await expect(articles).toHaveCount(50);
+  await expect(wall.getByText("50 of 60 posts")).toBeVisible();
+});
+
+test("a live update keeps every loaded post and reads the same number again", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  const list = await installLongPostList(page, 60);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect(articles).toHaveCount(50);
+
+  const release = list.hold();
+  const before = list.reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await expect.poll(() => list.reads.slice(before)).toContain("0:50");
+  await expect(articles).toHaveCount(50);
+  release();
+  await expect(wall.getByText("50 of 60 posts")).toBeVisible();
+  await expect(articles).toHaveCount(50);
+  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect(articles).toHaveCount(60);
+  expect(list.reads.at(-1)).toBe("50:25");
+});
+
+test("a refused Load more clears every loaded post, and Retry reads the first page", async ({
+  page,
+}) => {
+  const list = await installLongPostList(page, 60);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  await expect(articles).toHaveCount(25);
+  list.control.status = 403;
+  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect(
+    wall.getByText("Posts unavailable. Check your access or try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(articles).toHaveCount(0);
+  await expect(page.getByText("Daily update 1", { exact: true })).toHaveCount(
+    0,
+  );
+  list.control.status = 200;
+  await wall.getByRole("button", { name: /^(Retry|Try again)/ }).click();
+  await expect(articles).toHaveCount(25);
+  expect(list.reads.at(-1)).toBe("0:25");
+});
+
 test("off-page authors keep their labels on the wall and in history", async ({
   page,
 }) => {

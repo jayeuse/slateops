@@ -252,6 +252,8 @@ export type PostFeedState = {
   error: string | null;
   /** The failed read's request ID, shown under `error` (D1.6). */
   reference?: string;
+  /** The server refused this list: nothing read before may stay on screen. */
+  refused?: boolean;
 };
 
 export type PostFeedEvent =
@@ -302,6 +304,7 @@ export function transitionPostFeed(
       status: "loading",
       error: null,
       reference: undefined,
+      refused: undefined,
     };
   if (state.key !== event.key || state.sequence !== event.sequence)
     return state;
@@ -320,6 +323,7 @@ export function transitionPostFeed(
     status: data ? "ready" : "error",
     error: event.error,
     reference: event.reference,
+    refused: event.retain ? undefined : true,
   };
 }
 
