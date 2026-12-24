@@ -407,12 +407,15 @@ export function ArchiveStageDialog({
   stage,
   count,
   others,
+  alsoInOtherTabs = false,
   onCancel,
   onConfirm,
 }: {
   stage: KanbanStage | null;
   count: number;
   others: readonly KanbanStage[];
+  /** Some of its cards also sit in Gantt or Calendar. */
+  alsoInOtherTabs?: boolean;
   onCancel: () => void;
   onConfirm: (
     cards: "move" | "archive",
@@ -487,6 +490,12 @@ export function ArchiveStageDialog({
               Archive them too
             </label>
           </fieldset>
+        ) : null}
+        {alsoInOtherTabs ? (
+          <p className="text-muted-foreground mt-2 text-sm">
+            Cards only in Kanban are archived. Cards also in Gantt or Calendar
+            stay in those tabs.
+          </p>
         ) : null}
         {error ? (
           <div>

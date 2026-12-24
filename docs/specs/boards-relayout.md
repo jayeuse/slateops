@@ -114,14 +114,14 @@ Findings BF-1 to BF-30 (Boards) and LF-1 to LF-5 (OpenView layouts) are in the f
 | BR70 | Labels are board-defined: managers edit them; writers apply them. |
 | BR71 | Phone Kanban: one stage at a time with a stage switcher; no drag. |
 | BR72 | (Owner) Gantt columns are dates: a month row and a week row; zoom Week, Month, Quarter (default Quarter). |
-| BR73 | (Owner) Gantt rows are cards, grouped with a summary bar per group; no text inside card bars. |
+| BR73 | (Owner) Replaced by N1 (`docs/specs/boards-tab-sync.md`): Gantt rows are cards, grouped with a summary bar per group; no text inside card bars. Gantt works without stages, with a "No stage" group for stage-less cards. |
 | BR74 | (Owner) A bar takes its first label color; a darker leading segment shows checklist progress; every bar edge holds 3:1. |
 | BR75 | Gantt behavior: today line, drag or keyboard to move and resize (staged), an Unscheduled list. |
 | BR76 | Phone Gantt: the panel scrolls sideways inside; 120px sticky names; Month zoom; bars are not targets. |
 | BR77 | (Owner) **Superseded in part by N7 (2026-12-24):** OpenView keeps Table and Grid (Gallery was removed; saved Gallery views open as Grid); `layout=kanban|calendar|timeline` opens Table. Supersedes DA11, DA20, OD4 and OD8. |
 | BR78 | (Owner) Saved views of the removed layouts are deleted by a migration (data safety B). |
 | BR79 | Boards never change a record by drag; a record card's stage and dates belong to the board. |
-| BR80 | Every reader sees Kanban and Gantt; with no stages, managers set them up on the Kanban, and others see "No stages yet". (Owner, 2026-12-23) The Gantt draws no setup: it says "No stages yet" and links managers to the Kanban. |
+| BR80 | (Owner) Replaced by N1 (`docs/specs/boards-tab-sync.md`): Kanban and Gantt stand alone. Every reader sees them; with no items the Gantt says "No items yet" and writers add "+ New item", even with no stages. |
 | BR81 | Card activity reads the audit log, not a new table. |
 | BR82 | Board settings gains no Kanban or Gantt settings. |
 | BR83 | The OpenView record sheet is shared, not copied (`frontend/src/components/systems/openview/components/record-sheet.tsx`). |

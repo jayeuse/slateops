@@ -1070,10 +1070,10 @@ html[data-density="spacious"]
   :is(#main-content .slim-ui, .slim-ui)
     :where(
       [data-slot="input"],
-      [data-slot="input-group"],
       button[role="combobox"],
       input[role="combobox"]
-    ) {
+    ):not([class*="pr-"]),
+  :is(#main-content .slim-ui, .slim-ui) :where([data-slot="input-group"]) {
     padding-inline-end: 0.75rem;
   }
   :is(#main-content .slim-ui, .slim-ui)
@@ -1109,7 +1109,8 @@ html[data-density="spacious"]
       [data-size="icon"],
       [data-size="icon-sm"],
       [data-size="icon-xs"],
-      [class~="h-auto"]
+      [class~="h-auto"],
+      [class*="pr-"]
     ) {
     padding-inline: 0.75rem;
   }

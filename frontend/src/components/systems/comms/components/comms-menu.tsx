@@ -201,7 +201,8 @@ export function CommsMenu({
               <DropdownMenuSeparator />
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <ShieldCheck aria-hidden="true" /> Admin tools
+                  <ShieldCheck aria-hidden="true" className="shrink-0" />
+                  <span className="shrink-0">Admin tools</span>
                   {recoverableCount !== undefined && recoverableCount > 0 && (
                     <RecoverableBadge
                       count={recoverableCount}
@@ -220,7 +221,7 @@ export function CommsMenu({
                   {counts.error && (
                     <span
                       role="status"
-                      className="text-muted-foreground ml-auto text-xs"
+                      className="text-muted-foreground ml-auto min-w-0 truncate text-xs"
                     >
                       Count unavailable
                     </span>

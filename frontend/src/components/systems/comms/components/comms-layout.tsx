@@ -216,12 +216,14 @@ type Props = {
   dialogs: ReactNode;
   rightKind: "thread" | "record" | "members";
   dialogOpen: boolean;
+  findOpen: boolean;
 };
 export function CommsLayout({
   resource,
   layout,
   navigation,
   patchPreferences,
+  findOpen,
   list,
   conversation,
   tool,
@@ -230,7 +232,7 @@ export function CommsLayout({
   rightKind,
   dialogOpen,
 }: Props) {
-  const { bootstrapRefreshing } = useCommsClient();
+  const { reloading } = useCommsClient();
   const {
     container,
     channelsPanel,
@@ -269,26 +271,33 @@ export function CommsLayout({
         className="slim-ui relative flex min-h-0 flex-1 flex-col overflow-hidden [&_button]:min-h-6 [&_button]:min-w-6 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <ConnectionBanner />
-        {resource.data && resource.error && !resource.refreshing && (
-          // A failed refresh is a request failure: the danger band, spoken as
-          // an alert. It sits in the flow above the panes, so its reference
-          // makes the panes shorter and covers nothing (D4 item 13).
-          <div className="border-danger-rule bg-danger-tint text-foreground flex min-h-11 shrink-0 flex-wrap items-center gap-2 px-4 text-xs shadow-[inset_0_-1px_0_var(--danger-rule)] xl:min-h-8">
-            <p role="alert" className="flex-1">
-              {`Showing the last saved conversations. ${resource.error}`}
-            </p>
-            <Action
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resource.reload}
-            >
-              Try again
-            </Action>
-            <ErrorReference id={resource.reference} className="mt-0 shrink-0" />
-          </div>
-        )}
-        {resource.data && (resource.refreshing || bootstrapRefreshing) && (
+        {resource.data &&
+          resource.error &&
+          !resource.refreshing &&
+          !resource.manualRefreshing &&
+          !reloading && (
+            // A failed refresh is a request failure: the danger band, spoken as
+            // an alert. It sits in the flow above the panes, so its reference
+            // makes the panes shorter and covers nothing (D4 item 13).
+            <div className="border-danger-rule bg-danger-tint text-foreground flex min-h-11 shrink-0 flex-wrap items-center gap-2 px-4 text-xs shadow-[inset_0_-1px_0_var(--danger-rule)] xl:min-h-8">
+              <p role="alert" className="flex-1">
+                {`Showing the last saved conversations. ${resource.error}`}
+              </p>
+              <Action
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resource.reload}
+              >
+                Try again
+              </Action>
+              <ErrorReference
+                id={resource.reference}
+                className="mt-0 shrink-0"
+              />
+            </div>
+          )}
+        {resource.data && (resource.manualRefreshing || reloading) && (
           // One line over the panes while conversations refresh.
           <p
             role="status"
@@ -304,7 +313,7 @@ export function CommsLayout({
             <CommsSkeleton
               channelWidth={channelWidth}
               memberWidth={memberWidth}
-              conversationFirst={navigation.mobileConversation}
+              conversationFirst={navigation.mobileConversation && !findOpen}
               members={navigation.membersVisible}
             />
           }
@@ -345,7 +354,7 @@ export function CommsLayout({
                 });
               }}
             >
-              {(desktop || !navigation.mobileConversation) && (
+              {(desktop || !navigation.mobileConversation || findOpen) && (
                 <ResizablePanel
                   id="channels"
                   panelRef={channelsPanel}
@@ -364,6 +373,7 @@ export function CommsLayout({
                 <ResizablePanel
                   id="conversation"
                   minSize={desktop ? minimumChatWidth : 0}
+                  className={cn(!desktop && findOpen && "hidden")}
                 >
                   <Activity mode={tool ? "hidden" : "visible"}>
                     {conversation}

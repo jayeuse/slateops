@@ -45,6 +45,7 @@ def add_stage(db: Session, board: Board, name: str = "To do", position: int = 0,
 
 def add_objective(db: Session, board: Board, stage: BoardStage, title: str, rank: int,
                   **values: Any) -> BoardCard:
+    values.setdefault("in_kanban", True)
     row = BoardCard(org_id=board.org_id, board_id=board.id, stage_id=stage.id,
                     kind="objective", title=title, rank=rank, **values)
     db.add(row)
@@ -53,9 +54,10 @@ def add_objective(db: Session, board: Board, stage: BoardStage, title: str, rank
 
 
 def add_record_card(db: Session, board: Board, stage: BoardStage, record: Record,
-                    rank: int) -> BoardCard:
+                    rank: int, **values: Any) -> BoardCard:
+    values.setdefault("in_kanban", True)
     row = BoardCard(org_id=board.org_id, board_id=board.id, stage_id=stage.id, kind="record",
-                    module_id=record.module_id, record_id=record.id, rank=rank)
+                    module_id=record.module_id, record_id=record.id, rank=rank, **values)
     db.add(row)
     db.flush()
     return row

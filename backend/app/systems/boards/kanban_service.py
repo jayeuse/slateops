@@ -125,6 +125,25 @@ def active_stage(db: Session, board_id: UUID, stage_id: UUID) -> BoardStage:
     return found
 
 
+def first_active_stage(db: Session, board_id: UUID) -> BoardStage:
+    """The first active stage in board order, for a card that joins Kanban unnamed."""
+
+    found = db.scalar(
+        select(BoardStage)
+        .where(
+            BoardStage.board_id == board_id,
+            BoardStage.is_deleted.is_(False), BoardStage.archived_at.is_(None),
+        )
+        .order_by(BoardStage.position, BoardStage.id)
+        .limit(1)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if found is None:
+        raise kanban_error("no_active_stage", "Add a stage on Kanban first")
+    return found
+
+
 def card(db: Session, board_id: UUID, card_id: UUID, *, lock: bool = False) -> BoardCard:
     statement = select(BoardCard).where(
         BoardCard.id == card_id, BoardCard.board_id == board_id,
@@ -161,7 +180,11 @@ def place(db: Session, item: BoardCard, stage_id: UUID, position: int | None) ->
     siblings = _stage_cards(db, stage_id, item.id)
     index = len(siblings) if position is None else min(position, len(siblings))
     before = siblings[index - 1].rank if index > 0 else 0
+    if before is None:
+        raise kanban_error("card_conflict", "The stage order changed; reload the Board")
     after = siblings[index].rank if index < len(siblings) else before + 2 * GAP
+    if after is None:
+        after = before + 2 * GAP
     rank = (before + after) // 2
     if before < rank < after and rank <= MAX_RANK:
         item.stage_id, item.rank = stage_id, rank
@@ -238,6 +261,7 @@ def stage_card_counts(db: Session, stage_ids: list[UUID]) -> dict[UUID, int]:
             )
             .group_by(BoardCard.stage_id)
         ).tuples()
+        if stage_id is not None
     }
 
 
@@ -281,6 +305,9 @@ def card_responses(db: Session, viewer: User, cards: list[BoardCard]) -> list[Ca
                 kind="record" if item.kind == "record" else "objective",
                 title=item.title,
                 rank=item.rank,
+                in_kanban=item.in_kanban,
+                in_gantt=item.in_gantt,
+                in_calendar=item.in_calendar,
                 assignee_id=item.assignee_id,
                 start_on=item.start_on,
                 due_on=item.due_on,

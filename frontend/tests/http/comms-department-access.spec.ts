@@ -26,7 +26,12 @@ async function seedDepartments(
   role: "admin" | "member",
   levels: Record<string, "read" | "write" | "manage"> = {},
   ownerLevel: "write" | "manage" = "manage",
-  options: { grant?: "workspace" | "category"; lock?: boolean } = {},
+  options: {
+    grant?: "workspace" | "category";
+    lock?: boolean;
+    /** The owner also reads a Finance channel, so Finance desk shows. */
+    financeRead?: boolean;
+  } = {},
 ) {
   const owner = { user_id: ownerId, org_id: defaultOrganization.org_id };
   const state = createMemorySeed(owner, {
@@ -36,6 +41,8 @@ async function seedDepartments(
   const operations = Object.values(state.departments)[0];
   const serviceDelivery = Object.values(state.categories)[0];
   const room = Object.values(state.conversations)[0];
+  if (room.kind !== "channel" || room.scope !== "department")
+    throw new Error("Expected the seed department channel");
   state.departments[financeId] = {
     id: financeId,
     org_id: owner.org_id,
@@ -67,6 +74,20 @@ async function seedDepartments(
     person(name).department_levels = { [operations.id]: level };
   if (role === "member")
     state.people[ownerId].department_levels = { [operations.id]: ownerLevel };
+  if (options.financeRead) {
+    const financeChannelId = "d4400000-0000-4000-8000-000000000004";
+    state.conversations[financeChannelId] = {
+      ...room,
+      id: financeChannelId,
+      name: "ledger",
+      category_id: financeDeskId,
+      department_id: financeId,
+      position: 0,
+    };
+    state.members[financeChannelId] = {};
+    state.high_water_seq[financeChannelId] = 0;
+    state.people[ownerId].department_levels[financeId] = "read";
+  }
   const grant = options.grant ?? (ownerLevel === "write" ? "workspace" : null);
   if (grant) {
     // A createChannel grant reaches the owner through their group, either for
@@ -292,6 +313,9 @@ test("a department manager creates a channel only in a department they manage, i
   const { runtime, operations, serviceDelivery } = await seedDepartments(
     page,
     "member",
+    {},
+    "manage",
+    { financeRead: true },
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/comms");

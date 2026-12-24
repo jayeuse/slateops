@@ -3,7 +3,7 @@
 import { FieldErrorText } from "@/components/ui/field";
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Plus, Search, X } from "lucide-react";
+import { Check, FileText, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { WorkspaceRegion } from "@/lib/date-time";
+import { cn } from "@/lib/utils";
 import { fieldsFirstPageOptions } from "../../openview/adapters/openview-queries";
 import {
   platformSearchOptions,
@@ -31,6 +32,47 @@ import {
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
 
+/** "Sync to other": the current tab's new item joins the checked tabs too. */
+export function SyncToOther({
+  id,
+  gantt,
+  onGanttChange,
+}: {
+  id: string;
+  gantt: boolean;
+  onGanttChange: (checked: boolean) => void;
+}) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1">
+      <legend className="text-muted-foreground text-xs">Sync to other</legend>
+      <label
+        htmlFor={id}
+        className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm xl:min-h-8"
+      >
+        <input
+          id={id}
+          type="checkbox"
+          className="peer sr-only"
+          checked={gantt}
+          onChange={(event) => onGanttChange(event.currentTarget.checked)}
+        />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
+            gantt
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input",
+          )}
+        >
+          <Check className={cn("size-3.5", !gantt && "invisible")} />
+        </span>
+        Gantt
+      </label>
+    </fieldset>
+  );
+}
+
 /**
  * Add a card (BR62), the Trello way: a title adds an objective; Find a
  * record searches the modules the person reads and adds a record card,
@@ -45,20 +87,23 @@ export function KanbanComposer({
 }: {
   stageName: string;
   region: WorkspaceRegion;
-  onAddObjective: (title: string) => Promise<void>;
+  onAddObjective: (title: string, tabs: { inGantt: boolean }) => Promise<void>;
   onAddRecord: (input: {
     recordId: string;
     startOn: string | null;
     dueOn: string | null;
+    inGantt: boolean;
   }) => Promise<void>;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<"title" | "find">("title");
   const [title, setTitle] = useState("");
+  const [syncGantt, setSyncGantt] = useState(false);
   const [pending, setPending] = useState(false);
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? null;
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const syncId = useId();
 
   async function run(action: () => Promise<void>) {
     setPending(true);
@@ -79,8 +124,9 @@ export function KanbanComposer({
     if (!next || pending) return;
     // The composer stays open for the next card, with focus in the title
     // (Add card was clicked, or Enter pressed).
-    if (await run(() => onAddObjective(next))) {
+    if (await run(() => onAddObjective(next, { inGantt: syncGantt }))) {
       setTitle("");
+      setSyncGantt(false);
       titleRef.current?.focus();
     }
   }
@@ -100,12 +146,22 @@ export function KanbanComposer({
         region={region}
         pending={pending}
         error={errorLine}
+        sync={
+          <SyncToOther
+            id={syncId}
+            gantt={syncGantt}
+            onGanttChange={setSyncGantt}
+          />
+        }
         onBack={() => {
           setError(null);
           setMode("title");
         }}
         onAdd={async (input) => {
-          if (await run(() => onAddRecord(input))) setMode("title");
+          if (await run(() => onAddRecord({ ...input, inGantt: syncGantt }))) {
+            setSyncGantt(false);
+            setMode("title");
+          }
         }}
       />
     );
@@ -143,6 +199,7 @@ export function KanbanComposer({
           }
         }}
       />
+      <SyncToOther id={syncId} gantt={syncGantt} onGanttChange={setSyncGantt} />
       {errorLine}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <DisabledReason
@@ -178,24 +235,28 @@ export function KanbanComposer({
   );
 }
 
-function RecordFinder({
+export function RecordFinder({
   stageName,
   region,
   pending,
   error,
+  sync,
   onBack,
   onAdd,
+  submitLabel = "Add card",
 }: {
   stageName: string;
   region: WorkspaceRegion;
   pending: boolean;
   error: React.ReactNode;
+  sync?: React.ReactNode;
   onBack: () => void;
   onAdd: (input: {
     recordId: string;
     startOn: string | null;
     dueOn: string | null;
   }) => Promise<void>;
+  submitLabel?: string;
 }) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -217,6 +278,8 @@ function RecordFinder({
         region={region}
         pending={pending}
         error={error}
+        sync={sync}
+        submitLabel={submitLabel}
         onBack={() => setPicked(null)}
         onAdd={onAdd}
       />
@@ -293,6 +356,8 @@ function RecordDates({
   region,
   pending,
   error,
+  sync,
+  submitLabel,
   onBack,
   onAdd,
 }: {
@@ -301,6 +366,8 @@ function RecordDates({
   region: WorkspaceRegion;
   pending: boolean;
   error: React.ReactNode;
+  sync?: React.ReactNode;
+  submitLabel: string;
   onBack: () => void;
   onAdd: (input: {
     recordId: string;
@@ -394,6 +461,7 @@ function RecordDates({
           {select("Due", dueId, setDue)}
         </>
       ) : null}
+      {sync}
       {invalid ? (
         <FieldErrorText id={invalidId}>
           The start must not be after the due date.
@@ -430,7 +498,7 @@ function RecordDates({
             }
           >
             <Plus aria-hidden="true" />
-            Add card
+            {submitLabel}
           </Button>
         </DisabledReason>
         <Button

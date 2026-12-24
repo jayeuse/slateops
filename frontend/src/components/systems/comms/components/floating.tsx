@@ -573,12 +573,17 @@ export function RowEditMenu({
     label: string;
     onSelect: (opener: HTMLElement) => void;
     disabled?: boolean;
+    opensDialog?: boolean;
   }[];
   mute?: {
     label: string;
     items: { label: string; onSelect: (opener: HTMLElement) => void }[];
   };
-  archive?: { label: string; onSelect: (opener: HTMLElement) => void };
+  archive?: {
+    label: string;
+    onSelect: (opener: HTMLElement) => void;
+    opensDialog?: boolean;
+  };
 }) {
   const [open, setOpen] = useState(false);
   const [buttonAnchor, setButtonAnchor] = useState<HTMLElement | null>(null);
@@ -600,6 +605,7 @@ export function RowEditMenu({
       <ContextMenuTrigger
         ref={row}
         className="group relative"
+        data-menu-open={open ? "true" : undefined}
         onContextMenu={() => {
           openingEditor.current = false;
           setButtonAnchor(null);
@@ -673,7 +679,7 @@ export function RowEditMenu({
               onClick={() => {
                 const opener = row.current?.querySelector("button");
                 if (opener) {
-                  openingEditor.current = true;
+                  openingEditor.current = !!action.opensDialog;
                   action.onSelect(opener);
                 }
               }}
@@ -692,7 +698,7 @@ export function RowEditMenu({
                       onClick={() => {
                         const opener = row.current?.querySelector("button");
                         if (opener) {
-                          openingEditor.current = true;
+                          openingEditor.current = false;
                           item.onSelect(opener);
                         }
                       }}
@@ -749,7 +755,7 @@ export function RowEditMenu({
                 onClick={() => {
                   const opener = row.current?.querySelector("button");
                   if (opener) {
-                    openingEditor.current = true;
+                    openingEditor.current = !!archive.opensDialog;
                     archive.onSelect(opener);
                   }
                 }}

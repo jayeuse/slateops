@@ -63,10 +63,13 @@ export type WireStage = {
 export type WireCard = {
   id: string;
   board_id: string;
-  stage_id: string;
+  stage_id: string | null;
   kind: "objective" | "record";
   title: string | null;
-  rank: number;
+  rank: number | null;
+  in_kanban: boolean;
+  in_gantt: boolean;
+  in_calendar: boolean;
   assignee_id: string | null;
   start_on: string | null;
   due_on: string | null;
@@ -109,8 +112,8 @@ export function cardIdFor(index: number) {
 
 export function wireCard(
   title: string | null,
-  stageId: string,
-  rank: number,
+  stageId: string | null,
+  rank: number | null,
   extra: Partial<WireCard> = {},
 ): WireCard {
   cardCounter += 1;
@@ -121,6 +124,9 @@ export function wireCard(
     kind: "objective",
     title,
     rank,
+    in_kanban: true,
+    in_gantt: true,
+    in_calendar: false,
     assignee_id: null,
     start_on: null,
     due_on: null,
@@ -242,6 +248,9 @@ const MOVE_KEYS = new Set([
   "start_on",
   "due_on",
   "label_ids",
+  "in_kanban",
+  "in_gantt",
+  "in_calendar",
 ]);
 
 export async function installKanbanApi(
@@ -328,7 +337,7 @@ export async function installKanbanApi(
   const active = (stageId: string) =>
     state.cards
       .filter((card) => card.stage_id === stageId && card.archived_at === null)
-      .sort((left, right) => left.rank - right.rank);
+      .sort((left, right) => (left.rank ?? 0) - (right.rank ?? 0));
   const withCount = (stage: WireStage) => ({
     ...stage,
     card_count: active(stage.id).length,
@@ -357,6 +366,16 @@ export async function installKanbanApi(
       item.rank = (offset + 1) * 1024;
     });
   };
+  const firstStage = () =>
+    state.stages
+      .filter((stage) => stage.archived_at === null)
+      .sort((left, right) => left.position - right.position)[0] ?? null;
+  const tabsOf = (body: Record<string, unknown>) => ({
+    in_kanban: body.in_kanban === undefined ? true : Boolean(body.in_kanban),
+    in_gantt: body.in_gantt === undefined ? true : Boolean(body.in_gantt),
+    in_calendar:
+      body.in_calendar === undefined ? false : Boolean(body.in_calendar),
+  });
 
   const writerLevel = level !== "read";
   /** The sheet's routes: checklist, activity, files and record links. */
@@ -665,7 +684,11 @@ export async function installKanbanApi(
       if (stageMatch[2]) {
         for (const card of active(stage.id)) {
           if (body.cards === "move") place(card, String(body.target_stage_id));
-          else card.archived_at = stamp;
+          else if (card.in_gantt || card.in_calendar) {
+            card.in_kanban = false;
+            card.stage_id = null;
+            card.rank = null;
+          } else card.archived_at = stamp;
         }
         stage.archived_at = stamp;
       } else {
@@ -682,9 +705,23 @@ export async function installKanbanApi(
 
     if (path === "/cards" && method === "GET") {
       state.cardReads += 1;
+      const tab = url.searchParams.get("tab");
       const items = state.cards
-        .filter((card) => card.archived_at === null)
-        .sort((left, right) => left.rank - right.rank)
+        .filter(
+          (card) =>
+            card.archived_at === null &&
+            (tab === null ||
+              (tab === "kanban"
+                ? card.in_kanban
+                : tab === "gantt"
+                  ? card.in_gantt
+                  : card.in_calendar)),
+        )
+        .sort(
+          (left, right) =>
+            (left.rank ?? 0) - (right.rank ?? 0) ||
+            left.id.localeCompare(right.id),
+        )
         .map((card) =>
           state.checklists.has(card.id)
             ? { ...card, checklist: progress(card.id) }
@@ -705,17 +742,39 @@ export async function installKanbanApi(
     }
     if (path === "/cards" && method === "POST") {
       if (!writer) return reply(403, { detail: "Forbidden" });
+      const flags = tabsOf(body);
+      let stageId =
+        body.stage_id === undefined || body.stage_id === null
+          ? flags.in_kanban
+            ? (firstStage()?.id ?? null)
+            : null
+          : String(body.stage_id);
+      if (flags.in_kanban && stageId === null)
+        return reply(409, {
+          detail: {
+            code: "no_active_stage",
+            message: "Add a stage on Kanban first",
+          },
+        });
+      if (!flags.in_kanban) stageId = null;
       const card =
         body.kind === "record"
-          ? wireCard(null, String(body.stage_id), 0, {
+          ? wireCard(null, stageId, flags.in_kanban ? 0 : null, {
               kind: "record",
               record: quoteRecordSummary,
               start_on: (body.start_on as string | undefined) ?? null,
               due_on: (body.due_on as string | undefined) ?? null,
+              ...flags,
             })
-          : wireCard(String(body.title), String(body.stage_id), 0);
+          : wireCard(String(body.title), stageId, flags.in_kanban ? 0 : null, {
+              start_on: (body.start_on as string | undefined) ?? null,
+              due_on: (body.due_on as string | undefined) ?? null,
+              label_ids: (body.label_ids as string[] | undefined) ?? [],
+              ...flags,
+            });
       state.cards.push(card);
-      place(card, card.stage_id);
+      if (flags.in_kanban && stageId !== null)
+        place(card, stageId, body.position as number | undefined);
       return reply(201, detail(card));
     }
     // The Gantt's Save changes, as card_batch_router.py answers it: a card
@@ -785,7 +844,18 @@ export async function installKanbanApi(
       if (cardMatch[2] === "/archive") card.archived_at = stamp;
       else if (cardMatch[2] === "/restore") {
         card.archived_at = null;
-        place(card, card.stage_id);
+        if (card.stage_id !== null) {
+          const destination = card.stage_id;
+          if (
+            !state.stages.some(
+              (stage) => stage.id === destination && stage.archived_at === null,
+            )
+          )
+            return reply(409, {
+              detail: { code: "stage_unavailable", message: "Archived" },
+            });
+          place(card, destination);
+        }
       } else {
         if (Object.keys(body).some((key) => !MOVE_KEYS.has(key)))
           return reply(422, { detail: "Unexpected field" });
@@ -800,12 +870,38 @@ export async function installKanbanApi(
           card.start_on = body.start_on as string | null;
         if (body.due_on !== undefined)
           card.due_on = body.due_on as string | null;
-        if (body.stage_id !== undefined || body.position !== undefined)
-          place(
-            card,
-            (body.stage_id as string | undefined) ?? card.stage_id,
-            body.position as number | undefined,
-          );
+        if (body.in_kanban !== undefined)
+          card.in_kanban = Boolean(body.in_kanban);
+        if (body.in_gantt !== undefined) card.in_gantt = Boolean(body.in_gantt);
+        if (body.in_calendar !== undefined)
+          card.in_calendar = Boolean(body.in_calendar);
+        if (!card.in_kanban) {
+          card.stage_id = null;
+          card.rank = null;
+        } else if (body.in_kanban === true && card.stage_id === null) {
+          const stage =
+            body.stage_id !== undefined && body.stage_id !== null
+              ? state.stages.find((item) => item.id === String(body.stage_id))
+              : firstStage();
+          if (!stage)
+            return reply(409, {
+              detail: {
+                code: "no_active_stage",
+                message: "Add a stage on Kanban first",
+              },
+            });
+          place(card, stage.id, body.position as number | undefined);
+        } else if (body.stage_id !== undefined || body.position !== undefined) {
+          const stageId =
+            (body.stage_id as string | null | undefined) ?? card.stage_id;
+          if (stageId !== null) {
+            place(card, stageId, body.position as number | undefined);
+          }
+        }
+        if (!card.in_kanban && !card.in_gantt && !card.in_calendar)
+          return reply(409, {
+            detail: { code: "last_tab", message: "At least one tab" },
+          });
       }
       card.revision += 1;
       return reply(200, detail(card));

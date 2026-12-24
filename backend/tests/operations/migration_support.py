@@ -35,6 +35,13 @@ _LATER_COLUMNS = (
     ("users", "password_change_required_at"),
     ("memberships", "worksheets_released_at"),
 )
+# `BoardCard` maps its event and tab columns from b4d98e6f9fc5 on.
+_LATER_CARD_COLUMNS = (
+    ("event_id", "uuid"),
+    ("in_kanban", "boolean NOT NULL DEFAULT false"),
+    ("in_gantt", "boolean NOT NULL DEFAULT false"),
+    ("in_calendar", "boolean NOT NULL DEFAULT false"),
+)
 # `Field` maps `added_by_department_id` and record reads join `calculated_values`, both from
 # c28d2ddb1bd8. The stub table stays empty, so reads see no calculated values.
 _LATER_FIELD_COLUMN = ("fields", "added_by_department_id", "uuid")
@@ -113,6 +120,8 @@ def add_later_user_column(owner: Engine) -> None:
         connection.execute(text(_LATER_LICENSE_TABLE))
         table, column, kind = _LATER_FIELD_COLUMN
         connection.execute(text(f"ALTER TABLE public.{table} ADD COLUMN {column} {kind}"))
+        for column, kind in _LATER_CARD_COLUMNS:
+            connection.execute(text(f"ALTER TABLE public.board_cards ADD COLUMN {column} {kind}"))
         connection.execute(text(_LATER_CALCULATED_TABLE))
         connection.execute(text(_LATER_GUARDS_TABLE))
         connection.execute(text(_LATER_AUTOMATIONS_TABLE))
@@ -131,6 +140,10 @@ def drop_later_user_column(owner: Engine) -> None:
         connection.execute(text("DROP TABLE IF EXISTS public.calculated_values"))
         table, column, _kind = _LATER_FIELD_COLUMN
         connection.execute(text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}"))
+        for column, _kind in _LATER_CARD_COLUMNS:
+            connection.execute(
+                text(f"ALTER TABLE public.board_cards DROP COLUMN IF EXISTS {column}")
+            )
         for table, column in _LATER_COLUMNS:
             connection.execute(
                 text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}")

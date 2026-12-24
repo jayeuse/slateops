@@ -6,6 +6,7 @@ import type {
 } from "../../../src/components/systems/boards/adapters/board-kanban-schemas";
 import {
   MAX_STAGED,
+  NO_STAGE_GROUP,
   barColor,
   barLabel,
   barPlacement,
@@ -64,6 +65,9 @@ function card(
     kind: "objective",
     title: cardId,
     rank: 1024,
+    inKanban: true,
+    inGantt: true,
+    inCalendar: false,
     assigneeId: null,
     startOn: null,
     dueOn: null,
@@ -517,6 +521,53 @@ test("groups follow the stages with a summary from the earliest start to the lat
     },
   ]);
   expect(result.unscheduled.map((item) => item.id)).toEqual([id(3), id(6)]);
+});
+
+test("cards without a stage draw in a No stage group, and a stage-less board still draws them", () => {
+  const ganttOnly = card(id(1), {
+    stageId: null,
+    rank: null,
+    inKanban: false,
+    inGantt: true,
+    startOn: "2026-10-05",
+    dueOn: "2026-10-09",
+  });
+  const undated = card(id(2), {
+    stageId: null,
+    rank: null,
+    inKanban: false,
+    inGantt: true,
+  });
+  const withStages = ganttGroups({
+    cards: [ganttOnly, undated],
+    stages: [stage(todo, "To do", 0)],
+    labels,
+    group: "stage",
+    personName: () => null,
+  });
+  expect(
+    withStages.groups.map((group) => [
+      group.id,
+      group.name,
+      group.cards.map((item) => item.id),
+    ]),
+  ).toEqual([[NO_STAGE_GROUP, "No stage", [id(1)]]]);
+  expect(withStages.unscheduled.map((item) => item.id)).toEqual([id(2)]);
+  const noStages = ganttGroups({
+    cards: [ganttOnly, undated],
+    stages: [],
+    labels,
+    group: "stage",
+    personName: () => null,
+  });
+  expect(
+    noStages.groups.map((group) => [
+      group.id,
+      group.name,
+      group.cards.map((item) => item.id),
+    ]),
+  ).toEqual([[NO_STAGE_GROUP, "No stage", [id(1)]]]);
+  expect(noStages.unscheduled.map((item) => item.id)).toEqual([id(2)]);
 });
 
 test("group progress counts checklist items across the group's objectives", () => {

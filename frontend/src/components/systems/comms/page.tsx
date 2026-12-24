@@ -44,22 +44,41 @@ const CommsDestinations = dynamic(() =>
   ),
 );
 
-/** Focus a target once it exists and is laid out, up to 10 seconds. */
+/** Focus a target once it exists and is laid out, stopping on cancel or focus move. */
 function focusWhenReady(
   resolve: () => HTMLElement | null,
   select = false,
-): void {
+): () => void {
+  const start = document.activeElement;
   const deadline = performance.now() + 10_000;
+  let frame = 0;
+  let stopped = false;
+  const cancel = () => {
+    stopped = true;
+    cancelAnimationFrame(frame);
+  };
   const step = () => {
+    if (stopped) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== start) {
+      if (active === resolve()) return;
+      stopped = true;
+      return;
+    }
     const target = resolve();
     if (target && target.getClientRects().length) {
       target.focus();
       if (select && target instanceof HTMLInputElement) target.select();
-      if (document.activeElement === target) return;
+      if (document.activeElement === target) {
+        stopped = true;
+        return;
+      }
     }
-    if (performance.now() < deadline) requestAnimationFrame(step);
+    if (performance.now() < deadline) frame = requestAnimationFrame(step);
+    else stopped = true;
   };
   step();
+  return cancel;
 }
 
 function CommsScreen({
@@ -86,13 +105,30 @@ function CommsScreen({
   const { run, isPending } = useCommsCommands();
   const toolGuard = useRef<WorkspaceNavigationGuard | null>(null);
   const findInput = useRef<HTMLInputElement | null>(null);
-  const findReturn = useRef<{
-    element: HTMLElement | null;
-    phone: Record<
-      "conversation" | "view" | "thread" | "message" | "panel" | "tool",
-      string | null
-    > | null;
-  } | null>(null);
+  const findReturn = useRef<HTMLElement | null>(null);
+  const findFocusCancel = useRef<(() => void) | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const runFindFocus = (resolve: () => HTMLElement | null, select = false) => {
+    findFocusCancel.current?.();
+    findFocusCancel.current = focusWhenReady(resolve, select);
+  };
+  useEffect(
+    () => () => {
+      findFocusCancel.current?.();
+      findFocusCancel.current = null;
+    },
+    [],
+  );
+  const queryString = navigation.query.toString();
+  const lastQuery = useRef(queryString);
+  useEffect(() => {
+    if (lastQuery.current === queryString) return;
+    lastQuery.current = queryString;
+    setFindOpen(false);
+    findReturn.current = null;
+    findFocusCancel.current?.();
+    findFocusCancel.current = null;
+  }, [queryString]);
   const registerGuard = useCallback(
     (guard: WorkspaceNavigationGuard | null) => {
       toolGuard.current = guard;
@@ -160,30 +196,17 @@ function CommsScreen({
       if (
         keyboardShortcuts !== true ||
         shortcutsDisabled ||
-        document.querySelector('[role="dialog"]')
+        document.querySelector('[role="dialog"], [role="alertdialog"]')
       )
         return;
       if (isSearchWorkspaceKey(event)) {
         event.preventDefault();
         if (document.activeElement !== findInput.current) {
           const active = document.activeElement;
-          findReturn.current = {
-            element: active instanceof HTMLElement ? active : null,
-            phone: null,
-          };
-          if (window.innerWidth < 768 && navigation.mobileConversation) {
-            findReturn.current.phone = {
-              conversation: navigation.query.get("conversation"),
-              view: navigation.query.get("view"),
-              thread: navigation.query.get("thread"),
-              message: navigation.query.get("message"),
-              panel: navigation.query.get("panel"),
-              tool: navigation.query.get("tool"),
-            };
-            navigation.setMobileConversation(false);
-          }
+          findReturn.current = active instanceof HTMLElement ? active : null;
         }
-        focusWhenReady(() => findInput.current, true);
+        setFindOpen(true);
+        runFindFocus(() => findInput.current, true);
         return;
       }
       const action = commsShortcutAction(event, preferences.shortcuts);
@@ -217,25 +240,18 @@ function CommsScreen({
     shortcutsDisabled,
   ]);
   const leaveFind = () => {
-    const saved = findReturn.current;
+    setFindOpen(false);
+    const element = findReturn.current;
+    if (!element) return;
     findReturn.current = null;
-    if (!saved) return;
-    const hasTarget = [
-      "conversation",
-      "view",
-      "thread",
-      "message",
-      "panel",
-      "tool",
-    ].some((key) => navigation.query.get(key));
-    if (saved.phone && !hasTarget) navigation.update(saved.phone);
-    const element = saved.element;
-    if (!element || element === document.body) {
+    if (element === document.body) {
+      findFocusCancel.current?.();
+      findFocusCancel.current = null;
       if (document.activeElement instanceof HTMLElement)
         document.activeElement.blur();
       return;
     }
-    focusWhenReady(() => {
+    runFindFocus(() => {
       if (element.isConnected && element.getClientRects().length)
         return element;
       if (element.id) {
@@ -245,12 +261,20 @@ function CommsScreen({
       return null;
     });
   };
+  const choose = (id: string) => {
+    setFindOpen(false);
+    findReturn.current = null;
+    findFocusCancel.current?.();
+    findFocusCancel.current = null;
+    actions.select(id);
+  };
   return (
     <CommsLayout
       resource={resource}
       layout={layout}
       navigation={navigation}
       patchPreferences={patchPreferences}
+      findOpen={findOpen}
       tool={
         mainTool ? (
           <AdminTools
@@ -278,7 +302,7 @@ function CommsScreen({
           conversation={conversation}
           navigation={navigation}
           dialogs={dialogs}
-          select={actions.select}
+          select={choose}
           openThread={actions.openThread}
           findInputRef={findInput}
           onLeaveFind={leaveFind}
@@ -288,7 +312,7 @@ function CommsScreen({
         navigation.view ? (
           <CommsDestinations
             navigation={navigation}
-            select={actions.select}
+            select={choose}
             openThread={actions.openThread}
           />
         ) : !navigation.selected &&
@@ -344,7 +368,7 @@ function CommsScreen({
         <CommsDialogs
           state={dialogs}
           navigation={navigation}
-          select={actions.select}
+          select={choose}
           fallbackOpener={layout.container}
         />
       }

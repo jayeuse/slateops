@@ -34,7 +34,11 @@ export type DueCard = {
   kind: "objective" | "record";
   title: string | null;
   dueOn: string;
-  stageId: string;
+  startOn: string | null;
+  stageId: string | null;
+  inKanban: boolean;
+  inGantt: boolean;
+  inCalendar: boolean;
   assigneeId: string | null;
   record:
     | { locked: true }
@@ -76,7 +80,11 @@ function dueCard(card: KanbanCard): DueCard {
     kind: card.kind,
     title: card.title,
     dueOn: card.dueOn,
+    startOn: card.startOn,
     stageId: card.stageId,
+    inKanban: card.inKanban,
+    inGantt: card.inGantt,
+    inCalendar: card.inCalendar,
     assigneeId: card.assigneeId,
     record: dueRecord(card.record),
   };

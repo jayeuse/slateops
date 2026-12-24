@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useRef,
   useState,
   type ComponentProps,
 } from "react";
@@ -123,7 +124,9 @@ function DialogLoading({
     </Dialog>
   );
 }
-const largeDialog = "flex h-[90dvh] max-h-[90dvh] max-w-5xl flex-col p-0";
+const largeDialog =
+  "flex h-[min(640px,90dvh)] max-h-[90dvh] max-w-[860px] flex-col p-0";
+const createDialog = "flex max-h-[90dvh] max-w-[560px] flex-col p-0";
 const scopeTitles = {
   workspace: "Workspace settings",
   category: "Category settings",
@@ -154,12 +157,15 @@ export function useCommsDialogs(navigation: NavigationState) {
   const [directError, setDirectError] = useState("");
   const [toolOpener, setToolOpener] = useState<HTMLElement | null>(null);
   const [search, setSearch] = useState<{
+    id: number;
     query: string;
     opener: HTMLElement | null;
     open: boolean;
   } | null>(null);
+  const searchKey = useRef(0);
   const openSearch = (query: string, opener: HTMLElement | null) => {
-    setSearch({ query, opener, open: true });
+    searchKey.current += 1;
+    setSearch({ id: searchKey.current, query, opener, open: true });
   };
   const setSearchOpen = (open: boolean) =>
     setSearch((current) => (current ? { ...current, open } : current));
@@ -277,11 +283,12 @@ export function CommsDialogs({
       />
       {state.search && (
         <CommsSearch
-          key={state.search.query}
+          key={state.search.id}
           open={state.search.open}
           onOpenChange={state.setSearchOpen}
           query={state.search.query}
           onQueryChange={state.setSearchQuery}
+          defaultWhere="all"
           autoSubmit
           returnFocus={() => {
             const opener = state.search?.opener;
@@ -344,7 +351,7 @@ export function CommsDialogs({
               status="Loading editor…"
               opener={state.editor.opener}
               onClose={() => state.setEditor(null)}
-              className={largeDialog}
+              className={state.editor.value.id ? largeDialog : createDialog}
               editor={state.editor.kind}
             />
           }

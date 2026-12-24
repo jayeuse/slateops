@@ -1,10 +1,12 @@
 "use client";
 
-import type {
-  CSSProperties,
-  FocusEvent,
-  KeyboardEvent,
-  ReactNode,
+import {
+  createContext,
+  useContext,
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { Check, FileText, Lock, MoreHorizontal } from "lucide-react";
@@ -21,13 +23,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import type { CardTabs } from "../adapters/board-kanban-api";
 import type { KanbanCard, KanbanLabel } from "../adapters/board-kanban-schemas";
 import {
+  CARD_TAB_NAMES,
   cardLabel,
   cardName,
+  cardTabs,
   dueWords,
+  missingCardTabs,
   recordFieldTexts,
 } from "../domain/kanban";
+
+/** The Kanban's way to sync a card from its menu, provided by the board tab. */
+export const KanbanCardSyncContext = createContext<
+  ((card: KanbanCard, changes: Partial<CardTabs>) => void) | null
+>(null);
 
 /** A person on a card: their name and avatar, when their card was read. */
 export type KanbanPerson = { name: string; avatarUrl: string | null };
@@ -311,7 +322,7 @@ export function KanbanCardNote(props: KanbanCardProps) {
   );
 }
 
-/** Move to stage, labels, and Archive card (writers). */
+/** Move to stage, sync, labels, and Archive or Remove (writers). */
 function CardMenu({
   card,
   name,
@@ -323,6 +334,8 @@ function CardMenu({
   onArchive,
 }: KanbanCardProps & { name: string }) {
   const locked = card.record?.locked === true;
+  const onSync = useContext(KanbanCardSyncContext);
+  const missing = missingCardTabs(card);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -368,6 +381,34 @@ function CardMenu({
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
+        {onSync && missing.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
+                Sync
+              </DropdownMenuLabel>
+              {missing.map((target) => (
+                <DropdownMenuItem
+                  key={target}
+                  disabled={locked}
+                  onClick={() =>
+                    onSync(
+                      card,
+                      target === "kanban"
+                        ? { inKanban: true }
+                        : target === "gantt"
+                          ? { inGantt: true }
+                          : { inCalendar: true },
+                    )
+                  }
+                >
+                  Sync to {CARD_TAB_NAMES[target]}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </>
+        ) : null}
         {!locked && labels.length > 0 ? (
           <>
             <DropdownMenuSeparator />
@@ -397,7 +438,7 @@ function CardMenu({
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onArchive(card)}>
-          Archive card
+          {cardTabs(card).length > 1 ? "Remove or delete…" : "Archive card"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

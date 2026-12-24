@@ -201,6 +201,10 @@ def archive_board_stage(
     for item in cards:
         if target is not None:
             place(db, item, target.id, None)
+        elif item.in_gantt or item.in_calendar:
+            item.in_kanban = False
+            item.stage_id = None
+            item.rank = None
         else:
             item.archived_at = timestamp
         item.revision += 1

@@ -5465,6 +5465,18 @@
             "title": "Id",
             "type": "string"
           },
+          "in_calendar": {
+            "title": "In Calendar",
+            "type": "boolean"
+          },
+          "in_gantt": {
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "title": "In Kanban",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "objective",
@@ -5482,8 +5494,15 @@
             "type": "array"
           },
           "rank": {
-            "title": "Rank",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
           },
           "record": {
             "anyOf": [
@@ -5504,9 +5523,16 @@
             "type": "integer"
           },
           "stage_id": {
-            "format": "uuid",
-            "title": "Stage Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_on": {
             "anyOf": [
@@ -5544,6 +5570,9 @@
           "kind",
           "title",
           "rank",
+          "in_kanban",
+          "in_gantt",
+          "in_calendar",
           "assignee_id",
           "start_on",
           "due_on",
@@ -5582,7 +5611,7 @@
       },
       "CardPatch": {
         "additionalProperties": false,
-        "description": "Fields, a move (stage and position) and dates in one revisioned change.",
+        "description": "Fields, a move (stage and position), tabs and dates in one revisioned change.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -5619,6 +5648,39 @@
               }
             ],
             "title": "Due On"
+          },
+          "in_calendar": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Calendar"
+          },
+          "in_gantt": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Gantt"
+          },
+          "in_kanban": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Kanban"
           },
           "label_ids": {
             "anyOf": [
@@ -5777,6 +5839,18 @@
             "title": "Id",
             "type": "string"
           },
+          "in_calendar": {
+            "title": "In Calendar",
+            "type": "boolean"
+          },
+          "in_gantt": {
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "title": "In Kanban",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "objective",
@@ -5794,8 +5868,15 @@
             "type": "array"
           },
           "rank": {
-            "title": "Rank",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
           },
           "record": {
             "anyOf": [
@@ -5816,9 +5897,16 @@
             "type": "integer"
           },
           "stage_id": {
-            "format": "uuid",
-            "title": "Stage Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_on": {
             "anyOf": [
@@ -5856,6 +5944,9 @@
           "kind",
           "title",
           "rank",
+          "in_kanban",
+          "in_gantt",
+          "in_calendar",
           "assignee_id",
           "start_on",
           "due_on",
@@ -5902,6 +5993,7 @@
           "rank",
           "due_on",
           "start_on",
+          "title",
           "created_at"
         ],
         "title": "CardSort",
@@ -9922,6 +10014,18 @@
             "title": "Id",
             "type": "string"
           },
+          "in_calendar": {
+            "title": "In Calendar",
+            "type": "boolean"
+          },
+          "in_gantt": {
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "title": "In Kanban",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "objective",
@@ -9939,8 +10043,15 @@
             "type": "array"
           },
           "rank": {
-            "title": "Rank",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
           },
           "record": {
             "anyOf": [
@@ -9961,9 +10072,16 @@
             "type": "integer"
           },
           "stage_id": {
-            "format": "uuid",
-            "title": "Stage Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_on": {
             "anyOf": [
@@ -10001,6 +10119,9 @@
           "kind",
           "title",
           "rank",
+          "in_kanban",
+          "in_gantt",
+          "in_calendar",
           "assignee_id",
           "start_on",
           "due_on",
@@ -16292,6 +16413,21 @@
             ],
             "title": "Due On"
           },
+          "in_calendar": {
+            "default": false,
+            "title": "In Calendar",
+            "type": "boolean"
+          },
+          "in_gantt": {
+            "default": true,
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "default": true,
+            "title": "In Kanban",
+            "type": "boolean"
+          },
           "kind": {
             "const": "objective",
             "title": "Kind",
@@ -16319,9 +16455,16 @@
             "title": "Position"
           },
           "stage_id": {
-            "format": "uuid",
-            "title": "Stage Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_on": {
             "anyOf": [
@@ -16344,7 +16487,6 @@
         },
         "required": [
           "kind",
-          "stage_id",
           "title"
         ],
         "title": "ObjectiveCreate",
@@ -20048,6 +20190,21 @@
             ],
             "title": "Due On"
           },
+          "in_calendar": {
+            "default": false,
+            "title": "In Calendar",
+            "type": "boolean"
+          },
+          "in_gantt": {
+            "default": true,
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "default": true,
+            "title": "In Kanban",
+            "type": "boolean"
+          },
           "kind": {
             "const": "record",
             "title": "Kind",
@@ -20080,9 +20237,16 @@
             "type": "string"
           },
           "stage_id": {
-            "format": "uuid",
-            "title": "Stage Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_on": {
             "anyOf": [
@@ -20099,7 +20263,6 @@
         },
         "required": [
           "kind",
-          "stage_id",
           "record_id"
         ],
         "title": "RecordCardCreate",
@@ -37472,6 +37635,27 @@
             }
           },
           {
+            "in": "query",
+            "name": "tab",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kanban",
+                    "gantt",
+                    "calendar"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tab"
+            }
+          },
+          {
             "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
             "in": "header",
             "name": "X-Org",
@@ -37764,7 +37948,7 @@
         ]
       },
       "patch": {
-        "description": "Change fields, move (stage and position) and set dates in one revisioned save.",
+        "description": "Change fields, move (stage and position), tabs and dates in one revisioned save.",
         "operationId": "update_board_card_api_boards__board_id__cards__card_id__patch",
         "parameters": [
           {
