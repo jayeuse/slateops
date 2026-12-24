@@ -343,7 +343,7 @@ test("Help off text links to Preferences and updates its guide after client navi
   await openHelp(page);
   await expect(
     sheet(page).getByRole("region", { name: "This page", exact: true }),
-  ).toContainText("Choose a workspace page to see its guide.");
+  ).toContainText("Regional holds your timezone");
   expect(api.writes).toEqual([]);
 });
 

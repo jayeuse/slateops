@@ -202,6 +202,7 @@ test("your own profile shows header, details, departments with levels, groups, a
   await expect(page.getByRole("menuitem")).toHaveText([
     "Your profile",
     "Account settings",
+    "Preferences",
     "Sign out",
   ]);
   await page.keyboard.press("Escape");
@@ -338,7 +339,7 @@ test("another person whose card read returns 404 shows no Email row and no error
   await page.goto(`/profile?person=${profileUserB}`);
   const details = page.getByRole("region", { name: "Details", exact: true });
   await expect(details.getByRole("term")).toHaveText(["Role", "Organization"]);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
   await expect(
     page.getByRole("region", { name: /Departments|Groups/ }),
   ).toHaveCount(0);
@@ -415,9 +416,10 @@ test("Message starts or reuses a direct conversation, blocks a duplicate click, 
 
   await button.click();
   await hold.entered;
-  await expect(button).toHaveAttribute("aria-busy", "true");
-  await expect(button).toHaveAttribute("aria-disabled", "true");
-  await button.click();
+  const opening = main(page).getByRole("button", { name: "Opening…" });
+  await expect(opening).toHaveAttribute("aria-busy", "true");
+  await expect(opening).toHaveAttribute("aria-disabled", "true");
+  await opening.click({ force: true });
   hold.release();
 
   await expect(main(page).getByRole("alert")).toContainText(
