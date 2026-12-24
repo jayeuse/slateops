@@ -30,6 +30,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a frontend test names the exact button it looks for, so it no longer passes only on a second try. (#194)
 - Internal: a finished frontend plan is shorter, and a test keeps the words of hand-built tabs and filters still. (#193)
 - Internal: the instructions for coding agents are much shorter and keep only the rules that matter for this project. (#191)
 - Internal: the Sandbox canvas code now lives in the Sandbox folder. (#187)
