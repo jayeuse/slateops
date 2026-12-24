@@ -419,7 +419,7 @@ test("Message starts or reuses a direct conversation, blocks a duplicate click, 
   const opening = main(page).getByRole("button", { name: "Opening…" });
   await expect(opening).toHaveAttribute("aria-busy", "true");
   await expect(opening).toHaveAttribute("aria-disabled", "true");
-  await opening.click({ force: true });
+  await opening.press("Enter");
   hold.release();
 
   await expect(main(page).getByRole("alert")).toContainText(
