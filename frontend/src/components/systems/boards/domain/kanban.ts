@@ -39,8 +39,12 @@ export function cardName(card: KanbanCard): string {
 
 export const CARD_TABS = ["kanban", "gantt", "calendar"] as const;
 export type CardTab = (typeof CARD_TABS)[number];
-/** The tabs a card can sync to in this build; Calendar joins in the next. */
-export const SYNC_CARD_TABS: readonly CardTab[] = ["kanban", "gantt"];
+/** The tabs a card can sync to. */
+export const SYNC_CARD_TABS: readonly CardTab[] = [
+  "kanban",
+  "gantt",
+  "calendar",
+];
 
 export const CARD_TAB_NAMES: Record<CardTab, string> = {
   kanban: "Kanban",

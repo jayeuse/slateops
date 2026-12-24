@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.common.listing import SortOrder, StandardListRequest, StandardListResponse
+from app.systems.boards.event_schemas import MAX_WINDOW_DAYS
 from app.systems.manage.audit.models import AuditAction
 
 Color = Literal["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]
@@ -303,6 +304,9 @@ class CardListRequest(StandardListRequest[CardSort]):
     label: list[UUID] = Field(default_factory=list, max_length=20)
     due_from: date | None = None
     due_to: date | None = None
+    window_start: date | None = None
+    window_end: date | None = None
+    exclude_in_calendar: bool = False
     archived: bool = False
     tab: Literal["kanban", "gantt", "calendar"] | None = None
 
@@ -310,6 +314,13 @@ class CardListRequest(StandardListRequest[CardSort]):
     def due_range(self) -> Self:
         if self.due_from is not None and self.due_to is not None and self.due_from > self.due_to:
             raise ValueError("due_from must not be after due_to")
+        if (self.window_start is None) != (self.window_end is None):
+            raise ValueError("Set both window_start and window_end")
+        if self.window_start is not None and self.window_end is not None and (
+            self.window_end < self.window_start
+            or (self.window_end - self.window_start).days + 1 > MAX_WINDOW_DAYS
+        ):
+            raise ValueError("Choose an inclusive window of at most 42 days")
         return self
 
 

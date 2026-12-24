@@ -553,6 +553,8 @@ function ServerBackedBoardsContent() {
           workspaceDateReference={apiErrorReference(workspaceCalendar.error)}
           onRetryWorkspaceDate={() => void workspaceCalendar.refetch()}
           selectedEventId={searchParams.get("event")}
+          selectedCardId={searchParams.get("card")}
+          selectedCardBoardId={searchParams.get("board")}
           view={searchParams.get("view")}
           show={searchParams.get("show")}
           onParams={updateCalendarParams}
@@ -753,6 +755,8 @@ function ServerBackedBoardsContent() {
                 refreshKey={resource.detail.sequence}
                 onDraftStateChange={onCalendarDraftStateChange}
                 selectedEventId={searchParams.get("event")}
+                selectedCardId={searchParams.get("card")}
+                kanbanHref={canonicalBoardUrl(board, "kanban")}
                 view={searchParams.get("view")}
                 show={searchParams.get("show")}
                 onParams={updateCalendarParams}

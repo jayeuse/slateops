@@ -397,6 +397,12 @@
   },
   {
     "adapter": "frontend/src/components/systems/boards/adapters/board-due-cards-api.ts",
+    "function": "listMyCalendarCards",
+    "method": "GET",
+    "path": "/api/boards/cards/calendar"
+  },
+  {
+    "adapter": "frontend/src/components/systems/boards/adapters/board-due-cards-api.ts",
     "function": "listMyDueCards",
     "method": "GET",
     "path": "/api/boards/cards/due"

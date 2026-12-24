@@ -54,15 +54,26 @@ export function useKanbanCommands(boardId: string) {
     client.setQueryData<KanbanCard[]>(cardsKey, (cards) =>
       cards ? update(cards) : cards,
     );
-  const replaceCard = (saved: KanbanCard) =>
+  const invalidateCalendarCards = useCallback(() => {
+    for (const queryKey of [
+      ["boards", "calendar", "calendar-cards", boardId],
+      ["boards", "calendar", "due-cards", boardId],
+      ["boards", "calendar", "my-calendar-cards"],
+      ["boards", "calendar", "my-due"],
+    ])
+      void client.invalidateQueries({ queryKey });
+  }, [boardId, client]);
+  const replaceCard = (saved: KanbanCard) => {
     setCards((cards) => {
       const others = cards.filter((card) => card.id !== saved.id);
       return saved.archivedAt === null ? [...others, saved] : others;
     });
-  const refresh = useCallback(
-    () => client.invalidateQueries({ queryKey: kanbanKeys.board(boardId) }),
-    [boardId, client],
-  );
+    invalidateCalendarCards();
+  };
+  const refresh = useCallback(() => {
+    invalidateCalendarCards();
+    return client.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+  }, [boardId, client, invalidateCalendarCards]);
   const fail = (error: unknown) => {
     toast.add({
       title: kanbanErrorMessage(error),

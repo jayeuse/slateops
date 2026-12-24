@@ -265,7 +265,13 @@ function ReadySheet({
       onClick={() => {
         void navigator.clipboard
           .writeText(
-            cardLink(window.location.origin, boardId, card.id, card.inKanban),
+            cardLink(
+              window.location.origin,
+              boardId,
+              card.id,
+              card.inKanban,
+              card.inGantt,
+            ),
           )
           .then(
             () => reportDone("Link copied"),
@@ -575,6 +581,7 @@ function CardSyncGroup({
 }) {
   const missing = missingCardTabs(card);
   if (missing.length === 0) return null;
+  const undated = !card.startOn && !card.dueOn;
   return (
     <section aria-label="Sync" className="flex flex-col gap-2">
       <h3 data-slot="section-title" className="text-sm font-medium">
@@ -582,7 +589,9 @@ function CardSyncGroup({
       </h3>
       <div className="flex flex-wrap gap-2">
         {missing.map((target) => {
-          const blocked = target === "kanban" && stages.length === 0;
+          const blocked =
+            (target === "kanban" && stages.length === 0) ||
+            (target === "calendar" && undated);
           return (
             <Button
               key={target}
@@ -606,6 +615,11 @@ function CardSyncGroup({
             Open Kanban
           </GuardedWorkspaceLink>
         </div>
+      ) : null}
+      {missing.includes("calendar") && undated ? (
+        <p className="text-muted-foreground text-sm">
+          Add a start or due date before syncing to Calendar.
+        </p>
       ) : null}
     </section>
   );
