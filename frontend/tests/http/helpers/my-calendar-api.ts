@@ -87,7 +87,7 @@ function mark(board: BoardShape) {
   };
 }
 
-function wireEvent(
+export function wireEvent(
   board: BoardShape,
   shape: {
     id: string;
@@ -255,6 +255,11 @@ export type MyCalendarApiOptions = {
   cards?: MyWireCard[];
   /** Synced cards (`in_calendar: true`) added when `cards` is not provided. */
   calendarCards?: MyWireCard[];
+  /** Extra events beyond the default sample ones. */
+  extraEvents?: ReadonlyArray<{
+    board: typeof salesBoard;
+    event: ReturnType<typeof wireEvent>;
+  }>;
 };
 
 export async function installMyCalendarApi(
@@ -437,14 +442,18 @@ export async function installMyCalendarApi(
       const covered = boards.filter((board) => !statuses[board.id]);
       const items = [
         ...events,
+        ...(options.extraEvents ?? []),
         ...(state.created ? [{ board: fleet, event: state.created }] : []),
       ]
-        .filter(
-          (entry) =>
+        .filter((entry) => {
+          const startDay = entry.event.start_at.slice(0, 10);
+          const endDay = entry.event.end_at.slice(0, 10);
+          return (
             covered.some((board) => board.id === entry.board.id) &&
-            entry.event.start_at.slice(0, 10) >= start &&
-            entry.event.start_at.slice(0, 10) <= end,
-        )
+            startDay <= end &&
+            endDay >= start
+          );
+        })
         .map(occurrence);
       const page = items.slice(offset, offset + limit);
       return route.fulfill({

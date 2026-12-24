@@ -40,12 +40,17 @@ import {
   type CalendarSource,
 } from "../adapters/board-calendar-sources-api";
 import type { DueCard } from "../adapters/board-due-cards-api";
+import { readCardSheet } from "../adapters/board-card-sheet-api";
 import {
   kanbanKeys,
   kanbanLabelsOptions,
   kanbanStagesOptions,
 } from "../adapters/board-kanban-queries";
-import type { CardSheet, KanbanCard } from "../adapters/board-kanban-schemas";
+import {
+  uuid,
+  type CardSheet,
+  type KanbanCard,
+} from "../adapters/board-kanban-schemas";
 import type { WorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import {
   getMyBoardAccess,
@@ -116,7 +121,7 @@ import {
   BoardEventLifecycleDialog,
   BoardEventPurgeDialog,
 } from "./board-event-lifecycle-dialogs";
-import { upcomingGroups } from "../domain/calendar-items";
+import { laterUpcomingGroups } from "../domain/calendar-items";
 import { listNumberText, listTotalText } from "@/lib/list-pagination";
 
 export function canEditBoardEvent(
@@ -140,6 +145,8 @@ export type BoardCalendarParams = {
   show?: CalendarShow | null;
   event?: string | null;
   card?: string | null;
+  /** My calendar's card twin: the card's board, so a reload can read it. */
+  board?: string | null;
 };
 
 /**
@@ -556,7 +563,20 @@ export function ServerBackedBoardCalendar({
   const selectedCard = selectedCardId
     ? (data.calendarCards.find((card) => card.id === selectedCardId) ?? null)
     : null;
-  const assigneeId = selectedCard?.assigneeId ?? null;
+  // An off-window card still gives its loaded sheet assignee to the people map;
+  // an open removal also follows the loaded card as it changes.
+  const cardReadId = selectedCardId ?? removingCardId;
+  const cardRead = useQuery({
+    queryKey: kanbanKeys.card(boardId, cardReadId ?? ""),
+    queryFn: ({ signal }) => readCardSheet(boardId, cardReadId ?? "", signal),
+    enabled:
+      cardReadId !== null &&
+      uuid.safeParse(cardReadId).success &&
+      (selectedCard === null || removingCardId !== null),
+    staleTime: 0,
+  });
+  const assigneeId =
+    selectedCard?.assigneeId ?? cardRead.data?.card.assigneeId ?? null;
   const viewer =
     identityQuery.data && identityQuery.data.role
       ? { id: identityQuery.data.id, role: identityQuery.data.role }
@@ -581,14 +601,28 @@ export function ServerBackedBoardCalendar({
   const cardStages = stagesRead.data ?? [];
   const cardLabels = labelsRead.data ?? [];
   const cardLabelMap = new Map(cardLabels.map((label) => [label.id, label]));
-  const removingCard =
+  const cachedRemovingCard =
     removingCardId !== null
-      ? (data.calendarCards.find((card) => card.id === removingCardId) ??
+      ? (cardRead.data?.card ??
         queryClient.getQueryData<CardSheet>(
           kanbanKeys.card(boardId, removingCardId),
         )?.card ??
         null)
       : null;
+  const removingCard =
+    removingCardId !== null
+      ? (data.calendarCards.find((card) => card.id === removingCardId) ??
+        (cachedRemovingCard &&
+        cachedRemovingCard.archivedAt === null &&
+        cachedRemovingCard.inCalendar
+          ? cachedRemovingCard
+          : null))
+      : null;
+  useEffect(() => {
+    if (removingCardId === null || removingCard !== null) return;
+    setRemovingCardId(null);
+    if (selectedCardId === removingCardId) onParams({ card: null });
+  }, [removingCardId, removingCard, selectedCardId, onParams]);
   const requestCardArchive = (card: KanbanCard) => {
     if (cardTabs(card).length > 1) setRemovingCardId(card.id);
     else void cardCommands.archive(card, cardName(card));
@@ -636,10 +670,21 @@ export function ServerBackedBoardCalendar({
               queryKey: kanbanKeys.stages(boardId),
             });
           }
-        } else if (invalidatesRecords(event.entity))
+        } else if (invalidatesRecords(event.entity)) {
           void queryClient.invalidateQueries({
             queryKey: boardCalendarKeys.sourceRecords,
           });
+          // A record title change shows on synced and due record cards too.
+          void queryClient.invalidateQueries({
+            queryKey: ["boards", "calendar", "due-cards", boardId],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["boards", "calendar", "calendar-cards", boardId],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: kanbanKeys.board(boardId),
+          });
+        }
       }),
     [boardId, queryClient],
   );
@@ -725,11 +770,9 @@ export function ServerBackedBoardCalendar({
       return;
     }
     if (item.kind === "event") {
-      const card = data.calendarCards.find(
-        (entry) => entry.id === target.cardId,
-      );
-      if (card && !card.record?.locked)
-        onParams({ event: null, card: card.id });
+      // The item carries its own id and locked mark, so a later window opens too.
+      if (target.kind !== "card" || target.locked) return;
+      onParams({ event: null, card: target.cardId });
       return;
     }
     const card = data.dueCards.find((entry) => entry.id === target.cardId);
@@ -1275,7 +1318,7 @@ function LaterWindow({
       !query ||
       item.title.toLocaleLowerCase().includes(query),
   );
-  if (data.eventsError)
+  if (!data.eventsReady && data.eventsError)
     return (
       <ReadError
         message="Later events could not be loaded."
@@ -1291,12 +1334,22 @@ function LaterWindow({
       </div>
     );
   return (
-    <UpcomingGroupList
-      groups={upcomingGroups(items, window.start)}
-      today={today}
-      calendars={calendars}
-      region={region}
-      onOpen={onOpen}
-    />
+    <>
+      {data.eventsError ? (
+        <ReadError
+          message={data.eventsError}
+          reference={data.eventsReference}
+          className="m-3"
+          onRetry={() => data.retry(boardEventsCalendarId(boardId))}
+        />
+      ) : null}
+      <UpcomingGroupList
+        groups={laterUpcomingGroups(items, window.start)}
+        today={today}
+        calendars={calendars}
+        region={region}
+        onOpen={onOpen}
+      />
+    </>
   );
 }

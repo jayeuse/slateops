@@ -30,7 +30,13 @@ export type CalendarItem = {
   target:
     | { kind: "event"; eventId: string; occurrenceDate: string }
     | { kind: "record"; moduleId: string; recordId: string }
-    | { kind: "card"; cardId: string };
+    | {
+        kind: "card";
+        cardId: string;
+        /** A synced calendar card's board and locked mark; a due card has neither. */
+        boardId?: string;
+        locked?: boolean;
+      };
 };
 
 /**
@@ -237,7 +243,12 @@ export function calendarCardItems(
         location: "",
         repeat: "none",
         authorId: null,
-        target: { kind: "card", cardId: card.id },
+        target: {
+          kind: "card",
+          cardId: card.id,
+          boardId: card.boardId,
+          locked: card.record?.locked === true,
+        },
       },
     ];
   });
@@ -306,6 +317,20 @@ export function upcomingGroups(
   return [...groups.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([date, list]) => ({ date, items: list.sort(compareCalendarItems) }));
+}
+
+/**
+ * A later Upcoming window lists only what starts in it: an item that crossed
+ * the previous window's edge already showed there.
+ */
+export function laterUpcomingGroups(
+  items: readonly CalendarItem[],
+  from: string,
+): { date: string; items: CalendarItem[] }[] {
+  return upcomingGroups(
+    items.filter((item) => item.startDate >= from),
+    from,
+  );
 }
 
 /** The empty month's status (BR43, FN2): the next event, or none. */

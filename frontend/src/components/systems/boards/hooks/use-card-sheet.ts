@@ -73,6 +73,7 @@ export function useCardSheet({
   const client = useQueryClient();
   // A malformed id is unavailable at once: no read, no Retry (BF-6).
   const locked =
+    boardId === "" ||
     listed?.record?.locked === true ||
     (cardId !== null && !uuid.safeParse(cardId).success);
   const key = kanbanKeys.card(boardId, cardId ?? "");

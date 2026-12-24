@@ -284,6 +284,8 @@ export function BoardGanttCreateDialog({
                 type="date"
                 value={start}
                 disabled={pending}
+                aria-describedby={datesInvalid ? dateNote : undefined}
+                aria-invalid={datesInvalid || undefined}
                 onChange={(event) => setStart(event.currentTarget.value)}
               />
             </div>

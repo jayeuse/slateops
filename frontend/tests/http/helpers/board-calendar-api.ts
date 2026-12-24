@@ -227,6 +227,8 @@ export type CalendarApiOptions = {
   cards?: CalendarWireCard[];
   /** Synced cards (`in_calendar: true`) added when `cards` is not provided. */
   calendarCards?: CalendarWireCard[];
+  /** Fails this many synced-card reads before succeeding (a Retry). */
+  calendarCardFailures?: number;
 };
 
 export async function installCalendarApi(
@@ -266,6 +268,7 @@ export async function installCalendarApi(
     eventListReads: [] as string[],
     limitRefusal: false,
     stageReads: 0,
+    calendarCardFailures: options.calendarCardFailures ?? 0,
     cards: options.cards ?? defaultCards,
   };
   const board = wireBoard({
@@ -494,6 +497,10 @@ export async function installCalendarApi(
     if (path === `${prefix}/cards`) {
       state.cardReads.push(url.search);
       const tab = url.searchParams.get("tab");
+      if (tab === "calendar" && state.calendarCardFailures > 0) {
+        state.calendarCardFailures -= 1;
+        return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+      }
       const excludeInCalendar =
         url.searchParams.get("exclude_in_calendar") === "true";
       const from =

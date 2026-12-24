@@ -280,6 +280,8 @@ export function KanbanComposer({
               type="date"
               value={start}
               disabled={pending}
+              aria-describedby={datesInvalid ? dateNoteId : undefined}
+              aria-invalid={datesInvalid || undefined}
               onChange={(event) => setStart(event.currentTarget.value)}
             />
           </div>
@@ -552,6 +554,8 @@ function RecordDates({
         id={`${id}-${label}`}
         value={value ?? ""}
         disabled={pending}
+        aria-describedby={invalid ? invalidId : undefined}
+        aria-invalid={invalid || undefined}
         onChange={(event) => onChange(event.currentTarget.value || null)}
       >
         <NativeSelectOption value="">None</NativeSelectOption>
@@ -613,6 +617,8 @@ function RecordDates({
               type="date"
               value={manualStart}
               disabled={pending}
+              aria-describedby={invalid ? invalidId : undefined}
+              aria-invalid={invalid || undefined}
               onChange={(event) => setManualStart(event.currentTarget.value)}
             />
           </div>
@@ -628,6 +634,8 @@ function RecordDates({
               type="date"
               value={manualDue}
               disabled={pending}
+              aria-describedby={invalid ? invalidId : undefined}
+              aria-invalid={invalid || undefined}
               onChange={(event) => setManualDue(event.currentTarget.value)}
             />
           </div>

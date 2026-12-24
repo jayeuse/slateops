@@ -36,12 +36,17 @@ import {
   type CalendarSource,
 } from "../adapters/board-calendar-sources-api";
 import type { MyDueCard } from "../adapters/board-due-cards-api";
+import { readCardSheet } from "../adapters/board-card-sheet-api";
 import {
   kanbanKeys,
   kanbanLabelsOptions,
   kanbanStagesOptions,
 } from "../adapters/board-kanban-queries";
-import type { CardSheet, KanbanCard } from "../adapters/board-kanban-schemas";
+import {
+  uuid,
+  type CardSheet,
+  type KanbanCard,
+} from "../adapters/board-kanban-schemas";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import type { WorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import { parseCalendarShow, type CalendarShow } from "../domain/calendar-dates";
@@ -155,6 +160,7 @@ export function ServerBackedMyCalendar({
   onRetryWorkspaceDate,
   selectedEventId = null,
   selectedCardId = null,
+  selectedCardBoardId = null,
   view: requestedView = null,
   show: requestedShow = null,
   onParams,
@@ -172,6 +178,8 @@ export function ServerBackedMyCalendar({
   onRetryWorkspaceDate: () => void;
   selectedEventId?: string | null;
   selectedCardId?: string | null;
+  /** The card's board in the address, so a reload or Back can read the card. */
+  selectedCardBoardId?: string | null;
   view?: string | null;
   show?: string | null;
   onParams: (params: BoardCalendarParams) => void;
@@ -250,11 +258,19 @@ export function ServerBackedMyCalendar({
   const selectedCard = selectedCardId
     ? (data.calendarCards.find((card) => card.id === selectedCardId) ?? null)
     : null;
+  const urlCardBoardId =
+    selectedCardBoardId && uuid.safeParse(selectedCardBoardId).success
+      ? selectedCardBoardId
+      : null;
   const sheetCardBoardId = selectedCardId
-    ? (selectedCard?.board.id ?? cardBoards[selectedCardId] ?? "")
+    ? (selectedCard?.board.id ??
+      urlCardBoardId ??
+      cardBoards[selectedCardId] ??
+      "")
     : removingCardId
       ? (data.calendarCards.find((card) => card.id === removingCardId)?.board
           .id ??
+        urlCardBoardId ??
         cardBoards[removingCardId] ??
         "")
       : "";
@@ -287,7 +303,22 @@ export function ServerBackedMyCalendar({
     ...kanbanLabelsOptions(sheetCardBoardId),
     enabled: cardSheetOpen,
   });
-  const cardAssigneeId = selectedCard?.assigneeId ?? null;
+  // An off-window card still gives its loaded sheet assignee to the people map;
+  // an open removal also follows the loaded card as it changes.
+  const cardReadId = selectedCardId ?? removingCardId;
+  const cardRead = useQuery({
+    queryKey: kanbanKeys.card(sheetCardBoardId, cardReadId ?? ""),
+    queryFn: ({ signal }) =>
+      readCardSheet(sheetCardBoardId, cardReadId ?? "", signal),
+    enabled:
+      sheetCardBoardId !== "" &&
+      cardReadId !== null &&
+      uuid.safeParse(cardReadId).success &&
+      (selectedCard === null || removingCardId !== null),
+    staleTime: 0,
+  });
+  const cardAssigneeId =
+    selectedCard?.assigneeId ?? cardRead.data?.card.assigneeId ?? null;
   const viewer =
     identityQuery.data && identityQuery.data.role
       ? { id: identityQuery.data.id, role: identityQuery.data.role }
@@ -312,15 +343,30 @@ export function ServerBackedMyCalendar({
   const cardStages = cardStagesRead.data ?? [];
   const cardLabels = cardLabelsRead.data ?? [];
   const cardLabelMap = new Map(cardLabels.map((label) => [label.id, label]));
+  const cachedRemovingCard =
+    removingCardId !== null && sheetCardBoardId !== ""
+      ? (cardRead.data?.card ??
+        queryClient.getQueryData<CardSheet>(
+          kanbanKeys.card(sheetCardBoardId, removingCardId),
+        )?.card ??
+        null)
+      : null;
   const removingCard =
     removingCardId !== null
       ? (data.calendarCards.find((card) => card.id === removingCardId) ??
-        (sheetCardBoardId
-          ? (queryClient.getQueryData<CardSheet>(
-              kanbanKeys.card(sheetCardBoardId, removingCardId),
-            )?.card ?? null)
+        (cachedRemovingCard &&
+        cachedRemovingCard.archivedAt === null &&
+        cachedRemovingCard.inCalendar
+          ? cachedRemovingCard
           : null))
       : null;
+  const closeCardSheet = () => onParams({ card: null, board: null });
+  useEffect(() => {
+    if (removingCardId === null || removingCard !== null) return;
+    setRemovingCardId(null);
+    if (selectedCardId === removingCardId)
+      onParams({ card: null, board: null });
+  }, [removingCardId, removingCard, selectedCardId, onParams]);
   const requestCardArchive = (card: KanbanCard) => {
     if (cardTabs(card).length > 1) setRemovingCardId(card.id);
     else void cardCommands.archive(card, cardName(card));
@@ -419,6 +465,10 @@ export function ServerBackedMyCalendar({
           myCalendarKeys.calendarCards,
         ])
           void queryClient.invalidateQueries({ queryKey });
+        if (sheetCardBoardId !== "")
+          void queryClient.invalidateQueries({
+            queryKey: kanbanKeys.board(sheetCardBoardId),
+          });
         return;
       }
       if (event.entity === "board_events" || event.entity === "boards") {
@@ -453,12 +503,22 @@ export function ServerBackedMyCalendar({
             queryKey: kanbanKeys.stages(event.boardId),
           });
         }
-      } else if (invalidatesRecords(event.entity))
+      } else if (invalidatesRecords(event.entity)) {
         void queryClient.invalidateQueries({
           queryKey: ["boards", "calendar", "source-records"],
         });
+        // A record title change shows on synced and due record cards too.
+        void queryClient.invalidateQueries({ queryKey: myCalendarKeys.due });
+        void queryClient.invalidateQueries({
+          queryKey: myCalendarKeys.calendarCards,
+        });
+        if (sheetCardBoardId !== "")
+          void queryClient.invalidateQueries({
+            queryKey: kanbanKeys.board(sheetCardBoardId),
+          });
+      }
     });
-  }, [listedIds, queryClient]);
+  }, [listedIds, queryClient, sheetCardBoardId]);
 
   // ---- Calendars: each board, My cards · Due, and the person's sources ----
   const toneOf = (index: number | null): CalendarTone =>
@@ -593,7 +653,7 @@ export function ServerBackedMyCalendar({
         item.calendarId.slice("board:".length),
         item.key,
       );
-      onParams({ card: null, event: target.eventId });
+      onParams({ card: null, board: null, event: target.eventId });
       return;
     }
     if (target.kind === "record") {
@@ -605,17 +665,20 @@ export function ServerBackedMyCalendar({
       return;
     }
     if (item.kind === "event") {
-      const card = data.calendarCards.find(
-        (entry) => entry.id === target.cardId,
+      // The item carries its own id, board and locked mark, so a later window opens too.
+      if (target.kind !== "card" || target.locked) return;
+      const boardId = target.boardId;
+      if (!boardId) return;
+      setCardBoards((current) =>
+        current[target.cardId] === boardId
+          ? current
+          : { ...current, [target.cardId]: boardId },
       );
-      if (card && !card.record?.locked) {
-        setCardBoards((current) =>
-          current[card.id] === card.board.id
-            ? current
-            : { ...current, [card.id]: card.board.id },
-        );
-        onParams({ event: null, card: card.id });
-      }
+      onParams({
+        event: null,
+        card: target.cardId,
+        board: boardId,
+      });
       return;
     }
     const card = data.dueCards.find((entry) => entry.id === target.cardId);
@@ -933,7 +996,7 @@ export function ServerBackedMyCalendar({
           onClose={() => setDueCard(null)}
         />
       ) : null}
-      {region && sheetCardBoardId !== "" ? (
+      {region && (selectedCardId !== null || removingCardId !== null) ? (
         <KanbanCardSheet
           boardId={sheetCardBoardId}
           cardId={selectedCardId}
@@ -952,7 +1015,7 @@ export function ServerBackedMyCalendar({
           }
           onSync={cardCommands.setTabs}
           onArchive={requestCardArchive}
-          onClose={() => onParams({ card: null })}
+          onClose={closeCardSheet}
         />
       ) : null}
       <BoardRemoveItemDialog
@@ -976,7 +1039,7 @@ export function ServerBackedMyCalendar({
               throwOnError: true,
             });
           setRemovingCardId(null);
-          if (selectedCardId === card.id) onParams({ card: null });
+          if (selectedCardId === card.id) closeCardSheet();
         }}
       />
       <BoardEventLifecycleDialog

@@ -1,4 +1,5 @@
 import {
+  authMeBody,
   expect,
   test,
   type Locator,
@@ -7,12 +8,18 @@ import {
   expectAnsweredReference,
 } from "./helpers/test";
 import { installOpenViewEventSource } from "./helpers/openview-event-source";
+import { wirePagination } from "../helpers/pagination";
 import {
   calendarBoardId,
   calendarHref,
   calendarName,
   dueCard,
   installCalendarApi,
+  quoteTitleFieldId,
+  quotesDepartmentId,
+  quotesModuleId,
+  sampleOccurrences,
+  viewerId,
   wireEvent,
   wireOccurrence,
 } from "./helpers/board-calendar-api";
@@ -714,4 +721,469 @@ test("removing a synced card from Calendar only keeps it in other tabs, and a re
     targetCard.in_kanban,
     targetCard.archived_at,
   ]).toEqual([false, true, null]);
+});
+
+test("a synced card in a later Upcoming window opens its sheet, and a locked one opens nothing", async ({
+  page,
+}) => {
+  const laterId = "00000000-0000-4000-8000-000000000c15";
+  const lockedLaterId = "00000000-0000-4000-8000-000000000c16";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCalendarApi(page, {
+    calendarCards: [
+      dueCard(laterId, "2027-01-06", {
+        title: "Plan next year",
+        start_on: "2027-01-05",
+        due_on: "2027-01-06",
+        in_calendar: true,
+      }),
+      dueCard(lockedLaterId, "2027-01-07", {
+        kind: "record",
+        title: null,
+        in_calendar: true,
+        record: { locked: true },
+      }),
+    ],
+  });
+  await page.goto(calendarHref("&view=upcoming"));
+  await page.getByRole("button", { name: "Show later" }).click();
+  const later = page.getByRole("button", { name: /^Plan next year,/ });
+  await expect(later).toBeVisible();
+  await later.click();
+  const sheet = page.getByRole("dialog", { name: "Plan next year" });
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`card=${laterId}`));
+  await sheet.getByRole("button", { name: "Close card" }).click();
+  await expect(sheet).toHaveCount(0);
+  const locked = page.getByRole("button", {
+    name: /^No access to this record,/,
+  });
+  await expect(locked).toBeVisible();
+  await locked.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("when synced cards fail to load, the board Calendar shows its events with the error and Retry", async ({
+  page,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000c17";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCalendarApi(page, {
+    calendarCardFailures: 1,
+    calendarCards: [
+      dueCard(syncedId, "2026-11-19", {
+        title: "Harbor launch",
+        in_calendar: true,
+      }),
+    ],
+  });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  await expect(
+    month.getByRole("button", {
+      name: `Customer account review, ${calendarName}, Mon, Nov 16, 9am`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Synced cards could not be loaded. Try again."),
+  ).toBeVisible();
+  await expect(
+    month.getByRole("button", { name: /^Harbor launch,/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    month.getByRole("button", {
+      name: `Harbor launch, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Synced cards could not be loaded. Try again."),
+  ).toHaveCount(0);
+});
+
+test("a multi-day event and synced card that cross the 42-day edge show once after Show later", async ({
+  page,
+}) => {
+  const crossingCardId = "00000000-0000-4000-8000-000000000c18";
+  const markerId = "00000000-0000-4000-8000-000000000c19";
+  const crossingEventId = "00000000-0000-4000-8000-000000000b05";
+  const crossing = wireEvent({
+    id: crossingEventId,
+    title: "Year-end shutdown",
+    author: viewerId,
+    allDay: true,
+    start: "2026-12-28",
+    end: "2026-12-31",
+  });
+  const crossingOccurrence = wireOccurrence(
+    crossing,
+    "2026-12-28",
+    "2026-12-28",
+    "2026-12-31",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCalendarApi(page, {
+    occurrences: (window) => [
+      ...sampleOccurrences().filter(
+        (item) =>
+          item.date <= window.end &&
+          (item.event.all_day ? item.end : item.date) >= window.start,
+      ),
+      ...(crossingOccurrence.date <= window.end &&
+      crossingOccurrence.end >= window.start
+        ? [crossingOccurrence]
+        : []),
+    ],
+    calendarCards: [
+      dueCard(crossingCardId, "2026-12-31", {
+        title: "Quarter close",
+        start_on: "2026-12-28",
+        due_on: "2026-12-31",
+        in_calendar: true,
+      }),
+      dueCard(markerId, "2027-01-10", {
+        title: "Later marker",
+        start_on: "2027-01-10",
+        due_on: "2027-01-10",
+        in_calendar: true,
+      }),
+    ],
+  });
+  await page.goto(calendarHref("&view=upcoming"));
+  const crossingEventButton = page.getByRole("button", {
+    name: /^Year-end shutdown,/,
+  });
+  const crossingCardButton = page.getByRole("button", {
+    name: /^Quarter close,/,
+  });
+  await expect(crossingEventButton).toHaveCount(1);
+  await expect(crossingCardButton).toHaveCount(1);
+  await page.getByRole("button", { name: "Show later" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Later marker,/ }),
+  ).toBeVisible();
+  await expect(crossingEventButton).toHaveCount(1);
+  await expect(crossingCardButton).toHaveCount(1);
+});
+
+test("the removal dialog closes when another person archives the card or takes it out of Calendar", async ({
+  page,
+}) => {
+  const archiveId = "00000000-0000-4000-8000-000000000c1a";
+  const removeId = "00000000-0000-4000-8000-000000000c1b";
+  const cards = [
+    dueCard(archiveId, "2026-11-19", {
+      title: "Archive live",
+      start_on: "2026-11-19",
+      due_on: "2026-11-19",
+      in_kanban: true,
+      in_gantt: false,
+      in_calendar: true,
+    }),
+    dueCard(removeId, "2026-11-19", {
+      title: "Remove live",
+      start_on: "2026-11-19",
+      due_on: "2026-11-19",
+      in_kanban: true,
+      in_gantt: false,
+      in_calendar: true,
+    }),
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installCalendarApi(page, { cards });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const sendCards = () =>
+    page.evaluate(
+      (boardId) =>
+        (
+          window as unknown as {
+            __sendOpenViewEvent: (type: string, data: string) => void;
+          }
+        ).__sendOpenViewEvent(
+          "invalidate",
+          JSON.stringify({ entity: "board_cards", board_id: boardId }),
+        ),
+      calendarBoardId,
+    );
+
+  await month
+    .getByRole("button", {
+      name: `Archive live, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    })
+    .click();
+  const archiveSheet = page.getByRole("dialog", { name: "Archive live" });
+  await expect(archiveSheet).toBeVisible();
+  await archiveSheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  await expect(
+    page.getByRole("alertdialog", {
+      name: "Remove from Calendar, or delete everywhere?",
+    }),
+  ).toBeVisible();
+  cards[0].archived_at = "2026-10-01T00:00:00Z";
+  await sendCards();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(archiveSheet).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
+
+  await month
+    .getByRole("button", {
+      name: `Remove live, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    })
+    .click();
+  const removeSheet = page.getByRole("dialog", { name: "Remove live" });
+  await expect(removeSheet).toBeVisible();
+  await removeSheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  await expect(
+    page.getByRole("alertdialog", {
+      name: "Remove from Calendar, or delete everywhere?",
+    }),
+  ).toBeVisible();
+  cards[1].in_calendar = false;
+  await sendCards();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(removeSheet).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
+});
+
+test("a changed record title refreshes synced and due record cards on the board Calendar", async ({
+  page,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000c1c";
+  const dueId = "00000000-0000-4000-8000-000000000c1d";
+  const recordId = "00000000-0000-4000-8000-000000000d41";
+  const record = (title: string) => ({
+    locked: false,
+    record_id: recordId,
+    module_id: quotesModuleId,
+    module_name: "Quotes",
+    title,
+    fields: [],
+    status: null,
+  });
+  const synced = dueCard(syncedId, "2026-11-19", {
+    kind: "record",
+    title: null,
+    start_on: "2026-11-19",
+    due_on: "2026-11-19",
+    in_calendar: true,
+    record: record("Old synced"),
+  });
+  const due = dueCard(dueId, "2026-11-20", {
+    kind: "record",
+    title: null,
+    record: record("Old due"),
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installCalendarApi(page, { cards: [synced, due] });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  await expect(
+    month.getByRole("button", {
+      name: `Old synced, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    month.getByRole("button", {
+      name: "Due: Old due, Cards · Due, Fri, Nov 20, due",
+      exact: true,
+    }),
+  ).toBeVisible();
+  (synced.record as { title: string }).title = "New synced";
+  (due.record as { title: string }).title = "New due";
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __sendOpenViewEvent: (type: string, data: string) => void;
+      }
+    ).__sendOpenViewEvent("invalidate", JSON.stringify({ entity: "records" })),
+  );
+  await expect(
+    month.getByRole("button", {
+      name: `New synced, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    month.getByRole("button", {
+      name: "Due: New due, Cards · Due, Fri, Nov 20, due",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("editing a record's title from its card sheet refreshes the synced record card", async ({
+  page,
+}) => {
+  const recordId = "00000000-0000-4000-8000-000000000d42";
+  const cardId = "00000000-0000-4000-8000-000000000c1e";
+  const card = dueCard(cardId, "2026-11-19", {
+    kind: "record",
+    title: null,
+    start_on: "2026-11-19",
+    due_on: "2026-11-19",
+    in_calendar: true,
+    record: {
+      locked: false,
+      record_id: recordId,
+      module_id: quotesModuleId,
+      module_name: "Quotes",
+      title: "Old quote",
+      fields: [],
+      status: null,
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installCalendarApi(page, { cards: [card] });
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: authMeBody({
+        id: viewerId,
+        role: "member",
+        access: [
+          {
+            department_id: quotesDepartmentId,
+            module_id: quotesModuleId,
+            level: "write",
+          },
+        ],
+      }),
+    }),
+  );
+  let recordTitle = "Old quote";
+  const recordWire = () => ({
+    id: recordId,
+    module_id: quotesModuleId,
+    data: { [quoteTitleFieldId]: recordTitle },
+    calculated: {},
+    display_values: {},
+    guard_warnings: [],
+    created_at: "2026-10-01T00:00:00Z",
+    updated_at: "2026-10-01T00:00:00Z",
+    deleted_at: null,
+    is_deleted: false,
+    performed_by: null,
+  });
+  await page.route(`**/api/records/${recordId}`, (route) => {
+    if (route.request().method() === "PATCH") {
+      const body = route.request().postDataJSON() as {
+        data: Record<string, unknown>;
+      };
+      recordTitle = String(body.data[quoteTitleFieldId] ?? recordTitle);
+      const stored = api.cards[0];
+      if (stored.record && typeof stored.record === "object")
+        (stored.record as { title?: string }).title = recordTitle;
+    }
+    return route.fulfill({ json: recordWire() });
+  });
+  const field = {
+    id: quoteTitleFieldId,
+    module_id: quotesModuleId,
+    name: "Quote",
+    type: "text",
+    required: false,
+    position: 0,
+    config: {},
+  };
+  await page.route(
+    `**/api/views/data-sources/${quotesModuleId}/fields**`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [field],
+          pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/views/data-sources",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: quotesModuleId,
+              name: "Quotes",
+              department_id: quotesDepartmentId,
+              title_field_id: quoteTitleFieldId,
+            },
+          ],
+          pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
+        },
+      }),
+  );
+  await page.goto(calendarHref());
+  await page
+    .getByRole("region", { name: "November 2026 calendar" })
+    .getByRole("button", {
+      name: `Old quote, ${calendarName}, Thu, Nov 19, all day`,
+      exact: true,
+    })
+    .click();
+  const sheet = page.getByRole("dialog");
+  await expect(page.getByRole("dialog", { name: "Old quote" })).toBeVisible();
+  await sheet.getByRole("tab", { name: "Details" }).click();
+  await sheet.getByRole("button", { name: "Edit record" }).click();
+  await sheet
+    .getByRole("textbox", { name: "Quote", exact: true })
+    .fill("Revised quote");
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Edit record" }),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: "Close card" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "November 2026 calendar" })
+      .getByRole("button", {
+        name: `Revised quote, ${calendarName}, Thu, Nov 19, all day`,
+        exact: true,
+      }),
+  ).toBeVisible();
+});
+
+test("an off-window card opened by its link shows its loaded assignee", async ({
+  page,
+}) => {
+  const cardId = "00000000-0000-4000-8000-000000000c1f";
+  const personId = "00000000-0000-4000-8000-000000000a1f";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCalendarApi(page, {
+    level: "read",
+    cards: [
+      dueCard(cardId, "2027-01-05", {
+        title: "Far card",
+        start_on: null,
+        due_on: "2027-01-05",
+        assignee_id: personId,
+        in_calendar: true,
+      }),
+    ],
+  });
+  await page.route(`**/api/users/${personId}/card`, (route) =>
+    route.fulfill({
+      json: {
+        display_name: "Mara Cruz",
+        job_title: null,
+        avatar_url: null,
+        email: null,
+        phone: null,
+        bio: null,
+      },
+    }),
+  );
+  await page.goto(calendarHref(`&card=${cardId}`));
+  const sheet = page.getByRole("dialog", { name: "Far card" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Mara Cruz", { exact: true })).toBeVisible();
 });

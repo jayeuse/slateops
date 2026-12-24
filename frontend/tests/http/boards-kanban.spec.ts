@@ -942,3 +942,31 @@ test("stages keep a readable width, and Add a card follows the last card", async
   expect(add!.y - (last!.y + last!.height)).toBeGreaterThanOrEqual(0);
   expect(add!.y - (last!.y + last!.height)).toBeLessThan(24);
 });
+
+test("a record's date order error links to both date fields", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installKanbanApi(page, { level: "write" });
+  await page.goto(kanbanHref());
+  await stage(page, "Doing")
+    .getByRole("button", { name: "Add a card" })
+    .click();
+  await page.getByRole("button", { name: "Find a record" }).click();
+  await page.getByRole("searchbox", { name: "Find a record" }).fill("Q-241");
+  await page.getByRole("button", { name: "Q-24112, Quotes" }).click();
+  const start = page.getByRole("combobox", { name: "Start" });
+  const due = page.getByRole("combobox", { name: "Due" });
+  await start.selectOption(recordIds.validUntil);
+  await due.selectOption(recordIds.validFrom);
+  const message = page.getByRole("alert").filter({
+    hasText: "The start must not be after the due date.",
+  });
+  await expect(message).toBeVisible();
+  const describedBy = await message.getAttribute("id");
+  expect(describedBy).not.toBeNull();
+  for (const field of [start, due]) {
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAttribute("aria-describedby", describedBy!);
+  }
+});

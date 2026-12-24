@@ -10,11 +10,13 @@ import {
   myDueCard,
   ordersModuleId,
   ordersSourceId,
+  otherAuthorId,
   reviewEventId,
   salesBoard,
   salesBoardId,
   salesDepartmentId,
   townHallEventId,
+  wireEvent,
 } from "./helpers/my-calendar-api";
 
 // docs/specs/boards-relayout.md P3b: My calendar across every board the
@@ -489,4 +491,315 @@ test("editing a synced card on My calendar updates a second browser live", async
   } finally {
     await otherContext.close();
   }
+});
+
+test("a synced card in a later Upcoming window opens its sheet, keeps its board in the address, and survives a reload", async ({
+  page,
+}) => {
+  const laterId = "00000000-0000-4000-8000-000000000f31";
+  const lockedLaterId = "00000000-0000-4000-8000-000000000f32";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installMyCalendarApi(page, {
+    calendarCards: [
+      myDueCard(salesBoard, laterId, {
+        title: "Plan next year",
+        start_on: "2027-01-05",
+        due_on: "2027-01-06",
+        in_calendar: true,
+      }),
+      myDueCard(fleetBoard, lockedLaterId, {
+        kind: "record",
+        title: null,
+        due_on: "2027-01-07",
+        in_calendar: true,
+        record: { locked: true },
+      }),
+    ],
+  });
+  await page.goto(myCalendarHref("&view=upcoming"));
+  await page.getByRole("button", { name: "Show later" }).click();
+  const later = page.getByRole("button", { name: /^Plan next year,/ });
+  await expect(later).toBeVisible();
+  await later.click();
+  const sheet = page.getByRole("dialog", { name: "Plan next year" });
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`board=${salesBoardId}`));
+  await expect(page).toHaveURL(new RegExp(`card=${laterId}`));
+  await page.reload();
+  await expect(
+    page.getByRole("dialog", { name: "Plan next year" }),
+  ).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close card" })
+    .click();
+  await expect(page).not.toHaveURL(/card=/);
+  await expect(page).not.toHaveURL(/board=/);
+  await page.getByRole("button", { name: "Show later" }).click();
+  const locked = page.getByRole("button", {
+    name: /^No access to this record,/,
+  });
+  await expect(locked).toBeVisible();
+  await locked.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a missing or unreadable card on My calendar shows the not available sheet, and closing clears the card address", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installMyCalendarApi(page);
+  await page.goto(myCalendarHref("&card=00000000-0000-4000-8000-00000000dead"));
+  let sheet = page.getByRole("dialog", {
+    name: "This card is not available.",
+  });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText(
+    "It may have been removed, or you may not have access.",
+  );
+  await sheet.getByRole("button", { name: "Close card" }).click();
+  await expect(page).not.toHaveURL(/card=/);
+
+  await page.goto(
+    myCalendarHref(
+      `&board=${salesBoardId}&card=00000000-0000-4000-8000-00000000beef`,
+    ),
+  );
+  sheet = page.getByRole("dialog", {
+    name: "This card is not available.",
+  });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Close card" }).click();
+  await expect(page).not.toHaveURL(/card=/);
+  await expect(page).not.toHaveURL(/board=/);
+});
+
+test("a multi-day event and synced card that cross the 42-day edge show once after Show later on My calendar", async ({
+  page,
+}) => {
+  const crossingCardId = "00000000-0000-4000-8000-000000000f33";
+  const markerId = "00000000-0000-4000-8000-000000000f34";
+  const crossingEventId = "00000000-0000-4000-8000-000000000f0e";
+  const crossing = wireEvent(salesBoard, {
+    id: crossingEventId,
+    title: "Year-end shutdown",
+    author: otherAuthorId,
+    start: "2026-12-28T22:00:00Z",
+    end: "2026-12-31T02:00:00Z",
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installMyCalendarApi(page, {
+    extraEvents: [{ board: salesBoard, event: crossing }],
+    calendarCards: [
+      myDueCard(salesBoard, crossingCardId, {
+        title: "Quarter close",
+        start_on: "2026-12-28",
+        due_on: "2026-12-31",
+        in_calendar: true,
+      }),
+      myDueCard(salesBoard, markerId, {
+        title: "Later marker",
+        start_on: "2027-01-10",
+        due_on: "2027-01-10",
+        in_calendar: true,
+      }),
+    ],
+  });
+  await page.goto(myCalendarHref("&view=upcoming"));
+  const crossingEventButton = page.getByRole("button", {
+    name: /^Year-end shutdown,/,
+  });
+  const crossingCardButton = page.getByRole("button", {
+    name: /^Quarter close,/,
+  });
+  await expect(crossingEventButton).toHaveCount(1);
+  await expect(crossingCardButton).toHaveCount(1);
+  await page.getByRole("button", { name: "Show later" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Later marker,/ }),
+  ).toBeVisible();
+  await expect(crossingEventButton).toHaveCount(1);
+  await expect(crossingCardButton).toHaveCount(1);
+});
+
+test("the removal dialog closes on My calendar when another person archives the card or takes it out of Calendar", async ({
+  page,
+}) => {
+  const archiveId = "00000000-0000-4000-8000-000000000f35";
+  const removeId = "00000000-0000-4000-8000-000000000f36";
+  const cards = [
+    myDueCard(salesBoard, archiveId, {
+      title: "Archive live",
+      start_on: "2026-11-19",
+      due_on: "2026-11-19",
+      in_kanban: true,
+      in_gantt: false,
+      in_calendar: true,
+    }),
+    myDueCard(salesBoard, removeId, {
+      title: "Remove live",
+      start_on: "2026-11-19",
+      due_on: "2026-11-19",
+      in_kanban: true,
+      in_gantt: false,
+      in_calendar: true,
+    }),
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installMyCalendarApi(page, { cards });
+  await page.goto(myCalendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const sendCards = () =>
+    page.evaluate(
+      (boardId) =>
+        (
+          window as unknown as {
+            __sendOpenViewEvent: (type: string, data: string) => void;
+          }
+        ).__sendOpenViewEvent(
+          "invalidate",
+          JSON.stringify({ entity: "board_cards", board_id: boardId }),
+        ),
+      salesBoardId,
+    );
+
+  await month
+    .getByRole("button", {
+      name: "Archive live, Sales, Thu, Nov 19, all day",
+      exact: true,
+    })
+    .click();
+  const archiveSheet = page.getByRole("dialog", { name: "Archive live" });
+  await expect(archiveSheet).toBeVisible();
+  await archiveSheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  await expect(
+    page.getByRole("alertdialog", {
+      name: "Remove from Calendar, or delete everywhere?",
+    }),
+  ).toBeVisible();
+  cards[0].archived_at = "2026-10-01T00:00:00Z";
+  await sendCards();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(archiveSheet).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
+
+  await month
+    .getByRole("button", {
+      name: "Remove live, Sales, Thu, Nov 19, all day",
+      exact: true,
+    })
+    .click();
+  const removeSheet = page.getByRole("dialog", { name: "Remove live" });
+  await expect(removeSheet).toBeVisible();
+  await removeSheet.getByRole("button", { name: "More card actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove or delete…" }).click();
+  await expect(
+    page.getByRole("alertdialog", {
+      name: "Remove from Calendar, or delete everywhere?",
+    }),
+  ).toBeVisible();
+  cards[1].in_calendar = false;
+  await sendCards();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(removeSheet).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
+});
+
+test("a changed record title refreshes synced and due record cards on My calendar", async ({
+  page,
+}) => {
+  const syncedId = "00000000-0000-4000-8000-000000000f37";
+  const dueId = "00000000-0000-4000-8000-000000000f38";
+  const recordId = "00000000-0000-4000-8000-000000000f10";
+  const record = (title: string) => ({
+    locked: false,
+    record_id: recordId,
+    module_id: ordersModuleId,
+    module_name: "Sales Orders",
+    title,
+    fields: [],
+    status: null,
+  });
+  const synced = myDueCard(salesBoard, syncedId, {
+    kind: "record",
+    title: null,
+    start_on: "2026-11-19",
+    due_on: "2026-11-19",
+    in_calendar: true,
+    record: record("Old synced"),
+  });
+  const due = myDueCard(salesBoard, dueId, {
+    kind: "record",
+    title: null,
+    due_on: "2026-11-20",
+    record: record("Old due"),
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installMyCalendarApi(page, { cards: [synced, due] });
+  await page.goto(myCalendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  await expect(
+    month.getByRole("button", {
+      name: "Old synced, Sales, Thu, Nov 19, all day",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    month.getByRole("button", {
+      name: "Due: Old due, Sales, Fri, Nov 20, due",
+      exact: true,
+    }),
+  ).toBeVisible();
+  (synced.record as { title: string }).title = "New synced";
+  (due.record as { title: string }).title = "New due";
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __sendOpenViewEvent: (type: string, data: string) => void;
+      }
+    ).__sendOpenViewEvent("invalidate", JSON.stringify({ entity: "records" })),
+  );
+  await expect(
+    month.getByRole("button", {
+      name: "New synced, Sales, Thu, Nov 19, all day",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    month.getByRole("button", {
+      name: "Due: New due, Sales, Fri, Nov 20, due",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("a resync refreshes an open card sheet on My calendar", async ({
+  page,
+}) => {
+  const cardId = "00000000-0000-4000-8000-000000000f39";
+  const card = myDueCard(salesBoard, cardId, {
+    title: "Renew contract",
+    due_on: "2026-11-19",
+    in_calendar: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  await installMyCalendarApi(page, { cards: [card] });
+  await page.goto(myCalendarHref(`&card=${cardId}`));
+  const sheet = page.getByRole("dialog", { name: "Renew contract" });
+  await expect(sheet).toBeVisible();
+  const title = sheet.getByRole("textbox", { name: "Card title" });
+  await expect(title).toHaveValue("Renew contract");
+  card.title = "Renew contract again";
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __sendOpenViewEvent: (type: string, data: string) => void;
+      }
+    ).__sendOpenViewEvent("resync", "{}"),
+  );
+  await expect(title).toHaveValue("Renew contract again");
 });

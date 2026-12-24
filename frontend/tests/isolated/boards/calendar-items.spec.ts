@@ -7,6 +7,7 @@ import {
   compactTime,
   dueCardItems,
   filterCalendarItems,
+  laterUpcomingGroups,
   occurrenceItems,
   recordItems,
   upcomingGroups,
@@ -349,7 +350,7 @@ test("synced calendar cards render once as all-day board items and hide locked r
       "2026-11-02",
       "2026-11-04",
       null,
-      { kind: "card", cardId: "c-span" },
+      { kind: "card", cardId: "c-span", boardId, locked: false },
     ],
     [
       "card:c-start",
@@ -359,7 +360,7 @@ test("synced calendar cards render once as all-day board items and hide locked r
       "2026-11-05",
       "2026-11-05",
       null,
-      { kind: "card", cardId: "c-start" },
+      { kind: "card", cardId: "c-start", boardId, locked: false },
     ],
     [
       "card:c-due",
@@ -369,7 +370,7 @@ test("synced calendar cards render once as all-day board items and hide locked r
       "2026-11-06",
       "2026-11-06",
       null,
-      { kind: "card", cardId: "c-due" },
+      { kind: "card", cardId: "c-due", boardId, locked: false },
     ],
     [
       "card:c-locked",
@@ -379,7 +380,7 @@ test("synced calendar cards render once as all-day board items and hide locked r
       "2026-11-07",
       "2026-11-07",
       null,
-      { kind: "card", cardId: "c-locked" },
+      { kind: "card", cardId: "c-locked", boardId, locked: true },
     ],
     [
       "card:c-record",
@@ -389,7 +390,7 @@ test("synced calendar cards render once as all-day board items and hide locked r
       "2026-11-08",
       "2026-11-08",
       null,
-      { kind: "card", cardId: "c-record" },
+      { kind: "card", cardId: "c-record", boardId, locked: false },
     ],
   ]);
 });
@@ -475,6 +476,19 @@ test("Upcoming groups from today by day, all day first, a long event once", () =
     ["2026-11-02", ["expo", "morning", "noon"]],
     ["2026-11-04", ["later"]],
   ]);
+});
+
+test("a later Upcoming window lists only items that start in it", () => {
+  const groups = laterUpcomingGroups(
+    [
+      plain("crossed", { startDate: "2026-11-01", endDate: "2026-11-05" }),
+      plain("starts", { startDate: "2026-11-03", endDate: "2026-11-04" }),
+    ],
+    "2026-11-03",
+  );
+  expect(
+    groups.map(({ date, items }) => [date, items.map((entry) => entry.key)]),
+  ).toEqual([["2026-11-03", ["starts"]]]);
 });
 
 test("the empty month names the next event, or says there is none", () => {

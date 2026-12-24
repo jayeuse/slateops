@@ -272,12 +272,17 @@ export function useBoardCalendarWindow({
   });
   if (dueRead.data) items.push(...dueCardItems(dueRead.data, dueCalendar));
 
+  const eventsFailed = Boolean(state.error || loadMoreError);
+  const eventsComplete =
+    !eventsFailed &&
+    state.status === "ready" &&
+    !state.data?.pagination.hasMore;
   const statuses = new Map<string, CalendarReadStatus>();
   statuses.set(
     eventCalendar,
-    state.error || loadMoreError || calendarCardsRead.isError
+    eventsFailed || calendarCardsRead.isError
       ? "error"
-      : state.status === "ready" && !state.data?.pagination.hasMore
+      : eventsComplete
         ? "ready"
         : "loading",
   );
@@ -309,9 +314,20 @@ export function useBoardCalendarWindow({
   return {
     items,
     nextOccurrence: eventsPage?.nextOccurrence ?? null,
-    eventsReady: statuses.get(eventCalendar) === "ready",
-    eventsError: state.error ?? loadMoreError,
-    eventsReference: state.error ? state.reference : loadMoreReference,
+    eventsReady: eventsComplete,
+    eventsError:
+      state.error ??
+      loadMoreError ??
+      (calendarCardsRead.isError
+        ? "Synced cards could not be loaded. Try again."
+        : null),
+    eventsReference: state.error
+      ? state.reference
+      : loadMoreError
+        ? loadMoreReference
+        : calendarCardsRead.isError
+          ? apiErrorReference(calendarCardsRead.error)
+          : undefined,
     statuses,
     references,
     dueCards: dueRead.data ?? [],
