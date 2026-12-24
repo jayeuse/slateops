@@ -11,7 +11,7 @@ from typing import Annotated, Literal, Self
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
@@ -19,6 +19,7 @@ from app.common.listing.schemas import PaginationMetadata
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.boards.access import visible_board_clause
+from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.event_schemas import MAX_WINDOW_DAYS, OccurrenceBoard
 from app.systems.boards.kanban_models import BoardCard, BoardStage
 from app.systems.boards.kanban_schemas import CardResponse
@@ -79,15 +80,23 @@ def list_my_due_cards(
     statement = (
         select(BoardCard, Board)
         .join(Board, Board.id == BoardCard.board_id)
-        .join(BoardStage, BoardStage.id == BoardCard.stage_id)
+        .outerjoin(BoardStage, BoardStage.id == BoardCard.stage_id)
+        .outerjoin(BoardEvent, BoardEvent.id == BoardCard.event_id)
         .where(
             BoardCard.assignee_id == actor.id,
             BoardCard.due_on >= params.due_from,
             BoardCard.due_on <= params.due_to,
             BoardCard.archived_at.is_(None),
             BoardCard.is_deleted.is_(False),
-            BoardStage.archived_at.is_(None),
-            BoardStage.is_deleted.is_(False),
+            BoardCard.in_calendar.is_(False),
+            or_(BoardCard.kind != "event", BoardEvent.in_calendar.is_(False)),
+            or_(
+                BoardStage.id.is_(None),
+                and_(
+                    BoardStage.archived_at.is_(None),
+                    BoardStage.is_deleted.is_(False),
+                ),
+            ),
             Board.status == BoardStatus.ACTIVE.value,
             Board.is_deleted.is_(False),
             Board.deleted_at.is_(None),

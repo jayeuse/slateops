@@ -42,6 +42,7 @@ from app.systems.boards.kanban_service import (
     check_labels,
     check_revision,
     commit,
+    first_active_stage,
     kanban_error,
     now,
     place,
@@ -93,6 +94,7 @@ def _spec(db: Session, viewer: User) -> ListQuerySpec[CardSort]:
             CardSort.RANK: cast(ColumnElement[Any], BoardCard.rank),
             CardSort.DUE_ON: cast(ColumnElement[Any], BoardCard.due_on),
             CardSort.START_ON: cast(ColumnElement[Any], BoardCard.start_on),
+            CardSort.TITLE: cast(ColumnElement[Any], _searchable(db, viewer)),
             CardSort.CREATED_AT: cast(ColumnElement[Any], BoardCard.created_at),
         },
         default_sort=CardSort.RANK,
@@ -131,6 +133,12 @@ def list_board_cards(
         statement = statement.where(BoardCard.due_on >= params.due_from)
     if params.due_to is not None:
         statement = statement.where(BoardCard.due_on <= params.due_to)
+    if params.tab == "kanban":
+        statement = statement.where(BoardCard.in_kanban.is_(True))
+    elif params.tab == "gantt":
+        statement = statement.where(BoardCard.in_gantt.is_(True))
+    elif params.tab == "calendar":
+        statement = statement.where(BoardCard.in_calendar.is_(True))
     result = execute_standard_list(db, statement, params, _spec(db, actor))
     return CardListResponse(
         items=card_responses(db, actor, result.items), pagination=result.pagination
@@ -148,12 +156,20 @@ def create_board_card(
     response: Response,
 ) -> CardDetail:
     board = write_board(db, actor, board_id, AccessLevel.WRITE)
-    target = active_stage(db, board.id, payload.stage_id)
+    target = None
+    if payload.in_kanban:
+        target = (
+            active_stage(db, board.id, payload.stage_id)
+            if payload.stage_id is not None
+            else first_active_stage(db, board.id)
+        )
     valid_assignee(db, board, payload.assignee_id)
     check_labels(db, board, payload.label_ids)
     item = BoardCard(
         id=uuid7(), org_id=board.org_id, board_id=board.id, kind=payload.kind,
         assignee_id=payload.assignee_id, start_on=payload.start_on, due_on=payload.due_on,
+        in_kanban=payload.in_kanban, in_gantt=payload.in_gantt,
+        in_calendar=payload.in_calendar,
     )
     if isinstance(payload, ObjectiveCreate):
         item.title, item.description = payload.title, payload.description
@@ -168,7 +184,8 @@ def create_board_card(
         if duplicate is not None:
             raise kanban_error("record_card_exists", "The Record already has a card here")
         item.record_id, item.module_id = record.id, record.module_id
-    place(db, item, target.id, payload.position)
+    if target is not None:
+        place(db, item, target.id, payload.position)
     db.add(item)
     db.flush()
     set_labels(db, board, item, payload.label_ids)
@@ -188,7 +205,7 @@ def read_board_card(board_id: UUID, card_id: UUID, actor: Reader, db: Database) 
 def update_board_card(
     board_id: UUID, card_id: UUID, payload: CardPatch, actor: Reader, db: Database
 ) -> CardDetail:
-    """Change fields, move (stage and position) and set dates in one revisioned save."""
+    """Change fields, move (stage and position), tabs and dates in one revisioned save."""
 
     board = write_board(db, actor, board_id, AccessLevel.WRITE)
     item = card(db, board.id, card_id, lock=True)
@@ -198,8 +215,16 @@ def update_board_card(
     changes = payload.model_fields_set - {"revision"}
     if item.kind == "record" and changes & _OBJECTIVE_FIELDS:
         raise kanban_error("record_card_fields", "A record card has no title or description")
-    if changes - _MOVE_FIELDS and is_locked(db, actor, item):
-        raise kanban_error("record_locked", "You can only move or archive this card", 403)
+    if is_locked(db, actor, item):
+        if changes & {"assignee_id", "start_on", "due_on", "label_ids"}:
+            raise kanban_error("record_locked", "You can only move or archive this card", 403)
+        for flag in ("in_kanban", "in_gantt", "in_calendar"):
+            if (
+                flag in changes
+                and getattr(payload, flag) is True
+                and getattr(item, flag) is False
+            ):
+                raise kanban_error("record_locked", "You can only move or archive this card", 403)
     if "assignee_id" in changes:
         valid_assignee(db, board, payload.assignee_id)
     check_labels(db, board, payload.label_ids)
@@ -207,21 +232,67 @@ def update_board_card(
     due_on = payload.due_on if "due_on" in changes else item.due_on
     if start_on is not None and due_on is not None and start_on > due_on:
         raise kanban_error("card_dates_invalid", "The start must not be after the due date", 422)
-    destination = payload.stage_id or item.stage_id
-    if changes & _MOVE_FIELDS and destination != item.stage_id:
-        active_stage(db, board.id, destination)
-    # Every check has passed: change the card.
-    if "assignee_id" in changes:
-        item.assignee_id = payload.assignee_id
-    for key in ("title", "description"):
-        if key in changes:
-            setattr(item, key, getattr(payload, key))
-    item.start_on, item.due_on = start_on, due_on
+    new_in_kanban = (
+        payload.in_kanban is True if "in_kanban" in changes else item.in_kanban
+    )
+    new_in_gantt = payload.in_gantt is True if "in_gantt" in changes else item.in_gantt
+    new_in_calendar = (
+        payload.in_calendar is True if "in_calendar" in changes else item.in_calendar
+    )
+    if not (new_in_kanban or new_in_gantt or new_in_calendar):
+        raise kanban_error(
+            "last_tab", "A card stays in at least one tab. Remove it or delete it instead."
+        )
+    if new_in_calendar and start_on is None and due_on is None:
+        raise kanban_error(
+            "calendar_date_required", "Add a start or due date before syncing to Calendar."
+        )
+    moving = "stage_id" in changes or "position" in changes
+    if not new_in_kanban and moving:
+        wants_stage = "stage_id" in changes and payload.stage_id is not None
+        wants_place = "position" in changes and payload.position is not None
+        if wants_stage or wants_place:
+            raise kanban_error("card_not_in_kanban", "This card is not on Kanban")
+    destination: UUID | None = None
+    was_in_kanban = item.in_kanban
+    if new_in_kanban:
+        if not was_in_kanban:
+            destination = (
+                active_stage(db, board.id, payload.stage_id).id
+                if payload.stage_id is not None
+                else first_active_stage(db, board.id).id
+            )
+        else:
+            destination = payload.stage_id if payload.stage_id is not None else item.stage_id
+            if moving and destination != item.stage_id:
+                if destination is None:
+                    raise kanban_error("stage_unavailable", "The stage is not on this Board")
+                active_stage(db, board.id, destination)
+            if destination is None:
+                raise kanban_error("stage_unavailable", "The stage is not on this Board")
+    # Every check has passed: change the card. Labels are read before any card
+    # field changes, then the fields, tabs, stage and rank change together
+    # without an autoflush until all of them hold their final values.
     changed = bool(changes - {"label_ids"})
     if payload.label_ids is not None:
         changed = set_labels(db, board, item, payload.label_ids) or changed
-    if changes & _MOVE_FIELDS:
-        place(db, item, destination, payload.position)
+    with db.no_autoflush:
+        if "assignee_id" in changes:
+            item.assignee_id = payload.assignee_id
+        for key in ("title", "description"):
+            if key in changes:
+                setattr(item, key, getattr(payload, key))
+        item.start_on, item.due_on = start_on, due_on
+        item.in_kanban = new_in_kanban
+        item.in_gantt = new_in_gantt
+        item.in_calendar = new_in_calendar
+        if new_in_kanban:
+            if not was_in_kanban or moving:
+                assert destination is not None
+                place(db, item, destination, payload.position)
+        else:
+            item.stage_id = None
+            item.rank = None
     if changed:
         item.revision += 1
     commit(db, "card_conflict", "Unable to save the card; reload the Board")
@@ -256,7 +327,15 @@ def restore_board_card(
     check_revision(item, payload.revision, "stale_card_revision")
     if item.archived_at is None:
         raise kanban_error("card_not_archived", "Archive the card before restoring it")
-    destination = active_stage(db, board.id, payload.stage_id or item.stage_id)
+    if payload.stage_id is not None and not item.in_kanban:
+        raise kanban_error(
+            "stage_without_kanban", "Only a card in Kanban takes a stage", 422
+        )
+    destination = None
+    if item.in_kanban:
+        stage_id = payload.stage_id or item.stage_id
+        assert stage_id is not None
+        destination = active_stage(db, board.id, stage_id)
     if item.record_id is not None and db.scalar(
         select(BoardCard.id).where(
             BoardCard.board_id == board.id, BoardCard.record_id == item.record_id,
@@ -265,7 +344,8 @@ def restore_board_card(
     ):
         raise kanban_error("record_card_exists", "The Record already has a card here")
     # Rank first: the card rejoins the unique active ranks only with its new rank.
-    place(db, item, destination.id, None)
+    if destination is not None:
+        place(db, item, destination.id, None)
     item.archived_at = None
     item.revision += 1
     commit(db, "card_conflict", "Unable to restore the card; reload the Board")

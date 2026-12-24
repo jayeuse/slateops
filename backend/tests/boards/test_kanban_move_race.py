@@ -59,6 +59,7 @@ def world(relationship_http_fixture: RelationshipHTTPFixture) -> Iterator[_World
                 kind="objective",
                 title=title,
                 rank=rank,
+                in_kanban=True,
             )
             for title, rank in (("First", 1024), ("Second", 2048))
         ]

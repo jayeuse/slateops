@@ -227,6 +227,9 @@ def _apply_board_card(
         kind="objective",
         title=spec.title,
         description=spec.description,
+        in_kanban=True,
+        in_gantt=True,
+        in_calendar=False,
     )
     place(db, card, stage.id, None)
     db.add(card)

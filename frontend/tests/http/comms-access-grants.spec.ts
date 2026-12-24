@@ -30,6 +30,8 @@ async function seedGrants(
     categoryManager?: boolean;
     /** Sofia also holds a role in "Accounts payable", listed after Finance. */
     secondDepartment?: boolean;
+    /** The owner also holds a read role in Finance, so its channel shows. */
+    financeRead?: boolean;
   },
 ) {
   const seeded = { user_id: ownerId, org_id: defaultOrganization.org_id };
@@ -120,6 +122,10 @@ async function seedGrants(
     state.people[ownerId].department_levels = {
       [operations.id]: options.ownerLevel ?? "write",
     };
+  if (options.financeRead)
+    state.people[
+      options.owner ? person(options.owner).user_id : ownerId
+    ].department_levels[financeId] = "read";
   // The ledger's creator is the seeded owner; a member owner manages only by role.
   if (options.role === "member")
     state.conversations[ledgerId].creator_id = person("Noah Tan").user_id;
@@ -446,7 +452,11 @@ test("a category grant reaches its channels, shows read-only on each channel, an
 test("only someone who manages a category sees its access editor", async ({
   page,
 }) => {
-  await seedGrants(page, { role: "member", ownerLevel: "manage" });
+  await seedGrants(page, {
+    role: "member",
+    ownerLevel: "manage",
+    financeRead: true,
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/comms");
   await expect(

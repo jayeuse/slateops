@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FieldErrorText } from "@/components/ui/field";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ export default function CommsSearch({
   returnFocus,
   navigation,
   autoSubmit = false,
+  defaultWhere,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -53,6 +54,8 @@ export default function CommsSearch({
   navigation: NavigationState;
   /** Submit the provided query at once, as the Find action does. */
   autoSubmit?: boolean;
+  /** Override the default Where scope; the header search uses the open one. */
+  defaultWhere?: "all" | "current";
 }) {
   const binding = useCommsClient();
   const workspace = useCommsWorkspaceView();
@@ -74,7 +77,7 @@ export default function CommsSearch({
   const current = rooms.find((room) => room.id === navigation.selected);
   const defaults = (): Filters => ({
     who: "",
-    where: current ? "current" : "all",
+    where: defaultWhere ?? (current ? "current" : "all"),
     on: "",
     after: "",
     before: "",
@@ -86,7 +89,7 @@ export default function CommsSearch({
   // The Who picker reads everyone in the viewer's conversations when it opens.
   const visible = useVisiblePeople(open && editor === "Who");
   const people = metadata ? visible : [];
-  // The open conversation decides the default search scope.
+  // The open conversation is the default scope; Find overrides it to all.
   const criteria = searchRequestSchema.safeParse({
     q: query,
     from: filters.who || undefined,
@@ -128,6 +131,12 @@ export default function CommsSearch({
     (client, signal) => client.search(activeRequest ?? {}, { signal }),
     open && !!activeRequest,
   );
+  const initialFetch = useRef(false);
+  useEffect(() => {
+    if (!autoSubmit || !open || initialFetch.current || !request) return;
+    initialFetch.current = true;
+    if (results.status === "ready" && !results.refreshing) results.reload();
+  }, [autoSubmit, open, request, results]);
   const data = activeRequest && !results.error ? results.data : undefined;
 
   function change(key: keyof Filters, value: string) {

@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type RefObject,
@@ -89,13 +90,14 @@ export function ConversationList({
 }) {
   const { channels, categories, directs, records, messages, threads } =
     useCommsWorkspaceView();
-  const { catalog } = useCommsClient();
+  const { catalog, managedDepartmentIds } = useCommsClient();
   const { keyboardShortcuts, disabled: shortcutsDisabled } =
     useUserPreferences();
   const apple = useAppleKeyboard();
   const shortcut = keyboardShortcuts === true && !shortcutsDisabled;
   const { channel, menuAccess } = conversation;
   const [search, setSearch] = useState("");
+  const channelsMenu = useRef<HTMLButtonElement>(null);
   const { moveCategory } = useCommsListActions();
   const actions = useCommsSidebar();
   // The same workspace creation check the conversation reads (one request);
@@ -346,8 +348,13 @@ export function ConversationList({
                 !item.preferences.starred,
             );
             if (typed && !items.length) return null;
-            // An empty category belongs to someone who can manage it.
-            if (!items.length && !menuAccess.canManageChannel) return null;
+            const keepsEmpty =
+              managedDepartmentIds === "all" ||
+              (category.department_id !== null &&
+                managedDepartmentIds.has(category.department_id)) ||
+              menuAccess.canCreateCategory ||
+              preferences.mute.kind !== "off";
+            if (!items.length && !keepsEmpty) return null;
             // A typed filter opens the category for this view only.
             const collapsed = preferences.collapsed && !typed;
             const collapsedItems = collapsed
@@ -404,6 +411,7 @@ export function ConversationList({
                       ? [
                           {
                             label: "Create channel in category",
+                            opensDialog: true,
                             onSelect: (opener: HTMLElement) =>
                               dialogs.setEditor({
                                 kind: "channel" as const,
@@ -427,6 +435,7 @@ export function ConversationList({
                           },
                           {
                             label: "Apply template",
+                            opensDialog: true,
                             onSelect: (opener: HTMLElement) =>
                               dialogs.setTools({ view: "templates", opener }),
                           },
@@ -488,6 +497,7 @@ export function ConversationList({
                   <DropdownMenuTrigger
                     render={
                       <Button
+                        ref={channelsMenu}
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -505,20 +515,25 @@ export function ConversationList({
                     </DropdownMenuItem>
                     {menuAccess.canCreate && (
                       <DropdownMenuItem
-                        onClick={(event) => createChannel(event.currentTarget)}
+                        onClick={() => {
+                          const opener = channelsMenu.current;
+                          if (opener) createChannel(opener);
+                        }}
                       >
                         <Plus aria-hidden="true" /> New channel
                       </DropdownMenuItem>
                     )}
                     {menuAccess.canCreateCategory && (
                       <DropdownMenuItem
-                        onClick={(event) =>
-                          dialogs.setEditor({
-                            opener: event.currentTarget,
-                            kind: "category",
-                            value: { id: "", name: "", departmentId: "" },
-                          })
-                        }
+                        onClick={() => {
+                          const opener = channelsMenu.current;
+                          if (opener)
+                            dialogs.setEditor({
+                              opener,
+                              kind: "category",
+                              value: { id: "", name: "", departmentId: "" },
+                            });
+                        }}
                       >
                         <Plus aria-hidden="true" /> New category
                       </DropdownMenuItem>
