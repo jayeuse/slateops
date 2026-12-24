@@ -1,20 +1,19 @@
 "use client";
-import { NativeSelectOption } from "@/components/ui/native-select";
-
+import { useId } from "react";
 import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldSet,
-  FieldLegend,
-} from "@/components/ui/field";
-import { Separator } from "@/components/ui/separator";
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldGroup, FieldSet, FieldLegend } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { SettingsRow } from "@/components/ui/settings-row";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import type { Person } from "../../shared/data/sample-people";
 import { useCommsClient } from "../state/client-context";
 import { useCommsRead } from "../state/runtime";
 import { complete } from "../state/workspace-view";
-import { Choice, Toggle } from "../../shared/components/ui";
-import { TextField } from "./ui";
 import type { CommsSettingKey, CommsSettings } from "../domain/configuration";
 
 export const SETTINGS_SECTIONS: {
@@ -188,6 +187,287 @@ const choices: Partial<Record<CommsSettingKey, [string, string][]>> = {
     ["none", "No notifications"],
   ],
 };
+export function SettingsSwitchRow({
+  label,
+  checked,
+  disabled = false,
+  hint,
+  statusNote,
+  onCheckedChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  hint?: string;
+  statusNote?: string;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const controlId = useId();
+  const hintId = useId();
+  return (
+    <div
+      data-disabled={disabled || undefined}
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1 data-disabled:opacity-60 md:grid-cols-[var(--row-label,10rem)_minmax(0,1fr)] md:items-start md:gap-x-4"
+    >
+      <label
+        htmlFor={controlId}
+        className="md:text-muted-foreground flex min-h-11 cursor-pointer items-center text-sm xl:min-h-8"
+      >
+        {label}
+      </label>
+      <div className="flex min-h-11 flex-wrap items-center justify-end gap-2 md:justify-start xl:min-h-8">
+        <Switch
+          id={controlId}
+          checked={checked}
+          disabled={disabled}
+          aria-describedby={hint ? hintId : undefined}
+          onCheckedChange={onCheckedChange}
+        />
+        {statusNote && (
+          <span className="text-muted-foreground hidden text-xs md:inline">
+            {statusNote}
+          </span>
+        )}
+      </div>
+      {(hint || statusNote) && (
+        <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2">
+          {statusNote && (
+            <span className="text-muted-foreground text-xs md:hidden">
+              {statusNote}
+            </span>
+          )}
+          {hint && (
+            <p id={hintId} className="text-muted-foreground text-xs">
+              {hint}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SettingFieldRow({
+  settingKey,
+  value,
+  label,
+  hint,
+  statusNote,
+  disabled,
+  people,
+  records,
+  onChange,
+}: {
+  settingKey: CommsSettingKey;
+  value: CommsSettings[CommsSettingKey];
+  label: string;
+  hint?: string;
+  statusNote?: string;
+  disabled: boolean;
+  people: Person[];
+  records: { record_id: string; title: string }[];
+  onChange: <K extends CommsSettingKey>(
+    key: K,
+    value: CommsSettings[K],
+  ) => void;
+}) {
+  const { catalog } = useCommsClient();
+  const controlId = useId();
+  const hintId = useId();
+  const selectedValues: readonly string[] = Array.isArray(value) ? value : [];
+  if (typeof value === "boolean")
+    return (
+      <SettingsSwitchRow
+        label={label}
+        checked={value}
+        disabled={disabled}
+        hint={hint}
+        statusNote={statusNote}
+        onCheckedChange={(checked) => onChange(settingKey, checked)}
+      />
+    );
+  const note = (
+    <>
+      {hint && (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
+      {statusNote && (
+        <span className="text-muted-foreground text-xs">{statusNote}</span>
+      )}
+    </>
+  );
+  if (
+    settingKey === "recordCardFields" ||
+    settingKey === "allowedRecordModules" ||
+    settingKey === "restrictedPersonIds"
+  ) {
+    const options =
+      settingKey === "recordCardFields"
+        ? catalog.fields.map((field) => [field.id, field.label] as const)
+        : settingKey === "allowedRecordModules"
+          ? catalog.modules.map((module) => [module.id, module.name] as const)
+          : people.map(
+              (person) =>
+                [
+                  person.id,
+                  `${person.name}${person.active ? "" : " (inactive)"}`,
+                ] as const,
+            );
+    return (
+      <SettingsRow label={label} className={cn(disabled && "opacity-60")}>
+        <FieldSet
+          disabled={disabled}
+          aria-describedby={hint ? hintId : undefined}
+          className="bg-popover rounded-container gap-0 border px-3 py-1 shadow-xs"
+        >
+          <FieldLegend className="sr-only">{label}</FieldLegend>
+          {options.map(([optionId, name]) => (
+            <label
+              key={optionId}
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-sm xl:min-h-8"
+            >
+              <Checkbox
+                checked={selectedValues.includes(optionId)}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    settingKey,
+                    checked
+                      ? [...selectedValues, optionId]
+                      : selectedValues.filter((item) => item !== optionId),
+                  )
+                }
+              />
+              <span>{name}</span>
+            </label>
+          ))}
+        </FieldSet>
+        {note}
+      </SettingsRow>
+    );
+  }
+  if (settingKey === "pinnedRecordId")
+    return (
+      <SettingsRow
+        label={label}
+        htmlFor={controlId}
+        className={cn(disabled && "opacity-60")}
+      >
+        <NativeSelect
+          id={controlId}
+          className="w-full"
+          value={String(value)}
+          disabled={disabled}
+          aria-describedby={hint ? hintId : undefined}
+          onChange={(event) => onChange(settingKey, event.target.value)}
+        >
+          <NativeSelectOption value="">No pinned record</NativeSelectOption>
+          {records.map((record) => (
+            <NativeSelectOption key={record.record_id} value={record.record_id}>
+              {record.title}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {note}
+      </SettingsRow>
+    );
+  if (choices[settingKey])
+    return (
+      <SettingsRow
+        label={label}
+        htmlFor={controlId}
+        className={cn(disabled && "opacity-60")}
+      >
+        <NativeSelect
+          id={controlId}
+          className="w-full"
+          value={String(value)}
+          disabled={disabled}
+          aria-describedby={hint ? hintId : undefined}
+          onChange={(event) =>
+            onChange(
+              settingKey,
+              event.target.value as CommsSettings[typeof settingKey],
+            )
+          }
+        >
+          {choices[settingKey]?.map(([id, name]) => (
+            <NativeSelectOption key={id} value={id}>
+              {name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {note}
+      </SettingsRow>
+    );
+  if (settingKey === "restrictionUntil")
+    return (
+      <SettingsRow
+        label={label}
+        htmlFor={controlId}
+        className={cn(disabled && "opacity-60")}
+      >
+        <Input
+          id={controlId}
+          type="datetime-local"
+          disabled={disabled}
+          aria-describedby={hint ? hintId : undefined}
+          className="max-w-[220px]"
+          value={
+            value
+              ? new Date(
+                  Number(value) -
+                    new Date(Number(value)).getTimezoneOffset() * 60000,
+                )
+                  .toISOString()
+                  .slice(0, 16)
+              : ""
+          }
+          onChange={(event) =>
+            onChange(
+              settingKey,
+              event.target.value ? new Date(event.target.value).getTime() : 0,
+            )
+          }
+        />
+        {note}
+      </SettingsRow>
+    );
+  const isNumber = typeof value === "number";
+  const isTime =
+    settingKey === "quietHoursStart" || settingKey === "quietHoursEnd";
+  return (
+    <SettingsRow
+      label={label}
+      htmlFor={controlId}
+      className={cn(disabled && "opacity-60")}
+    >
+      <Input
+        id={controlId}
+        disabled={disabled}
+        aria-describedby={hint ? hintId : undefined}
+        type={isNumber ? "number" : isTime ? "time" : "text"}
+        min={isNumber ? 0 : undefined}
+        step={isNumber ? 1 : undefined}
+        className={cn(isNumber && "max-w-[120px]", isTime && "max-w-[220px]")}
+        value={Array.isArray(value) ? value.join(",") : String(value)}
+        onChange={(event) =>
+          onChange(
+            settingKey,
+            isNumber
+              ? Number(event.target.value)
+              : Array.isArray(value)
+                ? event.target.value.split(",")
+                : event.target.value,
+          )
+        }
+      />
+      {note}
+    </SettingsRow>
+  );
+}
+
 export function SettingsFields({
   keys,
   values,
@@ -208,7 +488,6 @@ export function SettingsFields({
     value: CommsSettings[K],
   ) => void;
 }) {
-  const { catalog } = useCommsClient();
   const linked = useCommsRead("settings-records", (client, signal) =>
     complete((offset) =>
       client.listLinkedRecords({ limit: 100, offset }, { signal }),
@@ -222,181 +501,28 @@ export function SettingsFields({
     ).values(),
   ];
   return (
-    <FieldGroup>
-      {keys.map((key, index) => {
-        const value = values[key];
-        const selectedValues: readonly string[] = Array.isArray(value)
-          ? value
-          : [];
-        const label = SETTINGS_LABELS[key];
+    <FieldGroup className="gap-2">
+      {keys.map((key) => {
         const disabled = !workspace && locked.includes(key);
         const override = Object.hasOwn(overrides, key);
+        const statusNote = disabled
+          ? "Locked by workspace"
+          : override
+            ? "Customized here"
+            : undefined;
         return (
-          <Field
+          <SettingFieldRow
             key={key}
-            data-disabled={disabled || undefined}
-            className="pb-4 last:pb-0"
-          >
-            {key === "pinnedRecordId" ? (
-              <Choice
-                label={label}
-                value={String(value)}
-                disabled={disabled}
-                onChange={(event) => onChange(key, event.target.value)}
-              >
-                <NativeSelectOption value="">
-                  No pinned record
-                </NativeSelectOption>
-                {records.map((record) => (
-                  <NativeSelectOption
-                    key={record.record_id}
-                    value={record.record_id}
-                  >
-                    {record.title}
-                  </NativeSelectOption>
-                ))}
-              </Choice>
-            ) : key === "recordCardFields" || key === "allowedRecordModules" ? (
-              <FieldSet
-                disabled={disabled}
-                className="bg-popover rounded-container border px-3 shadow-xs"
-              >
-                <FieldLegend className="px-1 text-sm font-medium">
-                  {label}
-                </FieldLegend>
-                {(key === "recordCardFields"
-                  ? catalog.fields.map((field) => [field.id, field.label])
-                  : catalog.modules.map((module) => [module.id, module.name])
-                ).map(([field, name]) => (
-                  <Toggle
-                    key={field}
-                    label={name}
-                    checked={selectedValues.includes(field)}
-                    onCheckedChange={(checked) =>
-                      onChange(
-                        key,
-                        checked
-                          ? [...(Array.isArray(value) ? value : []), field]
-                          : (Array.isArray(value) ? value : []).filter(
-                              (item) => item !== field,
-                            ),
-                      )
-                    }
-                  />
-                ))}
-              </FieldSet>
-            ) : key === "restrictedPersonIds" ? (
-              <FieldSet
-                disabled={disabled}
-                className="bg-popover rounded-container border px-3 shadow-xs"
-              >
-                <FieldLegend className="px-1 text-sm font-medium">
-                  {label}
-                </FieldLegend>
-                {people.map((person) => (
-                  <Toggle
-                    key={person.id}
-                    label={`${person.name}${person.active ? "" : " (inactive)"}`}
-                    checked={selectedValues.includes(person.id)}
-                    onCheckedChange={(checked) =>
-                      onChange(
-                        key,
-                        checked
-                          ? [...(Array.isArray(value) ? value : []), person.id]
-                          : (Array.isArray(value) ? value : []).filter(
-                              (id) => id !== person.id,
-                            ),
-                      )
-                    }
-                  />
-                ))}
-              </FieldSet>
-            ) : choices[key] ? (
-              <Choice
-                label={label}
-                value={String(value)}
-                disabled={disabled}
-                onChange={(event) =>
-                  onChange(key, event.target.value as CommsSettings[typeof key])
-                }
-              >
-                {choices[key]?.map(([id, name]) => (
-                  <NativeSelectOption key={id} value={id}>
-                    {name}
-                  </NativeSelectOption>
-                ))}
-              </Choice>
-            ) : typeof value === "boolean" ? (
-              <Toggle
-                control="switch"
-                label={label}
-                checked={value}
-                disabled={disabled}
-                onCheckedChange={(checked) => onChange(key, checked)}
-              />
-            ) : key === "restrictionUntil" ? (
-              <TextField
-                label={label}
-                type="datetime-local"
-                disabled={disabled}
-                value={
-                  value
-                    ? new Date(
-                        Number(value) -
-                          new Date(Number(value)).getTimezoneOffset() * 60000,
-                      )
-                        .toISOString()
-                        .slice(0, 16)
-                    : ""
-                }
-                onChange={(event) =>
-                  onChange(
-                    key,
-                    event.target.value
-                      ? new Date(event.target.value).getTime()
-                      : 0,
-                  )
-                }
-              />
-            ) : (
-              <TextField
-                label={label}
-                disabled={disabled}
-                type={
-                  typeof value === "number"
-                    ? "number"
-                    : key === "quietHoursStart" || key === "quietHoursEnd"
-                      ? "time"
-                      : "text"
-                }
-                min={typeof value === "number" ? 0 : undefined}
-                step={typeof value === "number" ? 1 : undefined}
-                value={Array.isArray(value) ? value.join(",") : String(value)}
-                onChange={(event) =>
-                  onChange(
-                    key,
-                    typeof value === "number"
-                      ? Number(event.target.value)
-                      : Array.isArray(value)
-                        ? event.target.value.split(",")
-                        : event.target.value,
-                  )
-                }
-              />
-            )}
-            {hints[key] && (
-              <FieldDescription className="text-xs">
-                {hints[key]}
-              </FieldDescription>
-            )}
-            {/* Only a value that differs from what it inherits gets a label. */}
-            {(disabled || override) && (
-              <span className="text-muted-foreground text-xs">
-                {disabled ? "Locked by workspace" : "Customized here"}
-              </span>
-            )}
-            {index < keys.length - 1 && <Separator />}
-          </Field>
+            settingKey={key}
+            value={values[key]}
+            label={SETTINGS_LABELS[key]}
+            hint={hints[key]}
+            statusNote={statusNote}
+            disabled={disabled}
+            people={people}
+            records={records}
+            onChange={onChange}
+          />
         );
       })}
     </FieldGroup>
@@ -413,14 +539,15 @@ export function SettingsLocks({
   onLock: (key: CommsSettingKey, value: boolean) => void;
 }) {
   return (
-    <FieldSet>
-      <FieldLegend>Workspace locks</FieldLegend>
+    <FieldSet className="gap-1">
+      <FieldLegend className="text-muted-foreground mb-1 text-xs font-medium">
+        Workspace locks
+      </FieldLegend>
       {keys
         .filter((key) => key !== "dmRule")
         .map((key) => (
-          <Toggle
+          <SettingsSwitchRow
             key={key}
-            control="switch"
             label={`Lock ${SETTINGS_LABELS[key].replace(/^Lock /, "")} for categories and channels`}
             checked={locked.includes(key)}
             onCheckedChange={(value) => onLock(key, value)}

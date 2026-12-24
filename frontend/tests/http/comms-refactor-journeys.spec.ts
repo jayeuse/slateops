@@ -509,6 +509,9 @@ test("a partially saved new channel keeps unsaved settings and retries without c
     .getByRole("textbox", { name: "Channel name", exact: true })
     .fill("partial-save-room");
   await dialog
+    .getByRole("button", { name: "More settings", exact: true })
+    .click();
+  await dialog
     .getByRole("tab", { name: "Files and records", exact: true })
     .click();
   const maximum = dialog.getByRole("spinbutton", {

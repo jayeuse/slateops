@@ -767,6 +767,7 @@ Access tested a slimmer, quieter control set before any other page (owner, 2026-
 - **On a sunken panel:** a field inside an inline panel on the sunken fill (for example Add to group) takes the surface as its well (`--slim-well: var(--surface)`, set by a data attribute on the panel), so the well still steps away from its ground. The bottom rule stays the 3:1 edge.
 - **Advanced in a sheet:** the closed Advanced header names what is inside instead of a set count when the block holds actions, not settings: "Advanced · Disable, Delete", "Advanced · Delete group".
 - **Layout:** in a sheet, Details uses label-left rows: a 128px muted label column and the field on the right, about 40px per row, so the tab reads as facts until someone edits it. Dialogs and toolbars keep the label above, except the dialogs whose sections say label-left (the Access policy dialog from 768px; Review & Publish and Add from a template from 640px). Phones stack the label above the field. Every label is a real `<label for>`.
+- **OpenComms settings dialogs:** `max-w-[860px]` and `h-[min(640px,90dvh)]`, with a 200px side list: Search settings on top, Modified only at the bottom. From 768px each setting is a label-left row with a 176px label column; below that the label sits above. A create dialog opens at 560px with only the basic fields, and grows to the full size on More settings.
 
 Correct: the person sheet shows "Job title" in the muted label column and "Service Coordinator" in a sunken well with a hairline under it; hovering draws the full edge.
 
