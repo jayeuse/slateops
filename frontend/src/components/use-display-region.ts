@@ -42,3 +42,20 @@ export function useWorkspaceDisplayRegion() {
     useQuery({ ...workspaceCalendarQueryOptions(), staleTime: 30_000 }).data,
   );
 }
+
+/**
+ * For an account without an organization: the person's own formats, with this
+ * device's timezone and language where the person made no choice.
+ */
+export function usePersonalDisplayRegion(): WorkspaceRegion {
+  const { regional } = useUserPreferences();
+  return {
+    timezone:
+      regional?.timezone && isIanaTimezone(regional.timezone)
+        ? regional.timezone
+        : Intl.DateTimeFormat().resolvedOptions().timeZone,
+    locale: typeof navigator === "undefined" ? "en-US" : navigator.language,
+    dateFormat: regional?.date_format,
+    timeFormat: regional?.time_format,
+  };
+}
