@@ -453,7 +453,7 @@ function LeadNotice({
               label={authorLabel}
               unavailableLabel="Author unavailable"
               decoration="none"
-              className="text-foreground font-semibold [&_[data-slot=avatar]]:hidden"
+              className="text-foreground font-semibold [&>span:first-child]:hidden"
             />
           </div>
           <p className="text-foreground/85 text-sm leading-5">

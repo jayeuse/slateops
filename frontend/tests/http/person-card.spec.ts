@@ -40,14 +40,6 @@ async function visit(
       .getByRole("button")
       .first()
       .click();
-  // A phone lists posts first; the author's card is in the open post.
-  if (surface === "posts" && (page.viewportSize()?.width ?? 1440) < 1024)
-    await page
-      .getByRole("region", { name: "Posts", exact: true })
-      .getByRole("listitem")
-      .first()
-      .getByRole("button")
-      .click();
   await expect(opener(page).first()).toBeVisible();
 }
 async function expectMemberCard(page: Page) {

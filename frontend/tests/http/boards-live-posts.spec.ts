@@ -2823,6 +2823,7 @@ test("a short recent post shows Edit and its linked records without Read all, an
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const api = await installPostBrowserApi(page);
+  api.setViewerId(authorId);
   const recentId = "00000000-0000-4000-8000-000000000002";
   api.setPublishedItems([
     { ...browserPost, title: "Lead notice" },
@@ -2846,7 +2847,9 @@ test("a short recent post shows Edit and its linked records without Read all, an
   await expect(recent.getByRole("button", { name: "Read all" })).toHaveCount(0);
   await records;
   await expect(
-    postPane(page, "Lead notice").getByText("A", { exact: true }),
+    postPane(page, "Lead notice")
+      .getByText("A", { exact: true })
+      .filter({ visible: true }),
   ).toHaveCount(1);
 
   const search = (await page
