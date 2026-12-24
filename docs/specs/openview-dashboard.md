@@ -76,7 +76,7 @@ A preset places empty widget spaces of the right sizes; each space then asks for
 | Chart data as CSV | Download data in the widget menu |
 | Create, rename, archive, restore a dashboard | BD3, and Settings and Archive in the dashboard menu |
 | Refresh and cadence | The header Refresh, and Settings |
-| A quick question | The module page: quick filter and Filters |
+| A quick question | The module page: the filter row |
 
 ## Backend changes
 

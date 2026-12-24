@@ -75,12 +75,12 @@ for (const viewer of ["writer", "reader", "guest"] as const) {
     await expect(row(page, "Eli Park")).toBeVisible();
     expect(api.state.queries.at(-1)?.filters).toEqual([formerOnly]);
     await expect(page).toHaveURL(/[?&]changes=/);
-    // The quick-filter field: its strip shows the choice (SI-1.2).
+    // The first choice field shows the chosen value in its active filter chip (SI-1.2, N6).
     await expect(
       page
-        .getByRole("group", { name: "Status" })
-        .getByRole("button", { name: /^Former/ }),
-    ).toHaveAttribute("aria-pressed", "true");
+        .getByRole("region", { name: "Search Contacts controls" })
+        .getByRole("button", { name: "Status: Former" }),
+    ).toBeVisible();
     await expect(
       page.getByText("Unsaved changes", { exact: true }),
     ).toHaveCount(0);
@@ -613,15 +613,15 @@ test("SI-C5.9: on a phone a writer selects two rows with 44 px boxes and changes
   await expect(page).not.toHaveURL(/[?&]record=/);
 });
 
-test("FX-SR-1: on a phone the bar takes the search row only; Layout and the quick filter stay usable, and a quick-filter press clears the selection", async ({
+test("FX-SR-1: on a phone the bar takes the search row only; Layout and the Status filter stay usable, and changing Status clears the selection", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installListApi(page);
   await page.goto(contacts);
   const list = page.getByRole("list", { name: "Records" });
-  const strip = page.getByRole("group", { name: "Status" });
-  await expect(strip).toBeVisible();
+  const statusChip = page.getByRole("button", { name: "Status: any" });
+  await expect(statusChip).toBeVisible();
   const restingTop = (await list.boundingBox())?.y;
 
   await box(page, "Ana Cruz").click();
@@ -630,23 +630,91 @@ test("FX-SR-1: on a phone the bar takes the search row only; Layout and the quic
   await expect(bar).toContainText("1 selected");
   const layout = page.getByRole("button", { name: /^Layout: / });
   await expect(layout).toBeVisible();
-  await expect(strip).toBeVisible();
+  await expect(statusChip).toBeVisible();
   await expect(
     page.getByRole("searchbox", { name: "Search Contacts" }),
   ).toHaveCount(0);
-  const [barBox, layoutBox, stripBox, listBox] = await Promise.all(
-    [bar, layout, strip, list].map((target) => target.boundingBox()),
+  const [barBox, layoutBox, statusBox, listBox] = await Promise.all(
+    [bar, layout, statusChip, list].map((target) => target.boundingBox()),
   );
-  if (!barBox || !layoutBox || !stripBox || !listBox)
+  if (!barBox || !layoutBox || !statusBox || !listBox)
     throw new Error("A toolbar part has no box");
-  // The bar covers the search row only: Layout sits below it.
+  // The bar covers the search row only: Status and Layout sit below it.
+  expect(statusBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
   expect(layoutBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
   // No empty band: the list follows the last toolbar row.
-  expect(listBox.y - (stripBox.y + stripBox.height)).toBeLessThan(44);
+  expect(listBox.y - (layoutBox.y + layoutBox.height)).toBeLessThan(44);
   // The rows do not move.
   expect(listBox.y).toBe(restingTop);
 
-  await strip.getByRole("button", { name: /^Former/ }).click();
+  await statusChip.click();
+  await page
+    .getByRole("dialog", { name: "Status filter" })
+    .getByRole("checkbox", { name: "Former" })
+    .check();
+  await page.keyboard.press("Escape");
+
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("at 700px the selection bar covers only the search row; Status and Filter stay uncovered and usable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await installListApi(page);
+  await page.goto(contacts);
+  const statusChip = page.getByRole("button", { name: "Status: any" });
+  const filterButton = page.getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  const sortSelect = page.getByRole("combobox", { name: "Sort" });
+  const layoutButton = page.getByRole("button", { name: /^Layout: / });
+  await expect(statusChip).toBeVisible();
+  await expect(filterButton).toBeVisible();
+  await expect(sortSelect).toBeVisible();
+  await expect(layoutButton).toBeVisible();
+
+  await box(page, "Ana Cruz").click();
+
+  const bar = selectionBar(page);
+  await expect(bar).toContainText("1 selected");
+  await expect(
+    page.getByRole("searchbox", { name: "Search Contacts" }),
+  ).toHaveCount(0);
+  const [barBox, statusBox, filterBox, sortBox, layoutBox] = await Promise.all([
+    bar.boundingBox(),
+    statusChip.boundingBox(),
+    filterButton.boundingBox(),
+    sortSelect.boundingBox(),
+    layoutButton.boundingBox(),
+  ]);
+  if (!barBox || !statusBox || !filterBox || !sortBox || !layoutBox)
+    throw new Error("A toolbar part has no box");
+  expect(statusBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  expect(filterBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  expect(sortBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+  expect(layoutBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+
+  for (const target of [statusChip, filterButton, sortSelect, layoutButton]) {
+    const hitSelf = await target.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const topElement = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return topElement !== null && element.contains(topElement);
+    });
+    expect(hitSelf).toBe(true);
+  }
+
+  await statusChip.click();
+  await page
+    .getByRole("dialog", { name: "Status filter" })
+    .getByRole("checkbox", { name: "Former" })
+    .check();
+  await page.keyboard.press("Escape");
 
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);

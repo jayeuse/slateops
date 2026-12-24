@@ -181,6 +181,8 @@ const queryFilterSchema = z
       );
     } else if (filter.expectedType === "select") {
       ["contains", "in"].forEach((operator) => supported.add(operator));
+    } else if (filter.expectedType === "user") {
+      supported.add("in");
     } else if (
       ["number", "decimal", "int", "date", "datetime"].includes(
         filter.expectedType,
