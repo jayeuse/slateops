@@ -24,6 +24,22 @@ test.describe("as a service clerk", () => {
       page.getByRole("button", { name: "Change password" }),
     ).toBeEnabled();
   });
+
+  // The page refuses an answer with a field it does not know, so only the real
+  // server shows that the two still agree.
+  test("Account settings loads and saves the person's profile @platform", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/settings");
+    const jobTitle = page.getByLabel("Job title", { exact: true });
+    await jobTitle.fill("Senior service clerk");
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(
+      page.getByRole("button", { name: "Save profile" }),
+    ).toBeDisabled();
+    await page.reload();
+    await expect(jobTitle).toHaveValue("Senior service clerk");
+  });
 });
 
 test.describe("as an administrator", () => {
