@@ -561,6 +561,7 @@ const TimelineRow = memo(function TimelineRow({
                   </strong>
                 ) : scope ? (
                   <PersonCardPopover
+                    variant="comms"
                     personId={message.authorId}
                     unavailableLabel="Unavailable person"
                     decoration="none"

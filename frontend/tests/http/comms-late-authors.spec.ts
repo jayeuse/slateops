@@ -173,8 +173,9 @@ test("late and later-page authors use current authorized metadata without per-me
       card.getByRole("img", { name: "Late arrival photo", exact: true }),
     ).toBeVisible();
     status = 404;
-    await card
-      .getByRole("button", { name: "Reload person card", exact: true })
+    await page.keyboard.press("Escape");
+    await current
+      .getByRole("button", { name: "Person card: Late arrival", exact: true })
       .click();
     const unavailable = page.getByRole("article", {
       name: /^Message 60: Unavailable person,/,

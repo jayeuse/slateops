@@ -1,15 +1,30 @@
-import { useLayoutEffect, useRef, useState, type SetStateAction } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type SetStateAction,
+} from "react";
 import {
   Check,
   Link as LinkIcon,
   MessagesSquare,
+  MoreHorizontal,
   Settings2,
   X,
 } from "lucide-react";
 import type { SampleRecord } from "../../shared/data/sample-data";
 import { type Message, type Thread } from "../domain/view-model";
 import { ReadError } from "@/components/ui/read-error";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -25,8 +40,9 @@ import {
 } from "@/components/ui/message-scroller";
 import { z } from "zod";
 import { useCommsDraftValue } from "../state/draft-values";
-import { Action, Toggle } from "../../shared/components/ui";
+import { Action } from "../../shared/components/ui";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { Avatar } from "./floating";
 import { MessageTimeline } from "./message-timeline";
 import { MessageComposer } from "./message-composer";
 import { CommsTimelineSkeleton } from "./comms-skeletons";
@@ -92,7 +108,13 @@ export function ThreadPanel({
   const { run, isPending } = useCommsCommands();
   const pending = parentPending || isPending();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const alsoSendId = useId();
+  const rootAuthor =
+    (message?.author === "You"
+      ? identity.people.find((person) => person.id === identity.viewerId)?.name
+      : message?.author) ?? "";
   const canManage = identity.capabilities?.manageThreads.allowed ?? false;
   const canResolve =
     canManage ||
@@ -191,60 +213,113 @@ export function ThreadPanel({
       aria-label="Thread conversation"
       className="flex h-full min-h-0 flex-col"
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">
-        <MessagesSquare className="size-4" />
-        <h3
-          ref={headingRef}
-          tabIndex={-1}
-          data-slot="section-title"
-          className="min-w-0 flex-1 truncate text-sm font-semibold"
-        >
-          {threadName || "Thread"}
-        </h3>
-        <Action
-          size="icon"
-          variant="ghost"
-          aria-label="Thread settings"
-          onClick={(event) => onSettings?.(event.currentTarget)}
-          disabled={pending || !canManage}
-        >
-          <Settings2 className="size-4" />
-        </Action>
-        <Action
-          size="icon"
-          variant="ghost"
-          aria-label="Copy thread link"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                new URL(
-                  `/comms?conversation=${encodeURIComponent(thread.conversation ?? message?.conversation ?? "")}&thread=${encodeURIComponent(thread.id)}`,
-                  document.baseURI,
-                ).href,
-              );
-              reportCommsDone("Thread link copied.");
-            } catch {
-              setNotice("The thread link could not be copied. Try again.");
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b px-2 sm:h-12 sm:px-3">
+        <MessagesSquare
+          aria-hidden="true"
+          className="text-muted-foreground size-4 shrink-0"
+        />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            data-slot="section-title"
+            className="min-w-0 truncate text-sm font-semibold"
+          >
+            {threadName || "Thread"}
+          </h3>
+          {thread.resolved && (
+            <span className="text-muted-foreground shrink-0 text-xs font-normal">
+              Resolved
+            </span>
+          )}
+          {thread.locked && (
+            <span className="text-muted-foreground shrink-0 text-xs font-normal">
+              Locked
+            </span>
+          )}
+          {archived && (
+            <span className="text-muted-foreground shrink-0 text-xs font-normal">
+              Archived
+            </span>
+          )}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            ref={menuButtonRef}
+            render={
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Thread actions"
+                disabled={pending}
+              />
             }
-          }}
-        >
-          <LinkIcon className="size-4" />
-        </Action>
-        <Action
-          size="sm"
-          variant="ghost"
-          disabled={pending || !canResolve}
-          aria-label={thread.resolved ? "Reopen thread" : "Resolve thread"}
-          onClick={() => {
-            void Promise.resolve(onChange({ resolved: !thread.resolved })).then(
-              (error) => {
-                if (error) setNotice(error);
-              },
-            );
-          }}
-        >
-          {thread.resolved ? "Reopen" : <Check className="size-4" />}
-        </Action>
+          >
+            <MoreHorizontal aria-hidden="true" className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            aria-label="Thread actions"
+            className="slim-ui w-48 p-1"
+          >
+            <DropdownMenuItem
+              disabled={pending}
+              onClick={() =>
+                void Promise.resolve(
+                  onChange({ subscribed: !thread.subscribed }),
+                ).then((error) => {
+                  if (error) setNotice(error);
+                })
+              }
+            >
+              <MessagesSquare aria-hidden="true" />
+              {thread.subscribed ? "Unfollow thread" : "Follow thread"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={pending || !canResolve}
+              onClick={() => {
+                void Promise.resolve(
+                  onChange({ resolved: !thread.resolved }),
+                ).then((error) => {
+                  if (error) setNotice(error);
+                });
+              }}
+            >
+              <Check aria-hidden="true" />
+              {thread.resolved ? "Reopen thread" : "Resolve thread"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    new URL(
+                      `/comms?conversation=${encodeURIComponent(thread.conversation ?? message?.conversation ?? "")}&thread=${encodeURIComponent(thread.id)}`,
+                      document.baseURI,
+                    ).href,
+                  );
+                  reportCommsDone("Thread link copied.");
+                } catch {
+                  setNotice("The thread link could not be copied. Try again.");
+                }
+              }}
+            >
+              <LinkIcon aria-hidden="true" />
+              Copy thread link
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={pending || !canManage}
+              onClick={() => {
+                const opener = menuButtonRef.current;
+                if (opener) onSettings?.(opener);
+              }}
+            >
+              <Settings2 aria-hidden="true" />
+              Thread settings
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Action
           variant="ghost"
           size="icon"
@@ -255,24 +330,36 @@ export function ThreadPanel({
           <X className="size-4" />
         </Action>
       </header>
-      <div className="bg-muted shadow-well shrink-0 border-b px-4 py-3">
-        <p className="text-xs font-medium">
-          {message?.author === "You"
-            ? identity.people.find((person) => person.id === identity.viewerId)
-                ?.name
-            : message?.author}
-        </p>
-        <p className="text-muted-foreground mt-1 line-clamp-3 text-xs leading-5">
-          {message?.text}
-        </p>
-        {thread.resolved && <Badge className="mt-2">Resolved</Badge>}
-        {thread.locked && <Badge className="mt-2 ml-1">Locked</Badge>}
-        {archived && <Badge className="mt-2 ml-1">Archived</Badge>}
-      </div>
       <MessageScrollerProvider autoScroll={false} defaultScrollPosition="start">
         <MessageScroller className="min-h-0 flex-1">
           <MessageScrollerViewport ref={list} aria-label="Thread messages">
             <MessageScrollerContent className="gap-0 pb-4">
+              {message && (
+                <div className="grid shrink-0 grid-cols-[32px_minmax(0,1fr)] items-start gap-x-3 border-b px-3 py-3 text-sm">
+                  {identity.preferences?.avatars !== false && (
+                    <div className="flex justify-center pt-1">
+                      <Avatar name={rootAuthor} />
+                    </div>
+                  )}
+                  <div
+                    className={
+                      identity.preferences?.avatars === false
+                        ? "col-span-full min-w-0"
+                        : "min-w-0"
+                    }
+                  >
+                    <p className="truncate text-sm font-semibold">
+                      <bdi>{rootAuthor}</bdi>
+                    </p>
+                    <p
+                      dir="auto"
+                      className="text-foreground mt-1 line-clamp-3 text-sm leading-6 break-words whitespace-pre-wrap"
+                    >
+                      {message.text}
+                    </p>
+                  </div>
+                </div>
+              )}
               {history.error && (
                 <ReadError
                   message={history.error}
@@ -335,30 +422,6 @@ export function ThreadPanel({
           </MessageScrollerViewport>
         </MessageScroller>
       </MessageScrollerProvider>
-      <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-2 text-xs">
-        <Action
-          size="sm"
-          variant="ghost"
-          aria-label={thread.subscribed ? "Unfollow thread" : "Follow thread"}
-          aria-pressed={thread.subscribed}
-          disabled={pending}
-          onClick={() =>
-            void Promise.resolve(
-              onChange({ subscribed: !thread.subscribed }),
-            ).then((error) => {
-              if (error) setNotice(error);
-            })
-          }
-        >
-          {thread.subscribed ? "Following" : "Follow"}
-        </Action>
-        <Toggle
-          label="Also send to channel"
-          checked={alsoSend}
-          onCheckedChange={setAlsoSend}
-          disabled={!canPost || pending}
-        />
-      </div>
       <MessageComposer
         alsoSendToChannel={alsoSend}
         rootId={thread.messageId}
@@ -389,6 +452,20 @@ export function ThreadPanel({
         onSend={send}
         pending={pending}
       />
+      <div className="shrink-0 px-3 pb-2">
+        <label
+          htmlFor={alsoSendId}
+          className="text-muted-foreground flex min-h-11 w-fit cursor-pointer items-center gap-2 text-xs xl:min-h-7"
+        >
+          <Checkbox
+            id={alsoSendId}
+            checked={alsoSend}
+            onCheckedChange={setAlsoSend}
+            disabled={!canPost || pending}
+          />
+          <span>Also send to channel</span>
+        </label>
+      </div>
     </section>
   );
 }

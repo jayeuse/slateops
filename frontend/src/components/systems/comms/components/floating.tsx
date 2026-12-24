@@ -69,14 +69,19 @@ export function ProfilePopoverProvider({ children }: { children: ReactNode }) {
 export function Avatar({
   name,
   large = false,
+  size = "default",
   presence,
 }: {
   name: string;
   large?: boolean;
+  size?: "sm" | "default" | "lg";
   presence?: string;
 }) {
   return (
-    <AvatarRoot className={large ? "size-16" : undefined}>
+    <AvatarRoot
+      size={large ? "lg" : size}
+      className={large ? "size-16" : undefined}
+    >
       <AvatarFallback
         aria-hidden="true"
         className={large ? "text-xl" : undefined}
@@ -117,12 +122,25 @@ export function FloatingList({
   text?: string;
   count?: number;
   className?: string;
-  children: (close: () => void) => ReactNode;
+  children: (close: (returnFocus?: boolean) => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const [returning, setReturning] = useState(true);
+  const closeList = (returnFocus = true) => {
+    setReturning(returnFocus);
+    setOpen(false);
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setReturning(true);
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger
+        ref={openerRef}
         render={
           <Button
             variant="ghost"
@@ -149,8 +167,8 @@ export function FloatingList({
         align="end"
         sideOffset={8}
         collisionPadding={12}
-
         aria-label={label}
+        finalFocus={() => (returning ? (openerRef.current ?? false) : false)}
         className="slim-ui w-[min(360px,calc(100vw-24px))] p-4 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
       >
         <div className="mb-3 flex items-center justify-between">
@@ -160,12 +178,12 @@ export function FloatingList({
             size="icon"
             variant="ghost"
             aria-label={`Close ${label.toLowerCase()}`}
-            onClick={() => setOpen(false)}
+            onClick={() => closeList(true)}
           >
             <X />
           </Button>
         </div>
-        {children(() => setOpen(false))}
+        {children(closeList)}
       </PopoverContent>
     </Popover>
   );
@@ -312,13 +330,28 @@ export function ProfilePopover({
             <PopoverTitle className="font-semibold">{person.name}</PopoverTitle>
             <p className="text-muted-foreground mt-1 text-xs">{presence}</p>
           </div>
-          <div className="bg-muted shadow-well rounded-container border p-3 text-sm">
-            <p className="font-medium">{roleName}</p>
-            <p className="text-muted-foreground mt-1">{person.title}</p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              {person.primary}
-            </p>
-          </div>
+          {(() => {
+            const facts = (
+              [
+                ["Role", roleName],
+                ["Title", person.title],
+                ["Department", person.primary],
+              ] as const
+            ).filter(([, value]) => value?.trim());
+            return facts.length ? (
+              <dl className="flex flex-col gap-2 text-sm">
+                {facts.map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-2"
+                  >
+                    <dt className="text-muted-foreground text-xs">{label}</dt>
+                    <dd className="min-w-0 text-sm wrap-anywhere">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null;
+          })()}
           <Button
             onClick={() => {
               setOpen(false);

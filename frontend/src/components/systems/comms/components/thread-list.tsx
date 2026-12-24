@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { Reply } from "lucide-react";
 
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LoadingRegion } from "@/components/ui/loading-region";
 
-import { Action } from "../../shared/components/ui";
 import { CommsThreadRowsSkeleton } from "./comms-skeletons";
 
 export type CommsThreadFilter = "active" | "inactive";
@@ -34,7 +34,7 @@ export function filterCommsThreadItems(
   return items.filter((item) => item.inactive === (filter === "inactive"));
 }
 
-/** Shared active/inactive filter and card presentation for Comms thread lists. */
+/** Shared active/inactive filter and hairline rows for Comms thread lists. */
 export function CommsThreadList({
   items,
   filter,
@@ -67,19 +67,23 @@ export function CommsThreadList({
         label="Loading threads…"
         skeleton={<CommsThreadRowsSkeleton rows={4} seed={2} />}
       >
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col">
           {visibleItems.map((item) => (
-            <Action
+            <button
               type="button"
               key={item.id}
-              className="h-auto w-full flex-col items-start gap-1 p-3 text-left whitespace-normal"
+              className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11! w-full items-center gap-3 border-b px-2 text-left text-sm outline-offset-[-2px] focus-visible:outline-2 xl:min-h-10!"
               onClick={() => onSelect(item)}
             >
-              <span className="line-clamp-2 text-sm">{item.title}</span>
-              <span className="text-muted-foreground text-xs">
+              <Reply
+                aria-hidden="true"
+                className="text-muted-foreground size-4 shrink-0"
+              />
+              <span className="min-w-0 truncate font-medium">{item.title}</span>
+              <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
                 {item.metadata}
               </span>
-            </Action>
+            </button>
           ))}
           {visibleItems.length === 0 && (
             <Empty>

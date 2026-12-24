@@ -399,9 +399,6 @@ test("presence snapshots and events update avatars members and the authorized pe
         exact: true,
       })
       .click();
-    await card
-      .getByRole("button", { name: "Reload person card", exact: true })
-      .click();
     await expect(card.getByRole("alert")).toContainText("Person unavailable");
     await expect(card.getByText("Away", { exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");

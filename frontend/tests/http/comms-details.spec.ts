@@ -4,6 +4,7 @@ import {
   signedInAs,
   defaultOrganization,
   expectNoHorizontalScroll,
+  heldResponse,
   type Page,
 } from "./helpers/test";
 import { profilePreferences } from "./helpers/profile-api";
@@ -185,13 +186,19 @@ test("thread follow copy resolve reopen and also-send use the existing client", 
     exact: true,
   });
   await thread
-    .getByRole("button", { name: "Follow thread", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Follow thread", exact: true })
+    .click();
+  await thread
+    .getByRole("button", { name: "Thread actions", exact: true })
     .click();
   await expect(
-    thread.getByRole("button", { name: "Unfollow thread", exact: true }),
+    page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
   ).toBeVisible();
-  await thread
-    .getByRole("button", { name: "Copy thread link", exact: true })
+  await page
+    .getByRole("menuitem", { name: "Copy thread link", exact: true })
     .click();
   await expect
     .poll(() =>
@@ -199,15 +206,24 @@ test("thread follow copy resolve reopen and also-send use the existing client", 
     )
     .toContain(`thread=${data.thread}`);
   await thread
-    .getByRole("button", { name: "Resolve thread", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
     .click();
+  await page
+    .getByRole("menuitem", { name: "Resolve thread", exact: true })
+    .click();
+  await expect(
+    thread.locator("header").getByText("Resolved", { exact: true }),
+  ).toBeVisible();
   const reply = thread.getByRole("textbox", {
     name: "Thread reply",
     exact: true,
   });
   await expect(reply).toBeEnabled();
   await thread
-    .getByRole("button", { name: "Reopen thread", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Reopen thread", exact: true })
     .click();
   await reply.fill("Also visible in the channel");
   await thread
@@ -245,8 +261,11 @@ test("thread follow copy resolve reopen and also-send use the existing client", 
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await page.reload();
+  await thread
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
   await expect(
-    thread.getByRole("button", { name: "Unfollow thread", exact: true }),
+    page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
   ).toBeVisible();
 });
 
@@ -302,7 +321,10 @@ test("thread settings keep the draft while locked and show archived state indepe
   });
   await reply.fill("Retained while locked");
   await thread
-    .getByRole("button", { name: "Thread settings", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Thread settings", exact: true })
     .click();
   const settings = page.getByRole("dialog", {
     name: "Thread settings",
@@ -317,9 +339,14 @@ test("thread settings keep the draft while locked and show archived state indepe
     .click();
   await expect(reply).toBeDisabled();
   await expect(reply).toHaveValue("Retained while locked");
-  await expect(thread.getByText("Locked", { exact: true })).toBeVisible();
+  await expect(
+    thread.locator("header").getByText("Locked", { exact: true }),
+  ).toBeVisible();
   await thread
-    .getByRole("button", { name: "Thread settings", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Thread settings", exact: true })
     .click();
   await settings
     .getByRole("checkbox", { name: "Locked", exact: true })
@@ -330,10 +357,15 @@ test("thread settings keep the draft while locked and show archived state indepe
   await settings
     .getByRole("button", { name: "Save changes", exact: true })
     .click();
-  await expect(thread.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(
+    thread.locator("header").getByText("Archived", { exact: true }),
+  ).toBeVisible();
   await expect(reply).toBeDisabled();
   await thread
-    .getByRole("button", { name: "Thread settings", exact: true })
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Thread settings", exact: true })
     .click();
   await settings
     .getByRole("checkbox", { name: "Archived", exact: true })
@@ -379,9 +411,6 @@ test("member presence has three named groups and verified person cards stay scop
     await expect(
       members.getByRole("region", { name: "Offline members", exact: true }),
     ).toContainText("Mara Santos");
-    await expect(
-      members.getByRole("region", { name: "Away members", exact: true }),
-    ).toContainText("Operations");
     await members
       .getByRole("button", { name: "Person card: Noah Tan", exact: true })
       .click();
@@ -436,12 +465,16 @@ test("thread management and record detail do not broaden read-only source permis
     name: "Thread conversation",
     exact: true,
   });
+  await thread
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
   await expect(
-    thread.getByRole("button", { name: "Thread settings", exact: true }),
+    page.getByRole("menuitem", { name: "Thread settings", exact: true }),
   ).toBeDisabled();
   await expect(
-    thread.getByRole("button", { name: "Resolve thread", exact: true }),
+    page.getByRole("menuitem", { name: "Resolve thread", exact: true }),
   ).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.goto(
     `/comms?conversation=${data.conversation}&panel=record:${data.record}`,
   );
@@ -601,4 +634,326 @@ test("detail panes retain usable light and dark desktop and phone layouts", asyn
       }
     }
   expect(errors).toEqual([]);
+});
+
+test("members panel starts closed, hides empty groups, and renders 32px one-line rows at 1440px", async ({
+  page,
+}) => {
+  const server = await installCommsLiveApi(page);
+  const noah = server.members.find(
+    (member) => member.display_name === "Noah Tan",
+  )!;
+  server.setPresence(noah.user_id, "online");
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/comms");
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      page.getByRole("region", { name: "Members with access", exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Members", exact: true }).click();
+    const members = page.getByRole("region", {
+      name: "Members with access",
+      exact: true,
+    });
+    const online = members.getByRole("region", {
+      name: "Online members",
+      exact: true,
+    });
+    await expect(online).toContainText("Noah Tan");
+    await expect(
+      members.getByRole("region", { name: "Away members", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      members.getByRole("region", { name: "Offline members", exact: true }),
+    ).toBeVisible();
+    await expect(members).not.toContainText("Operations");
+    const rowButton = online.getByRole("button", {
+      name: "Person card: Noah Tan",
+      exact: true,
+    });
+    const rowBox = (await rowButton.locator("..").boundingBox())!;
+    expect(Math.round(rowBox.height)).toBe(32);
+    await expect(
+      rowButton.locator("..").getByText(/^(Manager|Post|Read)$/),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expectNoHorizontalScroll(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalScroll(page);
+  } finally {
+    await page.close();
+    server.close();
+  }
+});
+
+test("thread header is 48px with Resolved state, Thread actions menu, and slim Also send checkbox", async ({
+  page,
+}) => {
+  const data = await seedDetails(page);
+  data.initial.threads[data.thread].resolved = true;
+  await serveDetails(page, data);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    `/comms?conversation=${data.conversation}&thread=${data.thread}`,
+  );
+  const thread = page.getByRole("region", {
+    name: "Thread conversation",
+    exact: true,
+  });
+  const header = thread.locator("header");
+  await expect(header.getByText("Resolved", { exact: true })).toBeVisible();
+  expect(Math.round((await header.boundingBox())!.height)).toBe(48);
+  const reply = thread.getByRole("textbox", {
+    name: "Thread reply",
+    exact: true,
+  });
+  const alsoSend = thread.getByRole("checkbox", {
+    name: "Also send to channel",
+    exact: true,
+  });
+  const replyBox = (await reply.boundingBox())!;
+  const alsoSendBox = (await alsoSend.boundingBox())!;
+  expect(alsoSendBox.y).toBeGreaterThanOrEqual(replyBox.y + replyBox.height);
+  expect(Math.round(alsoSendBox.height)).toBe(14);
+  await thread
+    .getByRole("button", { name: "Thread actions", exact: true })
+    .click();
+  for (const name of [
+    "Follow thread",
+    "Reopen thread",
+    "Copy thread link",
+    "Thread settings",
+  ])
+    await expect(
+      page.getByRole("menuitem", { name, exact: true }),
+    ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    thread.getByRole("button", { name: "Thread actions", exact: true }),
+  ).toBeFocused();
+  await expectNoHorizontalScroll(page);
+});
+
+test("header Threads and Pinned messages popovers load lazily with w-fit rails, 40px rows, and return focus", async ({
+  page,
+}) => {
+  const data = await seedDetails(page);
+  data.initial.messages[data.root].pinned_by = data.owner.user_id;
+  data.initial.messages[data.root].pinned_at = "2026-09-11T09:05:00.000Z";
+  await serveDetails(page, data);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/comms?conversation=${data.conversation}`);
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
+
+  const hold = heldResponse();
+  const routePattern = "**/_next/static/chunks/*.js";
+  await page.route(routePattern, async (route) => {
+    hold.enter();
+    await hold.released;
+    await route.abort("failed");
+  });
+
+  const header = page
+    .getByRole("region", { name: "Conversation", exact: true })
+    .locator("header")
+    .first();
+  const threadsOpener = header.getByRole("button", {
+    name: "Threads",
+    exact: true,
+  });
+  await threadsOpener.click();
+  const threadsDialog = page.getByRole("dialog", {
+    name: "Threads",
+    exact: true,
+  });
+  await expect(
+    threadsDialog.getByRole("status").filter({ hasText: "Loading threads" }),
+  ).toBeVisible();
+  await hold.entered;
+  hold.release();
+  await expect(threadsDialog.getByRole("alert")).toContainText(
+    "Could not load threads",
+  );
+  await page.unroute(routePattern);
+  await threadsDialog
+    .getByRole("button", { name: "Try again", exact: true })
+    .click();
+
+  const rail = threadsDialog.locator("[data-pill-rail]");
+  await expect(rail).toBeVisible();
+  const dialogBox = (await threadsDialog.boundingBox())!;
+  const railBox = (await rail.boundingBox())!;
+  expect(railBox.width).toBeLessThan(dialogBox.width - 80);
+  const threadRow = threadsDialog
+    .getByRole("button")
+    .filter({ hasText: "1 replies" })
+    .first();
+  await expect(threadRow).toBeVisible();
+  await expect
+    .poll(async () => Math.round((await threadRow.boundingBox())!.height))
+    .toBe(40);
+  await page.keyboard.press("Escape");
+  await expect(threadsOpener).toBeFocused();
+
+  const pinnedOpener = header.getByRole("button", {
+    name: "Pinned messages",
+    exact: true,
+  });
+  await pinnedOpener.click();
+  const pinnedDialog = page.getByRole("dialog", {
+    name: "Pinned messages",
+    exact: true,
+  });
+  const pinnedRow = pinnedDialog
+    .getByRole("button")
+    .filter({ hasText: "Two vans are loaded" })
+    .first();
+  await expect(pinnedRow).toBeVisible();
+  await expect
+    .poll(async () => Math.round((await pinnedRow.boundingBox())!.height))
+    .toBe(40);
+  await pinnedDialog
+    .getByRole("button", { name: "Close pinned messages", exact: true })
+    .click();
+  await expect(pinnedOpener).toBeFocused();
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await threadsOpener.click();
+  await expect(threadRow).toBeVisible();
+  await expect
+    .poll(async () => (await threadRow.boundingBox())!.height)
+    .toBeGreaterThanOrEqual(44);
+  await expectNoHorizontalScroll(page);
+  await page.keyboard.press("Escape");
+  await expect(threadsOpener).toBeFocused();
+});
+
+test("Comms person card hides empty facts and Reload at rest, keeps Try again on error, and uses label-left rows", async ({
+  page,
+}) => {
+  const server = await installCommsLiveApi(page);
+  const noah = server.members.find(
+    (member) => member.display_name === "Noah Tan",
+  )!;
+  const sofia = server.members.find(
+    (member) => member.display_name === "Sofia Garcia",
+  )!;
+  await page.route(`**/api/users/${noah.user_id}/card`, (route) =>
+    route.fulfill({
+      json: {
+        display_name: "Noah Tan",
+        job_title: null,
+        avatar_url: null,
+        email: "noah@example.test",
+        phone: "",
+        bio: null,
+      },
+    }),
+  );
+  await page.route(`**/api/users/${sofia.user_id}/card`, (route) =>
+    route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
+  );
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/comms?panel=members");
+    const members = page.getByRole("region", {
+      name: "Members with access",
+      exact: true,
+    });
+    await members
+      .getByRole("button", { name: "Person card: Noah Tan", exact: true })
+      .click();
+    const card = page.getByRole("dialog", { name: "Person card", exact: true });
+    await expect(
+      card.getByText("noah@example.test", { exact: true }),
+    ).toBeVisible();
+    await expect(card).not.toContainText("Not provided");
+    await expect(card.getByText("Phone", { exact: true })).toHaveCount(0);
+    await expect(card.getByText("Bio", { exact: true })).toHaveCount(0);
+    await expect(
+      card.getByRole("button", { name: "Reload person card", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      card.getByRole("link", { name: "View profile", exact: true }),
+    ).toBeVisible();
+    const dtBox = (await card
+      .locator("dt")
+      .filter({ hasText: "Email" })
+      .boundingBox())!;
+    const ddBox = (await card
+      .locator("dd")
+      .filter({ hasText: "noah@example.test" })
+      .boundingBox())!;
+    expect(Math.abs(dtBox.y - ddBox.y)).toBeLessThan(8);
+    expect(ddBox.x).toBeGreaterThan(dtBox.x);
+    await page.keyboard.press("Escape");
+
+    await members
+      .getByRole("button", { name: "Person card: Sofia Garcia", exact: true })
+      .click();
+    await expect(card.getByRole("alert")).toContainText("Person unavailable");
+    await expect(
+      card.getByRole("button", { name: "Try again: person card", exact: true }),
+    ).toBeVisible();
+  } finally {
+    await page.close();
+    server.close();
+  }
+});
+
+test("record pane uses a 48px header, label-left facts, slim Mentioned in rows, and a 32px Open in OpenView link", async ({
+  page,
+}) => {
+  const data = await seedDetails(page);
+  await serveDetails(page, data);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    `/comms?conversation=${data.conversation}&panel=record:${data.record}`,
+  );
+  const record = page.getByRole("complementary", {
+    name: "Record",
+    exact: true,
+  });
+  await expect(record).toBeVisible();
+  expect(
+    Math.round((await record.locator("header").boundingBox())!.height),
+  ).toBe(48);
+  const dt = record.locator("dt").filter({ hasText: "Priority" });
+  const dd = record.locator("dd").filter({ hasText: "High" });
+  const dtBox = (await dt.boundingBox())!;
+  const ddBox = (await dd.boundingBox())!;
+  expect(Math.abs(dtBox.y - ddBox.y)).toBeLessThan(8);
+  expect(ddBox.x).toBeGreaterThan(dtBox.x);
+  await expect(dd).toHaveCSS("text-align", "left");
+  const openView = record.getByRole("link", {
+    name: "Open in OpenView",
+    exact: true,
+  });
+  expect(Math.round((await openView.boundingBox())!.height)).toBe(32);
+  await expectNoHorizontalScroll(page);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const dialog = page.getByRole("dialog", { name: "Record", exact: true });
+  await expect(dialog).toBeVisible();
+  expect(
+    Math.round((await dialog.locator("header").boundingBox())!.height),
+  ).toBe(48);
+  expect(
+    (await dialog
+      .getByRole("link", { name: "Open in OpenView", exact: true })
+      .boundingBox())!.height,
+  ).toBeGreaterThanOrEqual(44);
+  await expectNoHorizontalScroll(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    Math.round((await dialog.locator("header").boundingBox())!.height),
+  ).toBe(56);
+  await expectNoHorizontalScroll(page);
 });
