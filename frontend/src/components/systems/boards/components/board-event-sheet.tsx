@@ -1,9 +1,10 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowUpRight, MoreHorizontal, X } from "lucide-react";
+import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,12 @@ import {
 import { PersonCardPopover } from "@/components/person-card";
 import { EventSheetSkeleton } from "./board-loading-skeletons";
 import { reportDone, reportError } from "@/lib/feedback";
+import { useErrorText } from "@/lib/use-error-text";
 import type { BoardEvent } from "../adapters/board-events-api";
+import { kanbanErrorMessage } from "../adapters/board-kanban-api";
+import { CARD_TAB_NAMES, type CardTab } from "../domain/kanban";
+import { EVENT_EDIT_REFUSAL } from "../domain/card-sheet";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { HydratedBoardAttachments } from "./server-backed-board-attachments";
 import { HydratedBoardRecordLinks } from "./hydrated-board-record-links";
 import { CalendarSwatch, REPEAT_WORDS } from "./board-calendar-chips";
@@ -151,24 +157,75 @@ export function BoardEventSheet({
   calendar,
   canEdit,
   canArchive,
+  canSync = false,
+  hasKanbanStages = null,
+  kanbanHref,
   finalFocus,
   onClose,
   onRetry,
   onEdit,
   onArchive,
+  onSync,
+  onRemoveOrDelete,
 }: {
   open: boolean;
   state: EventSheetState;
   calendar: SheetCalendar;
   canEdit: boolean;
   canArchive: boolean;
+  /** The viewer writes on this board and it is active. */
+  canSync?: boolean;
+  /** Whether the board has an active Kanban stage; null while it loads. */
+  hasKanbanStages?: boolean | null;
+  kanbanHref?: Route;
   finalFocus: RefObject<HTMLElement | null>;
   onClose: () => void;
   onRetry: () => void;
   onEdit: (event: BoardEvent) => void;
   onArchive: (event: BoardEvent) => void;
+  onSync?: (event: BoardEvent, target: CardTab) => Promise<void>;
+  onRemoveOrDelete?: (event: BoardEvent) => void;
 }) {
   const event = state.status === "ready" ? state.event : null;
+  const [syncing, setSyncing] = useState<CardTab | null>(null);
+  const [syncFailure, setSyncError] = useErrorText();
+  const syncedTabs = event
+    ? [
+        ...(event.inKanban ? [CARD_TAB_NAMES.kanban] : []),
+        ...(event.inGantt ? [CARD_TAB_NAMES.gantt] : []),
+      ]
+    : [];
+  const tabs = event
+    ? [
+        ...(event.inCalendar ? ["calendar"] : []),
+        ...(event.inKanban ? ["kanban"] : []),
+        ...(event.inGantt ? ["gantt"] : []),
+      ]
+    : [];
+  const missingSync = event
+    ? ([
+        ...(event.inKanban ? [] : ["kanban"]),
+        ...(event.inGantt ? [] : ["gantt"]),
+        ...(event.inCalendar ? [] : ["calendar"]),
+      ] as CardTab[])
+    : [];
+  const syncRefusal =
+    event?.recurrence !== "none"
+      ? "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
+      : null;
+  const calendarBlocked = event !== null && !canEdit;
+  const syncTo = async (target: CardTab) => {
+    if (!event || syncing !== null || !onSync) return;
+    setSyncing(target);
+    setSyncError(null);
+    try {
+      await onSync(event, target);
+    } catch (failure) {
+      setSyncError(kanbanErrorMessage(failure), failure);
+    } finally {
+      setSyncing(null);
+    }
+  };
   return (
     <Sheet
       open={open}
@@ -202,6 +259,9 @@ export function BoardEventSheet({
                       · Repeats{" "}
                       {REPEAT_WORDS[state.event.recurrence].toLowerCase()}
                     </span>
+                  ) : null}
+                  {syncedTabs.length > 0 ? (
+                    <span>· Also in {syncedTabs.join(", ")}</span>
                   ) : null}
                   {state.event.archived ? (
                     <Badge variant="secondary">Archived</Badge>
@@ -259,8 +319,16 @@ export function BoardEventSheet({
                     Copy link
                   </DropdownMenuItem>
                   {canArchive ? (
-                    <DropdownMenuItem onClick={() => onArchive(event)}>
-                      Archive event
+                    <DropdownMenuItem
+                      onClick={() => {
+                        if (tabs.length > 1 && onRemoveOrDelete)
+                          onRemoveOrDelete(event);
+                        else onArchive(event);
+                      }}
+                    >
+                      {tabs.length > 1 && onRemoveOrDelete
+                        ? "Remove or delete…"
+                        : "Archive event"}
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuContent>
@@ -280,6 +348,70 @@ export function BoardEventSheet({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
           {event ? (
             <div className="flex flex-col gap-6">
+              {canSync &&
+              !event.archived &&
+              missingSync.length > 0 &&
+              onSync ? (
+                <section aria-label="Sync" className="flex flex-col gap-2">
+                  <h3 data-slot="section-title" className="text-sm font-medium">
+                    Sync
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {missingSync.map((target) => {
+                      const blocked =
+                        (target === "kanban" && hasKanbanStages === false) ||
+                        (target === "calendar" && calendarBlocked) ||
+                        syncRefusal !== null;
+                      return (
+                        <Button
+                          key={target}
+                          type="button"
+                          variant="outline"
+                          disabled={blocked || syncing !== null}
+                          onClick={() => void syncTo(target)}
+                        >
+                          Sync to {CARD_TAB_NAMES[target]}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  {syncRefusal ? (
+                    <p className="text-muted-foreground text-sm">
+                      {syncRefusal}
+                    </p>
+                  ) : null}
+                  {missingSync.includes("calendar") && calendarBlocked ? (
+                    <p className="text-muted-foreground text-sm">
+                      {EVENT_EDIT_REFUSAL}
+                    </p>
+                  ) : null}
+                  {missingSync.includes("kanban") &&
+                  hasKanbanStages === false ? (
+                    <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                      <p>
+                        No stages on Kanban yet. Add a stage on Kanban first.
+                      </p>
+                      <GuardedWorkspaceLink
+                        href={
+                          kanbanHref ??
+                          (`/boards?board=${event.boardId}&section=kanban` as Route)
+                        }
+                        className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
+                      >
+                        Open Kanban
+                      </GuardedWorkspaceLink>
+                    </div>
+                  ) : null}
+                  {syncFailure ? (
+                    <div>
+                      <p role="alert" className="text-danger-text text-sm">
+                        {syncFailure.message}
+                      </p>
+                      <ErrorReference id={syncFailure.reference} />
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
               <BoardEventSheetBody
                 event={event}
                 calendar={calendar}

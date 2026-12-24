@@ -60,11 +60,22 @@ export type WireStage = {
   archived_at: string | null;
   card_count: number;
 };
+export type WireEventSummary = {
+  event_id: string;
+  author_id: string;
+  all_day: boolean;
+  start_at: string | null;
+  end_at: string | null;
+  timezone_name: string;
+  location: string;
+  revision: number;
+  board_revision: number;
+};
 export type WireCard = {
   id: string;
   board_id: string;
   stage_id: string | null;
-  kind: "objective" | "record";
+  kind: "objective" | "record" | "event";
   title: string | null;
   rank: number | null;
   in_kanban: boolean;
@@ -80,6 +91,7 @@ export type WireCard = {
   created_at: string;
   updated_at: string;
   record: unknown;
+  event: WireEventSummary | null;
 };
 
 export function wireStage(
@@ -137,6 +149,7 @@ export function wireCard(
     created_at: stamp,
     updated_at: stamp,
     record: null,
+    event: null,
     ...extra,
   };
 }
@@ -199,7 +212,7 @@ export type WireChecklistItem = {
 export type WireActivity = {
   id: string;
   created_at: string;
-  kind: "card" | "label" | "checklist";
+  kind: "card" | "label" | "checklist" | "event";
   action: "create" | "update" | "delete";
   summary: string;
   actor_label: string | null;
@@ -456,7 +469,10 @@ export async function installKanbanApi(
           total: (state.activity.get(card.id) ?? []).length,
         }),
       });
-    if (card.kind !== "objective")
+    if (
+      card.kind !== "objective" &&
+      !(kind === "checklist" && card.kind === "event")
+    )
       return reply(409, {
         detail: { code: "card_objectives_only", message: "Objectives only" },
       });

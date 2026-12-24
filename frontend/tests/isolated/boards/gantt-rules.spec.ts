@@ -78,6 +78,7 @@ function card(
     createdAt: "2026-10-01T00:00:00Z",
     updatedAt: "2026-10-01T00:00:00Z",
     record: null,
+    event: null,
     ...shape,
   };
 }
@@ -812,6 +813,42 @@ test("each card's result settles its change: updated saves, stale and forbidden 
       },
     ],
   });
+});
+
+test("a timed event bar names its local days and clock time in the event's zone", () => {
+  const event = card(id(91), {
+    kind: "event",
+    title: "Shift handover",
+    startOn: "2026-09-14",
+    dueOn: "2026-09-14",
+    event: {
+      eventId: id(92),
+      authorId: ana,
+      allDay: false,
+      startAt: "2026-09-14T01:00:00Z",
+      endAt: "2026-09-14T02:30:00Z",
+      timezoneName: "Asia/Manila",
+      location: "",
+      revision: 1,
+      boardRevision: 1,
+    },
+  });
+  expect(barLabel(event, labels, region)).toBe(
+    "Shift handover, Sep 14, 9:00 AM–10:30 AM · Asia/Manila",
+  );
+  const allDay = card(id(93), {
+    kind: "event",
+    title: "Expo",
+    startOn: "2026-09-14",
+    dueOn: "2026-09-16",
+    event: {
+      ...event.event!,
+      allDay: true,
+      startAt: null,
+      endAt: null,
+    },
+  });
+  expect(barLabel(allDay, labels, region)).toBe("Expo, Sep 14 to Sep 16");
 });
 
 test("the live region says the card, its new dates and the unsaved count", () => {

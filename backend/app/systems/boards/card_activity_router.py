@@ -44,9 +44,19 @@ _KIND = {
     "board_cards": CardActivityKind.CARD,
     "board_card_labels": CardActivityKind.LABEL,
     "board_card_checklist_items": CardActivityKind.CHECKLIST,
+    "board_events": CardActivityKind.EVENT,
 }
 _CARD_FIELDS = (
     "stage_id", "title", "description", "assignee_id", "start_on", "due_on", "archived_at",
+)
+_EVENT_FIELDS = (
+    "title", "details", "location", "links", "all_day", "start_date", "end_date",
+    "start_at", "end_at", "timezone_name", "recurrence", "repeat_until", "in_calendar",
+    "archived",
+)
+_EVENT_TIME_FIELDS = (
+    "all_day", "start_date", "end_date", "start_at", "end_at", "timezone_name",
+    "recurrence", "repeat_until",
 )
 
 
@@ -64,6 +74,22 @@ def _of_card(model: type[BoardCardLabel] | type[BoardCardChecklistItem],
 
 def _summary(row: AuditLog) -> str:
     kind, after = _KIND[row.entity_type], row.after or {}
+    if kind is CardActivityKind.EVENT:
+        if row.action == AuditAction.CREATE:
+            return "Event added"
+        if row.action == AuditAction.DELETE:
+            return "Event removed"
+        if "archived" in after:
+            return "Event archived" if after["archived"] else "Event restored"
+        if "in_calendar" in after:
+            return (
+                "Event added to Calendar"
+                if after["in_calendar"]
+                else "Event removed from Calendar"
+            )
+        if any(key in after for key in _EVENT_TIME_FIELDS):
+            return "Event time changed"
+        return "Event edited"
     if kind is CardActivityKind.LABEL:
         return "Label added" if row.action == AuditAction.CREATE else "Label removed"
     if kind is CardActivityKind.CHECKLIST:
@@ -121,9 +147,21 @@ def list_card_activity(
             AuditLog.after.has_key("done"),
         ),
     )
+    conditions = [card_event, label_event, checklist_event]
+    if item.event_id is not None:
+        conditions.append(
+            and_(
+                AuditLog.entity_type == "board_events",
+                AuditLog.entity_id == item.event_id,
+                or_(
+                    AuditLog.action != AuditAction.UPDATE,
+                    *(AuditLog.after.has_key(key) for key in _EVENT_FIELDS),
+                ),
+            )
+        )
     result = execute_standard_list(
         db,
-        select(AuditLog).where(or_(card_event, label_event, checklist_event)),
+        select(AuditLog).where(or_(*conditions)),
         params,
         ACTIVITY_LIST_SPEC,
     )

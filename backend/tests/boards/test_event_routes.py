@@ -16,10 +16,19 @@ from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.event_occurrences import expand_board_event_occurrences
 from app.systems.boards.event_router import router
 from app.systems.boards.event_schemas import EventCreate
+from app.systems.boards.kanban_models import (
+    BoardCard,
+    BoardCardChecklistItem,
+    BoardCardLabel,
+    BoardLabel,
+)
 from app.systems.boards.models import Board
 from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.platform.scheduling.materializer import materialize_event_reminders
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
+from tests.boards.kanban_support import add_stage, kanban
 from tests.boards.support import admin, client, grant, member, project_board
+from tests.conftest import create_member, create_organization
 
 
 def _client(db: Session, actor: User) -> TestClient:
@@ -185,7 +194,10 @@ def test_timed_series_admission_keeps_reader_complete_across_clock_boundaries(
 
     definition = EventCreate.model_validate(payload)
     event = BoardEvent(
-        id=UUID(int=1), **definition.model_dump(exclude={"board_revision", "reminders"})
+        id=UUID(int=1),
+        **definition.model_dump(
+            exclude={"board_revision", "reminders", "in_kanban", "in_gantt", "stage_id"}
+        ),
     )
     first = date.fromisoformat(window)
     result = expand_board_event_occurrences(event, first, first + timedelta(days=41))
@@ -298,7 +310,9 @@ def test_event_revisioned_author_and_manager_lifecycle(
     first = editor_client.post(root, json=_payload(2))
     assert first.status_code == 201
     event_id = first.json()["id"]
-    assert first.json() == {"id": event_id, "event_revision": 1, "board_revision": 3}
+    assert first.json() == {
+        "id": event_id, "event_revision": 1, "board_revision": 3, "card_id": None,
+    }
     assert first.headers["Location"] == f"{root}/{event_id}"
     assert _client(db, reader).get(first.headers["Location"]).status_code == 200
     stale = editor_client.patch(
@@ -310,7 +324,9 @@ def test_event_revisioned_author_and_manager_lifecycle(
         json={"board_revision": 3, "event_revision": 1, "title": "Updated by author"},
     )
     assert own.status_code == 200
-    assert own.json() == {"id": event_id, "event_revision": 2, "board_revision": 4}
+    assert own.json() == {
+        "id": event_id, "event_revision": 2, "board_revision": 4, "card_id": None,
+    }
     stale_event = editor_client.patch(
         f"{root}/{event_id}", json={"board_revision": 4, "event_revision": 1, "title": "Old"}
     )
@@ -488,7 +504,9 @@ def test_event_capacity_applies_to_create_and_restore_without_partial_changes(
         f"{detail_url}/restore", json={"board_revision": 5, "event_revision": 2}
     )
     assert restored.status_code == 200
-    assert restored.json() == {"id": event_id, "event_revision": 3, "board_revision": 6}
+    assert restored.json() == {
+        "id": event_id, "event_revision": 3, "board_revision": 6, "card_id": None,
+    }
     current = api.get(detail_url).json()
     assert current["archived"] is False
     assert current["reminders"] == ["start"]
@@ -522,3 +540,620 @@ def test_every_reader_sees_every_event_and_outsiders_see_none(
     assert occurrences.status_code == 200
     assert occurrences.json()["pagination"]["total"] == 2
     assert _client(db, outsider).get(root).status_code == 404
+
+
+def _foreign_member(db: Session) -> User:
+    foreign = create_organization(db)
+    user, _membership = create_member(
+        db, foreign, "member",
+        email=f"foreign-{foreign.id.hex[:8]}@example.test",
+        username=f"foreign_{foreign.id.hex[:8]}",
+    )
+    db.commit()
+    return user
+
+
+@pytest.mark.integration
+def test_event_create_syncs_to_kanban_and_gantt_with_one_card(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author = member(db)
+    board = project_board(db)
+    grant(db, board, [author], AccessLevel.WRITE)
+    todo, doing = add_stage(db, board, "To do", 0), add_stage(db, board, "Doing", 1)
+    db.commit()
+    root = f"/api/boards/{board.id}/events"
+    api = _client(db, author)
+    cards = kanban(db, author)
+
+    created = api.post(
+        root, json=_payload(board.revision, in_kanban=True, in_gantt=True)
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert (body["event_revision"], body["board_revision"]) == (1, 2)
+    event_id, card_id = UUID(body["id"]), UUID(body["card_id"])
+    card = db.get(BoardCard, card_id)
+    assert card is not None
+    assert (
+        card.kind, card.event_id, card.in_kanban, card.in_gantt, card.in_calendar,
+        card.stage_id, card.rank,
+    ) == ("event", event_id, True, True, False, todo.id, 1024)
+
+    detail = cards.get(f"/api/boards/{board.id}/cards/{card_id}")
+    assert detail.status_code == 200, detail.text
+    data = detail.json()
+    assert data["kind"] == "event"
+    assert (data["title"], data["description"]) == ("Planning", "")
+    assert (data["start_on"], data["due_on"]) == ("2026-09-14", "2026-09-14")
+    assert (data["in_kanban"], data["in_gantt"], data["in_calendar"]) == (True, True, True)
+    assert data["record"] is None
+    assert data["event"] == {
+        "event_id": str(event_id),
+        "author_id": str(author.id),
+        "all_day": True,
+        "start_at": None,
+        "end_at": None,
+        "timezone_name": "UTC",
+        "location": "",
+        "revision": 1,
+        "board_revision": 2,
+    }
+    shown = api.get(f"{root}/{event_id}").json()
+    assert (shown["in_calendar"], shown["in_kanban"], shown["in_gantt"]) == (
+        True, True, True,
+    )
+    assert shown["card_id"] == str(card_id)
+    listed = cards.get(f"/api/boards/{board.id}/cards", params={"tab": "kanban"}).json()
+    assert [row["id"] for row in listed["items"]] == [str(card_id)]
+    gantt = cards.get(f"/api/boards/{board.id}/cards", params={"tab": "gantt"}).json()
+    assert [row["id"] for row in gantt["items"]] == [str(card_id)]
+
+    staged = api.post(
+        root, json=_payload(2, title="Stage pick", in_kanban=True, stage_id=str(doing.id))
+    )
+    assert staged.status_code == 201, staged.text
+    staged_card = db.get(BoardCard, UUID(staged.json()["card_id"]))
+    assert staged_card is not None
+    assert (staged_card.stage_id, staged_card.in_gantt, staged_card.rank) == (
+        doing.id, False, 1024,
+    )
+
+    plain = api.post(root, json=_payload(3, title="Calendar only"))
+    assert plain.status_code == 201, plain.text
+    assert plain.json()["card_id"] is None
+    plain_read = api.get(f"{root}/{plain.json()['id']}").json()
+    assert (
+        plain_read["in_calendar"], plain_read["in_kanban"], plain_read["in_gantt"],
+        plain_read["card_id"],
+    ) == (True, False, False, None)
+
+    for payload in (
+        _payload(4, recurrence="daily", repeat_until="2026-10-01", in_kanban=True),
+        _payload(4, stage_id=str(todo.id)),
+    ):
+        refused = api.post(root, json=payload)
+        assert refused.status_code == 422, refused.text
+
+
+@pytest.mark.integration
+def test_event_sync_to_kanban_without_a_stage_is_refused(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author = member(db)
+    board = project_board(db)
+    grant(db, board, [author], AccessLevel.WRITE)
+    db.commit()
+    root = f"/api/boards/{board.id}/events"
+    refused = _client(db, author).post(
+        root, json=_payload(board.revision, in_kanban=True)
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "no_active_stage"
+
+
+@pytest.mark.integration
+def test_event_card_mirrors_timed_dates_in_the_event_zone(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author = member(db)
+    board = project_board(db)
+    grant(db, board, [author], AccessLevel.WRITE)
+    db.commit()
+    api = _client(db, author)
+    root = f"/api/boards/{board.id}/events"
+    midnight = api.post(
+        root,
+        json=_payload(
+            1, title="Ends at midnight", all_day=False, start_date=None, end_date=None,
+            start_at="2026-09-14T14:00:00Z", end_at="2026-09-14T16:00:00Z",
+            timezone_name="Asia/Manila", in_gantt=True,
+        ),
+    )
+    assert midnight.status_code == 201, midnight.text
+    card = kanban(db, author).get(
+        f"/api/boards/{board.id}/cards/{midnight.json()['card_id']}"
+    ).json()
+    assert (card["start_on"], card["due_on"]) == ("2026-09-14", "2026-09-14")
+    assert card["event"]["all_day"] is False
+    assert card["event"]["timezone_name"] == "Asia/Manila"
+    assert datetime.fromisoformat(card["event"]["start_at"]) == datetime(
+        2026, 9, 14, 14, tzinfo=UTC
+    )
+    assert datetime.fromisoformat(card["event"]["end_at"]) == datetime(
+        2026, 9, 14, 16, tzinfo=UTC
+    )
+
+    overnight = api.post(
+        root,
+        json=_payload(
+            midnight.json()["board_revision"], title="Overnight",
+            all_day=False, start_date=None, end_date=None,
+            start_at="2026-09-14T14:00:00Z", end_at="2026-09-14T18:00:00Z",
+            timezone_name="Asia/Manila", in_gantt=True,
+        ),
+    )
+    assert overnight.status_code == 201, overnight.text
+    card = kanban(db, author).get(
+        f"/api/boards/{board.id}/cards/{overnight.json()['card_id']}"
+    ).json()
+    assert (card["start_on"], card["due_on"]) == ("2026-09-14", "2026-09-15")
+
+
+@pytest.mark.integration
+def test_event_patch_sync_permissions_and_tab_lifecycle(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author, writer, manager, reader = member(db), member(db), member(db), member(db)
+    board = project_board(db)
+    grant(db, board, [author, writer], AccessLevel.WRITE)
+    grant(db, board, [manager], AccessLevel.MANAGE)
+    grant(db, board, [reader], AccessLevel.READ)
+    todo, _doing = add_stage(db, board, "To do", 0), add_stage(db, board, "Doing", 1)
+    label = BoardLabel(
+        org_id=board.org_id, board_id=board.id, name="Urgent", color="chart-1", position=0
+    )
+    db.add(label)
+    db.flush()
+    event = _series(db, board, author, "Planning")
+    db.commit()
+    collection = f"/api/boards/{board.id}/events"
+    root = f"{collection}/{event.id}"
+    author_api, writer_api = _client(db, author), _client(db, writer)
+    manager_api, reader_api = _client(db, manager), _client(db, reader)
+    db.refresh(board)
+
+    def patch(api: TestClient, **changes: object):
+        db.refresh(board)
+        db.refresh(event)
+        return api.patch(
+            root,
+            json={
+                "board_revision": board.revision, "event_revision": event.revision, **changes,
+            },
+        )
+
+    assert reader_api.patch(
+        root,
+        json={"board_revision": board.revision, "event_revision": 1, "in_kanban": True},
+    ).status_code == 403
+    foreign = _foreign_member(db)
+    assert _client(db, foreign).patch(
+        root,
+        json={"board_revision": board.revision, "event_revision": 1, "in_kanban": True},
+    ).status_code == 404
+
+    for change in (
+        {"title": "Not mine"},
+        {"details": "Not mine"},
+        {"start_date": "2026-09-15", "end_date": "2026-09-15"},
+        {"in_calendar": False},
+        {"reminders": ["start"]},
+    ):
+        refused = patch(writer_api, **change)
+        assert refused.status_code == 403, (change, refused.text)
+        assert refused.json()["detail"]["code"] == "event_edit_forbidden"
+    assert db.scalar(select(BoardCard.id).where(BoardCard.event_id == event.id)) is None
+
+    synced = patch(writer_api, in_kanban=True, in_gantt=True)
+    assert synced.status_code == 200, synced.text
+    card_id = UUID(synced.json()["card_id"])
+    card = db.get(BoardCard, card_id)
+    assert card is not None
+    assert (card.in_kanban, card.in_gantt, card.stage_id, card.rank) == (
+        True, True, todo.id, 1024,
+    )
+
+    managed = patch(manager_api, title="Managed title")
+    assert managed.status_code == 200, managed.text
+    db.expire_all()
+    card = db.get(BoardCard, card_id)
+    event_row = db.get(BoardEvent, event.id)
+    assert event_row is not None and card is not None
+    assert event_row.title == "Managed title" and card.revision == 2
+    assert managed.json()["card_id"] == str(card_id)
+
+    moved = kanban(db, writer).patch(
+        f"/api/boards/{board.id}/cards/{card_id}",
+        json={
+            "revision": 2, "label_ids": [str(label.id)], "assignee_id": str(reader.id),
+        },
+    )
+    assert moved.status_code == 200, moved.text
+    added = kanban(db, writer).post(
+        f"/api/boards/{board.id}/cards/{card_id}/checklist", json={"text": "Pack"}
+    )
+    assert added.status_code == 201, added.text
+
+    left_tabs = patch(author_api, in_kanban=False, in_gantt=False)
+    assert left_tabs.status_code == 200, left_tabs.text
+    db.expire_all()
+    card = db.get(BoardCard, card_id)
+    assert card is not None
+    assert (card.archived_at is not None, card.in_kanban, card.in_gantt,
+            card.stage_id, card.rank) == (True, False, False, None, None)
+    shown = author_api.get(root).json()
+    assert (shown["in_calendar"], shown["in_kanban"], shown["in_gantt"],
+            shown["card_id"]) == (True, False, False, str(card_id))
+
+    resynced = patch(writer_api, in_gantt=True)
+    assert resynced.status_code == 200, resynced.text
+    assert resynced.json()["card_id"] == str(card_id)
+    db.expire_all()
+    card = db.get(BoardCard, card_id)
+    assert card is not None and card.archived_at is None
+    assert (card.in_kanban, card.in_gantt) == (False, True)
+    assert card.assignee_id == reader.id
+    assert card.revision > 3
+    assert db.scalar(
+        select(BoardCardLabel.label_id).where(BoardCardLabel.card_id == card.id)
+    ) == label.id
+    assert db.scalar(
+        select(BoardCardChecklistItem.text).where(BoardCardChecklistItem.card_id == card.id)
+    ) == "Pack"
+
+    event_removed = patch(author_api, in_calendar=False)
+    assert event_removed.status_code == 200, event_removed.text
+    assert author_api.get(root).json()["in_calendar"] is False
+    listed = author_api.get(f"/api/boards/{board.id}/events").json()
+    assert str(event.id) not in {item["id"] for item in listed["items"]}
+    occurrences = author_api.get(
+        f"/api/boards/{board.id}/events/occurrences",
+        params={"window_start": "2026-09-01", "window_end": "2026-09-30"},
+    )
+    assert str(event.id) not in {item["event_id"] for item in occurrences.json()["items"]}
+    last = patch(author_api, in_gantt=False)
+    assert last.status_code == 409
+    assert last.json()["detail"]["code"] == "last_tab"
+
+    db.refresh(board)
+    made_repeat = author_api.post(
+        collection,
+        json=_payload(
+            board.revision, title="Make it repeat", in_gantt=True
+        ),
+    )
+    assert made_repeat.status_code == 201, made_repeat.text
+    repeat_id, repeat_card_id = made_repeat.json()["id"], made_repeat.json()["card_id"]
+    db.refresh(board)
+    refused_repeat = author_api.patch(
+        f"{collection}/{repeat_id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": made_repeat.json()["event_revision"],
+            "recurrence": "weekly", "repeat_until": "2026-10-30",
+        },
+    )
+    assert refused_repeat.status_code == 409
+    assert refused_repeat.json()["detail"]["code"] == "recurring_event_sync_unsupported"
+    db.refresh(board)
+    removed = author_api.patch(
+        f"{collection}/{repeat_id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": made_repeat.json()["event_revision"],
+            "in_calendar": False,
+        },
+    )
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["card_id"] == repeat_card_id
+
+
+@pytest.mark.integration
+def test_repeating_event_cannot_sync_and_removal_from_calendar_clears_reminders(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author, writer = member(db), member(db)
+    board = project_board(db)
+    grant(db, board, [author, writer], AccessLevel.WRITE)
+    add_stage(db, board, "To do", 0)
+    db.commit()
+    api = _client(db, author)
+    root = f"/api/boards/{board.id}/events"
+    recurring = api.post(
+        root,
+        json=_payload(
+            board.revision, title="Weekly", recurrence="weekly", repeat_until="2026-10-30"
+        ),
+    )
+    assert recurring.status_code == 201, recurring.text
+    db.refresh(board)
+    refused = _client(db, writer).patch(
+        f"{root}/{recurring.json()['id']}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": recurring.json()["event_revision"],
+            "in_kanban": True,
+        },
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == {
+        "code": "recurring_event_sync_unsupported",
+        "message": "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+    }
+
+    db.refresh(board)
+    single = api.post(
+        root,
+        json=_payload(board.revision, title="Reminder event", reminders=["start"],
+                      in_kanban=True),
+    )
+    assert single.status_code == 201, single.text
+    event_id = UUID(single.json()["id"])
+    db.refresh(board)
+    refused_repeat = api.patch(
+        f"{root}/{event_id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": 1,
+            "recurrence": "weekly",
+            "repeat_until": "2026-10-30",
+        },
+    )
+    assert refused_repeat.status_code == 409
+    assert refused_repeat.json()["detail"] == {
+        "code": "recurring_event_sync_unsupported",
+        "message": "Remove this event from Kanban and Gantt before making it repeat.",
+    }
+    reminder = db.scalars(
+        select(BoardEventReminder).where(BoardEventReminder.event_id == event_id)
+    ).one()
+    work = ScheduledWork(
+        org_id=board.org_id, kind=WorkKind.EVENT_REMINDER, reminder_id=reminder.id,
+        occurrence_start_at=datetime(2026, 9, 14, tzinfo=UTC),
+        scheduled_for=datetime(2026, 9, 14, tzinfo=UTC),
+        next_attempt_at=datetime(2026, 9, 14, tzinfo=UTC),
+    )
+    db.add(work)
+    db.commit()
+    db.refresh(board)
+    removed = api.patch(
+        f"{root}/{event_id}",
+        json={
+            "board_revision": board.revision, "event_revision": 1, "in_calendar": False,
+        },
+    )
+    assert removed.status_code == 200, removed.text
+    assert db.scalar(select(ScheduledWork.id).where(ScheduledWork.id == work.id)) is None
+    assert db.scalar(select(BoardEventReminder.id).where(BoardEventReminder.id == reminder.id))
+    listed = api.get(root).json()["items"]
+    assert str(event_id) not in {item["id"] for item in listed}
+    assert api.get(f"{root}/{event_id}").status_code == 200
+    occurrences = api.get(
+        f"{root}/occurrences",
+        params={"window_start": "2026-09-01", "window_end": "2026-09-30"},
+    )
+    assert str(event_id) not in {item["event_id"] for item in occurrences.json()["items"]}
+    stored_event = db.get(BoardEvent, event_id)
+    assert stored_event is not None
+    db.refresh(board)
+    returned = api.patch(
+        f"{root}/{event_id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": stored_event.revision, "in_calendar": True,
+        },
+    )
+    assert returned.status_code == 200, returned.text
+    assert materialize_event_reminders(
+        db, now=datetime(2026, 8, 1, tzinfo=UTC)
+    )
+    assert db.scalar(select(ScheduledWork.id).where(ScheduledWork.reminder_id == reminder.id))
+
+
+@pytest.mark.integration
+def test_event_archive_and_restore_update_event_and_card_together(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author, writer, manager, reader = member(db), member(db), member(db), member(db)
+    board = project_board(db)
+    grant(db, board, [author, writer], AccessLevel.WRITE)
+    grant(db, board, [manager], AccessLevel.MANAGE)
+    grant(db, board, [reader], AccessLevel.READ)
+    todo, doing = add_stage(db, board, "To do", 0), add_stage(db, board, "Doing", 1)
+    db.commit()
+    root = f"/api/boards/{board.id}/events"
+    api = _client(db, author)
+    created = api.post(
+        root,
+        json=_payload(board.revision, title="Delete everywhere",
+                      in_kanban=True, in_gantt=True, reminders=["start"]),
+    )
+    assert created.status_code == 201, created.text
+    event_id = UUID(created.json()["id"])
+    card_id = UUID(created.json()["card_id"])
+    reminder = db.scalars(
+        select(BoardEventReminder).where(BoardEventReminder.event_id == event_id)
+    ).one()
+    work = ScheduledWork(
+        org_id=board.org_id, kind=WorkKind.EVENT_REMINDER, reminder_id=reminder.id,
+        occurrence_start_at=datetime(2026, 9, 14, tzinfo=UTC),
+        scheduled_for=datetime(2026, 9, 14, tzinfo=UTC),
+        next_attempt_at=datetime(2026, 9, 14, tzinfo=UTC),
+    )
+    db.add(work)
+    db.commit()
+    detail = f"{root}/{event_id}"
+    foreign = _foreign_member(db)
+    revision = {"board_revision": created.json()["board_revision"], "event_revision": 1}
+
+    assert _client(db, writer).post(
+        f"{detail}/archive", json=revision
+    ).status_code == 403
+    assert _client(db, reader).post(
+        f"{detail}/archive", json=revision
+    ).status_code == 403
+    assert _client(db, foreign).post(
+        f"{detail}/archive", json=revision
+    ).status_code == 404
+    archived = api.post(f"{detail}/archive", json=revision)
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["card_id"] == str(card_id)
+    db.expire_all()
+    event_row = db.get(BoardEvent, event_id)
+    card_row = db.get(BoardCard, card_id)
+    assert event_row is not None and card_row is not None
+    assert event_row.archived is True and card_row.archived_at is not None
+    assert (event_row.revision, card_row.revision) == (2, 2)
+    assert (card_row.in_kanban, card_row.in_gantt) == (True, True)
+    assert db.scalar(select(ScheduledWork.id).where(ScheduledWork.id == work.id)) is None
+
+    todo.archived_at = datetime.now(UTC)
+    db.commit()
+    restore_revision = {
+        "board_revision": archived.json()["board_revision"], "event_revision": 2,
+    }
+    assert _client(db, writer).post(
+        f"{detail}/restore", json=restore_revision
+    ).status_code == 403
+    assert _client(db, reader).post(
+        f"{detail}/restore", json=restore_revision
+    ).status_code == 403
+    assert _client(db, foreign).post(
+        f"{detail}/restore", json=restore_revision
+    ).status_code == 404
+    unavailable = _client(db, manager).post(
+        f"{detail}/restore", json=restore_revision
+    )
+    assert unavailable.status_code == 409
+    assert unavailable.json()["detail"]["code"] == "stage_unavailable"
+    restored = _client(db, manager).post(
+        f"{detail}/restore",
+        json={**restore_revision, "stage_id": str(doing.id)},
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["card_id"] == str(card_id)
+    db.expire_all()
+    event_row = db.get(BoardEvent, event_id)
+    card_row = db.get(BoardCard, card_id)
+    assert event_row is not None and card_row is not None
+    assert event_row.archived is False and card_row.archived_at is None
+    assert (card_row.stage_id, card_row.in_kanban, card_row.in_gantt) == (
+        doing.id, True, True,
+    )
+    assert (event_row.revision, card_row.revision) == (3, 3)
+
+
+@pytest.mark.integration
+def test_event_card_activity_includes_event_audit_rows(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author = member(db)
+    board = project_board(db)
+    grant(db, board, [author], AccessLevel.WRITE)
+    add_stage(db, board)
+    db.commit()
+    api = kanban(db, author)
+    collection = f"/api/boards/{board.id}/events"
+    created = api.post(
+        collection,
+        json=_payload(board.revision, title="Audit event", in_kanban=True),
+    )
+    assert created.status_code == 201, created.text
+    event_id = UUID(created.json()["id"])
+    card_id = UUID(created.json()["card_id"])
+    db.refresh(board)
+    edited = api.patch(
+        f"{collection}/{event_id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": 1,
+            "title": "Audit event edited",
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    activity = api.get(f"/api/boards/{board.id}/cards/{card_id}/activity")
+    assert activity.status_code == 200, activity.text
+    items = activity.json()["items"]
+    assert {"kind": "event", "action": "create", "summary": "Event added"}.items() <= next(
+        item for item in items if item["action"] == "create" and item["kind"] == "event"
+    ).items()
+    updated = next(
+        item for item in items if item["kind"] == "event" and item["action"] == "update"
+    )
+    assert updated["summary"] == "Event edited"
+
+
+@pytest.mark.integration
+def test_active_event_lists_hide_off_calendar_events_but_archived_lists_keep_them(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    author, reader = member(db), member(db)
+    board = project_board(db)
+    grant(db, board, [author], AccessLevel.WRITE)
+    grant(db, board, [reader], AccessLevel.READ)
+    add_stage(db, board)
+    db.commit()
+    api = _client(db, author)
+    root = f"/api/boards/{board.id}/events"
+    visible = api.post(root, json=_payload(board.revision, title="Visible"))
+    assert visible.status_code == 201, visible.text
+    db.refresh(board)
+    hidden = api.post(
+        root,
+        json=_payload(board.revision, title="Off calendar", in_kanban=True),
+    )
+    assert hidden.status_code == 201, hidden.text
+    hidden_id = UUID(hidden.json()["id"])
+    db.refresh(board)
+    removed = api.patch(
+        f"{root}/{hidden_id}",
+        json={
+            "board_revision": board.revision,
+            "event_revision": 1,
+            "in_calendar": False,
+        },
+    )
+    assert removed.status_code == 200, removed.text
+    archived = _series(db, board, author, "Archived off calendar")
+    archived.in_calendar = False
+    archived.archived = True
+    db.commit()
+    root_read = f"/api/boards/{board.id}/events"
+    active = _client(db, reader).get(root_read).json()["items"]
+    assert [item["title"] for item in active] == ["Visible"]
+    archived_items = _client(db, reader).get(
+        root_read, params={"archived": "archived"}
+    ).json()["items"]
+    assert [item["title"] for item in archived_items] == ["Archived off calendar"]
+    assert _client(db, reader).get(f"{root_read}/{hidden_id}").status_code == 200
+    assert sorted(
+        item["title"]
+        for item in _client(db, reader).get(root_read, params={"archived": "all"})
+        .json()["items"]
+    ) == ["Archived off calendar", "Off calendar", "Visible"]
+    mine = _client(db, author).get(f"{root_read}/mine").json()["items"]
+    assert [item["title"] for item in mine] == ["Visible"]
+    occurrences = _client(db, reader).get(
+        f"{root_read}/occurrences",
+        params={"window_start": "2026-09-01", "window_end": "2026-09-30"},
+    ).json()["items"]
+    assert {item["event"]["title"] for item in occurrences} == {"Visible"}

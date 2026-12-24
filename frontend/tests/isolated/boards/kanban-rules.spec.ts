@@ -52,6 +52,7 @@ function card(
     createdAt: "2026-10-01T00:00:00Z",
     updatedAt: "2026-10-01T00:00:00Z",
     record: null,
+    event: null,
     ...shape,
   };
 }
@@ -142,6 +143,24 @@ test("a card's accessible name says what its face shows", () => {
   expect(cardLabel(sent, { ...face, labelNames: [], assignee: null })).toBe(
     "Q-24112, Quotes record, Status Sent, Pacific Rim Foods, 22,750",
   );
+  const eventCard = card("event", {
+    kind: "event",
+    title: "Logistics expo",
+    event: {
+      eventId: "00000000-0000-4000-8000-0000000000e1",
+      authorId: "00000000-0000-4000-8000-0000000000e2",
+      allDay: true,
+      startAt: null,
+      endAt: null,
+      timezoneName: "UTC",
+      location: "",
+      revision: 1,
+      boardRevision: 1,
+    },
+  });
+  expect(
+    cardLabel(eventCard, { ...face, labelNames: [], assignee: null }),
+  ).toBe("Logistics expo, event");
 });
 
 test("a record card's date fields read in the workspace's words, and a due date is not said twice", () => {

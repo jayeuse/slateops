@@ -19,7 +19,7 @@ from app.common.listing.schemas import PaginationMetadata
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.boards.access import visible_board_clause
-from app.systems.boards.card_router import searchable_card_title
+from app.systems.boards.card_router import effective_card_due, searchable_card_title
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.event_schemas import MAX_WINDOW_DAYS, OccurrenceBoard
 from app.systems.boards.kanban_models import BoardCard, BoardStage
@@ -168,8 +168,8 @@ def list_my_due_cards(
         .outerjoin(BoardEvent, BoardEvent.id == BoardCard.event_id)
         .where(
             BoardCard.assignee_id == actor.id,
-            BoardCard.due_on >= params.due_from,
-            BoardCard.due_on <= params.due_to,
+            effective_card_due() >= params.due_from,
+            effective_card_due() <= params.due_to,
             BoardCard.archived_at.is_(None),
             BoardCard.is_deleted.is_(False),
             BoardCard.in_calendar.is_(False),
@@ -189,7 +189,9 @@ def list_my_due_cards(
     )
     total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
     rows = db.execute(
-        statement.order_by(BoardCard.due_on, BoardCard.board_id, BoardCard.rank, BoardCard.id)
+        statement.order_by(
+            effective_card_due(), BoardCard.board_id, BoardCard.rank, BoardCard.id
+        )
         .limit(params.limit)
         .offset(params.offset)
     ).tuples().all()

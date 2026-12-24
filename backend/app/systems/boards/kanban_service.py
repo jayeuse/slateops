@@ -11,8 +11,9 @@ renumbered in one transaction (through negative values first, because the active
 """
 
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -23,6 +24,8 @@ from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.boards.access import board_level
 from app.systems.boards.card_summary import card_records
+from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.event_occurrences import _compatible_local_instant
 from app.systems.boards.kanban_models import (
     BoardCard,
     BoardCardChecklistItem,
@@ -35,6 +38,7 @@ from app.systems.boards.kanban_schemas import (
     CardResponse,
     ChecklistItemResponse,
     ChecklistProgress,
+    EventCardSummary,
 )
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.router import _board_with_access
@@ -155,6 +159,130 @@ def card(db: Session, board_id: UUID, card_id: UUID, *, lock: bool = False) -> B
     if found is None:
         raise not_found("Card")
     return found
+
+
+def card_with_event(
+    db: Session, board_id: UUID, card_id: UUID, *, lock: bool = False
+) -> tuple[BoardCard, BoardEvent | None]:
+    """The card and its event, locked in order: BoardEvent before BoardCard."""
+
+    if not lock:
+        item = card(db, board_id, card_id)
+        event = None
+        if item.kind == "event" and item.event_id is not None:
+            event = db.scalar(
+                select(BoardEvent).where(
+                    BoardEvent.id == item.event_id, BoardEvent.board_id == board_id,
+                    BoardEvent.is_deleted.is_(False), BoardEvent.deleted_at.is_(None),
+                )
+            )
+            if event is None:
+                raise not_found("Event")
+        return item, event
+    preview = card(db, board_id, card_id)
+    event = None
+    if preview.kind == "event" and preview.event_id is not None:
+        event = db.scalar(
+            select(BoardEvent)
+            .where(
+                BoardEvent.id == preview.event_id, BoardEvent.board_id == board_id,
+                BoardEvent.is_deleted.is_(False), BoardEvent.deleted_at.is_(None),
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if event is None:
+            raise not_found("Event")
+    return card(db, board_id, card_id, lock=True), event
+
+
+def event_card_for(
+    db: Session, board_id: UUID, event_id: UUID, *, lock: bool = False
+) -> BoardCard | None:
+    statement = select(BoardCard).where(
+        BoardCard.board_id == board_id,
+        BoardCard.event_id == event_id,
+        BoardCard.is_deleted.is_(False),
+    )
+    if lock:
+        statement = statement.with_for_update().execution_options(populate_existing=True)
+    return db.scalar(statement)
+
+
+def event_display_dates(event: BoardEvent) -> tuple[date, date]:
+    """The event's start and due calendar days in its own zone.
+
+    A timed event ending exactly at local midnight keeps the day before, as its
+    occurrence bars do.
+    """
+
+    if event.all_day:
+        if event.start_date is None or event.end_date is None:
+            raise ValueError("Event has no dates")
+        return event.start_date, event.end_date
+    if event.start_at is None or event.end_at is None:
+        raise ValueError("Event has no instants")
+    zone = ZoneInfo(event.timezone_name)
+    start = event.start_at.astimezone(zone)
+    end = event.end_at.astimezone(zone)
+    start_day = start.date()
+    end_day = end.date()
+    if end.time() == time.min and end_day > start_day:
+        end_day -= timedelta(days=1)
+    return start_day, end_day
+
+
+def event_date_values(
+    event: BoardEvent, start_on: date | None, due_on: date | None
+) -> dict[str, date | datetime]:
+    """The event date columns for new local calendar days, keeping wall-clock times."""
+
+    if start_on is None or due_on is None or start_on > due_on:
+        raise ValueError("Event dates must be present and ordered")
+    if event.all_day:
+        return {"start_date": start_on, "end_date": due_on}
+    if event.start_at is None or event.end_at is None:
+        raise ValueError("Timed event has no instants")
+    zone = ZoneInfo(event.timezone_name)
+    local_start = event.start_at.astimezone(zone)
+    local_end = event.end_at.astimezone(zone)
+    ends_midnight = local_end.time() == time.min and local_end.date() > local_start.date()
+    start_time = local_start.timetz().replace(tzinfo=None, fold=0)
+    end_time = local_end.timetz().replace(tzinfo=None, fold=0)
+    end_day = due_on + timedelta(days=1) if ends_midnight else due_on
+    new_start = _compatible_local_instant(start_on, start_time, zone)
+    new_end = _compatible_local_instant(end_day, end_time, zone)
+    if new_start is None or new_end is None or new_end <= new_start:
+        raise ValueError("Event end must be after its start")
+    return {"start_at": new_start, "end_at": new_end}
+
+
+def apply_event_dates(
+    event: BoardEvent, start_on: date | None, due_on: date | None
+) -> tuple[date, date]:
+    """Move an event to new local calendar days, keeping its wall-clock times."""
+
+    values = event_date_values(event, start_on, due_on)
+    for key, value in values.items():
+        setattr(event, key, value)
+    assert start_on is not None and due_on is not None
+    return start_on, due_on
+
+
+def events_for_cards(
+    db: Session, cards: list[BoardCard]
+) -> dict[UUID, tuple[BoardEvent, int]]:
+    event_ids = sorted(
+        {item.event_id for item in cards if item.kind == "event" and item.event_id is not None}
+    )
+    if not event_ids:
+        return {}
+    rows = db.execute(
+        select(BoardEvent, Board.revision)
+        .join(Board, Board.id == BoardEvent.board_id)
+        .where(BoardEvent.id.in_(event_ids))
+    ).all()
+    return {event.id: (event, revision) for event, revision in rows}
 
 
 def _stage_cards(db: Session, stage_id: UUID, exclude: UUID | None) -> list[BoardCard]:
@@ -294,23 +422,51 @@ def card_responses(db: Session, viewer: User, cards: list[BoardCard]) -> list[Ca
             ).tuples()
         }
     records = card_records(db, viewer, [item for item in cards if item.kind == "record"])
+    events = events_for_cards(db, cards)
     responses = []
     for item in cards:
         done, total = progress.get(item.id, (0, 0))
+        event_summary = None
+        start_on: date | None
+        due_on: date | None
+        title: str | None
+        in_calendar: bool
+        if item.kind == "event":
+            if item.event_id is None or item.event_id not in events:
+                raise not_found("Event")
+            event, board_revision = events[item.event_id]
+            start_on, due_on = event_display_dates(event)
+            title = event.title
+            in_calendar = event.in_calendar
+            event_summary = EventCardSummary(
+                event_id=event.id,
+                author_id=event.author_id,
+                all_day=event.all_day,
+                start_at=event.start_at,
+                end_at=event.end_at,
+                timezone_name=event.timezone_name,
+                location=event.location,
+                revision=event.revision,
+                board_revision=board_revision,
+            )
+        else:
+            start_on, due_on = item.start_on, item.due_on
+            title = item.title
+            in_calendar = item.in_calendar
         responses.append(
             CardResponse(
                 id=item.id,
                 board_id=item.board_id,
                 stage_id=item.stage_id,
-                kind="record" if item.kind == "record" else "objective",
-                title=item.title,
+                kind=item.kind if item.kind in ("record", "event") else "objective",
+                title=title,
                 rank=item.rank,
                 in_kanban=item.in_kanban,
                 in_gantt=item.in_gantt,
-                in_calendar=item.in_calendar,
+                in_calendar=in_calendar,
                 assignee_id=item.assignee_id,
-                start_on=item.start_on,
-                due_on=item.due_on,
+                start_on=start_on,
+                due_on=due_on,
                 label_ids=labels[item.id],
                 checklist=ChecklistProgress(done=done, total=total),
                 archived_at=item.archived_at,
@@ -318,6 +474,7 @@ def card_responses(db: Session, viewer: User, cards: list[BoardCard]) -> list[Ca
                 created_at=item.created_at,
                 updated_at=item.updated_at,
                 record=records.get(item.id),
+                event=event_summary,
             )
         )
     return responses
@@ -335,9 +492,15 @@ def checklist_items(db: Session, card_id: UUID) -> list[BoardCardChecklistItem]:
 
 def card_detail(db: Session, viewer: User, item: BoardCard) -> CardDetail:
     [summary] = card_responses(db, viewer, [item])
+    description = item.description
+    if item.kind == "event":
+        events = events_for_cards(db, [item])
+        if item.event_id is None or item.event_id not in events:
+            raise not_found("Event")
+        description = events[item.event_id][0].details
     return CardDetail(
         **summary.model_dump(),
-        description=item.description,
+        description=description,
         checklist_items=[
             ChecklistItemResponse.model_validate(row) for row in checklist_items(db, item.id)
         ],

@@ -197,6 +197,7 @@ function card(id: string, dueOn: string) {
     created_at: timestamp,
     updated_at: timestamp,
     record: null,
+    event: null,
   };
 }
 

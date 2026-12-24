@@ -46,6 +46,10 @@ const allDayEvent = {
   timezone_name: "Asia/Manila",
   recurrence: "weekly",
   repeat_until: "2026-10-12",
+  in_calendar: true,
+  in_kanban: false,
+  in_gantt: false,
+  card_id: null,
   reminders: ["1d", "start"],
   archived: false,
   revision: 1,
@@ -53,7 +57,14 @@ const allDayEvent = {
   created_at: timestamp,
   updated_at: timestamp,
 };
-const mutation = { id: eventId, event_revision: 2, board_revision: 4 };
+const cardId = "00000000-0000-4000-8000-000000000004";
+const stageId = "00000000-0000-4000-8000-000000000005";
+const mutation = {
+  id: eventId,
+  event_revision: 2,
+  board_revision: 4,
+  card_id: null,
+};
 
 test("Board event series list uses bounded query and parses the event with its reminders", async () => {
   const mock = installFetch(() =>
@@ -105,7 +116,12 @@ test("Board event create and patch send reminder timings and UTC timed instants 
         reminders: ["15m"],
         links: [{ label: "  Guide  ", url: "  https://example.org/guide  " }],
       }),
-    ).resolves.toEqual({ id: eventId, eventRevision: 2, boardRevision: 4 });
+    ).resolves.toEqual({
+      id: eventId,
+      eventRevision: 2,
+      boardRevision: 4,
+      cardId: null,
+    });
     await expect(
       updateBoardEvent(boardId, eventId, {
         boardRevision: 4,
@@ -114,7 +130,12 @@ test("Board event create and patch send reminder timings and UTC timed instants 
         title: "Updated",
         links: [],
       }),
-    ).resolves.toEqual({ id: eventId, eventRevision: 2, boardRevision: 4 });
+    ).resolves.toEqual({
+      id: eventId,
+      eventRevision: 2,
+      boardRevision: 4,
+      cardId: null,
+    });
     expect(
       mock.requests.map(({ input, init }) => [String(input), init?.method]),
     ).toEqual([
@@ -159,16 +180,22 @@ test("Board event detail, archive, and restore use explicit revisions", async ()
       id: eventId,
       recurrence: "weekly",
       repeatUntil: "2026-10-12",
+      inCalendar: true,
+      inKanban: false,
+      inGantt: false,
+      cardId: null,
     });
     await expect(archiveBoardEvent(boardId, eventId, 3, 1)).resolves.toEqual({
       id: eventId,
       eventRevision: 2,
       boardRevision: 4,
+      cardId: null,
     });
     await expect(restoreBoardEvent(boardId, eventId, 4, 2)).resolves.toEqual({
       id: eventId,
       eventRevision: 2,
       boardRevision: 4,
+      cardId: null,
     });
     expect(
       mock.requests.map(({ input, init }) => [String(input), init?.method]),
@@ -586,6 +613,207 @@ const purgePreview = {
   confirmation_name: "Planning ".repeat(25).trim(),
   last_successful_backup_at: null,
 };
+
+test("Board event sync fields parse, return the linked card, and restore can name a stage", async () => {
+  const synced = {
+    ...allDayEvent,
+    recurrence: "none",
+    repeat_until: null,
+    in_kanban: true,
+    in_gantt: true,
+    card_id: cardId,
+  };
+  const syncedMutation = {
+    id: eventId,
+    event_revision: 2,
+    board_revision: 4,
+    card_id: cardId,
+  };
+  const responses = [
+    jsonResponse(syncedMutation, 201),
+    jsonResponse(synced),
+    jsonResponse(syncedMutation),
+    jsonResponse(syncedMutation),
+  ];
+  const mock = installFetch(() => responses.shift()!);
+  try {
+    await expect(
+      createBoardEvent(boardId, {
+        boardRevision: 3,
+        title: "Planning",
+        allDay: true,
+        startDate: "2026-09-14",
+        endDate: "2026-09-14",
+        timezoneName: "Asia/Manila",
+        inKanban: true,
+        inGantt: true,
+        stageId,
+      }),
+    ).resolves.toEqual({
+      id: eventId,
+      eventRevision: 2,
+      boardRevision: 4,
+      cardId,
+    });
+    await expect(readBoardEvent(boardId, eventId)).resolves.toMatchObject({
+      inCalendar: true,
+      inKanban: true,
+      inGantt: true,
+      cardId,
+    });
+    await expect(
+      updateBoardEvent(boardId, eventId, {
+        boardRevision: 3,
+        eventRevision: 1,
+        inCalendar: false,
+      }),
+    ).resolves.toEqual({
+      id: eventId,
+      eventRevision: 2,
+      boardRevision: 4,
+      cardId,
+    });
+    await expect(
+      restoreBoardEvent(boardId, eventId, 4, 2, stageId),
+    ).resolves.toEqual({
+      id: eventId,
+      eventRevision: 2,
+      boardRevision: 4,
+      cardId,
+    });
+    expect(JSON.parse(String(mock.requests[0]?.init?.body))).toEqual({
+      board_revision: 3,
+      title: "Planning",
+      all_day: true,
+      start_date: "2026-09-14",
+      end_date: "2026-09-14",
+      timezone_name: "Asia/Manila",
+      recurrence: "none",
+      in_kanban: true,
+      in_gantt: true,
+      stage_id: stageId,
+    });
+    expect(JSON.parse(String(mock.requests[3]?.init?.body))).toEqual({
+      board_revision: 4,
+      event_revision: 2,
+      stage_id: stageId,
+    });
+    expect(JSON.parse(String(mock.requests[2]?.init?.body))).toEqual({
+      board_revision: 3,
+      event_revision: 1,
+      in_calendar: false,
+    });
+  } finally {
+    mock.restore();
+  }
+  const malformedSync = installFetch(() =>
+    jsonResponse({ ...synced, in_kanban: true, card_id: null }),
+  );
+  try {
+    await expect(readBoardEvent(boardId, eventId)).rejects.toBeInstanceOf(
+      ApiContractError,
+    );
+  } finally {
+    malformedSync.restore();
+  }
+});
+
+test("Board event sync input refuses impossible combinations before sending", async () => {
+  const mock = installFetch(() => jsonResponse(mutation));
+  try {
+    await expect(
+      createBoardEvent(boardId, {
+        boardRevision: 3,
+        title: "Planning",
+        allDay: true,
+        startDate: "2026-09-14",
+        endDate: "2026-09-14",
+        timezoneName: "Asia/Manila",
+        stageId,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      createBoardEvent(boardId, {
+        boardRevision: 3,
+        title: "Planning",
+        allDay: true,
+        startDate: "2026-09-14",
+        endDate: "2026-09-14",
+        timezoneName: "Asia/Manila",
+        recurrence: "weekly",
+        repeatUntil: "2026-10-12",
+        inGantt: true,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      updateBoardEvent(boardId, eventId, {
+        boardRevision: 3,
+        eventRevision: 1,
+        stageId: null,
+      }),
+    ).rejects.toThrow();
+    expect(mock.requests).toHaveLength(0);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Board event sync refusals show the plain repeating message and the author rule", async () => {
+  for (const [message, code, status] of [
+    [
+      "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+      "recurring_event_sync_unsupported",
+      409,
+    ],
+    [
+      "Remove this event from Kanban and Gantt before making it repeat.",
+      "recurring_event_sync_unsupported",
+      409,
+    ],
+  ] as const) {
+    const mock = installFetch(() =>
+      jsonResponse({ detail: { code, message, extra: "private" } }, status),
+    );
+    try {
+      await expect(
+        updateBoardEvent(boardId, eventId, {
+          boardRevision: 3,
+          eventRevision: 1,
+          inGantt: true,
+        }),
+      ).rejects.toMatchObject({ status, code, message });
+    } finally {
+      mock.restore();
+    }
+  }
+  const forbidden = installFetch(() =>
+    jsonResponse(
+      {
+        detail: {
+          code: "event_edit_forbidden",
+          message: "private server words",
+        },
+      },
+      403,
+    ),
+  );
+  try {
+    await expect(
+      updateBoardEvent(boardId, eventId, {
+        boardRevision: 3,
+        eventRevision: 1,
+        title: "Changed",
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: "event_edit_forbidden",
+      message:
+        "Only the event author or a board manager can edit event details and dates.",
+    });
+  } finally {
+    forbidden.restore();
+  }
+});
 
 test("Board event purge carries a guarded exact-name challenge and refuses mismatched impact", async () => {
   const responses = [

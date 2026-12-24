@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -15,6 +16,8 @@ from app.systems.boards.card_activity_router import router as activity_router
 from app.systems.boards.card_batch_router import router as batch_router
 from app.systems.boards.card_router import router as card_router
 from app.systems.boards.checklist_router import router as checklist_router
+from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.event_router import router as event_router
 from app.systems.boards.kanban_models import BoardCard, BoardStage
 from app.systems.boards.label_router import router as label_router
 from app.systems.boards.models import Board
@@ -27,7 +30,7 @@ from tests.boards.support import client
 from tests.rbac.support import make_group_access, organization
 
 ROUTERS = (stage_router, label_router, batch_router, card_router, checklist_router,
-           activity_router)
+           activity_router, event_router)
 
 
 def kanban(db: Session, actor: User) -> TestClient:
@@ -58,6 +61,37 @@ def add_record_card(db: Session, board: Board, stage: BoardStage, record: Record
     values.setdefault("in_kanban", True)
     row = BoardCard(org_id=board.org_id, board_id=board.id, stage_id=stage.id, kind="record",
                     module_id=record.module_id, record_id=record.id, rank=rank, **values)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def add_event(db: Session, board: Board, author: User, title: str = "Planning",
+              **values: Any) -> BoardEvent:
+    values.setdefault("timezone_name", "UTC")
+    values.setdefault("all_day", True)
+    if values["all_day"]:
+        values.setdefault("start_date", date(2026, 9, 14))
+        values.setdefault("end_date", values["start_date"])
+    row = BoardEvent(
+        org_id=board.org_id, board_id=board.id, author_id=author.id, title=title, **values
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def add_event_card(db: Session, board: Board, event: BoardEvent,
+                   stage: BoardStage | None = None, rank: int | None = None, *,
+                   in_kanban: bool = False, in_gantt: bool = False, **values: Any) -> BoardCard:
+    if in_kanban:
+        assert stage is not None
+        values.setdefault("stage_id", stage.id)
+        values.setdefault("rank", rank or 1024)
+    row = BoardCard(
+        org_id=board.org_id, board_id=board.id, kind="event", event_id=event.id,
+        in_kanban=in_kanban, in_gantt=in_gantt, **values,
+    )
     db.add(row)
     db.flush()
     return row

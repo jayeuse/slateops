@@ -61,11 +61,48 @@ const lockedRecord = z
   .strict()
   .transform(() => ({ locked: true as const }));
 
+/**
+ * The event behind an event card (PR 22): its own row and revisions, with
+ * the instants its card mirrors in the event's zone.
+ */
+const eventCardSummaryWire = z
+  .object({
+    event_id: uuid,
+    author_id: uuid,
+    all_day: z.boolean(),
+    start_at: stamp.nullable(),
+    end_at: stamp.nullable(),
+    timezone_name: z.string().min(1).max(80),
+    location: z.string().max(240),
+    revision: z.number().int().min(1),
+    board_revision: z.number().int().min(1),
+  })
+  .strict()
+  .refine((summary) =>
+    summary.all_day
+      ? summary.start_at === null && summary.end_at === null
+      : summary.start_at !== null &&
+        summary.end_at !== null &&
+        Date.parse(summary.end_at) > Date.parse(summary.start_at),
+  )
+  .transform((summary) => ({
+    eventId: summary.event_id,
+    authorId: summary.author_id,
+    allDay: summary.all_day,
+    startAt: summary.start_at,
+    endAt: summary.end_at,
+    timezoneName: summary.timezone_name,
+    location: summary.location,
+    revision: summary.revision,
+    boardRevision: summary.board_revision,
+  }));
+export type EventCardSummary = z.output<typeof eventCardSummaryWire>;
+
 export const cardShape = {
   id: uuid,
   board_id: uuid,
   stage_id: uuid.nullable(),
-  kind: z.enum(["objective", "record"]),
+  kind: z.enum(["objective", "record", "event"]),
   title: z.string().nullable(),
   rank: z.number().int().nullable(),
   in_kanban: z.boolean(),
@@ -83,6 +120,7 @@ export const cardShape = {
   created_at: stamp,
   updated_at: stamp,
   record: z.union([lockedRecord, recordSummary]).nullable(),
+  event: eventCardSummaryWire.nullable(),
 };
 
 type CardInput = z.output<z.ZodObject<typeof cardShape>>;
@@ -108,6 +146,7 @@ export function toCard(card: CardInput) {
     createdAt: card.created_at,
     updatedAt: card.updated_at,
     record: card.record,
+    event: card.event,
   };
 }
 

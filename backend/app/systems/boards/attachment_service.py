@@ -46,6 +46,33 @@ def _owned_by(kind: str, content_id: UUID) -> ColumnElement[bool]:
     return column == content_id
 
 
+def _event_for_card(
+    db: Session, board_id: UUID, card: BoardCard, *, lock: bool = False
+) -> BoardEvent:
+    if card.event_id is None:
+        raise _hidden()
+    statement = select(BoardEvent).where(
+        BoardEvent.id == card.event_id,
+        BoardEvent.board_id == board_id,
+        BoardEvent.is_deleted.is_(False),
+        BoardEvent.deleted_at.is_(None),
+    )
+    if lock:
+        statement = statement.with_for_update().execution_options(populate_existing=True)
+    event = db.scalar(statement)
+    if event is None:
+        raise _hidden()
+    return event
+
+
+def _event_writable(db: Session, board: Board, event: BoardEvent, actor: User) -> None:
+    if event.archived:
+        raise error("event_archived", "Restore the event before attaching files")
+    if event.author_id != actor.id and not manager(db, board, actor):
+        # Writers change their own content; only a manager changes another author's.
+        raise _hidden()
+
+
 def _content(
     db: Session,
     actor: User,
@@ -88,10 +115,27 @@ def _content(
             BoardCard.is_deleted.is_(False),
         )
         if lock:
-            card_statement = card_statement.with_for_update().execution_options(
-                populate_existing=True
+            preview = db.scalar(card_statement)
+            if preview is not None and preview.kind == "event":
+                event = _event_for_card(db, board_id, preview, lock=True)
+                locked = db.scalar(
+                    card_statement.with_for_update().execution_options(populate_existing=True)
+                )
+                if locked is None or locked.kind != "event":
+                    raise _hidden()
+                if write:
+                    _event_writable(db, board, event, actor)
+                return board, event
+            item = db.scalar(
+                card_statement.with_for_update().execution_options(populate_existing=True)
             )
-        item = db.scalar(card_statement)
+        else:
+            item = db.scalar(card_statement)
+        if item is not None and item.kind == "event":
+            event = _event_for_card(db, board_id, item, lock=False)
+            if write:
+                _event_writable(db, board, event, actor)
+            return board, event
     else:
         raise _hidden()
     if item is None:
@@ -103,14 +147,21 @@ def _content(
             raise error("card_archived", "Restore the card before changing it")
         return board, item
     if write:
-        if isinstance(item, BoardEvent) and item.archived:
-            raise error("event_archived", "Restore the event before attaching files")
-        if isinstance(item, BoardPost) and item.status == "archived":
-            raise error("post_archived", "Restore the post before attaching files")
-        if item.author_id != actor.id and not manager(db, board, actor):
-            # Writers change their own content; only a manager changes another author's.
-            raise _hidden()
+        if isinstance(item, BoardEvent):
+            _event_writable(db, board, item, actor)
+        else:
+            assert isinstance(item, BoardPost)
+            if item.status == "archived":
+                raise error("post_archived", "Restore the post before attaching files")
+            if item.author_id != actor.id and not manager(db, board, actor):
+                raise _hidden()
     return board, item
+
+
+def _owner(kind: str, content_id: UUID, item: Content) -> tuple[str, UUID]:
+    if isinstance(item, BoardEvent):
+        return "event", item.id
+    return kind, content_id
 
 
 def _displayed(db: Session, board: Board, item: BoardPost, actor: User) -> BoardPostRevision:
@@ -155,6 +206,7 @@ def attachment_files(
         content_id,
         write=False,
     )
+    owner_kind, owner_id = _owner(kind, content_id, item)
     if kind == "post" and view == "published":
         assert isinstance(item, BoardPost)
         revision = _displayed(db, board, item, actor)
@@ -170,7 +222,7 @@ def attachment_files(
         links = select(BoardAttachment.file_id).where(
             BoardAttachment.board_id == board_id,
             BoardAttachment.is_linked.is_(True),
-            _owned_by(kind, content_id),
+            _owned_by(owner_kind, owner_id),
         )
     return list(
         db.scalars(
@@ -208,6 +260,7 @@ def visible_file(
         content_id,
         write=False,
     )
+    owner_kind, owner_id = _owner(kind, content_id, item)
     if kind == "post" and view == "published":
         assert isinstance(item, BoardPost)
         revision = _displayed(db, board, item, actor)
@@ -226,7 +279,7 @@ def visible_file(
                 BoardAttachment.board_id == board_id,
                 BoardAttachment.is_linked.is_(True),
                 BoardAttachment.file_id == file_id,
-                _owned_by(kind, content_id),
+                _owned_by(owner_kind, owner_id),
             )
         )
     if link is None:
@@ -254,6 +307,7 @@ def link_file(
     content_revision: int,
 ) -> File:
     board, item = _content(db, actor, board_id, kind, content_id, write=True, lock=True)
+    owner_kind, owner_id = _owner(kind, content_id, item)
     revision = item.revision
     if board.revision != board_revision or revision != content_revision:
         raise error("stale_revision", "Board content changed; reload before attaching")
@@ -274,7 +328,7 @@ def link_file(
     if existing is not None:
         if existing.board_id != board_id or any(
             getattr(existing, column) != value
-            for column, value in owners(kind, content_id).items()
+            for column, value in owners(owner_kind, owner_id).items()
         ):
             raise error("file_already_owned", "File already belongs to another content item")
         if existing.is_linked:
@@ -286,7 +340,7 @@ def link_file(
                 org_id=file.org_id,
                 board_id=board_id,
                 file_id=file_id,
-                **owners(kind, content_id),
+                **owners(owner_kind, owner_id),
             )
         )
     _content_changed(db, board, item)
@@ -310,6 +364,7 @@ def unlink_file(
     content_revision: int,
 ) -> None:
     board, item = _content(db, actor, board_id, kind, content_id, write=True, lock=True)
+    owner_kind, owner_id = _owner(kind, content_id, item)
     if board.revision != board_revision or item.revision != content_revision:
         raise error("stale_revision", "Board content changed; reload before detaching")
     link = db.scalar(
@@ -317,7 +372,7 @@ def unlink_file(
         .where(
             BoardAttachment.board_id == board_id,
             BoardAttachment.file_id == file_id,
-            _owned_by(kind, content_id),
+            _owned_by(owner_kind, owner_id),
         )
         .with_for_update()
         .execution_options(populate_existing=True)

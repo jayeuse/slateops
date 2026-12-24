@@ -58,6 +58,8 @@ import { KanbanBoardSkeleton } from "./board-loading-skeletons";
 import { KanbanCardSyncContext } from "./board-kanban-card";
 import { BoardRemoveItemDialog } from "./board-remove-item-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import { eventCardEditable } from "../domain/card-sheet";
 
 /** The Kanban's URL words (BR68, preserved behavior `card=<id>`). */
 export type BoardKanbanParams = Partial<
@@ -104,6 +106,7 @@ export function ServerBackedBoardKanban({
   const active = board.status === "active";
   const manage = active && board.level === "manage";
   const canWrite = active && board.level !== "read";
+  const viewerId = useVerifiedWorkspaceUserId();
   const phone = useCalendarPhone();
   const commands = useKanbanCommands(boardId);
   const filters = parseKanbanFilters(search);
@@ -523,6 +526,7 @@ export function ServerBackedBoardKanban({
         cardId={selectedCardId}
         listed={selectedCard}
         canWrite={canWrite}
+        canManage={manage}
         stages={stages}
         labels={labels}
         labelMap={labelMap}
@@ -544,6 +548,11 @@ export function ServerBackedBoardKanban({
         tab="kanban"
         otherTabs={
           removing ? cardTabs(removing).filter((tab) => tab !== "kanban") : []
+        }
+        hideDelete={
+          removing !== null &&
+          removing.kind === "event" &&
+          !eventCardEditable(removing, viewerId, manage)
         }
         onCancel={() => setRemovingId(null)}
         onConfirm={async (choice) => {

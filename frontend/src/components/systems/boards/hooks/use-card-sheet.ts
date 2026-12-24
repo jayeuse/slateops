@@ -266,7 +266,7 @@ export function useCardSheet({
     boardRevision.data !== undefined && sheet
       ? {
           boardRevision: boardRevision.data,
-          contentRevision: sheet.card.revision,
+          contentRevision: sheet.card.event?.revision ?? sheet.card.revision,
         }
       : null;
   /** Read both revisions now (the Files or Linked records tab opened). */
@@ -287,7 +287,7 @@ export function useCardSheet({
     client.setQueryData(kanbanKeys.boardRevision(boardId), board.revision);
     return {
       boardRevision: board.revision,
-      contentRevision: next.card.revision,
+      contentRevision: next.card.event?.revision ?? next.card.revision,
     };
   }
 

@@ -30,6 +30,7 @@ import {
 import {
   eventReadRefused,
   readBoardEvent,
+  updateBoardEvent,
   type BoardEvent,
 } from "../adapters/board-events-api";
 import {
@@ -67,7 +68,8 @@ import {
   type CalendarItem,
   type CalendarTone,
 } from "../domain/calendar-items";
-import { cardName, cardTabs } from "../domain/kanban";
+import { cardName, cardTabs, type CardTab } from "../domain/kanban";
+import { eventCardEditable } from "../domain/card-sheet";
 import {
   browserStorage,
   hiddenCalendarsKey,
@@ -252,6 +254,7 @@ export function ServerBackedBoardCalendar({
     anchor: HTMLElement;
   } | null>(null);
   const [removingCardId, setRemovingCardId] = useState<string | null>(null);
+  const [removingEvent, setRemovingEvent] = useState<BoardEvent | null>(null);
   const cardCommands = useKanbanCommands(boardId);
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false);
   const [sourceToRemove, setSourceToRemove] = useState<CalendarSource | null>(
@@ -496,6 +499,63 @@ export function ServerBackedBoardCalendar({
   // ---- The calendars, their items, and what opens them ----
   const requestNavigation = useWorkspaceNavigationRequest();
   const router = useRouter();
+  useEffect(() => {
+    if (
+      !selectedEvent ||
+      selectedEvent.inCalendar ||
+      selectedEvent.archived ||
+      !selectedEvent.cardId ||
+      (!selectedEvent.inKanban && !selectedEvent.inGantt)
+    )
+      return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("section", selectedEvent.inKanban ? "kanban" : "gantt");
+    params.set("card", selectedEvent.cardId);
+    params.delete("event");
+    router.replace(`/boards?${params.toString()}` as Route, { scroll: false });
+  }, [router, selectedEvent]);
+  async function syncEvent(event: BoardEvent, target: CardTab): Promise<void> {
+    const result = await updateBoardEvent(boardId, event.id, {
+      boardRevision: event.boardRevision,
+      eventRevision: event.revision,
+      ...(target === "kanban"
+        ? { inKanban: true }
+        : target === "gantt"
+          ? { inGantt: true }
+          : { inCalendar: true }),
+    });
+    setSelectedDetail((current) =>
+      current && current.event?.id === event.id
+        ? {
+            ...current,
+            event: {
+              ...current.event,
+              inKanban: target === "kanban" ? true : current.event.inKanban,
+              inGantt: target === "gantt" ? true : current.event.inGantt,
+              inCalendar:
+                target === "calendar" ? true : current.event.inCalendar,
+              cardId: result.cardId ?? current.event.cardId,
+              revision: result.eventRevision,
+              boardRevision: result.boardRevision,
+            },
+          }
+        : current,
+    );
+    reportDone(`Synced to ${target === "kanban" ? "Kanban" : "Gantt"}.`);
+    invalidateRef.current();
+    void queryClient.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+  }
+  async function removeEventFromCalendar(event: BoardEvent): Promise<void> {
+    await updateBoardEvent(boardId, event.id, {
+      boardRevision: event.boardRevision,
+      eventRevision: event.revision,
+      inCalendar: false,
+    });
+    setRemovingEvent(null);
+    if (selectedEventId === event.id) closeSheet();
+    invalidateRef.current();
+    void queryClient.invalidateQueries({ queryKey: kanbanKeys.board(boardId) });
+  }
   const toneOf = (index: number | null): CalendarTone =>
     index === null
       ? { kind: "neutral" }
@@ -554,7 +614,7 @@ export function ServerBackedBoardCalendar({
   const cardSheetOpen = selectedCardId !== null || removingCardId !== null;
   const stagesRead = useQuery({
     ...kanbanStagesOptions(boardId),
-    enabled: cardSheetOpen,
+    enabled: cardSheetOpen || (selectedEventId !== null && canEdit),
   });
   const labelsRead = useQuery({
     ...kanbanLabelsOptions(boardId),
@@ -1113,11 +1173,20 @@ export function ServerBackedBoardCalendar({
         canArchive={
           sheetEvent !== null && lifecycle.canArchiveEvent(sheetEvent)
         }
+        canSync={canEdit && !accessDenied}
+        hasKanbanStages={
+          stagesRead.isSuccess ? stagesRead.data.length > 0 : null
+        }
+        kanbanHref={
+          kanbanHref ?? (`/boards?board=${boardId}&section=kanban` as Route)
+        }
         finalFocus={sheetReturn}
         onClose={closeSheet}
         onRetry={() => setSelectedRetry((current) => current + 1)}
         onEdit={editEvent}
         onArchive={(event) => lifecycle.beginLifecycle("archive", event)}
+        onSync={syncEvent}
+        onRemoveOrDelete={setRemovingEvent}
       />
       <BoardEventEditorDialog
         draft={activeDraft}
@@ -1184,6 +1253,7 @@ export function ServerBackedBoardCalendar({
           cardId={selectedCardId}
           listed={selectedCard}
           canWrite={canEdit}
+          canManage={canManage}
           stages={cardStages}
           labels={cardLabels}
           labelMap={cardLabelMap}
@@ -1210,6 +1280,11 @@ export function ServerBackedBoardCalendar({
             ? cardTabs(removingCard).filter((item) => item !== "calendar")
             : []
         }
+        hideDelete={
+          removingCard !== null &&
+          removingCard.kind === "event" &&
+          !eventCardEditable(removingCard, viewerId, canManage)
+        }
         onCancel={() => setRemovingCardId(null)}
         onConfirm={async (choice) => {
           const card = removingCard;
@@ -1224,6 +1299,32 @@ export function ServerBackedBoardCalendar({
             });
           setRemovingCardId(null);
           if (selectedCardId === card.id) onParams({ card: null });
+        }}
+      />
+      <BoardRemoveItemDialog
+        open={removingEvent !== null}
+        tab="calendar"
+        otherTabs={
+          removingEvent
+            ? (["kanban", "gantt"].filter((tab): tab is CardTab =>
+                tab === "kanban"
+                  ? removingEvent.inKanban
+                  : removingEvent.inGantt,
+              ) as CardTab[])
+            : []
+        }
+        remindersPause={(removingEvent?.reminders.length ?? 0) > 0}
+        hideDelete={
+          removingEvent !== null &&
+          !(canManage || removingEvent.authorId === viewerId)
+        }
+        onCancel={() => setRemovingEvent(null)}
+        onConfirm={async (choice) => {
+          const event = removingEvent;
+          if (!event) return;
+          if (choice === "remove") await removeEventFromCalendar(event);
+          else await lifecycle.deleteEvent(event);
+          setRemovingEvent(null);
         }}
       />
       <BoardEventPurgeDialog
@@ -1262,6 +1363,8 @@ export function ServerBackedBoardCalendar({
         reference={lifecycle.reference}
         pending={lifecycle.pending}
         canConfirm={lifecycle.canConfirmLifecycle(lifecycle.target)}
+        restoreStage={lifecycle.restoreStage}
+        onRestoreStage={lifecycle.setRestoreStage}
         onCancel={lifecycle.cancelLifecycle}
         onConfirm={() => void lifecycle.confirmLifecycle()}
       />

@@ -13,6 +13,7 @@ import {
   startOfWeek,
   type WeekStart,
 } from "./calendar-dates";
+import { eventClockTime } from "./card-sheet";
 import { cardName, sortStageCards, swimlanes } from "./kanban";
 
 /**
@@ -366,7 +367,8 @@ export function barLabel(
       ? ""
       : `, checklist ${card.checklist.done} of ${card.checklist.total} done`;
   const staged = was ? `, unsaved, was ${datesWords(was, region)}` : "";
-  return `${cardName(card)}${label ? `, ${label.name}` : ""}, ${datesWords(card, region)}${checklist}${staged}`;
+  const clock = eventClockTime(card.event, region);
+  return `${cardName(card)}${label ? `, ${label.name}` : ""}, ${datesWords(card, region)}${clock ? `, ${clock}` : ""}${checklist}${staged}`;
 }
 
 export type GanttGroupRows = {

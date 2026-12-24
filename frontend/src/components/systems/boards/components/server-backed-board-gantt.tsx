@@ -40,6 +40,8 @@ import { useCalendarPhone } from "../hooks/use-calendar-media";
 import { useGanttStaging } from "../hooks/use-gantt-staging";
 import { useKanbanBoardData } from "../hooks/use-kanban-board-data";
 import { useKanbanCommands } from "../hooks/use-kanban-commands";
+import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import { eventCardEditable } from "../domain/card-sheet";
 import { KanbanCardSheet } from "./board-card-sheet";
 import { BoardGanttCreateDialog } from "./board-gantt-create-dialog";
 import { GanttBoardSkeleton } from "./board-loading-skeletons";
@@ -89,6 +91,8 @@ export function ServerBackedBoardGantt({
   const boardId = board.id;
   const active = board.status === "active";
   const canWrite = active && board.level !== "read";
+  const canManage = active && board.level === "manage";
+  const viewerId = useVerifiedWorkspaceUserId();
   const phone = useCalendarPhone();
   const weekStart = useDisplayWeekStart(workspaceWeekStart);
   const params = new URLSearchParams(search);
@@ -299,6 +303,8 @@ export function ServerBackedBoardGantt({
               staged={staging.staged}
               region={region}
               phone={phone}
+              viewerId={viewerId}
+              canManage={canManage}
               canWrite={canWrite}
               canMove={canWrite && !phone && !staging.saving}
               describedBy={describedBy}
@@ -431,6 +437,7 @@ export function ServerBackedBoardGantt({
         cardId={selectedCardId}
         listed={selectedCard}
         canWrite={canWrite}
+        canManage={canManage}
         stages={stages}
         labels={labels}
         labelMap={labelMap}
@@ -476,6 +483,11 @@ export function ServerBackedBoardGantt({
         tab="gantt"
         otherTabs={
           removing ? cardTabs(removing).filter((tab) => tab !== "gantt") : []
+        }
+        hideDelete={
+          removing !== null &&
+          removing.kind === "event" &&
+          !eventCardEditable(removing, viewerId, canManage)
         }
         onCancel={() => setRemovingId(null)}
         onConfirm={async (choice) => {

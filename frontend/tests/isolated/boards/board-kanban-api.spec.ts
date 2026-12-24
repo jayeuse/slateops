@@ -41,6 +41,7 @@ function wireCard(id: string, extra: Record<string, unknown> = {}) {
     created_at: stamp,
     updated_at: stamp,
     record: null,
+    event: null,
     ...extra,
   };
 }
@@ -211,9 +212,105 @@ test("a refused Kanban write says what happened in plain words", async () => {
       new ApiError(409, "x", { code: "calendar_date_required" }, undefined),
     ),
   ).toBe("Add a start or due date before syncing to Calendar.");
+  expect(
+    kanbanErrorMessage(
+      new ApiError(
+        409,
+        "x",
+        {
+          code: "recurring_event_sync_unsupported",
+          message:
+            "Remove this event from Kanban and Gantt before making it repeat.",
+        },
+        "recurring_event_sync_unsupported",
+      ),
+    ),
+  ).toBe("Remove this event from Kanban and Gantt before making it repeat.");
+  expect(
+    kanbanErrorMessage(
+      new ApiError(
+        409,
+        "x",
+        { code: "recurring_event_sync_unsupported", message: "private words" },
+        "recurring_event_sync_unsupported",
+      ),
+    ),
+  ).toBe(
+    "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+  );
+  expect(
+    kanbanErrorMessage(
+      new ApiError(
+        403,
+        "x",
+        { code: "event_edit_forbidden" },
+        "event_edit_forbidden",
+      ),
+    ),
+  ).toBe(
+    "Only the event author or a board manager can edit event details and dates.",
+  );
   expect(kanbanErrorMessage(new ApiError(500, "Traceback ..."))).toBe(
     "The change was not saved. Try again.",
   );
+});
+
+test("an event card parses its event summary and refuses a missing one", async () => {
+  const eventId = "00000000-0000-4000-8000-300000000020";
+  const eventCard = wireCard(eventId, {
+    kind: "event",
+    title: "Logistics expo",
+    in_calendar: true,
+    start_on: "2026-11-18",
+    due_on: "2026-11-20",
+    record: null,
+    event: {
+      event_id: eventId,
+      author_id: recordId,
+      all_day: true,
+      start_at: null,
+      end_at: null,
+      timezone_name: "Asia/Manila",
+      location: "Hall",
+      revision: 2,
+      board_revision: 7,
+    },
+  });
+  const mock = installFetch(() =>
+    Response.json({ items: [eventCard], pagination: page(0, 1, 1) }),
+  );
+  try {
+    const cards = await listBoardCards(boardId);
+    expect(cards[0]).toMatchObject({
+      kind: "event",
+      title: "Logistics expo",
+      inCalendar: true,
+      event: {
+        eventId,
+        authorId: recordId,
+        allDay: true,
+        startAt: null,
+        endAt: null,
+        timezoneName: "Asia/Manila",
+        revision: 2,
+        boardRevision: 7,
+      },
+    });
+  } finally {
+    mock.restore();
+  }
+  const withoutEvent: Record<string, unknown> = { ...eventCard };
+  delete withoutEvent.event;
+  const missing = installFetch(() =>
+    Response.json({ items: [withoutEvent], pagination: page(0, 1, 1) }),
+  );
+  try {
+    await expect(listBoardCards(boardId)).rejects.toThrow(
+      "The server returned an invalid response",
+    );
+  } finally {
+    missing.restore();
+  }
 });
 
 test("listBoardCards passes calendar tab, exclude_in_calendar, and date window filters", async () => {

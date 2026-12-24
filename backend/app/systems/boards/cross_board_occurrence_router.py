@@ -21,6 +21,7 @@ from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.event_router import (
     MAX_SERIES_CANDIDATES,
     Database,
+    EventCardLink,
     Reader,
     expand_candidates,
     summary,
@@ -33,6 +34,7 @@ from app.systems.boards.event_schemas import (
     CrossBoardOccurrenceResponse,
     OccurrenceBoard,
 )
+from app.systems.boards.kanban_models import BoardCard
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.boards.reminder_service import timings_by_event
 
@@ -46,31 +48,41 @@ router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_pri
 
 def _candidates(
     db: Session, board_ids: Sequence[UUID], search: str | None
-) -> dict[UUID, list[BoardEvent]]:
-    """Each Board's first ``MAX_SERIES_CANDIDATES + 1`` events by id, in one query."""
+) -> tuple[dict[UUID, list[BoardEvent]], dict[UUID, EventCardLink]]:
+    """Each Board's first candidates and their linked event cards, in one query."""
 
     found: dict[UUID, list[BoardEvent]] = {board_id: [] for board_id in board_ids}
+    cards: dict[UUID, EventCardLink] = {}
     if not board_ids:
-        return found
+        return found, cards
     position = func.row_number().over(partition_by=BoardEvent.board_id, order_by=BoardEvent.id)
     ranked = select(BoardEvent.id.label("event_id"), position.label("position")).where(
         BoardEvent.board_id.in_(board_ids),
         BoardEvent.is_deleted.is_(False),
         BoardEvent.deleted_at.is_(None),
         BoardEvent.archived.is_(False),
+        BoardEvent.in_calendar.is_(True),
     )
     if search is not None:
         ranked = ranked.where(BoardEvent.title.icontains(search, autoescape=True))
     window = ranked.subquery()
     statement = (
-        select(BoardEvent)
+        select(BoardEvent, BoardCard.id, BoardCard.in_kanban, BoardCard.in_gantt)
         .join(window, window.c.event_id == BoardEvent.id)
+        .outerjoin(
+            BoardCard,
+            (BoardCard.event_id == BoardEvent.id) & BoardCard.is_deleted.is_(False),
+        )
         .where(window.c.position <= MAX_SERIES_CANDIDATES + 1)
         .order_by(BoardEvent.board_id, BoardEvent.id)
     )
-    for event in db.scalars(statement):
+    for event, card_id, in_kanban, in_gantt in db.execute(statement).tuples():
         found[event.board_id].append(event)
-    return found
+        if card_id is not None:
+            cards[event.id] = EventCardLink(
+                id=card_id, in_kanban=in_kanban, in_gantt=in_gantt
+            )
+    return found, cards
 
 
 def _unavailable(board_id: UUID) -> BoardOccurrenceState:
@@ -102,7 +114,7 @@ def list_cross_board_occurrences(
     if requested:
         statement = statement.where(Board.id.in_(requested))
     boards = {board.id: board for board in db.scalars(statement.order_by(Board.id))}
-    candidates = _candidates(db, list(boards), params.search)
+    candidates, cards = _candidates(db, list(boards), params.search)
     reminders = timings_by_event(
         db, (event.id for events in candidates.values() for event in events)
     )
@@ -120,7 +132,8 @@ def list_cross_board_occurrences(
             continue
         try:
             expanded = expand_candidates(
-                events, reminders, board.revision, params.window_start, params.window_end
+                events, reminders, cards, board.revision, params.window_start,
+                params.window_end,
             )
         except HTTPException:
             # A stored event that is invalid (``event_invalid``) hides its Board only.

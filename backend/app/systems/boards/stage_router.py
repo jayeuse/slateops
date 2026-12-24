@@ -13,6 +13,7 @@ from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
+from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.kanban_models import BoardCard, BoardStage
 from app.systems.boards.kanban_schemas import (
     StageArchive,
@@ -38,6 +39,7 @@ from app.systems.boards.kanban_service import (
     stage_card_counts,
     write_board,
 )
+from app.systems.boards.reminder_service import clear_pending_reminder_work
 
 
 def _private_cache(response: Response) -> None:
@@ -184,15 +186,35 @@ def archive_board_stage(
         if payload.target_stage_id == row.id:
             raise kanban_error("stage_unavailable", "Move the cards to another stage")
         target = active_stage(db, board.id, payload.target_stage_id)
+    wanted = select(BoardCard).where(
+        BoardCard.stage_id == row.id,
+        BoardCard.archived_at.is_(None),
+        BoardCard.is_deleted.is_(False),
+    )
+    preview = list(db.scalars(wanted))
+    event_ids = sorted(
+        {item.event_id for item in preview if item.kind == "event" and item.event_id}
+    )
+    events: dict[UUID, BoardEvent] = {}
+    if event_ids:
+        events = {
+            event.id: event
+            for event in db.scalars(
+                select(BoardEvent)
+                .where(
+                    BoardEvent.board_id == board.id,
+                    BoardEvent.id.in_(event_ids),
+                    BoardEvent.is_deleted.is_(False),
+                    BoardEvent.deleted_at.is_(None),
+                )
+                .order_by(BoardEvent.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        }
     cards = list(
         db.scalars(
-            select(BoardCard)
-            .where(
-                BoardCard.stage_id == row.id,
-                BoardCard.archived_at.is_(None),
-                BoardCard.is_deleted.is_(False),
-            )
-            .order_by(BoardCard.rank, BoardCard.id)
+            wanted.order_by(BoardCard.rank, BoardCard.id)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
@@ -201,6 +223,30 @@ def archive_board_stage(
     for item in cards:
         if target is not None:
             place(db, item, target.id, None)
+        elif item.kind == "event":
+            event = events.get(item.event_id) if item.event_id is not None else None
+            has_calendar = event is not None and event.in_calendar
+            if item.in_gantt:
+                item.in_kanban = False
+                item.stage_id = None
+                item.rank = None
+            elif has_calendar:
+                item.in_kanban = False
+                item.in_gantt = False
+                item.stage_id = None
+                item.rank = None
+                item.archived_at = timestamp
+            else:
+                item.in_kanban = False
+                item.in_gantt = False
+                item.stage_id = None
+                item.rank = None
+                item.archived_at = timestamp
+                if event is not None and not event.archived:
+                    event.archived = True
+                    clear_pending_reminder_work(db, event.id)
+                    event.revision += 1
+                    board.revision += 1
         elif item.in_gantt or item.in_calendar:
             item.in_kanban = False
             item.stage_id = None

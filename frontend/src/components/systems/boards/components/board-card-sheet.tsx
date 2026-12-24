@@ -38,7 +38,14 @@ import type {
   KanbanLabel,
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
-import { cardLink, cardMetaLine, otherTabsLabel } from "../domain/card-sheet";
+import {
+  cardLink,
+  cardMetaLine,
+  EVENT_EDIT_REFUSAL,
+  eventCardEditable,
+  eventClockTime,
+  otherTabsLabel,
+} from "../domain/card-sheet";
 import {
   CARD_TAB_NAMES,
   cardName,
@@ -47,11 +54,13 @@ import {
   type CardTab,
 } from "../domain/kanban";
 import { useCardSheet, type CardSheetModel } from "../hooks/use-card-sheet";
+import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import {
   AssigneeRow,
   DateRow,
   DescriptionField,
   LabelsRow,
+  SheetRow,
   type CardFieldContext,
 } from "./board-card-fields";
 import { CardActivityList, CardChecklist } from "./board-card-checklist";
@@ -69,6 +78,8 @@ export type KanbanCardSheetProps = {
   /** The card as the board drew it, when it did. */
   listed: KanbanCard | null;
   canWrite: boolean;
+  /** The viewer manages this board: may edit any event card's details. */
+  canManage: boolean;
   stages: readonly KanbanStage[];
   labels: readonly KanbanLabel[];
   labelMap: ReadonlyMap<string, KanbanLabel>;
@@ -212,14 +223,33 @@ function ReadySheet({
   const { boardId, canWrite, stages, region, today, onClose } = props;
   const currentTab = props.tab;
   const card = sheet.card;
+  const viewerId = useVerifiedWorkspaceUserId();
+  const eventCard = card.kind === "event";
+  const eventDetailsEditable =
+    eventCard && !eventCardEditable(card, viewerId, props.canManage)
+      ? false
+      : true;
   const context: CardFieldContext = {
     model,
     sheet,
     canWrite,
+    canEditDetails: canWrite && eventDetailsEditable,
     region,
     onCreateLabels: props.onCreateLabels,
   };
   const stage = stages.find((item) => item.id === card.stageId) ?? null;
+  const eventTimedClock = eventClockTime(card.event, region);
+  const filesTarget =
+    eventCard && card.event
+      ? {
+          kind: "event" as const,
+          boardId,
+          contentId: card.event.eventId,
+        }
+      : { kind: "card" as const, boardId, contentId: card.id };
+  const canEditFiles = canWrite && eventDetailsEditable;
+  const eventDetailsRefusal =
+    eventCard && canWrite && !eventDetailsEditable ? EVENT_EDIT_REFUSAL : null;
   const [moving, setMoving] = useState(false);
   const [syncing, setSyncing] = useState<CardTab | null>(null);
   const otherTabs = otherTabsLabel(card, currentTab);
@@ -334,9 +364,9 @@ function ReadySheet({
         <div className="order-2 min-w-0 flex-1 basis-full sm:order-none sm:basis-auto">
           <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <ListChecks aria-hidden="true" className="size-3.5" />
-            Objective
+            {eventCard ? "Event" : "Objective"}
           </p>
-          {canWrite ? (
+          {canWrite && eventDetailsEditable ? (
             <>
               <SheetTitle className="sr-only">{cardName(card)}</SheetTitle>
               <TitleField context={context} />
@@ -423,7 +453,9 @@ function ReadySheet({
                   <DropdownMenuItem onClick={archive}>
                     {cardTabs(card).length > 1
                       ? "Remove or delete…"
-                      : "Archive card"}
+                      : eventCard
+                        ? "Archive event"
+                        : "Archive card"}
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -432,11 +464,19 @@ function ReadySheet({
           <CloseCard onClose={onClose} />
         </div>
       </header>
+      {eventDetailsRefusal ? (
+        <p
+          role="note"
+          className="text-muted-foreground shrink-0 border-b px-5 py-3 text-sm"
+        >
+          {eventDetailsRefusal}
+        </p>
+      ) : null}
       <Tabs
         defaultValue="details"
         className="min-h-0 flex-1 gap-0"
         onValueChange={(value) => {
-          if (canWrite && (value === "files" || value === "links"))
+          if (canEditFiles && (value === "files" || value === "links"))
             model.loadVersions();
         }}
       >
@@ -481,6 +521,11 @@ function ReadySheet({
                 context={context}
                 onSave={(date) => model.save("due", { dueOn: date })}
               />
+              {eventTimedClock ? (
+                <SheetRow label="Time">
+                  <span className="tabular-nums">{eventTimedClock}</span>
+                </SheetRow>
+              ) : null}
               <LabelsRow
                 context={context}
                 labels={props.labels}
@@ -494,6 +539,7 @@ function ReadySheet({
                 kanbanHref={props.kanbanHref}
                 syncing={syncing}
                 onSync={(target) => void syncTo(target)}
+                eventDetailsEditable={eventDetailsEditable}
               />
             ) : null}
             <DescriptionField context={context} />
@@ -504,11 +550,11 @@ function ReadySheet({
           value="files"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3"
         >
-          {canWrite ? (
+          {canEditFiles ? (
             model.versions ? (
               <ServerBoardAttachments
                 access="edit"
-                target={{ kind: "card", boardId, contentId: card.id }}
+                target={filesTarget}
                 versions={model.versions}
                 refreshVersions={model.refreshVersions}
                 onBusyChange={() => undefined}
@@ -520,21 +566,18 @@ function ReadySheet({
               </div>
             )
           ) : (
-            <ServerBoardAttachments
-              access="read"
-              target={{ kind: "card", boardId, contentId: card.id }}
-            />
+            <ServerBoardAttachments access="read" target={filesTarget} />
           )}
         </TabsContent>
         <TabsContent
           value="links"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3"
         >
-          {canWrite ? (
+          {canEditFiles ? (
             model.versions ? (
               <ServerBoardRecordLinks
                 access="edit"
-                target={{ kind: "card", boardId, contentId: card.id }}
+                target={filesTarget}
                 versions={model.versions}
                 refreshVersions={model.refreshVersions}
               />
@@ -545,10 +588,7 @@ function ReadySheet({
               </div>
             )
           ) : (
-            <ServerBoardRecordLinks
-              access="read"
-              target={{ kind: "card", boardId, contentId: card.id }}
-            />
+            <ServerBoardRecordLinks access="read" target={filesTarget} />
           )}
         </TabsContent>
         <TabsContent
@@ -572,16 +612,19 @@ function CardSyncGroup({
   kanbanHref,
   syncing,
   onSync,
+  eventDetailsEditable,
 }: {
   card: KanbanCard;
   stages: readonly KanbanStage[];
   kanbanHref: Route;
   syncing: CardTab | null;
   onSync: (target: CardTab) => void;
+  eventDetailsEditable: boolean;
 }) {
   const missing = missingCardTabs(card);
   if (missing.length === 0) return null;
   const undated = !card.startOn && !card.dueOn;
+  const eventCalendarBlocked = card.kind === "event" && !eventDetailsEditable;
   return (
     <section aria-label="Sync" className="flex flex-col gap-2">
       <h3 data-slot="section-title" className="text-sm font-medium">
@@ -591,7 +634,7 @@ function CardSyncGroup({
         {missing.map((target) => {
           const blocked =
             (target === "kanban" && stages.length === 0) ||
-            (target === "calendar" && undated);
+            (target === "calendar" && (undated || eventCalendarBlocked));
           return (
             <Button
               key={target}

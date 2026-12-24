@@ -46,8 +46,10 @@ Database = Annotated[Session, Depends(get_db)]
 
 def _objective(db: Session, board: Board, card_id: UUID) -> BoardCard:
     item = card(db, board.id, card_id, lock=True)
-    if item.kind != "objective":
-        raise kanban_error("checklist_objectives_only", "Only objectives have a checklist")
+    if item.kind not in ("objective", "event"):
+        raise kanban_error(
+            "checklist_objectives_only", "Only objectives and events have a checklist"
+        )
     if item.archived_at is not None:
         raise kanban_error("card_archived", "Restore the card before changing it")
     return item

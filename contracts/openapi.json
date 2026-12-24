@@ -5123,7 +5123,8 @@
         "enum": [
           "card",
           "label",
-          "checklist"
+          "checklist",
+          "event"
         ],
         "title": "CardActivityKind",
         "type": "string"
@@ -5460,6 +5461,16 @@
             ],
             "title": "Due On"
           },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventCardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5480,7 +5491,8 @@
           "kind": {
             "enum": [
               "objective",
-              "record"
+              "record",
+              "event"
             ],
             "title": "Kind",
             "type": "string"
@@ -5583,6 +5595,7 @@
           "created_at",
           "updated_at",
           "record",
+          "event",
           "description",
           "checklist_items"
         ],
@@ -5834,6 +5847,16 @@
             ],
             "title": "Due On"
           },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventCardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5854,7 +5877,8 @@
           "kind": {
             "enum": [
               "objective",
-              "record"
+              "record",
+              "event"
             ],
             "title": "Kind",
             "type": "string"
@@ -5956,7 +5980,8 @@
           "revision",
           "created_at",
           "updated_at",
-          "record"
+          "record",
+          "event"
         ],
         "title": "CardResponse",
         "type": "object"
@@ -10009,6 +10034,16 @@
             ],
             "title": "Due On"
           },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventCardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -10029,7 +10064,8 @@
           "kind": {
             "enum": [
               "objective",
-              "record"
+              "record",
+              "event"
             ],
             "title": "Kind",
             "type": "string"
@@ -10132,6 +10168,7 @@
           "created_at",
           "updated_at",
           "record",
+          "event",
           "board"
         ],
         "title": "DueCardResponse",
@@ -10356,6 +10393,78 @@
         "title": "EventArchiveFilter",
         "type": "string"
       },
+      "EventCardSummary": {
+        "description": "The event behind an event card; date fields mirror its local calendar days.",
+        "properties": {
+          "all_day": {
+            "title": "All Day",
+            "type": "boolean"
+          },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "board_revision": {
+            "title": "Board Revision",
+            "type": "integer"
+          },
+          "end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End At"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          },
+          "timezone_name": {
+            "title": "Timezone Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "author_id",
+          "all_day",
+          "start_at",
+          "end_at",
+          "timezone_name",
+          "location",
+          "revision",
+          "board_revision"
+        ],
+        "title": "EventCardSummary",
+        "type": "object"
+      },
       "EventCreate": {
         "additionalProperties": false,
         "properties": {
@@ -10397,6 +10506,16 @@
               }
             ],
             "title": "End Date"
+          },
+          "in_gantt": {
+            "default": false,
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "default": false,
+            "title": "In Kanban",
+            "type": "boolean"
           },
           "links": {
             "items": {
@@ -10447,6 +10566,18 @@
               }
             ],
             "title": "Repeat Until"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_at": {
             "anyOf": [
@@ -10525,6 +10656,18 @@
             "title": "Board Revision",
             "type": "integer"
           },
+          "card_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Id"
+          },
           "event_revision": {
             "title": "Event Revision",
             "type": "integer"
@@ -10538,7 +10681,8 @@
         "required": [
           "id",
           "event_revision",
-          "board_revision"
+          "board_revision",
+          "card_id"
         ],
         "title": "EventMutationResponse",
         "type": "object"
@@ -10601,6 +10745,39 @@
             "minimum": 1.0,
             "title": "Event Revision",
             "type": "integer"
+          },
+          "in_calendar": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Calendar"
+          },
+          "in_gantt": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Gantt"
+          },
+          "in_kanban": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Kanban"
           },
           "links": {
             "anyOf": [
@@ -10676,6 +10853,18 @@
               }
             ],
             "title": "Repeat Until"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
           },
           "start_at": {
             "anyOf": [
@@ -10844,6 +11033,18 @@
             "title": "Board Revision",
             "type": "integer"
           },
+          "card_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -10881,6 +11082,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "in_calendar": {
+            "title": "In Calendar",
+            "type": "boolean"
+          },
+          "in_gantt": {
+            "title": "In Gantt",
+            "type": "boolean"
+          },
+          "in_kanban": {
+            "title": "In Kanban",
+            "type": "boolean"
           },
           "links": {
             "items": {
@@ -10979,6 +11192,10 @@
           "timezone_name",
           "recurrence",
           "repeat_until",
+          "in_calendar",
+          "in_kanban",
+          "in_gantt",
+          "card_id",
           "reminders",
           "archived",
           "revision",
@@ -10987,6 +11204,39 @@
           "updated_at"
         ],
         "title": "EventResponse",
+        "type": "object"
+      },
+      "EventRestoreWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "board_revision": {
+            "minimum": 1.0,
+            "title": "Board Revision",
+            "type": "integer"
+          },
+          "event_revision": {
+            "minimum": 1.0,
+            "title": "Event Revision",
+            "type": "integer"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          }
+        },
+        "required": [
+          "board_revision",
+          "event_revision"
+        ],
+        "title": "EventRestoreWrite",
         "type": "object"
       },
       "EventRevisionWrite": {
@@ -41070,7 +41320,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventRevisionWrite"
+                "$ref": "#/components/schemas/EventRestoreWrite"
               }
             }
           },

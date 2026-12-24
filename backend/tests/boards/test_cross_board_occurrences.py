@@ -20,6 +20,7 @@ from app.systems.boards.cross_board_occurrence_router import router
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.reminder_models import BoardEventReminder
+from tests.boards.kanban_support import add_event_card, add_stage
 from tests.boards.support import (
     admin,
     client,
@@ -301,3 +302,33 @@ def test_the_statement_count_does_not_grow_with_the_number_of_boards(
     assert twelve == one
     # The membership, the Boards, every Board's candidates, and every reminder.
     assert twelve <= 4
+
+
+@pytest.mark.integration
+def test_off_calendar_events_leave_the_calendar_and_keep_their_card_link(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    owner, reader = admin(db), member(db)
+    board = project_board(db)
+    grant(db, board, [reader], AccessLevel.READ)
+    stage = add_stage(db, board)
+    visible = _add(db, board, owner, "Visible", date(2026, 11, 5))
+    hidden = _add(
+        db, board, owner, "Off calendar", date(2026, 11, 6), in_calendar=False
+    )
+    card = add_event_card(
+        db, board, visible, stage, 1024, in_kanban=True, in_gantt=True
+    )
+    add_event_card(db, board, hidden, stage, 2048, in_kanban=True, in_gantt=True)
+    db.commit()
+
+    response = client(db, reader, router).get(ROOT, params=NOVEMBER)
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [item["event"]["title"] for item in items] == ["Visible"]
+    shown = items[0]["event"]
+    assert (shown["in_calendar"], shown["in_kanban"], shown["in_gantt"]) == (
+        True, True, True,
+    )
+    assert shown["card_id"] == str(card.id)

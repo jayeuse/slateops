@@ -501,7 +501,11 @@ export function cardLabel(
   const record = card.record && !card.record.locked ? card.record : null;
   const parts = [
     cardName(card),
-    record ? `${record.moduleName} record` : "objective",
+    record
+      ? `${record.moduleName} record`
+      : card.kind === "event"
+        ? "event"
+        : "objective",
     face.labelNames.length > 0 ? `labels ${face.labelNames.join(", ")}` : null,
     record?.status ? `${record.status.name} ${record.status.value}` : null,
     ...recordFieldTexts(card, face.region),

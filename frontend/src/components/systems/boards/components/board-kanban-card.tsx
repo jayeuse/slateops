@@ -450,7 +450,11 @@ function CardMenu({
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onArchive(card)}>
-          {cardTabs(card).length > 1 ? "Remove or delete…" : "Archive card"}
+          {cardTabs(card).length > 1
+            ? "Remove or delete…"
+            : card.kind === "event"
+              ? "Archive event"
+              : "Archive card"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
