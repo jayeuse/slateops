@@ -1079,3 +1079,285 @@ for (const { width, minHeight, maxHeight } of [
     await checkButtons("Archive channel?", ["Cancel", "Archive channel"]);
   });
 }
+
+test("searching capabilities finds them from other sections without showing empty state, and personal preferences omit them", async ({
+  page,
+}) => {
+  await seedSettings(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+
+  const workspace = await workspaceSettings(page);
+  await workspace.getByRole("tab", { name: "Messaging", exact: true }).click();
+  const search = workspace.getByRole("searchbox", {
+    name: "Search settings",
+    exact: true,
+  });
+  for (const [query, label] of [
+    ["attach files", "Attach files"],
+    ["moderate", "Moderate conversations"],
+    ["link records", "Link records"],
+  ] as const) {
+    await search.fill(query);
+    await expect(
+      workspace.getByText(label, { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      workspace.getByText("No settings match these filters.", { exact: true }),
+    ).toHaveCount(0);
+  }
+  await workspace.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await page
+    .getByRole("button", { name: "OpenComms menu", exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole("menuitem", { name: "My preferences", exact: true })
+    .click();
+  const personal = page.getByRole("dialog", {
+    name: "My preferences",
+    exact: true,
+  });
+  await personal
+    .getByRole("searchbox", { name: "Search settings", exact: true })
+    .fill("attach files");
+  await expect(personal.getByText("Attach files", { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test("panel width sliders expose accessible names from their row labels", async ({
+  page,
+}) => {
+  await seedSettings(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+
+  await page
+    .getByRole("button", { name: "OpenComms menu", exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole("menuitem", { name: "My preferences", exact: true })
+    .click();
+  const personal = page.getByRole("dialog", {
+    name: "My preferences",
+    exact: true,
+  });
+  await personal
+    .getByRole("tab", { name: "Navigation & panels", exact: true })
+    .click();
+  await personal.getByRole("button", { name: /Advanced settings/ }).click();
+  for (const name of [
+    "Channel panel width (pixels)",
+    "Member panel width (pixels)",
+    "Thread panel width (pixels)",
+  ]) {
+    await expect(
+      personal.getByRole("slider", { name, exact: true }),
+    ).toBeVisible();
+  }
+});
+
+test("locked non-grantable capabilities show Locked by workspace, effective access names scope and stays readable on phones", async ({
+  page,
+}) => {
+  const data = await seedSettings(page, "admin", undefined, (state, room) => {
+    const conversation = state.conversations[room];
+    if (conversation.kind !== "channel" || !conversation.category_id)
+      throw new Error("Expected categorized channel fixture");
+    const categoryId = conversation.category_id;
+    state.capability_locks = ["attachFiles"];
+    state.configuration[`category:${categoryId}`] = {
+      settings: {},
+      capabilities: {
+        scope: { kind: "category", id: categoryId },
+        everyone: { react: false },
+        group_grants: [],
+      },
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/comms?conversation=${data.conversation}`);
+
+  await openChannel(page);
+  const dialog = settings(page);
+  await dialog.getByRole("tab", { name: "Access", exact: true }).click();
+  await dialog.getByRole("button", { name: /Advanced settings/ }).click();
+  await dialog
+    .getByRole("combobox", { name: "Capabilities for", exact: true })
+    .selectOption({ label: "Dispatch team" });
+  const attachRow = dialog
+    .getByRole("group", { name: "Attach files", exact: true })
+    .filter({ hasText: "Not grantable here." });
+  await expect(
+    attachRow.getByText("Locked by workspace", { exact: true }),
+  ).toBeVisible();
+  await expect(attachRow).toHaveClass(/opacity-60/);
+
+  await dialog
+    .getByRole("button", { name: "Check one person", exact: true })
+    .click();
+  const inspector = page.getByRole("dialog", {
+    name: "Effective access",
+    exact: true,
+  });
+  await inspector
+    .getByRole("combobox", { name: "Check access for", exact: true })
+    .selectOption(data.sofia);
+  const pinRow = inspector
+    .getByRole("listitem")
+    .filter({ hasText: "Pin messages" });
+  await expect(pinRow).toContainText("the workspace");
+  const reactRow = inspector
+    .getByRole("listitem")
+    .filter({ hasText: "Add reactions" });
+  await expect(reactRow).toContainText("the category");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalScroll(page);
+  const layout = await reactRow.evaluate((item) => {
+    const label = item.children[0].getBoundingClientRect();
+    const badge = item
+      .querySelector('[data-slot="badge"]')!
+      .getBoundingClientRect();
+    const reason = [...item.querySelectorAll("span")].find((el) =>
+      el.textContent?.includes("the category"),
+    )!;
+    const reasonBox = reason.getBoundingClientRect();
+    return {
+      rowWidth: item.getBoundingClientRect().width,
+      reasonWidth: reasonBox.width,
+      reasonTop: reasonBox.y,
+      firstLineBottom: Math.max(label.y + label.height, badge.y + badge.height),
+    };
+  });
+  expect(layout.reasonWidth).toBeGreaterThanOrEqual(layout.rowWidth - 40);
+  expect(layout.reasonTop).toBeGreaterThanOrEqual(layout.firstLineBottom - 1);
+});
+
+for (const viewport of [
+  { label: "tablet", width: 1024, height: 768 },
+  { label: "phone", width: 390, height: 844 },
+]) {
+  test(`long member names keep the access badge inside the row on ${viewport.label}`, async ({
+    page,
+  }) => {
+    await seedSettings(page, "admin", undefined, (state) => {
+      const member = Object.values(state.people).find(
+        (person) => person.display_name === "Noah Tan",
+      )!;
+      member.display_name =
+        "Alexandria Bartholomew-Wellington III Senior Coordinator";
+    });
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await page.goto("/comms");
+
+    if (viewport.width === 390) {
+      await page.getByRole("button", { name: /^operations(,|$)/ }).click();
+      await page.getByRole("button", { name: "Details", exact: true }).click();
+    }
+    await openChannel(page);
+    const dialog = settings(page);
+    if (viewport.width === 390)
+      await dialog
+        .getByRole("combobox", { name: "Settings section", exact: true })
+        .selectOption({ label: "Members" });
+    else
+      await dialog.getByRole("tab", { name: "Members", exact: true }).click();
+    const row = dialog
+      .getByRole("list", {
+        name: "People who can use this channel",
+        exact: true,
+      })
+      .getByRole("listitem")
+      .filter({
+        hasText: "Alexandria Bartholomew-Wellington III Senior Coordinator",
+      });
+    await expect(row).toBeVisible();
+    const bounds = await row.evaluate((item) => {
+      const rowRect = item.getBoundingClientRect();
+      const badge = item
+        .querySelector('[data-slot="badge"]')!
+        .getBoundingClientRect();
+      return {
+        rowRight: rowRect.x + rowRect.width,
+        badgeRight: badge.x + badge.width,
+      };
+    });
+    expect(bounds.badgeRight).toBeLessThanOrEqual(bounds.rowRight + 1);
+  });
+}
+
+for (const viewport of [
+  { label: "desktop", width: 1440, height: 900 },
+  { label: "phone", width: 390, height: 844 },
+]) {
+  test(`More settings moves keyboard focus to Search settings without refocusing name on ${viewport.label}`, async ({
+    page,
+  }) => {
+    await seedSettings(page);
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await page.goto("/comms");
+
+    if (viewport.width === 390) {
+      await page
+        .getByRole("button", { name: "OpenComms menu", exact: true })
+        .first()
+        .click();
+      await page
+        .getByRole("menuitem", { name: "New channel", exact: true })
+        .click();
+    } else {
+      await page
+        .getByRole("button", { name: "Create channel", exact: true })
+        .click();
+    }
+    const dialog = page.getByRole("dialog", {
+      name: "Create channel",
+      exact: true,
+    });
+    const nameInput = dialog.getByLabel("Channel name", { exact: true });
+    await expect(nameInput).toBeEnabled();
+    await nameInput.fill("keyboard-room");
+    const more = dialog.getByRole("button", {
+      name: "More settings",
+      exact: true,
+    });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    const search = dialog.getByRole("searchbox", {
+      name: "Search settings",
+      exact: true,
+    });
+    await expect(search).toBeFocused();
+    await expect(nameInput).not.toBeFocused();
+    await expect(
+      dialog.getByRole("button", { name: "Reset to default", exact: true }),
+    ).not.toBeFocused();
+  });
+}
+
+test("Workspace settings Members hides the empty Workspace locks heading", async ({
+  page,
+}) => {
+  await seedSettings(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+
+  const workspace = await workspaceSettings(page);
+  await workspace.getByRole("tab", { name: "Members", exact: true }).click();
+  await expect(
+    workspace.getByLabel("Direct message access", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByText("Workspace locks", { exact: true }),
+  ).toHaveCount(0);
+});

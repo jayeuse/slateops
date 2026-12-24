@@ -117,16 +117,18 @@ export function MembershipPreview({
           {members.data.members.map((member) => (
             <li
               key={member.user_id}
-              className="flex min-h-11 items-center gap-3 px-3 py-1 xl:min-h-8"
+              className="flex min-h-11 items-center gap-3 px-3 py-2 xl:min-h-8 xl:py-1"
             >
-              <bdi className="min-w-0 shrink-0 truncate text-sm font-medium xl:max-w-[160px]">
-                {member.display_name}
-              </bdi>
-              <span className="text-muted-foreground min-w-0 flex-1 text-xs">
-                <DepartmentList
-                  names={member.departments.map((item) => item.name)}
-                />
-              </span>
+              <div className="flex min-w-0 flex-1 flex-col xl:flex-row xl:items-center xl:gap-3">
+                <bdi className="min-w-0 truncate text-sm font-medium xl:w-[160px] xl:shrink-0">
+                  {member.display_name}
+                </bdi>
+                <span className="text-muted-foreground min-w-0 flex-1 text-xs">
+                  <DepartmentList
+                    names={member.departments.map((item) => item.name)}
+                  />
+                </span>
+              </div>
               <LevelBadge level={member.level} />
             </li>
           ))}

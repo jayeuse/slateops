@@ -91,6 +91,7 @@ export function ChannelDialog(props: EditorProps) {
   const [departmentError, setDepartmentError] = useState("");
   const [categoryNote, setCategoryNote] = useState("");
   const [categoryError, setCategoryError] = useState("");
+  const [nameFocused, setNameFocused] = useState(false);
   const categoryErrorId = useId();
   const categoryFieldId = useId();
   const orderFieldId = useId();
@@ -477,9 +478,10 @@ export function ChannelDialog(props: EditorProps) {
               id={nameId}
               aria-invalid={!!error}
               aria-describedby={error ? nameErrorId : undefined}
-              autoFocus
+              autoFocus={!nameFocused}
               value={draft.name}
               required
+              onFocus={() => setNameFocused(true)}
               onChange={(event) => {
                 setError("");
                 setDraft({ ...draft, name: event.target.value });

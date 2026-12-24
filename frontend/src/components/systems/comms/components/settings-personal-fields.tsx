@@ -288,28 +288,33 @@ export function PersonalFields({
           const max = control.key === "threadWidth" ? 560 : 360;
           return (
             <SettingsRow key={control.key} label={control.label}>
-              <div className="flex items-center gap-3">
-                <Slider
-                  className="my-2 flex-1"
-                  min={min}
-                  max={max}
-                  step={10}
-                  value={[Number(value)]}
-                  onValueChange={(next) =>
-                    setPreferences((current) => ({
-                      ...current,
-                      [control.key]: Array.isArray(next) ? next[0] : next,
-                    }))
-                  }
-                />
-                <span className="text-muted-foreground w-14 shrink-0 text-right text-xs tabular-nums">
-                  {String(value)} px
-                </span>
-              </div>
-              <div className="text-muted-foreground flex justify-between text-xs">
-                <span>{min} px</span>
-                <span>{max} px</span>
-              </div>
+              {(labelId) => (
+                <>
+                  <div className="flex items-center gap-3">
+                    <Slider
+                      aria-labelledby={labelId}
+                      className="my-2 flex-1"
+                      min={min}
+                      max={max}
+                      step={10}
+                      value={[Number(value)]}
+                      onValueChange={(next) =>
+                        setPreferences((current) => ({
+                          ...current,
+                          [control.key]: Array.isArray(next) ? next[0] : next,
+                        }))
+                      }
+                    />
+                    <span className="text-muted-foreground w-14 shrink-0 text-right text-xs tabular-nums">
+                      {String(value)} px
+                    </span>
+                  </div>
+                  <div className="text-muted-foreground flex justify-between text-xs">
+                    <span>{min} px</span>
+                    <span>{max} px</span>
+                  </div>
+                </>
+              )}
             </SettingsRow>
           );
         })}

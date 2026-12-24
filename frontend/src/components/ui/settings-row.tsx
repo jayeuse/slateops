@@ -21,7 +21,8 @@ const labelText =
 /**
  * A row. With `htmlFor` the label is a real `<label for>`; without it (a
  * fact with an action, a group of controls) the label is text that names the
- * row's group.
+ * row's group. A render-function child receives that label's id so a control
+ * such as a slider can point `aria-labelledby` at it.
  */
 export function SettingsRow({
   label,
@@ -31,7 +32,7 @@ export function SettingsRow({
 }: {
   label: string;
   htmlFor?: string;
-  children: ReactNode;
+  children: ReactNode | ((labelId: string) => ReactNode);
   className?: string;
 }) {
   const labelId = useId();
@@ -50,7 +51,9 @@ export function SettingsRow({
           {label}
         </span>
       )}
-      <div className="grid min-w-0 gap-2">{children}</div>
+      <div className="grid min-w-0 gap-2">
+        {typeof children === "function" ? children(labelId) : children}
+      </div>
     </div>
   );
 }
