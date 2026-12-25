@@ -1074,3 +1074,15 @@ test.describe("on a phone", () => {
     ).toHaveText(["Copy row"]);
   });
 });
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
+
+  test("a sheet row's ... button is visible without hover at 1024px", async ({
+    page,
+  }) => {
+    const { grid } = await openSheet(page);
+    const actions = grid.getByRole("button", { name: "Row 1 actions" });
+    await expect(actions).toHaveCSS("opacity", "1");
+  });
+});

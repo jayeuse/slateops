@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "./helpers/test";
+import { pageOf } from "../helpers/pagination";
 import {
   installListApi,
   listIds,
@@ -44,6 +45,10 @@ type RestoreAnswer =
  */
 async function installDeleteApi(page: Page, viewer: Viewer = "writer") {
   const api = await installListApi(page, { viewer });
+  await page.route(
+    `**/api/modules/${listIds.module}/assignable-users**`,
+    (route) => route.fulfill({ json: pageOf([], { limit: 100 }) }),
+  );
   const records = api.state.records;
   const state = {
     /** "DELETE <path>" and "POST <path>", in order. */
@@ -405,4 +410,130 @@ test("SI-C9.8 on a phone, Delete record and its Undo work by keyboard in the she
     `DELETE ${firstPath}`,
     `POST ${firstPath}/restore`,
   ]);
+});
+
+const listRow = (page: Page, name: string) =>
+  page.getByRole("table").getByRole("row").filter({ hasText: name });
+const noticesRegion = (page: Page) =>
+  page.getByRole("region", { name: "Status messages", exact: true });
+
+async function deleteFromMenu(page: Page, name = "Ana Cruz") {
+  const target = listRow(page, name);
+  await target.hover();
+  await target.getByRole("button", { name: "Record 1 actions" }).click();
+  await page
+    .getByRole("menu", { name: "Record 1 actions" })
+    .getByRole("menuitem", { name: "Delete", exact: true })
+    .click();
+}
+
+test("Delete from a record menu deletes at once with a 12s toast Undo that restores", async ({
+  page,
+}) => {
+  const api = await installDeleteApi(page);
+  await page.goto(contacts);
+  await expect(listRow(page, "Ana Cruz")).toBeVisible();
+  await deleteFromMenu(page);
+
+  await expect.poll(() => api.state.commands).toEqual([`DELETE ${firstPath}`]);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(listRow(page, "Ana Cruz")).toHaveCount(0);
+  // The next sibling's menu button takes focus.
+  await expect(
+    listRow(page, "Ben Ortiz").getByRole("button", {
+      name: "Record 1 actions",
+    }),
+  ).toBeFocused();
+
+  const notices = noticesRegion(page);
+  await expect(
+    notices.getByText("Record deleted.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    notices.locator('[data-slot="toast-lifespan"] > span'),
+  ).toHaveCSS("animation-duration", "12s");
+  await notices.getByRole("button", { name: "Undo", exact: true }).click();
+
+  await expect
+    .poll(() => api.state.commands)
+    .toEqual([`DELETE ${firstPath}`, `POST ${firstPath}/restore`]);
+  await expect(listRow(page, "Ana Cruz")).toBeVisible();
+  await expect(
+    notices.getByText("Record restored.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("a toast Undo after someone restored the record says so and shows it again", async ({
+  page,
+}) => {
+  const api = await installDeleteApi(page);
+  await page.goto(contacts);
+  await deleteFromMenu(page);
+  await expect(listRow(page, "Ana Cruz")).toHaveCount(0);
+  api.refuseNextRestore({ kind: "restored-elsewhere" });
+  const notices = noticesRegion(page);
+  await notices.getByRole("button", { name: "Undo", exact: true }).click();
+
+  await expect(
+    notices.getByText("Someone already restored this record.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(listRow(page, "Ana Cruz")).toBeVisible();
+  expect(api.state.commands).toEqual([
+    `DELETE ${firstPath}`,
+    `POST ${firstPath}/restore`,
+  ]);
+});
+
+test("a toast Undo of a record deleted forever says so and keeps it gone", async ({
+  page,
+}) => {
+  const api = await installDeleteApi(page);
+  await page.goto(contacts);
+  await deleteFromMenu(page);
+  await expect(listRow(page, "Ana Cruz")).toHaveCount(0);
+  api.refuseNextRestore({ kind: "purged" });
+  const notices = noticesRegion(page);
+  await notices.getByRole("button", { name: "Undo", exact: true }).click();
+
+  await expect(
+    notices.getByText("This record was deleted forever.", { exact: true }),
+  ).toBeVisible();
+  await expect(listRow(page, "Ana Cruz")).toHaveCount(0);
+  expect(api.state.commands).toEqual([
+    `DELETE ${firstPath}`,
+    `POST ${firstPath}/restore`,
+  ]);
+});
+
+test("a slow Delete leaves focus where the person moved it", async ({
+  page,
+}) => {
+  const api = await installDeleteApi(page);
+  await page.goto(contacts);
+  await expect(listRow(page, "Ana Cruz")).toBeVisible();
+  let started = () => {};
+  const startedDelete = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/api/records/${first}`, async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    started();
+    await gate;
+    return route.fallback();
+  });
+  await deleteFromMenu(page);
+  await startedDelete;
+  const search = page.getByRole("searchbox", { name: "Search Contacts" });
+  await search.focus();
+  await expect(search).toBeFocused();
+  release();
+  await expect(listRow(page, "Ana Cruz")).toHaveCount(0);
+  await expect(search).toBeFocused();
+  expect(api.state.commands).toEqual([`DELETE ${firstPath}`]);
 });

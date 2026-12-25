@@ -329,6 +329,12 @@ To stop, select **Clear selection**.
 
 ### 3.6 Delete and restore a record
 
+To open the menu of one record, right-click its row or card, or select its **...** button. On a computer, **...** shows when you point at the record. On a phone it always shows.
+
+The menu can open the record here or in a new tab, change its status, assign it to a person, filter by the value that you clicked, copy that value or a link, and delete the record. You see only the actions that you can use. **Change status**, **Assign to**, and **Delete** need **Write** on the module.
+
+To change several selected rows from the menu, right-click one of them. You can change up to 100 records at the same time.
+
 You need **Write** on the module.
 
 1. Open the record.

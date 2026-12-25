@@ -770,7 +770,7 @@ export function SheetGridView({
                 className={cn(
                   !phone &&
                     // eslint-disable-next-line slateops/control-height -- It sits inside a grid row.
-                    "size-6 opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100",
+                    "size-6 opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                   phone && "opacity-100",
                   rowMenu?.row.id === row.id && "opacity-100",
                 )}
