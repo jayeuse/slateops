@@ -1,8 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { PersonCardPopover } from "@/components/person-card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type {
   OpenViewDataSourceField,
   OpenViewRecord,
@@ -16,6 +18,50 @@ import {
   formatWorkspaceDateTime,
   type WorkspaceRegion,
 } from "@/lib/date-time";
+import { cn } from "@/lib/utils";
+
+/**
+ * The menu button of one record row or card (N17). On a computer it shows
+ * when the pointer or keyboard is on the item; on a phone it always shows at
+ * the shared 44px control size.
+ */
+export function RecordActionsButton({
+  label,
+  narrow,
+  expanded,
+  onClick,
+}: {
+  label: string;
+  narrow: boolean;
+  expanded: boolean;
+  onClick: (opener: HTMLButtonElement) => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      data-record-actions=""
+      aria-label={label}
+      aria-haspopup="menu"
+      aria-expanded={expanded}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick(event.currentTarget);
+      }}
+      className={cn(
+        "relative z-10 shrink-0",
+        !narrow &&
+          // eslint-disable-next-line slateops/control-height -- It sits inside a list row or card.
+          "size-6 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+        narrow && "opacity-100",
+        expanded && "opacity-100",
+      )}
+    >
+      <MoreHorizontal aria-hidden="true" />
+    </Button>
+  );
+}
 
 /** The card grid of a size, shared with the loading skeleton. */
 export function recordCardGridClass(
@@ -50,6 +96,14 @@ type LiveRecordCardsProps = {
   wrap: boolean;
   /** The first cards' records when the page just created them (item 6). */
   newRecordIds?: ReadonlySet<string>;
+  /** True below 768px, where the card's menu button always shows at 44px. */
+  narrow?: boolean;
+  /** Opens one card's record menu; absent in standalone previews. */
+  onOpenActions?:
+    | ((record: OpenViewRecord, index: number, opener: HTMLElement) => void)
+    | null;
+  /** The record whose menu is open, so its button stays shown. */
+  menuRecordId?: string | null;
   onOpenRecord: (recordId: string) => void;
 };
 
@@ -142,6 +196,9 @@ export function LiveRecordCards({
   cardSize,
   wrap,
   newRecordIds,
+  narrow = false,
+  onOpenActions = null,
+  menuRecordId = null,
   onOpenRecord,
 }: LiveRecordCardsProps) {
   const primaryField =
@@ -155,7 +212,7 @@ export function LiveRecordCards({
 
   return (
     <ul aria-label="Grid records" className={recordCardGridClass(cardSize)}>
-      {rows.map((row) => {
+      {rows.map((row, index) => {
         const primaryValue = primaryField
           ? formatOpenViewFieldValue(
               openViewRecordFieldValue(row, primaryField),
@@ -165,7 +222,11 @@ export function LiveRecordCards({
             )
           : "Untitled record";
         const title = (
-          <h3 id={`openview-card-title-${row.id}`} className="font-semibold">
+          <h3
+            id={`openview-card-title-${row.id}`}
+            data-record-field={primaryField?.id}
+            className="font-semibold"
+          >
             <button
               type="button"
               aria-label={`Open record: ${primaryValue}`}
@@ -184,42 +245,62 @@ export function LiveRecordCards({
             </button>
           </h3>
         );
+        const header = (
+          <>
+            {newRecordIds?.has(row.id) ? (
+              // Item 6: only a new card puts its tag beside the title.
+              <div className="flex min-w-0 items-center gap-2 [&>h3]:min-w-0">
+                {title}
+                <NewRecordTag />
+              </div>
+            ) : (
+              title
+            )}
+            {primaryField?.type === "user" ? (
+              <RecordPersonCard row={row} field={primaryField}>
+                {primaryValue}
+              </RecordPersonCard>
+            ) : null}
+            {secondaryField ? (
+              <p
+                data-record-field={secondaryField.id}
+                className={`text-muted-foreground mt-1 text-sm ${wrap ? "break-words" : "truncate whitespace-nowrap"}`}
+              >
+                {secondaryField.name}:{" "}
+                <RecordPersonCard row={row} field={secondaryField}>
+                  {recordValue(row, secondaryField, region)}
+                </RecordPersonCard>
+              </p>
+            ) : null}
+          </>
+        );
         return (
-          <li key={row.id} className="min-w-0">
+          <li key={row.id} data-record-id={row.id} className="min-w-0">
             <article
               aria-labelledby={`openview-card-title-${row.id}`}
-              className={recordCardShellClass(cardSize)}
+              className={cn(recordCardShellClass(cardSize), "group")}
             >
-              <header className="min-w-0">
-                {newRecordIds?.has(row.id) ? (
-                  // Item 6: only a new card puts its tag beside the title.
-                  <div className="flex min-w-0 items-center gap-2 [&>h3]:min-w-0">
-                    {title}
-                    <NewRecordTag />
-                  </div>
-                ) : (
-                  title
-                )}
-                {primaryField?.type === "user" ? (
-                  <RecordPersonCard row={row} field={primaryField}>
-                    {primaryValue}
-                  </RecordPersonCard>
-                ) : null}
-                {secondaryField ? (
-                  <p
-                    className={`text-muted-foreground mt-1 text-sm ${wrap ? "break-words" : "truncate whitespace-nowrap"}`}
-                  >
-                    {secondaryField.name}:{" "}
-                    <RecordPersonCard row={row} field={secondaryField}>
-                      {recordValue(row, secondaryField, region)}
-                    </RecordPersonCard>
-                  </p>
-                ) : null}
-              </header>
+              {onOpenActions ? (
+                <header className="flex min-w-0 items-start gap-2">
+                  <div className="min-w-0 flex-1">{header}</div>
+                  <RecordActionsButton
+                    label={`Record ${index + 1} actions`}
+                    narrow={narrow}
+                    expanded={menuRecordId === row.id}
+                    onClick={(opener) => onOpenActions(row, index, opener)}
+                  />
+                </header>
+              ) : (
+                <header className="min-w-0">{header}</header>
+              )}
               {detailFields.length > 0 ? (
                 <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 text-sm">
                   {detailFields.map((field) => (
-                    <div key={field.id} className="min-w-0">
+                    <div
+                      key={field.id}
+                      data-record-field={field.id}
+                      className="min-w-0"
+                    >
                       <dt
                         className={
                           wrap

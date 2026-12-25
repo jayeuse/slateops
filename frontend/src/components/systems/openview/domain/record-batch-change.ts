@@ -11,8 +11,9 @@ import type {
   OpenViewRecord,
 } from "../adapters/views-api";
 import { selectOptions, serverFieldMessage } from "./record-form";
+import { openViewEffectiveFieldType } from "./record-display";
 import { IN_PLACE_WORDS, inPlaceChangeMessage } from "./record-inplace-change";
-import { isFilterApplied } from "./server-view-draft";
+import { isFilterApplied, filterValueForType } from "./server-view-draft";
 
 // List actions of the OpenView table (candidates 1 and 5 of
 // docs/specs/subtle-interactions.md): "Show only" from a Choice value, one
@@ -489,4 +490,98 @@ export function undoSent(undo: ListUndo): SentRecord[] {
     // An Undo of an Undo is never offered, so its previous value is unused.
     previous: null,
   }));
+}
+
+const FILTER_TEXT_TYPES: ReadonlySet<Field["type"]> = new Set([
+  "text",
+  "long_text",
+  "email",
+  "url",
+]);
+
+/**
+ * The N15 filter for one cell's stored value (N17 "Filter by"): text fields
+ * match what they contain, and every other type compares the value itself.
+ * Null when the cell holds nothing a filter can name, the field is a
+ * calculated result (the menu leaves calculated values out), or a date-time
+ * shows fewer digits than the comparison needs.
+ */
+export function filterByCondition(
+  field: Pick<Field, "id" | "type" | "config">,
+  value: unknown,
+): Filter | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (field.type === "calculated") return null;
+  const expectedType = openViewEffectiveFieldType(field);
+  if (expectedType === "datetime") return null;
+  const base = { fieldId: field.id, expectedType };
+  if (FILTER_TEXT_TYPES.has(expectedType))
+    return typeof value === "string" || typeof value === "number"
+      ? {
+          ...base,
+          operator: "contains",
+          value: String(value).slice(0, 4000),
+        }
+      : null;
+  if (expectedType === "boolean")
+    return typeof value === "boolean"
+      ? { ...base, operator: "eq", value }
+      : null;
+  if (
+    expectedType === "number" ||
+    expectedType === "int" ||
+    expectedType === "decimal"
+  ) {
+    const converted =
+      typeof value === "number"
+        ? value
+        : filterValueForType(expectedType, String(value));
+    if (expectedType === "number")
+      return typeof converted === "number" && Number.isFinite(converted)
+        ? { ...base, operator: "eq", value: converted }
+        : null;
+    if (expectedType === "int")
+      return typeof converted === "number" && Number.isSafeInteger(converted)
+        ? { ...base, operator: "eq", value: converted }
+        : null;
+    return typeof converted === "string" || typeof converted === "number"
+      ? { ...base, operator: "eq", value: String(converted) }
+      : null;
+  }
+  if (
+    expectedType === "select" ||
+    expectedType === "user" ||
+    expectedType === "date"
+  )
+    return typeof value === "string"
+      ? { ...base, operator: "eq", value }
+      : null;
+  return null;
+}
+
+/**
+ * Whether the record menu offers "Filter by" for a cell (N17). It follows
+ * the "Show only" guards and the view's filter limit: no new condition
+ * under "Any condition" while one is applied, no 11th filter, nothing that
+ * would only repeat the single applied condition on its field.
+ */
+export function filterByOffered(
+  definition: Pick<OpenViewQueryDefinition, "logic" | "filters">,
+  field: Pick<Field, "id" | "type" | "config">,
+  value: unknown,
+  filterLimit: number,
+): boolean {
+  const condition = filterByCondition(field, value);
+  if (condition === null) return false;
+  const applied = definition.filters.filter(isFilterApplied);
+  if (definition.logic === "or" && applied.length > 0) return false;
+  const onField = applied.filter((filter) => filter.fieldId === field.id);
+  if (definition.filters.length >= filterLimit && onField.length === 0)
+    return false;
+  return !(
+    onField.length === 1 &&
+    onField[0].operator === condition.operator &&
+    onField[0].expectedType === condition.expectedType &&
+    onField[0].value === condition.value
+  );
 }

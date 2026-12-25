@@ -12,6 +12,7 @@ import type {
 import {
   changeItems,
   changeOptions,
+  filterByCondition,
   finalChangeLabel,
   headerSelectionState,
   replacedByShowOnly,
@@ -24,6 +25,11 @@ import {
   undoSent,
   type SentRecord,
 } from "../../../src/components/systems/openview/domain/record-batch-change";
+import {
+  recordMenu,
+  type RecordMenuContext,
+} from "../../../src/components/systems/openview/domain/record-menu";
+import { shouldUseNativeContextMenu } from "../../../src/lib/context-menu-guard";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
 
 // List actions of the OpenView table (candidates 1 and 5 of
@@ -761,4 +767,333 @@ test("FX-PD4-N1 a batch answer must hold exactly one known-shaped result per rec
   } finally {
     restore();
   }
+});
+
+test("a cell value becomes a filter condition for its field type, or none when empty", () => {
+  const numberField = field(paidId, "Amount", "number");
+  const decimalField = field(paidId, "Rate", "decimal");
+  const intField = field(paidId, "Count", "int");
+  const dateField = field(paidId, "Due", "date");
+  const datetimeField = field(paidId, "When", "datetime");
+  const calculatedSelect = field(paidId, "Result", "calculated", {
+    config: { result_type: "select" },
+  });
+  const ownerField = field(ownerId, "Owner", "user");
+  expect(filterByCondition(status, "former")).toEqual({
+    fieldId: statusId,
+    expectedType: "select",
+    operator: "eq",
+    value: "former",
+  });
+  expect(
+    filterByCondition(ownerField, "00000000-0000-4000-8000-000000000931"),
+  ).toEqual({
+    fieldId: ownerId,
+    expectedType: "user",
+    operator: "eq",
+    value: "00000000-0000-4000-8000-000000000931",
+  });
+  expect(filterByCondition(paid, false)).toEqual({
+    fieldId: paidId,
+    expectedType: "boolean",
+    operator: "eq",
+    value: false,
+  });
+  expect(filterByCondition(fields[2]!, "Ana Cruz")).toEqual({
+    fieldId: nameId,
+    expectedType: "text",
+    operator: "contains",
+    value: "Ana Cruz",
+  });
+  expect(filterByCondition(numberField, 12)).toEqual({
+    fieldId: paidId,
+    expectedType: "number",
+    operator: "eq",
+    value: 12,
+  });
+  expect(filterByCondition(decimalField, "1250.50")).toEqual({
+    fieldId: paidId,
+    expectedType: "decimal",
+    operator: "eq",
+    value: "1250.50",
+  });
+  expect(filterByCondition(intField, 7)).toEqual({
+    fieldId: paidId,
+    expectedType: "int",
+    operator: "eq",
+    value: 7,
+  });
+  expect(filterByCondition(dateField, "2026-11-13")).toEqual({
+    fieldId: paidId,
+    expectedType: "date",
+    operator: "eq",
+    value: "2026-11-13",
+  });
+  expect(filterByCondition(datetimeField, "2026-11-13T08:00:00Z")).toBeNull();
+  expect(filterByCondition(calculatedSelect, "former")).toBeNull();
+  expect(
+    filterByCondition(
+      field(paidId, "Calc text", "calculated", {
+        config: { kind: "formula", result_type: "text" },
+      }),
+      "Hi",
+    ),
+  ).toBeNull();
+  expect(
+    filterByCondition(
+      field(paidId, "Calc number", "calculated", {
+        config: { kind: "formula", result_type: "number" },
+      }),
+      12,
+    ),
+  ).toBeNull();
+  expect(
+    filterByCondition(
+      field(paidId, "Calc flag", "calculated", {
+        config: { kind: "formula", result_type: "boolean" },
+      }),
+      false,
+    ),
+  ).toBeNull();
+  expect(
+    filterByCondition(
+      field(paidId, "Calc owner", "calculated", {
+        config: { kind: "lookup", result_type: "user" },
+      }),
+      "00000000-0000-4000-8000-000000000931",
+    ),
+  ).toBeNull();
+  expect(
+    filterByCondition(
+      field(paidId, "Calc date", "calculated", {
+        config: { kind: "formula", result_type: "date" },
+      }),
+      "2026-11-13",
+    ),
+  ).toBeNull();
+  for (const empty of [null, undefined, ""])
+    expect(filterByCondition(status, empty)).toBeNull();
+  expect(filterByCondition(intField, 2 ** 53)).toBeNull();
+});
+
+const maraId = "00000000-0000-4000-8000-000000000931";
+const niaId = "00000000-0000-4000-8000-000000000932";
+const people = [
+  { id: maraId, displayName: "Mara Harbone", username: "mara" },
+  { id: niaId, displayName: "Nia Cole", username: "nia" },
+];
+const nameField = fields[2]!;
+
+function menuContext(
+  overrides: Partial<RecordMenuContext> = {},
+): RecordMenuContext {
+  const record = row(1, {
+    [nameId]: "Ana Cruz",
+    [statusId]: "active",
+    [paidId]: false,
+    [ownerId]: maraId,
+  });
+  return {
+    record,
+    rows: [record],
+    selected: false,
+    value: { field: nameField!, text: "Ana Cruz", raw: "Ana Cruz" },
+    fields,
+    canWrite: true,
+    people,
+    peopleState: "ready",
+    definition: { logic: "and", filters: [] },
+    filterLimit: 10,
+    busyReason: null,
+    ...overrides,
+  };
+}
+
+test("a writer's record menu lists the eight actions, with the field and person choices inside submenus", () => {
+  const items = recordMenu(menuContext());
+  expect(items.map((item) => [item.id, item.label, item.separated])).toEqual([
+    ["open", "Open", false],
+    ["open-new-tab", "Open in new tab", false],
+    ["change-status", "Change status", false],
+    ["assign-to", "Assign to", false],
+    ["filter-by", 'Filter by "Ana Cruz"', false],
+    ["copy-value", 'Copy "Ana Cruz"', false],
+    ["copy-link", "Copy link", false],
+    ["delete", "Delete", true],
+  ]);
+  expect(
+    items
+      .find((item) => item.id === "change-status")
+      ?.options?.map(({ label, checked }) => [label, checked]),
+  ).toEqual([
+    ["Active", true],
+    ["Former", false],
+  ]);
+  expect(
+    items
+      .find((item) => item.id === "assign-to")
+      ?.options?.map(({ value, label, checked }) => [value, label, checked]),
+  ).toEqual([
+    [null, "No one", false],
+    [maraId, "Mara Harbone", true],
+    [niaId, "Nia Cole", false],
+  ]);
+  expect(items.every((item) => item.reason === null)).toBe(true);
+});
+
+test("a reader, a deleted record, an empty value and a selection get only their record menu actions", () => {
+  expect(
+    recordMenu(menuContext({ canWrite: false })).map((item) => item.label),
+  ).toEqual([
+    "Open",
+    "Open in new tab",
+    'Filter by "Ana Cruz"',
+    'Copy "Ana Cruz"',
+    "Copy link",
+  ]);
+  expect(
+    recordMenu(
+      menuContext({ record: { ...menuContext().record, isDeleted: true } }),
+    ).map((item) => item.label),
+  ).toEqual([
+    "Open",
+    "Open in new tab",
+    'Filter by "Ana Cruz"',
+    'Copy "Ana Cruz"',
+    "Copy link",
+  ]);
+  expect(
+    recordMenu(menuContext({ canWrite: false, value: null })).map(
+      (item) => item.label,
+    ),
+  ).toEqual(["Open", "Open in new tab", "Copy link"]);
+  const selected = recordMenu(
+    menuContext({
+      selected: true,
+      rows: [row(1, {}), row(2, {}), row(3, {})],
+    }),
+  );
+  expect(selected.map((item) => item.label)).toEqual([
+    "Change status",
+    "Assign to",
+  ]);
+  expect(
+    selected.every(
+      (item) =>
+        item.separated === false &&
+        item.options?.every((option) => option.checked === false),
+    ),
+  ).toBe(true);
+  const overLimit = recordMenu(
+    menuContext({
+      selected: true,
+      rows: Array.from({ length: 101 }, (_, index) => row(index, {})),
+    }),
+  );
+  expect(overLimit.map((item) => item.reason)).toEqual([
+    "Select at most 100 records.",
+    "Select at most 100 records.",
+  ]);
+});
+
+test("selected text, a link or an input keeps the browser's own menu", () => {
+  const nativeTarget = {
+    closest: (selector: string) => {
+      expect(selector).toContain("a[href]");
+      expect(selector).toContain("input");
+      return {};
+    },
+  };
+  const selection = {
+    rangeCount: 1,
+    isCollapsed: true,
+    anchorNode: {},
+    focusNode: {},
+    toString: () => "",
+    containsNode: () => false,
+  };
+  expect(shouldUseNativeContextMenu({ target: nativeTarget }, selection)).toBe(
+    true,
+  );
+
+  const textNode = {};
+  const textTarget = {
+    closest: () => null,
+    contains: (node: unknown) => node === textNode,
+  };
+  expect(
+    shouldUseNativeContextMenu(
+      { target: textTarget },
+      {
+        rangeCount: 1,
+        isCollapsed: false,
+        anchorNode: textNode,
+        focusNode: textNode,
+        toString: () => "Ana Cruz",
+        containsNode: () => false,
+      },
+    ),
+  ).toBe(true);
+
+  expect(
+    shouldUseNativeContextMenu(
+      { target: { closest: () => null, contains: () => false } },
+      {
+        rangeCount: 1,
+        isCollapsed: false,
+        anchorNode: {},
+        focusNode: {},
+        toString: () => "Ana Cruz",
+        containsNode: () => false,
+      },
+    ),
+  ).toBe(false);
+});
+
+test("a calculated result type never becomes Change status or Assign to", () => {
+  const calcSelect = field(nameId, "Result", "calculated", {
+    config: { kind: "lookup", result_type: "select" },
+  });
+  const calcUser = field(paidId, "Person lookup", "calculated", {
+    config: { kind: "lookup", result_type: "user" },
+  });
+  const calculatedOnly = recordMenu(
+    menuContext({ fields: [calcSelect, calcUser, nameField] }),
+  );
+  expect(calculatedOnly.map((item) => item.id)).not.toContain("change-status");
+  expect(calculatedOnly.map((item) => item.id)).not.toContain("assign-to");
+  const withStored = recordMenu(
+    menuContext({ fields: [calcSelect, calcUser, ...fields] }),
+  );
+  expect(
+    withStored
+      .find((item) => item.id === "change-status")
+      ?.options?.map((option) => option.label),
+  ).toEqual(["Active", "Former"]);
+  expect(
+    withStored
+      .find((item) => item.id === "assign-to")
+      ?.options?.map((option) => option.label),
+  ).toEqual(["No one", "Mara Harbone", "Nia Cole"]);
+});
+
+test("a long cell value shortens only its menu label and keeps the filter value complete", () => {
+  const longText = "A".repeat(41) + "B".repeat(30);
+  const items = recordMenu(
+    menuContext({
+      value: { field: nameField, text: longText, raw: longText },
+    }),
+  );
+  expect(items.find((item) => item.id === "filter-by")?.label).toBe(
+    `Filter by "${"A".repeat(40)}…"`,
+  );
+  expect(items.find((item) => item.id === "copy-value")?.label).toBe(
+    `Copy "${"A".repeat(40)}…"`,
+  );
+  expect(filterByCondition(nameField, longText)).toEqual({
+    fieldId: nameId,
+    expectedType: "text",
+    operator: "contains",
+    value: longText,
+  });
 });
